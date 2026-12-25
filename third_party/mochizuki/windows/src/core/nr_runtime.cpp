@@ -743,8 +743,6 @@ struct Runtime::Impl {
 #endif
     int layers{};  // an optimized network's level (Runtime::layers)
     bool small_fp8_optimized{};   // CC_SMALL_FP8_OPTIMIZED (Runtime::small_fp8_optimized)
-    bool small_fp8_performance{};   // it at Performance or Ultra Performance (aco/small-optimized-performance/)
-    bool small_fp8_ultra{};   // it at Ultra Performance (aco/small-optimized-ultra/)
     bool optimized{};   // CC_SILVER_AARDWOLD_OPTIMIZED (Runtime::optimized)
     // The post block stores into an image in the frame's (UNORM) format and the
     // write-back is a copy; see the graph's --out0-format.
@@ -2402,6 +2400,7 @@ struct RuntimeCore {
     std::shared_ptr<GraphArenas> slot;   // the network memory it runs in (null: the graph's own build's)
     std::vector<std::string> arguments;
     NetworkModel network{};
+    bool optimized_silver{};
     uint32_t work_w{}, work_h{}, source_w{}, source_h{};
 };
 
@@ -2469,7 +2468,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
     // tree; missing: the original model, and the log says why.
     NetworkModel network = NetworkModel::SmallFp8;
     bool small_fp8_optimized = false, optimized = false;
-    const std::filesystem::path xroot = data / "aco" / "small-optimized", oroot = data / "aco" / "optimized";
+    const std::filesystem::path xroot = data / "aco" / "r4-small", oroot = data / "aco" / "r4-silver";
     {
         std::string env;
 #ifdef _WIN32
@@ -2483,16 +2482,28 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
         const int v = config.network >= 0 ? config.network : ev >= 0 ? ev : iv;
         if (v == 0) network = NetworkModel::SilverAardwold;
         std::error_code ec;
-        // CC_SMALL_FP8_OPTIMIZED: the small model with its own weights (the host makes them at first use, in
-        // aco-cache) and shaders (aco/small-optimized/shaders: Quality, Performance below; the Linux network's, run as
-        // ACO's machine code, RDNA4's only); anything missing: the small model.
+        // 0.1.2 RDNA4. The host has already authenticated every asset and the generated pack.
+        const auto ready = [](const std::filesystem::path& folder, bool silver) {
+            const auto dir = folder / "shaders";
+            std::error_code error;
+            if (!std::filesystem::is_directory(dir / "temporal", error)) return false;
+            for (const char* file : {"block-routes.txt", "g_fswin32p.spv", "g_fswin32nhp.spv"})
+                if (!std::filesystem::is_regular_file(dir / file, error)) return false;
+            if (silver) {
+                for (const char* file : {"fixed-attention.txt", "g_fswin32rv.spv", "g_fswin32nhrv.spv"})
+                    if (!std::filesystem::is_regular_file(dir / file, error)) return false;
+                return true;
+            }
+            std::ifstream routes(dir / "block-routes.txt");
+            std::string line, extra;
+            return std::getline(routes, line) && line == "p fswin32 fswin32nh : 1" && !(routes >> extra);
+        };
         if (v == 2) {
             const char* missing = !installed ? "not an installed tree"
                 : config.arch != Arch::rdna4 ? "it is RDNA4's network"
                 : aco.empty() ? "it needs ACO (a driver with pipeline binaries)"
-                : !std::filesystem::is_regular_file(xroot / "shaders" / "fixed-attention.txt", ec) ||
-                          !std::filesystem::is_directory(xroot / "shaders" / "temporal", ec) ? "dlssnr-amd/aco/small-optimized/ is incomplete"
-                : !std::filesystem::is_regular_file(data / "aco-cache" / "dlssnr-small-optimized.nrb", ec) ? "its weights are missing"
+                : !ready(xroot, false) ? "dlssnr-amd/aco/r4-small/ is incomplete"
+                : !std::filesystem::is_regular_file(data / "aco-cache" / "r4-small.nrb", ec) ? "its weights are missing"
                 : nullptr;
             if (missing) {
                 nr::logf("[nr] CC_SMALL_FP8_OPTIMIZED (%s) but %s: CC_SMALL_FP8", from, missing);
@@ -2501,17 +2512,13 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
                 small_fp8_optimized = true;
             }
         }
-        // CC_SILVER_AARDWOLD_OPTIMIZED: the 310.8 model with its own weights (the host makes them at first use, in
-        // aco-cache) and shaders (aco/optimized/shaders: the Linux network's, run as ACO's machine code, RDNA4's only;
-        // with its int4 layers int4*/, below); anything missing: the 310.8 model as it is.
         if (v == 3) {
             network = NetworkModel::SilverAardwold;
             const char* missing = !installed ? "not an installed tree"
                 : config.arch != Arch::rdna4 ? "it is RDNA4's network"
                 : aco.empty() ? "it needs ACO (a driver with pipeline binaries)"
-                : !std::filesystem::is_regular_file(oroot / "shaders" / "fixed-attention.txt", ec) ||
-                          !std::filesystem::is_directory(oroot / "shaders" / "temporal", ec) ? "dlssnr-amd/aco/optimized/ is incomplete"
-                : !std::filesystem::is_regular_file(data / "aco-cache" / "dlssnr-optimized.nrb", ec) ? "its weights are missing"
+                : !ready(oroot, true) ? "dlssnr-amd/aco/r4-silver/ is incomplete"
+                : !std::filesystem::is_regular_file(data / "aco-cache" / "r4-silver.nrb", ec) ? "its weights are missing"
                 : nullptr;
             if (missing) {
                 nr::logf("[nr] CC_SILVER_AARDWOLD_OPTIMIZED (%s) but %s: CC_SILVER_AARDWOLD", from, missing);
@@ -2554,7 +2561,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
     if (config.native_compose && impl_->scaled)
         throw std::runtime_error("native_compose needs model_scale 1: the DLL has no transfer pass to resample through");
     impl_->max_passes = config.max_passes;
-    const auto native = make_native_plan(mw, mh, network);
+    const auto native = make_native_plan(mw, mh, network, optimized);
     std::string plan_name = "compiled native descriptor";
     if (!config.plan.empty()) {
         const auto path = std::filesystem::canonical(config.plan);
@@ -2639,7 +2646,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
         const int iv = nr::ini_layers((data.parent_path() / "dlssnr-amd.ini").string(), "cc_silver_aardwold_optimized");
         level = iv >= 0 ? iv : installed ? nr::kLayersDefault : nr::kLayersQuality;
     }
-    if (level < 0) level = nr::kLayersQuality;   // DLSSNR_INT4 neither a level nor a level's word
+    if (level < 0 || optimized) level = nr::kLayersQuality;   // DLSSNR_INT4 neither a level nor a level's word
     // Local patch: Ultra Performance's plain fswin256 carries the int4 QKV products (int4-ultra/shaders/int4-qkv.txt),
     // whose tables only the encoder's C=256 layers have; the decoder's C=256 layers stay off it only inside their
     // persistent run. Without C=256 runs (NR_NO_PERSIST, NR_PERSIST_LEVELS) nr_graph's int4 QKV guard refuses the
@@ -2692,74 +2699,6 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
     impl_->int4 = int4;
     impl_->layers = int4 ? level : nr::kLayersQuality;
 #endif
-    // CC_SMALL_FP8_OPTIMIZED's level (the caller's choice - the in-game switch - over dlssnr-amd.ini
-    // [CC_SMALL_FP8_OPTIMIZED] Layers; none of them: Quality), as upstream's: Performance runs its own shaders
-    // (aco/small-optimized-performance/: the fixed-attention pre block, the ViT's pooled keys on 4K-class frames) and the
-    // "performance/" entries of its weights; its shaders missing: Quality. Ultra Performance: Performance's weights
-    // with the ViT's int4 layers - aco/small-optimized-ultra/ (shaders, tables, settings.txt; vit-sink/ for the
-    // 1440p-class frames), the int4 weights the host makes at first use (aco-cache/dlssnr-small-optimized-int4.nrb,
-    // -int4-sink.nrb) and pipeline binaries; anything missing: Performance, and the log says why.
-    const std::filesystem::path sroot = data / "aco" / "small-optimized-performance";
-    if (small_fp8_optimized) {
-        int lv = config.layers;
-        if (lv < 0) {
-            const int iv = nr::ini_layers((data.parent_path() / "dlssnr-amd.ini").string(), "cc_small_fp8_optimized");
-            lv = iv >= 0 ? iv : nr::kSmallFp8LayersDefault;
-        }
-        const int want = nr::network_with_layers(nr::kSmallFp8Optimized, lv);
-        bool perf = want != nr::kSmallFp8Optimized, ultra = want == nr::kSmallFp8OptimizedUltra;
-        std::error_code ec;
-        if (perf && (!std::filesystem::is_regular_file(sroot / "shaders" / "vit-kv-pool.txt", ec) ||
-                     !std::filesystem::is_directory(sroot / "shaders" / "temporal", ec))) {
-            nr::logf("[nr] CC_SMALL_FP8_OPTIMIZED (layers: performance) requested but dlssnr-amd/aco/small-optimized-performance/ "
-                     "is incomplete: quality");
-            impl_->network_note = "dlssnr-amd/aco/small-optimized-performance/ is incomplete";
-            perf = ultra = false;
-        }
-#if NR_INT4
-        if (ultra) {
-            const std::filesystem::path uroot = data / "aco" / "small-optimized-ultra",
-                                        uweights = data / "aco-cache" / "dlssnr-small-optimized-int4.nrb";
-            const char* missing = !installed ? "not an installed tree"
-                : !std::filesystem::is_directory(uroot / "shaders" / "temporal", ec) || !std::filesystem::is_directory(uroot / "vit", ec) ||
-                          !std::filesystem::is_regular_file(uroot / "settings.txt", ec) ? "dlssnr-amd/aco/small-optimized-ultra/ is incomplete"
-                : !std::filesystem::is_regular_file(uweights, ec) ? "its int4 weights are missing"
-                : nr::binary::directory().empty() || !nr::binary::enabled(host.device) ? "ACO Mode is off or pipeline binaries are unavailable"
-                : !std::filesystem::is_directory(std::filesystem::path(aco) / "int4/records", ec) ? "the ACO INT4 records are missing"
-                : nullptr;
-            if (missing) {
-                nr::logf("[nr] CC_SMALL_FP8_OPTIMIZED (layers: ultra performance) requested but %s: performance", missing);
-                impl_->network_note = missing;
-                ultra = false;
-            } else {
-                int4 = true; i4root = uroot; i4weights = uweights;
-                int4_cfg.clear();
-                int4_cfg["NR_I4_DIR"] = (i4root / "vit").string();
-                int4_cfg["NR_I4_WEIGHTS"] = i4weights.string();
-                // at rasters padded only from the image's edge (1440p class) the later ViT blocks' own tables and weights
-                // (nr_graph.cpp g_vit_sink); without them the int4 layers stay off there and Performance runs
-                const std::filesystem::path sweights = data / "aco-cache" / "dlssnr-small-optimized-int4-sink.nrb";
-                if (std::filesystem::is_directory(i4root / "vit-sink", ec) && std::filesystem::is_regular_file(sweights, ec)) {
-                    int4_cfg["NR_I4_DIR_SINK"] = (i4root / "vit-sink").string();
-                    int4_cfg["NR_I4_WEIGHTS_SINK"] = sweights.string();
-                } else {
-                    nr::logf("[nr] CC_SMALL_FP8_OPTIMIZED ultra performance: no int4 weights for 1440p-class frames: Performance there");
-                }
-                std::filesystem::create_directories(i4root / "pipeline-binaries", ec);
-                if (!ec) int4_cfg["NR_I4_CACHE"] = (i4root / "pipeline-binaries").string();
-                const auto t = slurp((i4root / "settings.txt").string());
-                nr::int4_settings(std::string(t.begin(), t.end()), int4_cfg);
-            }
-        }
-        impl_->int4 = int4;
-#else
-        ultra = false;
-#endif
-        nr::logf("[nr] CC_SMALL_FP8_OPTIMIZED (layers: %s)", ultra ? "ultra performance" : perf ? "performance" : "quality");
-        impl_->small_fp8_performance = perf;
-        impl_->small_fp8_ultra = ultra;
-        impl_->layers = ultra ? nr::kLayersUltra : perf ? nr::kLayersPerformance : nr::kLayersQuality;
-    }
     // Where the pass's own cost is measured. Two queries per ring slot. A queue
     // family is allowed to report no timestamp bits - then there is no pool, and
     // every accessor answers zero rather than a number made up from a clock.
@@ -2789,10 +2728,8 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
         "--source-height", std::to_string(mh), "--accumulation", config.accumulation,
         "--pipeline-cache", (installed ? data / arch_cache(config.arch) : root / "dlssnr-amd.pipelinecache").string()};
     if (small_fp8_optimized || optimized) {   // their own shaders (ACO SPIR-V: kept with ACO on) and pipeline caches
-        const std::filesystem::path own = small_fp8_optimized ? impl_->small_fp8_performance ? sroot : xroot : oroot;
-        const char* cache = small_fp8_optimized ? impl_->small_fp8_performance ? "pipeline-small-optimized-performance.nrb"
-                                                                               : "pipeline-small-optimized.nrb"
-                                                : "pipeline-optimized.nrb";
+        const auto& own = small_fp8_optimized ? xroot : oroot;
+        const char* cache = small_fp8_optimized ? "pipeline-r4-small.nrb" : "pipeline-r4-silver.nrb";
         for (size_t i = 0; i + 1 < arguments.size(); ++i) {
             if (arguments[i] == "--spv-dir") arguments[i + 1] = (own / "shaders").string();
             if (arguments[i] == "--pipeline-cache") arguments[i + 1] = (data / "aco-cache" / cache).string();
@@ -2809,22 +2746,13 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
 #endif
     // The weights as one file (windows/build/pack_model.py); the names inside are
     // the relative paths the graph asks for under --unpacked.
-#if NR_INT4
-    const bool perf_pack = int4 && impl_->layers >= nr::kLayersPerformance;   // Performance / Ultra Performance: the
-                                                                              // pack's "performance/" entries
-#else
-    const bool perf_pack = false;
-#endif
     if (installed) {
-        const auto pack = small_fp8_optimized ? data / "aco-cache" / "dlssnr-small-optimized.nrb"
-                          : optimized ? data / "aco-cache" / "dlssnr-optimized.nrb"
+        const auto pack = small_fp8_optimized ? data / "aco-cache" / "r4-small.nrb"
+                          : optimized ? data / "aco-cache" / "r4-silver.nrb"
                           : data / (network == NetworkModel::SmallFp8 ? "dlssnr-small.bin" : "dlssnr.bin");
         if (!std::filesystem::is_regular_file(pack))
             throw std::runtime_error("missing " + pack.string() + " (run install.ps1 again)");
         arguments.push_back("--model-pack"); arguments.push_back(pack.string());
-        if ((optimized && perf_pack) || (small_fp8_optimized && impl_->small_fp8_performance)) {
-            arguments.push_back("--model-pack-variant"); arguments.push_back("performance");
-        }
     }
     // One pass at the frame's own extent, not linear: every kernel only samples
     // the input image, so it can be the frame's own format filled by a copy.
@@ -2891,8 +2819,8 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
                 same[i + 1].clear();
         if (config.share) {
             const RuntimeCore& c = *config.share;
-            if (c.arguments == same && c.network == network && c.work_w == native.width && c.work_h == native.height &&
-                mh <= c.source_h) {
+            if (c.arguments == same && c.network == network && c.optimized_silver == optimized &&
+                c.work_w == native.width && c.work_h == native.height && mh <= c.source_h) {
                 s.share = c.graph;
                 s.share_slot = c.slot;
             }
@@ -3237,8 +3165,9 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
             ? (!aco.empty() && !gfx11_slim ? std::filesystem::path(aco) / "shaders/temporal"
                : installed ? native_shaders / "temporal" : root / "build/windows/rdna4/network/temporal")
             : std::filesystem::path(temporal_config.shaders));
+        const auto motion_shaders = shaders; // Both RDNA4 packs use the unchanged motion kernels.
         if (small_fp8_optimized)
-            shaders = std::filesystem::canonical((impl_->small_fp8_performance ? sroot : xroot) / "shaders" / "temporal");
+            shaders = std::filesystem::canonical(xroot / "shaders" / "temporal");
         if (optimized) shaders = std::filesystem::canonical(oroot / "shaders" / "temporal");
 #if NR_INT4
         // with the int4 layers, the temporal pre/post variants built with their network's defines: int4/shaders/temporal
@@ -3338,13 +3267,13 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
                 // not read, and the coarsest level is bound there as a valid
                 // descriptor that nothing touches.
                 auto* src = k ? &t.luma[p][k - 1] : &t.luma[p][kTemporalLevels - 1];
-                t.luma_kernel[p][k].create(s.ctx, (shaders / "motion_luma.spv").string(), {},
+                t.luma_kernel[p][k].create(s.ctx, (motion_shaders / "motion_luma.spv").string(), {},
                                            sizeof(Temporal::LumaPush),
                                            {&s.tex_in, src, &t.luma[p][k]});
                 // Likewise, the coarsest flow pass runs with first=1 and never
                 // reads flow_in, so it may point at its own output.
                 const bool first = k == kTemporalLevels - 1;
-                t.flow_kernel[p][k].create(s.ctx, (shaders / "motion_estimate.spv").string(), {},
+                t.flow_kernel[p][k].create(s.ctx, (motion_shaders / "motion_estimate.spv").string(), {},
                                            sizeof(Temporal::FlowPush),
                                            {&t.luma[p][k], &t.luma[1 - p][k],
                                             first ? &t.flow[k] : &t.flow[k + 1], &t.flow[k]});
@@ -3489,10 +3418,11 @@ std::shared_ptr<const RuntimeCore> Runtime::share_for(uint32_t width, uint32_t h
     if (!s.core || !width || !height) return nullptr;
     const uint32_t mw = model_extent(width, impl_->model_scale), mh = model_extent(height, impl_->model_scale);
     if (impl_->native_compose && (mw != width || mh != height)) return nullptr;
-    const auto native = make_native_plan(mw, mh, impl_->network);
+    const auto native = make_native_plan(mw, mh, impl_->network, impl_->optimized);
     if (native.width != impl_->work_w || native.height != impl_->work_h || mh > s.core->source_h) return nullptr;
     auto c = std::make_shared<RuntimeCore>();
     c->graph = s.core; c->slot = s.arenas; c->arguments = impl_->share_arguments; c->network = impl_->network;
+    c->optimized_silver = impl_->optimized;
     c->work_w = impl_->work_w; c->work_h = impl_->work_h;
     c->source_w = s.core->source_w; c->source_h = s.core->source_h;
     return c;
@@ -3525,6 +3455,7 @@ std::shared_ptr<const RuntimeCore> Runtime::plan() const {
     if (!s.core) return nullptr;
     auto c = std::make_shared<RuntimeCore>();
     c->graph = s.core; c->arguments = impl_->share_arguments; c->network = impl_->network;
+    c->optimized_silver = impl_->optimized;
     c->work_w = impl_->work_w; c->work_h = impl_->work_h;
     c->source_w = s.core->source_w; c->source_h = s.core->source_h;
     return c;
@@ -3532,7 +3463,8 @@ std::shared_ptr<const RuntimeCore> Runtime::plan() const {
 
 std::shared_ptr<const RuntimeCore> Runtime::with_slot_of(const std::shared_ptr<const RuntimeCore>& plan) const {
     const auto& s = impl_->session;
-    if (!plan || !plan->graph || !s.arenas || plan->arguments != impl_->share_arguments || plan->network != impl_->network)
+    if (!plan || !plan->graph || !s.arenas || plan->arguments != impl_->share_arguments ||
+        plan->network != impl_->network || plan->optimized_silver != impl_->optimized)
         return nullptr;
     const GraphCore& g = *plan->graph;
     const GraphArenas& a = *s.arenas;
@@ -3714,7 +3646,7 @@ bool reload_network(const HostDevice& host, const RuntimeCore& core, const std::
 bool core_runs(const RuntimeCore& c, uint32_t width, uint32_t height, float scale, bool native_compose) {
     const uint32_t mw = model_extent(width, scale), mh = model_extent(height, scale);
     if (native_compose && (mw != width || mh != height)) return false;
-    const auto native = make_native_plan(mw, mh, c.network);
+    const auto native = make_native_plan(mw, mh, c.network, c.optimized_silver);
     return native.width == c.work_w && native.height == c.work_h && mh <= c.source_h;
 }
 

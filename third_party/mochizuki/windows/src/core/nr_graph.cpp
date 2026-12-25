@@ -288,7 +288,7 @@ static const float* vkpool_heads(int block, size_t tokens) {   // null: the laye
     const auto it = g_vkpool.heads.find(block);
     return it == g_vkpool.heads.end() || tokens < g_vkpool.min_tokens || g_vit_sink ? nullptr : it->second.data();
 }
-// CC_SMALL_FP8_OPTIMIZED (marker vit-tail.txt, every level): a ViT token raster that ends in rows whose C=512 sources lie
+// Reuse identical padding on any compatible ViT. A token raster that ends in rows whose C=512 sources lie
 // past the C=512 grid (4K: rows 34-35 of 36) holds those tokens all zero at the first ViT block (FinalHead never writes
 // them) and equal to each other at every later block (a token's update reads only itself and the keys every token
 // shares). So does a column past the grid (1080p: columns 30-31 of 32), so where the raster has both, the last token
@@ -338,7 +338,10 @@ static bool tchain_pair(const std::string& p, const std::string& q) {
 // after their push block as this file declares it (gemm1x1 pipelines therefore
 // all build NR_GEMM_REMAP_PC=1, so their block ends with `remap` like PushGemm).
 static bool tchain_kern(const std::string& k00) {
-    // the decoder's copies (block-routes.txt, CC_SMALL_FP8_OPTIMIZED's fswin32nhd) chain like their base kernels
+    // The routed FP8 blocks carry the same tile counter as their base kernels,
+    // including in builds without the older INT4 levels.
+    if (k00 == "fswin32p" || k00 == "fswin32nhp" || k00 == "fswin32rv" || k00 == "fswin32nhrv")
+        return tchain_kern("fswin32");
     if (k00 == "fswin32d" || k00 == "fswin32v") return tchain_kern("fswin32");
     if (k00 == "fswin32nhd" || k00 == "fswin32nhv") return tchain_kern("fswin32nh");
     // Optimized layers Performance: encoder block 2 keeps its real attention on these copies (route "e")
@@ -847,6 +850,21 @@ static bool g_host_shapes = false;
 // (the audit where the head scales are packed): they take the `<kernel>nh`
 // pipeline, built with NR_EXP_NOHI. NR_EXP_NOHI=0 in the environment keeps them.
 static std::set<std::pair<int, int>> g_nohi;
+// |logit| <= 1.139|s| + 0.006 (unit-normalised q, k and e4m3 rounding).
+// With margin, a head can skip the upper clamp when every baked bias plus
+// 0.044921875 * (1.2|s| + 0.05) stays within the limit. Missing or NaN data
+// must keep the clamp.
+static uint32_t nohi_head_mask(const std::vector<float>& bias, const std::vector<float>& scales, int heads) {
+    if (heads <= 0 || heads > 32 || bias.size() != size_t(heads) * 4096 || scales.size() < size_t(heads)) return 0;
+    uint32_t mask = 0;
+    for (int h = 0; h < heads; ++h) {
+        const double sa = 0.044921875 * (1.2 * std::fabs(double(scales[size_t(h)])) + 0.05);
+        const auto first = bias.begin() + size_t(h) * 4096;
+        if (std::all_of(first, first + 4096, [sa](float b) { return double(b) + sa <= 1.5693359375; }))
+            mask |= 1u << h;
+    }
+    return mask;
+}
 static std::vector<float> g_audit_bias;   // the baked position bias of the step being packed
 static int g_ds_raster = -1;   // -1 = the table, 0 = always VW, 1 = always 4*gx
 static void ds_raster(int gx, int gy, size_t VW, size_t VH, size_t& Wp, size_t& Hp) {
@@ -1632,6 +1650,10 @@ struct NrSession {
 // first. An id, not an address: a freed plan's address can come back for another.
 // RDNA3: an arena's FP16 twin (nrvk::Context::fp16_twin) goes with the arena, twice its bytes.
 inline void free_buffer(VkDevice device, nrvk::Buffer& b) {
+    if (b.handle) {
+        std::lock_guard<std::mutex> lock(nrvk::buffer_sizes_lock());
+        nrvk::buffer_sizes().erase(b.handle);
+    }
     if (b.mapped) vkUnmapMemory(device, b.memory);
     if (b.handle) vkDestroyBuffer(device, b.handle, nullptr);
     if (b.memory) vkFreeMemory(device, b.memory, nullptr);
@@ -1851,6 +1873,8 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     // CC_SMALL_FP8_OPTIMIZED (build_network.py --network CC_SMALL_FP8_OPTIMIZED): fixed-attention.txt lists the pipelines whose window
     // attention is a fixed probability table (NR_FIXP); the table follows each one-head C=32 layer's bias.
     const bool fixed_attention = std::filesystem::exists(spv_dir + "/fixed-attention.txt");
+    // Only the two fitted RDNA4 networks use this padding and word 22 as a head mask.
+    const bool rdna4_fitted = !g_fp16 && std::filesystem::exists(spv_dir + "/vit-padding.txt");
     g_vkpool = {};
     if (const std::string vm = spv_dir + "/vit-kv-pool.txt"; std::filesystem::exists(vm)) {
         std::ifstream f(nr::u8::path(vm));
@@ -1922,6 +1946,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     }
     g_host_shapes = host_boundary;
     g_nohi.clear(); g_audit_bias.clear();
+    std::map<std::pair<int, int>, uint32_t> nohi_heads;
 #if NR_INT4
     // the int4 state too - one process may build a network with and one without int4 layers in turn (an Optimized
     // layers switch)
@@ -1953,7 +1978,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             vit_last = s.block; vit_last_layer = s.layer;
         }
     if (vit_first < 0) throw std::runtime_error("plan has no ViT blocks");
-    // ---- the ViT raster's padding (CC_SMALL_FP8_OPTIMIZED; the working extent's own, so a network shared by the resize
+    // ---- the ViT raster's padding (the working extent's own, so a network shared by the resize
     // path's other source extents decides the same): rows / columns at or past the working extent's C=512 cells (ih,
     // iw) but inside the C=512 grid (hc, wc) are padding computed with the image's edge in b9 / b10's windows; past the
     // grid, padding of plain zeros.
@@ -1970,7 +1995,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         const int edge_rows = std::max(0, std::min(rh, gr) - zr), zero_rows = std::max(0, rh - std::max(zr, gr));
         const int edge_cols = std::max(0, std::min(rw, gc) - zc), zero_cols = std::max(0, rw - std::max(zc, gc));
         const bool small_fp8_optimized = std::filesystem::exists(spv_dir + "/vit-tail.txt");   // the marker of all its levels
-        if (small_fp8_optimized && zero_rows > 0) {
+        if (zero_rows > 0 && (small_fp8_optimized || rdna4_fitted)) {
             // the token that stands for the zero rows: their first, or with zero columns the one before it (its row's
             // last, a zero column's)
             const uint32_t rep = uint32_t(std::max(zr, gr) * rw) - (zero_cols > 0 ? 1u : 0u);
@@ -2745,18 +2770,11 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                 p.rs_off = residual_half ? uint32_t(put_f16(rs)/2) : uint32_t(put_f32(rs)/4);
                 p.ars_off = residual_half ? uint32_t(put_f16(ars)/2) : uint32_t(put_f32(ars)/4);
                 p.s_off = uint32_t(put_f32(sc) / 4);
-                if (C == 32 && g_audit_bias.size() == size_t(heads) * 4096 && sc.size() >= size_t(heads)) {
-                    // |logit| <= |q^|.|k^| <= 1.139|s| + 0.006 (unit-normalised q, k; e4m3 rounding at
-                    // most 1/16 relative plus half a subnormal step; f16 norm within 2^-9); with margin
-                    // 1.2|s| + 0.05. The upper clamp is dead when every baked bias + 0.044921875 * that
-                    // bound stays at or below it.
-                    bool dead = true;
-                    for (int h = 0; h < heads && dead; ++h) {
-                        const double sa = 0.044921875 * (1.2 * std::fabs(double(sc[size_t(h)])) + 0.05);
-                        for (int i = 0; i < 4096 && dead; ++i)
-                            if (!(double(g_audit_bias[size_t(h) * 4096 + size_t(i)]) + sa <= 1.5693359375)) dead = false;
-                    }
-                    if (dead) g_nohi.insert({s.block, s.layer});
+                if (C == 32 || rdna4_fitted) {
+                    const uint32_t hm = nohi_head_mask(g_audit_bias, sc, heads);
+                    if (C == 32 && heads > 0 && heads <= 32 && hm == (0xffffffffu >> (32 - heads)))
+                        g_nohi.insert({s.block, s.layer});
+                    if (rdna4_fitted) nohi_heads[{s.block, s.layer}] = hm;
                 }
                 auto diag = [&](const std::vector<float>& v) {
                     std::vector<uint8_t> t(size_t(C / 16) * 256 * 2, 0);
@@ -3831,7 +3849,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                 std::vector<float> sc(16, 1.0f);
                 for (size_t h = 0; h < 16 && 4 * h + 4 <= tail.size(); ++h)
                     std::memcpy(&sc[h], &tail[4 * h], 4);
-                // CC_SILVER_AARDWOLD_OPTIMIZED (marker <spv-dir>/const-heads.txt): heads whose P is 1/64 for
+                // With const-heads.txt, heads whose P is 1/64 for
                 // every input (all bias entries + 1.2|s| + 0.05 <= -6.25: every exponential at the lower clamp)
                 // carry 0x7FC00001 in their scale slot; attn.comp then skips their Q/K projection and softmax.
                 if (std::filesystem::exists(spv_dir + "/const-heads.txt") && attn_bias.size() == 16u * 4096u) {
@@ -4774,8 +4792,8 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                            fp(disp[j + 1]).tiles_y == fp(disp[i]).tiles_y &&
                            fp(disp[j + 1]).x_off == fp(disp[j]).o_off)
                         ++j;
-                // One plain layer is a run too when a DS or UPS folds into it (the small
-                // model has one plain layer a level); a lone plain layer stays as it is.
+                // A plain layer forms a run when a DS or UPS folds into it, as in
+                // CC_SMALL_FP8. Leave an isolated plain layer unchanged.
                 const bool short_run = j == i;
                 // The fused downsample that follows the run joins it as
                 // its last layer - same body, same tiles, the DS epilogue behind
@@ -4820,6 +4838,19 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                 }
                 std::vector<uint8_t> recs(size_t(n) * sizeof(PersistRec));
                 std::memcpy(recs.data(), rec.data(), recs.size());
+                if (rdna4_fitted) {
+                    // NR_EXP_NOHI_HEAD reads word 22 of the GPU copy. Preserve the
+                    // CPU window counts for dependency construction below.
+                    static_assert(offsetof(PersistRec, windows) == 22 * sizeof(uint32_t));
+                    const auto* nohi = std::getenv("NR_EXP_NOHI");
+                    const bool enabled = !nohi || std::atoi(nohi) != 0;
+                    for (uint32_t k = 0; k < n; ++k) {
+                        const Step* step = lay[k]->s;
+                        const auto it = step ? nohi_heads.find({step->block, step->layer}) : nohi_heads.end();
+                        const uint32_t hm = enabled && it != nohi_heads.end() ? it->second : 0u;
+                        std::memcpy(recs.data() + size_t(k) * sizeof(PersistRec) + offsetof(PersistRec, windows), &hm, sizeof hm);
+                    }
+                }
                 // The workgroup count. Items are claimed off a counter now, so
                 // this is a throughput choice and no longer a correctness one:
                 // a claimed item's owner is resident by construction, whatever

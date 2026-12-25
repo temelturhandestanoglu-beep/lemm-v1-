@@ -75,7 +75,7 @@ NativePlan plan_for(const Record (&records)[N], const char* fingerprint, uint32_
     uint32_t ax = 1u << probe.nx, ay = 1u << probe.ny;
     // The real DLL aligns an axis to twice that when the pre block's output along it,
     // up((n + 1) / 2, 4), is 4 mod 8 (measured against nvngx_dlssnr 310.9: 1080 -> 1152).
-    // CC_SMALL_FP8 only; CC_SILVER_AARDWOLD keeps its previous extents.
+    // Both Small variants and fitted RDNA4 Silver. Standard Silver keeps its previous extents.
     if (dll_align) {
         if (up((width + 1) / 2, 4) % 8 == 4) ax *= 2;
         if (up((height + 1) / 2, 4) % 8 == 4) ay *= 2;
@@ -88,8 +88,8 @@ NativePlan plan_for(const Record (&records)[N], const char* fingerprint, uint32_
     result.model = fingerprint;
     return result;
 }
-NativePlan make_native_plan(uint32_t width, uint32_t height, NetworkModel model) {
+NativePlan make_native_plan(uint32_t width, uint32_t height, NetworkModel model, bool optimized_silver) {
     return model == NetworkModel::SmallFp8 ? plan_for(records_small_fp8, model_fingerprint_small_fp8, width, height, true)
-                                        : plan_for(records, model_fingerprint, width, height, false);
+                                        : plan_for(records, model_fingerprint, width, height, optimized_silver);
 }
 } // namespace nr

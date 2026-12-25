@@ -12,5 +12,5 @@ struct NativePlan {
 // preset 2): same layer shapes and kernels, fewer blocks.
 enum class NetworkModel { SilverAardwold, SmallFp8 };
 NativePlan make_native_plan(uint32_t source_width, uint32_t source_height,
-                            NetworkModel model = NetworkModel::SilverAardwold);
+                            NetworkModel model = NetworkModel::SilverAardwold, bool optimized_silver = false);
 }

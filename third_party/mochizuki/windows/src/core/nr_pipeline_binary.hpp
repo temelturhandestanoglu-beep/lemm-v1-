@@ -566,7 +566,13 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
                            const std::string& path,const uint32_t* code,size_t bytes,VkPipeline* out,uint32_t push_bytes) {
     pal::require(enabled(device),"binary mode was not enabled when this device was created");
     auto h=pal::hash(code,bytes);
-    const auto record_bytes=pal::load(dir+"/records/"+keyname(h));
+    // Identical SPIR-V may have a different machine-code record in 0.1.2.
+    // Determine its family per job, including when compiling on a worker.
+    auto family = nr::u8::path(path).parent_path();
+    if (family.filename() == "temporal") family = family.parent_path();
+    const bool fitted = family.filename() == "shaders" &&
+        (family.parent_path().filename() == "r4-small" || family.parent_path().filename() == "r4-silver");
+    const auto record_bytes=pal::load(dir+(fitted ? "/r4/records/" : "/records/")+keyname(h));
     auto record=pal::Record::parse(record_bytes);
     pal::require(record.spv_hash==h,"SPIR-V record mismatch");
     std::array<uint32_t,3> workgroup{};
@@ -611,7 +617,14 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
                     return true;
         return false;
     };
-    if (findTemplate(name) || findTemplate(alias_of(name)))
+    const auto alias = [&]() -> std::string {
+        if (fitted) {
+            if (name == "g_fswin32p.spv" || name == "g_fswin32rv.spv") return "g_fswin32.spv";
+            if (name == "g_fswin32nhp.spv" || name == "g_fswin32nhrv.spv") return "g_fswin32nh.spv";
+        }
+        return alias_of(name);
+    };
+    if (findTemplate(name) || findTemplate(alias()))
     {
         const size_t shellBytes = words.size() * sizeof(uint32_t);
         const bool native = native_shell(name);
