@@ -52,3 +52,7 @@ ChatGPT'nin hazırladığı paket eski ayarı Mochizuki'nin tek hızlı ağına 
 ## Denenmeyenler
 
 Eski oyunlarda gecikmeyi azalt, OpenFG 3×, Black Flag Resynced, Space Marine, BO2.
+
+## Mustafa'nın gözlemi: gecikme seçeneği (26 Aralık 01.28)
+
+"Gecikme seçeneği çok iyi ama XeMFG'de çalışıyor, OpenFG'de o kadar da bir şey fark etmedi." Günlüğü yok; oyun, çarpan ve sürüm yazılmadı. Yukarıdaki "denenmedi" sözü yalnız bu rapordaki oturumlar içindir.

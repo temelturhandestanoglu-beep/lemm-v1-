@@ -100,3 +100,14 @@ FPS en kötü −%0,076; ağır oyunlarda 24 oturumun ortalaması −%0,04. Oyun
 **Düzeltmeler.** 11.30'daki mesajda World at War'ın ve CoD2'nin kendi çizimi "1 ms'nin altında" diye kesin yazılmıştı; 0,9 ve 0,6 ms modelin varsayımı. 4K ağır oyundaki takılma "3–4 dakikada bir" değil, 2–4 dakikada bir.
 
 Betikler: `canli/` (`model.h` + `Canli.h` yeni kural, `Eski.h` önceki kural).
+
+## Oyunda ilk söz (26 Aralık 01.28)
+
+Mustafa: XeMFG'de çok iyi, OpenFG'de belirgin fark yok. **Model bunu öngörmüyordu** (Call of Duty 2, OpenFG 2×: 41–46 → 27–36 ms). 24 Aralık'ta OpenFG ile oyun kare başına 13,6 ms bekliyordu, yani azaltılacak pay vardı.
+
+Kod okuması (`08e6440e`): işaret (`Beat219::Tell`) kare üretiminden önce, ikisinde ortak yolda veriliyor; OpenFG'ye özel bir kapı yok. Kare üretiminden sonrası ayrı: OpenFG gerçek kareyi kendi zamanlayıcısıyla gösteriyor ve `ThrottleToGpu` host'u önceki üretim bitene kadar bekletiyor. Sebep bulunmadı. İki olasılık:
+
+1. Tutma OpenFG'de başlamıyor ya da sık bırakılıyor.
+2. Tutma çalışıyor, kazanç OpenFG'nin gösterme sırasında geri gidiyor.
+
+Ayıran satırlar `dx9-x86.log`'da: `late start: held/let go` ve 3.600 karede bir `late start: … frames held, … ms a frame`.
