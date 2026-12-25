@@ -93,7 +93,7 @@ dx9 = {
 
 
 # 2.1.19: the hold's own file. Everything it changes elsewhere is reversed line by line.
-added = {'tools/dx9-x86/Latency219.h': b"c61e0de4497c6487abfc14f06fbbf34628e86ac2"}
+added = {'tools/dx9-x86/Latency219.h': b"ee0d1cae3a340d42e386a6151eeeab64adcf146f"}
 
 
 def original(entry):
