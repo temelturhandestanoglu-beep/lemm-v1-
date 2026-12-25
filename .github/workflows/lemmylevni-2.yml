@@ -111,6 +111,7 @@ jobs:
           source tests/ci_vulkan218.sh
           bash tests/mochi_core219.sh
           python3 -B tests/lemmylevni2/rdna4_219.py
+          python3 -I -B tests/lemmylevni2/rdna4_modes219.py
           curl -fsSL --retry 3 https://github.com/KhronosGroup/glslang/releases/download/16.5.0/glslang-16.5.0-linux-x86_64-release.tar.gz -o "$RUNNER_TEMP/glslang219.tar.gz"
           echo "b9b1f96acb898a62251b171f7695efcecfc206a530299054071919b06820f657  $RUNNER_TEMP/glslang219.tar.gz" | sha256sum -c -
           mkdir -p third_party/mochizuki/toolchain/glslang
