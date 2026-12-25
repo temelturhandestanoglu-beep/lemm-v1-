@@ -1024,4 +1024,18 @@ jobs:
           $kopru = Get-Content (Join-Path $alt 'dxgi-x86.log')
           # Every picture went over the bridge: both sizes and the second swapchain, and the program never had to present by itself.
           if (@($kopru -match 'stage \d+: .*: ready').Count -lt 7 -or ($kopru -match 'host lost|failed|natively')) { Write-Host 'The bridge did not carry the frames'; $kod++ }
+          # Once more with 2.1.19's late start on. No NR runs here, so there is nothing to hold for: the option must reach the
+          # game's side over the pipe and change nothing.
+          $ini = Join-Path $alt 'OptiScaler.ini'
+          $metin = [IO.File]::ReadAllText($ini)
+          $bolum = [regex] '(?m)^\[DlssNr\](?=\r?$)'
+          if ($bolum.Matches($metin).Count -ne 1) { throw 'one [DlssNr] section expected' }
+          [IO.File]::WriteAllText($ini, $bolum.Replace($metin, "[DlssNr]`r`nGame32LateStart=true"))
+          $once = @($kopru).Count   # (both programs append to their logs)
+          & (Join-Path $oyun 'acilis217.exe') 1 dx11 leave11
+          $kod += $LASTEXITCODE
+          $kopru = @(Get-Content (Join-Path $alt 'dxgi-x86.log') | Select-Object -Skip $once)
+          $kopru
+          if (@($kopru -match 'stage \d+: .*: ready').Count -lt 7 -or ($kopru -match 'host lost|failed|natively')) { Write-Host 'The bridge did not carry the frames with the late start on'; $kod++ }
+          if (@($kopru -match 'late start on').Count -lt 1) { Write-Host 'The late start did not reach the game side'; $kod++ }
           exit $kod
