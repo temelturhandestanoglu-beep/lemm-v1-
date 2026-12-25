@@ -1,0 +1,69 @@
+# Research only (arastirma/2.1.19/opennr-082). Builds nothing that is shipped and publishes nothing.
+# The tests that came with OpenNR 0.8.2's fixes, on the code before them (2ea14203, the 2.1.19 test package of 25 December 04.54):
+# each one has to fail there. The same tests on the fixed code run in the product branch's own workflow.
+name: OpenNR 0.8.2 fixes, red on the code before them
+on:
+  push:
+    branches: ['arastirma/claude-ogrenilmis-gecis']
+    paths: ['.github/workflows/onr082-kirmizi.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  kirmizi:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      ESKI: 2ea1420320fd0d850d0132201f5fa8a884534851
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4bf74a4ffd9e2b3ecb4f77623f23c3d3743b70d6
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: The package before the fixes, and AMD's frame generation library
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git submodule update --init --depth=1 external/FidelityFX-SDK-v2.4
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17829360298/zip" > "$RUNNER_TEMP/eski.zip"
+          7z x -y -o"$RUNNER_TEMP/paket" "$RUNNER_TEMP/eski.zip" > /dev/null
+          find "$RUNNER_TEMP/paket" -iname 'OptiScaler.dll' -size +5M | head -3
+          cp "$(find "$RUNNER_TEMP/paket" -iname 'OptiScaler.dll' -size +5M | head -1)" "$RUNNER_TEMP/eski-OptiScaler.dll"
+      - name: The adapter list, two Streamline files (the old OptiScaler.dll)
+        shell: cmd
+        run: |
+          call tools\test-onr082.cmd "%RUNNER_TEMP%\eski-OptiScaler.dll" > "%RUNNER_TEMP%\onr.txt" 2>&1
+          set KOD=%errorlevel%
+          type "%RUNNER_TEMP%\onr.txt"
+          echo exit %KOD%
+          if not "%KOD%"=="1" exit /b 1
+          exit /b 0
+      - name: The 32-bit bridge's window, settings and joystick (the old bridge)
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          git checkout -q %ESKI% -- tools/dx9-x86 OptiScaler/misc/HiddenWindow.h || exit /b 1
+          call tools\test-x86-bridge.cmd > "%RUNNER_TEMP%\x86.txt" 2>&1
+          set KOD=%errorlevel%
+          type "%RUNNER_TEMP%\x86.txt"
+          echo exit %KOD%
+          if not "%KOD%"=="1" exit /b 1
+          exit /b 0
+      - name: The command list with two split transitions open (the old book)
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          git checkout -q %ESKI% -- OptiScaler/dlssnr/submission || exit /b 1
+          call tools\test-mochizuki-list-split.cmd "%RUNNER_TEMP%" > "%RUNNER_TEMP%\liste.txt" 2>&1
+          set KOD=%errorlevel%
+          type "%RUNNER_TEMP%\liste.txt"
+          echo exit %KOD%
+          if "%KOD%"=="0" exit /b 1
+          findstr /c:"split transition" "%RUNNER_TEMP%\liste.txt" || exit /b 1
+          exit /b 0
