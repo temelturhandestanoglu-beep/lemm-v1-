@@ -67,3 +67,22 @@ jobs:
           if "%KOD%"=="0" exit /b 1
           findstr /c:"split transition" "%RUNNER_TEMP%\liste.txt" || exit /b 1
           exit /b 0
+  # The same two scripts on the fixed code, before the product branch's own long run.
+  yesil:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1a75b9f8d51badba9a2cb64257ecb0fc906dc9f8
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: The 32-bit bridge's window, settings and joystick
+        shell: cmd
+        run: call tools\test-x86-bridge.cmd
+      - name: The command list with two split transitions open
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: call tools\test-mochizuki-list-split.cmd "%RUNNER_TEMP%"
