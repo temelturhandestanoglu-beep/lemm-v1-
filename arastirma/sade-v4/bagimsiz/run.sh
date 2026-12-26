@@ -7,6 +7,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 case "${2:-first}" in
   first) gen=make; methods=(linear axis trim clear);;
   second) gen=second; methods=(neutral luma pulse4 react);;
+  third) gen=third; methods=(phase relay prism grain8);;
   *) exit 2;;
 esac
 sha256sum -c arastirma/sade-v4/v3.sha256
