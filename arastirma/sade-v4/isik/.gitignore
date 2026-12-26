@@ -1,1 +1,11 @@
 /static/
+# Raw CPU captures plus the regenerated comparison matrix are in the ZIP.
+/advance.json
+/light.json
+/evidence/scores.json
+/explore.json
+/extra.json
+/extra2.json
+/spot.json
+/focus.json
+/filter.json

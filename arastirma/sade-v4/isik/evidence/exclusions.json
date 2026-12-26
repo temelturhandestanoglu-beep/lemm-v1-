@@ -1,0 +1,508 @@
+{
+ "V3": {
+  "dark.trail": [
+   0,
+   8
+  ],
+  "dark.fluct": [
+   0,
+   8
+  ],
+  "dark_walk.first6": [
+   0,
+   4
+  ],
+  "effects.near1": [
+   0,
+   8
+  ],
+  "effects.near2": [
+   0,
+   8
+  ],
+  "intact.trail": [
+   0,
+   12
+  ],
+  "intact.fluct": [
+   0,
+   12
+  ],
+  "light.first6": [
+   0,
+   24
+  ],
+  "walk.temporal": [
+   0,
+   12
+  ],
+  "pan.temporal": [
+   0,
+   12
+  ],
+  "spill.rmse": [
+   0,
+   2
+  ]
+ },
+ "hybrid": {
+  "dark.trail": [
+   8,
+   8
+  ],
+  "dark.fluct": [
+   7,
+   8
+  ],
+  "dark_walk.first6": [
+   2,
+   4
+  ],
+  "effects.near1": [
+   6,
+   8
+  ],
+  "effects.near2": [
+   4,
+   8
+  ],
+  "intact.trail": [
+   7,
+   12
+  ],
+  "intact.fluct": [
+   6,
+   12
+  ],
+  "light.first6": [
+   21,
+   24
+  ],
+  "walk.temporal": [
+   8,
+   12
+  ],
+  "pan.temporal": [
+   3,
+   12
+  ],
+  "spill.rmse": [
+   2,
+   2
+  ]
+ },
+ "shade": {
+  "dark.trail": [
+   0,
+   8
+  ],
+  "dark.fluct": [
+   0,
+   8
+  ],
+  "dark_walk.first6": [
+   0,
+   4
+  ],
+  "effects.near1": [
+   6,
+   8
+  ],
+  "effects.near2": [
+   4,
+   8
+  ],
+  "intact.trail": [
+   6,
+   12
+  ],
+  "intact.fluct": [
+   7,
+   12
+  ],
+  "light.first6": [
+   21,
+   24
+  ],
+  "walk.temporal": [
+   10,
+   12
+  ],
+  "pan.temporal": [
+   3,
+   12
+  ],
+  "spill.rmse": [
+   2,
+   2
+  ]
+ },
+ "join": {
+  "dark.trail": [
+   0,
+   8
+  ],
+  "dark.fluct": [
+   0,
+   8
+  ],
+  "dark_walk.first6": [
+   0,
+   4
+  ],
+  "effects.near1": [
+   4,
+   8
+  ],
+  "effects.near2": [
+   4,
+   8
+  ],
+  "intact.trail": [
+   5,
+   12
+  ],
+  "intact.fluct": [
+   9,
+   12
+  ],
+  "light.first6": [
+   10,
+   24
+  ],
+  "walk.temporal": [
+   10,
+   12
+  ],
+  "pan.temporal": [
+   3,
+   12
+  ],
+  "spill.rmse": [
+   2,
+   2
+  ]
+ },
+ "ridge": {
+  "dark.trail": [
+   0,
+   8
+  ],
+  "dark.fluct": [
+   0,
+   8
+  ],
+  "dark_walk.first6": [
+   2,
+   4
+  ],
+  "effects.near1": [
+   6,
+   8
+  ],
+  "effects.near2": [
+   4,
+   8
+  ],
+  "intact.trail": [
+   10,
+   12
+  ],
+  "intact.fluct": [
+   5,
+   12
+  ],
+  "light.first6": [
+   16,
+   24
+  ],
+  "walk.temporal": [
+   7,
+   12
+  ],
+  "pan.temporal": [
+   9,
+   12
+  ],
+  "spill.rmse": [
+   2,
+   2
+  ]
+ },
+ "repair": {
+  "dark.trail": [
+   5,
+   8
+  ],
+  "dark.fluct": [
+   8,
+   8
+  ],
+  "dark_walk.first6": [
+   0,
+   4
+  ],
+  "effects.near1": [
+   0,
+   8
+  ],
+  "effects.near2": [
+   4,
+   8
+  ],
+  "intact.trail": [
+   3,
+   12
+  ],
+  "intact.fluct": [
+   12,
+   12
+  ],
+  "light.first6": [
+   3,
+   24
+  ],
+  "walk.temporal": [
+   11,
+   12
+  ],
+  "pan.temporal": [
+   3,
+   12
+  ],
+  "spill.rmse": [
+   2,
+   2
+  ]
+ },
+ "chroma": {
+  "dark.trail": [
+   0,
+   8
+  ],
+  "dark.fluct": [
+   0,
+   8
+  ],
+  "dark_walk.first6": [
+   0,
+   4
+  ],
+  "effects.near1": [
+   0,
+   8
+  ],
+  "effects.near2": [
+   4,
+   8
+  ],
+  "intact.trail": [
+   2,
+   12
+  ],
+  "intact.fluct": [
+   10,
+   12
+  ],
+  "light.first6": [
+   8,
+   24
+  ],
+  "walk.temporal": [
+   12,
+   12
+  ],
+  "pan.temporal": [
+   5,
+   12
+  ],
+  "spill.rmse": [
+   2,
+   2
+  ]
+ },
+ "lean": {
+  "dark.trail": [
+   0,
+   8
+  ],
+  "dark.fluct": [
+   0,
+   8
+  ],
+  "dark_walk.first6": [
+   0,
+   4
+  ],
+  "effects.near1": [
+   0,
+   8
+  ],
+  "effects.near2": [
+   4,
+   8
+  ],
+  "intact.trail": [
+   2,
+   12
+  ],
+  "intact.fluct": [
+   10,
+   12
+  ],
+  "light.first6": [
+   8,
+   24
+  ],
+  "walk.temporal": [
+   9,
+   12
+  ],
+  "pan.temporal": [
+   5,
+   12
+  ],
+  "spill.rmse": [
+   2,
+   2
+  ]
+ },
+ "weave": {
+  "dark.trail": [
+   6,
+   8
+  ],
+  "dark.fluct": [
+   8,
+   8
+  ],
+  "dark_walk.first6": [
+   0,
+   4
+  ],
+  "effects.near1": [
+   0,
+   8
+  ],
+  "effects.near2": [
+   4,
+   8
+  ],
+  "intact.trail": [
+   2,
+   12
+  ],
+  "intact.fluct": [
+   9,
+   12
+  ],
+  "light.first6": [
+   3,
+   24
+  ],
+  "walk.temporal": [
+   12,
+   12
+  ],
+  "pan.temporal": [
+   3,
+   12
+  ],
+  "spill.rmse": [
+   2,
+   2
+  ]
+ },
+ "agree": {
+  "dark.trail": [
+   6,
+   8
+  ],
+  "dark.fluct": [
+   8,
+   8
+  ],
+  "dark_walk.first6": [
+   0,
+   4
+  ],
+  "effects.near1": [
+   0,
+   8
+  ],
+  "effects.near2": [
+   8,
+   8
+  ],
+  "intact.trail": [
+   2,
+   12
+  ],
+  "intact.fluct": [
+   9,
+   12
+  ],
+  "light.first6": [
+   8,
+   24
+  ],
+  "walk.temporal": [
+   12,
+   12
+  ],
+  "pan.temporal": [
+   11,
+   12
+  ],
+  "spill.rmse": [
+   2,
+   2
+  ]
+ },
+ "resolve": {
+  "dark.trail": [
+   6,
+   8
+  ],
+  "dark.fluct": [
+   8,
+   8
+  ],
+  "dark_walk.first6": [
+   0,
+   4
+  ],
+  "effects.near1": [
+   0,
+   8
+  ],
+  "effects.near2": [
+   8,
+   8
+  ],
+  "intact.trail": [
+   4,
+   12
+  ],
+  "intact.fluct": [
+   10,
+   12
+  ],
+  "light.first6": [
+   9,
+   24
+  ],
+  "walk.temporal": [
+   12,
+   12
+  ],
+  "pan.temporal": [
+   5,
+   12
+  ],
+  "spill.rmse": [
+   2,
+   2
+  ]
+ }
+}

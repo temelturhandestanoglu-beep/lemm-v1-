@@ -1,0 +1,32 @@
+{
+  "Lemmylevni-2.1.20-Tam-Kurulum.zip": {
+    "dlssnr-amd/shaders/renodx/renodx_il_sade.spv": {
+      "sha256": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+      "equal": true
+    },
+    "dlssnr-amd/shaders/renodx/renodx_il_sade_ga.spv": {
+      "sha256": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+      "equal": true
+    }
+  },
+  "Lemmylevni-2.1.20-Test-2-Tam-Kurulum.zip": {
+    "dlssnr-amd/shaders/renodx/renodx_il_sade.spv": {
+      "sha256": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+      "equal": true
+    },
+    "dlssnr-amd/shaders/renodx/renodx_il_sade_ga.spv": {
+      "sha256": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+      "equal": true
+    }
+  },
+  "Lemmylevni-2.1.20-Test-3-Tam-Kurulum.zip": {
+    "dlssnr-amd/shaders/renodx/renodx_il_sade.spv": {
+      "sha256": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+      "equal": true
+    },
+    "dlssnr-amd/shaders/renodx/renodx_il_sade_ga.spv": {
+      "sha256": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+      "equal": true
+    }
+  }
+}

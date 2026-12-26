@@ -1,0 +1,35 @@
+{
+  "branch": "work/lemmylevni-2.1.19-sade-v4",
+  "previous": "d62663326166b64502f383eec165d7590f4dff71",
+  "series": [
+    {
+      "phase": "early",
+      "commit": "e36c42bb67a5775eaf3a47df4cbed6839aa6f91e",
+      "run": 51996064282,
+      "base": 160765162066,
+      "alt": 160765162013,
+      "frames_per_net": 7296
+    },
+    {
+      "phase": "late",
+      "commit": "02183a5674f250560a44ce2ef74c9ae609ef11ab",
+      "run": 51996563989,
+      "base": 160766739804,
+      "alt": 160766739786,
+      "frames_per_net": 7296
+    },
+    {
+      "phase": "texture",
+      "commit": "51e5dac3482d0b6adfbc613f8b5e2bad4a03f453",
+      "run": 51997504608,
+      "base": 160769771889,
+      "alt": 160769771872,
+      "frames_per_net": 7296
+    }
+  ],
+  "backend": "Lavapipe",
+  "fixture": "tests/fast217.comp",
+  "total": 43776,
+  "device_fps": null,
+  "latency_ms": null
+}
