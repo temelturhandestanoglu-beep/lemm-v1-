@@ -5,6 +5,7 @@ D = Path(__file__).resolve().parent
 groups = {'centre': ('shader', 'shield solo union secant')}
 groups['fit'] = ('fitshader', 'plain level ratio localfit')
 groups['grad'] = ('gradshader', 'grad track tangent firm')
+groups['mix'] = ('mixshader', 'arc bow span impulse')
 def script(phase):
     gen = runpy.run_path(str(D.parent/'izlek/series.py'))
     gen['groups'].update(groups)
