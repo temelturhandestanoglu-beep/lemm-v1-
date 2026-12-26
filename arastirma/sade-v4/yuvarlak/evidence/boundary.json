@@ -1,0 +1,622 @@
+{
+ "uniform": {
+  "round": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "low25": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "low37": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "low62": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "spread": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "fade": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "bound": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "limited": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "ratio": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "tracking": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "layer": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "comp": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "bridge": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "nearby": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "window": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "guarded": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "signedfix": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  }
+ },
+ "X": {
+  "round": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "low25": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "low37": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "low62": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "spread": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "fade": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "bound": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "limited": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "ratio": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "tracking": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "layer": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "comp": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "bridge": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "nearby": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "window": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "guarded": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "signedfix": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  }
+ },
+ "A": {
+  "round": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "low25": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "low37": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "low62": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "spread": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "fade": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "bound": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "limited": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "ratio": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "tracking": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "layer": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "comp": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "bridge": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "nearby": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "window": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "guarded": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "signedfix": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  }
+ },
+ "both": {
+  "round": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "low25": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "low37": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "low62": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "spread": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "fade": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "bound": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "limited": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "ratio": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "tracking": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "layer": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "comp": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "bridge": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "nearby": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "window": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "guarded": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  },
+  "signedfix": {
+   "n": 41472,
+   "mean": 0.0,
+   "peak": 0.0,
+   "p99": 0.0,
+   "tint": 0,
+   "above1": 0,
+   "peak8": 0
+  }
+ }
+}
