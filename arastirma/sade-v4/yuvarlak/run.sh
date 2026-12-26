@@ -6,6 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 case "${2:-first}" in
   first) gen=make; methods=(round low25 low37 low62);;
+  second) gen=second; methods=(round spread fade bound);;
   *) exit 2;;
 esac
 sha256sum -c arastirma/sade-v4/v3.sha256
@@ -33,6 +34,7 @@ opts=(-std=c++20 -O2 -pthread -I"${LEMMYLEVNI_VULKAN_HEADERS:-/usr/include}" -I"
 for v in inject pan follow after; do
     if [[ $v == follow ]];then
         sed -n '/^int main(/q;p' "$lab/test.cpp" > "$tmp/lab.inc"
+        python3 -B "$here/hue.py" "$tmp"
     else
         sed -n '/^int main(/q;s/^void paintLab(/void paintBase(/;p' "$lab/test.cpp" > "$tmp/lab.inc"
     fi
@@ -73,6 +75,7 @@ flags=()
 if [[ ${EDIT:-base} == alt ]];then flags=(-DALTERNATE_EDIT);fi
 glslangValidator -V --target-env vulkan1.3 "${flags[@]}" tests/fast217.comp -o "$tmp/net.spv"
 spirv-val --target-env vulkan1.3 "$tmp/net.spv"
+unset SADE_HUE_TEST
 echo "MSTART ${EDIT:-base}"
 "$tmp/inject" "$tmp/net.spv" "${paths[@]}" 2>&1 | tee "$tmp/log"
 for kind in pan follow;do
@@ -90,3 +93,7 @@ echo "ASTART ${EDIT:-base}"
 if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-|[[:space:]]ERROR[[:space:]]' "$tmp/log";then exit 1;fi
 for tag in RROW AROW AAGE; do [[ $(grep -c "^$tag " "$tmp/log") == 110 ]]; done
 grep -q '^ADONE 2880 frames 22 scenes 2 locked' "$tmp/log"
+SADE_HUE_TEST=1 "$tmp/follow" "$tmp/net.spv" "$base" "${clean[@]}" 2>&1 | sed -u 's/^K/J/' | tee "$tmp/log"
+if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-|[[:space:]]ERROR[[:space:]]' "$tmp/log";then exit 1;fi
+[[ $(grep -c '^JROW ' "$tmp/log") == 20 && $(grep -c '^JPART ' "$tmp/log") == 20 ]]
+grep -q '^JDONE 480 frames 4 scenes 0 protected' "$tmp/log"
