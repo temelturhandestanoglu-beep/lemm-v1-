@@ -5,6 +5,7 @@ e=runpy.run_path(str(Path(__file__).with_name('edge.py')))
 head,pre,limit,emit,guard,once=[e[k] for k in ('head','pre','limit','emit','guard','once')]
 edges=e['bounded'].replace('vec3(1./255.)','vec3(2./255.)')
 assert 'vec3(2./255.)' in edges
+edges=edges.replace("k","boundLimit")
 common=limit+guard.split('    float light=')[0]+"""
     float k=smoothstep(.12,.24,y0);
     vec3 da=support*(n-a),db=support*crossB;
