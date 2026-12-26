@@ -732,8 +732,29 @@ for file, (before, after, edits) in REVIEW_219_RDNA4.items():
     REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
 
 
+# UI probes and optional grid-format entry point. Restore 2.1.19 before the original timing checks.
+REVIEW_220 = {
+    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('a1b2c4221222705f337785e8794b077bd2e8b129', '88463e3f70632eb18939269bfb527910b5b67c8b', (
+        (30, 31, b''),
+        (283, 285, b'bool MochizukiBackend::HoldPresentGrid(UINT oldWidth, UINT oldHeight, UINT width, UINT height, UINT64 extraBytes)\n'),
+        (291, 294, b''),
+        (415, 417, b''),
+    )),
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('49ca824feb76a614112528cb388ddbb76d5c4859', '366a40e4397a789fbb7a7b2ddc5366da54eb191c', (
+        (26, 27, b''),
+        (635, 651, b'    std::error_code ec;\n    const auto data = Util::DllPath().parent_path() / L"dlssnr-amd";\n    const bool smallModel = std::filesystem::exists(data / L"dlssnr-small.bin", ec);\n    const bool experimentalFiles = smallModel &&\n        std::filesystem::exists(data / L"aco" / L"r4-small" / L"shaders" / L"block-routes.txt", ec);\n    const bool optimizedFiles = std::filesystem::exists(data / L"aco" / L"r4-silver" / L"shaders" / L"block-routes.txt", ec);\n'),
+        (758, 762, b'    if (MochizukiNrInfo info {}; config->DlssNrEnabled.value_or_default() &&\n                                 DlssNr::Backend::MochizukiBackend::MochizukiInfo(info) && info.building)\n'),
+        (796, 806, b''),
+    )),
+}
+for file, (before, after, edits) in REVIEW_220.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent of a reviewed change " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

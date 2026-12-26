@@ -1,0 +1,170 @@
+"""Lemmylevni 2.1.19/20. Read local logs separately in file order, never join by wall clock.
+Example: python tools/incele220.py OptiScaler.log dx9-host.log --start 23:04:54 --end 23:05:09
+The filter includes both end seconds and uses the time the summary was printed.
+"""
+import argparse
+from collections import Counter
+from pathlib import Path
+import re
+import runpy
+
+history = runpy.run_path(str(Path(__file__).with_name("history217.py")))
+stamp = history["stamp"]
+day = history["DAY"]
+
+
+def trace(line):
+    # Check the redundant totals before interpreting anything from a partial or corrupt window.
+    fields = dict(history["PAIR"].findall(line))
+    n, low, end = (history["number"](fields, key) for key in ("n", "ready_lt300", "end"))
+    frames = fields["frames"]
+    if not 1 <= n <= 64 or low > n or end < n or not re.fullmatch(r"(?:[0-9a-f]{2}[NRCUG]){%d}" % n, frames):
+        raise ValueError
+    tally = Counter(frames[2::3])
+    for key, actual in (("current", tally["N"]), ("missing", tally["R"] + tally["C"]), ("unconfirmed", tally["U"])):
+        if history["number"](fields, key) != actual:
+            raise ValueError
+    for i in range(0, len(frames), 3):
+        mask = int(frames[i:i+2], 16)
+        tally["scene"] += bool(mask & 2)
+        tally["scene_missing"] += bool(mask & 2 and frames[i+2] in "RC")
+        tally["flow_back"] += bool(mask & 4)
+        tally["grid"] += bool(mask & 8)
+        tally["restart"] += bool(mask & 16)
+    tally.update(n=n, low=low)
+    return tally, end
+
+
+def report(lines, start=0, end=86399):
+    prev = None
+    total = Counter()
+
+    def summary():
+        return (f'NR n={total["n"]} güncel={total["N"]} kayıt_yok={total["R"]} tüketici_ret={total["C"]} '
+                f'doğrulanamadı={total["U"]} yalnız_rehber={total["G"]} hazır<300us={total["low"]} '
+                f'kesme={total["scene"]} kesme_ve_eksik={total["scene_missing"]} hareket_dönüş={total["flow_back"]} '
+                f'ızgara={total["grid"]} yeniden_etkin={total["restart"]}')
+
+    for line in lines:
+        now = stamp(line)
+        if now is None:
+            continue
+        if ("OptiScaler v" in line and line.endswith(" loaded")) or " for game " in line and "OptiScaler.dll loaded" in line:
+            prev = None
+            if total:
+                yield summary()
+                total.clear()
+        if (now // 1000000 - start) % 86400 > (end - start) % 86400:
+            continue
+        t = line.lstrip("[")[:8]
+        if m := history["BUILD"].search(line):
+            yield f"{t} sürüm={m[1]} derleme={m[2]}"
+        if m := re.search(r"frame (\d{1,19}) presented \((\d{1,19}) so far\) at interval (\d+), Present ([0-9a-fA-F]+), menu ([01]), frame generation ([01])", line):
+            frame, count, interval, result, menu, fg = m.groups()
+            count = int(count)
+            valid = int(frame) == count and result == '00000000'
+            if valid and prev:
+                n, last, old = prev
+                dt = (now - last) % day
+                if count > n and 0 < dt < day // 2:
+                    change = " uçlar_farklı" if old != (interval, menu, fg) else ""
+                    yield f"{t} host={n}..{count} kaynak_FPS={(count-n)*1e6/dt:.2f} son_menü={menu} son_FG={fg} aralık={interval}{change}"
+            prev = (count, now, (interval, menu, fg)) if valid else None
+        elif "LemmyTrace220 " in line:
+            try:
+                c, last = trace(line)
+            except (KeyError, ValueError):
+                yield f"{t} geçersiz NR penceresi"
+                continue
+            total.update(c)
+            if c["R"] or c["C"] or c["scene"] or c["grid"] or c["flow_back"] or c["restart"]:
+                yield (f'{t} son={last} n={c["n"]} kesme={c["scene"]} hareket_dönüş={c["flow_back"]} '
+                       f'ızgara={c["grid"]} yeniden_etkin={c["restart"]} eksik={c["R"]+c["C"]} doğrulanamadı={c["U"]}')
+        elif "LemmyTiming220 " in line:
+            m = re.search(r"jobs=(\d+) size=(\d+x\d+) reset=([01]) dispatches=(\d+) sample=(\d+) network_ema_ms=(\d+\.\d+) total_ema_ms=(\d+\.\d+)", line)
+            if not m:
+                yield f"{t} geçersiz zaman kaydı"
+            elif m[5] != '0':
+                yield f"{t} iş={m[1]} boyut={m[2]} sıfırla={m[3]} çağrı={m[4]} örnek={m[5]} ağ_EMA_ms={m[6]} toplam_EMA_ms={m[7]}"
+        elif "NR perf per thread" in line:
+            costs = [f"{key}_ms={int(avg)/1000:.3f}({n})" for key, n, avg in
+                     re.findall(r"\b(gpu|wait|lock|record)=(\d+)/(\d{1,12})/\d+/\d+", line) if n != '0']
+            if costs:
+                yield f"{t} önceki pencere " + " ".join(costs)
+        elif change := history["changes"](line):
+            k, v = change
+            yield f"{t} {dict(menu='menü', fg='XeFG', x='XeFG_çarpan').get(k,k)}={v}"
+        elif m := re.search(r"XeFG pacing: (\d+)X, real frame [\d.]+ ms \(([\d.]+) fps\)", line):
+            yield f"{t} XeFG={m[1]}x kaynak_FPS={m[2]}"
+        elif m := re.search(r"OpenFG pacer: last [\d.]+ s: ([\d.]+) presents/s \(([\d.]+) real/s, (\d+) generated", line):
+            yield f"{t} OpenFG sunum_FPS={m[1]} kaynak_FPS={m[2]} üretilen={m[3]}"
+        elif m := re.search(r"OpenFG pacer: (\d{1,2}) generated frames per real one", line):
+            yield f"{t} OpenFG_çarpan={int(m[1])+1}"
+        elif m := re.search(r"OpenFG timing: real ([\d.]+) ms, generated ([\d.]+) ms/frame, count (\d+)", line):
+            yield f"{t} OpenFG gerçek_ms={m[1]} üretilen_ms={m[2]} adet={m[3]}"
+        elif m := re.search(r"late start: (\d+) of (\d+) frames held, ([\d.]+) ms a frame, then waited ([\d.]+) ms for the host, ready ([\d.]+) ms before the card was free, (\d+) too late", line):
+            yield f"{t} tutma={m[1]}/{m[2]} tutma_ms={m[3]} host_bekleme_ms={m[4]} hazır_ms={m[5]} geç={m[6]}"
+        elif m := re.search(r"network ready at (\d+x\d+)(?: \([^)]*\))? in ([\d.]+) s", line):
+            yield f"{t} ağ={m[1]} hazırlık_s={m[2]}"
+        elif m := re.search(r"network-only average ([\d.]+) ms", line):
+            yield f"{t} oturum_ağ_ms={m[1]}"
+        elif m := re.search(r"NR Present: output resumed after (\d+) missing calls, (\d+) ms", line):
+            yield f"{t} NR_dönüş eksik_çağrı={m[1]} süre_ms={m[2]}"
+    if total:
+        yield summary()
+
+
+def clock(s):
+    t = stamp(s + ".000 ")
+    if t is None or len(s) != 8:
+        raise argparse.ArgumentTypeError("SS:DD:SS")
+    return t // 1000000
+
+
+def test():
+    host = "frame {0} presented ({0} so far) at interval 0, Present 00000000, menu {1}, frame generation 1"
+    tr = "00:00:01.000 LemmyTrace220 end=5 n=5 current=1 missing=2 unconfirmed=1 ready_lt300=2 frames=03N03R09C05U10G"
+    rows = ["23:59:55.000 " + host.format(600, 1), "00:00:05.000 " + host.format(1200, 0),
+            "[00:00:01.012] NR perf per thread wait=1/300/300/0 gpu=2/16485/22800/2",
+            "[00:00:01.020] XeFG_Dx12::Run SetEnabled: true, result: XEFG_SWAPCHAIN_RESULT_SUCCESS",
+            "00:00:01.022 Interpolation count changed 1 -> 2", "00:00:01.031 menu visibility changed 1 -> 0",
+            "00:00:01.024 OpenFG pacer: last 5.0 s: 120 presents/s (60 real/s, 300 generated, 300 real shown",
+            "00:00:01.025 late start: 0 of 3600 frames held, 0.00 ms a frame, then waited 1.22 ms for the host, ready 0.25 ms before the card was free, 0 too late",
+            "00:00:01.028 LemmyTiming220 frame=120 input=1 source=1 jobs=120 size=16x16 reset=0 dispatches=1 sample=119 network_ema_ms=8.000 total_ema_ms=9.705",
+            "00:00:01.030 network ready at 16x16 (model 16x16, up to 2 passes) in 20.7 s",
+            "00:00:06.001 network-only average 99.99 ms", tr, tr[:-1], tr.replace("missing=2", "missing=1")]
+    text = "\n".join(report(rows, clock("23:59:55"), clock("00:00:05")))
+    for expected in ("kaynak_FPS=60.00", "uçlar_farklı", "gpu_ms=16.485", "wait_ms=0.300", "XeFG=on",
+                     "XeFG_çarpan=3", "menü=0", "OpenFG sunum_FPS=120", "tutma=0/3600", "ağ_EMA_ms=8.000",
+                     "toplam_EMA_ms=9.705", "hazırlık_s=20.7", "NR n=5", "kesme_ve_eksik=1", "hazır<300us=2"):
+        assert expected in text, expected
+    assert "99.99" not in text and text.count("geçersiz NR") == 2
+    assert not list(report([rows[0], "00:00:00.001 host 1 for game 2, OptiScaler.dll loaded", rows[1]]))
+    print("PASS incele220")
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("logs", nargs="*", type=history["local_path"])
+    cli.add_argument("--start", type=clock, default=0)
+    cli.add_argument("--end", type=clock, default=86399)
+    cli.add_argument("--self-test", action="store_true")
+    args = cli.parse_args()
+    if args.self_test:
+        test()
+    elif not args.logs:
+        cli.error("Günlük gerekli.")
+    if args.logs:
+        print("Dosyalar bağımsız. Saatler özetin yazıldığı anı gösterir. Host FPS iki örneğin ortalamasıdır.")
+        print("GPU birleşik süredir. EMA gecikmeli ölçümdür. Farklar doğrudan bekleme veya giriş gecikmesi ölçümü değildir.")
+    for index, path in enumerate(args.logs, 1):
+        print(f"--- {index} ---")
+        found = False
+        try:
+            for record in report(history["records"](path), args.start, args.end):
+                found = True
+                print(record)
+        except (OSError, ValueError):
+            cli.error(f"{index}. günlük okunamıyor.")
+        if not found:
+            print("Bu aralıkta tanınan kayıt yok.")

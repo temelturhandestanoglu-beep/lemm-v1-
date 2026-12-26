@@ -24,6 +24,7 @@
 #include <string>
 #include <unordered_map>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -632,12 +633,22 @@ static void MochizukiNetworkControls(Config* config)
     const uint32_t running = MochizukiNetwork(fp16Off, offCard);
     const bool fp16Net = running != 0 || !fp16Off.empty();
     const bool aco = config->MochizukiAco.value_or_default();
-    std::error_code ec;
-    const auto data = Util::DllPath().parent_path() / L"dlssnr-amd";
-    const bool smallModel = std::filesystem::exists(data / L"dlssnr-small.bin", ec);
-    const bool experimentalFiles = smallModel &&
-        std::filesystem::exists(data / L"aco" / L"r4-small" / L"shaders" / L"block-routes.txt", ec);
-    const bool optimizedFiles = std::filesystem::exists(data / L"aco" / L"r4-silver" / L"shaders" / L"block-routes.txt", ec);
+    // Advisory UI checks only. Keep disk access off the usual draw path, but pick up a repaired install.
+    // The runtime still validates each requested bundle independently before using it.
+    using MenuClock = std::chrono::steady_clock;
+    static thread_local MenuClock::time_point refresh = (MenuClock::time_point::min)();
+    static thread_local bool smallModel = false, experimentalFiles = false, optimizedFiles = false;
+    const auto now = MenuClock::now();
+    if (now >= refresh)
+    {
+        std::error_code ec;
+        const auto data = Util::DllPath().parent_path() / L"dlssnr-amd";
+        smallModel = std::filesystem::exists(data / L"dlssnr-small.bin", ec);
+        experimentalFiles = smallModel &&
+            std::filesystem::exists(data / L"aco" / L"r4-small" / L"shaders" / L"block-routes.txt", ec);
+        optimizedFiles = std::filesystem::exists(data / L"aco" / L"r4-silver" / L"shaders" / L"block-routes.txt", ec);
+        refresh = now + std::chrono::seconds(1);
+    }
 
     const bool int4 = config->MochizukiInt4.value_or_default();
     const bool original = config->MochizukiOriginalModel.value_or_default();
@@ -745,8 +756,10 @@ template <class Reset> static void ResetAllButton(const char* runtime, Config* c
 // without NR (or on the previous network) meanwhile, so say so where the cost will appear.
 static void MochizukiBuildProgress(Config* config, uint32_t network)
 {
-    if (MochizukiNrInfo info {}; config->DlssNrEnabled.value_or_default() &&
-                                 DlssNr::Backend::MochizukiBackend::MochizukiInfo(info) && info.building)
+    MochizukiNrInfo info {};
+    if (!config->DlssNrEnabled.value_or_default() || !DlssNr::Backend::MochizukiBackend::MochizukiInfo(info))
+        return;
+    if (info.building)
     {
         const bool fields = info.struct_size >= offsetof(MochizukiNrInfo, build_total) + sizeof info.build_total;
         const uint32_t stage = fields ? info.build_stage : 0;
@@ -781,6 +794,16 @@ static void MochizukiBuildProgress(Config* config, uint32_t network)
                                                                         : "checking the RX 7000 pipelines")
                                                         : "planning"));
         ImGui::ProgressBar(progress, ImVec2(-1.0f, 0.0f), label);
+    }
+    // The combo reflects a preference. Only a live FP8 runtime can confirm which optimized graph it built.
+    // The ABI does not distinguish the two standard models. Never infer one from the requested model.
+    else if (info.struct_size >= offsetof(MochizukiNrInfo, optimized) + sizeof info.optimized &&
+             !info.failed && !info.network && info.model_w && info.frames)
+    {
+        const char* active = info.optimized      ? "CC_SILVER_AARDWOLD_OPTIMIZED"
+                             : info.experimental ? "CC_SMALL_FP8_OPTIMIZED"
+                                                 : MenuLocale::Text("Standard");
+        ImGui::TextDisabled("(Active: %s)", active);
     }
 }
 
