@@ -20,6 +20,8 @@ struct Choice
     float strength = 2.f;
     bool operator==(const Choice&) const = default;
 };
+enum class Effect { None, Blur, Hit, Blast };
+constexpr unsigned EffectOn = 4, EffectOff = 6;
 struct Setup
 {
     const char* name;
@@ -29,7 +31,31 @@ struct Setup
     bool light = false; // drawLight() in place of the fixture's scenes
     int wall = 0; // drawWall(): 1 the wall alone, 2 with a figure in front of it; 3 drawPan(); drawRun(): 4 alone, 5 figure
     bool unsettled = false; // unsettle()
+    Effect effect = Effect::None;
+    bool loseMotion = false; // just during the effect
 };
+// A 5x5 box blur, a red veil on the same blur, or a bright flash fading over it.
+// Apply the post effect to the game's RGB only. Motion and depth still describe the original scene.
+void postEffect(Frame& colour, Effect effect, unsigned i)
+{
+    const Image source(colour.mapped, colour.mapped + colour.pitch * H);
+    for (int y = 0; y < int(H); ++y)
+        for (int x = 0; x < int(W); ++x)
+            for (int c = 0; c < 3; ++c)
+            {
+                int sum = 0;
+                for (int dy = -2; dy <= 2; ++dy)
+                    for (int dx = -2; dx <= 2; ++dx)
+                        sum += source[std::clamp(y + dy, 0, int(H) - 1) * colour.pitch +
+                                      std::clamp(x + dx, 0, int(W) - 1) * 4 + c];
+                int v = (sum + 12) / 25;
+                if (effect == Effect::Hit)
+                    v = (v + (c ? 12 : 224)) / 2;
+                if (effect == Effect::Blast)
+                    v = i == EffectOn ? (v + 3 * 255) / 4 : (v + 255) / 2;
+                colour.mapped[y * colour.pitch + x * 4 + c] = uint8_t(v);
+            }
+}
 // A smooth still wall. Two frames of a light over all of it, but for one small lamp that stays as it was: the only
 // place whose reprojected increments are still usable then.
 constexpr int LightOn = 5, LightOff = 7, LampX = 20 * S, LampY = 24 * S, LampSize = 6 * S;
@@ -430,6 +456,9 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
             drawRun(colour, motion, depth, i, setup.wall == 5);
         else if (setup.wall)
             drawWall(colour, motion, depth, i, setup.wall == 2);
+        const bool affected = setup.effect != Effect::None && i >= EffectOn && i < EffectOff;
+        if (affected)
+            postEffect(colour, setup.effect, i);
         out.shown.emplace_back();
         for (unsigned y = 0; y < H; ++y)
             for (unsigned x = 0; x < W; ++x)
@@ -450,7 +479,7 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
         if (setup.guides && now.strength > 2.f && (now.rule == Shared || now.rule == V3))
             f.depth = upload(depth);
         f.depth_gain_only = true;
-        const bool valid = scene.hasMotion(i);
+        const bool valid = scene.hasMotion(i) && !(affected && setup.loseMotion);
         f.fast_motion_available = valid;
         if (valid)
             f.motion = upload(motion);
@@ -515,6 +544,72 @@ Played play(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& shaders, cons
 std::string at(const Setup& setup, const char* what, unsigned frame)
 {
     return std::string(setup.name) + ": " + what + " at frame " + std::to_string(frame);
+}
+
+// Mean absolute difference of the RGB readbacks in 8-bit codes. Compare the same camera position
+// with and without the effect, not two successive frames of a moving camera.
+double rgbDistance(const Image& a, const Image& b)
+{
+    require(!a.empty() && a.size() == b.size(), "Invalid RGB readback");
+    uint64_t sum = 0;
+    for (size_t k = 0; k < a.size(); ++k)
+        sum += std::abs(int(a[k]) - int(b[k]));
+    return double(sum) / double(a.size());
+}
+
+void recovery(Gpu& gpu, Surrogate& net, Tap& tap, const std::string& spv, float strength)
+{
+    const std::vector<Choice> plan(Length, { V3, strength });
+    constexpr Setup pan { "clean pan", true, false, 0, false, 3 };
+    const auto clean = play(gpu, net, tap, spv, plan, 0, Length, pan);
+    const auto fresh = play(gpu, net, tap, spv, plan, EffectOff, EffectOff + 1, pan);
+    for (const auto effect : { Effect::Blur, Effect::Hit, Effect::Blast })
+        for (const bool lost : { false, true })
+        {
+            Setup trial = pan;
+            trial.name = effect == Effect::Blur ? "blur" : effect == Effect::Hit ? "hit" : "blast";
+            trial.effect = effect;
+            trial.loseMotion = lost;
+            const auto clip = play(gpu, net, tap, spv, plan, 0, Length, trial);
+            unsigned settled = 1;
+            double least = 1.;
+            std::printf("Sade %.2f %s, motion %s, clean-frame RGB MAE:", strength, trial.name, lost ? "lost" : "kept");
+            for (unsigned i = 0; i < Length; ++i)
+            {
+                const bool during = i >= EffectOn && i < EffectOff;
+                const bool fallback = lost && during;
+                require(clip.version[i] == (fallback ? 0u : uint32_t(V3)), at(trial, "wrong Sade path", i));
+                if (!fallback)
+                {
+                    const bool reset = !i || (lost && i == EffectOff);
+                    require(clip.restarts[i] == std::vector<bool>(reset ? 2 : 1, reset), at(trial, "unexpected restart", i));
+                }
+                if (during)
+                {
+                    require(rgbDistance(clip.shown[i], clean.shown[i]) > 5., at(trial, "weak test input", i));
+                    require(clip.rgb[i] != clean.rgb[i], at(trial, "effect not displayed", i));
+                    continue;
+                }
+                require(clip.shown[i] == clean.shown[i], at(trial, "different clean input", i));
+                if (i < EffectOn)
+                {
+                    require(clip.rgb[i] == clean.rgb[i], at(trial, "different pre-effect picture", i));
+                    continue;
+                }
+                if (lost && i == EffectOff)
+                    require(clip.rgb[i] == fresh.rgb[0] && clip.inputs[i] == fresh.inputs[0], at(trial, "old history on return", i));
+                const double reference = rgbDistance(clean.rgb[i], clean.shown[i]);
+                const double edit = rgbDistance(clip.rgb[i], clip.shown[i]);
+                const double residual = rgbDistance(clip.rgb[i], clean.rgb[i]);
+                std::printf(" %.3f", residual);
+                require(reference > 1. && edit >= reference * .5, at(trial, "effect disappeared after clean input", i));
+                least = std::min(least, edit / reference);
+                if (residual > 1.)
+                    settled = i - EffectOff + 2; // first frame after the LAST excursion, one-based
+            }
+            std::printf(", settled by clean frame %u, min retained edit %.3f\n", settled, least);
+            require(settled <= 4, at(trial, "residual exceeds one code after three clean frames", settled));
+        }
 }
 } // namespace
 
@@ -834,6 +929,10 @@ try
             edges.check(guides ? "unsettled" : "unsettled without depth", strength);
         }
     std::puts("PASS the settled wall's tone behind a running figure, no old outlines, no step from block to block");
+    // 11. The two-frame interruption ends before the fixture's next cut. No forced reset on return.
+    for (float strength : { 2.f, 3.f })
+        recovery(gpu, net, tap, spv, strength);
+    std::puts("PASS Sade recovery after blur, red veil and blast with and without motion loss (synthetic network)");
     std::puts("PASS Sade test: sudden light, uncovered wall, steady wall, running figure, unsettled network, old outlines on the real RenoDX stage, synthetic network");
     return 0;
 }

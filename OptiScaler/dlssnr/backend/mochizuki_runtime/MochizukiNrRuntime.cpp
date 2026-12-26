@@ -6269,10 +6269,11 @@ struct Session
                           std::memory_order_relaxed);
         historyCount.store(std::min(historyCount.load(std::memory_order_relaxed) + 1, kHistorySamples),
                            std::memory_order_relaxed);
+        [[maybe_unused]] uint64_t index220 = 0;
         {
             const uint64_t id = runtime->timing_sample_id();
             std::lock_guard stats(statsMutex);
-            ++gpuMsJobs;
+            index220 = ++gpuMsJobs;
             if (const float ms = runtime->last_gpu_ms(); id && id != gpuMsSample && ms > 0)
             {
                 gpuMsSample = id;
@@ -6390,6 +6391,22 @@ struct Session
         sub.submitted = true;
         Check(producer->Wait(fromVk.fence, sub.finished), "wait for the network");
         ++frames;
+        // All numbers are snapshots of already collected data. The GPU moving averages lag
+        // this submission. Never attribute their value to the reset flag of this individual job.
+        static const bool observe = [] {
+            const char* v = std::getenv("LEMMY_220_TRACE");
+            return v && (v[0] == '1' || v[0] == '2') && !v[1];
+        }();
+        if (observe && (index220 <= 3 || index220 == 30 || index220 % 120 == 0 || job.reset))
+        {
+            nr::logf("[mochizuki] LemmyTiming220 frame=%llu input=%llu source=%llu jobs=%llu size=%ux%u "
+                     "reset=%u dispatches=%u sample=%llu network_ema_ms=%.3f total_ema_ms=%.3f",
+                     static_cast<unsigned long long>(frames.load()), static_cast<unsigned long long>(job.origin.current_id),
+                     static_cast<unsigned long long>(job.origin.source_id), static_cast<unsigned long long>(index220),
+                     net.width, net.height, unsigned(job.reset), unsigned(dispatches.load()),
+                     static_cast<unsigned long long>(runtime->timing_sample_id()),
+                     runtime->average_network_ms(), runtime->average_gpu_ms());
+        }
     }
 
     // The game's device, queue and producer queues given back.

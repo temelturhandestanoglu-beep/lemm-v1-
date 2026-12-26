@@ -46,6 +46,10 @@ jobs:
           set -euo pipefail
           g++ -std=c++20 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/latency220.cpp -o "$RUNNER_TEMP/latency220"
           "$RUNNER_TEMP/latency220"
+          python3 -I -B tests/lemmylevni2/pacing220.py
+          SANITIZE=1 python3 -I -B tests/lemmylevni2/opensr220.py
+          g++ -std=c++20 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/trace220.cpp -o "$RUNNER_TEMP/trace220"
+          "$RUNNER_TEMP/trace220"
       - name: 2.1.17 crash and memory fixes, each red on 470134b9
         run: |
           set -euo pipefail
@@ -481,6 +485,9 @@ jobs:
       - name: NR installer migration and disabled settings (PowerShell 5.1)
         shell: powershell
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_migration.ps1
+      - name: 2.1.20 transactional setup, uninstall and cache checks (Windows PowerShell)
+        shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer220.ps1
       - name: D3D12 yukseltici gecisi ve NR fence kontrolu (WARP)
         shell: cmd
         run: >-

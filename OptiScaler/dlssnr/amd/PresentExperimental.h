@@ -28,6 +28,7 @@
 #include "SceneSdr.h"
 #include "FrameReferences216.h"
 #include "FrameCapture216.h"
+#include "Trace220.h"
 #include <wrl/client.h>
 #include <d3dcompiler.h>
 #include <d3d10.h>
@@ -235,6 +236,35 @@ struct Context
     AmdPreSr::Foveation::Grid foveationGrid;
     DlssNr::Continuity::TransitionTrace gridTrace;
     uint64_t gridSerial = 0;
+    DlssNr::Trace220::Window observations {};
+    uint64_t tracedPresents = 0;
+    // No new query or wait. Use the very same previous-frame wait reported to the 32-bit game.
+    void TracePresent(unsigned flags, DlssNr::Trace220::Result answer) noexcept
+    {
+        static const auto frequency = [] {
+            LARGE_INTEGER hz {};
+            QueryPerformanceFrequency(&hz);
+            return hz.QuadPart;
+        }();
+        if (frequency <= 0)
+            return;
+        const auto ticks = DlssNr::Beat219::lay.load(std::memory_order_relaxed);
+        const auto us = static_cast<uint64_t>(ticks > 0 ? ticks * (1000000.0 / frequency) : 0.0);
+        ++tracedPresents;
+        const bool full = observations.Add(flags, answer, us);
+        if (!full && tracedPresents != 1 && tracedPresents != 8)
+            return;
+        try
+        {
+            LOG_INFO("LemmyTrace220 end={} ticket={} size={}x{} n={} current={} missing={} unconfirmed={} "
+                     "ready_lt300={} ready_min_us={} ready_avg_us={} ready_max_us={} frames={}",
+                     gridSerial, DlssNr::Events213::Ticket(), width, height, observations.count, observations.current,
+                     observations.missing, observations.unconfirmed, observations.lowRoom, observations.low,
+                     observations.us / observations.count, observations.high, observations.line);
+        }
+        catch (...) {}
+        observations.Clear();
+    }
     // GPU time of the model on this queue, as the upscaler path measures it: the record and the composed result.
     std::unique_ptr<GpuTime_Dx12> neuralTimer;
     bool stableLast = false;
@@ -1133,6 +1163,8 @@ struct Context
                 LOG_INFO("NR without upscaling: foveated NR off at {}x{}", width, height);
             foveationGrid = grid;
         }
+        const bool restarted220 = neural && !lastNeural;
+        const auto trace220 = DlssNr::Trace220::Level();
         // History that missed frames (scene cut, flow just valid, NR back on, a new foveated grid) starts over.
         if (mochizuki && (sceneCut || flowJustValid || (neural && !lastNeural) || gridChanged))
         {
@@ -1175,6 +1207,7 @@ struct Context
             foveation->Idle();
         // A live setting change must not enable the stabilizer on an already delayed answer.
         const float strength = record ? Config::Instance()->MochizukiStabilizerStrength.value_or_default() : 0.f;
+        bool refusedConsumer = false;
         if (record && mochizuki)
         {
             in.frameReuseEligible = flowValid && !foveated;
@@ -1202,7 +1235,10 @@ struct Context
                 Check(cmd->Reset(allocator.Get(), nullptr));
                 producer = cmd2;
                 if (!mochizuki->RecordConsumer(cmd.Get()))
+                {
+                    refusedConsumer = true;
                     result = nullptr;
+                }
             }
         }
         const bool modified = result != nullptr;
@@ -1417,10 +1453,16 @@ struct Context
                         meter = std::make_unique<LemmySdr::SdrMeter>();
                         meter->timer.Start(tick);
                     }
-                    if (meter->timer.Due(tick, !f.reset))
+                    // Level 2 is an explicit diagnostic run. Use the existing meter and its fence,
+                    // including the frame of a cut. Never sample a delayed/unmatched reference.
+                    if (trace220 == 2 && !meter->timer.pending)
+                        meter->timer.deadline = tick;
+                    if (meter->timer.Due(tick, !f.reset || trace220 == 2))
                     {
                         std::ostringstream label;
                         label.imbue(std::locale::classic());
+                        if (trace220)
+                            label << "present220=" << gridSerial << " ";
                         label << "engine=mochizuki"
                               << " size=" << width << "x" << height << " foveated=" << foveated
                               << " stable=" << strength << " tone=" << guard.tone << " colour=" << guard.colour
@@ -1502,20 +1544,37 @@ struct Context
         // Held only once GPU work reads it: a failure before this point leaves the game's buffer alone.
         if (!pipelined)
             heldBack = back;
+        bool confirmed = false;
+        bool* ran = nullptr;
         if (producer)
-            mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get(), nullptr, attempt.BeginSubmit(),
+        {
+            ran = attempt.BeginSubmit();
+            if (trace220 && !ran)
+                ran = &confirmed;
+            mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get(), nullptr, ran,
                                       bindLate ? &BindReference : nullptr, this);
+        }
         else
             queue->ExecuteCommandLists(1, lists);
         // The depth clear, recorded before the producer list was closed, is on the queue now.
         if (depthCleared)
             depthHalf = true;
         Check(queue->Signal(fence.Get(), ++serial));
+        // A successful Record alone can still mean pass-through, or output from a previous frame.
+        const bool current220 = trace220 && ran && *ran;
         attempt.Covered(serial);
         if (record)
             neuralTimer->Covered(fence.Get(), serial);
         if (sampling)
             meter->ticket = serial;
+        if (trace220)
+        {
+            using Answer = DlssNr::Trace220::Result;
+            const auto flags = DlssNr::Trace220::Flags(flowValid, sceneCut, flowJustValid, gridChanged,
+                                                       restarted220, usedF5, foveated, guides);
+            TracePresent(flags, !record ? Answer::Guides : refusedConsumer ? Answer::Consumer :
+                                !modified ? Answer::NoRecord : current220 ? Answer::Current : Answer::Unconfirmed);
+        }
         if (!dumpDir.empty())
             DumpWrite(dumpDir);
         if (!pipelined)
