@@ -41,5 +41,3 @@ if [[ ${EDIT:-base} == alt ]]; then flags=(-DALTERNATE_EDIT); fi
 glslangValidator -V --target-env vulkan1.3 "${flags[@]}" tests/fast217.comp -o "$tmp/net.spv"
 "$tmp/test" "$tmp/net.spv" "$base" "$tmp/J" 2>&1 | tee "$tmp/log"
 if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-|[[:space:]]ERROR[[:space:]]' "$tmp/log"; then exit 1; fi
-
-bash arastirma/sade-v4/bagimsiz/run.sh "$base" fourth

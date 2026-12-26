@@ -49,6 +49,20 @@ def pic(x,p,q,n,m,slot=0,age=0.,gap=0.,past=None):
     out.update(phase=response(0.*a),relay=response(.3*(n-a)),
         prism=response(.025*a-.03125*b+.40*(n-a)-.15*(x-m)),
         grain8=response(.1125*a-.05*b+.50*(n-a)-.1875*(x-m)+.04*x))
+    pigment=.025*a-.03125*b+.40*(n-a)-.15*(x-m)
+    pigment-=grey(pigment)
+    tint=base-grey(base)
+    def limited(g,c,signal=risk):
+        strength=np.minimum(1.,np.minimum(g*peak(tint),c/255.)/np.maximum(peak(pigment),1.e-7))
+        dc=raw+(1.-k)*pigment*strength
+        return bounded(mix(mix(dc,stale,signal),wanted3,gap),14,True)
+    delta=raw-grey(raw)
+    dot=lambda a,b:np.sum(a*b,-1,keepdims=True)
+    scale=np.clip(dot(delta+(1.-k)*pigment,tint)/np.maximum(dot(tint,tint),1.e-7),-.3,.3)
+    ray=raw-delta+scale*tint
+    steady=smooth(1.5/255.,8./255.,peak(f-past))*smooth(1.5/255.,5./255.,peak(a-b))*(1.-age)
+    out.update(veil=limited(.35,1.5),ray=bounded(mix(mix(ray,stale,risk),wanted3,gap),14,True),
+        shield=limited(.5,2.),quiet4=limited(.5,2.,steady))
     return out
 def batch(t):
     x,p,q,_,slot,other,past,trust,age,_=t
