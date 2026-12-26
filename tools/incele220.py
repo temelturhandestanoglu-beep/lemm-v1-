@@ -104,6 +104,13 @@ def report(lines, start=0, end=86399):
             yield f"{t} OpenFG gerçek_ms={m[1]} üretilen_ms={m[2]} adet={m[3]}"
         elif m := re.search(r"late start: (\d+) of (\d+) frames held, ([\d.]+) ms a frame, then waited ([\d.]+) ms for the host, ready ([\d.]+) ms before the card was free, (\d+) too late", line):
             yield f"{t} tutma={m[1]}/{m[2]} tutma_ms={m[3]} host_bekleme_ms={m[4]} hazır_ms={m[5]} geç={m[6]}"
+        elif m := re.search(r"\bbuilding (CC_[A-Z_0-9]+)(?: \([^)]*\))? at (\d+x\d+), VkFormat (\d+)", line):
+            yield f"{t} hazırlanan={m[1]} boyut={m[2]} biçim={m[3]}"
+        elif m := re.search(r"\[nr\] network (CC_[A-Z_0-9]+)\b", line):
+            yield f"{t} yüklenen={m[1]}"
+        elif m := re.search(r"NR cache: ACO hits=(\d+) miss=(\d+) invalid=(\d+) rejected=(\d+) rebuilt=(\d+) saved=(\d+) write_failed=(\d+)", line):
+            yield (f"{t} ACO_isabet={m[1]} eksik={m[2]} bozuk={m[3]} reddedilen={m[4]} "
+                   f"yeniden_derlenen={m[5]} saklanan={m[6]} yazma_hatası={m[7]}")
         elif m := re.search(r"network ready at (\d+x\d+)(?: \([^)]*\))? in ([\d.]+) s", line):
             yield f"{t} ağ={m[1]} hazırlık_s={m[2]}"
         elif m := re.search(r"network-only average ([\d.]+) ms", line):
@@ -140,6 +147,12 @@ def test():
         assert expected in text, expected
     assert "99.99" not in text and text.count("geçersiz NR") == 2
     assert not list(report([rows[0], "00:00:00.001 host 1 for game 2, OptiScaler.dll loaded", rows[1]]))
+    builds = "\n".join(report([
+        "23:02:54.256 [mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED (layers: quality) at 2560x1440, VkFormat 37",
+        "23:02:54.552 [nr] network CC_SILVER_AARDWOLD_OPTIMIZED (caller)",
+        "23:03:11.403 [mochizuki] NR cache: ACO hits=2 miss=32 invalid=0 rejected=0 rebuilt=32 saved=32 write_failed=0",
+    ]))
+    assert "yeniden_derlenen=32" in builds and "biçim=37" in builds and "yüklenen=CC_SILVER_AARDWOLD_OPTIMIZED" in builds
     print("PASS incele220")
 
 
