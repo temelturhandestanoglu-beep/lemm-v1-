@@ -6,6 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 case "${2:-dc}" in
   dc) gen=make; methods=(weave split band leanfix);;
+  edge) gen=edge; methods=(weave clip2 clip1 clipsoft);;
   *) exit 2;;
 esac
 sha256sum -c arastirma/sade-v4/v3.sha256
