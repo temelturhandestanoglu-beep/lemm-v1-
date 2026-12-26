@@ -85,7 +85,7 @@ def gpu():
     if (D/'evidence/scores.json').exists():assert json.loads(json.dumps(stats))==load('scores')
     vals={tuple(k.split('/')):v for k,v in load('prediction').items()}
     assert check(vals,D.parent/'denge/evidence')<.0001
-    for phase,ids in [('texture',('tone',)),('light',r.variants['light']),('stable',r.variants['stable'])]:
+    for phase,ids in [('texture',('tone',)),('light',r.variants['light']),('stable',r.variants['stable']),('soft',r.variants['soft'])]:
         check(vals,r.EV,phase,ids)
     a=r.combine()[-1]
     for m,z in a.items():

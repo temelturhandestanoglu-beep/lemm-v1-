@@ -41,6 +41,13 @@ def pieces(x,a,n,b,z,nb,nx):
     more=.625*a-.125*b+.875*A+.25*B
     extra.update(lead=m.clipc((1-k)*w*tone+k*more),span=final(low),
                  pivot=m.clipc((1-k)*low+k*more))
+    weight=smooth(2/255.,3.5/255.,np.min(abs(a),-1,keepdims=True))
+    hot=.1875*a+.375*b-.125*A+.875*B
+    lift=1.25*a-.75*b+.875*A+.25*B
+    high=hot+(lift-hot)*weight
+    w2=np.maximum(smooth(3.001/255.,11./255.,t),smooth(12./255.,20./255.,c))
+    extra.update(soft=m.clipc((1-k)*w*tone+k*high),shade=m.clipc((1-k)*low+k*high),
+                 slope=m.clipc((1-k)*w2*tone+k*high))
     return final(bal),extra
 def all_terms(t):
     x,A,B,u,s,other,own,trust,age,mv=t

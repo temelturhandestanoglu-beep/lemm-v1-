@@ -128,6 +128,10 @@ def display(x, a, b, fresh, missing):
     t = smooth(6.001/255., 11./255., radius)
     span = q*(-.125*sa+.95*sb)+1.75*t*db+opp(q*(.45*sa-.95*sb)+t*.625*da)
     lead = .625*sa-.125*sb+.875*da+.25*db
+    weight = smooth(2./255.,3.5/255.,np.min(abs(sa),-1,keepdims=True))
+    soft = mix(.1875*sa+.375*sb-.125*da+.875*db,1.25*sa-.75*sb+.875*da+.25*db,weight)
+    w2 = np.maximum(smooth(3.001/255.,11./255.,rest),smooth(12./255.,20./255.,spread))
+    slope = w2*(.19*sa+.3095*sb+.105*da+1.12*db+opp(.0975*sa-.21575*sb+.27*da+.13*db))
     variants = {
         'V3': rgb(out),
         'balance': frame(old, high, mix(g, 1., k)),
@@ -138,6 +142,9 @@ def display(x, a, b, fresh, missing):
         'lead': frame(tone, lead, k4),
         'span': frame(span, high, k4),
         'pivot': frame(span, lead, k4),
+        'soft': frame(tone,soft,k4),
+        'shade': frame(span,soft,k4),
+        'slope': frame(slope,soft,k4),
         'drift': frame(tone, .75*sa-.25*sb+.25*da+.625*db, k4),
         'pivotB': frame(span, .75*sa-.25*sb+.25*da+.625*db, k4),
         'shift75': frame(tone, .75*sa-.25*sb+.875*da+.25*db, k4),

@@ -7,7 +7,7 @@ before=runpy.run_path(str(D.parent/'denge/score.py'))
 old=before['old']
 controls=('V3','balance')
 variants={'gate':('ramp','wide','constant'),'texture':('grain','tone','limited'),
-          'light':('pulse','beam','arc'),'stable':('lead','span','pivot')}
+          'light':('pulse','beam','arc'),'stable':('lead','span','pivot'),'soft':('soft','shade','slope')}
 nets=('base','alt')
 walk,light=before['walk'],before['light']
 def activity(lines):

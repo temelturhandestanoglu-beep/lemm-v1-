@@ -8,8 +8,8 @@ cc=check.Compiler('libshaderc.so.1')
 set_mode=cc.compile_options_set_optimization_level
 out={}
 with tempfile.TemporaryDirectory() as root:
-    subprocess.run([sys.executable,'-B',str(D/'stable.py'),root],check=True)
-    for key in ['v3','balance','ramp','wide','constant','grain','tone','limited','pulse','beam','arc','lead','span','pivot']:
+    subprocess.run([sys.executable,'-B',str(D/'soft.py'),root],check=True)
+    for key in ['v3','balance','ramp','wide','constant','grain','tone','limited','pulse','beam','arc','lead','span','pivot','soft','shade','slope']:
         path=Path(root)/(key+'_clean.comp')
         data=check.read(path)
         if key=='v3':assert check.sha(data)==check.V3
