@@ -28,6 +28,7 @@ BASE = {
 SUMS = 'SHA256SUMS.txt'
 # The new optional export is queried by the loader and provided by the paired runtime.
 NEW = {name: (b'MochizukiNrHoldGridTyped',) for name in BASE}
+NEW["MochizukiNrRuntime.dll"] += (b"Mochizuki v0.1.2-alpha-hotfix abefa733",)
 GONE = (b'Corrects only a constant RGB shift that is safe across the whole frame.', b'MochizukiRenoFastSade',
         b'Shared Fast 2 Pass', b'Plain V1', b'Plain V2', b'Plain V3', b'Sade V1', b'Sade V2', b'Sade V3',
         b'il_sade1', b'il_sade2',

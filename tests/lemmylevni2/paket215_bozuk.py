@@ -1,13 +1,7 @@
-#!/usr/bin/env python3
-"""2.1.15: each version-specific package check of tools/lemmylevni-tam-paket.py rejects a deliberately broken copy
-of the real 2.1.15 full installer (run in CI's tam-paket job, after the real comparison passed).
+"""Compare the real installer against its published predecessor, after intentional corruption.
+Regenerate SHA256SUMS.txt after each mutation to test the independent validation rules.
 
-Copies have one change and a rebuilt SHA256SUMS.txt so that the target check must catch it.
-  a file added to the installed list, an executable line of kurulum/Kur.ps1, an OptiScaler.ini line beyond the
-  version, and kurulum/NrCopies.ps1. For 2.1.19 also reject wrong clean defaults, stale DLLs,
-  missing build markers, stale, missing or tampered shaders and unexpected file changes.
-
-  python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py OLD.zip NEW.zip 2.1.18-lemmylevni 2.1.19-lemmylevni
+  python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py OLD.zip NEW.zip 2.1.19-lemmylevni 2.1.20-lemmylevni
 """
 import contextlib
 import hashlib
@@ -83,6 +77,10 @@ def main(old, new, old_ver, new_ver):
             cases.append((f'old {dll}', restore(dll), f'stale {previous} binary: {dll}'))
             cases.append((f'no {current} marker in {dll}', replace(dll, marker, bytes(len(marker))),
                           f'missing {current} build marker in {dll}'))
+
+        hotfix = b'Mochizuki v0.1.2-alpha-hotfix abefa733'
+        cases.append(('pre-hotfix NR runtime', replace('MochizukiNrRuntime.dll', hotfix, bytes(len(hotfix))),
+                      f'missing {current} build marker in MochizukiNrRuntime.dll'))
 
         def flip_last_bit(path):
             def change(c):

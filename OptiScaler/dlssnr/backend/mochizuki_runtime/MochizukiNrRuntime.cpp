@@ -1520,9 +1520,30 @@ struct SharedFence
         VkCheck(vk.importSemaphore(vk.device, &import), what);
     }
 
+    // The whole Vulkan queue shares one monotonic fence. Keep a single extra COM reference
+    // while the session observes it, rather than one per frame. A lost session deliberately
+    // retains unproven GPU work, so its abandoned recordings must only own weak references.
+    std::shared_ptr<ID3D12Fence> observer;
+    nr::gpu::Recording::Wait Receipt(UINT64 finished)
+    {
+        if (!observer)
+        {
+            fence->AddRef();
+            observer.reset(fence, [](ID3D12Fence* f) { f->Release(); });
+        }
+        return [weak = std::weak_ptr<ID3D12Fence>(observer), finished]
+        {
+            const auto pin = weak.lock();
+            const UINT64 completed = pin ? pin->GetCompletedValue() : UINT64_MAX;
+            return nr::gpu::Recording::Completion(completed != UINT64_MAX && completed >= finished,
+                                                   completed == UINT64_MAX);
+        };
+    }
+
     // The semaphore only with its device.
     void Release(VkDevice device)
     {
+        observer.reset();
         if (semaphore && device)
             vkDestroySemaphore(device, semaphore, nullptr);
         if (handle)
@@ -4439,7 +4460,8 @@ struct Session
         for (VkFence& f : fallbackDone)
             VkCheck(vkCreateFence(vk.device, &fi, nullptr, &f), "vkCreateFence (passthrough)");
         vram.Open(device->GetAdapterLuid());
-        nr::logf("[mochizuki] Vulkan device %s, queue family %u%s", vk.name.c_str(), vk.family,
+        nr::logf("[mochizuki] Vulkan device %s, queue family %u%s (Mochizuki v0.1.2-alpha-hotfix abefa733)",
+                 vk.name.c_str(), vk.family,
                  vk.buildQueue != vk.queue ? ", a second queue for the network builds" : "");
         if (DataDirectory() != DllDirectory())
             nr::logf("[mochizuki] loaded from %s; dlssnr-amd is read from %s", RootUtf8(DllDirectory()).c_str(),
@@ -6351,23 +6373,18 @@ struct Session
         // the rest.
         sub.produced = ++producedValue;
         sub.finished = ++finishedValue;
+        // Receipt and child copies can allocate. Prepare them before changing either queue so
+        // Enqueue's passthrough can recover a failed recording with the same reserved values.
+        if (ticket)
+        {
+            ticket->submitted(fromVk.Receipt(sub.finished), true);
+            ticket->seal();
+        }
         Check(Follow(producer), "the new queue's wait for the last frame");
         sub.followed = true;
         Check(producer->Signal(toVk.fence, sub.produced), "signal after the producer");
         sub.signalled = true;
         lastSignalled = sub.produced;
-        if (ticket)
-        {
-            const UINT64 finished = sub.finished;
-            ticket->submitted(
-                [fence = fromVk.fence, finished]
-                {
-                    const UINT64 completed = fence->GetCompletedValue();
-                    return completed != UINT64_MAX && completed >= finished;
-                },
-                true);
-            ticket->seal();
-        }
         if (call == hooks.dropSubmitAt)
         {
             nr::logf("[mochizuki] MZ_TEST_DROP_SUBMIT_AT: the Vulkan submit of Enqueue %llu is skipped; the game queue "
@@ -6445,6 +6462,10 @@ struct Session
         if (gpuUsed && deviceLost)
         {
             Rerelease();
+            // The workers are stopped. Drop the CPU lookup state only, never infer GPU completion.
+            fromVk.observer.reset();
+            if (vk.device)
+                nr::binary::forget(vk.device);
             (void) runtime.release();
             (void) built.release();
             (void) reuseSlots.release();

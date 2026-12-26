@@ -218,7 +218,7 @@ def check_fast_build(new, changed, problems, current, previous, runtimes):
     # DLLs in the assembled ZIP, even when the inner SHA256SUMS was regenerated.
     markers = {
         'OptiScaler.dll': (b'Automatic NR continuity protection', 'LEMMY_GUARD_WARMUP'.encode('utf-16le')),
-        'MochizukiNrRuntime.dll': (b'LEMMY_217_ADAPTIVE_VRAM',),
+        'MochizukiNrRuntime.dll': (b'LEMMY_217_ADAPTIVE_VRAM', b'Mochizuki v0.1.2-alpha-hotfix abefa733'),
     }
     allowed = set(markers) | runtimes | {
         'x86/dxgi.dll', 'x86/d3d9.dll', 'x86/opengl32.dll', 'x86/OptiScalerDx9Host.exe',

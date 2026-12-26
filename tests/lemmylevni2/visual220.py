@@ -37,6 +37,28 @@ def git(*args):
 
 tree = git("write-tree", "--missing-ok").strip().decode()
 records = git("ls-tree", "-rz", tree, "--", *paths)
+# The 0.1.2 hotfix changes only the completion header inside the pinned core.
+# Verify the upstream blob after reversing just our existing strict queue-proof rule,
+# then project its one entry back onto the untouched 2.1.19 tree fingerprint.
+header = "third_party/mochizuki/windows/src/core/nr_gpu_completion.hpp"
+blob = git("rev-parse", tree + ":" + header).strip()
+raw = git("cat-file", "blob", blob.decode())
+for local, upstream in (
+    (b"    bool require_proof = false;\n", b""),
+    (b"due = !require_proof && fallback_due();", b"due = fallback_due();"),
+    (b"void submitted(Wait wait, bool proven_queue = false)", b"void submitted(Wait wait)"),
+    (b"            require_proof |= proven_queue;\n", b""),
+    (b"child->submitted(wait, proven_queue);", b"child->submitted(wait);"),
+):
+    if raw.count(local) != 1:
+        raise SystemExit("Missing queue completion proof: " + local.decode())
+    raw = raw.replace(local, upstream)
+if hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest() != "3c59f38996324e42cc79e01d08eb88f7a1837939":
+    raise SystemExit("Mochizuki GPU completion differs from abefa733 + reviewed queue proof")
+entry = b"100644 blob " + blob + b"\t" + header.encode() + b"\0"
+if records.count(entry) != 1:
+    raise SystemExit("Expected one regular GPU completion header")
+records = records.replace(entry, entry.replace(blob, b"e90078639c50549151a3fa796624f849615f2fee"))
 if hashlib.sha256(records).hexdigest() != expected or git("diff", "--name-only", "--", *paths):
     raise SystemExit("Unexpected change to 2.1.19 graphics, controls, timing or model assets")
-print("PASS visual220:", records.count(bytes(1)), "pinned files match 2.1.19")
+print("PASS visual220:", records.count(bytes(1)) - 1, "files match 2.1.19, 1 GPU completion header matches abefa733 with strict proof")
