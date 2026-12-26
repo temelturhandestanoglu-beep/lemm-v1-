@@ -80,7 +80,7 @@ def restore(path, blob):
         return one(blob, b'        ini.SetValue("DlssNr", "LegacyFlowRepair",\n'
                          b'                     GetBoolValue(Instance()->LegacyFlowRepair.value_for_config()).c_str());\n', b'')
     if path == 'lemmylevni/Kur.ps1':
-        return one(blob, b'Lemmylevni 2.1.19', b'Lemmylevni 2.1.16', 3)
+        return one(blob, b'Lemmylevni 2.1.20', b'Lemmylevni 2.1.16', 3)
     raise ValueError(path)
 
 
@@ -92,8 +92,8 @@ dx9 = {
 }
 
 
-# 2.1.19: the hold's own file. Everything it changes elsewhere is reversed line by line.
-added = {'tools/dx9-x86/Latency219.h': b"ee0d1cae3a340d42e386a6151eeeab64adcf146f"}
+# 2.1.20: clear a preliminary delay at the speed floor (latency220.cpp). Everything it changes elsewhere is reversed line by line.
+added = {'tools/dx9-x86/Latency219.h': b"5db468a83aefe4a478d7350530e329977ea8880f"}
 
 
 def original(entry):

@@ -1,13 +1,13 @@
-name: Lemmylevni 2.1.19 - full installer tests
+name: Lemmylevni 2.1.20 - stability tests only
 on:
   push:
-    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.1.17-ekstrapolasyon', 'work/lemmylevni-2.1.17-sade-test', 'work/lemmylevni-2.1.18', 'work/lemmylevni-2.1.19']
+    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.1.17-ekstrapolasyon', 'work/lemmylevni-2.1.17-sade-test', 'work/lemmylevni-2.1.18', 'work/lemmylevni-2.1.19', 'work/lemmylevni-2.1.20']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   # Scope the build queue to this release. Artifacts and comparisons are isolated by run ID.
-  group: ${{ github.workflow }}-${{ github.ref }}-2.1.19
+  group: ${{ github.workflow }}-${{ github.ref }}-2.1.20
   # Keep an in-flight build as evidence when the next integration commit arrives.
   cancel-in-progress: false
 jobs:
@@ -41,6 +41,11 @@ jobs:
           "$RUNNER_TEMP/latency219"
           if "$RUNNER_TEMP/latency219" answer; then echo 'The answer taken at once must fail' >&2; exit 1; fi
           if "$RUNNER_TEMP/latency219" two; then echo 'The start reckoned from the last answer must fail' >&2; exit 1; fi
+      - name: 2.1.20 DX9 early trial across the speed floor
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/latency220.cpp -o "$RUNNER_TEMP/latency220"
+          "$RUNNER_TEMP/latency220"
       - name: 2.1.17 crash and memory fixes, each red on 470134b9
         run: |
           set -euo pipefail

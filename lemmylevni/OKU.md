@@ -1,4 +1,4 @@
-# Lemmylevni 2.1.19
+# Lemmylevni 2.1.20
 
 ## NR geçiş modu
 
@@ -14,7 +14,11 @@
 
 Sade ve Ekstrapolasyon seçiliyken kare yeniden kullanımı beklemeye alınır. Kayıtlı tercih korunur. Geçiş modu altında son işlenen karede kullanılan yöntem görünür.
 
-## 2.1.19 değişiklikleri
+## 2.1.20 geliştirme dalı
+
+32 bit oyunlarda gecikme azaltma açıkken kare süresi 12 ms altına düştüğünde ön deneme beklemesi temizlenir. Geçiş yöntemleri ve güç ayarları korunur.
+
+## Önceki sürümde yapılan değişiklikler
 
 - **RX 9000 için hızlı ağlar.** ACO açıkken **Insert → NR → Ağ** altında Small veya Silver ağının **OPTIMIZED** sürümünü seçebilirsiniz. İlk seçimde kurulu modelden hazırlanan bu ağlar NR süresini kısaltmayı hedefler. Görüntü, varsayılan CC_SMALL_FP8 veya standart Silver’dan biraz farklı olabilir ve henüz oyunda denenmedi. Sade ile birlikte görüntüsü ölçülmedi.
 - **Eski oyunlarda koyu ton basamakları.** **SDR siyah düzeyini geri yükle** ayarı (**Insert → NR → Gelişmiş → Kompozisyon**) **Otomatik** konumundayken siyaha yakın yerleri blok blok değil piksel piksel düzeltir. Daha önce **Her blok** seçtiyseniz yeni kuralı görmek için **Otomatik**’e dönün. Koyu kumaşta ve kolda görünen basamaklı lekeler azalır. Aydınlıkla karanlığın karıştığı sahnelerde siyahlar öncekinden biraz daha koyu, oyunun kendi siyahına daha yakın görünür. **Her blok**, **Yumuşak** ve **Kapalı** aynı kalır.

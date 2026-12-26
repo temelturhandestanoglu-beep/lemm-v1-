@@ -113,7 +113,7 @@ class Start
         }
         if (mean < (holding ? Shortest - 1000 : Shortest))
         {
-            if (holding)
+            if (holding || early)
                 Gap();
             return;
         }
