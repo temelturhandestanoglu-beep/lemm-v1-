@@ -746,9 +746,13 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
     {
         _renderWidth = previousWidth;
         _renderHeight = previousHeight;
-        if (!_resetAfterGap)
+        // Tolerate a short resize gap. A persistent mismatch belongs to this
+        // feature, so switching to FSR must leave OpenSR available to later ones.
+        if (++_consecutiveInvalidRects == 1)
             LOG_WARN("OpenSR: refusing an invalid render rectangle {}x{} for output {}x{}", width, height, outW, outH);
         _resetAfterGap = true;
+        if (_consecutiveInvalidRects >= 3)
+            FallBack("three consecutive invalid render rectangles", false);
         return false;
     }
     if (width > _maxRenderWidth || height > _maxRenderHeight)
@@ -804,6 +808,7 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
                  exposure != nullptr ? (int) exposure->GetDesc().Format : -1, frame.pre_exposure, frame.mv_scale_x,
                  frame.mv_scale_y);
 
+    _consecutiveInvalidRects = 0;
     _resetAfterGap = false;
     _hasColor = true;
     _hasDepth = depth != nullptr;

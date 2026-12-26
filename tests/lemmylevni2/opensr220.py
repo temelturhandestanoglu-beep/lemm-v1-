@@ -75,7 +75,7 @@ namespace DlssNr::AmdBridge { bool HasReplacement(NVSDK_NGX_Parameter*){return f
 namespace Util { void GetDeviceRemovedReason(ID3D12Device*){} }
 namespace OpenSr { unsigned blocked=0;void Block(const std::string&){++blocked;} }
 enum ImGuiToastType { Warning };
-namespace ImGui { struct Msg{int type,ms;const char* t;}; void InsertNotification(Msg){} }
+namespace ImGui { struct Msg{int type,ms;const char* t;}; unsigned notices=0;void InsertNotification(Msg){++notices;} }
 struct ScopedSkipVulkanHooks{};struct ScopedNoReShadeLayer{};struct ScopedCreatingD3DDevice{};struct ScopedSkipSpoofingGlobal{};
 std::string RuntimeError(){return "fault";}
 template<typename... T> std::string format_error(const char*,T&&...){return "fault";}
@@ -184,7 +184,7 @@ struct Trial{
         p.textures[NVSDK_NGX_Parameter_MotionVectors]=&motion;
         p.textures[NVSDK_NGX_Parameter_Output]=&out;
         p.textures[NVSDK_NGX_Parameter_Depth]=&depth;
-        calls=evals=retired=barriers=OpenSr::blocked=0;failures=fails;fault=code;
+        calls=evals=retired=barriers=OpenSr::blocked=ImGui::notices=0;failures=fails;fault=code;
     }
     bool draw(unsigned w,unsigned h){
         p.values[NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Width]=w;
@@ -275,24 +275,64 @@ int main(){
     {
         Trial t;
         State::Instance().NVNGX_Engine=NVSDK_NGX_ENGINE_TYPE_UNREAL;
-        assert(!t.draw(0,720) && !t.draw(1280,0) && !t.draw(2561,1440) && !t.draw(1280,UINT32_MAX));
+        // A size transition may produce two bad frames. The third must request FSR
+        // for this feature once and skip all GPU work until the switch.
+        for(unsigned i=0;i<2;++i)
+            assert(!t.draw(0,720) && !State::Instance().changeBackend[1] && !ImGui::notices);
+        assert(!t.draw(0,720));
+        assert(State::Instance().changeBackend[1] && State::Instance().newBackend==FFX && t.sr._fellBack);
+        for(unsigned i=0;i<1000;++i) assert(!t.draw(1280,720));
+        assert(!OpenSr::blocked && ImGui::notices==1 && !evals && !calls && !barriers);
+        assert(t.sr.RenderWidth()==1280 && t.sr.RenderHeight()==720);
+    }
+    {
+        Trial t;
+        assert(t.draw(1280,720) && !last.flags);
+        for(unsigned i=0;i<1000;++i){
+            assert(!t.draw(0,720));
+            if(i%2) assert(!t.draw(1280,0));
+            assert(t.draw(1280,720) && last.flags==OSR_FRAME_RESET);
+            assert(t.draw(1280,720) && !last.flags);
+        }
+        assert(!OpenSr::blocked && !ImGui::notices && !State::Instance().changeBackend[1]);
+        assert(!t.draw(2561,1440) && !t.draw(1280,UINT32_MAX) && !State::Instance().changeBackend[1]);
+        t.out.d.Width=2559;
+        assert(!t.draw(1280,720) && State::Instance().changeBackend[1]);
+        assert(State::Instance().newBackend==FFX && !OpenSr::blocked && ImGui::notices==1);
+    }
+    puts("PASS OpenSR third invalid extent requests FSR once, 1000 short gaps reset cleanly, no session block");
+    {
+        Trial t;
+        State::Instance().NVNGX_Engine=NVSDK_NGX_ENGINE_TYPE_UNREAL;
+        const auto recover=[&](){
+            const auto seen=evals;
+            assert(!calls && !t.sr._fellBack && !State::Instance().changeBackend[1]);
+            assert(t.draw(1280,720) && last.flags==OSR_FRAME_RESET && evals==seen+1);
+            assert(t.sr.RenderWidth()==1280 && t.sr.RenderHeight()==720);
+        };
+        assert(!t.draw(0,720) && !t.draw(1280,0));
+        recover();
+        assert(!t.draw(2561,1440) && !t.draw(1280,UINT32_MAX));
+        recover();
         t.p.values[NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_X]=UINT32_MAX;
         assert(!t.draw(1280,720));
         t.p.values[NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_X]=641;
         assert(!t.draw(1920,1080));
         t.p.values[NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_X]=640;
+        recover();
         t.p.values[NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_Y]=UINT32_MAX;
         assert(!t.draw(1920,1080));
         t.p.values[NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_Y]=360;
         t.p.values[NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y]=361;
         assert(!t.draw(1920,1080));
         t.p.values[NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y]=360;
+        recover();
         t.out.d.Width=2559;
-        assert(!t.draw(1920,1080) && !barriers && !evals && !calls && !t.sr._fellBack);
+        assert(!t.draw(1920,1080) && barriers==16 && evals==4 && !calls && !t.sr._fellBack);
         assert(t.sr.RenderWidth()==1280 && t.sr.RenderHeight()==720);
         t.out.d.Width=2560;
         assert(t.draw(1920,1080) && last.color.x==640 && last.depth.y==360 && last.motion.y==360);
-        assert(barriers==4 && last.flags==OSR_FRAME_RESET);
+        assert(barriers==20 && last.flags==OSR_FRAME_RESET);
         assert(t.draw(1280,720) && !last.flags);
         assert(!t.draw(0,0));
         assert(t.draw(1280,720) && last.flags==OSR_FRAME_RESET);

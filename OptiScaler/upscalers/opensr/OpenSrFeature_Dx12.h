@@ -46,6 +46,7 @@ class OpenSrFeatureDx12 : public IFeature_Dx12
     std::wstring _dlssPath;
     bool _growthRetryUsed = false;
     bool _resetAfterGap = false;
+    unsigned _consecutiveInvalidRects = 0;
     uint32_t _maxRenderWidth = 0;
     uint32_t _maxRenderHeight = 0;
     bool _fellBack = false;
