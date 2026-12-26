@@ -27,6 +27,17 @@ def confirm():
             assert sum(im[key][k]['pixels'] for k in ('dark','transition','lit'))==373248
     winners=[m for m in names if all(i[m]['N3']<=i['hybrid']['N3'] and i[m]['dark']['rms']<=i['hybrid']['dark']['rms'] for i in images.values())]
     assert winners==['weave','calm','balance'],winners
+    col=load("colour")
+    assert col.keys()==images.keys()
+    for style,sets in col.items():
+        assert set(sets)=={'2','3'}
+        for key in images[style]:
+            assert abs(sets['3'][key]['N3']-images[style][key]['N3'])<1e-10
+            assert abs(sets['3'][key]['dark']-images[style][key]['dark']['rms'])<1e-10
+        for g in sets.values():
+            for met in ('N3','dark','color'):assert g['balance'][met]<g['hybrid'][met]
+            assert g['calm']['color']>g['hybrid']['color']
+            for rec in g.values():assert 0<=rec['worse']<=32
     assert len(stream['results'])==4 and stream['length']==4096
     for r in stream['results'].values():
         assert sum(row['n'] for k,row in r.items() if not k.endswith(('_halo','_affected')))==4093
@@ -75,4 +86,12 @@ if __name__=='__main__':
         assert all(z['trail']['n']==8 for z in out['dark'].values())
         assert all(z['temporal']['n']==12 for z in out['pan'].values())
         assert all(z['away']['n']==4 for z in out['flat_walk'].values())
+        inj,pan,w,a=score.combine()
+        for m in ('calm','balance','bound'):
+            for key,row in a[m].items():
+                if key[1]=='flat':
+                    assert all(v==a['V3'][key][c] for c,v in row.items() if c!='delta_scene'),(m,key)
+            for key,row in w[m].items():
+                if key[1]==0:
+                    assert all(v==w['V3'][key][c] for c,v in row.items() if c not in ('amplitude','even','fg','odd','pairs')),(m,key)
         print('all six GPU-API logs validated, 46,656 study-frame evaluations, including controls')
