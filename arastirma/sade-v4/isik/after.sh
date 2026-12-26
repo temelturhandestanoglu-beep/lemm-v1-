@@ -9,7 +9,9 @@ lab=arastirma/sade-v4/lab
 core=third_party/mochizuki/windows/src/core
 python3 -B "$lab/make.py" "$tmp"
 sed -n '/^int main(/q;s/^void paintLab(/void paintBase(/;p' "$lab/test.cpp" > "$tmp/lab.inc"
-"${CXX:-g++}" -std=c++20 -O2 -pthread -I"${LEMMYLEVNI_VULKAN_HEADERS:-/usr/include}" -I"$core" -I"$tmp" -Itests \
+opts=()
+if [[ ${SADE_LIGHT_AGES:-0} == 1 ]]; then opts+=(-DSADE_LIGHT_AGES); fi
+"${CXX:-g++}" "${opts[@]}" -std=c++20 -O2 -pthread -I"${LEMMYLEVNI_VULKAN_HEADERS:-/usr/include}" -I"$core" -I"$tmp" -Itests \
     "$here/after.cpp" "$core/nr_renodx.cpp" -l:libvulkan.so.1 -o "$tmp/after"
 "$tmp/after" --self-check
 if [[ ${1:-} == --compile-only ]];then echo 'ABUILD linked, no Vulkan execution';exit 0;fi

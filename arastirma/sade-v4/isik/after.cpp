@@ -150,6 +150,11 @@ void assess(const std::vector<Pixel>& mask,const std::string& name,const Played&
     long n=long(mask.size());
     require(r.first.n==3*n && r.first3.n==9*n && r.last3.n==9*n && r.all.n==18*n &&
             r.temporal.n==15*n && r.pixels==6*n && bool(r.quiet.n)==moving(),"invalid count");
+#ifdef SADE_LIGHT_AGES
+    std::cout<<"AAGE "<<surfaceNames[surface]<<" "<<eventNames[eventID]<<" "<<name;
+    for(const auto& one:r.age)std::cout<<" "<<one.mae();
+    std::cout<<std::endl;
+#endif
     std::cout<<"AROW "<<surfaceNames[surface]<<" "<<eventNames[eventID]<<" "<<name
              <<" "<<changes(ref,a)<<" "<<changes(bare,b)<<" "<<n
              <<" "<<r.first.mae()<<" "<<r.first3.mae()<<" "<<r.all.mae()<<" "<<r.last3.mae()
