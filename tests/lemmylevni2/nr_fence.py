@@ -53,6 +53,7 @@ struct Resource : std::unique_ptr<Item> {
     void Reset() { reset(); }
 };
 struct Context {
+    struct { void Cancel(const char*) {} } gridWatch;
     using DWORD = unsigned;
     using HANDLE = void*;
     static constexpr DWORD FALSE = 0, WAIT_OBJECT_0 = 0, WAIT_TIMEOUT = 258;

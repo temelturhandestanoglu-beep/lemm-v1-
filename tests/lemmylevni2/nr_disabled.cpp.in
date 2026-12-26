@@ -4,6 +4,7 @@ namespace Dx12Retirement {
 @DONE@
 }
 struct Context {
+    struct { void Cancel(const char*) {} } gridWatch;
     struct Buffer {
         bool valid = true;
         void Reset() { valid=false; }
