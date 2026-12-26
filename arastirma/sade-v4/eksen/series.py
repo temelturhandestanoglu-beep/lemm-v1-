@@ -3,6 +3,7 @@ from pathlib import Path
 import sys,hashlib
 D=Path(__file__).resolve().parent
 groups={'terms':('shader','glide onlya onlyx neither')}
+groups['center']=('center','direct replica softcap flatcap')
 def script(phase):
     gen,names=groups[phase]
     code=(D.parent/'omuz/run.sh').read_bytes()
