@@ -6,6 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 case "${2:-first}" in
   first) gen=make; methods=(linear axis trim clear);;
+  second) gen=second; methods=(neutral luma pulse4 react);;
   *) exit 2;;
 esac
 sha256sum -c arastirma/sade-v4/v3.sha256
@@ -15,8 +16,8 @@ fast=third_party/mochizuki/windows/shaders/renodx-fast
 python3 -B "$lab/make.py" "$tmp"
 python3 -B "$here/$gen.py" "$tmp"
 python3 -B "$here/../denge/fixture.py" "$tmp"
-sed -i 's/"V3","weave"/"V3","linear"/' "$tmp/after.cpp"
-grep -q '"V3","linear"' "$tmp/after.cpp"
+sed -i 's/"V3","weave"/"V3","'"${methods[0]}"'"/' "$tmp/after.cpp"
+grep -Fq '"V3","'"${methods[0]}"'"' "$tmp/after.cpp"
 python3 -B - "$tmp" "$here/.." "${methods[@]}" <<'PY'
 from pathlib import Path
 import sys
