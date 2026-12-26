@@ -6,6 +6,7 @@ groups={'terms':('shader','glide onlya onlyx neither')}
 groups['center']=('center','direct replica softcap flatcap')
 groups['model']=('model','grain texture balance steady')
 groups['flex']=('flex','equal bound disagree reserve')
+groups['ridge']=('ridge','lightequal lightreserve prism shield')
 def script(phase):
     gen,names=groups[phase]
     code=(D.parent/'omuz/run.sh').read_bytes()
