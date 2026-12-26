@@ -28,8 +28,8 @@ pieces = {
 }
 for name in ('ResizeBuffers', 'ResizeBuffers1'):
     body = part(sc, 'HRESULT STDMETHODCALLTYPE Dx11wDx12SC::' + name + '(', '\n}\n')
-    pieces[name] = part(body, '    if (!_WaitForCopyQueueIdle())', '    // With final-image NR,')
-    assert body.index('_WaitForCopyQueueIdle()') < body.index('MenuOverlayDx::HoldForResize(true)') < body.index('_ReleaseInteropBackBuffers()')
+    pieces[name] = part(body, '    const auto bridgeWaitStart = GetTickCount64();', '    // With final-image NR,')
+    assert body.index('_WaitForCopyQueueIdle(bridgeWaitStart)') < body.index('MenuOverlayDx::HoldForResize(true)') < body.index('_ReleaseInteropBackBuffers()')
 cpp = r"""
 #include <algorithm>
 #include <cstdint>
@@ -80,7 +80,7 @@ struct Dx11wDx12SC {
     std::vector<UINT64> _copyAllocatorFenceValues {2,1,0};
     UINT64 Dx12CommandAllocatorFenceValue[1]={2};
     bool _WaitForCopyAllocator(UINT slot);
-    bool _WaitForCopyQueueIdle();
+    bool _WaitForCopyQueueIdle(UINT64 started=GetTickCount64());
     bool upscale(){
         const UINT commandFrame=0;
         HRESULT result=0;
@@ -151,11 +151,12 @@ int main(){
 """
 for key, value in pieces.items():
     cpp = cpp.replace('@'+key+'@', value.replace('#pragma once', ''))
-with tempfile.TemporaryDirectory() as d:
-    source = Path(d) / 'probe.cpp'
-    source.write_text(cpp)
-    flags = ['-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror']
-    if os.getenv('SANITIZE'):
-        flags += ['-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-no-pie']
-    subprocess.run(['g++', *flags, str(source), '-o', str(source.with_suffix(''))], check=True)
-    subprocess.run([str(source.with_suffix(''))], check=True, timeout=20)
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as d:
+        source = Path(d) / 'probe.cpp'
+        source.write_text(cpp)
+        flags = ['-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror']
+        if os.getenv('SANITIZE'):
+            flags += ['-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-no-pie']
+        subprocess.run(['g++', *flags, str(source), '-o', str(source.with_suffix(''))], check=True)
+        subprocess.run([str(source.with_suffix(''))], check=True, timeout=20)

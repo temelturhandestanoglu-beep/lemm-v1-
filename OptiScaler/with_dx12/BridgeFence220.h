@@ -35,6 +35,12 @@ inline DWORD WaitArmed(Fence* fence, HANDLE event, UINT64 target, DWORD budgetMs
     }
 }
 
+inline DWORD Remaining(UINT64 started)
+{
+    const auto elapsed = GetTickCount64() - started;
+    return elapsed >= 5000 ? 0 : 5000 - static_cast<DWORD>(elapsed);
+}
+
 template <class Fence> inline HRESULT ResizeFailure(Fence* fence)
 {
     return fence && fence->GetCompletedValue() == UINT64_MAX ? DXGI_ERROR_DEVICE_REMOVED

@@ -8,6 +8,7 @@
 
 #include <hooks/FG_Hooks.h>
 #include <menu/menu_overlay_dx.h>
+#include <misc/DeferredRelease.h>
 
 #include <hudfix/Hudfix_Dx11.h>
 #include <resource_tracking/ResTrack_dx11.h>
@@ -68,7 +69,8 @@ void SafeCloseHandle(HANDLE& value)
     }
 }
 
-bool WaitForQueueIdle(ID3D12CommandQueue* queue, ID3D12Fence* fence, HANDLE fenceEvent, UINT64& fenceValue)
+bool WaitForQueueIdle(ID3D12CommandQueue* queue, ID3D12Fence* fence, HANDLE fenceEvent, UINT64& fenceValue,
+                      UINT64 started = GetTickCount64())
 {
     if (queue == nullptr || fence == nullptr || fenceEvent == nullptr)
         return true;
@@ -95,7 +97,7 @@ bool WaitForQueueIdle(ID3D12CommandQueue* queue, ID3D12Fence* fence, HANDLE fenc
         return false;
     }
 
-    const auto waitResult = BridgeFence220::WaitArmed(fence, fenceEvent, waitValue, 5000);
+    const auto waitResult = BridgeFence220::WaitArmed(fence, fenceEvent, waitValue, BridgeFence220::Remaining(started));
     if (waitResult != WAIT_OBJECT_0)
     {
         LOG_ERROR("FG/present queue idle wait failed. fence {}, completed {}, waitResult {:X}", waitValue,
@@ -261,6 +263,9 @@ Dx11wDx12SC::Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Devi
     {
         _dx12Device = WithDx12::GetD3D12Device();
         _dx12CommandQueue = WithDx12::GetD3D12CommandQueue();
+        // The helper returns a borrowed pointer. A delayed copy may outlive the presenting swapchain.
+        if (_dx12CommandQueue)
+            _dx12CommandQueue->AddRef();
     }
     else
     {
@@ -287,7 +292,12 @@ Dx11wDx12SC::~Dx11wDx12SC()
     if (!_keepMenu)
         MenuOverlayDx::CleanupRenderTarget(true, _handle);
     _ReleaseInteropObjects();
+    _ReleaseGameObjects();
+    SafeRelease(_dx12CommandQueue);
+}
 
+void Dx11wDx12SC::_ReleaseGameObjects()
+{
     SafeRelease(_real4);
     SafeRelease(_real3);
     SafeRelease(_real2);
@@ -402,7 +412,7 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
             if (State::Instance().currentRealSwapchain == _real)
                 State::Instance().currentRealSwapchain = nullptr;
             _keepMenu = true;
-            delete this;
+            _DeleteAfterCopies(_WaitForCopyQueueIdle());
             return ret;
         }
 
@@ -440,8 +450,11 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
         // its swapchain is left (XEFG_SWAPCHAIN_RESULT_ERROR_POINTER_STILL_IN_USE otherwise; "Destroy result" in the
         // log). The copies into its back buffers finish and our reference goes before the FG releases its swapchain
         // context. The destructor's SafeRelease then finds nothing left to release.
-        if (!_WaitForCopyQueueIdle())
-            LOG_WARN("Dx11wDx12SC {}: copy queue not idle before the FG swapchain is released", _id);
+        const bool copiesIdle = _WaitForCopyQueueIdle();
+        if (copiesIdle)
+            _ReleaseInteropBackBuffers();
+        else
+            LOG_WARN("Dx11wDx12SC {}: retaining unconfirmed copies past swapchain release", _id);
         SafeRelease(_fgSwapChain);
 
         auto fg = State::Instance().currentFG;
@@ -455,9 +468,7 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
 
         ResTrack_Dx11::OnDeviceReleased(_dx11Device);
 
-        ResTrack_Dx11::OnDeviceReleased(_dx11Device);
-
-        delete this;
+        _DeleteAfterCopies(copiesIdle);
 
         if (finalImage)
             MenuOverlayDx::HoldForResize(false);
@@ -539,6 +550,12 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
 
     if (!_RequestSharedBackBuffer(dx11Index))
         return presentReal("shared backbuffer");
+
+    // Reuse of the DX11 source and of the DX12 allocator requires the same proof.
+    // Waiting only before allocator Reset let DX11 overwrite a copy still being read.
+    if (_currentFakeIndex >= _copyDestinations.size() || !_WaitForCopyAllocator(_currentFakeIndex))
+        return presentReal("D3D12 copy slot");
+    SafeRelease(_copyDestinations[_currentFakeIndex]);
 
     if (!_CopyDx11BackBufferToShared(dx11Index))
         return presentReal("D3D11 copy");
@@ -759,13 +776,15 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers(UINT BufferCount, UINT Widt
         LOG_DEBUG("XeFG native present barrier acquired");
     }
 
-    if (!_WaitForCopyQueueIdle())
+    const auto bridgeWaitStart = GetTickCount64();
+    if (!_WaitForCopyQueueIdle(bridgeWaitStart))
     {
         LOG_WARN("ResizeBuffers deferred: shared buffers may still be in use");
         return BridgeFence220::ResizeFailure(_copyFence);
     }
 
-    if (synchronizeXeFGPresent && !WaitForQueueIdle(_dx12CommandQueue, _copyFence, _copyFenceEvent, _copyFenceValue))
+    if (synchronizeXeFGPresent &&
+        !WaitForQueueIdle(_dx12CommandQueue, _copyFence, _copyFenceEvent, _copyFenceValue, bridgeWaitStart))
     {
         LOG_WARN("ResizeBuffers deferred: presentation queue completion unconfirmed");
         return BridgeFence220::ResizeFailure(_copyFence);
@@ -1036,13 +1055,15 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
         LOG_DEBUG("XeFG native present barrier acquired");
     }
 
-    if (!_WaitForCopyQueueIdle())
+    const auto bridgeWaitStart = GetTickCount64();
+    if (!_WaitForCopyQueueIdle(bridgeWaitStart))
     {
         LOG_WARN("ResizeBuffers1 deferred: shared buffers may still be in use");
         return BridgeFence220::ResizeFailure(_copyFence);
     }
 
-    if (synchronizeXeFGPresent && !WaitForQueueIdle(_dx12CommandQueue, _copyFence, _copyFenceEvent, _copyFenceValue))
+    if (synchronizeXeFGPresent &&
+        !WaitForQueueIdle(_dx12CommandQueue, _copyFence, _copyFenceEvent, _copyFenceValue, bridgeWaitStart))
     {
         LOG_WARN("ResizeBuffers1 deferred: presentation queue completion unconfirmed");
         return BridgeFence220::ResizeFailure(_copyFence);
@@ -1176,6 +1197,8 @@ bool Dx11wDx12SC::_InitInteropObjects()
 
     if (_copyAllocatorFenceValues.size() != copyAllocatorCount)
         _copyAllocatorFenceValues.assign(copyAllocatorCount, 0);
+
+    _copyDestinations.resize(copyAllocatorCount, nullptr);
 
     if (_copyCommandLists.size() != copyAllocatorCount)
     {
@@ -1329,32 +1352,38 @@ bool Dx11wDx12SC::_RequestSharedBackBuffer(UINT index)
         desc.CPUAccessFlags = 0;
         desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED | D3D11_RESOURCE_MISC_SHARED_NTHANDLE;
 
-        result = _dx11Device->CreateTexture2D(&desc, nullptr, &_sharedDx11BackBufferCopies[_currentFakeIndex]);
-        if (FAILED(result) || _sharedDx11BackBufferCopies[_currentFakeIndex] == nullptr)
+        ID3D11Texture2D* shadow = nullptr;
+        result = _dx11Device->CreateTexture2D(&desc, nullptr, &shadow);
+        if (FAILED(result) || shadow == nullptr)
         {
             LOG_ERROR("CreateTexture2D shadow buffer {} failed: {:X}", _currentFakeIndex, (UINT) result);
             sourceTexture->Release();
             return false;
         }
 
-        result = _sharedDx11BackBufferCopies[_currentFakeIndex]->QueryInterface(IID_PPV_ARGS(&dxgiResource));
+        result = shadow->QueryInterface(IID_PPV_ARGS(&dxgiResource));
         if (FAILED(result) || dxgiResource == nullptr)
         {
+            shadow->Release();
             LOG_ERROR("shadow IDXGIResource1 query {} failed: {:X}", _currentFakeIndex, (UINT) result);
             sourceTexture->Release();
             return false;
         }
 
-        result = dxgiResource->CreateSharedHandle(nullptr, DXGI_SHARED_RESOURCE_READ, nullptr,
-                                                  &_sharedBackBufferHandles[_currentFakeIndex]);
+        HANDLE handle = nullptr;
+        result = dxgiResource->CreateSharedHandle(nullptr, DXGI_SHARED_RESOURCE_READ, nullptr, &handle);
         dxgiResource->Release();
 
-        if (FAILED(result) || _sharedBackBufferHandles[_currentFakeIndex] == nullptr)
+        if (FAILED(result) || handle == nullptr)
         {
+            shadow->Release();
             LOG_ERROR("shadow CreateSharedHandle {} failed: {:X}", _currentFakeIndex, (UINT) result);
             sourceTexture->Release();
             return false;
         }
+        // Commit both or neither. On an OpenSharedHandle failure the pair is reusable.
+        _sharedDx11BackBufferCopies[_currentFakeIndex] = shadow;
+        _sharedBackBufferHandles[_currentFakeIndex] = handle;
     }
 
     // Dx12 handle to Dx11 shared texture
@@ -1485,9 +1514,6 @@ bool Dx11wDx12SC::_CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index)
     if (allocator == nullptr)
         return false;
 
-    if (!_WaitForCopyAllocator(copySlot))
-        return false;
-
     auto result = allocator->Reset();
     if (FAILED(result))
     {
@@ -1543,29 +1569,35 @@ bool Dx11wDx12SC::_CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index)
 
     _openedDx11BackBufferStates[copySlot] = D3D12_RESOURCE_STATE_COMMON;
 
-    fgBackBuffer->Release();
-
     result = _copyCommandLists[copySlot]->Close();
     if (FAILED(result))
     {
+        fgBackBuffer->Release();
         LOG_ERROR("copy command list close failed: {:X}", (UINT) result);
         return false;
     }
 
+    _copyDestinations[copySlot] = fgBackBuffer;
     ID3D12CommandList* lists[] = { _copyCommandLists[copySlot] };
     _dx12CommandQueue->ExecuteCommandLists(1, lists);
 
-    const auto signalValue = ++_copyFenceValue;
-
-    result = _dx12CommandQueue->Signal(_copyFence, signalValue);
+    // Execute has no rollback. Publish the target even on failure so a zero/old
+    // value can never authorize an allocator reset, a shared write or a resize.
+    const auto mark = [&]() {
+        _lastInteropCopyFenceValue = ++_copyFenceValue;
+        _copyAllocatorFenceValues[copySlot] = _lastInteropCopyFenceValue;
+        return _dx12CommandQueue->Signal(_copyFence, _lastInteropCopyFenceValue);
+    };
+    result = mark();
     if (FAILED(result))
     {
-        LOG_ERROR("interop copy fence signal failed: {:X}", (UINT) result);
-        return false;
+        LOG_WARN("interop copy fence signal failed: {:X}", (UINT) result);
+        if (_copyFence->GetCompletedValue() == UINT64_MAX || FAILED(mark()))
+        {
+            LOG_ERROR("interop copy unconfirmed, keeping slot {} at {}", copySlot, _lastInteropCopyFenceValue);
+            return false;
+        }
     }
-
-    _copyAllocatorFenceValues[copySlot] = signalValue;
-    _lastInteropCopyFenceValue = signalValue;
 
     return true;
 }
@@ -1593,7 +1625,7 @@ bool Dx11wDx12SC::_WaitForInteropCopyOnPresentQueue()
     return true;
 }
 
-bool Dx11wDx12SC::_WaitForCopyQueueIdle()
+bool Dx11wDx12SC::_WaitForCopyQueueIdle(UINT64 started)
 {
     if (_copyFence == nullptr || _copyFenceEvent == nullptr)
         return true;
@@ -1620,7 +1652,8 @@ bool Dx11wDx12SC::_WaitForCopyQueueIdle()
         return false;
     }
 
-    const auto waitResult = BridgeFence220::WaitArmed(_copyFence, _copyFenceEvent, waitValue, 5000);
+    const auto waitResult = BridgeFence220::WaitArmed(_copyFence, _copyFenceEvent, waitValue,
+                                                      BridgeFence220::Remaining(started));
     if (waitResult != WAIT_OBJECT_0)
     {
         LOG_ERROR("copy queue idle wait failed. fence {}, completed {}, waitResult {:X}", waitValue,
@@ -1640,6 +1673,10 @@ void Dx11wDx12SC::_ReleaseInteropBackBuffers()
 {
     _interopInitialized = false;
 
+    for (auto& destination : _copyDestinations)
+        SafeRelease(destination);
+    _copyDestinations.clear();
+
     for (auto& resource : _openedDx11BackBuffers)
         SafeRelease(resource);
 
@@ -1655,9 +1692,49 @@ void Dx11wDx12SC::_ReleaseInteropBackBuffers()
     _sharedBackBufferHandles.clear();
 }
 
+// Release() is the only deletion path. Drain once, even for a wrapper sharing a
+// swapchain. On a live timeout detach all game-facing work on its original thread.
+// Only this wrapper's independent references to the copy resources survive.
+void Dx11wDx12SC::_DeleteAfterCopies(bool idle)
+{
+    if (idle)
+    {
+        delete this;
+        return;
+    }
+    if (!_keepMenu)
+        MenuOverlayDx::CleanupRenderTarget(true, _handle);
+    _keepMenu = true;
+    _ReleaseGameObjects();
+    _RetireCopies();
+}
+
+void Dx11wDx12SC::_RetireCopies()
+{
+    // DeferredRelease supplies opportunities to poll, never evidence of completion.
+    // During shutdown it drops the callback and leaves unresolved work to process exit.
+    const auto completed = _copyFence->GetCompletedValue();
+    UINT64 target = _lastInteropCopyFenceValue;
+    for (const auto value : _copyAllocatorFenceValues)
+        target = std::max(target, value);
+    if (completed == UINT64_MAX || completed >= target)
+    {
+        delete this;
+        return;
+    }
+    try
+    {
+        DeferredRelease::Enqueue([this] { _RetireCopies(); });
+    }
+    catch (...)
+    {
+        // No exception across COM Release and no use-after-free on allocation failure.
+        // This exceptional case retains the unresolved work until process exit.
+    }
+}
+
 void Dx11wDx12SC::_ReleaseInteropObjects()
 {
-    _WaitForCopyQueueIdle();
     _ReleaseInteropBackBuffers();
 
     _lastInteropCopyFenceValue = 0;

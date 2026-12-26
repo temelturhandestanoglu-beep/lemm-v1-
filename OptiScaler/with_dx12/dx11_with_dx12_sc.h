@@ -77,7 +77,10 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
     bool _CopyDx11BackBufferToShared(UINT index);
     bool _WaitDx11ThenDx12();
     bool _CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index);
-    bool _WaitForCopyQueueIdle();
+    bool _WaitForCopyQueueIdle(UINT64 started = GetTickCount64());
+    void _ReleaseGameObjects();
+    void _DeleteAfterCopies(bool idle);
+    void _RetireCopies();
     bool _WaitForCopyAllocator(UINT slot);
     void _ReleaseInteropBackBuffers();
     void _ReleaseInteropObjects();
@@ -111,6 +114,8 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
     ID3D12CommandQueue* _dx12CommandQueue = nullptr;
     std::vector<ID3D12CommandAllocator*> _copyAllocators;
     std::vector<ID3D12GraphicsCommandList*> _copyCommandLists;
+    // The existing GetBuffer reference protects the submitted destination until this slot retires.
+    std::vector<ID3D12Resource*> _copyDestinations;
 
     UINT64 _lastInteropCopyFenceValue = 0;
 
