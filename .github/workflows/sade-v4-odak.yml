@@ -3,9 +3,7 @@ on:
   push:
     branches: ['arastirma/sade-v4-izlek-devam']
     paths:
-      - '.github/workflows/sade-v4-odak.yml'
-      - 'arastirma/sade-v4/odak/fitshader.py'
-      - 'arastirma/sade-v4/odak/evidence/weights.json'
+      - 'arastirma/sade-v4/odak/replay-series.txt'
 permissions:
   contents: read
 jobs:
@@ -38,6 +36,8 @@ jobs:
           build.slangc = lambda _: Path(sys.argv[1])
           build.main('third_party/mochizuki', sys.argv[3]+'/v3', sys.argv[3]+'/scratch', sys.argv[2])
           PY
-          bash arastirma/sade-v4/odak/run.sh "$RUNNER_TEMP/v3" fit
+          phase=$(cat arastirma/sade-v4/odak/replay-series.txt)
+          [[ "$phase" =~ ^[a-z]+$ ]]
+          bash arastirma/sade-v4/odak/run.sh "$RUNNER_TEMP/v3" "$phase"
           sha256sum -c arastirma/sade-v4/v3.sha256
-          sha256sum "arastirma/sade-v4/odak/evidence/fit-$EDIT.txt"
+          sha256sum "arastirma/sade-v4/odak/evidence/$phase-$EDIT.txt"
