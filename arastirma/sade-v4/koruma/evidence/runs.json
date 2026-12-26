@@ -1,0 +1,13 @@
+{
+  "scope": "work/lemmylevni-2.1.19-sade-v4",
+  "previous": "87afe19eb3106a95a6c9ccb1000add931ad2a954",
+  "lab": [
+    {"run":51989120592,"base":160743063713,"alt":160743063644,"commit":"ad1d89b48a3500bdcd7ec5c1523d2f8f8b4433d0","frames_per_operator":1920},
+    {"run":51990002268,"base":160745900113,"alt":160745900087,"commit":"d9143a09da34138d39b06ffb49280085de35eca8","frames_per_operator":3600},
+    {"run":51990700384,"base":160748095924,"alt":160748095834,"commit":"182be4f58f2c0aafbcf0ee58bc09b5b32b08c59c","frames_per_operator":1056}
+  ],
+  "device": "software Vulkan / Lavapipe",
+  "network": "tests/fast217.comp",
+  "hardware_fps": null,
+  "input_latency_ms": null
+}
