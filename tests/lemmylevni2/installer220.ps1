@@ -90,7 +90,36 @@ try {
 
     Put $marker "project=OptiScaler AMD pre-SR`nproxy=dxgi.dll`nini=created"
     Uninstall $game
-    if (!(Test-Path -LiteralPath $owned) -or !(Test-Path -LiteralPath $ini)) { throw 'Legacy unproven contents removed' }
+    Absent $owned
+    Absent $marker
+    Assert-Contents $ini "[DlssNr]`nNrBackend=mochizuki`n[User]`nValue=1"
+    if ((Get-FileHash -LiteralPath $other).Hash -ne (Get-FileHash -LiteralPath $proxy).Hash) { throw 'Unlisted proxy changed' }
+    Write-Host 'PASS legacy x64 removes only the named OptiScaler proxy and preserves user INI'
+
+    $game64=Join-Path $base 'legacy64'
+    $mark64=Join-Path $game64 'amd-presr-install.txt'
+    $dll64=Join-Path $game64 'winmm.dll'
+    $old64="project=OptiScaler AMD pre-SR`nproxy=winmm.dll`nini=created"
+    Put $mark64 $old64
+    Put $dll64 'game replacement'
+    Uninstall $game64
+    Assert-Contents $dll64 'game replacement'
+    [IO.File]::Copy($proxy,$dll64,$true)
+    foreach ($suffix in 'architecture=x64','architecture=x86','proxy_sha256=','proxy_sha256=invalid','proxy=dxgi.dll') {
+        Put $mark64 "$old64`n$suffix"
+        Uninstall $game64
+        if ((Get-FileHash -LiteralPath $dll64).Hash -ne (Get-FileHash -LiteralPath $proxy).Hash) { throw "Unverified proxy removed: $suffix" }
+    }
+    Put $mark64 $old64
+    Uninstall $game64
+    Absent $dll64
+    Absent $mark64
+    Install $game64 @('-Proxy','winmm.dll')
+    if ((Get-FileHash -LiteralPath $dll64).Hash -ne (Get-FileHash -LiteralPath $proxy).Hash) { throw 'Reinstall did not restore proxy' }
+    Uninstall $game64
+    Absent $dll64
+    Write-Host 'PASS legacy x64 replacement, incomplete modern markers, ambiguous records, uninstall and reinstall'
+
     $legacy=Join-Path $base 'legacy32'
     $legacyRec=Join-Path $legacy 'OptiScaler64/Lemmylevni-kurulum.txt'
     Put $legacyRec "ini=yeni`ndosya=OptiScaler64\OptiScaler.ini`ndosya=d3d9.dll"
@@ -99,7 +128,7 @@ try {
     Run (Join-Path $root 'lemmylevni/Kaldir.ps1') @('-OyunKlasoru',$legacy,'-Sessiz')
     Assert-Contents (Join-Path $legacy 'OptiScaler64/OptiScaler.ini') 'settings'
     Assert-Contents (Join-Path $legacy 'd3d9.dll') 'replacement'
-    Write-Host 'PASS unproven legacy x86 and x64 records'
+    Write-Host 'PASS unproven legacy x86 record'
 
     $sub=Join-Path $base 'rerun'
     [void][IO.Directory]::CreateDirectory($sub)

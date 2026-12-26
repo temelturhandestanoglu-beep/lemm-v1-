@@ -132,7 +132,7 @@ function Add-PlannedFile([string]$path, [string]$why) {
 }
 
 $installMark = Join-Path $game 'amd-presr-install.txt'
-$proxyFile = $iniFile = $null
+$proxyFile = $iniFile = $legacyProxy = $null
 $proxyHash = $iniHash = $null
 $validRecord = $false
 if ((Test-UninstallPath $installMark) -and [IO.File]::Exists($installMark)) {
@@ -149,6 +149,13 @@ if ((Test-UninstallPath $installMark) -and [IO.File]::Exists($installMark)) {
                 $iniHash = $Matches[1]
             }
         }
+    } elseif ($validRecord -and !($lines -match '^\s*(architecture|proxy_sha256)\s*=')) {
+        # 2.1.19 and earlier named the proxy without a digest. Never infer a name
+        # from the folder or downgrade an incomplete modern record to this format.
+        $named = @($lines -like 'proxy=*')
+        if ($named.Count -eq 1 -and $proxyNames -contains $named[0].Substring(6)) {
+            $legacyProxy = Join-Path $game $named[0].Substring(6)
+        }
     }
 }
 function Get-RecordedFiles {
@@ -158,6 +165,11 @@ function Get-RecordedFiles {
         if (!$path -or !$entry[1] -or !(Test-UninstallPath $path) -or ![IO.File]::Exists($path)) { continue }
         if ((Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction Stop).Hash -eq $entry[1]) { $path }
         else { $kept.Add("modified since install: $path") }
+    }
+    if ($legacyProxy -and (Test-UninstallPath $legacyProxy) -and [IO.File]::Exists($legacyProxy)) {
+        $vi = (Get-Item -LiteralPath $legacyProxy -Force -ErrorAction Stop).VersionInfo
+        if ($vi.ProductName -eq 'OptiScaler' -or $vi.FileDescription -eq 'OptiScaler') { $legacyProxy }
+        else { $kept.Add("legacy proxy is not OptiScaler: $legacyProxy") }
     }
     if ($validRecord) { $installMark }
 }
@@ -237,7 +249,7 @@ Write-Host "  $game"
 Write-Host ''
 Write-Host 'This uninstall script is still being tested.' -ForegroundColor Yellow
 Write-Host 'It cannot guarantee it will never remove a game file or another mod.' -ForegroundColor Yellow
-Write-Host 'Files with missing or changed ownership hashes, including earlier proxies, are preserved.' -ForegroundColor Yellow
+Write-Host 'Files with missing or changed hashes are kept except a named legacy proxy identified as OptiScaler.' -ForegroundColor Yellow
 Write-Host ''
 
 if ($backupDirs.Count -gt 0) {
