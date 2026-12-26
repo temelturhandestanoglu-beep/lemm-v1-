@@ -1,0 +1,12 @@
+"""Run the pinned full Omuz fixture, changing only the names and shader generator."""
+from pathlib import Path
+import runpy, sys
+D = Path(__file__).resolve().parent
+groups = {'centre': ('shader', 'shield solo union secant')}
+def script(phase):
+    gen = runpy.run_path(str(D.parent/'izlek/series.py'))
+    gen['groups'].update(groups)
+    old = gen['script'](phase)
+    assert old.count('gen=../izlek/') == 1
+    return old.replace('gen=../izlek/','gen=../odak/')
+if __name__=='__main__': print(script(sys.argv[1]))
