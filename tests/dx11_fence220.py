@@ -22,7 +22,7 @@ def func(s):
 pieces = {
     'HELPER': helper.read_text() if helper.exists() else '',
     'PRESENT': func('bool WaitForQueueIdle('),
-    'COPY': func('bool Dx11wDx12SC::_WaitForCopyAllocator('),
+    'COPY': func('bool Dx11wDx12SC::_MarkPendingCopy(') + func('bool Dx11wDx12SC::_WaitForCopyAllocator('),
     'IDLE': func('bool Dx11wDx12SC::_WaitForCopyQueueIdle('),
     'UPSCALE': part(up, '    const auto allocatorFenceValue =', '    result = Dx12CommandAllocator[commandFrame]->Reset();'),
 }
@@ -79,6 +79,8 @@ struct Dx11wDx12SC {
     UINT64 _lastInteropCopyFenceValue=1, _copyFenceValue=1;
     std::vector<UINT64> _copyAllocatorFenceValues {2,1,0};
     UINT64 Dx12CommandAllocatorFenceValue[1]={2};
+    UINT64 _unmarkedCopy=0, _timedOutCopy=0;
+    bool _MarkPendingCopy();
     bool _WaitForCopyAllocator(UINT slot);
     bool _WaitForCopyQueueIdle(UINT64 started=GetTickCount64());
     bool upscale(){

@@ -10,10 +10,10 @@ part, func, sc = (fixture[k] for k in ("part", "func", "sc"))
 cpp = fixture["cpp"].split("unsigned failed=")[0]
 cpp = cpp.replace("assert(h && goal==2 && ++s.arms==1);", "assert(h && goal); ++s.arms;")
 cpp = cpp.replace("assert(n==2);return 0;", """
-    assert(n>0); ++signals;
+    assert(n>0); ++signals; last=n;
     if (failSignals) { --failSignals;return -1; }
     return 0;""").replace("struct ID3D12CommandQueue {", """struct ID3D12CommandQueue {
-    unsigned signals=0, failSignals=0, copies=0, refs=0;
+    unsigned signals=0, failSignals=0, copies=0, refs=0; UINT64 last=0;
     void AddRef(){++refs;}
     void Release(){assert(refs);--refs;}
     void ExecuteCommandLists(UINT,void*){++copies;}
@@ -92,6 +92,10 @@ cpp += r"""
 unsigned checks=0,errors=0;
 void expect(bool ok,const char* name){++checks;if(!ok && ++errors<=20)std::printf("FAIL %s\n",name);}
 int main(){
+    BridgeFence220::CopyRecovery recovery;
+    assert(!recovery.PollOnly(7,100));
+    for (unsigned t=101;t<5100;++t) assert(recovery.PollOnly(7,t));
+    assert(!recovery.PollOnly(7,5100) && !recovery.PollOnly(8,5101));
     for(int fault:{1,2,3,4})for(int n:{1,30,31}){
         z={};z.fault=fault;
         Dx11wDx12SC b;
@@ -139,6 +143,60 @@ int main(){
             s.done=removed?UINT64_MAX:2; DeferredRelease::collect();
             expect(z.deleted==1&&!z.textures&&!z.resources&&!z.handles&&!DeferredRelease::pending,"release once on proof");
         }
+    }
+    // No later frame can supersede a failed marker: Present keeps the same slot.
+    // Test both recovery entry points and a retry which is itself delayed.
+    for(bool resize:{false,true}){
+        s={};s.stall=true;Dx11wDx12SC b;
+        b._copyAllocatorFenceValues={0};b._lastInteropCopyFenceValue=0;b.q.failSignals=32;
+        expect(!b.submit(),"both initial markers refused");
+        const auto goal=b._lastInteropCopyFenceValue;
+        for(int i=0;i<30;++i)
+            expect(!(resize?b._WaitForCopyQueueIdle():b._WaitForCopyAllocator(0)),"reject unsignalled copy");
+        expect(!s.now && !s.arms && !s.calls && b.q.signals==32,"unmarked copies must not arm or block");
+        expect(!(resize?b._WaitForCopyQueueIdle():b._WaitForCopyAllocator(0)),"resignal alone is not completion");
+        expect(b.q.signals==33 && b.q.last==goal && b.q.copies==1,"resignal same marker and never resubmit");
+        expect(s.now==5000 && s.arms==1,"one wait after marking");
+        for(int i=0;i<30;++i)
+            expect(!b._WaitForCopyAllocator(0) && !b._WaitForCopyQueueIdle(),"late marker only polled");
+        expect(s.now==5000 && s.arms==1 && b.q.signals==33,"no repeated timeout or marker");
+        s.done=goal;
+        expect(b._WaitForCopyAllocator(0) && b._WaitForCopyQueueIdle(),"resume after proof");
+    }
+    for(bool removed:{false,true}){
+        s={};z={};s.stall=true;auto* b=new Dx11wDx12SC;
+        b->_copyAllocatorFenceValues={0};b->_lastInteropCopyFenceValue=0;b->q.failSignals=3;
+        assert(b->_RequestSharedBackBuffer(0));
+        b->_copyDestinations[0]=&dr;++z.resources;
+        expect(!b->submit() && !b->_WaitForCopyQueueIdle(),"keep unmarked work at destruction");
+        b->q.AddRef();b->_RetireCopies();
+        expect(!z.deleted && !s.calls && b->q.signals==4 && b->q.last==3,"retire resignal without blocking");
+        DeferredRelease::collect();
+        expect(!z.deleted && b->q.signals==4 && !s.calls,"do not reissue a successful marker");
+        s.done=removed?UINT64_MAX:3;DeferredRelease::collect();
+        expect(z.deleted==1&&!z.textures&&!z.resources&&!z.handles&&!DeferredRelease::pending,"retire on proof");
+    }
+    for(bool removed:{false,true}){
+        s={};s.stall=true;Dx11wDx12SC b;
+        b._copyAllocatorFenceValues={0};b._lastInteropCopyFenceValue=0;b.q.failSignals=2;
+        expect(!b.submit(),"missing copy marker");
+        s.done=removed?UINT64_MAX:b._lastInteropCopyFenceValue+1;
+        expect(b._WaitForCopyAllocator(0)==!removed && b._WaitForCopyQueueIdle()==!removed,
+               "completed or removed before retry");
+        expect(b.q.signals==2 && !s.arms && !s.calls,"never rewind a fence or signal on removal");
+    }
+    {
+        // Alternating a resize and old slot access must not keep rearming the same two targets.
+        s={};s.stall=true;Dx11wDx12SC b;
+        b._copyAllocatorFenceValues={2,3};b._lastInteropCopyFenceValue=3;
+        expect(!b._WaitForCopyQueueIdle() && s.now==5000,"queue deadline reached");
+        for(int i=0;i<30;++i)
+            expect(!b._WaitForCopyAllocator(0) && !b._WaitForCopyQueueIdle(),"poll older work after timeout");
+        expect(s.now==5000 && s.arms==1,"shared deadline survives older slot checks");
+        s.done=2;
+        expect(b._WaitForCopyAllocator(0) && !b._WaitForCopyQueueIdle(),"only the earlier slot recovered");
+        s.done=3;
+        expect(b._WaitForCopyQueueIdle(),"newer slot recovered");
     }
     s={};s.stall=true;Dx11wDx12SC healthy;
     healthy._copyAllocatorFenceValues={0};healthy._lastInteropCopyFenceValue=0;

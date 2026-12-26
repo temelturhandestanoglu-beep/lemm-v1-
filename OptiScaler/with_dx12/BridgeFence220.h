@@ -35,6 +35,24 @@ inline DWORD WaitArmed(Fence* fence, HANDLE event, UINT64 target, DWORD budgetMs
     }
 }
 
+// Polling replaces repeated five-second waits. A burst of polls must not use up
+// the game's 30 fallback attempts while the same live queue is recovering.
+struct CopyRecovery
+{
+    UINT64 target = 0;
+    UINT64 started = 0;
+    bool PollOnly(UINT64 value, UINT64 now)
+    {
+        if (target != value)
+        {
+            target = value;
+            started = now;
+            return false;
+        }
+        return value != 0 && now - started < 5000;
+    }
+};
+
 inline DWORD Remaining(UINT64 started)
 {
     const auto elapsed = GetTickCount64() - started;

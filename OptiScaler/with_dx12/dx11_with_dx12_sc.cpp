@@ -526,10 +526,12 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     // transition. The D3D11 swapchain presents, to its hidden window, so the game's Present succeeds while the screen
     // keeps the last frame; a D3D12 swapchain left at another size is resized again every tenth frame. After 30 in a
     // row the error goes back as before.
-    const auto presentReal = [&](const char* step)
+    const auto presentReal = [&](const char* step, bool pollOnly = false)
     {
         if (dx11HudfixPresent)
             Hudfix_Dx11::PresentEnd();
+        if (pollOnly)
+            return _real->Present(SyncInterval, Flags);
         if (++_presentFallbacks > 30)
         {
             if (_presentFallbacks == 31)
@@ -554,7 +556,11 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     // Reuse of the DX11 source and of the DX12 allocator requires the same proof.
     // Waiting only before allocator Reset let DX11 overwrite a copy still being read.
     if (_currentFakeIndex >= _copyDestinations.size() || !_WaitForCopyAllocator(_currentFakeIndex))
-        return presentReal("D3D12 copy slot");
+    {
+        const auto pending = _unmarkedCopy ? _unmarkedCopy : _timedOutCopy;
+        const bool live = pending && _copyFence && _copyFence->GetCompletedValue() < pending;
+        return presentReal("D3D12 copy slot", live && _copyRecovery.PollOnly(pending, GetTickCount64()));
+    }
     SafeRelease(_copyDestinations[_currentFakeIndex]);
 
     if (!_CopyDx11BackBufferToShared(dx11Index))
@@ -1468,8 +1474,27 @@ bool Dx11wDx12SC::_WaitDx11ThenDx12()
     return true;
 }
 
+// A failed Present keeps the current slot. No future copy is guaranteed to advance
+// its fence. Reissue only the missing marker, on the queue that received the list.
+bool Dx11wDx12SC::_MarkPendingCopy()
+{
+    if (!_unmarkedCopy)
+        return true;
+    if (!_copyFence || !_dx12CommandQueue)
+        return false;
+    const auto completed = _copyFence->GetCompletedValue();
+    if (completed == UINT64_MAX)
+        return false;
+    if (completed < _unmarkedCopy && FAILED(_dx12CommandQueue->Signal(_copyFence, _unmarkedCopy)))
+        return false;
+    _unmarkedCopy = 0;
+    return true;
+}
+
 bool Dx11wDx12SC::_WaitForCopyAllocator(UINT slot)
 {
+    if (_unmarkedCopy && !_MarkPendingCopy())
+        return false;
     if (_copyFence == nullptr || _copyFenceEvent == nullptr)
         return true;
 
@@ -1489,6 +1514,10 @@ bool Dx11wDx12SC::_WaitForCopyAllocator(UINT slot)
         return false;
     if (completedValue >= fenceValue)
         return true;
+    // One monotonic copy timeline. Poll the expired target and earlier work.
+    // Repeated Present/resize calls must not each spend another five seconds.
+    if (_timedOutCopy >= fenceValue)
+        return false;
 
     auto result = _copyFence->SetEventOnCompletion(fenceValue, _copyFenceEvent);
     if (FAILED(result))
@@ -1501,6 +1530,8 @@ bool Dx11wDx12SC::_WaitForCopyAllocator(UINT slot)
     const auto waitResult = BridgeFence220::WaitArmed(_copyFence, _copyFenceEvent, fenceValue, 5000);
     if (waitResult != WAIT_OBJECT_0)
     {
+        if (waitResult == WAIT_TIMEOUT)
+            _timedOutCopy = fenceValue;
         LOG_ERROR("copy allocator fence wait failed. slot {}, fence {}, completed {}, waitResult {:X}", slot,
                   fenceValue, _copyFence->GetCompletedValue(), waitResult);
         return false;
@@ -1604,6 +1635,7 @@ bool Dx11wDx12SC::_CopyDx11SharedToDx12FGBackBuffer(UINT dx11Index)
         LOG_WARN("interop copy fence signal failed: {:X}", (UINT) result);
         if (_copyFence->GetCompletedValue() == UINT64_MAX || FAILED(mark()))
         {
+            _unmarkedCopy = _lastInteropCopyFenceValue;
             LOG_ERROR("interop copy unconfirmed, keeping slot {} at {}", copySlot, _lastInteropCopyFenceValue);
             return false;
         }
@@ -1637,6 +1669,8 @@ bool Dx11wDx12SC::_WaitForInteropCopyOnPresentQueue()
 
 bool Dx11wDx12SC::_WaitForCopyQueueIdle(UINT64 started)
 {
+    if (_unmarkedCopy && !_MarkPendingCopy())
+        return false;
     if (_copyFence == nullptr || _copyFenceEvent == nullptr)
         return true;
 
@@ -1653,6 +1687,8 @@ bool Dx11wDx12SC::_WaitForCopyQueueIdle(UINT64 started)
         return false;
     if (completedValue >= waitValue)
         return true;
+    if (_timedOutCopy >= waitValue)
+        return false;
 
     auto result = _copyFence->SetEventOnCompletion(waitValue, _copyFenceEvent);
     if (FAILED(result))
@@ -1666,6 +1702,8 @@ bool Dx11wDx12SC::_WaitForCopyQueueIdle(UINT64 started)
                                                       BridgeFence220::Remaining(started));
     if (waitResult != WAIT_OBJECT_0)
     {
+        if (waitResult == WAIT_TIMEOUT)
+            _timedOutCopy = waitValue;
         LOG_ERROR("copy queue idle wait failed. fence {}, completed {}, waitResult {:X}", waitValue,
                   _copyFence->GetCompletedValue(), waitResult);
         return false;
@@ -1723,6 +1761,9 @@ void Dx11wDx12SC::_RetireCopies()
 {
     // DeferredRelease supplies opportunities to poll, never evidence of completion.
     // During shutdown it drops the callback and leaves unresolved work to process exit.
+    // The poll below still needs completion (or removal), even after a successful retry.
+    if (_unmarkedCopy)
+        _MarkPendingCopy();
     const auto completed = _copyFence->GetCompletedValue();
     UINT64 target = _lastInteropCopyFenceValue;
     for (const auto value : _copyAllocatorFenceValues)
@@ -1768,6 +1809,8 @@ void Dx11wDx12SC::_ReleaseInteropObjects()
     SafeRelease(_copyFence);
     SafeCloseHandle(_copyFenceEvent);
     _copyFenceValue = 1;
+    _unmarkedCopy = _timedOutCopy = 0;
+    _copyRecovery = {};
 
     _interopInitialized = false;
 }

@@ -6,6 +6,7 @@
 #include "dxgi1_6.h"
 #include "d3d11_4.h"
 #include "d3d12.h"
+#include "BridgeFence220.h"
 
 #include <vector>
 
@@ -81,6 +82,7 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
     void _ReleaseGameObjects();
     void _DeleteAfterCopies(bool idle);
     void _RetireCopies();
+    bool _MarkPendingCopy();
     bool _WaitForCopyAllocator(UINT slot);
     void _ReleaseInteropBackBuffers();
     void _ReleaseInteropObjects();
@@ -118,6 +120,9 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
     std::vector<ID3D12Resource*> _copyDestinations;
 
     UINT64 _lastInteropCopyFenceValue = 0;
+    UINT64 _unmarkedCopy = 0;
+    UINT64 _timedOutCopy = 0;
+    BridgeFence220::CopyRecovery _copyRecovery;
 
     std::vector<UINT64> _copyAllocatorFenceValues;
     HANDLE _copyFenceEvent = nullptr;
