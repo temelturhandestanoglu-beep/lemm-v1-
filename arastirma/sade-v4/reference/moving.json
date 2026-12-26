@@ -1,0 +1,36 @@
+{
+  "Silver": {
+    "delta_db_range": [
+      0.84,
+      3.88
+    ],
+    "edit_corr_range": [
+      0.9959,
+      0.9976
+    ],
+    "equal_scene_mean_db": {
+      "1920x1080": 46.615,
+      "2560x1440": 50.5575,
+      "3840x2160": 51.395
+    },
+    "last_above_first": 12,
+    "sequences": 12
+  },
+  "Small": {
+    "delta_db_range": [
+      1.89,
+      3.92
+    ],
+    "edit_corr_range": [
+      0.9962,
+      0.9979
+    ],
+    "equal_scene_mean_db": {
+      "1920x1080": 51.54,
+      "2560x1440": 51.9975,
+      "3840x2160": 52.9
+    },
+    "last_above_first": 12,
+    "sequences": 12
+  }
+}

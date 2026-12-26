@@ -63,7 +63,7 @@ def validate_descriptor(obj):
         require(re.fullmatch("[0-9a-f]{64}", obj[k]), k)
     require(obj["family"] in VERSIONS, "family")
     require(obj["network"] in ("ngx", "standard", "optimized"), "network")
-    require(obj["method"] in ("single", "real2", "v3-2", "v3-3", "v4-2", "v4-3"), "method")
+    require(obj["method"] in ("single", "real2", "v3-1", "v4-1", "v3-2", "v3-3", "v4-2", "v4-3"), "method")
     require(obj["stage"] in ("nr", "display"), "stage")
     require(obj["network"] != "ngx" or obj["method"] == "single", "NGX single reference")
     require(min(obj["width"], obj["height"]) >= 32, "minimum size")

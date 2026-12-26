@@ -33,3 +33,7 @@ Dördüncü bağımsız değişkenle farklı bir RenoDX SPIR-V dizini verilebili
 - 77, Vulkan aygıtı açılamadığında veya alt grup doğrulaması başarısız olduğunda döner. CI bunu başarılı ağ testi saymamalıdır. Diğer sıfır dışı sonuçlar hata olarak incelenmelidir.
 - `TRAINED_SMOKE_PASS` için doğru standart ağ, etkin Sade V3, sıfırdan büyük ağ komut sayısı, başlangıçta iki ve sonraki karelerde bir çağrı, kullanılan geçmiş, sabit alfa ve girdiden farklı, tek renk olmayan çıktı gerekir.
 - Sahne karanlık bir desen üzerinde kare başına sekiz piksel ilerleyen parlak bir şerittir. Her 28 karede geçmiş sıfırlanır. Derinlik kullanılmaz. 56 karelik örnek iki döngüdür. Kuyruk her karede okunmak üzere bekletilir. Bu yüzden testin süresinden FPS veya giriş gecikmesi çıkarılamaz. Ghosting ve görüntü eşdeğerliği ayrıca ölçülmelidir.
+
+## Dal üzerindeki yetenek ölçümü
+
+[51977497627](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51977497627) koşusunda varsayılan sürücü 8 şerit bildirdi. 1024 bit vektör genişliği isteğinde 32 şerit bildirse de 32 iş parçacığından iki alt grup üretti. Doğrulama maskesi `00000000` çıktı. 77 sonucu nedeniyle eğitimli model adımı atlandı. İşin başarıyla sonlanması yalnızca yetenek sınamasının rapor ürettiğini gösterir. Çalıştırıcı üzerinde Small veya Silver görüntüsü oluşmadı.

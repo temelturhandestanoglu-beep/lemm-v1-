@@ -34,8 +34,8 @@ Linux, Python 3.10+, g++ ile C++20 ve OpenSSL geliştirme dosyaları gerekir. G�
 
 ```sh
 python3 -B arastirma/sade-v4/model_audit.py \
-  /mnt/data/Lemmylevni-2.1.20-Tam-Kurulum.zip \
-  /mnt/data/Lemmylevni-2.1.20-Test-2-Tam-Kurulum.zip
+  /veri/Lemmylevni-2.1.20-Tam-Kurulum.zip \
+  /veri/Lemmylevni-2.1.20-Test-2-Tam-Kurulum.zip
 ```
 
 ZIP vermeden çalıştırınca plan ve CPU kip sınaması yapılır. Paket kontrolü yalnız dosyalar verildiğinde çalışır. Çıktı JSON biçiminde standart çıktıya gider. Geçici derleme ve model kopyaları ayrı bir dizinde tutulur, işlem bitince kaldırılır. Girdiler ve oyun dizinleri değiştirilmez.
