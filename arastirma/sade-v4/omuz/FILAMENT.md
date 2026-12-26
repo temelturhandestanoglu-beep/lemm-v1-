@@ -4,7 +4,7 @@
 python -B filament.py --candidate candidates.py --out evidence/filament.json
 ```
 
-NumPy yeterli. Aday verilmezse yalnız V3 denetlenir. `--smoke` ilk modelin ilk fazındaki 16 durumu çalıştırır. Tam koşuda iki model, iki başlangıç fazı, iki hareket yönü, sağ ve sol komşu, iç bölge ve kenar için iki ayrı ölçümle toplam 64 durum vardır. Betik yuvarlak dışında tutuluyorsa `--root` ile arastirma/sade-v4 dizini verilir.
+NumPy yeterli. Aday verilmezse yalnız V3 denetlenir. `--smoke` ilk modelin ilk fazındaki 16 durumu çalıştırır. Tam koşuda iki model, iki başlangıç fazı, iki hareket yönü, sağ ve sol komşu, iç bölge ve kenar için iki ayrı ölçümle toplam 64 durum vardır. Betik omuz dışında tutuluyorsa `--root` ile arastirma/sade-v4 dizini verilir.
 
 Her karede 1 × 3 piksellik renkli çizgi, sabit koyu piksellerin bir sütun yanından geçer. Ölçülen 22 pikselin hiçbirinin üstünü örtmez. Her pikselde çizginin merkeziyle hizalanmadan önceki dört kare, hizalanma anı ve sonraki sekiz kare alınır. Aynı doku hem panelin iç kısmında hem açık renkli yüzeye komşu kenarında tekrarlanır.
 
