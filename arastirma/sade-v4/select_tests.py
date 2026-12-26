@@ -9,6 +9,7 @@ GROUPS={
     "check":{"flash"},
     "input":{"check"},
     "area":{"input"},
+    "confirm":{"area"},
     "tone":{"check"},
     "pulse":{"tone"},
 }

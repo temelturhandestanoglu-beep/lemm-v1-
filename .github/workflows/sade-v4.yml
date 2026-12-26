@@ -12,6 +12,7 @@ on:
       - 'arastirma/sade-v4/check/**'
       - 'arastirma/sade-v4/input/**'
       - 'arastirma/sade-v4/area/**'
+      - 'arastirma/sade-v4/confirm/**'
       - 'arastirma/sade-v4/tone/**'
       - 'arastirma/sade-v4/pulse/**'
 permissions:
