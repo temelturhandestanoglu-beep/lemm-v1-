@@ -1,0 +1,11 @@
+{
+  "branch":"work/lemmylevni-2.1.19-sade-v4",
+  "previous":"6e66c890d5d869bc858cf0ba4039450f67f79378",
+  "first":{"commit":"797399088d012d7752d85105ee44c606c306a741","workflow":51993416138,"base":160756767867,"alt":160756767883,"frames_per_network":240},
+  "mix":{"commit":"7ad7b349e5bfb0fe787c4a2b24044c6709d68b5d","workflow":51993955654,"base":160758462138,"alt":160758462018,"frames_per_network":4896},
+  "vulkan":"Lavapipe",
+  "test_network":"tests/fast217.comp",
+  "frames_including_replays":10272,
+  "deviceFPS":null,
+  "latencyMS":null
+}

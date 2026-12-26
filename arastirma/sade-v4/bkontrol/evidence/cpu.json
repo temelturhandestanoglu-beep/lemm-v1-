@@ -1,0 +1,4010 @@
+{
+  "point_A_hidden": {
+    "rgb": {
+      "v3": {
+        "mean": 8.22674114278564,
+        "max": 22.45261398271548,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 8.167993555022944,
+        "max": 22.4863035954238,
+        "worse": 1,
+        "better": 11,
+        "largest_increase": 0.033689612708318606
+      },
+      "both": {
+        "mean": 8.315145093249606,
+        "max": 23.627268005251423,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 1.1746540225359432
+      },
+      "blend": {
+        "mean": 8.262586319549225,
+        "max": 22.79065721765394,
+        "worse": 5,
+        "better": 7,
+        "largest_increase": 0.33804323493846056
+      },
+      "spatial": {
+        "mean": 8.643632474722034,
+        "max": 22.795428925752205,
+        "worse": 9,
+        "better": 3,
+        "largest_increase": 1.0532480221986926
+      },
+      "balanced": {
+        "mean": 9.517770400053708,
+        "max": 25.773361308459823,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.3207473257443425
+      },
+      "anchor": {
+        "mean": 9.033986117298037,
+        "max": 25.18737074366127,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.734756760945789
+      },
+      "ac": {
+        "mean": 8.1404811089242,
+        "max": 22.59608322721533,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.1434692444998511
+      },
+      "hybrid": {
+        "mean": 8.231529231208834,
+        "max": 22.82798848362332,
+        "worse": 7,
+        "better": 5,
+        "largest_increase": 0.37537450090783864
+      },
+      "corrected": {
+        "mean": 7.82228434901193,
+        "max": 22.050178285148768,
+        "worse": 1,
+        "better": 11,
+        "largest_increase": 0.018738110855323953
+      },
+      "reduced": {
+        "mean": 8.59063262831287,
+        "max": 23.927773673807643,
+        "worse": 8,
+        "better": 4,
+        "largest_increase": 1.4844695854222962
+      },
+      "tuned": {
+        "mean": 7.82654037346212,
+        "max": 22.016292816886004,
+        "worse": 2,
+        "better": 10,
+        "largest_increase": 0.05097203058438904
+      },
+      "muted": {
+        "mean": 8.595071048424009,
+        "max": 23.893687183693828,
+        "worse": 9,
+        "better": 3,
+        "largest_increase": 1.4488698782552802
+      },
+      "single": {
+        "mean": 8.358047095703238,
+        "max": 21.905048319298416,
+        "worse": 9,
+        "better": 3,
+        "largest_increase": 0.676289284215267
+      },
+      "shared": {
+        "mean": 8.977294126154783,
+        "max": 25.499716929351173,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.047102946635693
+      },
+      "guarded": {
+        "mean": 8.00560584864642,
+        "max": 22.19502020098733,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.2960955466682629
+      }
+    },
+    "halo": {
+      "v3": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 0.06219514313251772,
+        "max": 0.14582154041815001,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.14582154041815001
+      },
+      "both": {
+        "mean": 0.24187739557900426,
+        "max": 0.9530906015360762,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.9530906015360762
+      },
+      "blend": {
+        "mean": 0.09424416681238036,
+        "max": 0.37555043470646843,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.37555043470646843
+      },
+      "spatial": {
+        "mean": 0.0950469205788705,
+        "max": 0.38447730754595677,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.38447730754595677
+      },
+      "balanced": {
+        "mean": 0.09776666956053787,
+        "max": 0.38447730754595677,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.38447730754595677
+      },
+      "anchor": {
+        "mean": 0.0814027864395128,
+        "max": 0.24670272169898622,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.24670272169898622
+      },
+      "ac": {
+        "mean": 0.22162408744788506,
+        "max": 0.5998460041344142,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.5998460041344142
+      },
+      "hybrid": {
+        "mean": 0.13394742545793695,
+        "max": 0.3341057367812329,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.3341057367812329
+      },
+      "corrected": {
+        "mean": 0.22162408744788506,
+        "max": 0.5998460041344142,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.5998460041344142
+      },
+      "reduced": {
+        "mean": 0.22162408744788506,
+        "max": 0.5998460041344142,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.5998460041344142
+      },
+      "tuned": {
+        "mean": 0.13394742545793695,
+        "max": 0.3341057367812329,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.3341057367812329
+      },
+      "muted": {
+        "mean": 0.13394742545793695,
+        "max": 0.3341057367812329,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.3341057367812329
+      },
+      "single": {
+        "mean": 0.14132767327198562,
+        "max": 0.44938890397889414,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.44938890397889414
+      },
+      "shared": {
+        "mean": 0.07371774253124845,
+        "max": 0.17769174008905952,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.17769174008905952
+      },
+      "guarded": {
+        "mean": 0.07371774253124845,
+        "max": 0.17769174008905952,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.17769174008905952
+      }
+    },
+    "color": {
+      "v3": {
+        "mean": 9.896596413270998,
+        "max": 27.889112202762306,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 9.868120684630513,
+        "max": 27.93821921749004,
+        "worse": 2,
+        "better": 10,
+        "largest_increase": 0.04910701472773482
+      },
+      "both": {
+        "mean": 10.123239929959935,
+        "max": 29.56667712512299,
+        "worse": 8,
+        "better": 4,
+        "largest_increase": 1.677564922360684
+      },
+      "blend": {
+        "mean": 9.928660162059474,
+        "max": 28.446778297480062,
+        "worse": 2,
+        "better": 10,
+        "largest_increase": 0.5576660947177565
+      },
+      "spatial": {
+        "mean": 10.579292600864083,
+        "max": 28.45380736488251,
+        "worse": 9,
+        "better": 3,
+        "largest_increase": 1.6688061988141651
+      },
+      "balanced": {
+        "mean": 11.717187310687812,
+        "max": 32.614465456551194,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 4.725353253788889
+      },
+      "anchor": {
+        "mean": 11.00862241500039,
+        "max": 31.700457194748626,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.8113449919863207
+      },
+      "ac": {
+        "mean": 9.956002730201005,
+        "max": 28.021302103320444,
+        "worse": 9,
+        "better": 3,
+        "largest_increase": 0.2991263926321164
+      },
+      "hybrid": {
+        "mean": 10.062762847590419,
+        "max": 28.348701187885816,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 0.45958898512351
+      },
+      "corrected": {
+        "mean": 9.435393048404537,
+        "max": 27.360989995746575,
+        "worse": 3,
+        "better": 9,
+        "largest_increase": 0.07325635053934354
+      },
+      "reduced": {
+        "mean": 10.596009077939472,
+        "max": 29.959296476969552,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.090097036222101
+      },
+      "tuned": {
+        "mean": 9.431085017332558,
+        "max": 27.29290453095344,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.12022444073246419
+      },
+      "muted": {
+        "mean": 10.59134659770455,
+        "max": 29.890911515480916,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.017979428647525
+      },
+      "single": {
+        "mean": 9.58904967108645,
+        "max": 26.35746430341757,
+        "worse": 3,
+        "better": 9,
+        "largest_increase": 0.182561938254012
+      },
+      "shared": {
+        "mean": 10.873793849304962,
+        "max": 32.2276130396446,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 4.338500836882297
+      },
+      "guarded": {
+        "mean": 9.631043792730278,
+        "max": 27.630258731433713,
+        "worse": 5,
+        "better": 7,
+        "largest_increase": 0.44985292291845
+      }
+    }
+  },
+  "point_B_hidden": {
+    "rgb": {
+      "v3": {
+        "mean": 10.220476129037838,
+        "max": 28.246622014730004,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 10.222282932251106,
+        "max": 28.165853283455423,
+        "worse": 5,
+        "better": 7,
+        "largest_increase": 0.6740729825453684
+      },
+      "both": {
+        "mean": 10.222282932251106,
+        "max": 28.165853283455423,
+        "worse": 5,
+        "better": 7,
+        "largest_increase": 0.6740729825453684
+      },
+      "blend": {
+        "mean": 10.222282932251106,
+        "max": 28.165853283455423,
+        "worse": 5,
+        "better": 7,
+        "largest_increase": 0.6740729825453684
+      },
+      "spatial": {
+        "mean": 9.706651619083267,
+        "max": 27.901596056998347,
+        "worse": 2,
+        "better": 10,
+        "largest_increase": 0.09318236743294595
+      },
+      "balanced": {
+        "mean": 9.736220773130373,
+        "max": 27.90405571380049,
+        "worse": 1,
+        "better": 11,
+        "largest_increase": 0.09318236743294595
+      },
+      "anchor": {
+        "mean": 10.220476129037838,
+        "max": 28.246622014730004,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 1.7763568394002505e-15
+      },
+      "ac": {
+        "mean": 9.732072505273926,
+        "max": 27.886108168137707,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.07457707965278138
+      },
+      "hybrid": {
+        "mean": 9.747392013503468,
+        "max": 27.85767986862127,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.06469433582355855
+      },
+      "corrected": {
+        "mean": 9.732072505273926,
+        "max": 27.886108168137707,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.07457707965278138
+      },
+      "reduced": {
+        "mean": 9.732072505273926,
+        "max": 27.886108168137707,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.07457707965278138
+      },
+      "tuned": {
+        "mean": 9.747392013503468,
+        "max": 27.85767986862127,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.06469433582355855
+      },
+      "muted": {
+        "mean": 9.747392013503468,
+        "max": 27.85767986862127,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.06469433582355855
+      },
+      "single": {
+        "mean": 10.220476129037838,
+        "max": 28.246622014730004,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 1.7763568394002505e-15
+      },
+      "shared": {
+        "mean": 10.220476129037838,
+        "max": 28.246622014730004,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 1.7763568394002505e-15
+      },
+      "guarded": {
+        "mean": 10.220476129037838,
+        "max": 28.246622014730004,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 1.7763568394002505e-15
+      }
+    },
+    "halo": {
+      "v3": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 0.34656639237837544,
+        "max": 1.1700841680750986,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.1700841680750986
+      },
+      "both": {
+        "mean": 0.34656639237837544,
+        "max": 1.1700841680750986,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.1700841680750986
+      },
+      "blend": {
+        "mean": 0.34656639237837544,
+        "max": 1.1700841680750986,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.1700841680750986
+      },
+      "spatial": {
+        "mean": 0.46336673906374637,
+        "max": 2.0672113136140395,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.0672113136140395
+      },
+      "balanced": {
+        "mean": 0.45873961233054583,
+        "max": 2.0672113136140395,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.0672113136140395
+      },
+      "anchor": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 0.4200346115475479,
+        "max": 1.3622442211126187,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.3622442211126187
+      },
+      "hybrid": {
+        "mean": 0.45562336282905774,
+        "max": 1.456278118321453,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.456278118321453
+      },
+      "corrected": {
+        "mean": 0.4200346115475479,
+        "max": 1.3622442211126187,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.3622442211126187
+      },
+      "reduced": {
+        "mean": 0.4200346115475479,
+        "max": 1.3622442211126187,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.3622442211126187
+      },
+      "tuned": {
+        "mean": 0.45562336282905774,
+        "max": 1.456278118321453,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.456278118321453
+      },
+      "muted": {
+        "mean": 0.45562336282905774,
+        "max": 1.456278118321453,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.456278118321453
+      },
+      "single": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "guarded": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      }
+    },
+    "color": {
+      "v3": {
+        "mean": 12.765107748906244,
+        "max": 35.24905886700207,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 12.949695109899137,
+        "max": 35.329933085099675,
+        "worse": 8,
+        "better": 4,
+        "largest_increase": 1.0221839745653671
+      },
+      "both": {
+        "mean": 12.949695109899137,
+        "max": 35.329933085099675,
+        "worse": 8,
+        "better": 4,
+        "largest_increase": 1.0221839745653671
+      },
+      "blend": {
+        "mean": 12.949695109899137,
+        "max": 35.329933085099675,
+        "worse": 8,
+        "better": 4,
+        "largest_increase": 1.0221839745653671
+      },
+      "spatial": {
+        "mean": 12.192667039998463,
+        "max": 34.88855065560508,
+        "worse": 2,
+        "better": 10,
+        "largest_increase": 0.2693073483577537
+      },
+      "balanced": {
+        "mean": 12.280906333200777,
+        "max": 34.90381871363884,
+        "worse": 2,
+        "better": 10,
+        "largest_increase": 0.2693073483577537
+      },
+      "anchor": {
+        "mean": 12.76510774890624,
+        "max": 35.24905886700208,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 7.105427357601002e-15
+      },
+      "ac": {
+        "mean": 12.245810726487939,
+        "max": 34.74725343454896,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.09294478017914143
+      },
+      "hybrid": {
+        "mean": 12.24094452661248,
+        "max": 34.67680464138411,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.08725893113488903
+      },
+      "corrected": {
+        "mean": 12.245810726487939,
+        "max": 34.74725343454896,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.09294478017914143
+      },
+      "reduced": {
+        "mean": 12.245810726487939,
+        "max": 34.74725343454896,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.09294478017914143
+      },
+      "tuned": {
+        "mean": 12.24094452661248,
+        "max": 34.67680464138411,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.08725893113488903
+      },
+      "muted": {
+        "mean": 12.24094452661248,
+        "max": 34.67680464138411,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.08725893113488903
+      },
+      "single": {
+        "mean": 12.76510774890624,
+        "max": 35.24905886700208,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 7.105427357601002e-15
+      },
+      "shared": {
+        "mean": 12.76510774890624,
+        "max": 35.24905886700207,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      },
+      "guarded": {
+        "mean": 12.76510774890624,
+        "max": 35.24905886700207,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      }
+    }
+  },
+  "strip_A_hidden": {
+    "rgb": {
+      "v3": {
+        "mean": 8.447994641918086,
+        "max": 23.756787215105188,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 8.520847728762392,
+        "max": 24.039573197679466,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.28278598257427845
+      },
+      "both": {
+        "mean": 8.661697777250739,
+        "max": 25.198195794542382,
+        "worse": 8,
+        "better": 4,
+        "largest_increase": 1.4414085794371942
+      },
+      "blend": {
+        "mean": 8.545925237568413,
+        "max": 24.161008712798907,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.40422149769371885
+      },
+      "spatial": {
+        "mean": 8.67134478793164,
+        "max": 24.63226783112364,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.8754806160184536
+      },
+      "balanced": {
+        "mean": 9.875471754031695,
+        "max": 27.46003299441784,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.7032457793126525
+      },
+      "anchor": {
+        "mean": 9.467248191561454,
+        "max": 27.288519607907816,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.5317323928026276
+      },
+      "ac": {
+        "mean": 9.291182181402247,
+        "max": 26.851740987154344,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.0949537720491556
+      },
+      "hybrid": {
+        "mean": 8.966282883484942,
+        "max": 25.611986514841323,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.8551992997361353
+      },
+      "corrected": {
+        "mean": 8.265632697083207,
+        "max": 23.582375934222082,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.39917689006305057
+      },
+      "reduced": {
+        "mean": 9.050236467242282,
+        "max": 25.503770737230685,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 1.7512893017158433
+      },
+      "tuned": {
+        "mean": 8.213269310916028,
+        "max": 23.53954724071074,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.28083872423249545
+      },
+      "muted": {
+        "mean": 8.998834615008878,
+        "max": 25.460240347283865,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.7069598149812464
+      },
+      "single": {
+        "mean": 8.804877333700272,
+        "max": 25.104056261485727,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.3472690463805392
+      },
+      "shared": {
+        "mean": 9.493077426907547,
+        "max": 27.57164652993464,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.8148593148294516
+      },
+      "guarded": {
+        "mean": 8.336671941169584,
+        "max": 23.718268700464247,
+        "worse": 5,
+        "better": 7,
+        "largest_increase": 0.45413919382218815
+      }
+    },
+    "halo": {
+      "v3": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 0.0868479876899943,
+        "max": 0.19288369016022847,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.19288369016022847
+      },
+      "both": {
+        "mean": 0.3254909631320894,
+        "max": 1.2744192895097828,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.2744192895097828
+      },
+      "blend": {
+        "mean": 0.132624341226979,
+        "max": 0.5111305990944008,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.5111305990944008
+      },
+      "spatial": {
+        "mean": 0.14406279303867764,
+        "max": 0.47539620801787247,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.47539620801787247
+      },
+      "balanced": {
+        "mean": 0.15177239399758666,
+        "max": 0.47539620801787247,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.47539620801787247
+      },
+      "anchor": {
+        "mean": 0.14518048134091466,
+        "max": 0.4858038048533827,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.4858038048533827
+      },
+      "ac": {
+        "mean": 0.3603177012014,
+        "max": 1.106809958899309,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.106809958899309
+      },
+      "hybrid": {
+        "mean": 0.2029371597614488,
+        "max": 0.5583008487035478,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.5583008487035478
+      },
+      "corrected": {
+        "mean": 0.3603177012014,
+        "max": 1.106809958899309,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.106809958899309
+      },
+      "reduced": {
+        "mean": 0.3603177012014,
+        "max": 1.106809958899309,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.106809958899309
+      },
+      "tuned": {
+        "mean": 0.2029371597614488,
+        "max": 0.5583008487035478,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.5583008487035478
+      },
+      "muted": {
+        "mean": 0.2029371597614488,
+        "max": 0.5583008487035478,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.5583008487035478
+      },
+      "single": {
+        "mean": 0.25385930353492675,
+        "max": 0.9390452569839304,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.9390452569839304
+      },
+      "shared": {
+        "mean": 0.12314297941757164,
+        "max": 0.319617668461744,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.319617668461744
+      },
+      "guarded": {
+        "mean": 0.12314297941757164,
+        "max": 0.319617668461744,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.319617668461744
+      }
+    },
+    "color": {
+      "v3": {
+        "mean": 10.296842509172984,
+        "max": 28.750490832971654,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 10.37380317384755,
+        "max": 29.28563073887623,
+        "worse": 9,
+        "better": 3,
+        "largest_increase": 0.5351399059045754
+      },
+      "both": {
+        "mean": 10.622736231554471,
+        "max": 30.772454987899486,
+        "worse": 10,
+        "better": 2,
+        "largest_increase": 2.021964154927833
+      },
+      "blend": {
+        "mean": 10.400302217862773,
+        "max": 29.574304508211014,
+        "worse": 8,
+        "better": 4,
+        "largest_increase": 0.8238136752393608
+      },
+      "spatial": {
+        "mean": 10.556643160197543,
+        "max": 30.16577481458848,
+        "worse": 10,
+        "better": 2,
+        "largest_increase": 1.4152839816168274
+      },
+      "balanced": {
+        "mean": 12.083625858418252,
+        "max": 33.87386982548425,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 5.123378992512595
+      },
+      "anchor": {
+        "mean": 11.686030701752982,
+        "max": 33.61614031075313,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 4.865649477781478
+      },
+      "ac": {
+        "mean": 11.488968596059692,
+        "max": 32.96200762962753,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 4.211516796655875
+      },
+      "hybrid": {
+        "mean": 11.034138072440319,
+        "max": 31.299875631104914,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.5493847981332607
+      },
+      "corrected": {
+        "mean": 10.066223442598416,
+        "max": 28.444293159891046,
+        "worse": 5,
+        "better": 7,
+        "largest_increase": 0.7646595038139523
+      },
+      "reduced": {
+        "mean": 11.184140619632755,
+        "max": 31.10124705035917,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.3554382976534356
+      },
+      "tuned": {
+        "mean": 9.973446688149993,
+        "max": 28.360845628513747,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.5043091043564996
+      },
+      "muted": {
+        "mean": 11.091594121187219,
+        "max": 31.01557885081213,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.2684562307342198
+      },
+      "single": {
+        "mean": 9.950600881503863,
+        "max": 28.30831199520873,
+        "worse": 1,
+        "better": 11,
+        "largest_increase": 0.40186273068656675
+      },
+      "shared": {
+        "mean": 11.71286363046358,
+        "max": 34.025439487555026,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 5.274948654583373
+      },
+      "guarded": {
+        "mean": 10.133173978053389,
+        "max": 28.638548422710823,
+        "worse": 5,
+        "better": 7,
+        "largest_increase": 0.8781914458950721
+      }
+    }
+  },
+  "strip_B_hidden": {
+    "rgb": {
+      "v3": {
+        "mean": 10.779220427037052,
+        "max": 30.428127335333656,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 11.407147316883625,
+        "max": 32.62663768540978,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 2.198510350076127
+      },
+      "both": {
+        "mean": 11.407147316883625,
+        "max": 32.62663768540978,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 2.198510350076127
+      },
+      "blend": {
+        "mean": 11.407147316883625,
+        "max": 32.62663768540978,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 2.198510350076127
+      },
+      "spatial": {
+        "mean": 11.201520896046995,
+        "max": 31.787587990533815,
+        "worse": 10,
+        "better": 2,
+        "largest_increase": 1.3594606552001594
+      },
+      "balanced": {
+        "mean": 10.594750854400944,
+        "max": 30.297290834596176,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.4843551971814968
+      },
+      "anchor": {
+        "mean": 10.779220427037052,
+        "max": 30.428127335333656,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 10.60797405919874,
+        "max": 30.305978836434225,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.011194362796569823
+      },
+      "hybrid": {
+        "mean": 10.797288176899963,
+        "max": 30.82337864758704,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.39525131225338583
+      },
+      "corrected": {
+        "mean": 10.60797405919874,
+        "max": 30.305978836434225,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.011194362796569823
+      },
+      "reduced": {
+        "mean": 10.60797405919874,
+        "max": 30.305978836434225,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.011194362796569823
+      },
+      "tuned": {
+        "mean": 10.797288176899963,
+        "max": 30.82337864758704,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.39525131225338583
+      },
+      "muted": {
+        "mean": 10.797288176899963,
+        "max": 30.82337864758704,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.39525131225338583
+      },
+      "single": {
+        "mean": 10.779220427037052,
+        "max": 30.428127335333656,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 1.7763568394002505e-15
+      },
+      "shared": {
+        "mean": 10.779220427037048,
+        "max": 30.42812733533365,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      },
+      "guarded": {
+        "mean": 10.779220427037048,
+        "max": 30.42812733533365,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      }
+    },
+    "halo": {
+      "v3": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 0.6211230142409946,
+        "max": 2.117249750780522,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.117249750780522
+      },
+      "both": {
+        "mean": 0.6211230142409946,
+        "max": 2.117249750780522,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.117249750780522
+      },
+      "blend": {
+        "mean": 0.6211230142409946,
+        "max": 2.117249750780522,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.117249750780522
+      },
+      "spatial": {
+        "mean": 0.9546180682317447,
+        "max": 3.021855720860165,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.021855720860165
+      },
+      "balanced": {
+        "mean": 0.9248524604129674,
+        "max": 3.021855720860165,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.021855720860165
+      },
+      "anchor": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 0.7225461081410013,
+        "max": 2.379470590837319,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.379470590837319
+      },
+      "hybrid": {
+        "mean": 0.7729628388869815,
+        "max": 2.4307531605927624,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.4307531605927624
+      },
+      "corrected": {
+        "mean": 0.7225461081410013,
+        "max": 2.379470590837319,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.379470590837319
+      },
+      "reduced": {
+        "mean": 0.7225461081410013,
+        "max": 2.379470590837319,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.379470590837319
+      },
+      "tuned": {
+        "mean": 0.7729628388869815,
+        "max": 2.4307531605927624,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.4307531605927624
+      },
+      "muted": {
+        "mean": 0.7729628388869815,
+        "max": 2.4307531605927624,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.4307531605927624
+      },
+      "single": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "guarded": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      }
+    },
+    "color": {
+      "v3": {
+        "mean": 13.098485120092311,
+        "max": 36.584577422498526,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 14.013415271276886,
+        "max": 39.89891690911857,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.3143394866200424
+      },
+      "both": {
+        "mean": 14.013415271276886,
+        "max": 39.89891690911857,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.3143394866200424
+      },
+      "blend": {
+        "mean": 14.013415271276886,
+        "max": 39.89891690911857,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.3143394866200424
+      },
+      "spatial": {
+        "mean": 13.739755302745209,
+        "max": 38.565193446579656,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 1.9806160240811295
+      },
+      "balanced": {
+        "mean": 13.046505712476359,
+        "max": 36.38332922024134,
+        "worse": 6,
+        "better": 6,
+        "largest_increase": 0.8825651835211579
+      },
+      "anchor": {
+        "mean": 13.098485120092311,
+        "max": 36.584577422498526,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 12.890801841941318,
+        "max": 36.398724964373294,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.020109849156106474
+      },
+      "hybrid": {
+        "mean": 13.137570903810486,
+        "max": 37.11679340622915,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.5322159837306231
+      },
+      "corrected": {
+        "mean": 12.890801841941318,
+        "max": 36.398724964373294,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.020109849156106474
+      },
+      "reduced": {
+        "mean": 12.890801841941318,
+        "max": 36.398724964373294,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.020109849156106474
+      },
+      "tuned": {
+        "mean": 13.137570903810486,
+        "max": 37.11679340622915,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.5322159837306231
+      },
+      "muted": {
+        "mean": 13.137570903810486,
+        "max": 37.11679340622915,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.5322159837306231
+      },
+      "single": {
+        "mean": 13.098485120092308,
+        "max": 36.584577422498526,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 13.098485120092311,
+        "max": 36.584577422498526,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      },
+      "guarded": {
+        "mean": 13.098485120092311,
+        "max": 36.584577422498526,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      }
+    }
+  },
+  "patch_A_hidden": {
+    "rgb": {
+      "v3": {
+        "mean": 8.770476592669597,
+        "max": 24.273782700127338,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 8.888677333394591,
+        "max": 24.646002310915446,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.3722196107881075
+      },
+      "both": {
+        "mean": 9.02223492181972,
+        "max": 25.800546731899427,
+        "worse": 10,
+        "better": 2,
+        "largest_increase": 1.526764031772089
+      },
+      "blend": {
+        "mean": 8.888144604103504,
+        "max": 24.723790587303327,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 0.45000788717598894
+      },
+      "spatial": {
+        "mean": 8.898325525253522,
+        "max": 24.77476441796336,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 0.500981717836023
+      },
+      "balanced": {
+        "mean": 10.29708824746657,
+        "max": 28.13010238381179,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.8633825648466544
+      },
+      "anchor": {
+        "mean": 9.916088924801047,
+        "max": 28.084286606416853,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.810503906289515
+      },
+      "ac": {
+        "mean": 9.866609074401316,
+        "max": 28.032220352007364,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.758437651880026
+      },
+      "hybrid": {
+        "mean": 9.43688689389633,
+        "max": 26.535730343772173,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.2619476436448345
+      },
+      "corrected": {
+        "mean": 8.617073770893397,
+        "max": 24.173587256468966,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.5152891170158229
+      },
+      "reduced": {
+        "mean": 9.450894393529348,
+        "max": 26.132363169503176,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.8602960657203784
+      },
+      "tuned": {
+        "mean": 8.552008906314072,
+        "max": 24.128367302494368,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.3399441733794042
+      },
+      "muted": {
+        "mean": 9.38643118944051,
+        "max": 26.08630369255021,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.8140083884169602
+      },
+      "single": {
+        "mean": 9.231942544191597,
+        "max": 25.824447151389094,
+        "worse": 9,
+        "better": 0,
+        "largest_increase": 1.5506644512617562
+      },
+      "shared": {
+        "mean": 9.942791658660402,
+        "max": 28.200586232169684,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.926803532042346
+      },
+      "guarded": {
+        "mean": 8.676615306717677,
+        "max": 24.273782700127338,
+        "worse": 4,
+        "better": 6,
+        "largest_increase": 0.5099829795908386
+      }
+    },
+    "halo": {
+      "v3": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 0.06802058397170725,
+        "max": 0.1699019889054506,
+        "worse": 9,
+        "better": 0,
+        "largest_increase": 0.1699019889054506
+      },
+      "both": {
+        "mean": 0.3370922643784526,
+        "max": 1.4719601204615986,
+        "worse": 10,
+        "better": 0,
+        "largest_increase": 1.4719601204615986
+      },
+      "blend": {
+        "mean": 0.13683528584692253,
+        "max": 0.5531776376800379,
+        "worse": 10,
+        "better": 0,
+        "largest_increase": 0.5531776376800379
+      },
+      "spatial": {
+        "mean": 0.14002959169390924,
+        "max": 0.5766451821261729,
+        "worse": 10,
+        "better": 0,
+        "largest_increase": 0.5766451821261729
+      },
+      "balanced": {
+        "mean": 0.1498686488916421,
+        "max": 0.5766451821261729,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.5766451821261729
+      },
+      "anchor": {
+        "mean": 0.12074979862740363,
+        "max": 0.3831677723702982,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.3831677723702982
+      },
+      "ac": {
+        "mean": 0.2921317123152059,
+        "max": 0.8508534402307473,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.8508534402307473
+      },
+      "hybrid": {
+        "mean": 0.16410468162650566,
+        "max": 0.44375731701705234,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.44375731701705234
+      },
+      "corrected": {
+        "mean": 0.2921317123152059,
+        "max": 0.8508534402307473,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.8508534402307473
+      },
+      "reduced": {
+        "mean": 0.2921317123152059,
+        "max": 0.8508534402307473,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.8508534402307473
+      },
+      "tuned": {
+        "mean": 0.16410468162650566,
+        "max": 0.44375731701705234,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.44375731701705234
+      },
+      "muted": {
+        "mean": 0.16410468162650566,
+        "max": 0.44375731701705234,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.44375731701705234
+      },
+      "single": {
+        "mean": 0.21151788229615617,
+        "max": 0.8025509277342913,
+        "worse": 9,
+        "better": 0,
+        "largest_increase": 0.8025509277342913
+      },
+      "shared": {
+        "mean": 0.09989504677911844,
+        "max": 0.23343769021879993,
+        "worse": 11,
+        "better": 0,
+        "largest_increase": 0.23343769021879993
+      },
+      "guarded": {
+        "mean": 0.09989504677911844,
+        "max": 0.23343769021879993,
+        "worse": 11,
+        "better": 0,
+        "largest_increase": 0.23343769021879993
+      }
+    },
+    "color": {
+      "v3": {
+        "mean": 10.558349176599828,
+        "max": 29.622539002133543,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 10.702498154133274,
+        "max": 30.380274948046356,
+        "worse": 9,
+        "better": 3,
+        "largest_increase": 0.7577359459128132
+      },
+      "both": {
+        "mean": 10.970095244527528,
+        "max": 31.83997521752338,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.2174362153898386
+      },
+      "blend": {
+        "mean": 10.699802561537282,
+        "max": 30.550635755836446,
+        "worse": 8,
+        "better": 4,
+        "largest_increase": 0.9280967537029028
+      },
+      "spatial": {
+        "mean": 10.711960742549072,
+        "max": 30.614157255532337,
+        "worse": 8,
+        "better": 4,
+        "largest_increase": 0.9916182533987943
+      },
+      "balanced": {
+        "mean": 12.506532116958809,
+        "max": 35.053814589460245,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 5.447471178685227
+      },
+      "anchor": {
+        "mean": 12.134406307789325,
+        "max": 34.90783075136034,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 5.285291749226801
+      },
+      "ac": {
+        "mean": 12.082757241711564,
+        "max": 34.82415674204037,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 5.20161773990683
+      },
+      "hybrid": {
+        "mean": 11.476189873619091,
+        "max": 32.824792481880415,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.2022534797468722
+      },
+      "corrected": {
+        "mean": 10.412415746642107,
+        "max": 29.440160701258137,
+        "worse": 5,
+        "better": 7,
+        "largest_increase": 0.9958471235826547
+      },
+      "reduced": {
+        "mean": 11.58403450832541,
+        "max": 32.173762906032444,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.5535230999466023
+      },
+      "tuned": {
+        "mean": 10.28342416463879,
+        "max": 29.351603491269717,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.6239374446144259
+      },
+      "muted": {
+        "mean": 11.455268904222793,
+        "max": 32.08242085572687,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.461273633794992
+      },
+      "single": {
+        "mean": 10.357743579428378,
+        "max": 29.25411658658993,
+        "worse": 2,
+        "better": 7,
+        "largest_increase": 0.47669618502090483
+      },
+      "shared": {
+        "mean": 12.186715184976292,
+        "max": 35.11825507771253,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 5.49571607557899
+      },
+      "guarded": {
+        "mean": 10.498763113998136,
+        "max": 29.622539002133543,
+        "worse": 5,
+        "better": 5,
+        "largest_increase": 1.045369154622528
+      }
+    },
+    "inside": {
+      "v3": {
+        "mean": 8.704551856558307,
+        "max": 24.273782700127338,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 8.822821142150707,
+        "max": 24.661259901078402,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 0.3874772009510643
+      },
+      "both": {
+        "mean": 8.98575182584067,
+        "max": 25.804203708656384,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 1.5304210085290464
+      },
+      "blend": {
+        "mean": 8.830072480650136,
+        "max": 24.72746496024642,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 0.45368226011908064
+      },
+      "spatial": {
+        "mean": 8.830798823544576,
+        "max": 24.72746496024642,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 0.45368226011908064
+      },
+      "balanced": {
+        "mean": 10.268202231952188,
+        "max": 28.130102383811785,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.8633825648466544
+      },
+      "anchor": {
+        "mean": 9.85541063160472,
+        "max": 28.09694803354082,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.823165333413481
+      },
+      "ac": {
+        "mean": 9.82128106134274,
+        "max": 28.09694803354082,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.823165333413481
+      },
+      "hybrid": {
+        "mean": 9.38122462519359,
+        "max": 26.587842034087537,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.3140593339601985
+      },
+      "corrected": {
+        "mean": 8.583752458541456,
+        "max": 24.173587256468966,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.5339767811303808
+      },
+      "reduced": {
+        "mean": 9.418117169647452,
+        "max": 26.13236316950318,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.8602960657203749
+      },
+      "tuned": {
+        "mean": 8.516993133096104,
+        "max": 24.128367302494368,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.3480515579465999
+      },
+      "muted": {
+        "mean": 9.352068341004381,
+        "max": 26.086303692550207,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.8140083884169602
+      },
+      "single": {
+        "mean": 9.156900988529207,
+        "max": 25.83755668225575,
+        "worse": 9,
+        "better": 0,
+        "largest_increase": 1.5637739821284136
+      },
+      "shared": {
+        "mean": 9.878390163102706,
+        "max": 28.200586232169684,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.926803532042346
+      },
+      "guarded": {
+        "mean": 8.639998137010378,
+        "max": 24.273782700127338,
+        "worse": 4,
+        "better": 6,
+        "largest_increase": 0.5177587473625502
+      }
+    }
+  },
+  "patch_B_hidden": {
+    "rgb": {
+      "v3": {
+        "mean": 11.190608821860707,
+        "max": 31.213477180801885,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 12.198918808376447,
+        "max": 34.817774180166566,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 3.6042969993646814
+      },
+      "both": {
+        "mean": 12.198918808376447,
+        "max": 34.817774180166566,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 3.6042969993646814
+      },
+      "blend": {
+        "mean": 12.198918808376447,
+        "max": 34.817774180166566,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 3.6042969993646814
+      },
+      "spatial": {
+        "mean": 12.167988358746115,
+        "max": 34.6277976302328,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 3.414320449430914
+      },
+      "balanced": {
+        "mean": 11.125683688805301,
+        "max": 31.143069345180855,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.733208050954345
+      },
+      "anchor": {
+        "mean": 11.190608821860705,
+        "max": 31.213477180801885,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 11.12047340549111,
+        "max": 31.202309590773808,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.00021686743159765598
+      },
+      "hybrid": {
+        "mean": 11.532505609698376,
+        "max": 32.673151797839004,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.4596746170371198
+      },
+      "corrected": {
+        "mean": 11.12047340549111,
+        "max": 31.202309590773808,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.00021686743159765598
+      },
+      "reduced": {
+        "mean": 11.12047340549111,
+        "max": 31.202309590773808,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.00021686743159765598
+      },
+      "tuned": {
+        "mean": 11.532505609698376,
+        "max": 32.673151797839004,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.4596746170371198
+      },
+      "muted": {
+        "mean": 11.532505609698376,
+        "max": 32.673151797839004,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.4596746170371198
+      },
+      "single": {
+        "mean": 11.190608821860705,
+        "max": 31.213477180801885,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 11.190608821860705,
+        "max": 31.21347718080188,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      },
+      "guarded": {
+        "mean": 11.190608821860705,
+        "max": 31.21347718080188,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      }
+    },
+    "halo": {
+      "v3": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 0.5154127023900087,
+        "max": 1.8187273068024903,
+        "worse": 11,
+        "better": 0,
+        "largest_increase": 1.8187273068024903
+      },
+      "both": {
+        "mean": 0.5154127023900087,
+        "max": 1.8187273068024903,
+        "worse": 11,
+        "better": 0,
+        "largest_increase": 1.8187273068024903
+      },
+      "blend": {
+        "mean": 0.5154127023900087,
+        "max": 1.8187273068024903,
+        "worse": 11,
+        "better": 0,
+        "largest_increase": 1.8187273068024903
+      },
+      "spatial": {
+        "mean": 0.7567711441587376,
+        "max": 3.3994245159817784,
+        "worse": 11,
+        "better": 0,
+        "largest_increase": 3.3994245159817784
+      },
+      "balanced": {
+        "mean": 0.7480622196853117,
+        "max": 3.3994245159817784,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 3.3994245159817784
+      },
+      "anchor": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 0.6102724539892269,
+        "max": 2.106917335885693,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.106917335885693
+      },
+      "hybrid": {
+        "mean": 0.6742715971366361,
+        "max": 2.2648989126303083,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.2648989126303083
+      },
+      "corrected": {
+        "mean": 0.6102724539892269,
+        "max": 2.106917335885693,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.106917335885693
+      },
+      "reduced": {
+        "mean": 0.6102724539892269,
+        "max": 2.106917335885693,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.106917335885693
+      },
+      "tuned": {
+        "mean": 0.6742715971366361,
+        "max": 2.2648989126303083,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.2648989126303083
+      },
+      "muted": {
+        "mean": 0.6742715971366361,
+        "max": 2.2648989126303083,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.2648989126303083
+      },
+      "single": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "guarded": {
+        "mean": 0.0,
+        "max": 0.0,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      }
+    },
+    "color": {
+      "v3": {
+        "mean": 13.517526722877847,
+        "max": 37.85659224525908,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 14.918273543761336,
+        "max": 42.980513372982955,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 5.123921127723875
+      },
+      "both": {
+        "mean": 14.918273543761336,
+        "max": 42.980513372982955,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 5.123921127723875
+      },
+      "blend": {
+        "mean": 14.918273543761336,
+        "max": 42.980513372982955,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 5.123921127723875
+      },
+      "spatial": {
+        "mean": 14.880508897708374,
+        "max": 42.695938020835975,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 4.839345775576895
+      },
+      "balanced": {
+        "mean": 13.642040226752721,
+        "max": 37.79222466946157,
+        "worse": 7,
+        "better": 5,
+        "largest_increase": 1.338306267171439
+      },
+      "anchor": {
+        "mean": 13.517526722877845,
+        "max": 37.85659224525908,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 13.442396802792798,
+        "max": 37.83658322925847,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.001416848607580068
+      },
+      "hybrid": {
+        "mean": 13.992050379306216,
+        "max": 39.90021718693035,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.0436249416712684
+      },
+      "corrected": {
+        "mean": 13.442396802792798,
+        "max": 37.83658322925847,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.001416848607580068
+      },
+      "reduced": {
+        "mean": 13.442396802792798,
+        "max": 37.83658322925847,
+        "worse": 0,
+        "better": 12,
+        "largest_increase": -0.001416848607580068
+      },
+      "tuned": {
+        "mean": 13.992050379306216,
+        "max": 39.90021718693035,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.0436249416712684
+      },
+      "muted": {
+        "mean": 13.992050379306216,
+        "max": 39.90021718693035,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 2.0436249416712684
+      },
+      "single": {
+        "mean": 13.517526722877845,
+        "max": 37.85659224525908,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 13.517526722877847,
+        "max": 37.85659224525907,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      },
+      "guarded": {
+        "mean": 13.517526722877847,
+        "max": 37.85659224525907,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      }
+    },
+    "inside": {
+      "v3": {
+        "mean": 11.170761465132879,
+        "max": 31.21347718080188,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 12.232429440759311,
+        "max": 35.009103638479765,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 3.7956264576778835
+      },
+      "both": {
+        "mean": 12.232429440759311,
+        "max": 35.009103638479765,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 3.7956264576778835
+      },
+      "blend": {
+        "mean": 12.232429440759311,
+        "max": 35.009103638479765,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 3.7956264576778835
+      },
+      "spatial": {
+        "mean": 12.229222242730351,
+        "max": 35.009103638479765,
+        "worse": 11,
+        "better": 1,
+        "largest_increase": 3.7956264576778835
+      },
+      "balanced": {
+        "mean": 11.14712082968962,
+        "max": 31.143069345180855,
+        "worse": 4,
+        "better": 8,
+        "largest_increase": 0.769871524751192
+      },
+      "anchor": {
+        "mean": 11.170761465132879,
+        "max": 31.21347718080188,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 11.118112430175833,
+        "max": 31.21347718080188,
+        "worse": 0,
+        "better": 6,
+        "largest_increase": 0.0
+      },
+      "hybrid": {
+        "mean": 11.564558896789505,
+        "max": 32.879461762777325,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.6659845819754437
+      },
+      "corrected": {
+        "mean": 11.118112430175833,
+        "max": 31.21347718080188,
+        "worse": 0,
+        "better": 6,
+        "largest_increase": 0.0
+      },
+      "reduced": {
+        "mean": 11.118112430175833,
+        "max": 31.21347718080188,
+        "worse": 0,
+        "better": 6,
+        "largest_increase": 0.0
+      },
+      "tuned": {
+        "mean": 11.564558896789505,
+        "max": 32.879461762777325,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.6659845819754437
+      },
+      "muted": {
+        "mean": 11.564558896789505,
+        "max": 32.879461762777325,
+        "worse": 12,
+        "better": 0,
+        "largest_increase": 1.6659845819754437
+      },
+      "single": {
+        "mean": 11.170761465132879,
+        "max": 31.21347718080188,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 11.170761465132879,
+        "max": 31.21347718080188,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      },
+      "guarded": {
+        "mean": 11.170761465132879,
+        "max": 31.21347718080188,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      }
+    }
+  },
+  "motion_fixed": {
+    "temporal": {
+      "v3": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "both": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "blend": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "spatial": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "balanced": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "anchor": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "hybrid": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "corrected": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "reduced": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "tuned": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "muted": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "single": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "guarded": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      }
+    },
+    "start_stop": {
+      "v3": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "both": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "blend": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "spatial": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "balanced": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "anchor": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "hybrid": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "corrected": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "reduced": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "tuned": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "muted": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "single": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "guarded": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      }
+    },
+    "phase": {
+      "v3": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "both": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "blend": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "spatial": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "balanced": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "anchor": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "hybrid": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "corrected": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "reduced": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "tuned": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "muted": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "single": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "guarded": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      }
+    },
+    "rgb": {
+      "v3": {
+        "mean": 8.817449197514817,
+        "max": 12.02785799167768,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 7.336770048315291,
+        "max": 10.416756936042487,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.2129817052282759
+      },
+      "both": {
+        "mean": 7.336770048315291,
+        "max": 10.416756936042487,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.2129817052282759
+      },
+      "blend": {
+        "mean": 7.336770048315291,
+        "max": 10.416756936042487,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.2129817052282759
+      },
+      "spatial": {
+        "mean": 7.336773338990632,
+        "max": 10.416771396873779,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.2129817052282759
+      },
+      "balanced": {
+        "mean": 7.4081549513379334,
+        "max": 10.662359692287772,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.2129817052282759
+      },
+      "anchor": {
+        "mean": 7.234207494367093,
+        "max": 10.407417671333697,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.4315204805813222
+      },
+      "ac": {
+        "mean": 7.377854204414371,
+        "max": 10.418176234923822,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.1182263798611736
+      },
+      "hybrid": {
+        "mean": 7.377174237902102,
+        "max": 10.406584295691511,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.1230677844860795
+      },
+      "corrected": {
+        "mean": 7.377854204414371,
+        "max": 10.418176234923822,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.1182263798611736
+      },
+      "reduced": {
+        "mean": 7.377854204414371,
+        "max": 10.418176234923822,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.1182263798611736
+      },
+      "tuned": {
+        "mean": 7.377174237902102,
+        "max": 10.406584295691511,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.1230677844860795
+      },
+      "muted": {
+        "mean": 7.377174237902102,
+        "max": 10.406584295691511,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.1230677844860795
+      },
+      "single": {
+        "mean": 7.950321641990632,
+        "max": 10.39128653793051,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.2101361414072649
+      },
+      "shared": {
+        "mean": 7.180401756995133,
+        "max": 10.383033211168454,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.5139956359450633
+      },
+      "guarded": {
+        "mean": 7.180401756995133,
+        "max": 10.383033211168454,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.5139956359450633
+      }
+    },
+    "fault": {
+      "v3": {
+        "mean": 12.060971925964969,
+        "max": 21.27041464288437,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 13.097344951422546,
+        "max": 23.861603028870093,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 2.591188385985724
+      },
+      "both": {
+        "mean": 13.097344951422546,
+        "max": 23.861603028870093,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 2.591188385985724
+      },
+      "blend": {
+        "mean": 13.097344951422546,
+        "max": 23.861603028870093,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 2.591188385985724
+      },
+      "spatial": {
+        "mean": 13.088474982445593,
+        "max": 23.838505879303543,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 2.568091236419175
+      },
+      "balanced": {
+        "mean": 11.915360150206725,
+        "max": 21.199924287022462,
+        "worse": 1,
+        "better": 3,
+        "largest_increase": 0.26131458575165034
+      },
+      "anchor": {
+        "mean": 12.060971925964967,
+        "max": 21.27041464288437,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 11.977987134571105,
+        "max": 21.259160391176753,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.0004350307712375212
+      },
+      "hybrid": {
+        "mean": 12.42372630441862,
+        "max": 22.30607071089094,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 1.0356560680065705
+      },
+      "corrected": {
+        "mean": 11.977987134571105,
+        "max": 21.259160391176753,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.0004350307712375212
+      },
+      "reduced": {
+        "mean": 11.977987134571105,
+        "max": 21.259160391176753,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.0004350307712375212
+      },
+      "tuned": {
+        "mean": 12.42372630441862,
+        "max": 22.30607071089094,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 1.0356560680065705
+      },
+      "muted": {
+        "mean": 12.42372630441862,
+        "max": 22.30607071089094,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 1.0356560680065705
+      },
+      "single": {
+        "mean": 12.060971925964967,
+        "max": 21.27041464288437,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 12.060971925964967,
+        "max": 21.27041464288437,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "guarded": {
+        "mean": 12.060971925964967,
+        "max": 21.27041464288437,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      }
+    }
+  },
+  "motion_integer": {
+    "temporal": {
+      "v3": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "both": {
+        "mean": 0.6099419218326175,
+        "max": 0.6639292074806398,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 0.6639292074806398
+      },
+      "blend": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "spatial": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "balanced": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "anchor": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "hybrid": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "corrected": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "reduced": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "tuned": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "muted": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "single": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "guarded": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      }
+    },
+    "start_stop": {
+      "v3": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "both": {
+        "mean": 1.1410968486640538,
+        "max": 1.2420978117324524,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 1.2420978117324524
+      },
+      "blend": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "spatial": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "balanced": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "anchor": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "hybrid": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "corrected": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "reduced": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "tuned": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "muted": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "single": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "guarded": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      }
+    },
+    "phase": {
+      "v3": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "both": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "blend": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "spatial": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "balanced": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "anchor": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "hybrid": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "corrected": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "reduced": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "tuned": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "muted": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "single": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "guarded": {
+        "mean": 2.0765482782682182e-17,
+        "max": 5.0299746922094874e-17,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      }
+    },
+    "rgb": {
+      "v3": {
+        "mean": 8.785621302020722,
+        "max": 11.947633600025464,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 7.3065252654077035,
+        "max": 10.338062169316139,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.209539097132799
+      },
+      "both": {
+        "mean": 8.082302067309971,
+        "max": 11.172885481034118,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.5716077970893965
+      },
+      "blend": {
+        "mean": 7.3065252654077035,
+        "max": 10.338062169316139,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.209539097132799
+      },
+      "spatial": {
+        "mean": 7.306527595853829,
+        "max": 10.338071907718707,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.209539097132799
+      },
+      "balanced": {
+        "mean": 7.375762771069167,
+        "max": 10.575051992900029,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.209539097132799
+      },
+      "anchor": {
+        "mean": 7.2045503467175624,
+        "max": 10.326931625756023,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.4294878261442872
+      },
+      "ac": {
+        "mean": 7.34484239445277,
+        "max": 10.336960585060535,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.1158214151561987
+      },
+      "hybrid": {
+        "mean": 7.344691815305017,
+        "max": 10.326030637394735,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.120516527460751
+      },
+      "corrected": {
+        "mean": 7.34484239445277,
+        "max": 10.336960585060535,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.1158214151561987
+      },
+      "reduced": {
+        "mean": 7.34484239445277,
+        "max": 10.336960585060535,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.1158214151561987
+      },
+      "tuned": {
+        "mean": 7.344691815305017,
+        "max": 10.326030637394735,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.120516527460751
+      },
+      "muted": {
+        "mean": 7.344691815305017,
+        "max": 10.326030637394735,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.120516527460751
+      },
+      "single": {
+        "mean": 7.924245275060123,
+        "max": 10.320780042291704,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.19923957435468598
+      },
+      "shared": {
+        "mean": 7.1512860072436135,
+        "max": 10.302721123777147,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.511932378771224
+      },
+      "guarded": {
+        "mean": 7.1512860072436135,
+        "max": 10.302721123777147,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.511932378771224
+      }
+    },
+    "fault": {
+      "v3": {
+        "mean": 11.906816064230028,
+        "max": 21.185178094873805,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 12.929534363848692,
+        "max": 23.765972779060803,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 2.5807946841869978
+      },
+      "both": {
+        "mean": 12.39173597323525,
+        "max": 22.418299656063695,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 1.2331215611898898
+      },
+      "blend": {
+        "mean": 12.929534363848692,
+        "max": 23.765972779060803,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 2.5807946841869978
+      },
+      "spatial": {
+        "mean": 12.919013133532896,
+        "max": 23.745167922722626,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 2.5599898278488205
+      },
+      "balanced": {
+        "mean": 11.743708549143795,
+        "max": 21.083556029652403,
+        "worse": 1,
+        "better": 3,
+        "largest_increase": 0.2262834604363526
+      },
+      "anchor": {
+        "mean": 11.906816064230025,
+        "max": 21.185178094873805,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "ac": {
+        "mean": 11.819475089684364,
+        "max": 21.15072550056753,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.005067432334939781
+      },
+      "hybrid": {
+        "mean": 12.262688593407276,
+        "max": 22.212988092443126,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 1.027809997569321
+      },
+      "corrected": {
+        "mean": 11.819475089684364,
+        "max": 21.15072550056753,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.005067432334939781
+      },
+      "reduced": {
+        "mean": 11.819475089684364,
+        "max": 21.15072550056753,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.005067432334939781
+      },
+      "tuned": {
+        "mean": 12.262688593407276,
+        "max": 22.212988092443126,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 1.027809997569321
+      },
+      "muted": {
+        "mean": 12.262688593407276,
+        "max": 22.212988092443126,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 1.027809997569321
+      },
+      "single": {
+        "mean": 11.906816064230025,
+        "max": 21.185178094873805,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 11.906816064230025,
+        "max": 21.18517809487381,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      },
+      "guarded": {
+        "mean": 11.906816064230025,
+        "max": 21.18517809487381,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 3.552713678800501e-15
+      }
+    }
+  },
+  "motion_subpixel": {
+    "temporal": {
+      "v3": {
+        "mean": 1.2720641849511707,
+        "max": 2.2401295229055114,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 1.2882975485362749,
+        "max": 2.2606329967963634,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 0.04084360978633761
+      },
+      "both": {
+        "mean": 1.4144989971211306,
+        "max": 2.3146728025746466,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 0.24891631753595023
+      },
+      "blend": {
+        "mean": 1.2668865606095003,
+        "max": 2.2217535919103737,
+        "worse": 2,
+        "better": 2,
+        "largest_increase": 0.0009554343881112981
+      },
+      "spatial": {
+        "mean": 1.2733925992291024,
+        "max": 2.2430314696746074,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 0.002901946769096053
+      },
+      "balanced": {
+        "mean": 1.2275407172273787,
+        "max": 2.225795020998933,
+        "worse": 1,
+        "better": 3,
+        "largest_increase": 0.0024250691814851066
+      },
+      "anchor": {
+        "mean": 1.2494196279359655,
+        "max": 2.199692806280804,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.004034883259636524
+      },
+      "ac": {
+        "mean": 1.3053837737981482,
+        "max": 2.269471279408555,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 0.0974524271523125
+      },
+      "hybrid": {
+        "mean": 1.301387438024385,
+        "max": 2.2714259533111125,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 0.07810382152561823
+      },
+      "corrected": {
+        "mean": 1.259614711885626,
+        "max": 2.096932561099764,
+        "worse": 2,
+        "better": 2,
+        "largest_increase": 0.08152915658084181
+      },
+      "reduced": {
+        "mean": 1.2988923181740912,
+        "max": 2.1950810923587962,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 0.09119334549596991
+      },
+      "tuned": {
+        "mean": 1.2616349930957362,
+        "max": 2.1203554699476155,
+        "worse": 2,
+        "better": 2,
+        "largest_increase": 0.06434825109355113
+      },
+      "muted": {
+        "mean": 1.3009048717713585,
+        "max": 2.218207002405762,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 0.07391472366170948
+      },
+      "single": {
+        "mean": 1.2743922892291324,
+        "max": 2.2273948357635454,
+        "worse": 2,
+        "better": 2,
+        "largest_increase": 0.019543745750580488
+      },
+      "shared": {
+        "mean": 1.220803094449054,
+        "max": 2.1456032100102207,
+        "worse": 1,
+        "better": 3,
+        "largest_increase": 0.0008402792214109445
+      },
+      "guarded": {
+        "mean": 1.2093767179305077,
+        "max": 2.077856536427539,
+        "worse": 1,
+        "better": 3,
+        "largest_increase": 0.02964820584300576
+      }
+    },
+    "start_stop": {
+      "v3": {
+        "mean": 1.0851032561034486,
+        "max": 1.7226316380015645,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 1.0938590684322218,
+        "max": 1.734235440085302,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 0.017777485450363617
+      },
+      "both": {
+        "mean": 1.5429156728307045,
+        "max": 2.037975221901081,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 0.6684025302208148
+      },
+      "blend": {
+        "mean": 1.0874972023991445,
+        "max": 1.7227649162224103,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 0.00640783557792779
+      },
+      "spatial": {
+        "mean": 1.0936450743511303,
+        "max": 1.742642909700879,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 0.020011271699314603
+      },
+      "balanced": {
+        "mean": 1.055870832645533,
+        "max": 1.7238915003231225,
+        "worse": 2,
+        "better": 2,
+        "largest_increase": 0.012272052392516941
+      },
+      "anchor": {
+        "mean": 1.073784104048209,
+        "max": 1.6987396566386026,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.0008063203305964661
+      },
+      "ac": {
+        "mean": 1.0939658830894279,
+        "max": 1.7255881989068764,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 0.03387185354464273
+      },
+      "hybrid": {
+        "mean": 1.092695308251364,
+        "max": 1.729452014775329,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 0.023887716268923498
+      },
+      "corrected": {
+        "mean": 1.063911830977487,
+        "max": 1.6019046765716909,
+        "worse": 2,
+        "better": 2,
+        "largest_increase": 0.02559328613236489
+      },
+      "reduced": {
+        "mean": 1.0937845385356078,
+        "max": 1.6712542499580247,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 0.03170999824688536
+      },
+      "tuned": {
+        "mean": 1.0671318699426975,
+        "max": 1.6223223608007709,
+        "worse": 2,
+        "better": 2,
+        "largest_increase": 0.024191172768364688
+      },
+      "muted": {
+        "mean": 1.096976826657816,
+        "max": 1.6913037160937099,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 0.03055071885198979
+      },
+      "single": {
+        "mean": 1.0886554122400425,
+        "max": 1.7176408683471038,
+        "worse": 2,
+        "better": 2,
+        "largest_increase": 0.012002347269373215
+      },
+      "shared": {
+        "mean": 1.0520690172102944,
+        "max": 1.6563593797664684,
+        "worse": 2,
+        "better": 2,
+        "largest_increase": 0.0025523963251170567
+      },
+      "guarded": {
+        "mean": 1.0517418966080505,
+        "max": 1.62141247203793,
+        "worse": 2,
+        "better": 2,
+        "largest_increase": 0.028861313547939416
+      }
+    },
+    "phase": {
+      "v3": {
+        "mean": 0.26840842990656977,
+        "max": 0.35121815495374925,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 0.26881240552411645,
+        "max": 0.35971212216734727,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 0.00849396721359802
+      },
+      "both": {
+        "mean": 0.27092080842243005,
+        "max": 0.35257519063117765,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 0.004023911807716218
+      },
+      "blend": {
+        "mean": 0.31963811016169674,
+        "max": 0.4692851671839291,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 0.11806701223017985
+      },
+      "spatial": {
+        "mean": 0.3027732722774178,
+        "max": 0.40819618476760133,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 0.05697802981385208
+      },
+      "balanced": {
+        "mean": 0.2890687627694116,
+        "max": 0.3926881544986337,
+        "worse": 2,
+        "better": 2,
+        "largest_increase": 0.08987235901240243
+      },
+      "anchor": {
+        "mean": 0.22578502182895516,
+        "max": 0.30407987529723485,
+        "worse": 1,
+        "better": 3,
+        "largest_increase": 0.0012640798110035711
+      },
+      "ac": {
+        "mean": 0.19916537182863978,
+        "max": 0.304073955147387,
+        "worse": 1,
+        "better": 3,
+        "largest_increase": 0.0012581596611557222
+      },
+      "hybrid": {
+        "mean": 0.20928203916410684,
+        "max": 0.3019808876076683,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.000834907878562996
+      },
+      "corrected": {
+        "mean": 0.3081364840810042,
+        "max": 0.41779463250543664,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 0.12246806405245139
+      },
+      "reduced": {
+        "mean": 0.2742618982165963,
+        "max": 0.3689149765185972,
+        "worse": 2,
+        "better": 2,
+        "largest_increase": 0.08660375064838813
+      },
+      "tuned": {
+        "mean": 0.32023141200683186,
+        "max": 0.4509728109381963,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 0.12149847147414891
+      },
+      "muted": {
+        "mean": 0.28343883477751897,
+        "max": 0.36821893578244647,
+        "worse": 2,
+        "better": 2,
+        "largest_increase": 0.08637550695021504
+      },
+      "single": {
+        "mean": 0.29362007346610386,
+        "max": 0.38130312091173124,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 0.03272391864099622
+      },
+      "shared": {
+        "mean": 0.23201631912710258,
+        "max": 0.30911257135554127,
+        "worse": 1,
+        "better": 3,
+        "largest_increase": 0.0062967758693099896
+      },
+      "guarded": {
+        "mean": 0.31352419067495285,
+        "max": 0.38556137803784024,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 0.12594338131933044
+      }
+    },
+    "rgb": {
+      "v3": {
+        "mean": 8.961208767541642,
+        "max": 12.065367869747632,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 7.5085216428663255,
+        "max": 10.45973963055978,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.1758932392817156
+      },
+      "both": {
+        "mean": 8.229234824703829,
+        "max": 11.243684146018806,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.5740649275827492
+      },
+      "blend": {
+        "mean": 7.495679803942814,
+        "max": 10.478066736438306,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.2128787462145016
+      },
+      "spatial": {
+        "mean": 7.498200821588396,
+        "max": 10.478381362182335,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.2114601358110146
+      },
+      "balanced": {
+        "mean": 7.542755006055417,
+        "max": 10.732096668584207,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.3073376046859586
+      },
+      "anchor": {
+        "mean": 7.401884317806893,
+        "max": 10.450441384116326,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.40357370838458
+      },
+      "ac": {
+        "mean": 7.548794220682828,
+        "max": 10.461603200219749,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.0796896723676435
+      },
+      "hybrid": {
+        "mean": 7.54877742564819,
+        "max": 10.449968829619083,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.0839426519169226
+      },
+      "corrected": {
+        "mean": 7.544155305633856,
+        "max": 10.470896221555082,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.0834557543294725
+      },
+      "reduced": {
+        "mean": 7.556858303524157,
+        "max": 10.482781631749928,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.0788190876386636
+      },
+      "tuned": {
+        "mean": 7.545804157936528,
+        "max": 10.459338392153011,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.0869322781399138
+      },
+      "muted": {
+        "mean": 7.558454743447898,
+        "max": 10.471229481215762,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.0823411400515104
+      },
+      "single": {
+        "mean": 8.097306788661767,
+        "max": 10.427021068365548,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.20082351467675608
+      },
+      "shared": {
+        "mean": 7.339726154503979,
+        "max": 10.426220938369962,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.506159930799166
+      },
+      "guarded": {
+        "mean": 7.346471890211848,
+        "max": 10.437434977057087,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -1.500684897818017
+      }
+    },
+    "fault": {
+      "v3": {
+        "mean": 11.936012365510658,
+        "max": 21.27041464288437,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "raw": {
+        "mean": 12.953311379321356,
+        "max": 23.861603028870093,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 2.591188385985724
+      },
+      "both": {
+        "mean": 12.457064433837514,
+        "max": 22.622282682960748,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 1.3518680400763792
+      },
+      "blend": {
+        "mean": 12.959977206171693,
+        "max": 23.861603028870093,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 2.591188385985724
+      },
+      "spatial": {
+        "mean": 12.95075588888499,
+        "max": 23.838505879303543,
+        "worse": 3,
+        "better": 1,
+        "largest_increase": 2.568091236419175
+      },
+      "balanced": {
+        "mean": 11.811995473252697,
+        "max": 21.199924287022462,
+        "worse": 1,
+        "better": 3,
+        "largest_increase": 0.3209293626112295
+      },
+      "anchor": {
+        "mean": 11.936012365510656,
+        "max": 21.27041464288437,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 8.881784197001252e-16
+      },
+      "ac": {
+        "mean": 11.856701015451312,
+        "max": 21.259160391176753,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.0004350307712375212
+      },
+      "hybrid": {
+        "mean": 12.295880108723289,
+        "max": 22.30607071089094,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 1.0356560680065705
+      },
+      "corrected": {
+        "mean": 11.856701015451312,
+        "max": 21.259160391176753,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.0004350307712375212
+      },
+      "reduced": {
+        "mean": 11.856701015451312,
+        "max": 21.259160391176753,
+        "worse": 0,
+        "better": 4,
+        "largest_increase": -0.0004350307712375212
+      },
+      "tuned": {
+        "mean": 12.295880108723289,
+        "max": 22.30607071089094,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 1.0356560680065705
+      },
+      "muted": {
+        "mean": 12.295880108723289,
+        "max": 22.30607071089094,
+        "worse": 4,
+        "better": 0,
+        "largest_increase": 1.0356560680065705
+      },
+      "single": {
+        "mean": 11.936012365510656,
+        "max": 21.27041464288437,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "shared": {
+        "mean": 11.936012365510656,
+        "max": 21.27041464288437,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      },
+      "guarded": {
+        "mean": 11.936012365510656,
+        "max": 21.27041464288437,
+        "worse": 0,
+        "better": 0,
+        "largest_increase": 0.0
+      }
+    }
+  }
+}

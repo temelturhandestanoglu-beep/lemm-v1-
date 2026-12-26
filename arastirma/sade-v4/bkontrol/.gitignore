@@ -1,1 +1,7 @@
 /static/
+# Full per-pixel probe records are in the reproducibility archive.
+/holdout.json
+/mix-holdout.json
+/fitted-holdout.json
+/previous.json
+/witness.json

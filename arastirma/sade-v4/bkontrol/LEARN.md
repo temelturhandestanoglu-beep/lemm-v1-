@@ -1,0 +1,3 @@
+# Komşuya sıçramayan B denetimi
+
+B hiç kullanılmazsa, yeni ekin kendi B hatası çevreye taşınmaz. Bu iddia, B hatası V3 dışında hiçbir girdiyi değiştirmediğinde geçerlidir. A hatasının B ölçümüne taşınması ayrı bir durumdur. Kırpılmış A ve dört komşusu ile yerel görüntü yapısı, hedef olan ek katkıyı açıklıyor mu? İkinci denetim yalnız A ve görüntüyü kullanır. İlk 64 Standard bölgesinde doğrusal katsayılar hesaplanır. Ağırlık düzenlemesi ve özellik seti ayrı 32 bölgede seçilir. Karşılaştırmalar önceki son bölgeler ve iki bağlı stil üzerinde yapılır. NVIDIA modelinin içi veya gizli katsayıları kullanılmaz. Test araştırma içindir ve tüm yöntemlerde GPU'ya alınacağı varsayılmaz.
