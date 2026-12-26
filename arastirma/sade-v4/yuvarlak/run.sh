@@ -7,6 +7,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 case "${2:-first}" in
   first) gen=make; methods=(round low25 low37 low62);;
   second) gen=second; methods=(round spread fade bound);;
+  third) gen=third; methods=(limited ratio tracking layer);;
   *) exit 2;;
 esac
 sha256sum -c arastirma/sade-v4/v3.sha256
