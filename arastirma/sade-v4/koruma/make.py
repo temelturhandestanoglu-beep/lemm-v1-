@@ -85,3 +85,23 @@ for variant in ('raw','risk','calm','both','full','center','blend'):
         assert text.count(token)==src.count(token)
     assert text[text.rfind('// (flags & 262144, research'):]==src[src.rfind('// (flags & 262144, research'):]
     (d/(variant+'.comp')).write_text(text)
+# Third replay. Compare a pure same-slot residual with its bounded, age-aware form.
+for variant in ('axis','soft'):
+    g=func.replace('SENSE','').replace('CENTER','').replace('WEIGHT','')
+    eq='''vec3 old=own_at(7u*c).rgb;
+    vec3 e=now_at(7u*c).rgb-old;
+    float gain=pc.slot==0u ? .50 : .25;
+    vec3 base=.84*s*supported-.46*u;'''
+    if variant=='soft':
+        eq+='''
+    float peak=max(abs(e.x),max(abs(e.y),abs(e.z)));
+    gain*=1.-smoothstep(2./255.,6./255.,peak);
+    base=mix(base,.38*u,clamp(g_new,0.,1.));
+    gain*=1.-clamp(g_new,0.,1.);'''
+    eq+='\n    return clamp(base+pc.strength_delta*gain*e,-cap,cap);'
+    g=once(g,'return w*clamp(.84*s*supported-.46*u,-cap,cap);',eq)
+    add=post.replace('g_new==0. && PROTECTED','')
+    text=once(once(src,k,g+k),marker,add)
+    for token in ['imageLoad(','texelFetch(','imageStore(','barrier(','st_meta(','post(']:
+        assert text.count(token)==src.count(token)
+    (d/(variant+'.comp')).write_text(text)
