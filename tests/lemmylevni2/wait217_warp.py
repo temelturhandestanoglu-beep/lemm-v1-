@@ -8,6 +8,8 @@ present = (root / 'dlssnr/amd/PresentExperimental.h').read_text(encoding='utf-8-
 retire = (root / 'upscalers/Dx12Retirement.h').read_text(encoding='utf-8-sig')
 wait = present[present.index('    bool WaitForFrame('):present.index('    void TimedOut(')]
 done = retire[retire.index('inline bool FrameComplete('):retire.index('} // namespace Dx12Retirement')]
+overlay = (root/'menu/menu_overlay_dx.cpp').read_text(encoding='utf8')
+menu = overlay[overlay.index('static bool MenuRetired220'):overlay.index('static bool CleanupRenderTargetDx12')]
 cpp = r"""
 #define NOMINMAX
 #include <windows.h>
@@ -55,6 +57,38 @@ struct Context {
     void CloseHandle(HANDLE h) { assert(::CloseHandle(h)); ++closed; }
 @WAIT@
 };
+namespace MenuTest {
+#define LOG_ERROR(...) ((void)0)
+constexpr unsigned NUM_BACK_BUFFERS=16;
+UINT64 g_menuFenceValue=0,g_menuTimedOut=0,g_allocatorFenceValues[NUM_BACK_BUFFERS]={};
+bool g_menuUnmarked=false;
+UINT g_menuSlot=0;
+ID3D12Fence* g_menuFence=nullptr;
+HANDLE g_menuFenceEvent=nullptr;
+struct ProbeQueue {
+    ID3D12CommandQueue* real=nullptr;
+    int failures=2;
+    HRESULT Signal(ID3D12Fence* f,UINT64 value){
+        if (failures>0) { --failures; return E_FAIL; }
+        return real->Signal(f,value);
+    }
+} q,*currentSCCommandQueue=&q;
+@MENU@
+void check(ID3D12Device* d,ID3D12CommandQueue* queue,HANDLE e) {
+    ComPtr<ID3D12Fence> f;
+    assert(SUCCEEDED(d->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&f))));
+    g_menuFence=f.Get();g_menuFenceEvent=e;q.real=queue;
+    assert(!MarkMenu220() && g_menuUnmarked && g_allocatorFenceValues[0]==1);
+    assert(MenuRetired220(1,true) && !g_menuUnmarked && f->GetCompletedValue()>=1);
+    assert(SUCCEEDED(f->SetEventOnCompletion(2,e)));
+    assert(SUCCEEDED(f->Signal(2)));
+    assert(!MenuRetired220(3,false) && g_menuTimedOut==3);
+    for(int i=0;i<30;++i) assert(!MenuRetired220(3,false));
+    assert(SUCCEEDED(f->Signal(3)));
+    assert(MenuRetired220(3,true) && !g_menuTimedOut);
+    std::puts("PASS menu WARP: failed marker pair, queue recovery, stale signal, 31 retries, deferred cleanup");
+}
+}
 int main() {
     ComPtr<IDXGIFactory4> factory;
     ComPtr<IDXGIAdapter> warp;
@@ -103,6 +137,7 @@ int main() {
         assert(BridgeFence220::WaitArmed(bridge.Get(),event,i+1,5000)==WAIT_OBJECT_0);
         assert(bridge->GetCompletedValue()==i+1);
     }
+    MenuTest::check(d.Get(),f.queue.Get(),event);
     assert(CloseHandle(event));
     std::puts("PASS DX11 bridge WARP: 16 late registrations rejected, 16 actual queue completions accepted");
     std::puts("PASS WARP 4096 pending and 4096 ready, one event, two late signals isolated, all handles closed");
@@ -110,6 +145,6 @@ int main() {
 """
 with tempfile.TemporaryDirectory() as t:
     p = Path(t)
-    (p / 'wait.cpp').write_text(cpp.replace('@DONE@', done).replace('@WAIT@', wait), encoding='utf-8')
+    (p / 'wait.cpp').write_text(cpp.replace('@MENU@', menu).replace('@DONE@', done).replace('@WAIT@', wait), encoding='utf-8')
     subprocess.run(['cl','/nologo','/std:c++20','/utf-8','/EHsc','/O2','/UNDEBUG','/I'+str(root),'wait.cpp'], cwd=p, check=True)
     subprocess.run([str(p/'wait.exe')], cwd=p, check=True, timeout=120)

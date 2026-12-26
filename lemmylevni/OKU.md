@@ -1,5 +1,16 @@
 # Lemmylevni 2.1.20
 
+## Test 3 · 26 Aralık 2026
+
+Oyunu kapatın. Bu paketi ayrı bir klasöre açın. Test 2 kuruluysa yeni klasördeki **KUR.bat** ile aynı oyuna yeniden kurun. Güncellemeden önce mevcut ayar dosyanızın bir kopyasını saklayabilirsiniz.
+
+- DX11 köprüsü, paylaşım hatasında geçici dokuyu bırakır. Önceki GPU işi tamamlanmadan aynı belleğe yeniden yazmaz. Boyut değişikliğindeki iki kopya beklemesi aynı beş saniyeyi paylaşır.
+- INSERT menüsünde bitmemiş çizimlerin kaynakları korunur. Menü çizimi durursa klavye ve fare kontrolü oyuna döner.
+- **KUR.bat → Onar**, kurulumla aynı Mochizuki sürümünde 232 OPTIMIZED dosyasını da denetler. Yalnız kurulum kaydındaki bozuk veya eksik dosyaları yeniler. Değiştirilen bozuk kopyalar yanlarında “.invalid-” ekli adlarla tutulur. Eski bir kurulumda önce yeni paketi kurun.
+- Süre kayıtlarında ölçülen model ve geçişler ayrılır. 32 bit oyunlarda gecikme denemesiyle uygulanan bekleme ayrı raporlanır. Ayrıntılı geçiş kaydı için oyun işlemini LEMMY_220_TRACE=1 ile başlatabilirsiniz. Normal kullanımda bunu açmanız gerekmez.
+
+Sade 2,00 ve 3,00, iki OPTIMIZED ağ, renk koruması, kare üretimi ve gecikme eşikleri aynı kaldı. Bu bir deneme paketidir.
+
 ## Test 2 · 26 Aralık 2026
 
 DX11 ile DX12 arasındaki köprü artık eski bir GPU sinyalini yeni kopyanın tamamlandığı şeklinde yorumlamıyor. Kopya doğrulanamadığında pencere boyutu değiştirilmeden oyun bilgilendiriliyor. Önceki bekleme süresi sınırı korundu.

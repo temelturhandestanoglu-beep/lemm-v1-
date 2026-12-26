@@ -103,7 +103,13 @@ static void Load()
         Fail("an entry point is missing");
 }
 
-static LRESULT CALLBACK Proc(HWND w, UINT m, WPARAM a, LPARAM b) { return DefWindowProcW(w, m, a, b); }
+static unsigned returnedKeys = 0;
+static LRESULT CALLBACK Proc(HWND w, UINT m, WPARAM a, LPARAM b)
+{
+    if (m == WM_KEYDOWN && a == VK_F18)
+        ++returnedKeys;
+    return DefWindowProcW(w, m, a, b);
+}
 static HWND Window(int width, int height)
 {
     WNDCLASSW c {};
@@ -138,6 +144,43 @@ static void Key(HWND w, WPARAM key)
     const LPARAM scan = LPARAM(MapVirtualKeyW(UINT(key), MAPVK_VK_TO_VSC)) << 16 | 1;
     PostMessageW(w, WM_KEYDOWN, key, scan);
     PostMessageW(w, WM_KEYUP, key, scan | LPARAM(0xC0000000));
+}
+
+// Only used in the isolated 32-bit WARP fixture. The 64-bit helper polls keys in a separate process.
+bool Foreground(HWND window)
+{
+    const HWND current = GetForegroundWindow();
+    if (current == window)
+        return true;
+    // Bringing forward a window of a blocked thread would wait for it.
+    if (GetWindowThreadProcessId(window, nullptr) != GetCurrentThreadId())
+        return false;
+    // With no foreground window at all (one just closed) any process may take the foreground.
+    if (!current)
+        return SetForegroundWindow(window) && GetForegroundWindow() == window;
+    const DWORD other = GetWindowThreadProcessId(current, nullptr), me = GetCurrentThreadId();
+    AttachThreadInput(me, other, TRUE);
+    SetForegroundWindow(window);
+    BringWindowToTop(window);
+    SetFocus(window);
+    AttachThreadInput(me, other, FALSE);
+    return GetForegroundWindow() == window;
+}
+
+// Keys go out only while this window is in front (it asks to be), so nothing reaches another program.
+bool ProbeKey(HWND window, WORD vk, bool up)
+{
+    if (!Foreground(window))
+        return false;
+    INPUT input {};
+    input.type = INPUT_KEYBOARD;
+    input.ki.wVk = vk;
+    input.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
+    input.ki.dwFlags =
+        (up ? KEYEVENTF_KEYUP : 0) |
+        (vk == VK_INSERT || vk == VK_END || vk == VK_HOME || vk == VK_PRIOR || vk == VK_NEXT ? KEYEVENTF_EXTENDEDKEY
+                                                                                             : 0);
+    return SendInput(1, &input, sizeof(input)) == 1;
 }
 
 static DXGI_SWAP_CHAIN_DESC1 Chain(UINT width, UINT height)
@@ -412,11 +455,31 @@ template <typename Play> static void Run(bool leave)
         if (at % times)
             continue;
         const unsigned n = at / times;
-        if (menuProbe && (n == 20 || n == 30 || n == 40))
+        if (menuProbe && (n == 20 || n == 30 || n == 40 || n == 66 || n == 71 || n == 76))
         {
-            // Only address this synthetic window. Allow the existing shortcut debounce to expire.
             Sleep(1100);
-            Key(play->window, n == 30 ? VK_F6 : VK_INSERT);
+            const WORD vk = n == 30 || n == 71 ? VK_F6 : VK_INSERT;
+            if constexpr (sizeof(void*) == 4)
+            {
+                if (!ProbeKey(play->window, vk, false))
+                    Fail("WARP window did not receive a key press");
+                for (int held = 0; held < 4; ++held)
+                {
+                    play->Frame(at);
+                    Sleep(40);
+                }
+                if (!ProbeKey(play->window, vk, true))
+                    Fail("WARP window did not receive a key release");
+            }
+            else
+                Key(play->window, vk);
+        }
+        else if (menuProbe && (n == 50 || n == 90))
+        {
+            Key(play->window, VK_F18);
+            Messages();
+            if (returnedKeys != (n == 50 ? 1u : 2u))
+                Fail("keyboard not returned to synthetic window");
         }
         else if (!menuProbe && (n == 20 || n == 40))
             Key(play->window, VK_INSERT); // the menu, open and closed

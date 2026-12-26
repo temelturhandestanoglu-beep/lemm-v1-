@@ -56,6 +56,10 @@ jobs:
           SANITIZE=1 python3 -I -B tests/lemmylevni2/gpu_hotfix220.py
           python3 -I -B tests/lemmylevni2/hot_capture220.py
           python3 -I -B tests/lemmylevni2/nr_control220.py
+          python3 -I -B tests/lemmylevni2/menu_fence220.py
+          python3 -I -B tests/lemmylevni2/input_return220.py
+          python3 -I -B tests/lemmylevni2/diagnostics220.py
+          python3 -I -B tests/lemmylevni2/late220.py
       - name: 2.1.20 image baseline, menu, traces, scene cuts and extended CPU replay
         run: |
           set -euo pipefail
@@ -1113,3 +1117,11 @@ jobs:
           if (@($kopru -match 'stage \d+: .*: ready').Count -lt 7 -or ($kopru -match 'host lost|failed|natively')) { Write-Host 'The bridge did not carry the frames with the late start on'; $kod++ }
           if (@($kopru -match 'late start on\s*$').Count -lt 1) { Write-Host 'The late start did not reach the game side'; $kod++ }
           exit $kod
+      - name: x86 application and x64 helper - menu pixels, two acknowledgements per cycle and keyboard return
+        if: matrix.kip == 'kopru32'
+        shell: powershell
+        run: |
+          $env:ACILIS_MS = '35'
+          $env:ACILIS_TIMES = '2'
+          $env:ACILIS_LIMIT = '900'
+          & tests\lemmylevni2\menu_pixels220.ps1 -Game (Join-Path $env:RUNNER_TEMP 'oyun') -Api x86
