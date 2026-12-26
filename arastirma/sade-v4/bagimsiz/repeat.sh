@@ -8,6 +8,9 @@ tex=${2:-textures}
 python3 still.py "$data"
 python3 directional.py --candidate candidates.py
 python3 boundary.py
+python3 greys.py
+python3 split_test.py
+python3 extra.py
 python3 stream.py
 python3 streams.py
 python3 colour_stress.py --candidate candidates.py
