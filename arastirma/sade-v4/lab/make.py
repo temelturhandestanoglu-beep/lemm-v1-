@@ -26,10 +26,12 @@ for variant,body in {
             float night = 1.0 - smoothstep(0.08,0.30,dot(b.rgb,Y));
             float excess = dot(shown[0]+shown[1]-wall.f-wall.o,Y);
             float bound = min(min(o.r,o.g),o.b);
-            float veto = night * g_new * wall.by * (1.0-wall.one);
+            float veto = night * g_new * wall.by * (1.0-wall.one) * smoothstep(-1.0,0.0,pc.strength_delta);
             float drop = min(bound,clamp(excess - 1.0/255.0,0.0,3.0/255.0)) * veto;
-            o -= vec3(drop);
-            first = max(first-vec3(drop),vec3(0.0));"""
+            if (pc.strength_delta > -1.0) {
+                o -= vec3(drop);
+                first = max(first-vec3(drop),vec3(0.0));
+            }"""
 }.items():
     if any(x in body for x in ['image','texel','texture','barrier','atomic','st_meta','return']): raise ValueError()
     (d/(variant+'.comp')).write_text(once(src,hook,hook+body))
@@ -47,4 +49,27 @@ s=once(s,'drawRun(colour, motion, depth, i, setup.wall == 5);','paintLab(colour,
 # Real 1 must have one real call every frame. Real 2 stays in the test as an independent comparator.
 s=once(s,'s.passes = 2;', 's.passes = now.rule == Real && now.strength == 1.f ? 1u : 2u;')
 s=once(s,'calls == (now.rule == Real ? 2u : 1u)', 'calls == (now.rule == Real && now.strength != 1.f ? 2u : 1u)')
+# Retain compiled pipelines between clips. Every replay still starts with an explicit reset.
+start = s.index('Played play(')
+setup = s[s.index('    StageConfig cfg {};',start):s.index('    Mode scene { "sade217"',start)]
+ctor = once(setup,'    StageConfig cfg {};','')
+ctor = once(ctor,'    Frame colour { gpu }, motion { gpu }, depth { gpu };','')
+ctor = once(ctor,'    Stage stage(gpu, cfg);','    host=std::make_unique<Stage>(gpu,cfg);')
+s = once(s,setup,'''    auto& entry = states[shaders + (plan[first].rule==Real?"-real":"-pair")];
+    if(!entry) entry=std::make_unique<Fixture>(gpu,shaders);
+    auto& cfg=entry->cfg;
+    auto& colour=entry->colour; auto& motion=entry->motion; auto& depth=entry->depth;
+    auto& stage=*entry->host;
+''')
+s = s[:start]+'''struct Fixture {
+    StageConfig cfg{};
+    Frame colour, motion, depth;
+    std::unique_ptr<Stage> host;
+    Fixture(Gpu& gpu,const std::string& shaders):colour{gpu},motion{gpu},depth{gpu}{
+'''+ctor+'''
+    }
+};
+std::map<std::string,std::unique_ptr<Fixture>> states;
+struct ClearFixtures { ~ClearFixtures(){ states.clear(); } };
+'''+s[start:]
 (d/'stage.inc').write_text(s)

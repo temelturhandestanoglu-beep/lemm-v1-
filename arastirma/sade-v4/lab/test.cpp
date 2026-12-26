@@ -1,4 +1,6 @@
 // Run with the real RenoDX host + shaders, never claim an NR or hardware result.
+#include <map>
+#include <memory>
 #include "stage.inc"
 #include <iostream>
 #include <iomanip>
@@ -99,7 +101,7 @@ long changes(const Played& v,const Played& w){
 int main(int argc,char** argv) try {
     require(argc==5,"net V3 A B");
     option("NR_RENODX_ROBUST","1"); option("NR_RDX_CD","0"); option("NR_RENODX_PROF","0"); option("NR_RDX_SDR_INPLACE","1");
-    Gpu gpu;gpu.open(false);Surrogate net(gpu,argv[1]);Tap tap(gpu);
+    Gpu gpu;gpu.open(false);Surrogate net(gpu,argv[1]);Tap tap(gpu);ClearFixtures cleanup;
     std::cout<<std::setprecision(14);
     long moved[2]={0,0};int clips=0;
     for(kind=0;kind<8;kind++) for(int hz:{30,45,60,90}){
