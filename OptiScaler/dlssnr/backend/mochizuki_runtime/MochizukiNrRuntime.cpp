@@ -4761,8 +4761,15 @@ struct Session
 
     // Only for a change of the final SDR image's foveated working grid. The current model processes real
     // frames until the requested network AND its frame buffers are ready. No new queue or shader work.
-    bool HoldPresentGrid(UINT oldW, UINT oldH, UINT w, UINT h, UINT64 extraBytes)
+    bool HoldPresentGrid(UINT oldW, UINT oldH, UINT w, UINT h, UINT64 extraBytes,
+                         DXGI_FORMAT requestedFormat = DXGI_FORMAT_UNKNOWN)
     {
+        // The legacy export admits RGBA -> RGBA only. DX9's native BGRA becomes RGBA
+        // on the warped grid, and returns to BGRA when the warp is removed.
+        const bool typed = requestedFormat != DXGI_FORMAT_UNKNOWN;
+        const auto targetColour = typed ? requestedFormat : DXGI_FORMAT_R8G8B8A8_UNORM;
+        if (targetColour != DXGI_FORMAT_R8G8B8A8_UNORM && targetColour != DXGI_FORMAT_B8G8R8A8_UNORM)
+            return false;
         std::unique_lock lock(buildMutex, std::try_to_lock);
         if (!lock)
         {
@@ -4771,7 +4778,8 @@ struct Session
         }
         if (gridBuild)
         {
-            const bool requested = !gridStale && buildKey.width == w && buildKey.height == h;
+            const bool requested = !gridStale && buildKey.width == w && buildKey.height == h &&
+                                   buildKey.format == ColourFormat(targetColour).vk;
             gridWait = requested && !buildDone;
             return !requested || !buildDone || !built || !builtBuffers;
         }
@@ -4782,17 +4790,21 @@ struct Session
             net.width != oldW || net.height != oldH || net.renoWidth != oldW || net.renoHeight != oldH || !w || !h ||
             w > 16384 || h > 16384 || !oldW || !oldH || extraBytes > (UINT64(16384) * 16384 * 8) ||
             geometry.width != oldW || geometry.height != oldH || geometry.bucketed || geometry.firstPass ||
-            geometry.colourFormat != DXGI_FORMAT_R8G8B8A8_UNORM || geometry.depthFormat != DXGI_FORMAT_UNKNOWN ||
+            (geometry.colourFormat != DXGI_FORMAT_R8G8B8A8_UNORM &&
+             (!typed || geometry.colourFormat != DXGI_FORMAT_B8G8R8A8_UNORM)) ||
+            geometry.depthFormat != DXGI_FORMAT_UNKNOWN ||
             geometry.motionFormat != DXGI_FORMAT_R16G16_FLOAT || geometry.motionWidth != oldW ||
             geometry.motionHeight != oldH || std::abs(double(w) / h - double(oldW) / oldH) < .02)
             return false; // same-aspect reallocations may select a dynamic resolution bucket instead
 
         NetworkKey target = net;
+        target.format = ColourFormat(targetColour).vk;
         target.width = target.renoWidth = w;
         target.height = target.renoHeight = h;
         if (buildHold.Holds(target, GetTickCount64()))
             return true;
         Geometry next = geometry;
+        next.colourFormat = targetColour;
         next.width = next.motionWidth = w;
         next.height = next.motionHeight = h;
         std::string why;
@@ -4805,6 +4817,7 @@ struct Session
         auto buffers = std::make_unique<FrameBuffers>();
         buffers->geometry = next;
         buffers->resultDesc = ResultDesc(result, next);
+        buffers->resultDesc.Format = targetColour;
         buffers->resultDesc.Width = w;
         buffers->resultDesc.Height = h;
         buildKey = target;
@@ -7435,6 +7448,20 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrHoldPresentGrid(void* contex
     try
     {
         return context && static_cast<Session*>(context)->HoldPresentGrid(oldW, oldH, w, h, extraBytes) ? 1 : 0;
+    }
+    catch (...)
+    {
+        return 0;
+    }
+}
+
+// Optional sibling for native BGRA. An older DLL keeps the previous synchronous fallback.
+extern "C" __declspec(dllexport) int32_t MochizukiNrHoldGridTyped(void* context, UINT oldW, UINT oldH, UINT w,
+                                                               UINT h, UINT64 extraBytes, DXGI_FORMAT target)
+{
+    try
+    {
+        return context && static_cast<Session*>(context)->HoldPresentGrid(oldW, oldH, w, h, extraBytes, target) ? 1 : 0;
     }
     catch (...)
     {

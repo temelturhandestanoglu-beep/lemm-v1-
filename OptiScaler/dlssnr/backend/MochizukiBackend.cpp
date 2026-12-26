@@ -28,6 +28,7 @@ struct MochizukiBackend::Api
     PFN_MochizukiNrSetExposure setExposure = nullptr;
     int32_t (*canKeep)(void*) = nullptr;
     int32_t (*retireOnQueue)(void*, void*, ID3D12CommandQueue*) = nullptr;
+    int32_t (*holdGridTyped)(void*, UINT, UINT, UINT, UINT, UINT64, DXGI_FORMAT) = nullptr;
     int32_t (*holdPresentGrid)(void*, UINT, UINT, UINT, UINT, UINT64) = nullptr;
     PFN_MochizukiNrDestroyAtExit destroyAtExit = nullptr;
     // The render thread owns the ring. Resetting the valid mask never releases an in-flight slot.
@@ -280,13 +281,17 @@ bool MochizukiBackend::CanKeepNetwork(ID3D12CommandQueue* q)
     return std::memcmp(&requested, &api->controlsSent, sizeof requested) == 0 && api->canKeep(session) == 1;
 }
 
-bool MochizukiBackend::HoldPresentGrid(UINT oldWidth, UINT oldHeight, UINT width, UINT height, UINT64 extraBytes)
+bool MochizukiBackend::HoldPresentGrid(UINT oldWidth, UINT oldHeight, UINT width, UINT height, UINT64 extraBytes,
+                                        DXGI_FORMAT targetColour)
 {
     std::unique_lock record(recordMutex, std::try_to_lock);
     if (!record)
         return true;
     if (!ownLists || !sessionReady || !session || !api || !api->holdPresentGrid || exiting.load())
         return false;
+    if (targetColour != DXGI_FORMAT_UNKNOWN)
+        return api->holdGridTyped &&
+               api->holdGridTyped(session, oldWidth, oldHeight, width, height, extraBytes, targetColour) == 1;
     return api->holdPresentGrid(session, oldWidth, oldHeight, width, height, extraBytes) == 1;
 }
 
@@ -408,6 +413,8 @@ bool MochizukiBackend::EnsureRuntime()
         api->canKeep = reinterpret_cast<decltype(api->canKeep)>(GetProcAddress(dll, "MochizukiNrCanKeep"));
         api->retireOnQueue =
             reinterpret_cast<decltype(api->retireOnQueue)>(GetProcAddress(dll, "MochizukiNrRetireOnQueue"));
+        api->holdGridTyped =
+            reinterpret_cast<decltype(api->holdGridTyped)>(GetProcAddress(dll, "MochizukiNrHoldGridTyped"));
         api->holdPresentGrid =
             reinterpret_cast<decltype(api->holdPresentGrid)>(GetProcAddress(dll, "MochizukiNrHoldPresentGrid"));
         api->getFeatures = reinterpret_cast<PFN_MochizukiNrGetFeatures>(GetProcAddress(dll, "MochizukiNrGetFeatures"));

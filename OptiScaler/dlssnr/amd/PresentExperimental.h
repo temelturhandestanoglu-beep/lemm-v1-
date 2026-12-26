@@ -1110,12 +1110,16 @@ struct Context
         auto grid = FoveationGrid();
         // Keep processing each fresh frame on the old grid until its replacement is ready.
         // The swap, history reset and new warp happen together.
-        if (record && lastNeural && format == DXGI_FORMAT_R8G8B8A8_UNORM && foveationGrid.width == width &&
+        if (record && lastNeural && (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM) &&
+            foveationGrid.width == width &&
             foveationGrid.height == height &&
             (grid.workWidth != foveationGrid.workWidth || grid.workHeight != foveationGrid.workHeight) &&
             mochizuki->HoldPresentGrid(foveationGrid.workWidth, foveationGrid.workHeight, grid.workWidth,
                                        grid.workHeight,
-                                       grid.Active() && !foveationGrid.Active() ? UINT64(width) * height * 8 : 0))
+                                       grid.Active() && !foveationGrid.Active() ? UINT64(width) * height * 8 : 0,
+                                       format == DXGI_FORMAT_B8G8R8A8_UNORM
+                                           ? (grid.Active() ? DXGI_FORMAT_R8G8B8A8_UNORM : format)
+                                           : DXGI_FORMAT_UNKNOWN))
             grid = foveationGrid;
         const bool gridChanged = !(grid == foveationGrid);
         gridTrace.Begin(record, gridChanged && foveationGrid.width && foveationGrid.height, ++gridSerial);

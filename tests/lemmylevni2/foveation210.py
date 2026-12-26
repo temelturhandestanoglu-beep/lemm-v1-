@@ -37,7 +37,11 @@ src = r"""
 using UINT = unsigned;
 using UINT64 = uint64_t;
 constexpr UINT64 kVramMarginBytes = 64ull<<20;
-enum { DXGI_FORMAT_UNKNOWN=0, DXGI_FORMAT_R8G8B8A8_UNORM=28, DXGI_FORMAT_R16G16_FLOAT=34 };
+constexpr UINT DXGI_FORMAT_UNKNOWN=0, DXGI_FORMAT_R8G8B8A8_UNORM=28, DXGI_FORMAT_R16G16_FLOAT=34;
+using DXGI_FORMAT=unsigned;
+constexpr UINT DXGI_FORMAT_B8G8R8A8_UNORM=87;
+struct Format{UINT vk;};
+Format ColourFormat(UINT f){assert(f==28 || f==87);return {f==28?37u:44u};}
 struct Geometry {
     UINT width=2560,height=1440,colourFormat=28,motionWidth=2560,motionHeight=1440,motionFormat=34;
     UINT depthFormat=0;
@@ -46,12 +50,13 @@ struct Geometry {
 };
 struct NetworkKey {
     UINT width=2560,height=1440,renoWidth=2560,renoHeight=1440;
+    UINT format=37;
     bool renodx=true,linear=false;
     bool operator==(const NetworkKey&) const=default;
 };
-struct Desc { UINT Width=2560,Height=1440; bool operator==(const Desc&) const=default; };
+struct Desc { UINT Width=2560,Height=1440,Format=28; bool operator==(const Desc&) const=default; };
 struct ID3D12Resource { Desc GetDesc(){return {};} };
-Desc ResultDesc(ID3D12Resource*,const Geometry& g){return {g.width,g.height};}
+Desc ResultDesc(ID3D12Resource*,const Geometry& g){return {g.width,g.height,g.colourFormat};}
 bool SameDesc(Desc a,Desc b){return a==b;}
 struct FrameBuffers {Geometry geometry;Desc resultDesc;void Release(int){}};
 namespace nr { void logf(const char*,...){} }
@@ -83,7 +88,7 @@ struct Session {
  UINT64 NetworkBytes(NetworkKey){return 3000ull<<20;}
  UINT64 FrameBytes(Geometry g){return UINT64(g.width)*g.height*64;}
  bool VramAdmits(UINT64 bytes,UINT,UINT,const char*,std::string&,UINT64* use){*use=known?1:0;return bytes<=budget;}
- bool Serves(NetworkKey k){return runtime && k.width==net.width && k.height==net.height;}
+ bool Serves(NetworkKey k){return runtime && k.width==net.width && k.height==net.height && k.format==net.format;}
  void StartBuild(std::unique_ptr<int> old,UINT64,std::unique_ptr<FrameBuffers> f,bool keep){
     assert(!old && keep && !building && f); launches++; building=true; pending=std::move(f);
  }
@@ -101,9 +106,10 @@ struct Session {
     return Serves(k);
  }
  @LOGIC@
- bool frame(UINT w=0,UINT h=0,bool changeModel=false){
+ bool frame(UINT w=0,UINT h=0,bool changeModel=false,UINT target=0){
     auto g=geometry;
     auto k=net;
+    if(target){g.colourFormat=target;k.format=ColourFormat(target).vk;}
     if(changeModel)k.linear=!k.linear;
     if(w){k.width=k.renoWidth=g.width=g.motionWidth=w;k.height=k.renoHeight=g.height=g.motionHeight=h;}
     std::string why;
@@ -112,6 +118,24 @@ struct Session {
  bool request(UINT w=2240,UINT h=1344) { return HoldPresentGrid(net.width,net.height,w,h,net.width==2560 ? 2560ull*1440*8 : 0); }
 };
 int main(){
+ // DX9 swaps the native BGRA8 input for the warped RGBA8 image. Never exchange red and blue.
+ Session dx;
+ dx.geometry.colourFormat=87;dx.net.format=44;
+ for(int i=0;i<100;++i){
+    const UINT target=i%2 ? 87 : 28, w=i%2 ? 2560 : 2240, h=i%2 ? 1440 : 1344;
+    auto req=[&](){return dx.HoldPresentGrid(dx.net.width,dx.net.height,w,h,i%2 ? 0 : 2560ull*1440*8,target);};
+    const auto old=dx.runtime.get();
+    for(int n=0;n<71;++n) assert(req() && dx.frame() && dx.runtime.get()==old);
+    dx.done();
+    assert(dx.builtBuffers->resultDesc.Format==target);
+    assert(!req() && dx.frame(w,h,false,target) && dx.runtime.get()!=old);
+    assert(dx.geometry.colourFormat==target && dx.net.format==ColourFormat(target).vk);
+ }
+ assert(dx.installed==100 && !dx.retired && dx.launches==100);
+ assert(!dx.HoldPresentGrid(2560,1440,2240,1344,0,10));
+ dx.known=false;
+ assert(!dx.HoldPresentGrid(2560,1440,2240,1344,2560ull*1440*8,28));
+ std::puts("BGRA8: 100 swaps, 7100 retained frames, format and unknown budget vetoes");
  int kept=0;
  for(int n=1;n<=300;n++){
     Session s;

@@ -116,7 +116,8 @@ class MochizukiBackend final : public Host
     // Set by the synchronous Record on this thread only. An older status snapshot or a
     // different game's Present path must not classify an ordinary refusal as startup.
     inline static thread_local bool waitingForBuild = false;
-    bool HoldPresentGrid(UINT oldWidth, UINT oldHeight, UINT width, UINT height, UINT64 extraBytes);
+    bool HoldPresentGrid(UINT oldWidth, UINT oldHeight, UINT width, UINT height, UINT64 extraBytes,
+                         DXGI_FORMAT targetColour = DXGI_FORMAT_UNKNOWN);
     int PendingListIndex(UINT, ID3D12CommandList* const*) const override;
     void Submitting(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*) override;
     void TraceBoundary(const std::string&) override;
