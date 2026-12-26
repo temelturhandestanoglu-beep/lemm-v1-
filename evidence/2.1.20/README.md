@@ -1,6 +1,6 @@
 # Lemmylevni 2.1.20 geliştirme ve doğrulama kaydı
 
-Temel 2.1.19 finali `08e6440e`. Çalışma dalı `work/lemmylevni-2.1.20`. Bu dalda yalnız derleme ve test yapılıyor. Kurulum paketi, etiket ve yayın yok. Durum tablosu ölçümün hangi soruyu cevaplayabildiğini gösterir.
+Temel 2.1.19 finali `08e6440e`. Çalışma dalı `work/lemmylevni-2.1.20`. Bu dalda tam kurulum yalnız test için üretilir. Etiket ve yayın yok. [Mochizuki hotfix kapsamı](mochi/README.md). Durum tablosu ölçümün hangi soruyu cevaplayabildiğini gösterir.
 
 ## On dört çalışma başlığı
 

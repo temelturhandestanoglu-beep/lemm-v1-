@@ -16,13 +16,20 @@ Sade ve Ekstrapolasyon seçiliyken kare yeniden kullanımı beklemeye alınır. 
 
 ## 2.1.20 test paketi
 
+Bu aday Mochizuki **v0.1.2-alpha-hotfix** (`abefa733`) düzeltmelerini içerir. Ağ seçiminiz, Sade, Gerçek geçişler, Ekstrapolasyon ve ton eşleme ayarlarınız korunur.
+
+- Cihaz kaybında tamamlanmamış GPU işi başarılı sayılmaz. Eski cihaza ait bekleme ve önbellek kayıtları temizlenir.
+- DX11’de oyun koşullu çizim kullanırken de kare kopyası alınır. Geçersiz hareket ve derinlik verileri kullanılmaz.
+- 10 bit renk bilgisi her sunum zinciri için ayrı izlenir. DX12 menüsünde çizimden önce doğru komut kuyruğu denetlenir.
+- Eski DX9 oyunlarında Lemmylevni’nin kendi köprüsü kullanılır. Ayrı bir DXVK kurulumu gerekmez.
+
 - Eski 64 bit kurulumlarda kaldırıcı, kurulum kaydında adı yazan proxy DLL’sini sürüm bilgisi OptiScaler olduğunu doğruladığında kaldırır. Böylece dosya yeniden kurulumu engellemez.
 - OpenSR, DX12’de bir veya iki karelik geçersiz görüntü boyutunu tolere eder. Üçüncü ardışık geçersiz karede FSR’ye geçer.
 - 32 bit oyunlarda gecikme azaltma açıkken kare süresi 12 ms altına düştüğünde ön deneme beklemesi temizlenir. Geçiş yöntemleri ve güç ayarları korunur.
 
 ## Önceki sürümde yapılan değişiklikler
 
-- **RX 9000 için hızlı ağlar.** ACO açıkken **Insert → NR → Ağ** altında Small veya Silver ağının **OPTIMIZED** sürümünü seçebilirsiniz. İlk seçimde kurulu modelden hazırlanan bu ağlar NR süresini kısaltmayı hedefler. Görüntü, varsayılan CC_SMALL_FP8 veya standart Silver’dan biraz farklı olabilir ve henüz oyunda denenmedi. Sade ile birlikte görüntüsü ölçülmedi.
+- **RX 9000 için hızlı ağlar.** ACO açıkken **Insert → NR → Ağ** altında Small veya Silver ağının **OPTIMIZED** sürümünü seçebilirsiniz. İlk seçimde kurulu modelden hazırlanan bu ağlar NR süresini kısaltmayı hedefler. Görüntü, varsayılan CC_SMALL_FP8 veya standart Silver’dan biraz farklı olabilir ve oyuna göre değişebilir.
 - **Eski oyunlarda koyu ton basamakları.** **SDR siyah düzeyini geri yükle** ayarı (**Insert → NR → Gelişmiş → Kompozisyon**) **Otomatik** konumundayken siyaha yakın yerleri blok blok değil piksel piksel düzeltir. Daha önce **Her blok** seçtiyseniz yeni kuralı görmek için **Otomatik**’e dönün. Koyu kumaşta ve kolda görünen basamaklı lekeler azalır. Aydınlıkla karanlığın karıştığı sahnelerde siyahlar öncekinden biraz daha koyu, oyunun kendi siyahına daha yakın görünür. **Her blok**, **Yumuşak** ve **Kapalı** aynı kalır.
 - **Ekstrapolasyon’da siyah.** Oyunun tam siyahı, yanındaki koyu tondan parlak çıkmaz. Karanlık sahnelerde parlak yazı ve ışık çevresindeki gri veya yeşilimsi hale azalır.
 - **Eski oyunlarda gecikmeyi azalt.** 32 bit oyunlar için yeni seçenektir ve kapalı gelir. **Insert → FG → Gelişmiş → Düşük gecikme** altındadır. XeFG ile de OpenFG ile de kullanılabilir. Oyun yeni karesine, yalnız NR’yi bekleyeceği süre kadar geç başlar. Fareyi ve tuşları o kadar geç okur. Boşta süresi olmayan oyunda bir şey yapmaz. Oyunun kendi anlık takılmaları daha belirgin olabilir. Öyle olursa kapatın.
