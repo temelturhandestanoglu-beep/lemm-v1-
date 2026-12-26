@@ -7,6 +7,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 case "${2:-first}" in
   first) gen=main; methods=(guarded channel aligned shoulder);;
   second) gen=spatial; methods=(nodetail editonly inputonly support);;
+  third) gen=temporal; methods=(bothwin bonly bstrong bscale);;
   *) exit 2;;
 esac
 sha256sum -c arastirma/sade-v4/v3.sha256
