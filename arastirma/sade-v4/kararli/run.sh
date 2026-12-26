@@ -10,6 +10,7 @@ case "${2:-gate}" in
   light) gen=light; methods=(balance pulse beam arc);;
   stable) gen=stable; methods=(balance lead span pivot);;
   soft) gen=soft; methods=(balance soft shade slope);;
+  guard) gen=guard; methods=(balance guard plain fence);;
   *) exit 2;;
 esac
 sha256sum -c arastirma/sade-v4/v3.sha256
