@@ -1,0 +1,38 @@
+name: Sade V4 - flash and recovery
+on:
+  push:
+    branches: ['work/lemmylevni-2.1.19-sade-v4']
+    paths: ['arastirma/sade-v4/flash/**', '.github/workflows/sade-v4-flash.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        edit: [base, alt]
+    env:
+      EDIT: ${{ matrix.edit }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: V3 hashes, RenoDX and validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c arastirma/sade-v4/v3.sha256
+          source tests/ci_vulkan218.sh
+          export NR_RDX_DIRECT_READBACK=1
+          python3 -I -B - "$(command -v slangc)" "$(command -v glslangValidator)" "$RUNNER_TEMP" <<'PY'
+          from pathlib import Path
+          import importlib.util, sys
+          spec = importlib.util.spec_from_file_location('engine', 'tools/build-mochizuki-renodx.py')
+          build = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(build)
+          build.slangc = lambda _: Path(sys.argv[1])
+          build.main('third_party/mochizuki', sys.argv[3]+'/v3', sys.argv[3]+'/scratch', sys.argv[2])
+          PY
+          bash arastirma/sade-v4/flash/run.sh "$RUNNER_TEMP/v3"
