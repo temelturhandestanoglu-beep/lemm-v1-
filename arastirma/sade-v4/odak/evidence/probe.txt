@@ -1,0 +1,15 @@
+real/trained.sh --probe
+
+LP_NATIVE_VECTOR_WIDTH=default
+UNSUPPORTED: Missing RDNA2 graph features
+Vulkan 1.4 llvmpipe (LLVM 19.1.7, 256 bits) type=4 maxPushConstantsSize=256
+maintenance4=1 storageExtendedFormats=1 storageReadWithoutFormat=1 storageWriteWithoutFormat=1
+subgroup=8..8 compute32=0 explicitLayout=0/0/0 FP16=1 storage8/16=1/1 BDA=1
+probe exit 77
+
+LP_NATIVE_VECTOR_WIDTH=1024
+UNSUPPORTED: Missing RDNA2 graph features
+Vulkan 1.4 llvmpipe (LLVM 19.1.7, 1024 bits) type=4 maxPushConstantsSize=256
+maintenance4=1 storageExtendedFormats=1 storageReadWithoutFormat=1 storageWriteWithoutFormat=1
+subgroup=32..32 compute32=1 explicitLayout=0/0/0 FP16=1 storage8/16=1/1 BDA=1
+probe exit 77
