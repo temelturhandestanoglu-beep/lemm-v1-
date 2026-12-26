@@ -42,4 +42,4 @@ glslangValidator -V --target-env vulkan1.3 "${flags[@]}" tests/fast217.comp -o "
 "$tmp/test" "$tmp/net.spv" "$base" "$tmp/J" 2>&1 | tee "$tmp/log"
 if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-|[[:space:]]ERROR[[:space:]]' "$tmp/log"; then exit 1; fi
 
-bash arastirma/sade-v4/kararli/run.sh "$base" gate
+bash arastirma/sade-v4/kararli/run.sh "$base" texture
