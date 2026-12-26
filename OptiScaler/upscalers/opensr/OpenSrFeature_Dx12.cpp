@@ -5,6 +5,8 @@
 #include <Util.h>
 #include <NVNGX_Parameter.h>
 #include <misc/IdentifyGpu.h>
+#include <misc/DeferredRelease.h>
+#include <upscalers/Dx12Retirement.h>
 #include <imgui/ImGuiNotify.hpp>
 #include <dlssnr/amd/AmdBridge.h>
 
@@ -12,8 +14,8 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <memory>
 #include <mutex>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -332,14 +334,54 @@ OpenSrFeatureDx12::OpenSrFeatureDx12(unsigned int InHandleId, NVSDK_NGX_Paramete
     _moduleLoaded = Load();
 }
 
-// The game releases a feature without waiting for its lists (and ChangeFeature's DelayedDestroy only holds the feature two
-// seconds): the context goes two seconds after, once the GPU is surely done with its buffers.
-static void DestroyLater(void* context)
+// The game releases a feature without waiting for its command lists. Keep the
+// previous grace period for late submits, then fence the observed render queue.
+// A borrowed swapchain queue can belong to another device or another feature.
+namespace
 {
-    std::thread([context] {
-        std::this_thread::sleep_for(std::chrono::seconds(2));
-        s_api.Destroy(context);
-    }).detach();
+struct OpenSrRetirement
+{
+    void* context = nullptr;
+    Microsoft::WRL::ComPtr<ID3D12Device> device;
+    Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue;
+    Dx12Retirement::Marker marker;
+    uint64_t earliest = 0;
+    bool checked = false;
+};
+
+void CollectOpenSr(std::shared_ptr<OpenSrRetirement> item)
+{
+    DeferredRelease::Enqueue([item]
+    {
+        if (State::Instance().isShuttingDown)
+            return;
+        if (GetTickCount64() < item->earliest)
+        {
+            CollectOpenSr(item);
+            return;
+        }
+        if (!item->checked)
+        {
+            item->checked = true;
+            if (!item->marker.Arm(item->device.Get(), item->queue.Get()))
+                LOG_WARN("OpenSR: no usable render fence, using the deferred release window");
+        }
+        if (item->marker.Pending())
+            CollectOpenSr(item);
+        else
+            s_api.Destroy(item->context);
+    });
+}
+} // namespace
+
+void OpenSrFeatureDx12::DestroyLater(void* context)
+{
+    auto item = std::make_shared<OpenSrRetirement>();
+    item->context = context;
+    item->device = Device;
+    item->queue.Attach(DlssNr::AmdBridge::AcquireConfirmedRenderQueue());
+    item->earliest = GetTickCount64() + 2000;
+    CollectOpenSr(std::move(item));
 }
 
 OpenSrFeatureDx12::~OpenSrFeatureDx12()
@@ -427,6 +469,7 @@ bool OpenSrFeatureDx12::InitInternal(ID3D12GraphicsCommandList* InCommandList, N
     SetEnvironmentVariableA("OSR_RRL_FAST", Config::Instance()->OpenSrFast.value_or_default() ? "1" : "0");
     SetEnvironmentVariableA("OSR_RRL_TEX", Config::Instance()->OpenSrHistoryTexture.value_or_default() ? "1" : "0");
 
+    const auto createStart = GetTickCount64();
     int32_t rc;
     {
         ScopedSkipVulkanHooks skipVulkanHooks {};
@@ -435,6 +478,9 @@ bool OpenSrFeatureDx12::InitInternal(ID3D12GraphicsCommandList* InCommandList, N
         ScopedSkipSpoofingGlobal skipSpoofing {};
         rc = s_api.Create(&info, &_context);
     }
+
+    LOG_INFO("OpenSR: Create preset {} at {}x{} took {} ms, rc={}", preset, info.max_render_width,
+             info.max_render_height, GetTickCount64() - createStart, rc);
 
     if (rc != OSR_OK || _context == nullptr)
     {
@@ -480,8 +526,7 @@ bool OpenSrFeatureDx12::OsrAutoExposure() const
                                         : (GetFeatureFlags() & NVSDK_NGX_DLSS_Feature_Flags_AutoExposure) != 0;
 }
 
-// A context that takes every render size up to the output's: made once, so dynamic resolution's next steps cost nothing.
-// Its history starts here.
+// Prefer a context up to output size, so subsequent DRS changes need no allocation.
 void OpenSrFeatureDx12::Grow()
 {
     OsrCreateInfo info = _createInfo;
@@ -489,20 +534,41 @@ void OpenSrFeatureDx12::Grow()
     info.max_render_height = info.output_height;
 
     void* context = nullptr;
-    int32_t rc;
+    const auto create = [&]()
     {
         ScopedSkipVulkanHooks skipVulkanHooks {};
         ScopedNoReShadeLayer noReShadeLayer {};
         ScopedCreatingD3DDevice creatingDevice {};
         ScopedSkipSpoofingGlobal skipSpoofing {};
-        rc = s_api.Create(&info, &context);
+        const auto start = GetTickCount64();
+        const auto result = s_api.Create(&info, &context);
+        LOG_INFO("OpenSR: grow at {}x{} took {} ms, rc={}", info.max_render_width, info.max_render_height,
+                 GetTickCount64() - start, result);
+        return result;
+    };
+    int32_t rc = create();
+
+    // A full-output allocation can fail even though the frame fits. Try the smallest
+    // non-shrinking envelope once per feature, never once per DRS step. An invalid
+    // request or a lost device must not be retried.
+    if (rc == OSR_FAILED && !context && !_growthRetryUsed && SUCCEEDED(Device->GetDeviceRemovedReason()))
+    {
+        _growthRetryUsed = true;
+        info.max_render_width = (std::max)(_maxRenderWidth, RenderWidth());
+        info.max_render_height = (std::max)(_maxRenderHeight, RenderHeight());
+        LOG_WARN("OpenSR: full-size growth failed ({}), retrying once at {}x{}", RuntimeError(),
+                 info.max_render_width, info.max_render_height);
+        rc = create();
     }
 
     if (rc != OSR_OK || context == nullptr)
     {
         LOG_WARN("OpenSR: render {}x{} past the {}x{} it was created with, and a larger context rc={}: {}", RenderWidth(),
                  RenderHeight(), _maxRenderWidth, _maxRenderHeight, rc, RuntimeError());
-        _cannotGrow = true;
+        // Decline this frame before barriers. A smaller rectangle here would silently
+        // upscale a cropped image. Do not blacklist all future features on a transient failure.
+        FallBack("the render size exceeds the available context",
+                 rc == OSR_DEVICE_LOST || FAILED(Device->GetDeviceRemovedReason()));
         return;
     }
 
@@ -517,9 +583,10 @@ void OpenSrFeatureDx12::Grow()
     _context = context;
     _maxRenderWidth = info.max_render_width;
     _maxRenderHeight = info.max_render_height;
+    _resetAfterGap = true;
 }
 
-void OpenSrFeatureDx12::FallBack(const std::string& why)
+void OpenSrFeatureDx12::FallBack(const std::string& why, bool blockSession)
 {
     if (_fellBack)
         return;
@@ -530,7 +597,8 @@ void OpenSrFeatureDx12::FallBack(const std::string& why)
         Util::GetDeviceRemovedReason(Device);
     ImGui::InsertNotification({ ImGuiToastType::Warning, 10000, "OpenSR stopped, the upscaler goes back to FSR (see the log)" });
 
-    OpenSr::Block(why);
+    if (blockSession)
+        OpenSr::Block(why);
 
     auto& state = State::Instance();
     state.newBackend = Upscaler::FFX;
@@ -581,8 +649,8 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
     ID3D12Resource* exposure = OsrAutoExposure() ? nullptr : get(NVSDK_NGX_Parameter_ExposureTexture);
 
     // display-size motion vectors: K does not read depth (L and M always do)
-    if (color == nullptr || (depth == nullptr && (LowResMV() || _preset != OSR_PRESET_K)) || motion == nullptr ||
-        output == nullptr)
+    const bool readsDepth = LowResMV() || _preset != OSR_PRESET_K;
+    if (color == nullptr || (depth == nullptr && readsDepth) || motion == nullptr || output == nullptr)
     {
         FallBack(std::format("the game gave no {}", color == nullptr    ? "colour"
                                                     : motion == nullptr ? "motion vectors"
@@ -610,13 +678,10 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
 
     unsigned int width = 0;
     unsigned int height = 0;
+    const unsigned previousWidth = RenderWidth(), previousHeight = RenderHeight();
     GetRenderResolution(InParameters, &width, &height);
-    if (const auto desc = color->GetDesc();
-        !_cannotGrow && PastCreateSize(InParameters, _maxRenderWidth, _maxRenderHeight, _createInfo.output_width,
-                                       _createInfo.output_height, desc.Width, desc.Height))
-        Grow();
-    frame.render_width = std::min<uint32_t>(width, _maxRenderWidth);
-    frame.render_height = std::min<uint32_t>(height, _maxRenderHeight);
+    frame.render_width = width;
+    frame.render_height = height;
 
     InParameters->Get(NVSDK_NGX_Parameter_Jitter_Offset_X, &frame.jitter_x);
     InParameters->Get(NVSDK_NGX_Parameter_Jitter_Offset_Y, &frame.jitter_y);
@@ -665,6 +730,36 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
     // Output may be OptiScaler's own buffer ahead of RCAS or output scaling, so it is written from its origin (as FSR).
     frame.output = { output, (uint32_t) uav };
 
+    // Validate the actual rectangle, including offsets, before allocating a new
+    // context or recording any barriers. A malformed frame must not poison the
+    // size cached by GetRenderResolution and used by ChangeFeature.
+    const auto fits = [](const OsrTexture& texture, uint32_t w, uint32_t h)
+    {
+        const auto desc = static_cast<ID3D12Resource*>(texture.resource)->GetDesc();
+        return uint64_t(texture.x) + w <= desc.Width && uint64_t(texture.y) + h <= desc.Height;
+    };
+    const auto outW = _createInfo.output_width, outH = _createInfo.output_height;
+    if (!width || !height || width > outW || height > outH || !fits(frame.color, width, height) ||
+        (readsDepth && !fits(frame.depth, width, height)) ||
+        !fits(frame.motion, LowResMV() ? width : outW, LowResMV() ? height : outH) ||
+        !fits(frame.output, outW, outH))
+    {
+        _renderWidth = previousWidth;
+        _renderHeight = previousHeight;
+        if (!_resetAfterGap)
+            LOG_WARN("OpenSR: refusing an invalid render rectangle {}x{} for output {}x{}", width, height, outW, outH);
+        _resetAfterGap = true;
+        return false;
+    }
+    if (width > _maxRenderWidth || height > _maxRenderHeight)
+    {
+        Grow();
+        if (_fellBack)
+            return false;
+    }
+    if (_resetAfterGap)
+        frame.flags |= OSR_FRAME_RESET;
+
     // Into the states above for the runtime, back afterwards
     struct Move
     {
@@ -709,6 +804,7 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
                  exposure != nullptr ? (int) exposure->GetDesc().Format : -1, frame.pre_exposure, frame.mv_scale_x,
                  frame.mv_scale_y);
 
+    _resetAfterGap = false;
     _hasColor = true;
     _hasDepth = depth != nullptr;
     _hasMV = true;
