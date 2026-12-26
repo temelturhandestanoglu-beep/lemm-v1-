@@ -41,3 +41,6 @@ if [[ ${EDIT:-base} == alt ]]; then flags=(-DALTERNATE_EDIT); fi
 glslangValidator -V --target-env vulkan1.3 "${flags[@]}" tests/fast217.comp -o "$tmp/net.spv"
 "$tmp/test" "$tmp/net.spv" "$base" "$tmp/J" 2>&1 | tee "$tmp/log"
 if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-|[[:space:]]ERROR[[:space:]]' "$tmp/log"; then exit 1; fi
+
+# Temporary hook for the paired B-read experiment in this research branch.
+bash arastirma/sade-v4/bkontrol/inject.sh "$base"

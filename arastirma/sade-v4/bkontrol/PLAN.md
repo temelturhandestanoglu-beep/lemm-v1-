@@ -1,0 +1,8 @@
+# Sade V4 · B geçmişi sınavı
+
+Başlangıç ağacı 81ac7158 (GitHub 6e66c890). V3'e yazılmaz. Yalnız araştırma. Önceki kabul koşulları ON-KAYIT.md ile koruma/PLAN.md'de kalır. Bu çalışma, bilerek yanlış bir B ile temiz ikiz arasındaki farkı ve ikisi temizken görüntüye etkisini ayırır. Hata maskesi adayın girdisi olamaz.
+
+1. V3 ve önceki raw ile blend kontrol. spatial, A ve B farkının dört komşuyla uyuşmazlığını araştırır. balanced aynı ölçüye ek olarak A ile B arasındaki mutlak farkı ve aynı geçişin taşınmış değerinden sapmayı kullanır. Yeni formüller, ekranda güç değişikliğinin en fazla ±2/255 olmasını korur. İki eşiğin amacı doğal ayrıntıya zarar vermeden aykırı veriye müdahale etmek. Sınavdan sonra değiştirilmeyecek.
+2. Giriş, ağın cevabı, hareket ve güven aynıyken yalnızca A okuması sırasında B'ye kontrollü bir renk sapması ekle. Her yöntemi kendi temiz eşiyle karşılaştır. Dar bant, geniş iç, kenar, dışarıya taşma ve uzaktaki kontrol ayrı. Boş maskeyi başarı sayma. B veya başlangıç karelerine bulaşan hata deneyin geçersizliği anlamına gelir. Aynı arıza gerçek oyunda bu sıklıkta oluşuyor varsayılmayacak.
+3. Başarı için ilk dört komşu yönteminin sabit N3 kazanımı korunmalı. N1 ayrıca bildirilecek. Hatalı okumadaki RMS, zamansal fark, kenar, dışarıya bulaşma, renk ve kontrol V3'ü geçmemeli. Temiz ve bozuk eşleri aynılaştırmak için ek katkıyı bütünüyle kapatma geçerli bir çözüm sayılmaz. Geçmiş hatası bulunmayan bölgelerdeki farklılık ayrıca kaydedilir.
+4. Kesirli ve tam piksel taraması ile açılan duvar sınavlarını ayrı değerlendir. Eşitlikte sıfırdan sonuç üretildiği öne sürülmeyecek. Gerçek RX 9070 XT ve oyun ölçümü olmadan hiçbir adayı pakete alma.
