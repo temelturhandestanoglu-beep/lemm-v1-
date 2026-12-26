@@ -1663,13 +1663,18 @@ struct Image
         ci.tiling = VK_IMAGE_TILING_OPTIMAL;
         ci.usage = kImageUsage;
         ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        VkCheck(vkCreateImage(vk.device, &ci, nullptr, &image), "vkCreateImage");
+        // On failure the driver may have changed the output. Publish only owned handles to Release.
+        VkImage created {};
+        VkCheck(vkCreateImage(vk.device, &ci, nullptr, &created), "vkCreateImage");
+        image = created;
         VkMemoryRequirements req {};
         vkGetImageMemoryRequirements(vk.device, image, &req);
         VkMemoryAllocateInfo ai { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
         ai.allocationSize = req.size;
         ai.memoryTypeIndex = vk.MemoryType(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        VkCheck(vkAllocateMemory(vk.device, &ai, nullptr, &memory), "vkAllocateMemory (image)");
+        VkDeviceMemory allocated {};
+        VkCheck(vkAllocateMemory(vk.device, &ai, nullptr, &allocated), "vkAllocateMemory (image)");
+        memory = allocated;
         VkCheck(vkBindImageMemory(vk.device, image, memory, 0), "vkBindImageMemory");
         sampled.format = format;
     }
@@ -2376,14 +2381,23 @@ struct ProductRuntime : nr::Runtime
     ReuseOrigins reuseOrigins;
     bool pairReady = false;  // prepared or successfully recorded by this stage
     uint32_t renoPasses = 0; // the stage's passes on the last frame: a pass past them drops its history
-    Image exposure;
+    // Frame-buffer images move between fence-tracked owners. These two never leave this network.
+    // Give each its own lifetime even if construction fails before ~ProductRuntime can run.
+    struct StageImage final : Image
+    {
+        VkDevice owner;
+        explicit StageImage(VkDevice device) : owner(device) {}
+        StageImage(const StageImage&) = delete;
+        StageImage& operator=(const StageImage&) = delete;
+        ~StageImage() { Release(owner); }
+    };
+    StageImage exposure;
     // With NetworkKey::firstPass: the stage's pass 1 (StageFrame::first), RGBA32F at the frame's extent, as the
     // core's first_pass_output() is; null where the stage cannot write it.
-    Image first;
-    VkDevice device {};
+    StageImage first;
     ProductRuntime(const nr::HostDevice& host, const nr::RuntimeConfig& config, const nr::TemporalConfig& temporal,
                    const NetworkKey& key, Vulkan& vk)
-        : nr::Runtime(host, config, nr::ControlMaskConfig {}, temporal)
+        : nr::Runtime(host, config, nr::ControlMaskConfig {}, temporal), exposure(host.device), first(host.device)
     {
         if (!key.renodx)
             return;
@@ -2403,15 +2417,9 @@ struct ProductRuntime : nr::Runtime
         if (key.firstPass)
             sc.first_format = VK_FORMAT_R32G32B32A32_SFLOAT;
         reno = std::make_unique<nr::renodx::Stage>(host, sc);
-        device = host.device;
         exposure.Create(vk, VK_FORMAT_R32_SFLOAT, 1, 1);
         if (key.firstPass && reno->exports_first())
             first.Create(vk, VK_FORMAT_R32G32B32A32_SFLOAT, key.width, key.height);
-    }
-    ~ProductRuntime()
-    {
-        exposure.Release(device);
-        first.Release(device);
     }
 };
 

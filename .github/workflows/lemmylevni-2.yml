@@ -109,6 +109,7 @@ jobs:
         run: |
           set -euo pipefail
           source tests/ci_vulkan218.sh
+          python3 -I -B tests/lemmylevni2/vram220.py
           bash tests/mochi_core219.sh
           python3 -B tests/lemmylevni2/rdna4_219.py
           python3 -I -B tests/lemmylevni2/rdna4_modes219.py
