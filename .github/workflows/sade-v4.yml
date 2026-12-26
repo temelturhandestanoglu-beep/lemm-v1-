@@ -7,6 +7,12 @@ permissions:
   contents: read
 jobs:
   replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        edit: [base, alt]
+    env:
+      EDIT: ${{ matrix.edit }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
