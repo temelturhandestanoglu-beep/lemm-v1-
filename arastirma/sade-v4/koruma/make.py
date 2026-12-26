@@ -52,9 +52,9 @@ post="""
                 o=clamp(o+k_extra(o-k_base),0.,1.);
             }
 #endif"""
-for variant in ('raw','risk','calm','both'):
+for variant in ('raw','risk','calm','both','full','center','blend'):
     sense='';weight='';center=''
-    if variant!='raw':
+    if variant in ('risk','calm','both'):
         sense='vec4 old=own_at(i);'
         center='k_read(c,uncertainty,mismatch);'
         weight='''vec2 mv=g_moves*pc.mscale;
@@ -67,9 +67,20 @@ for variant in ('raw','risk','calm','both'):
         sense+=' vec3 e=abs(n.rgb-old.rgb); mismatch=max(mismatch,max(e.r,max(e.g,e.b)));'
         weight+=' w*=(1.-smoothstep(.125,.625,length(mv)))*(1.-smoothstep(1./255.,5./255.,mismatch));'
     guard='g_late==0. && g_here==0. && g_used==1. &&' if variant in ('raw','calm') else ''
-    frag=func.replace('SENSE',sense).replace('CENTER',center).replace('WEIGHT',weight)
+    body=func
+    if variant in ('center','blend'):
+        if variant=='center':
+            weight='w=(g_new==0. && g_late==0. && g_here==0. && g_used==1.) ? 1. : 0.;'
+        else:
+            sense='vec3 e=abs(n.rgb-own_at(i).rgb); mismatch=max(mismatch,max(e.r,max(e.g,e.b)));'
+            center='k_read(c,uncertainty,mismatch);'
+            weight='w=(1.-clamp(g_new,0.,1.))*(1.-smoothstep(1./255.,5./255.,mismatch));'
+        body=body.replace('return w*clamp(.84*s*supported-.46*u,-cap,cap);',
+                          'return mix(clamp(.38*u,-cap,cap),clamp(.84*s*supported-.46*u,-cap,cap),w);')
+    fragment=post if variant not in ('full','center','blend') else post.replace('g_new==0. && PROTECTED','PROTECTED')
+    frag=body.replace('SENSE',sense).replace('CENTER',center).replace('WEIGHT',weight)
     k='float detail_here(vec3 centre) {'
-    text=once(once(src,k,frag+k),marker,post.replace('PROTECTED',guard))
+    text=once(once(src,k,frag+k),marker,fragment.replace('PROTECTED',guard))
     for token in ['imageLoad(','texelFetch(','imageStore(','barrier(','st_meta(','post(']:
         assert text.count(token)==src.count(token)
     assert text[text.rfind('// (flags & 262144, research'):]==src[src.rfind('// (flags & 262144, research'):]

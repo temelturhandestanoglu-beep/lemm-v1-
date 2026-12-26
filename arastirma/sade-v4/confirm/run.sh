@@ -43,4 +43,4 @@ glslangValidator -V --target-env vulkan1.3 "${flags[@]}" tests/fast217.comp -o "
 if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-|[[:space:]]ERROR[[:space:]]' "$tmp/log"; then exit 1; fi
 
 # Follow the existing confirmation test with a separate display-only study.
-bash arastirma/sade-v4/koruma/run.sh "$base"
+bash arastirma/sade-v4/koruma/follow.sh "$base"
