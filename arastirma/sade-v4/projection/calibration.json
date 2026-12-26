@@ -1,0 +1,266 @@
+{
+  "Small": {
+    "offset": [
+      0.0201543,
+      -0.0008353,
+      0.017635
+    ],
+    "nonzero_bins": 42,
+    "holdout1080": {
+      "base": {
+        "rmse": 0.8865538,
+        "mae": 0.5750447,
+        "face_rmse": 1.3352181,
+        "chroma_mae": 0.4937452,
+        "edge_rmse": 0.7561349,
+        "changed_channels_pct": 0.0,
+        "bias_rgb": [
+          -0.0207571,
+          -0.0002305,
+          -0.0197521
+        ],
+        "worse_tiles": 0,
+        "worst_rmse": 2.6917226
+      },
+      "bias_float": {
+        "rmse": 0.8864005,
+        "mae": 0.5815872,
+        "face_rmse": 1.3355477,
+        "chroma_mae": 0.5040762,
+        "edge_rmse": 0.7561348,
+        "changed_channels_pct": 99.9936664,
+        "bias_rgb": [
+          -0.0006029,
+          -0.0010656,
+          -0.0021172
+        ],
+        "worse_tiles": 890,
+        "worst_rmse": 2.7023224
+      },
+      "bias_rgb8": {
+        "rmse": 0.8865538,
+        "mae": 0.5750447,
+        "face_rmse": 1.3352181,
+        "chroma_mae": 0.4937452,
+        "edge_rmse": 0.7561349,
+        "changed_channels_pct": 0.0,
+        "bias_rgb": [
+          -0.0207571,
+          -0.0002305,
+          -0.0197521
+        ],
+        "worse_tiles": 0,
+        "worst_rmse": 2.6917226
+      },
+      "conditional_rgb8": {
+        "rmse": 0.8771351,
+        "mae": 0.5710359,
+        "face_rmse": 1.4980554,
+        "chroma_mae": 0.5122719,
+        "edge_rmse": 0.7574029,
+        "changed_channels_pct": 6.5918531,
+        "bias_rgb": [
+          0.0425743,
+          0.0529292,
+          0.0176543
+        ],
+        "worse_tiles": 388,
+        "worst_rmse": 2.6917226
+      }
+    },
+    "holdout1440": {
+      "base": {
+        "rmse": 0.8646278,
+        "mae": 0.5664169,
+        "face_rmse": 1.4444444,
+        "chroma_mae": 0.5002319,
+        "edge_rmse": 0.7568675,
+        "changed_channels_pct": 0.0,
+        "bias_rgb": [
+          -0.0006424,
+          0.0041363,
+          0.0217551
+        ],
+        "worse_tiles": 0,
+        "worst_rmse": 2.6689037
+      },
+      "bias_float": {
+        "rmse": 0.8649077,
+        "mae": 0.5732148,
+        "face_rmse": 1.4406924,
+        "chroma_mae": 0.5109379,
+        "edge_rmse": 0.7568675,
+        "changed_channels_pct": 99.9978299,
+        "bias_rgb": [
+          0.019512,
+          0.0033011,
+          0.0393901
+        ],
+        "worse_tiles": 939,
+        "worst_rmse": 2.6637823
+      },
+      "bias_rgb8": {
+        "rmse": 0.8646278,
+        "mae": 0.5664169,
+        "face_rmse": 1.4444444,
+        "chroma_mae": 0.5002319,
+        "edge_rmse": 0.7568675,
+        "changed_channels_pct": 0.0,
+        "bias_rgb": [
+          -0.0006424,
+          0.0041363,
+          0.0217551
+        ],
+        "worse_tiles": 0,
+        "worst_rmse": 2.6689037
+      },
+      "conditional_rgb8": {
+        "rmse": 0.9192793,
+        "mae": 0.6034049,
+        "face_rmse": 1.4682861,
+        "chroma_mae": 0.5245058,
+        "edge_rmse": 0.7618981,
+        "changed_channels_pct": 8.8708587,
+        "bias_rgb": [
+          0.0783881,
+          0.0765766,
+          0.0790001
+        ],
+        "worse_tiles": 752,
+        "worst_rmse": 2.4996093
+      }
+    }
+  },
+  "Silver": {
+    "offset": [
+      -0.3571422,
+      -0.4387587,
+      -0.3806925
+    ],
+    "nonzero_bins": 114,
+    "holdout1080": {
+      "base": {
+        "rmse": 1.347573,
+        "mae": 0.9030697,
+        "face_rmse": 3.8437712,
+        "chroma_mae": 0.6102898,
+        "edge_rmse": 0.8470318,
+        "changed_channels_pct": 0.0,
+        "bias_rgb": [
+          0.3555912,
+          0.4347213,
+          0.3796431
+        ],
+        "worse_tiles": 0,
+        "worst_rmse": 8.8266812
+      },
+      "bias_float": {
+        "rmse": 1.2894768,
+        "mae": 0.9500158,
+        "face_rmse": 4.0996437,
+        "chroma_mae": 0.6396571,
+        "edge_rmse": 0.8470171,
+        "changed_channels_pct": 99.9916731,
+        "bias_rgb": [
+          -0.0015206,
+          -0.0040154,
+          -0.0010057
+        ],
+        "worse_tiles": 688,
+        "worst_rmse": 9.2024051
+      },
+      "bias_rgb8": {
+        "rmse": 1.347573,
+        "mae": 0.9030697,
+        "face_rmse": 3.8437712,
+        "chroma_mae": 0.6102898,
+        "edge_rmse": 0.8470318,
+        "changed_channels_pct": 0.0,
+        "bias_rgb": [
+          0.3555912,
+          0.4347213,
+          0.3796431
+        ],
+        "worse_tiles": 0,
+        "worst_rmse": 8.8266812
+      },
+      "conditional_rgb8": {
+        "rmse": 1.2586516,
+        "mae": 0.8227379,
+        "face_rmse": 4.0304624,
+        "chroma_mae": 0.6713677,
+        "edge_rmse": 0.8788279,
+        "changed_channels_pct": 33.6682099,
+        "bias_rgb": [
+          0.0497174,
+          0.0488542,
+          0.0659269
+        ],
+        "worse_tiles": 539,
+        "worst_rmse": 8.9597221
+      }
+    },
+    "holdout1440": {
+      "base": {
+        "rmse": 1.0163863,
+        "mae": 0.657339,
+        "face_rmse": 2.2732,
+        "chroma_mae": 0.5532267,
+        "edge_rmse": 0.7421823,
+        "changed_channels_pct": 0.0,
+        "bias_rgb": [
+          0.0761659,
+          0.0850168,
+          0.0794672
+        ],
+        "worse_tiles": 0,
+        "worst_rmse": 5.3219585
+      },
+      "bias_float": {
+        "rmse": 1.0605868,
+        "mae": 0.8141799,
+        "face_rmse": 2.4934058,
+        "chroma_mae": 0.5883032,
+        "edge_rmse": 0.7421835,
+        "changed_channels_pct": 99.9932183,
+        "bias_rgb": [
+          -0.2809606,
+          -0.3537281,
+          -0.3011765
+        ],
+        "worse_tiles": 1060,
+        "worst_rmse": 5.5916027
+      },
+      "bias_rgb8": {
+        "rmse": 1.0163863,
+        "mae": 0.657339,
+        "face_rmse": 2.2732,
+        "chroma_mae": 0.5532267,
+        "edge_rmse": 0.7421823,
+        "changed_channels_pct": 0.0,
+        "bias_rgb": [
+          0.0761659,
+          0.0850168,
+          0.0794672
+        ],
+        "worse_tiles": 0,
+        "worst_rmse": 5.3219585
+      },
+      "conditional_rgb8": {
+        "rmse": 1.1273971,
+        "mae": 0.7598597,
+        "face_rmse": 2.542337,
+        "chroma_mae": 0.6779028,
+        "edge_rmse": 0.767267,
+        "changed_channels_pct": 34.1854384,
+        "bias_rgb": [
+          -0.2726025,
+          -0.2476698,
+          -0.260268
+        ],
+        "worse_tiles": 1144,
+        "worst_rmse": 5.5661563
+      }
+    }
+  }
+}

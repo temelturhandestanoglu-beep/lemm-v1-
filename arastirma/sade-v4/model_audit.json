@@ -1,0 +1,100 @@
+{
+  "plan": {
+    "checked_calls": 3628,
+    "invalid_calls_rejected": 16,
+    "aligned_pairs_differ_silver": 256,
+    "source_pairs": 903,
+    "model_scale": 1,
+    "working_extents": {
+      "640x384": {
+        "silver": "640x384",
+        "small": "640x384",
+        "small_optimized": "640x384",
+        "silver_optimized": "640x384"
+      },
+      "1280x720": {
+        "silver": "1344x768",
+        "small": "1344x768",
+        "small_optimized": "1344x768",
+        "silver_optimized": "1344x768"
+      },
+      "1705x960": {
+        "silver": "1728x960",
+        "small": "1728x960",
+        "small_optimized": "1728x960",
+        "silver_optimized": "1728x960"
+      },
+      "1708x960": {
+        "silver": "1728x960",
+        "small": "1728x960",
+        "small_optimized": "1728x960",
+        "silver_optimized": "1728x960"
+      },
+      "1920x1080": {
+        "silver": "1920x1088",
+        "small": "1920x1152",
+        "small_optimized": "1920x1152",
+        "silver_optimized": "1920x1152"
+      },
+      "2560x1440": {
+        "silver": "2560x1472",
+        "small": "2560x1472",
+        "small_optimized": "2560x1472",
+        "silver_optimized": "2560x1472"
+      },
+      "3840x2160": {
+        "silver": "3840x2176",
+        "small": "3840x2176",
+        "small_optimized": "3840x2176",
+        "silver_optimized": "3840x2176"
+      }
+    },
+    "plan_rows": {
+      "silver": 152,
+      "small": 76,
+      "small_optimized": 76,
+      "silver_optimized": 152
+    },
+    "post_blend_scale": {
+      "silver": 0.73974609375,
+      "small": 0.76708984375
+    }
+  },
+  "gpu_inference": false,
+  "game": false,
+  "cpu_mode_test": "CPU menu, replacement, Sade/Real 2/Real 3/Extrapolation, graph history gate: 400 switches, 800 frames OK",
+  "per_package": {
+    "small": {
+      "entries": 255,
+      "delta_entries": 41,
+      "changed_bytes": 115644,
+      "optimized_sha256": "d0e0a91cb3b399dbc006805b4a17ec63141d27f71922a031383c9909216d2829",
+      "base_sha256": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+      "block_routes": [
+        "p fswin32 fswin32nh : 1"
+      ]
+    },
+    "silver": {
+      "entries": 599,
+      "delta_entries": 84,
+      "changed_bytes": 299617,
+      "optimized_sha256": "b9825303819d493e6ee007675ddef382f0326952570595a1b9b56084e0b3b649",
+      "base_sha256": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd",
+      "block_routes": [
+        "p fswin32 fswin32nh : 1 2",
+        "rv fswin32 fswin32nh : 3"
+      ]
+    },
+    "negative_cases": 12,
+    "rdna4_reviewed_assets": 232,
+    "sade_v3_shader_pins": {
+      "dlssnr-amd/shaders/renodx/renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+      "dlssnr-amd/shaders/renodx/renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71"
+    },
+    "cpu_preflight": "passed, including damaged writes, records, routes, cache and missing shader"
+  },
+  "packages": [
+    "Lemmylevni-2.1.20-Tam-Kurulum.zip",
+    "Lemmylevni-2.1.20-Test-2-Tam-Kurulum.zip"
+  ]
+}
