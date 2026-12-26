@@ -1,0 +1,60 @@
+name: Sade V4 - trained model capability
+on:
+  push:
+    branches: ['work/lemmylevni-2.1.19-sade-v4']
+    paths: ['arastirma/sade-v4/real/**', '.github/workflows/sade-v4-trained.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Measure Vulkan subgroup and cross-lane operations
+        id: wave
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c arastirma/sade-v4/v3.sha256
+          source tests/ci_vulkan218.sh
+          printf 'VK_DRIVER_FILES=%s\nVK_INSTANCE_LAYERS=%s\nVK_LAYER_ENABLES=%s\n' "$VK_DRIVER_FILES" "$VK_INSTANCE_LAYERS" "$VK_LAYER_ENABLES" >> "$GITHUB_ENV"
+          for width in default 1024; do
+            if [[ "$width" == 1024 ]]; then export LP_NATIVE_VECTOR_WIDTH=1024; fi
+            echo "Requested width $width"
+            rc=0
+            bash arastirma/sade-v4/real/trained.sh --probe >"$RUNNER_TEMP/log" 2>&1 || rc=$?
+            cat "$RUNNER_TEMP/log"
+            if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-' "$RUNNER_TEMP/log"; then exit 1; fi
+            if [[ $rc == 77 ]]; then continue; fi
+            if [[ $rc != 0 ]]; then exit "$rc"; fi
+            grep -F 'shuffle-mask=ffffffff' "$RUNNER_TEMP/log"
+            if [[ "$width" == 1024 ]]; then echo 'LP_NATIVE_VECTOR_WIDTH=1024' >> "$GITHUB_ENV"; fi
+            echo 'available=yes' >> "$GITHUB_OUTPUT"
+            exit 0
+          done
+          echo '::warning::UNSUPPORTED - capability probe only. Trained model runs skipped.'
+          echo 'UNSUPPORTED. No trained inference or quality results.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify the unmodified 2.1.19 archive
+        if: steps.wave.outputs.available == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh release download lemmylevni-2.1.19 -R "$GITHUB_REPOSITORY" -p Lemmylevni-2.1.19-Tam-Kurulum.zip
+          echo '1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda  Lemmylevni-2.1.19-Tam-Kurulum.zip' | sha256sum -c -
+      - name: Run Small and Silver
+        if: steps.wave.outputs.available == 'yes'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for model in small silver; do
+            for strength in 1 2 3; do
+              echo "Smoke $model $strength"
+              SADE_STRENGTH=$strength bash arastirma/sade-v4/real/trained.sh "$RUNNER_TEMP/Lemmylevni-2.1.19-Tam-Kurulum.zip" "$model" 6 2>&1 | tee "$RUNNER_TEMP/log"
+              if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-' "$RUNNER_TEMP/log"; then exit 1; fi
+              grep -F TRAINED_SMOKE_PASS "$RUNNER_TEMP/log"
+            done
+          done
