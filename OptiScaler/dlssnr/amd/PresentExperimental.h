@@ -117,9 +117,21 @@ struct ResizeWatch
         return ++observations == 3;
     }
 };
-inline const char* UnsupportedNote(DXGI_FORMAT f)
+inline const char* UnsupportedNote(DXGI_FORMAT f, DXGI_FORMAT previous)
 {
-    return f == DXGI_FORMAT_R10G10B10A2_UNORM ? "10-bit without confirmed full-range SDR" : "not RGBA8, BGRA8 or 10-bit SDR";
+    if (f != DXGI_FORMAT_R10G10B10A2_UNORM)
+        return "not RGBA8, BGRA8 or 10-bit SDR";
+    // Missing private data cannot distinguish an unknown HDR output from a missing game notification.
+    const auto& report = PresentOutput::current;
+    if (report.format != f || (!report.space.valid && !report.initialSdr))
+    {
+        if (previous == DXGI_FORMAT_R8G8B8A8_UNORM || previous == DXGI_FORMAT_B8G8R8A8_UNORM)
+            return "10-bit without confirmed full-range SDR (reason=8_to_10_unconfirmed)";
+        return "10-bit without confirmed full-range SDR (reason=unknown_output)";
+    }
+    if (report.space.transfer == ColorTransfer::PQ || report.space.transfer == ColorTransfer::HLG)
+        return "10-bit without confirmed full-range SDR (reason=hdr)";
+    return "10-bit without confirmed full-range SDR (reason=other_colour_space)";
 }
 inline void Transition(ID3D12GraphicsCommandList* c, ID3D12Resource* r, D3D12_RESOURCE_STATES a,
                        D3D12_RESOURCE_STATES b)
@@ -129,6 +141,80 @@ inline void Transition(ID3D12GraphicsCommandList* c, ID3D12Resource* r, D3D12_RE
     v.Transition = { r, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, a, b };
     c->ResourceBarrier(1, &v);
 }
+// Count calls from the first requested change, including ones served on the previous grid.
+// "selected" is a CPU choice. "active" also requires a confirmed current-frame NR submission.
+struct GridWatch220
+{
+    using Grid = AmdPreSr::Foveation::Grid;
+    Grid target {}, effective {};
+    uint64_t id = 0, since = 0, calls = 0;
+    bool pending = false, held = false, selected = false;
+
+    void Event(const char* event, const char* reason) const noexcept
+    {
+        try
+        {
+            LOG_INFO("LemmyGrid220 id={} event={} target={}x{} effective={}x{} calls={} ms={} reason={}",
+                     id, event, target.workWidth, target.workHeight, effective.workWidth, effective.workHeight,
+                     calls, GetTickCount64() - since, reason);
+        }
+        catch (...) {}
+    }
+    void Cancel(const char* reason) noexcept
+    {
+        if (pending)
+            Event("cancel", reason);
+        pending = false;
+    }
+    void Request(bool record, const Grid& prior, const Grid& want) noexcept
+    {
+        if (!record || !prior.width || prior.width != want.width || prior.height != want.height)
+        {
+            Cancel(record ? "resize" : "nr_off");
+            return;
+        }
+        if (pending && !(want == target))
+            Cancel(want == prior ? "reverted" : "superseded");
+        if (pending || want == prior)
+            return;
+        static std::atomic<uint64_t> next { 1 };
+        id = next.fetch_add(1, std::memory_order_relaxed);
+        since = GetTickCount64();
+        target = want;
+        effective = prior;
+        calls = 0;
+        pending = true;
+        held = selected = false;
+        Event("request", "setting");
+    }
+    void Choice(const Grid& grid) noexcept
+    {
+        if (!pending)
+            return;
+        ++calls;
+        if (grid == target)
+        {
+            if (!selected)
+                Event("selected", held ? "released" : "direct");
+            selected = true;
+        }
+        else if (!held)
+        {
+            held = true;
+            Event("held", "keep_previous");
+        }
+    }
+    void Acknowledge(bool current) noexcept
+    {
+        if (pending && selected && current)
+        {
+            effective = target;
+            Event("active", "current_submission");
+            pending = false;
+        }
+    }
+};
+
 struct Context
 {
     ComPtr<ID3D12Device> device;
@@ -237,6 +323,7 @@ struct Context
     std::unique_ptr<AmdPreSr::Foveation::Passes> foveation;
     AmdPreSr::Foveation::Grid foveationGrid;
     DlssNr::Continuity::TransitionTrace gridTrace;
+    GridWatch220 gridWatch;
     uint64_t gridSerial = 0;
     DlssNr::Trace220::Window observations {};
     uint64_t tracedPresents = 0;
@@ -284,6 +371,7 @@ struct Context
     ULONGLONG lastModifiedTick = 0;
     UINT width = 0, height = 0;
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    DXGI_FORMAT previousColour = DXGI_FORMAT_UNKNOWN; // diagnostic only, survives ResizeBuffers
     bool stopped = false;
     // Stopped by a frame the GPU had not finished in time rather than by a failure: Resume picks NR up again once it
     // has. A screen transition or a capture can hold the game's queue, and NR's frame behind it, for seconds.
@@ -322,7 +410,11 @@ struct Context
         if (idleCompletion)
             CloseHandle(std::exchange(idleCompletion, nullptr));
     }
-    ~Context() { ClearCompletion(); }
+    ~Context()
+    {
+        gridWatch.Cancel("destroy");
+        ClearCompletion();
+    }
     void TimedOut(const char* what)
     {
         // A context a failure stopped stays stopped: a timeout after it must not make it resumable.
@@ -373,6 +465,7 @@ struct Context
     }
     void BeforeResize()
     {
+        gridWatch.Cancel("resize");
         // The game's ResizeBuffers fails while NR holds one of its buffers.
         if (heldBack && fence->GetCompletedValue() < serial)
             LOG_WARN(
@@ -447,6 +540,7 @@ struct Context
             return false;
         heldBack.Reset();
         CollectComparison();
+        gridWatch.Cancel("release");
         ResetSize();
         mochizuki.reset();
         stabilizer.reset();
@@ -1045,7 +1139,7 @@ struct Context
             resizeWatch = {};
             if (!formatReported)
                 LOG_WARN("NR without upscaling: backbuffer format {} is {}; no NR and no XeFG guides",
-                         (UINT) desc.Format, UnsupportedNote(desc.Format));
+                         (UINT) desc.Format, UnsupportedNote(desc.Format, previousColour));
             koruma->Idle();
             formatReported = true;
             status = "NR without upscaling: unsupported backbuffer format";
@@ -1106,6 +1200,8 @@ struct Context
             mochizuki = std::make_unique<DlssNr::Backend::MochizukiBackend>(device.Get(), queue.Get(), directory, true);
             runtimeLoaded = true;
         }
+        previousColour = format;
+        formatReported = false;
         const bool record = neural && mochizuki;
         // WaitForFrame has already covered both lists and the guard's previous t0. Repoint the persistent
         // Optical Flow input view as well, in particular for RGB10's conversion to 8 bits.
@@ -1150,6 +1246,7 @@ struct Context
                             sceneCut || flowJustValid))
             LOG_WARN("NR without upscaling: no motion repair for frame generation; it reads the guide as it is");
         auto grid = FoveationGrid();
+        gridWatch.Request(record, foveationGrid, grid);
         // Keep processing each fresh frame on the old grid until its replacement is ready.
         // The swap, history reset and new warp happen together.
         if (record && lastNeural && (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM) &&
@@ -1163,6 +1260,7 @@ struct Context
                                            ? (grid.Active() ? DXGI_FORMAT_R8G8B8A8_UNORM : format)
                                            : DXGI_FORMAT_UNKNOWN))
             grid = foveationGrid;
+        gridWatch.Choice(grid);
         const bool gridChanged = !(grid == foveationGrid);
         gridTrace.Begin(record, gridChanged && foveationGrid.width && foveationGrid.height, ++gridSerial);
         if (gridChanged)
@@ -1561,7 +1659,7 @@ struct Context
         if (producer)
         {
             ran = attempt.BeginSubmit();
-            if (trace220 && !ran)
+            if ((trace220 || (gridWatch.pending && gridWatch.selected)) && !ran)
                 ran = &confirmed;
             mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get(), nullptr, ran,
                                       bindLate ? &BindReference : nullptr, this);
@@ -1574,6 +1672,7 @@ struct Context
         Check(queue->Signal(fence.Get(), ++serial));
         // A successful Record alone can still mean pass-through, or output from a previous frame.
         const bool current220 = trace220 && ran && *ran;
+        gridWatch.Acknowledge(modified && ran && *ran);
         attempt.Covered(serial);
         if (record)
             neuralTimer->Covered(fence.Get(), serial);
@@ -1967,6 +2066,7 @@ struct Bridge11
     Context* engine = nullptr;
     UINT width = 0, height = 0;
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    DXGI_FORMAT previousColour = DXGI_FORMAT_UNKNOWN; // diagnostic only, survives ResizeBuffers
     bool stopped = false;
     bool formatReported = false;
     // Frames another D3D11 device presented since this one last did.
@@ -2094,6 +2194,8 @@ struct Bridge11
     }
     void EnsureShared(UINT w, UINT h, DXGI_FORMAT f)
     {
+        previousColour = f;
+        formatReported = false;
         if (shared12 && width == w && height == h && format == f)
             return;
         BeforeResize();
@@ -2270,7 +2372,7 @@ struct Bridge11
             status = "NR without upscaling: D3D11 backbuffer format or MSAA unsupported";
             if (!formatReported)
                 LOG_WARN("{} (format {}, samples {}{})", status, static_cast<UINT>(desc.Format), desc.SampleDesc.Count,
-                         SdrBackBuffer(sharedFormat) ? "" : std::string(", ") + UnsupportedNote(sharedFormat));
+                         SdrBackBuffer(sharedFormat) ? "" : std::string(", ") + UnsupportedNote(sharedFormat, previousColour));
             formatReported = true;
             return;
         }
@@ -2372,6 +2474,7 @@ struct Bridge10
     ComPtr<ID3D11Query> done11;
     UINT width = 0, height = 0;
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    DXGI_FORMAT previousColour = DXGI_FORMAT_UNKNOWN; // diagnostic only, survives ResizeBuffers
     LUID luid {};
     bool stopped = false, reported = false;
     static constexpr ULONGLONG Timeout = 4000;
@@ -2447,7 +2550,7 @@ struct Bridge10
             status = "NR without upscaling: D3D10 backbuffer format or MSAA unsupported";
             if (!reported)
                 LOG_WARN("{} (format {}, samples {}{})", status, static_cast<UINT>(desc.Format), desc.SampleDesc.Count,
-                         SdrBackBuffer(twin) ? "" : std::string(", ") + UnsupportedNote(twin));
+                         SdrBackBuffer(twin) ? "" : std::string(", ") + UnsupportedNote(twin, previousColour));
             reported = true;
             back.Reset();
             return nullptr;
@@ -2473,6 +2576,8 @@ struct Bridge10
             height = desc.Height;
             format = twin;
         }
+        previousColour = twin;
+        reported = false;
         game->CopyResource(shared10.Get(), back.Get());
         Wait10();
         return shared11.Get();

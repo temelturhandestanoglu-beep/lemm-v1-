@@ -2279,7 +2279,8 @@ static bool MakeOptimizedWeights(bool& int4)
 
 // Verify on the builder thread only. The two networks share records but never use the
 // pre-0.1.2 pack, old per-layer switches or another architecture's SPIR-V.
-static int PrepareRdna4(const std::filesystem::path& data, int request, bool rdna4, bool enabled)
+static int PrepareRdna4(const std::filesystem::path& data, int request, bool rdna4, bool enabled,
+                        const char** reason = nullptr)
 {
     if (request != 2 && request != 3)
         return request;
@@ -2288,15 +2289,18 @@ static int PrepareRdna4(const std::filesystem::path& data, int request, bool rdn
     const char* name = isSmall ? "CC_SMALL_FP8_OPTIMIZED" : "CC_SILVER_AARDWOLD_OPTIMIZED";
     const auto fallback = [&](const char* why)
     {
-        nr::logf("[mochizuki] %s unavailable (%s), using the standard network", name, why);
+        if (reason)
+            *reason = why; // static text or a path in the static manifest
+        else
+            nr::logf("[mochizuki] %s unavailable (%s), using the standard network", name, why);
         return standard;
     };
     if (!rdna4 || !enabled)
-        return fallback(!rdna4 ? "requires RX 9000" : "ACO disabled");
+        return fallback(!rdna4 ? "requires_rx9000" : "aco_unavailable");
     const char* off = std::getenv("NR_NO_PERSIST");
     const char* levels = std::getenv("NR_PERSIST_LEVELS");
     if (isSmall && ((off && *off) || (levels && *levels)))
-        return fallback("persistent kernels overridden");
+        return fallback("persistent_kernels_overridden");
 
     struct Input { const char* path; const char* hash; };
     static constexpr Input files[] = {
@@ -2315,9 +2319,12 @@ static int PrepareRdna4(const std::filesystem::path& data, int request, bool rdn
     const std::wstring stem = isSmall ? L"CC_SMALL_FP8_OPTIMIZED" : L"CC_SILVER_AARDWOLD_OPTIMIZED";
     const char* pinned = isSmall ? "d0e0a91cb3b399dbc006805b4a17ec63141d27f71922a031383c9909216d2829"
                                : "b9825303819d493e6ee007675ddef382f0326952570595a1b9b56084e0b3b649";
-    return MakeWeights(name, data / (isSmall ? "dlssnr-small.bin" : "dlssnr.bin"), dir,
-                       (stem + L".delta").c_str(), (stem + L".bin.sha256").c_str(), out, pinned)
-               ? request : standard;
+    if (MakeWeights(name, data / (isSmall ? "dlssnr-small.bin" : "dlssnr.bin"), dir,
+                    (stem + L".delta").c_str(), (stem + L".bin.sha256").c_str(), out, pinned))
+        return request;
+    if (reason)
+        *reason = "weights_unavailable";
+    return standard;
 }
 
 // What a network is built for: the frame extent (the bucket, with dynamic resolution), colour format, model scale
@@ -3597,6 +3604,54 @@ struct Session
         lastError[sizeof lastError - 1] = 0;
     }
 
+    // One ID per runtime session, including all its hot swaps. A time seed separates process launches.
+    const unsigned long long session220 = [] {
+        static std::atomic<unsigned long long> next {
+            static_cast<unsigned long long>(std::chrono::system_clock::now().time_since_epoch().count()) ^
+            (static_cast<unsigned long long>(GetCurrentProcessId()) << 32)
+        };
+        return next.fetch_add(1, std::memory_order_relaxed);
+    }();
+    // RuntimeConfig::network uses a different numbering from the INI. Read the resolved model from the
+    // runtime that made the observations. buildKey and the latest menu selection can already have changed.
+    static const char* ModelName(int value)
+    {
+        return value == 3 ? "CC_SILVER_AARDWOLD_OPTIMIZED" : value == 2 ? "CC_SMALL_FP8_OPTIMIZED"
+               : value == 1 ? "CC_SMALL_FP8" : value == 0 ? "CC_SILVER_AARDWOLD" : "none";
+    }
+    int ActiveModel() const
+    {
+        if (!runtime)
+            return -1;
+        return runtime->small_fp8_optimized() ? 2 : runtime->optimized() ? 3 :
+               runtime->network() == nr::NetworkModel::SmallFp8 ? 1 : 0;
+    }
+    // StartBuild snapshots the previous runtime before launching the worker. Only the worker writes
+    // buildReason, and only a completed build can publish it in Install.
+    int previousModel = -1;
+    const char* buildReason = nullptr;
+    const char* lastFallback = "";
+    int lastRequest = -1, lastActual = -1;
+    void TraceModel(const char* event, int request, int buildingModel, int active, const NetworkKey& key,
+                    const char* reason) const
+    {
+        nr::logf("[mochizuki] LemmyModel220 session=%llu event=%s requested=%s building=%s current=%s "
+                 "size=%ux%u reason=%s", session220, event, ModelName(request), ModelName(buildingModel),
+                 ModelName(active), key.width, key.height, reason);
+    }
+    void TraceInstalled()
+    {
+        const int request = net.int4 ? 3 : net.experimental ? 2 : net.original ? 0 : 1;
+        const int active = ActiveModel();
+        const char* reason = buildReason ? buildReason : "core_selection";
+        if (request != active && (request != lastRequest || active != lastActual || std::strcmp(lastFallback, reason)))
+            TraceModel("fallback", request, -1, active, net, reason);
+        lastFallback = reason;
+        lastRequest = request;
+        lastActual = active;
+        TraceModel("active", request, -1, active, net, "installed");
+    }
+
     // The network's time as GetStatus showed it, plus the core's running average, which only the log keeps.
     void LogNetworkTime(const char* when)
     {
@@ -3617,12 +3672,13 @@ struct Session
         }
         nr::logf("[mochizuki] %s: GPU timing: %llu jobs, %llu record_all calls (%llu timed), %llu pairs counted once, "
                  "%llu late, %llu invalid, %llu never ran, %llu unmatched; %u in the window; network-only average "
-                 "%.2f ms; D3D12 copies not timed",
+                 "%.2f ms; D3D12 copies not timed session=%llu model=%s model_size=%ux%u samples=%llu",
                  when, static_cast<unsigned long long>(jobs), static_cast<unsigned long long>(t.records),
                  static_cast<unsigned long long>(t.timed), static_cast<unsigned long long>(t.accepted),
                  static_cast<unsigned long long>(t.late), static_cast<unsigned long long>(t.invalid),
                  static_cast<unsigned long long>(t.stale), static_cast<unsigned long long>(t.unmatched), samples,
-                 runtime->average_network_ms());
+                 runtime->average_network_ms(), session220, ModelName(ActiveModel()), runtime->model_width(),
+                 runtime->model_height(), static_cast<unsigned long long>(t.accepted));
         if (traceJobs)
         {
             constexpr const char* names[] = { "single", "real2", "fast2", "spatial2" };
@@ -4564,6 +4620,7 @@ struct Session
         infoExperimental = runtime->small_fp8_optimized() ? uint32_t(1 + runtime->layers()) : 0u;
         infoOptimized = runtime->optimized() ? uint32_t(1 + runtime->layers()) : 0u;
         infoBuildSeconds = float(buildSeconds);
+        TraceInstalled();
         if (runtime->model_width() != net.width || runtime->model_height() != net.height || net.maxPasses > 1)
             nr::logf("[mochizuki] network ready at %ux%u (model %ux%u, up to %u passes) in %.1f s%s", net.width,
                      net.height, runtime->model_width(), runtime->model_height(), net.maxPasses, buildSeconds, kept);
@@ -4781,17 +4838,43 @@ struct Session
         return Fail(MZ_NR_UNAVAILABLE, why.c_str());
     }
 
+    UINT lastGridW = 0, lastGridH = 0;
+    const char* lastDecision = "";
+    bool TraceHold(UINT oldW, UINT oldH, UINT w, UINT h, UINT64 extraBytes,
+                   DXGI_FORMAT target = DXGI_FORMAT_UNKNOWN)
+    {
+        const char* reason = nullptr;
+        const bool hold = HoldPresentGrid(oldW, oldH, w, h, extraBytes, target, &reason);
+        // The host serializes the optional request with Record. Log after leaving the build lock.
+        // A transient try-lock miss does not change the previous decision.
+        if (reason && (lastGridW != w || lastGridH != h || std::strcmp(lastDecision, reason)))
+        {
+            lastGridW = w;
+            lastGridH = h;
+            lastDecision = reason;
+            nr::logf("[mochizuki] LemmyGridDecision220 session=%llu target=%ux%u hold=%u reason=%s",
+                     session220, w, h, unsigned(hold), reason);
+        }
+        return hold;
+    }
+
     // Only for a change of the final SDR image's foveated working grid. The current model processes real
     // frames until the requested network AND its frame buffers are ready. No new queue or shader work.
     bool HoldPresentGrid(UINT oldW, UINT oldH, UINT w, UINT h, UINT64 extraBytes,
-                         DXGI_FORMAT requestedFormat = DXGI_FORMAT_UNKNOWN)
+                         DXGI_FORMAT requestedFormat = DXGI_FORMAT_UNKNOWN, const char** reason = nullptr)
     {
+        const auto decision = [reason](bool hold, const char* why)
+        {
+            if (reason)
+                *reason = why;
+            return hold;
+        };
         // The legacy export admits RGBA -> RGBA only. DX9's native BGRA becomes RGBA
         // on the warped grid, and returns to BGRA when the warp is removed.
         const bool typed = requestedFormat != DXGI_FORMAT_UNKNOWN;
         const auto targetColour = typed ? requestedFormat : DXGI_FORMAT_R8G8B8A8_UNORM;
         if (targetColour != DXGI_FORMAT_R8G8B8A8_UNORM && targetColour != DXGI_FORMAT_B8G8R8A8_UNORM)
-            return false;
+            return decision(false, "format");
         std::unique_lock lock(buildMutex, std::try_to_lock);
         if (!lock)
         {
@@ -4803,10 +4886,12 @@ struct Session
             const bool requested = !gridStale && buildKey.width == w && buildKey.height == h &&
                                    buildKey.format == ColourFormat(targetColour).vk;
             gridWait = requested && !buildDone;
-            return !requested || !buildDone || !built || !builtBuffers;
+            return decision(!requested || !buildDone || !built || !builtBuffers,
+                            !requested ? "superseded" : !buildDone ? "building" :
+                            !built || !builtBuffers ? "incomplete" : "ready");
         }
         if (building)
-            return true;
+            return decision(true, "another_build");
         lock.unlock();
         if (!runtime || failed || !result || vk.buildQueue == vk.queue || !net.renodx || net.linear ||
             net.width != oldW || net.height != oldH || net.renoWidth != oldW || net.renoHeight != oldH || !w || !h ||
@@ -4817,14 +4902,17 @@ struct Session
             geometry.depthFormat != DXGI_FORMAT_UNKNOWN ||
             geometry.motionFormat != DXGI_FORMAT_R16G16_FLOAT || geometry.motionWidth != oldW ||
             geometry.motionHeight != oldH || std::abs(double(w) / h - double(oldW) / oldH) < .02)
-            return false; // same-aspect reallocations may select a dynamic resolution bucket instead
+            return decision(false, vk.buildQueue == vk.queue ? "single_queue" :
+                            geometry.bucketed ? "drs_bucket" :
+                            w && h && oldW && oldH && std::abs(double(w) / h - double(oldW) / oldH) < .02
+                                ? "drs_aspect" : "ineligible");
 
         NetworkKey target = net;
         target.format = ColourFormat(targetColour).vk;
         target.width = target.renoWidth = w;
         target.height = target.renoHeight = h;
         if (buildHold.Holds(target, GetTickCount64()))
-            return true;
+            return decision(true, "previous_refusal");
         Geometry next = geometry;
         next.colourFormat = targetColour;
         next.width = next.motionWidth = w;
@@ -4835,7 +4923,7 @@ struct Session
         const UINT64 need =
             NetworkBytes(target) + FrameBytes(next) + UINT64(w) * h * 12 + extraBytes + kVramMarginBytes;
         if (!VramAdmits(need, w, h, "the optional Present grid", why, &buildBaseUsage) || !buildBaseUsage)
-            return false; // no simultaneous build on an unknown or tight budget
+            return decision(false, buildBaseUsage ? "vram_low" : "vram_unknown");
         auto buffers = std::make_unique<FrameBuffers>();
         buffers->geometry = next;
         buffers->resultDesc = ResultDesc(result, next);
@@ -4846,7 +4934,7 @@ struct Session
         StartBuild({}, 0, std::move(buffers), true);
         gridStale = false;
         gridBuild = gridWait = true;
-        return true;
+        return decision(true, "building");
     }
 
     bool EnsureFrameNetwork(const NetworkKey& key, const Geometry& g, ID3D12Resource* colour, std::string& why)
@@ -4917,6 +5005,8 @@ struct Session
         try
         {
             const NetworkKey& key = buildKey;
+            previousModel = ActiveModel();
+            buildReason = nullptr;
             nr::RuntimeConfig config;
             config.root = RootUtf8(DataDirectory());
             config.width = key.width;
@@ -5159,7 +5249,8 @@ struct Session
             if (config.network == 2 || config.network == 3)
                 made_config.network = PrepareRdna4(std::filesystem::path(DataDirectory()) / L"dlssnr-amd",
                     config.network, vk.arch == nr::Arch::rdna4,
-                    aco && !nr::binary::directory().empty() && nr::binary::enabled(host.device));
+                    aco && !nr::binary::directory().empty() && nr::binary::enabled(host.device), &buildReason);
+            TraceModel("build", config.network, made_config.network, previousModel, key, "start");
             weightsMs = lap();
             // Builds and frames on one queue: the frames wait for the build, as they always did.
             std::unique_lock lock(submitMutex, std::defer_lock);
@@ -5199,6 +5290,8 @@ struct Session
                             throw;
                         nr::logf("[mochizuki] optimized import failed (%s), retrying standard ACO", e.what());
                         made_config.network = made_config.network == 2 ? 1 : 0;
+                        buildReason = "optimized_import";
+                        TraceModel("build", config.network, made_config.network, previousModel, key, "retry");
                         made = std::make_unique<ProductRuntime>(host, made_config, temporal, key, vk);
                     }
                 }
@@ -6417,12 +6510,15 @@ struct Session
         if (observe && (index220 <= 3 || index220 == 30 || index220 % 120 == 0 || job.reset))
         {
             nr::logf("[mochizuki] LemmyTiming220 frame=%llu input=%llu source=%llu jobs=%llu size=%ux%u "
-                     "reset=%u dispatches=%u sample=%llu network_ema_ms=%.3f total_ema_ms=%.3f",
+                     "reset=%u dispatches=%u sample=%llu network_ema_ms=%.3f total_ema_ms=%.3f "
+                     "session=%llu model=%s model_size=%ux%u samples=%llu",
                      static_cast<unsigned long long>(frames.load()), static_cast<unsigned long long>(job.origin.current_id),
                      static_cast<unsigned long long>(job.origin.source_id), static_cast<unsigned long long>(index220),
                      net.width, net.height, unsigned(job.reset), unsigned(dispatches.load()),
                      static_cast<unsigned long long>(runtime->timing_sample_id()),
-                     runtime->average_network_ms(), runtime->average_gpu_ms());
+                     runtime->average_network_ms(), runtime->average_gpu_ms(), session220, ModelName(ActiveModel()),
+                     runtime->model_width(), runtime->model_height(),
+                     static_cast<unsigned long long>(runtime->timing_counters().accepted));
         }
     }
 
@@ -7485,7 +7581,7 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrHoldPresentGrid(void* contex
 {
     try
     {
-        return context && static_cast<Session*>(context)->HoldPresentGrid(oldW, oldH, w, h, extraBytes) ? 1 : 0;
+        return context && static_cast<Session*>(context)->TraceHold(oldW, oldH, w, h, extraBytes) ? 1 : 0;
     }
     catch (...)
     {
@@ -7499,7 +7595,7 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrHoldGridTyped(void* context,
 {
     try
     {
-        return context && static_cast<Session*>(context)->HoldPresentGrid(oldW, oldH, w, h, extraBytes, target) ? 1 : 0;
+        return context && static_cast<Session*>(context)->TraceHold(oldW, oldH, w, h, extraBytes, target) ? 1 : 0;
     }
     catch (...)
     {
