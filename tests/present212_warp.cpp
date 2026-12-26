@@ -5,8 +5,55 @@
 #include <cstdio>
 #include <cstring>
 #include "../OptiScaler/dlssnr/amd/PresentShaders212.h"
+#include "../OptiScaler/dlssnr/amd/CaptureCopy11.h"
 #include "LemmyGuardDxbc.h"
 using Microsoft::WRL::ComPtr;
+
+static bool CheckCopy(ID3D11Device* device)
+{
+    ComPtr<ID3D11DeviceContext> context;
+    device->GetImmediateContext(&context);
+    D3D11_QUERY_DESC query { D3D11_QUERY_OCCLUSION_PREDICATE, 0 };
+    ComPtr<ID3D11Predicate> predicate;
+    if (FAILED(device->CreatePredicate(&query, &predicate)))
+        return false;
+    context->Begin(predicate.Get());
+    context->End(predicate.Get());
+    D3D11_TEXTURE2D_DESC desc {};
+    desc.Width = desc.Height = desc.MipLevels = desc.ArraySize = desc.SampleDesc.Count = 1;
+    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    ComPtr<ID3D11Texture2D> source;
+    if (FAILED(device->CreateTexture2D(&desc, nullptr, &source)))
+        return false;
+    desc.Usage = D3D11_USAGE_STAGING;
+    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    ComPtr<ID3D11Texture2D> readback;
+    if (FAILED(device->CreateTexture2D(&desc, nullptr, &readback)))
+        return false;
+    for (BOOL comparison = FALSE; comparison <= TRUE; ++comparison)
+    {
+        const UINT pixel = 0xff307080u + comparison;
+        context->UpdateSubresource(source.Get(), 0, nullptr, &pixel, sizeof(pixel), 0);
+        context->SetPredication(predicate.Get(), comparison);
+        AmdPresentExperimental::CopyUnconditional11(context.Get(), readback.Get(), source.Get());
+        ComPtr<ID3D11Predicate> restored;
+        BOOL value = !comparison;
+        context->GetPredication(&restored, &value);
+        context->SetPredication(nullptr, FALSE);
+        if (restored.Get() != predicate.Get() || value != comparison)
+            return false;
+        D3D11_MAPPED_SUBRESOURCE mapped {};
+        if (FAILED(context->Map(readback.Get(), 0, D3D11_MAP_READ, 0, &mapped)))
+            return false;
+        const bool copied = std::memcmp(mapped.pData, &pixel, sizeof(pixel)) == 0;
+        context->Unmap(readback.Get(), 0);
+        if (!copied)
+            return false;
+    }
+    std::puts("PASS WARP D3D11 exact copy under both predicate values and restoration");
+    return true;
+}
 
 int main()
 {
@@ -14,6 +61,8 @@ int main()
     if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &device,
                                  nullptr, nullptr)))
         return 1;
+    if (!CheckCopy(device.Get()))
+        return 3;
     auto check = [&](const char* name, const char* profile, const char* src, size_t len, const BYTE* data, SIZE_T n)
     {
         ComPtr<ID3DBlob> bytecode;

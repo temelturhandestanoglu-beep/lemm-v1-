@@ -28,6 +28,7 @@
 #include "SceneSdr.h"
 #include "FrameReferences216.h"
 #include "FrameCapture216.h"
+#include "CaptureCopy11.h"
 #include "Trace220.h"
 #include <wrl/client.h>
 #include <d3dcompiler.h>
@@ -1853,6 +1854,8 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
 {
     DlssNr::Events213::Observer sample213(neural ? 2 : 0);
     Lock g;
+    if (guides)
+        *guides = {};
     if (!queue)
         return false;
     try
@@ -2127,9 +2130,14 @@ struct Bridge11
             return false;
         D3D11_TEXTURE2D_DESC desc {};
         source->GetDesc(&desc);
-        if (desc.Width != w || desc.Height != h || desc.SampleDesc.Count != 1 ||
+        if (desc.Width != w || desc.Height != h || desc.SampleDesc.Count != 1 || desc.ArraySize != 1 ||
             !(desc.BindFlags & D3D11_BIND_SHADER_RESOURCE) ||
             AmdPreSr::DepthReadFormat(desc.Format) == DXGI_FORMAT_UNKNOWN)
+            return false;
+        // The capture shader reads mip zero of a single 2D texture.
+        D3D11_DEPTH_STENCIL_VIEW_DESC viewDesc {};
+        dsv->GetDesc(&viewDesc);
+        if (viewDesc.ViewDimension != D3D11_DSV_DIMENSION_TEXTURE2D || viewDesc.Texture2D.MipSlice != 0)
             return false;
         D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc {};
         srvDesc.Format = AmdPreSr::DepthReadFormat(desc.Format);
@@ -2252,7 +2260,7 @@ struct Bridge11
         const DXGI_FORMAT sharedFormat = desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB   ? DXGI_FORMAT_R8G8B8A8_UNORM
                                          : desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB ? DXGI_FORMAT_B8G8R8A8_UNORM
                                                                                           : desc.Format;
-        if (desc.SampleDesc.Count != 1 || !SdrBackBuffer(sharedFormat))
+        if (desc.SampleDesc.Count != 1 || desc.MipLevels != 1 || desc.ArraySize != 1 || !SdrBackBuffer(sharedFormat))
         {
             status = "NR without upscaling: D3D11 backbuffer format or MSAA unsupported";
             if (!formatReported)
@@ -2265,7 +2273,7 @@ struct Bridge11
         if (stopped || engine->stopped)
             return;
         const bool realDepth = captureDepth && CaptureDepth(desc.Width, desc.Height);
-        immediate->CopyResource(shared11.Get(), back);
+        CopyUnconditional11(immediate.Get(), shared11.Get(), back);
         if (!fence11)
         {
             if (!Wait11())
@@ -2279,7 +2287,7 @@ struct Bridge11
                 return;
             }
             if (modified)
-                immediate->CopyResource(back, shared11.Get());
+                CopyUnconditional11(immediate.Get(), back, shared11.Get());
             immediate->Flush();
             return;
         }
@@ -2291,7 +2299,7 @@ struct Bridge11
         Check(queue->Signal(fence12.Get(), ++fenceValue));
         Check(immediate4->Wait(fence11.Get(), fenceValue));
         if (modified)
-            immediate->CopyResource(back, shared11.Get());
+            CopyUnconditional11(immediate.Get(), back, shared11.Get());
     }
     void Frame(IDXGISwapChain* sc, ID3D11Device* device, const std::filesystem::path& directory,
                AmdPreSr::Settings settings)

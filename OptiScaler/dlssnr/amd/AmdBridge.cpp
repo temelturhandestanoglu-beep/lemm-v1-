@@ -712,12 +712,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         if (!f.height)
             f.height = extent.Height;
     }
-    if (afterUpscale && (!f.guideWidth || !f.guideHeight) && f.depth)
-    {
-        const auto guideExtent = f.depth->GetDesc();
-        f.guideWidth = static_cast<UINT>(guideExtent.Width);
-        f.guideHeight = guideExtent.Height;
-    }
     UINT x = 0, y = 0, flags = 0, reset = 0;
     params->Get(NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_X, &x);
     params->Get(NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_Y, &y);
@@ -738,6 +732,39 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         historyBreak.store(true);
         Message("AMD neural: unsupported colour subrect or surface");
         return true;
+    }
+    // Some NGX providers expose only the signed overload. A canonical zero is
+    // authoritative even if an older MV key still holds a previous frame's offset.
+    const auto guideOrigin = [&](auto key, const char* legacy = nullptr)
+    {
+        const auto read = [&](auto name, UINT& value)
+        {
+            if (params->Get(name, &value) == NVSDK_NGX_Result_Success)
+                return true;
+            int signedValue = 0;
+            if (params->Get(name, &signedValue) != NVSDK_NGX_Result_Success)
+                return false;
+            value = static_cast<UINT>(signedValue);
+            return true;
+        };
+        UINT value = 0;
+        return read(key, value) || (legacy && read(legacy, value)) ? value : 0u;
+    };
+    // The stabilizer and person pass also read f.depth from (0,0). Validate
+    // before branching, not just on the runtime's private copy of the frame.
+    if (f.depth)
+    {
+        const auto d = f.depth->GetDesc();
+        const UINT w = afterUpscale ? (f.guideWidth ? f.guideWidth : UINT(d.Width)) : f.width;
+        const UINT h = afterUpscale ? (f.guideHeight ? f.guideHeight : d.Height) : f.height;
+        if (!fits(d, w, h) || guideOrigin(NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_X) ||
+            guideOrigin(NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_Y))
+            f.depth = nullptr;
+        else if (afterUpscale)
+        {
+            f.guideWidth = w;
+            f.guideHeight = h;
+        }
     }
     auto haveFlags = params->Get(NVSDK_NGX_Parameter_DLSS_Feature_Create_Flags, &flags) == NVSDK_NGX_Result_Success;
     if (!haveFlags && State::Instance().currentFeature != nullptr)
@@ -823,9 +850,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // All vector consumers sample from (0,0). Keep spatial NR when the advertised grid cannot be read.
     if (f.motion)
     {
-        UINT motionX = 0, motionY = 0;
-        params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X, &motionX);
-        params->Get(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y, &motionY);
+        const UINT motionX = guideOrigin(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X, "DLSS.Input.MV.SubrectBase.X");
+        const UINT motionY = guideOrigin(NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y, "DLSS.Input.MV.SubrectBase.Y");
         if (motionX || motionY || !std::isfinite(f.motionScaleX) || !std::isfinite(f.motionScaleY) ||
             !fits(motion, f.motionWidth ? f.motionWidth : f.width, f.motionHeight ? f.motionHeight : f.height))
         {
@@ -1269,14 +1295,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             cfg.MochizukiRenoPassesMode.value_or_default() != 1 ||
             !(cfg.MochizukiRenoFastStrength.value_or_default() > 2.f))
             in.depth = nullptr;
-        else
-        {
-            UINT depthX = 0, depthY = 0;
-            params->Get(NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_X, &depthX);
-            params->Get(NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_Y, &depthY);
-            if (depthX || depthY)
-                in.depth = nullptr;
-        }
     }
     in.continuityCrop = continuity.keep && (!foveated || in.colour != f.colour);
     // If Warp failed after preflight, the unwarped input does not fit the approved network.

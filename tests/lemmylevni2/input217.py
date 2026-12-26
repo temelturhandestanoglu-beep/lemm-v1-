@@ -92,15 +92,30 @@ struct ID3D12Resource : IUnknown {
 };
 struct Param {
     UINT v[NPARAMS]{},activeWidth=0,activeHeight=0;
+    unsigned missing=NPARAMS,signedKey=NPARAMS;
+    const char* legacy=nullptr;
+    bool signedLegacy=false;
     float scale=1;
     int Get(unsigned,float* out){*out=scale;return 0;}
     int Get(const char* name,UINT* out){
         if(!std::strcmp(name,"FSR.upscaleSize.width"))*out=activeWidth;
         else if(!std::strcmp(name,"FSR.upscaleSize.height"))*out=activeHeight;
+        else if(legacy && !signedLegacy && !std::strcmp(name,legacy))*out=1;
         else return -1;
         return 0;
     }
-    int Get(unsigned which,UINT* out){*out=v[which];return 0;}
+    int Get(const char* name,int* out){
+        if(!legacy || !signedLegacy || std::strcmp(name,legacy))return -1;
+        *out=-1; return 0;
+    }
+    int Get(unsigned which,UINT* out){
+        if(which==missing || which==signedKey)return -1;
+        *out=v[which];return 0;
+    }
+    int Get(unsigned which,int* out){
+        if(which!=signedKey)return -1;
+        *out=-2;return 0;
+    }
 };
 namespace AmdPreSr {
 DXGI_FORMAT ReadFormat(int f){return f;}
@@ -385,7 +400,44 @@ offsets = r"""
         check(attempt()==1 && attempt(true)==1,"nonzero MV origin");
         check(attempt(false,true)==1,"absent MV");
         p.v[key]=0;
+        p.legacy=key==NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X?
+            "DLSS.Input.MV.SubrectBase.X":"DLSS.Input.MV.SubrectBase.Y";
+        for(bool sign:{true,false}){
+            p.signedLegacy=sign;
+            check(attempt()==2 && attempt(true)==2,"canonical zero overrides legacy origin");
+            p.missing=key;
+            check(attempt()==1 && attempt(true)==1 && !historyBreak,"legacy MV origin declines temporal only");
+            p.missing=NPARAMS;
+        }
+        p.legacy=nullptr;
+        p.signedKey=key;
+        check(attempt()==1 && attempt(true)==1,"signed MV origin");
+        p.signedKey=NPARAMS;
     }
+    ID3D12Resource depth;
+    auto validDepth=[&](bool post=false){
+        AmdPreSr::Frame f; f.colour=&c; f.depth=&depth; f.motion=&m;
+        check(!Bypass(&p,f,post) && f.motion==&m && f.frameReuseEligible,"bad depth preserves colour and MV");
+        return f.depth==&depth;
+    };
+    check(validDepth() && validDepth(true),"padded depth on render grid");
+    for(auto key:{NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_X,NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_Y}){
+        for(UINT v:{1u,UINT32_MAX}){
+            p.v[key]=v;
+            check(!validDepth() && !validDepth(true),"no shifted depth for any consumer");
+        }
+        p.v[key]=0;
+        p.signedKey=key;
+        check(!validDepth(),"signed depth origin");
+        p.signedKey=NPARAMS;
+    }
+    depth.desc.Width=1919;check(!validDepth() && !validDepth(true),"depth overrun X");
+    depth.desc.Width=1920;depth.desc.Height=1079;check(!validDepth(),"depth overrun Y");
+    depth.desc.Height=1080;check(validDepth() && validDepth(true),"exact render depth");
+    depth.desc.SampleDesc.Count=2;check(!validDepth(),"MSAA depth");depth.desc.SampleDesc.Count=1;
+    depth.desc.DepthOrArraySize=2;check(!validDepth(),"depth array");depth.desc.DepthOrArraySize=1;
+    depth.desc.Flags=8;check(!validDepth(),"unreadable depth");depth.desc.Flags=0;
+    depth.desc.Dimension=D3D12_RESOURCE_DIMENSION_BUFFER;check(!validDepth(),"buffer depth");
     p.v[NVSDK_NGX_Parameter_DLSS_Output_Subrect_Base_Y]=1;
     check(attempt(true)==0 && historyBreak && attempt()==2,"only post-SR reads output origin");
 """
