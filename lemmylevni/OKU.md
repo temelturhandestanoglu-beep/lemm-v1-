@@ -10,13 +10,15 @@
 | **Sade** | Model her karede bir kez çalışır. İki gerçek geçişe yakın görüntü ve hareket sırasında daha az iz istiyorsanız buradan başlayın. |
 | **Ekstrapolasyon** | Karanlık bir zeminde karakterin veya silahın arkasında açık gri bir şerit görürseniz bu yöntemi deneyin. |
 
-**2.1.18’den geçişte** bütün seçimleriniz korunur. **2.1.17’den geçişte** Ortak Hızlı ve önceki Sade denemeleri, son test paketindeki Sade V3 görüntüsüyle açılır. Menüdeki adı **Sade**. Gerçek geçişler ve Ekstrapolasyon seçimleriniz, geçiş sayısı ve güç ayarınız korunur. Menüyü açmak ayar dosyasına yazmaz.
+**2.1.19 veya 2.1.18’den geçişte** bütün seçimleriniz korunur. **2.1.17’den geçişte** Ortak Hızlı ve önceki Sade denemeleri, son test paketindeki Sade V3 görüntüsüyle açılır. Menüdeki adı **Sade**. Gerçek geçişler ve Ekstrapolasyon seçimleriniz, geçiş sayısı ve güç ayarınız korunur. Menüyü açmak ayar dosyasına yazmaz.
 
 Sade ve Ekstrapolasyon seçiliyken kare yeniden kullanımı beklemeye alınır. Kayıtlı tercih korunur. Geçiş modu altında son işlenen karede kullanılan yöntem görünür.
 
-## 2.1.20 geliştirme dalı
+## 2.1.20 test paketi
 
-32 bit oyunlarda gecikme azaltma açıkken kare süresi 12 ms altına düştüğünde ön deneme beklemesi temizlenir. Geçiş yöntemleri ve güç ayarları korunur.
+- Eski 64 bit kurulumlarda kaldırıcı, kurulum kaydında adı yazan proxy DLL’sini sürüm bilgisi OptiScaler olduğunu doğruladığında kaldırır. Böylece dosya yeniden kurulumu engellemez.
+- OpenSR, DX12’de bir veya iki karelik geçersiz görüntü boyutunu tolere eder. Üçüncü ardışık geçersiz karede FSR’ye geçer.
+- 32 bit oyunlarda gecikme azaltma açıkken kare süresi 12 ms altına düştüğünde ön deneme beklemesi temizlenir. Geçiş yöntemleri ve güç ayarları korunur.
 
 ## Önceki sürümde yapılan değişiklikler
 

@@ -1,0 +1,17 @@
+~	build	KUR.bat
+~	build	MochizukiNrRuntime.dll
+~	build	OKU.md
+?	build	OpenFgRuntime.dll
+?	build	OpenSrRuntime.dll
+~	build	OptiScaler.dll
+~	build	OptiScaler.ini
+~	build	SHA256SUMS.txt
+~	build	kurulum/Kaldir.ps1
+~	build	kurulum/Kur.ps1
+~	build	kurulum/ONAR.ps1
+~	build	kurulum/install-amd-presr.ps1
+~	build	kurulum/uninstall-amd-presr.ps1
+?	build	x86/OptiScalerDx9Host.exe
+?	build	x86/d3d9.dll
+?	build	x86/dxgi.dll
+?	build	x86/opengl32.dll

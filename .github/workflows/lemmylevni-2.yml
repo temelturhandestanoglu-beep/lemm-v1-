@@ -1,4 +1,4 @@
-name: Lemmylevni 2.1.20 - stability tests only
+name: Lemmylevni 2.1.20 - tam test paketi
 on:
   push:
     branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.1.17-ekstrapolasyon', 'work/lemmylevni-2.1.17-sade-test', 'work/lemmylevni-2.1.18', 'work/lemmylevni-2.1.19', 'work/lemmylevni-2.1.20']
@@ -279,7 +279,7 @@ jobs:
   open-runtimes:
     if: >-
       !contains(github.event.head_commit.message, '[tests only]') &&
-      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.19')
+      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.20')
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -379,7 +379,7 @@ jobs:
   # Development build of the COMPLETE upstream provider, NOT a Lemmylevni release.
   # Its own OptiScaler/DXVK host must never overwrite Lemmylevni's host automatically.
   mochizuki-kaynak:
-    if: (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.19') && !contains(github.event.head_commit.message, '[tests only]')
+    if: (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.20') && !contains(github.event.head_commit.message, '[tests only]')
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
@@ -796,40 +796,40 @@ jobs:
             Write-Host "PASS $name"
           }
       - uses: actions/upload-artifact@v4
-        if: (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.19') && !contains(github.event.head_commit.message, '[tests only]')
+        if: (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.20') && !contains(github.event.head_commit.message, '[tests only]')
         with:
           name: lemmylevni-frame-reuse-runtime-development
           path: |
             exports/mochizuki-runtime/MochizukiNrRuntime.dll
             exports/mochizuki-runtime/dlssnr-amd/shaders/frame-reuse/*.spv
           if-no-files-found: error
-      - name: A broken Sade shader must stop the 2.1.19 package
+      - name: A broken Sade shader must stop the 2.1.20 package
         shell: powershell
         run: tests\lemmylevni2\paket218_bozuk.ps1
       - name: Paket (OpenNR PACKAGE_RELEASE)
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.19')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.20')
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.19-lemmylevni -Name Lemmylevni-2.1.19
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.20-lemmylevni -Name Lemmylevni-2.1.20
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.19')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.20')
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.19.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.20.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.19')
+          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.20')
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.1.19.zip
+            dist/Lemmylevni-2.1.20.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
           retention-days: 30
@@ -845,20 +845,20 @@ jobs:
       needs.test217.result == 'success' && needs.check217.result == 'success' &&
       needs.testler.result == 'success' && needs.karsilastirma.result == 'success' && needs.siyah219.result == 'success' && needs.build.result == 'success' &&
       needs['open-runtimes'].result == 'success' && needs.hareket.result == 'success' && needs['renk-sahne'].result == 'success' &&
-      (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || ((github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.19') && needs['mochizuki-kaynak'].result == 'success'))
+      (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || ((github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.20') && needs['mochizuki-kaynak'].result == 'success'))
     needs: [test217, check217, testler, karsilastirma, siyah219, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      ONCEKI_ETIKET: lemmylevni-2.1.18
-      ONCEKI_ZIP: Lemmylevni-2.1.18-Tam-Kurulum.zip
-      ONCEKI_SHA: f2f120f0f3abd3eb7fe7f795ecaaa9c724c8fbc8675544bf11fe2e74cdbaffc8
-      ONCEKI_SURUM: 2.1.18-lemmylevni
-      TEST: Lemmylevni-2.1.19-Tam-Kurulum
-      YENI_SURUM: 2.1.19-lemmylevni
-      AD: Lemmylevni-2.1.19
+      ONCEKI_ETIKET: lemmylevni-2.1.19
+      ONCEKI_ZIP: Lemmylevni-2.1.19-Tam-Kurulum.zip
+      ONCEKI_SHA: 1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda
+      ONCEKI_SURUM: 2.1.19-lemmylevni
+      TEST: Lemmylevni-2.1.20-Tam-Kurulum
+      YENI_SURUM: 2.1.20-lemmylevni
+      AD: Lemmylevni-2.1.20
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - uses: actions/checkout@v4
@@ -888,7 +888,7 @@ jobs:
           done
           echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
           exit 1
-      - name: Tam paketi olustur ve 2.1.18 ile karsilastir
+      - name: Tam paketi olustur ve 2.1.19 ile karsilastir
         shell: bash
         run: |
           set -euo pipefail
@@ -896,14 +896,18 @@ jobs:
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
           python -B tests/lemmylevni2/sade217.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/open-runtimes" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip"
-          { printf '## Tam paket: 2.1.18 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
-          # 2.1.19: each version-specific check rejects a deliberately broken copy of this package.
+          { printf '## Tam paket: 2.1.19 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+          # 2.1.20: each version-specific check rejects a deliberately broken copy of this package.
           python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM"
-      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, yayindaki 2.1.18'den yukseltme dahil
+      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, yayindaki 2.1.19'dan yukseltme dahil
         shell: pwsh
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
           Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
+          $old = Join-Path $env:RUNNER_TEMP 'previous219'
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP 'onceki.zip') -DestinationPath $old
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade219_220.ps1 -OldRoot $old -NewRoot $pkg
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip') -Aday
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Verify installed archive manifest for independent packaging
@@ -962,7 +966,7 @@ jobs:
       contents: read
       actions: read
     if: >-
-      always() && !cancelled() && needs['tam-paket'].result == 'success' && github.ref == 'refs/heads/work/lemmylevni-2.1.19' &&
+      always() && !cancelled() && needs['tam-paket'].result == 'success' && github.ref == 'refs/heads/work/lemmylevni-2.1.20' &&
       !contains(github.event.head_commit.message, '[tests only]')
     needs: [tam-paket]
     runs-on: windows-2022
@@ -973,7 +977,7 @@ jobs:
         kip: [sistem, katman, kopru32]
     name: acilis (${{ matrix.kip }})
     env:
-      TEST: Lemmylevni-2.1.19-Tam-Kurulum
+      TEST: Lemmylevni-2.1.20-Tam-Kurulum
     steps:
       - uses: actions/checkout@v4
         with:

@@ -1,10 +1,11 @@
 # Exercise the single Turkish entry point on Windows PowerShell, on the actual full package.
-#   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.0.0>
+#   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.1.20>
 # Fresh install, a second run, a foreign proxy that must stop the install, an update over an older layout with the
 # user's own files, and KALDIR for both. Exit code 0 only when every check holds.
-# -Aday: the 2.1.19 candidate over the published 2.1.18 installer, and the way back.
+# -Aday: the 2.1.20 candidate over the published 2.1.19 installer, and the way back.
 param([Parameter(Mandatory = $true)][string]$Package, [string]$PreviousZip, [switch]$Aday)
 $ErrorActionPreference = 'Stop'
+if ($Aday -and -not $PreviousZip) { throw 'The 2.1.20 candidate requires the published 2.1.19 ZIP' }
 $failures = 0
 function Check([bool]$cond, [string]$what) {
     if ($cond) { Write-Host "  ok   $what" } else { Write-Host "  FAIL $what" -ForegroundColor Red; $script:failures++ }
@@ -16,13 +17,8 @@ function RunInstaller([string[]]$arguments) {
 }
 function CheckNrCopies([string]$base, [string]$arch) {
     $nr = Join-Path $base 'dlssnr-amd'
-    foreach ($shader in $fastShaders) {
+    foreach ($shader in $verifiedShaders) {
         Check ((Hash (Join-Path $nr $shader)) -eq (Hash (Join-Path $packageNr $shader))) "$arch verified $shader"
-    }
-    if ($Aday) {
-        foreach ($shader in $changedShaders + $addedShaders) {
-            Check ((Hash (Join-Path $nr $shader)) -eq (Hash (Join-Path $packageNr $shader))) "$arch verified $shader"
-        }
     }
     $total = @(Get-ChildItem -LiteralPath $nr -Recurse -File -Force).Count
     $wanted = 2324   # 2090 published + 2 black-level + 232 reviewed RDNA4 files
@@ -64,10 +60,15 @@ $rc = RunInstaller @('-OyunKlasoru', $root, '-Islem', 'Kaldir', '-Sessiz')
 Check ($rc -ne 0) 'unknown directory cannot be uninstalled'
 $copyList = Join-Path $Package 'kurulum\nr-copies.txt'
 $packageNr = Join-Path $Package 'dlssnr-amd'
-$fastShaders = @('shaders\renodx\renodx_il.spv', 'shaders\renodx\renodx_il_ga.spv')   # as published
-$keptShaders = @('shaders\renodx\renodx_il_sade.spv', 'shaders\renodx\renodx_il_sade_ga.spv')   # Sade as published
-$changedShaders = @('shaders\renodx\renodx_st_apply.spv', 'shaders\renodx\renodx_st_prep.spv')
-$addedShaders = @('shaders\renodx\renodx_legacy_dark_decode.spv', 'shaders\renodx\renodx_legacy_dark_reduce.spv')
+$verifiedShaders = @('shaders\renodx\renodx_il.spv', 'shaders\renodx\renodx_il_ga.spv')   # as published
+# No shader changes since 2.1.19. Check all eight against the published package on both architectures.
+if ($Aday) {
+    $verifiedShaders += @(
+        'shaders\renodx\renodx_il_sade.spv', 'shaders\renodx\renodx_il_sade_ga.spv',
+        'shaders\renodx\renodx_st_apply.spv', 'shaders\renodx\renodx_st_prep.spv',
+        'shaders\renodx\renodx_legacy_dark_decode.spv', 'shaders\renodx\renodx_legacy_dark_reduce.spv'
+    )
+}
 $listBytes = [IO.File]::ReadAllBytes($copyList)
 $listHash = Hash $copyList
 foreach ($fault in @('missing', 'modified')) {
@@ -192,6 +193,7 @@ Check (-not (Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-p
 Write-Host 'G2. update x64 with an existing nonstandard proxy and custom INI'
 $ini64 = Join-Path $game64 'OptiScaler.ini'
 [IO.File]::WriteAllLines($ini64, [string[]]@('[DlssNr]', 'NrBackend=off', 'Enabled=false', 'MochizukiContinuity=false', '[XeFG]', 'InterpolationCount=4'))
+$customIniHash = Hash $ini64
 $rc = RunInstaller @('-OyunKlasoru', $game64, '-Proxy', 'winmm.dll', '-Sessiz')
 Check ($rc -eq 0 -and (Test-Path -LiteralPath (Join-Path $game64 'winmm.dll')) -and
     -not (Test-Path -LiteralPath (Join-Path $game64 'dxgi.dll'))) 'x64 replacement proxy'
@@ -220,6 +222,7 @@ $userLibrary = Join-Path $game64 'OptiScaler\libxell.dll'
 $userLibraryHash = Hash $userLibrary
 $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $game64, '-Sessiz')
 Check ($rc -eq 0) 'x64 uninstaller exit 0'
+Check ((Hash $ini64) -eq $customIniHash) 'x64 user-edited INI survives updates and removal byte for byte'
 Check ((Hash $otherUninstaller) -eq $otherHash) 'preexisting uninstaller untouched across install, update and removal'
 Check ((Hash $foreign) -eq $foreignHash) 'generic game uninstaller untouched'
 Check (@(Get-ChildItem -LiteralPath $game64 -Directory -Filter 'backup-amd-presr-*').Count -gt 0) 'x64 backups retained'
@@ -362,15 +365,18 @@ Check ($rc -eq 0 -and -not (Test-Path (Join-Path $game7 'd3d9.dll')) -and -not (
 
 if ($PreviousZip) {
     Write-Host 'J. Upgrade from the SHA-256 verified published full installer'
-    if ($Aday -and (Hash $PreviousZip) -ne 'f2f120f0f3abd3eb7fe7f795ecaaa9c724c8fbc8675544bf11fe2e74cdbaffc8') {
-        throw 'Expected the published 2.1.18 installer'
+    if ($Aday -and (Hash $PreviousZip) -ne '1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda') {
+        throw 'Expected the published 2.1.19 installer'
     }
     if ($Aday) {
-        Check ((Get-Content -LiteralPath (Join-Path $Package 'OKU.md') -TotalCount 1) -eq '# Lemmylevni 2.1.19') '2.1.19 candidate'
+        Check ([IO.File]::ReadAllLines((Join-Path $Package 'OKU.md'))[0] -eq '# Lemmylevni 2.1.20') '2.1.20 candidate'
     }
     $previous = Join-Path $root 'previous'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($PreviousZip, $previous)
+    if ($Aday) {
+        Check ([IO.File]::ReadAllLines((Join-Path $previous 'OKU.md'))[0] -eq '# Lemmylevni 2.1.19') '2.1.19 published source'
+    }
     $oldCoreHash = Hash (Join-Path $previous 'OptiScaler.dll')
     $newCoreHash = Hash (Join-Path $Package 'OptiScaler.dll')
     Check ($oldCoreHash -ne $newCoreHash) 'upgrade uses two distinct builds'
@@ -393,25 +399,10 @@ if ($PreviousZip) {
         Copy-Item -LiteralPath $stub -Destination $gameExe
         & (Join-Path $previous 'KUR.bat') @opts | Out-Host
         Check ($LASTEXITCODE -eq 0 -and (Hash $core) -eq $oldCoreHash) "$arch previous release installed"
-        foreach ($shader in $fastShaders) {
+        foreach ($shader in $verifiedShaders) {
             $prior = Hash (Join-Path $previous "dlssnr-amd\$shader")
             Check ((Hash (Join-Path $live "dlssnr-amd\$shader")) -eq $prior) "$arch previous $shader installed"
             Check ((Hash (Join-Path $packageNr $shader)) -eq $prior) "$arch keeps the published $shader"
-        }
-        if ($Aday) {
-            foreach ($shader in $keptShaders) {
-                $prior = Hash (Join-Path $previous "dlssnr-amd\$shader")
-                Check ((Hash (Join-Path $live "dlssnr-amd\$shader")) -eq $prior) "$arch previous $shader installed"
-                Check ((Hash (Join-Path $packageNr $shader)) -eq $prior) "$arch keeps the published $shader"
-            }
-            foreach ($shader in $changedShaders) {
-                $prior = Hash (Join-Path $previous "dlssnr-amd\$shader")
-                Check ((Hash (Join-Path $live "dlssnr-amd\$shader")) -eq $prior) "$arch previous $shader installed"
-                Check ((Hash (Join-Path $packageNr $shader)) -ne $prior) "$arch update changes $shader"
-            }
-            foreach ($shader in $addedShaders) {
-                Check (-not (Test-Path -LiteralPath (Join-Path $previous "dlssnr-amd\$shader"))) "$arch update adds $shader"
-            }
         }
         $settings = Join-Path $live 'OptiScaler.ini'
         Check ((Ini $settings 'DlssNr' 'MochizukiContinuity') -eq 'auto') "$arch continuity default"
@@ -431,13 +422,10 @@ if ($PreviousZip) {
             Check ((Hash (Join-Path $live $item)) -eq (Hash (Join-Path $Package $item))) "$arch upgraded $item"
         }
         if ($Aday) {
-            foreach ($shader in $changedShaders + $addedShaders) {
-                Check ((Hash (Join-Path $live "dlssnr-amd\$shader")) -eq (Hash (Join-Path $packageNr $shader))) "$arch installed $shader"
-            }
             # The way back: the published package over the candidate, then the candidate again for the checks below.
             & (Join-Path $previous 'KUR.bat') @opts | Out-Host
             Check ($LASTEXITCODE -eq 0 -and (Hash $core) -eq $oldCoreHash) "$arch published release is back over the candidate"
-            foreach ($item in @('MochizukiNrRuntime.dll') + @($fastShaders + $changedShaders | ForEach-Object { "dlssnr-amd\$_" })) {
+            foreach ($item in @('MochizukiNrRuntime.dll') + @($verifiedShaders | ForEach-Object { "dlssnr-amd\$_" })) {
                 Check ((Hash (Join-Path $live $item)) -eq (Hash (Join-Path $previous $item))) "$arch published $item is back"
             }
             foreach ($item in @('OpenFgRuntime.dll', 'OpenSrRuntime.dll')) {
@@ -457,9 +445,9 @@ if ($PreviousZip) {
         $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $dir, '-Sessiz')
         Check ($rc -eq 0 -and -not (Test-Path $core) -and -not (Test-Path (Join-Path $dir 'dxgi.dll'))) "$arch uninstalled after upgrade"
         if ($Aday) {
-            $left = @($changedShaders + $addedShaders | Where-Object { Test-Path -LiteralPath (Join-Path $live "dlssnr-amd\$_") })
+            Check ((Hash $settings) -eq $settingsHash) "$arch edited 2.1.19 profile survives removal byte for byte"
+            $left = @($verifiedShaders | Where-Object { Test-Path -LiteralPath (Join-Path $live "dlssnr-amd\$_") })
             Check ($left.Count -eq 0) "$arch no shader of its own left after removal"
-            # OpenFG 0.1.4 has eleven shaders less: those of the version before are in the record, and go with the rest.
             $left = @('openfg', 'opensr' | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $live $_) -Recurse -File -ErrorAction SilentlyContinue })
             Check ($left.Count -eq 0) "$arch no OpenFG or OpenSR file left after removal"
         }

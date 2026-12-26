@@ -36,7 +36,7 @@ def main(argv):
         if len(names) != len({n.casefold() for n in names}):
             problems.append('entry names repeat (ignoring case)')
         title = z.read('OKU.md').decode('utf-8-sig').splitlines()[:1] if 'OKU.md' in names else []
-        candidate = title == ['# Lemmylevni 2.1.19']
+        candidate = title == ['# Lemmylevni 2.1.20']
         if not candidate and (os.environ.get('LEMMY_217_CI_ZIP') or renodx217.own(names)):
             problems.append('missing or unrecognized installer version')
         if candidate:
@@ -71,15 +71,9 @@ def main(argv):
                     if m in models and (m not in old.namelist() or sha(old.read(m)) != models[m]):
                         problems.append(f'{m} differs from the previous full installer')
                 if candidate:
-                    for n in renodx217.PAIR:
+                    for n in (*renodx217.PAIR, *renodx217.CHANGED, *renodx217.ADDED):
                         if n not in old.namelist() or n not in names or old.read(n) != z.read(n):
                             problems.append(f'changed or missing published shader: {n}')
-                    for n in renodx217.CHANGED:
-                        if n not in old.namelist() or n not in names or old.read(n) == z.read(n):
-                            problems.append(f'stale or missing 2.1.19 shader: {n}')
-                    for n in renodx217.ADDED:
-                        if n in old.namelist() or n not in names:
-                            problems.append(f'expected a new shader: {n}')
         print(f'ENTRY_COUNT={len(names)} FILES={len(files)} CRC=ok')
     with open(path, 'rb') as f:
         whole = sha(f.read())

@@ -108,7 +108,7 @@ def check_stage(stage, compiler):
         print(f'PASS {rel} SHA256={found}')
 
 
-def ci_pair(ci, version="2.1.19"):
+def ci_pair(ci, version="2.1.20"):
     check_sources()
     names = ci.namelist()
     if len(names) != len({n.casefold() for n in names}) or any(n in names for n in
@@ -136,7 +136,7 @@ def ci_pair(ci, version="2.1.19"):
     return pair
 
 
-def check_full(new, problems, version='2.1.19'):
+def check_full(new, problems, version='2.1.20'):
     # A full installer with a regenerated manifest must not be its own source of truth.
     path = os.environ.get('LEMMY_217_CI_ZIP')
     if not path:

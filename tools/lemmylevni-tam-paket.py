@@ -10,8 +10,7 @@ Kur.ps1 and ONAR.ps1 pin, and (RUNTIMES_DIR) the CI-built OpenFG / OpenSR runtim
 Only the full installer distributed for game tests contains them.
 
 compare fails when:
-- a model, a shader or any other file under dlssnr-amd/ differs from the previous full installer. For 2.1.19 the two
-  shaders of renodx217.CHANGED, two of renodx217.ADDED and the explicit RDNA4 list are checked separately.
+- a model, a shader or any other file under dlssnr-amd/ differs from the previous full installer.
   LEMMY_217_CI_ZIP is this run's model-free ZIP and LEMMY_218_RUNTIMES its open-runtimes directory.
 - a frame generation binary (OptiScaler/*fg*, *framegeneration*, *xell*) or any prebuilt OptiScaler/ dependency
   differs,
@@ -148,7 +147,7 @@ def assemble(ci_zip, old_zip, out_zip, runtimes=None):
         clash = [n for n in names if n in MODELS or FORBIDDEN.search(n)]
         if clash:
             sys.exit(f'CI package already holds {clash}: PACKAGE_RELEASE.ps1 must refuse models')
-        # This checkout builds 2.1.19. A missing, stale or edited guide cannot turn verification off.
+        # This checkout builds 2.1.20. A missing, stale or edited guide cannot turn verification off.
         renodx217.ci_pair(ci)
         rdna4_219.verify_files(names, ci.read)
         contents = {n: ci.read(n) for n in names if n != 'SHA256SUMS.txt'}
@@ -191,7 +190,7 @@ def check_runtimes(old, new, added, removed, problems):
     # plus the exact open-runtimes artifact and the named new programs.
     folder = _os.environ.get('LEMMY_218_RUNTIMES')
     if not folder or not Path(folder).is_dir() or _os.environ.get('LEMMYLEVNI_RUNTIMES') != '1':
-        raise ValueError('2.1.19 requires LEMMY_218_RUNTIMES and LEMMYLEVNI_RUNTIMES=1')
+        raise ValueError('2.1.20 requires LEMMY_218_RUNTIMES and LEMMYLEVNI_RUNTIMES=1')
     root = Path(folder)
     outputs = {p.relative_to(root).as_posix(): p for p in root.rglob('*') if p.is_file()}
 
@@ -205,7 +204,7 @@ def check_runtimes(old, new, added, removed, problems):
     prior = {n for n in old.namelist() if runtime(n)}
     if not required <= set(outputs) or not all(runtime(n) for n in outputs):
         problems.append('unexpected open-runtimes artifact contents')
-    if set(added) != (set(outputs) - prior) | set(renodx217.ADDED) | set(rdna4_219.FILES) or set(removed) != prior - set(outputs):
+    if added or removed or set(outputs) != prior:
         problems.append(f'installed file list changed: {added=} {removed=}')
     names = set(new.namelist())
     for name, path in outputs.items():
@@ -223,11 +222,8 @@ def check_fast_build(new, changed, problems, current, previous, runtimes):
     }
     allowed = set(markers) | runtimes | {
         'x86/dxgi.dll', 'x86/d3d9.dll', 'x86/opengl32.dll', 'x86/OptiScalerDx9Host.exe',
-        'OptiScaler.ini', 'SHA256SUMS.txt', 'OKU.md', 'KUR.bat', 'kurulum/Kur.ps1',
-    } | set(renodx217.CHANGED)
-    for name in renodx217.CHANGED:
-        if name not in changed:
-            problems.append(f'stale or missing {current} shader: {name}')
+        'OptiScaler.ini', 'SHA256SUMS.txt', 'OKU.md',
+    } | set(SCRIPTS.values())
     for name in sorted(set(changed) - allowed):
         problems.append(f'unexpected {current} change: {name}')
     renodx217.check_full(new, problems, current)
@@ -244,7 +240,7 @@ def check_fast_build(new, changed, problems, current, previous, runtimes):
             problems.append(f'not an x64 PE: {name}')
         if any(key not in body for key in required):
             problems.append(f'missing {current} build marker in {name}')
-        for symbol in (b'GetApi', b'DestroyAtExit', b'CanKeep', b'HoldPresentGrid', b'RetireOnQueue', b'GetFrameOrigin'):
+        for symbol in (b'GetApi', b'DestroyAtExit', b'CanKeep', b'HoldPresentGrid', b'HoldGridTyped', b'RetireOnQueue', b'GetFrameOrigin'):
             if b'MochizukiNr' + symbol not in body:
                 problems.append(f'missing paired API in {name}: MochizukiNr{symbol.decode()}')
     if new.read('OKU.md').decode('utf-8-sig').splitlines()[:1] != [f'# Lemmylevni {current}']:
@@ -292,15 +288,13 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         same, changed = [], []
         for n in sorted(set(a) & set(b)):
             (same if old.read(old_map.get(n, n)) == new.read(new_map.get(n, n)) else changed).append(n)
-        upgrade_2119 = (old_ver, new_ver) == ('2.1.18-lemmylevni', '2.1.19-lemmylevni')
-        if (new_ver.startswith('2.1.19') or new.read('OKU.md').decode('utf-8-sig').startswith('# Lemmylevni 2.1.19')) and not upgrade_2119:
-            problems.append('2.1.19 requires comparison against 2.1.18')
-        runtimes = check_runtimes(old, new, added, removed, problems) if upgrade_2119 else set()
+        upgrade_2120 = (old_ver, new_ver) == ('2.1.19-lemmylevni', '2.1.20-lemmylevni')
+        if (new_ver.startswith('2.1.20') or new.read('OKU.md').decode('utf-8-sig').startswith('# Lemmylevni 2.1.20')) and not upgrade_2120:
+            problems.append('2.1.20 requires comparison against 2.1.19')
+        runtimes = check_runtimes(old, new, added, removed, problems) if upgrade_2120 else set()
         for n in changed:
             if n in runtimes:
                 continue  # Every byte was compared to the build of the open runtimes.
-            if upgrade_2119 and n in renodx217.CHANGED:
-                continue  # check_fast_build requires all four changes and compares them to the Windows CI build.
             if n.startswith('dlssnr-amd/'):
                 problems.append(f'dlssnr-amd changed: {n}')
             elif n in RUNTIME_FILES and _os.environ.get('LEMMYLEVNI_RUNTIMES') == '1':
@@ -321,7 +315,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         upgrade_2115 = (old_ver, new_ver) == ('2.1.14-lemmylevni', '2.1.15-lemmylevni')
         upgrade_2116 = (old_ver, new_ver) == ('2.1.15-lemmylevni', '2.1.16-lemmylevni')
         same_files = upgrade_2111 or upgrade_2112 or upgrade_2113 or upgrade_2114 or upgrade_2115 or upgrade_2116
-        if upgrade_2119:
+        if upgrade_2120:
             check_fast_build(new, changed, problems, short_new, short_old, runtimes)
         if same_files and (added or removed):
             problems.append(f'installed file list changed: {added=} {removed=}')
@@ -332,6 +326,17 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         scripts_changed = []
         for n, target in SCRIPTS.items():
             previous = target if target in a else n
+            if upgrade_2120:
+                # The six installer entry points now include reviewed fixes. Check every line
+                # against this checkout independently of the ZIP's own regenerated manifest.
+                folder = 'tools' if target.endswith('-amd-presr.ps1') else 'lemmylevni'
+                source = Path(__file__).resolve().parents[1] / folder / Path(target).name
+                if (previous not in a or target not in b or
+                        new.read(target).replace(b'\r\n', b'\n') != source.read_bytes().replace(b'\r\n', b'\n')):
+                    problems.append(f'installer script differs from reviewed source: {n}')
+                elif new.read(target) != old.read(previous):
+                    scripts_changed.append(target)
+                continue
             if upgrade_2110 and target in INSTALLER_2110:
                 if previous not in a or target not in b or not reviewed_2110(target, new.read(target)):
                     problems.append(f'installer script missing or not the reviewed 2.1.10 revision: {target}')
@@ -351,14 +356,14 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                 if upstream_ini:   # (the base moved to OpenNR 0.7.2: the installer's banner says so)
                     was = was.replace('(OpenNR v0.7.1 tabanı)'.encode(), '(OpenNR v0.7.2 tabanı)'.encode())
                 if was != new.read(target):
-                    if not (upgrade_2110 or same_files or upgrade_2119) and \
+                    if not (upgrade_2110 or same_files or upgrade_2120) and \
                             n in CHANGED_SCRIPTS:
                         scripts_changed.append(target)
                     else:
                         problems.append(f'installer script differs from the previous full installer: {n}')
         ini_old_text = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
         ini_new_text = new.read('OptiScaler.ini').decode('utf-8')
-        if upgrade_2110 or same_files or upgrade_2119:
+        if upgrade_2110 or same_files or upgrade_2120:
             if ini_old_text.splitlines() != ini_new_text.splitlines() or new_ver not in ini_new_text:
                 problems.append(f'{new_ver} must preserve the complete {old_ver} INI except for the product version')
             if old.read('kurulum/NrCopies.ps1') != new.read('kurulum/NrCopies.ps1'):
@@ -396,7 +401,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
             return keep
         if 'NrBackend=mochizuki' not in ini_new.splitlines() or re.search(r'(?im)^(?:lmxxf|daniel|hostfg|hostcompute)', ini_new):
             problems.append('unexpected NR defaults')
-        expected = 'auto' if upgrade_2119 else 'false'
+        expected = 'auto' if upgrade_2120 else 'false'
         if re.findall(r'(?im)^\s*MochizukiContinuity\s*=\s*([^\r\n]*)', ini_new) != [expected]:
             problems.append(f'continuity must be {expected}')
         for dll in ('OptiScaler.dll', 'MochizukiNrRuntime.dll'):
@@ -413,10 +418,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         lines += [
             f'- ZIP içinde {packed_count} dosya. {len(new_map)} kopya kurulum sırasında oluşturulur.',
             f'- Dosya: {len(a)} -> {len(b)}; aynı {len(same)}, değişen {len(changed)}, eklenen {len(added)}, çıkan {len(removed)}',
-            (f'- `dlssnr-amd/` içindeki {len(dl)} dosyadan {len(renodx217.CHANGED)} tanesi değişir, {len(renodx217.ADDED) + len(rdna4_219.FILES)} tanesi eklenir. '
-             'Diğer bütün dosyalar 2.1.18 ile aynıdır.'
-             if upgrade_2119 else
-             f'- `dlssnr-amd/`: {len(dl)} dosya, öncekiyle birebir aynı: '
+            (f'- `dlssnr-amd/`: {len(dl)} dosya, öncekiyle birebir aynı: '
              f'{"evet" if not [n for n in changed if n.startswith("dlssnr-amd/")] else "HAYIR"} '
              f'(iki model, {len(reuse)} Frame Reuse shader, ağ/RenoDX shader, ACO kayıtları)'),
             f'- Kare üretimi dosyaları ({len(fg)}) birebir aynı: '
@@ -428,7 +430,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
              f'({", ".join(ini_removed) or "yok"}); başka anahtar değişmedi'
              if upstream_ini else
              '- `OptiScaler.ini` yalnızca sürüm satırında değişir.'
-             if upgrade_2119 else
+             if upgrade_2120 else
              f'- `OptiScaler.ini` etkin ayarları korunuyor: {"evet" if active_ini(ini_old) == active_ini(ini_new) else "HAYIR"}'),
             f'- Tek giriş KUR.bat. Kurulum bileşenleri ({len(SCRIPTS)}) izin verilen değişikliklere uygun: '
             f'{"evet" if not [p for p in problems if p.startswith("installer script")] else "HAYIR"}'

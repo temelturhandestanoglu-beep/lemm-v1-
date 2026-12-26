@@ -53,11 +53,13 @@ def main(old, new, old_ver, new_ver):
     def copies(c):
         c['kurulum/NrCopies.ps1'] = c['kurulum/NrCopies.ps1'] + b'\r\n# 2.1.15 test\r\n'
 
+    candidate = (old_ver, new_ver) == ('2.1.19-lemmylevni', '2.1.20-lemmylevni')
+    script_error = ('installer script differs from reviewed source: Kur.ps1' if candidate else
+                    'installer script differs from the previous full installer: Kur.ps1')
     cases = [('a file added to the installed list', add, 'installed file list changed'),
-             ('an executable line of Kur.ps1', script, 'installer script differs from the previous full installer: Kur.ps1'),
+             ('an executable line of Kur.ps1', script, script_error),
              ('an OptiScaler.ini line beyond the version', ini, f'{new_ver} must preserve the complete {old_ver} INI'),
              ('kurulum/NrCopies.ps1', copies, 'installer script changed: NrCopies.ps1')]
-    candidate = (old_ver, new_ver) == ('2.1.18-lemmylevni', '2.1.19-lemmylevni')
     if candidate:
         previous, current = old_ver.split('-')[0], new_ver.split('-')[0]
         def replace(path, old_bytes, new_bytes):
@@ -82,7 +84,7 @@ def main(old, new, old_ver, new_ver):
             cases.append((f'no {current} marker in {dll}', replace(dll, marker, bytes(len(marker))),
                           f'missing {current} build marker in {dll}'))
 
-        def change_shader(path):
+        def flip_last_bit(path):
             def change(c):
                 body = c[path]
                 c[path] = body[:-1] + bytes([body[-1] ^ 1])
@@ -90,28 +92,33 @@ def main(old, new, old_ver, new_ver):
 
         for kind in ('.spv', '.nrp', '.delta'):
             asset = next(n for n in tam.rdna4_219.FILES if n.endswith(kind))
-            cases.append((f'modified {asset}', change_shader(asset), 'RDNA 4 SHA-256 mismatch: ' + asset))
+            cases.append((f'modified {asset}', flip_last_bit(asset), 'RDNA 4 SHA-256 mismatch: ' + asset))
             cases.append((f'missing {asset}', lambda c, path=asset: c.pop(path), 'RDNA 4 inventory mismatch'))
         for entry in ('dlssnr-amd/aco-cache/r4-small.nrb', 'dlssnr-amd/partial.nrb.tmp'):
             cases.append(('local weights', lambda c, path=entry: c.update({path: b'local'}), 'forbidden: ' + entry))
         for shader in (*tam.renodx217.PAIR, *tam.renodx217.CHANGED, *tam.renodx217.ADDED):
-            cases.append((f'modified {shader}', change_shader(shader), f'{current} shader differs from CI build: {shader}'))
-        for shader in tam.renodx217.CHANGED:
-            cases.append((f'old {shader}', restore(shader), f'stale or missing {current} shader: {shader}'))
-        for shader in tam.renodx217.ADDED:
+            cases.append((f'modified {shader}', flip_last_bit(shader), f'{current} shader differs from CI build: {shader}'))
+        for name, path in tam.SCRIPTS.items():
+            if name != 'Kur.ps1':
+                cases.append((f'modified {path}', flip_last_bit(path), f'installer script differs from reviewed source: {name}'))
+        for shader in (*tam.renodx217.PAIR, *tam.renodx217.CHANGED, *tam.renodx217.ADDED):
             cases.append((f'missing {shader}', lambda c, path=shader: c.pop(path), 'installed file list changed'))
         cases.append(('retired Sade V1', lambda c: c.update({'dlssnr-amd/shaders/renodx/renodx_il_sade1.spv': b'old'}),
                       'installed file list changed'))
-        cases.append(('altered OpenFG', change_shader('OpenFgRuntime.dll'), 'differs from open-runtimes: OpenFgRuntime.dll'))
-        cases.append(('obsolete title', replace('OKU.md', b'# Lemmylevni 2.1.19', b'# Lemmylevni 2.1.18'),
+        cases.append(('altered OpenFG', flip_last_bit('OpenFgRuntime.dll'), 'differs from open-runtimes: OpenFgRuntime.dll'))
+        cases.append(('obsolete title', replace('OKU.md', b'# Lemmylevni 2.1.20', b'# Lemmylevni 2.1.19'),
                       f'wrong {current} installer guide'))
         other = 'dlssnr-amd/shaders/renodx/renodx_il0.spv'
-        cases.append(('unrelated shader', change_shader(other), f'dlssnr-amd changed: {other}'))
+        cases.append(('unrelated shader', flip_last_bit(other), f'dlssnr-amd changed: {other}'))
         cases.append(('changed XeFG pacing', replace('OptiScaler.ini', b'ExtraPacing=auto', b'ExtraPacing=true'),
                       f'{new_ver} must preserve the complete {old_ver} INI'))
         cases.append(('missing runtime API', replace('MochizukiNrRuntime.dll', b'MochizukiNrGetFrameOrigin',
                                                    b'MochizukiNrBadFrameOrigin'),
                       'missing paired API in MochizukiNrRuntime.dll: MochizukiNrGetFrameOrigin'))
+        for dll in ('MochizukiNrRuntime.dll', 'OptiScaler.dll'):
+            cases.append((f'missing 2.1.20 grid API in {dll}', replace(dll, b'MochizukiNrHoldGridTyped',
+                                                                      b'MochizukiNrHoldGridBogus'),
+                          f'missing paired API in {dll}: MochizukiNrHoldGridTyped'))
         cases.append(('changed license', lambda c: c.update({'Licenses/F5_LICENSE.txt': b'bad'}),
                       f'unexpected {current} change: Licenses/F5_LICENSE.txt'))
     failed = 0
@@ -120,7 +127,7 @@ def main(old, new, old_ver, new_ver):
             # All three checks see re-sealed files. A failed CRC or stale manifest would not test the shader gates.
             shader = next(iter(tam.renodx217.CHANGED))
             broken = Path(tmp) / 'broken.zip'
-            mutate(os.environ['LEMMY_217_CI_ZIP'], broken, change_shader(shader))
+            mutate(os.environ['LEMMY_217_CI_ZIP'], broken, flip_last_bit(shader))
             try:
                 tam.assemble(broken, old, Path(tmp) / 'must-not-install.zip', os.environ['LEMMY_218_RUNTIMES'])
             except ValueError as error:
@@ -132,7 +139,7 @@ def main(old, new, old_ver, new_ver):
             spec = importlib.util.spec_from_file_location('audit', ROOT / 'tools/zip-denetim.py')
             audit = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(audit)
-            mutate(new, broken, change_shader(shader))
+            mutate(new, broken, flip_last_bit(shader))
             for linked in (True, False):
                 # With no environment variable, the ZIP itself must still trigger validation.
                 with patch.dict(os.environ):
