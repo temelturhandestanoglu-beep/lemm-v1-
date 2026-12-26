@@ -6,6 +6,10 @@ export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRIT
 data=${1:-data}
 tex=${2:-textures}
 python3 still.py "$data"
+python3 component.py "$data"
+python3 exposure.py --candidate component.py --out evidence/channel_exposure.json
+python3 transitions.py --candidate component.py --out evidence/channel_transitions.json
+python3 rails.py --candidate candidates.py --out evidence/rails.json
 python3 ../bagimsiz/directional.py --candidate candidates.py
 python3 boundary.py
 python3 transitions.py --candidate candidates.py --out evidence/transitions.json
