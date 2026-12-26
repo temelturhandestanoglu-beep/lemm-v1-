@@ -31,7 +31,7 @@ namespace DlssNr::Perf212 {
 enum class Stage { Wait };
 struct Scope { explicit Scope(Stage) {} };
 }
-unsigned created=0, closed=0;
+unsigned created=0, closed=0, cancelled=0;
 struct Fence {
     ComPtr<ID3D12Fence> target;
     ComPtr<ID3D12CommandQueue> queue;
@@ -46,6 +46,7 @@ struct Fence {
     }
 };
 struct Context {
+    struct { void Cancel(const char* reason) { assert(reason && *reason == 'd'); ++cancelled; } } gridWatch;
     Fence* fence;
     UINT64 serial=0;
     explicit Context(Fence* f):fence(f){}
@@ -119,7 +120,7 @@ int main() {
         ++c.serial;
         assert(c.WaitForFrame() && created==3 && closed==2);
     }
-    assert(closed==created);
+    assert(closed==created && cancelled==1);
     // A real abandoned registration, completed after its wait timed out.
     // Its signal is now pending while we wait for a newer, uncompleted value.
     ComPtr<ID3D12Fence> bridge;
