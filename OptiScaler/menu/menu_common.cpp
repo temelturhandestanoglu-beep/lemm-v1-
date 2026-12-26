@@ -13388,11 +13388,15 @@ void MenuCommon::Shutdown()
 
 void MenuCommon::HideMenu()
 {
+    // The next EndFrame is not guaranteed if the renderer failed.
+    OptiInput::SetMenuVisible(false);
     if (!_isVisible)
         return;
 
     _isVisible = false;
 
+    if (!ImGui::GetCurrentContext())
+        return;
     ImGuiIO& io = ImGui::GetIO();
     (void) io;
 

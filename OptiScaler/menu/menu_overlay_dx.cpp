@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <with_dx12/BridgeFence220.h>
 #include <dlssnr/amd/PresentExperimental.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include <dlssnr/backend/Selector.h>
@@ -48,7 +49,8 @@ static ID3D12GraphicsCommandList* g_pd3dCommandList = nullptr;
 static ID3D12CommandAllocator* g_commandAllocators[NUM_BACK_BUFFERS] = {};
 static ID3D12Resource* g_mainRenderTargetResource[NUM_BACK_BUFFERS] = {};
 static D3D12_CPU_DESCRIPTOR_HANDLE g_mainRenderTargetDescriptor[NUM_BACK_BUFFERS] = {};
-static std::unique_ptr<MenuBlur_Dx12> g_menuBlur;
+// Cleanup releases the blur with the fenced heap. No driver callbacks at process detach.
+static auto& g_menuBlur = *new std::unique_ptr<MenuBlur_Dx12>;
 
 // Tracks GPU completion of menu command lists so an allocator is never reset while still executing
 static ID3D12Fence* g_menuFence = nullptr;
@@ -58,6 +60,12 @@ static UINT64 g_allocatorFenceValues[NUM_BACK_BUFFERS] = {};
 // Allocators are used in draw order, not per back buffer. Keyed to the back buffer index the CPU would wait for the
 // menu draw only BufferCount presents back, behind whatever else is queued on the present queue
 static UINT g_menuSlot = 0;
+static UINT64 g_menuTimedOut = 0;
+static bool g_menuUnmarked = false;
+static bool g_menuCleanupPending = false;
+static bool g_menuClearPending = false;
+// Identity only. Never dereference this after Present or take an extra swapchain reference.
+static IDXGISwapChain* g_menuOwner = nullptr;
 
 // current command queue for dx12 swapchain
 static auto& currentSCCommandQueue = *new Microsoft::WRL::ComPtr<ID3D12CommandQueue>;
@@ -252,8 +260,10 @@ static void CreateRenderTargetDx12(ID3D12Device* device, IDXGISwapChain* pSwapCh
         ID3D12Resource* pBackBuffer = nullptr;
         auto result = pSwapChain->GetBuffer(i, IID_PPV_ARGS(&pBackBuffer));
 
-        if (result != S_OK)
+        if (result != S_OK || !pBackBuffer)
         {
+            for (UINT k = 0; k < i; ++k)
+                SAFE_RELEASE(g_mainRenderTargetResource[k]);
             LOG_ERROR("pSwapChain->GetBuffer: {:X}", (unsigned long) result);
             return;
         }
@@ -272,11 +282,69 @@ static void CreateRenderTargetDx12(ID3D12Device* device, IDXGISwapChain* pSwapCh
     LOG_INFO("done!");
 }
 
-static void CleanupRenderTargetDx12(bool clearQueue)
+// A completed event can refer to a previous registration. Only the fence proves retirement.
+// On a second failed Signal, keep the entire backend until a marker on THIS queue can be observed.
+static bool MenuRetired220(UINT64 target, bool cleanup)
+{
+    if (!g_menuFence)
+        return target == 0 && !g_menuUnmarked;
+    const UINT64 done = g_menuFence->GetCompletedValue();
+    if (done == UINT64_MAX)
+        return cleanup;
+    if (g_menuUnmarked)
+    {
+        if (!currentSCCommandQueue || currentSCCommandQueue->Signal(g_menuFence, g_menuFenceValue) != S_OK)
+            return false;
+        g_menuUnmarked = false;
+    }
+    if (done >= target)
+    {
+        if (done >= g_menuTimedOut)
+            g_menuTimedOut = 0;
+        return true;
+    }
+    if (g_menuTimedOut == target)
+        return false;
+    if (!g_menuFenceEvent || g_menuFence->SetEventOnCompletion(target, g_menuFenceEvent) != S_OK ||
+        BridgeFence220::WaitArmed(g_menuFence, g_menuFenceEvent, target, 2000) != WAIT_OBJECT_0)
+    {
+        g_menuTimedOut = target;
+        LOG_ERROR("INSERT skipped: menu fence {} has not completed", target);
+        return false;
+    }
+    g_menuTimedOut = 0;
+    return true;
+}
+
+static bool MarkMenu220()
+{
+    // Record the slot even when Signal itself fails. Never treat a submitted list as unused.
+    g_allocatorFenceValues[g_menuSlot] = ++g_menuFenceValue;
+    g_menuSlot = (g_menuSlot + 1) % NUM_BACK_BUFFERS;
+    if (currentSCCommandQueue->Signal(g_menuFence, g_menuFenceValue) == S_OK ||
+        currentSCCommandQueue->Signal(g_menuFence, g_menuFenceValue) == S_OK)
+        return true;
+    g_menuUnmarked = true;
+    LOG_ERROR("INSERT skipped: menu queue Signal failed twice");
+    return false;
+}
+
+static bool CleanupRenderTargetDx12(bool clearQueue)
 {
     if (!_isInited || !_dx12Device || State::Instance().isShuttingDown)
-        return;
+        return !g_menuCleanupPending;
 
+    clearQueue = clearQueue || g_menuClearPending;
+    if (!MenuRetired220(g_menuFenceValue, true))
+    {
+        g_menuCleanupPending = true;
+        g_menuClearPending = clearQueue;
+        MenuOverlayBase::HideMenu();
+        return false;
+    }
+
+    g_menuCleanupPending = g_menuClearPending = false;
+    g_menuOwner = nullptr;
     for (UINT i = 0; i < NUM_BACK_BUFFERS; ++i)
     {
         SAFE_RELEASE(g_mainRenderTargetResource[i]);
@@ -286,22 +354,6 @@ static void CleanupRenderTargetDx12(bool clearQueue)
 
     if (clearQueue)
     {
-        // With final-image NR the menu draws on XeFG's queue from XeFG's present thread: its last list may still run.
-        if (AmdPresentExperimental::IsTarget() && currentSCCommandQueue != nullptr && g_pd3dDeviceParam != nullptr)
-        {
-            ID3D12Fence* fence = nullptr;
-            HANDLE done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-            if (done != nullptr &&
-                SUCCEEDED(g_pd3dDeviceParam->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence))) &&
-                SUCCEEDED(currentSCCommandQueue->Signal(fence, 1)) &&
-                SUCCEEDED(fence->SetEventOnCompletion(1, done)) && WaitForSingleObject(done, 2000) != WAIT_OBJECT_0)
-            {
-                LOG_WARN("menu queue did not go idle in 2 s");
-            }
-            SAFE_RELEASE(fence);
-            if (done != nullptr)
-                CloseHandle(done);
-        }
         // Uses a descriptor from the ImGui heap, needs to go before it
         MenuCommon::SetBackgroundBlur(ImTextureID_Invalid);
         g_menuBlur.reset();
@@ -331,7 +383,8 @@ static void CleanupRenderTargetDx12(bool clearQueue)
             g_menuFenceEvent = nullptr;
         }
 
-        g_menuFenceValue = 0;
+        g_menuFenceValue = g_menuTimedOut = 0;
+        g_menuUnmarked = false;
         memset(g_allocatorFenceValues, 0, sizeof(g_allocatorFenceValues));
         g_menuSlot = 0;
 
@@ -343,6 +396,7 @@ static void CleanupRenderTargetDx12(bool clearQueue)
         _dx12Device = false;
         _isInited = false;
     }
+    return true;
 }
 
 static void CreateRenderTargetDx11(IDXGISwapChain* pSwapChain)
@@ -490,7 +544,10 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
     do
     {
         if (pSwapChainPlain->QueryInterface(IID_PPV_ARGS(&pSwapChain)) != S_OK || pSwapChain == nullptr)
+        {
+            MenuOverlayBase::HideMenu();
             return;
+        }
 
         if (!MenuOverlayBase::IsInited())
             break;
@@ -614,7 +671,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
         {
             LOG_ERROR("g_pd3dCommandList->Close: {0:X}", (unsigned long) result);
             MenuOverlayBase::HideMenu();
-            CleanupRenderTargetDx12(false);
+            CleanupRenderTargetDx12(true);
             pSwapChain->Release();
             return;
         }
@@ -631,12 +688,19 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
         }
 
         g_menuFence->SetName(L"MenuFence");
-        g_menuFenceValue = 0;
+        g_menuFenceValue = g_menuTimedOut = 0;
+        g_menuUnmarked = false;
         memset(g_allocatorFenceValues, 0, sizeof(g_allocatorFenceValues));
         g_menuSlot = 0;
 
-        DXGI_SWAP_CHAIN_DESC scDesc;
-        pSwapChain->GetDesc(&scDesc);
+        DXGI_SWAP_CHAIN_DESC scDesc {};
+        if (FAILED(pSwapChain->GetDesc(&scDesc)))
+        {
+            MenuOverlayBase::HideMenu();
+            CleanupRenderTargetDx12(true);
+            pSwapChain->Release();
+            return;
+        }
 
         ImGui_ImplDX12_InitInfo initInfo {};
         initInfo.Device = device;
@@ -652,7 +716,11 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
             [](ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE cpu_handle, D3D12_GPU_DESCRIPTOR_HANDLE gpu_handle)
         { return g_pd3dSrvDescHeapAlloc.Free(cpu_handle, gpu_handle); };
 
-        ImGui_ImplDX12_Init(&initInfo);
+        if (!ImGui_ImplDX12_Init(&initInfo))
+        {
+            MenuOverlayBase::HideMenu();
+            CleanupRenderTargetDx12(true);
+        }
 
         pSwapChain->Release();
         return;
@@ -664,6 +732,8 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
         if (!g_mainRenderTargetResource[0])
         {
             CreateRenderTargetDx12(device, pSwapChain);
+            if (!g_mainRenderTargetResource[0])
+                MenuOverlayBase::HideMenu();
             pSwapChain->Release();
             return;
         }
@@ -677,6 +747,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
 
             if (backBufferIdx >= NUM_BACK_BUFFERS || !g_mainRenderTargetResource[backBufferIdx])
             {
+                MenuOverlayBase::HideMenu();
                 pSwapChain->Release();
                 return;
             }
@@ -705,27 +776,18 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
                 const bool blurMenu = blurReady && MenuCommon::BackgroundBlurUsed();
                 ID3D12CommandAllocator* commandAllocator = g_commandAllocators[g_menuSlot];
 
-                // Previous command list recorded with this allocator might still be executing
-                const UINT64 waitValue = g_allocatorFenceValues[g_menuSlot];
-                if (g_menuFence != nullptr && g_menuFence->GetCompletedValue() < waitValue)
+                if (!g_menuFence || !MenuRetired220(g_allocatorFenceValues[g_menuSlot], false))
                 {
-                    DWORD waitResult = WAIT_FAILED;
-
-                    if (g_menuFence->SetEventOnCompletion(waitValue, g_menuFenceEvent) == S_OK)
-                        waitResult = WaitForSingleObject(g_menuFenceEvent, 2000);
-
-                    if (waitResult != WAIT_OBJECT_0)
-                    {
-                        LOG_ERROR("Menu fence wait failed: {:X}", waitResult);
-                        pSwapChain->Release();
-                        return;
-                    }
+                    MenuOverlayBase::HideMenu();
+                    pSwapChain->Release();
+                    return;
                 }
 
                 auto result = commandAllocator->Reset();
                 if (result != S_OK)
                 {
                     LOG_ERROR("commandAllocator->Reset: {0:X}", (unsigned long) result);
+                    MenuOverlayBase::HideMenu();
                     CleanupRenderTargetDx12(false);
                     pSwapChain->Release();
                     return;
@@ -743,6 +805,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
                 if (result != S_OK)
                 {
                     LOG_ERROR("g_pd3dCommandList->Reset: {0:X}", (unsigned long) result);
+                    MenuOverlayBase::HideMenu();
                     pSwapChain->Release();
                     return;
                 }
@@ -773,6 +836,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
                 if (result != S_OK)
                 {
                     LOG_ERROR("g_pd3dCommandList->Close: {0:X}", (unsigned long) result);
+                    MenuOverlayBase::HideMenu();
                     CleanupRenderTargetDx12(true);
                     pSwapChain->Release();
                     return;
@@ -781,18 +845,8 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
                 ID3D12CommandList* ppCommandLists[] = { g_pd3dCommandList };
                 currentSCCommandQueue->ExecuteCommandLists(1, ppCommandLists);
 
-                if (g_menuFence != nullptr)
-                {
-                    result = currentSCCommandQueue->Signal(g_menuFence, ++g_menuFenceValue);
-
-                    if (result == S_OK)
-                        g_allocatorFenceValues[g_menuSlot] = g_menuFenceValue;
-                    else
-                        LOG_ERROR("Menu fence Signal: {:X}", (unsigned long) result);
-                }
-
-                // The submitted list still uses this allocator, never reset it on the next draw
-                g_menuSlot = (g_menuSlot + 1) % NUM_BACK_BUFFERS;
+                if (!MarkMenu220())
+                    MenuOverlayBase::HideMenu();
             }
         }
         else
@@ -810,7 +864,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
 
 ID3D12GraphicsCommandList* MenuOverlayDx::MenuCommandList() { return g_pd3dCommandList; }
 
-void MenuOverlayDx::CleanupRenderTarget(bool clearQueue, HWND hWnd)
+bool MenuOverlayDx::CleanupRenderTarget(bool clearQueue, HWND hWnd)
 {
     LOG_FUNC();
     if (clearQueue)
@@ -824,13 +878,12 @@ void MenuOverlayDx::CleanupRenderTarget(bool clearQueue, HWND hWnd)
         fg->Deactivate();
     }
 
-    std::unique_lock lock(_overlayMutex, std::defer_lock);
-    if (AmdPresentExperimental::IsTarget())
-        lock.lock();
+    std::unique_lock lock(_overlayMutex);
     if (_dx11Device)
         CleanupRenderTargetDx11(false);
     else
-        CleanupRenderTargetDx12(clearQueue);
+        return CleanupRenderTargetDx12(clearQueue);
+    return true;
 }
 
 void MenuOverlayDx::HoldForResize(bool hold) { _heldForResize = hold; }
@@ -949,11 +1002,22 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     // order, where it claimed the backend first.
     // A single-queue overlay cannot submit to rotating per-buffer queues.
     // This guard is deliberately after NR and the pre-overlay screenshot.
+    // Only the owner can cancel input. A competing Present or a resize is transient.
+    auto cancelOwner = [&]() {
+        if (!_heldForResize && g_menuOwner == pSwapChain && MenuOverlayBase::Handle() == hWnd)
+            MenuOverlayBase::HideMenu();
+    };
     if (State::Instance().menuOverlayIsVulkan || !singlePresentQueue)
     {
         static std::atomic_flag reported = ATOMIC_FLAG_INIT;
         if (!singlePresentQueue && !reported.test_and_set())
             LOG_WARN("INSERT skipped: swapchain buffers use different or unverified queues");
+        if (!State::Instance().menuOverlayIsVulkan)
+        {
+            std::unique_lock guard(_overlayMutex, std::try_to_lock);
+            if (guard.owns_lock())
+                cancelOwner();
+        }
         return;
     }
 
@@ -973,6 +1037,9 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     Microsoft::WRL::ComPtr<ID3D11Device> device;
     Microsoft::WRL::ComPtr<ID3D12Device> device12;
 
+    if (g_menuCleanupPending && !CleanupRenderTargetDx12(g_menuClearPending))
+        return;
+
     // Never reuse a previous Present's DX12 pointer when identification fails.
     if (SUCCEEDED(pDevice->QueryInterface(IID_PPV_ARGS(&device))) && device)
     {
@@ -986,13 +1053,19 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     else
     {
         if (_dx11Device || FAILED(pDevice->QueryInterface(IID_PPV_ARGS(&cq))) || !cq)
+        {
+            cancelOwner();
             return;
+        }
 
         Microsoft::WRL::ComPtr<IUnknown> real;
         if (CheckForRealObject(__FUNCTION__, cq.Get(), real.GetAddressOf()))
         {
             if (FAILED(real->QueryInterface(IID_PPV_ARGS(&native))) || !native)
+            {
+                cancelOwner();
                 return;
+            }
         }
         else
             native = cq;
@@ -1003,6 +1076,7 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             static std::atomic_flag reported = ATOMIC_FLAG_INIT;
             if (!reported.test_and_set())
                 LOG_WARN("INSERT skipped: DX12 presentation queue or device not verified");
+            cancelOwner();
             return;
         }
 
@@ -1014,10 +1088,14 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
                 static std::atomic_flag reported = ATOMIC_FLAG_INIT;
                 if (!reported.test_and_set())
                     LOG_WARN("INSERT skipped: existing menu belongs to another queue on this window");
+                cancelOwner();
                 return;
             }
-            CleanupRenderTargetDx12(true);
+            if (!CleanupRenderTargetDx12(true))
+                return;
         }
+        if (_isInited && _dx12Device && MenuOverlayBase::Handle() != hWnd && !CleanupRenderTargetDx12(true))
+            return;
         if (currentSCCommandQueue.Get() != native.Get())
             currentSCCommandQueue = native;
         _dx12Device = true;
@@ -1066,7 +1144,10 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         if (_dx11Device)
             RenderImGui_DX11(pSwapChain);
         else if (_dx12Device)
+        {
+            g_menuOwner = pSwapChain;
             RenderImGui_DX12(pSwapChain);
+        }
     }
 
     // The same frame again with the menu drawn on it, when the screenshot asked for that copy: the D3D11 draw and

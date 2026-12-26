@@ -797,7 +797,12 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers(UINT BufferCount, UINT Widt
     const auto guides = finalImage ? AmdPresentExperimental::LastGuides() : AmdPresentExperimental::Guides {};
     if (finalImage)
         MenuOverlayDx::HoldForResize(true);
-    MenuOverlayDx::CleanupRenderTarget(!finalImage, _handle);
+    if (!MenuOverlayDx::CleanupRenderTarget(!finalImage, _handle))
+    {
+        if (finalImage)
+            MenuOverlayDx::HoldForResize(false);
+        return BridgeFence220::ResizeFailure(_copyFence);
+    }
     _ReleaseInteropBackBuffers();
     if (finalImage && _fgSwapChain != nullptr)
         WaitForFgBackBuffers(_fgSwapChain);
@@ -1076,7 +1081,12 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
     const auto guides = finalImage ? AmdPresentExperimental::LastGuides() : AmdPresentExperimental::Guides {};
     if (finalImage)
         MenuOverlayDx::HoldForResize(true);
-    MenuOverlayDx::CleanupRenderTarget(!finalImage, _handle);
+    if (!MenuOverlayDx::CleanupRenderTarget(!finalImage, _handle))
+    {
+        if (finalImage)
+            MenuOverlayDx::HoldForResize(false);
+        return BridgeFence220::ResizeFailure(_copyFence);
+    }
     _ReleaseInteropBackBuffers();
     if (finalImage && _fgSwapChain != nullptr)
         WaitForFgBackBuffers(_fgSwapChain);
@@ -1776,7 +1786,12 @@ bool Dx11wDx12SC::_ResizeFgToReal()
     const auto guides = finalImage ? AmdPresentExperimental::LastGuides() : AmdPresentExperimental::Guides {};
     if (finalImage)
         MenuOverlayDx::HoldForResize(true);
-    MenuOverlayDx::CleanupRenderTarget(!finalImage, _handle);
+    if (!MenuOverlayDx::CleanupRenderTarget(!finalImage, _handle))
+    {
+        if (finalImage)
+            MenuOverlayDx::HoldForResize(false);
+        return false;
+    }
     _ReleaseInteropBackBuffers();
     WaitForFgBackBuffers(_fgSwapChain);
     const HRESULT result = _fgSwapChain->ResizeBuffers(0, real.BufferDesc.Width, real.BufferDesc.Height,
