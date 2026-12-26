@@ -43,4 +43,4 @@ glslangValidator -V --target-env vulkan1.3 "${flags[@]}" tests/fast217.comp -o "
 if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-|[[:space:]]ERROR[[:space:]]' "$tmp/log"; then exit 1; fi
 
 # Temporary hook for the paired B-read experiment in this research branch.
-bash arastirma/sade-v4/bkontrol/inject.sh "$base"
+bash arastirma/sade-v4/bkontrol/batch.sh "$base"
