@@ -2,16 +2,53 @@ name: Sade V4 - isolated Vulkan research
 on:
   push:
     branches: ['work/lemmylevni-2.1.19-sade-v4']
-    paths: ['arastirma/sade-v4/lab/**', '.github/workflows/sade-v4.yml']
+    paths:
+      - '.github/workflows/sade-v4.yml'
+      - 'arastirma/sade-v4/select_tests.py'
+      - 'arastirma/sade-v4/v3.sha256'
+      - 'arastirma/sade-v4/lab/**'
+      - 'arastirma/sade-v4/one/**'
+      - 'arastirma/sade-v4/flash/**'
+      - 'arastirma/sade-v4/check/**'
+      - 'arastirma/sade-v4/input/**'
+      - 'arastirma/sade-v4/area/**'
+      - 'arastirma/sade-v4/tone/**'
+      - 'arastirma/sade-v4/pulse/**'
 permissions:
   contents: read
 jobs:
+  select:
+    runs-on: ubuntu-24.04
+    outputs:
+      series: ${{ steps.scope.outputs.series }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: scope
+        env:
+          BASE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          changed="$RUNNER_TEMP/changed"
+          if [[ $(git rev-parse HEAD^ 2>/dev/null || true) == "$BASE" ]]; then
+            git diff --name-only HEAD^ HEAD > "$changed"
+          else
+            printf '%s\n' '.github/workflows/sade-v4.yml' > "$changed"
+          fi
+          echo "series=$(python3 -I -B arastirma/sade-v4/select_tests.py < "$changed")" >> "$GITHUB_OUTPUT"
   replay:
+    needs: select
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
+        series: ${{ fromJSON(needs.select.outputs.series) }}
         edit: [base, alt]
     env:
+      SERIES: ${{ matrix.series }}
       EDIT: ${{ matrix.edit }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -35,8 +72,4 @@ jobs:
           build.slangc = lambda _: Path(sys.argv[1])
           build.main('third_party/mochizuki', sys.argv[3]+'/v3', sys.argv[3]+'/scratch', sys.argv[2])
           PY
-          if [[ -f arastirma/sade-v4/lab/run.sh ]]; then
-            bash arastirma/sade-v4/lab/run.sh "$RUNNER_TEMP/v3"
-          else
-            bash tests/sade217.sh "$RUNNER_TEMP/v3"
-          fi
+          bash "arastirma/sade-v4/$SERIES/run.sh" "$RUNNER_TEMP/v3"
