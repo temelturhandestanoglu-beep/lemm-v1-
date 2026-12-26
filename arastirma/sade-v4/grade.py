@@ -203,5 +203,36 @@ def pulse():
                     a[key2]=a.get(key2,0)+(d[k+'now' if not k else k+'new']>d[k+'old'])
         check(seen=={(i,p,m) for i in range(4,40) for p in (2,3) for m in 'FG'},'incomplete pulse grid')
     return out
+
+def confirm():
+    columns='changed bad not_exact protected boundaries worse_gradients worse_group_gradients max_increase old_l1 after_l1'.split()
+    stats={}
+    for n in NETS:
+        rows=(DIR/f'confirm-{n}.txt').read_text().splitlines()
+        check(rows[-1]=='GUARDED 1536 frames 56 records 456 protected','incomplete confirmation')
+        code=[r.split() for r in rows if r.startswith('STATIC ')]
+        check(len(code)==2 and [z[1] for z in code]==['v3','J'] and code[0][2:5]==code[1][2:5],'static mismatch')
+        for line in rows[:-1]:
+            if line.startswith('STATIC '): continue
+            z=line.split()
+            check(z[0]=='GUARD',line)
+            i,mode,change=map(int,z[1:4])
+            check((n,i,mode) not in stats and change>=0,line)
+            if i>=46 or mode in (2,3,4,5):check(change==0,'protected mode')
+            if mode in (0,1):
+                vals=list(map(int,z[4:]))
+                check(len(vals)==len(columns) and min(vals)>=0 and vals[0]==change,line)
+                stats[n,i,mode]=dict(zip(columns,vals))
+            else:
+                check(len(z)==4,line)
+                stats[n,i,mode]=dict(changed=change)
+    check(stats.keys()=={(n,i,m) for n in NETS for i in range(40,48) for m in range(7)},'incomplete confirmation coverage')
+    out={}
+    for m in range(7):
+        rows=[s for (n,i,mode),s in stats.items() if mode==m]
+        out[m]={k:(max if k=='max_increase' else sum)(s[k] for s in rows) for k in rows[0]}
+        out[m]['active_cases']=sum(s['changed']>0 for s in rows)
+    check(out[0]['changed']>0,'inactive J')
+    return out
 if __name__=='__main__':
-    print(json.dumps(dict(**report(),fg=tones(),ce=phase(),hi=phase('hi'),jk=phase('jk'),pulse=pulse()),indent=1,allow_nan=False))
+    print(json.dumps(dict(**report(),fg=tones(),ce=phase(),hi=phase('hi'),jk=phase('jk'),pulse=pulse(),confirm=confirm()),indent=1,allow_nan=False))

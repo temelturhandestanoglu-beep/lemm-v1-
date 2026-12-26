@@ -1,5 +1,5 @@
 import unittest
-from grade import DIR,phase,report,tones,load,pulse
+from grade import DIR,phase,report,tones,load,pulse,confirm
 
 class Cases(unittest.TestCase):
     def setUp(self):
@@ -51,4 +51,22 @@ class Cases(unittest.TestCase):
             for group in ('repeat','independent','new','final'):
                 self.assertIn(method+'_'+group,result)
             self.assertEqual(sum(result[method+'_style1'].values()),0)
+    def test_confirmation(self):
+        z=confirm()
+        self.assertEqual(len(z),7)
+        self.assertTrue(z[0]['changed'])
+        self.assertEqual(z[0]['worse_gradients']+z[1]['worse_gradients'],34445)
+        self.assertEqual((z[0]['max_increase'],z[1]['max_increase']),(14,5))
+        for mode in [0,1]:
+            self.assertEqual(z[mode]['worse_gradients'],z[mode]['worse_group_gradients'])
+            self.assertEqual(z[mode]['bad']+z[mode]['not_exact']+z[mode]['protected'],0)
+        for m in (2,3,4,5):self.assertEqual(z[m]['changed'],0)
+    def test_j_recovery(self):
+        a=phase('jk')
+        for group in ('repeat','independent','new','final'):
+            z=a['J_'+group]
+            for part in ('active','return'):
+                self.assertEqual(z[part]['affected'],z[part]['exact'])
+                self.assertEqual(z[part]['worse']+z[part]['colour_worse'],0)
+            self.assertEqual(z['before']['affected']+z['rest']['affected'],0)
 if __name__=='__main__':unittest.main()

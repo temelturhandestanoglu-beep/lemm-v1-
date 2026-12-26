@@ -1,0 +1,17 @@
+--- a/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
++++ b/third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+@@ -819,6 +819,14 @@
+     }
+     // Nothing moves and nothing has changed around here: both passes have measured this very picture.
+     const float still = slow ? (1.0 - smoothstep(0.25, 0.75, speed)) * (1.0 - smoothstep(0.75 / 255.0, 2.5 / 255.0, change)) : 0.0;
++    // If B saw an empty neighbourhood at low strength, use its fresh response as A.
++    if (pc.slot == 1u && pc.strength_delta < -0.5 && g_new == 0.0 && slow &&
++        pc.styles == 0u && pc.inten.x == 1.0 && pc.inten.y == 1.0 &&
++        all(equal(g_into,here)) && area == 0.0 && used == 0.0) {
++        float any_support = 0.0;
++        [[unroll]] for (int k=0;k<9;++k) any_support = max(any_support,s_usable[25+k]);
++        if (any_support == 0.0) share=mix(share,fresh,1.0-smoothstep(-1.0,-0.5,pc.strength_delta));
++    }
+     return mix(share, old_share, max(still, fits));
+ }
+ // The settled wall around a place just uncovered: what the two passes make of the same wall is known from its like-coloured
