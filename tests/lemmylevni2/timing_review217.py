@@ -753,8 +753,33 @@ for file, (before, after, edits) in REVIEW_220.items():
     REVIEW[file] = (REVIEW[file][0], after, edits)
 
 
+# NR Control 0.1.2 hotfix. Keep the original FG and menu timing proofs byte-for-byte.
+REVIEW_220_CONTROL = {
+    'OptiScaler/wrapped/wrapped_swapchain.cpp': ('9c7cffacd692f585e15a8e469d8a0a22ee53d5d0', '362022866e1f6844ba5639a5d759de57b9919c96', (
+        (180, 181, b''),
+        (365, 367, b'                            const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP)\n'),
+        (571, 573, b'        MenuOverlayDx::Present(pSwapChain, SyncInterval, Flags, pPresentParameters, pDevice, hWnd, isUWP);\n'),
+        (1212, 1213, b'        result = LocalPresent(_real, SyncInterval, Flags, nullptr, _device, _handle, _uwp);\n'),
+        (1420, 1423, b''),
+        (1589, 1590, b'        result = LocalPresent(_real1, SyncInterval, Flags, pPresentParameters, _device, _handle, _uwp);\n'),
+        (1759, 1759, b'    if (*ppPresentQueue != nullptr)\n    {\n        auto state = &State::Instance();\n        state->currentCommandQueue = (ID3D12CommandQueue*) *ppPresentQueue;\n        _device = state->currentCommandQueue;\n    }\n\n'),
+        (1894, 1909, b''),
+    )),
+    'OptiScaler/wrapped/wrapped_swapchain.h': ('7d5660dba34c0bd1dc682cdd67b2fdcc96b4147a', '22be7313b1ec9bff4443c4d19f9fd1e50f8bcef2', (
+        (100, 101, b''),
+    )),
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('366a40e4397a789fbb7a7b2ddc5366da54eb191c', '261e0b101123a32b43aee2e379ee10b49fda8111', (
+        (271, 272, b'             (ten && !State::Instance().outputColorSpace.valid)))\n'),
+    )),
+}
+for file, (before, after, edits) in REVIEW_220_CONTROL.items():
+    if file in REVIEW and before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent of a reviewed change " + file)
+    REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

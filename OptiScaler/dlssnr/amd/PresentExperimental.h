@@ -95,8 +95,9 @@ inline bool SdrBackBuffer(DXGI_FORMAT f)
 {
     if (f == DXGI_FORMAT_R8G8B8A8_UNORM || f == DXGI_FORMAT_B8G8R8A8_UNORM)
         return true;
-    return f == DXGI_FORMAT_R10G10B10A2_UNORM &&
-           State::Instance().outputColorSpace.dxgiColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+    const auto& output = PresentOutput::current;
+    return f == DXGI_FORMAT_R10G10B10A2_UNORM && output.format == f && output.space.valid &&
+           output.space.dxgiColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
 }
 // A resize notification is not guaranteed for resource-based interop. Ignore temporary targets.
 // Wait for three matching observations, a completed frame and free guide retirement slots.
@@ -118,7 +119,7 @@ struct ResizeWatch
 };
 inline const char* UnsupportedNote(DXGI_FORMAT f)
 {
-    return f == DXGI_FORMAT_R10G10B10A2_UNORM ? "10-bit in an HDR colour space" : "not RGBA8, BGRA8 or 10-bit SDR";
+    return f == DXGI_FORMAT_R10G10B10A2_UNORM ? "10-bit without confirmed full-range SDR" : "not RGBA8, BGRA8 or 10-bit SDR";
 }
 inline void Transition(ID3D12GraphicsCommandList* c, ID3D12Resource* r, D3D12_RESOURCE_STATES a,
                        D3D12_RESOURCE_STATES b)
@@ -1348,7 +1349,7 @@ struct Context
             const bool sdr = cfg.MochizukiRenoSourceEncoding.value_or_default() <= 1u;
             const bool rgb10 = sdr && format == DXGI_FORMAT_R10G10B10A2_UNORM;
             const bool legacy = cfg.LemmyMatchMigrated;
-            const bool match10 = rgb10 && State::Instance().outputColorSpace.valid && !legacy;
+            const bool match10 = rgb10 && SdrBackBuffer(format) && !legacy;
             guard.temporal = sdr8 && cfg.LemmyGuardTemporal.value_or_default();
             guard.halo = sdr && cfg.LemmyGuardHalo.value_or_default();
             guard.sade = guard.halo && mochizuki && AmdPreSr::GoruntuKoruma::SadeRuns(cfg);
@@ -1874,6 +1875,7 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         }
         ComPtr<ID3D12Resource> b;
         Check(swap->GetBuffer(swap->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&b)));
+        PresentOutput output(sc); // FG also calls Render before the overlay's Present.
         context->pipelined = pipelined;
         context->Frame(b.Get(), D3D12_RESOURCE_STATE_PRESENT, directory, s, nullptr, neural, guides != nullptr,
                        terminal);

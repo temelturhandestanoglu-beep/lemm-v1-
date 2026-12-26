@@ -23,7 +23,7 @@ def gate():
     present = (AMD / 'PresentExperimental.h').read_text(encoding='utf-8-sig')
     guard = (AMD / 'GoruntuKoruma.h').read_text(encoding='utf-8-sig')
     assert 'if (!SdrBackBuffer(desc.Format))' in present
-    assert 'if (desc.SampleDesc.Count != 1 || !SdrBackBuffer(sharedFormat))' in present
+    assert 'if (desc.SampleDesc.Count != 1 || desc.MipLevels != 1 || desc.ArraySize != 1 || !SdrBackBuffer(sharedFormat))' in present
     assert 'if (desc.SampleDesc.Count != 1 || !SdrBackBuffer(twin))' in present
     assert 'guard, f.reset' in present
     start = present.index('inline bool SdrBackBuffer(')
@@ -42,8 +42,10 @@ enum class MochizukiPlace { Legacy, Present };
 MochizukiPlace MochizukiPlacementNow() { return MochizukiPlace::Legacy; }
 } }
 namespace Admission213 {
+namespace PresentOutput {
+struct { DXGI_FORMAT format; struct { int dxgiColorSpace; bool valid; } space; } current;
+}
 struct State {
-    struct { int dxgiColorSpace = 0; bool valid = true; } outputColorSpace;
     void* currentFeature = nullptr;
     static State& Instance() { static State s; return s; }
 };
@@ -60,10 +62,12 @@ struct Config {
 """ + predicate + '\n' + fields + r"""
 template<class T> bool Select(T& guard, DXGI_FORMAT format, int space, bool temporal, int mode,
                               const Config* profile = nullptr, bool* warning = nullptr,
-                              bool referenceVerified = false, bool valid = true, bool mayLag = false) {
-    State::Instance().outputColorSpace.dxgiColorSpace = space;
-    State::Instance().outputColorSpace.valid = valid;
-    if (!SdrBackBuffer(format)) return false;
+                              bool referenceVerified = false, bool valid = true, bool mayLag = false, bool* admitted = nullptr) {
+    PresentOutput::current = {format, {space, valid}};
+    // The exhaustive settings test checks BOTH admission and the downstream
+    // controls, even for synthetic frames now rejected before the guard runs.
+    if (admitted) *admitted = SdrBackBuffer(format);
+    else if (!SdrBackBuffer(format)) return false;
     struct Backend { bool lag; bool MayShowDelayed() const { return lag; } } backend {mayLag};
     const auto* mochizuki = &backend;
     struct { bool terminalImage = true; } in;
@@ -138,7 +142,9 @@ void Test() {
         const bool pause = (delayed || mayLag) && !late;
         bool warning = !(pause && requested);
         Settings s;
-        assert(Select(s, f, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c, &warning, verified, valid, mayLag));
+        bool admitted = ten && !valid;
+        assert(Select(s, f, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c, &warning, verified, valid, mayLag, &admitted));
+        assert(admitted == (!ten || valid));
         assert(warning == (pause && requested));
         assert(s.halo == (!pause && c.LemmyGuardHalo.v));
         assert(s.sade == (!pause && (mask & 2) && interleaved));
@@ -159,6 +165,8 @@ void Test() {
         c.LemmyLevelMatch.v = .5f;
         c.LemmyGuardTemporal.v = true;
         Settings s;
+        assert(!Select(s, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,
+                       false, 0, &c, nullptr, false, false));
         assert(Select(s, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c));
         assert(s.levelMatch == (encoding <= 1u ? .5f : 0.f) && !s.temporal && !s.tone && !s.colour);
         for (auto space : {DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020, DXGI_COLOR_SPACE_RGB_STUDIO_G22_NONE_P709})

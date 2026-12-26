@@ -38,11 +38,12 @@ static ID3D11Texture2D* _targetView = nullptr;
 static std::unique_ptr<MenuBlur_Dx11> g_menuBlurDx11;
 
 // for dx12
-static ID3D12Device* g_pd3dDeviceParam = nullptr;
+// Release both COM references in CleanupRenderTargetDx12. As in AmdBridge,
+// a late static destructor must never call into the driver during process exit.
+static auto& g_pd3dDeviceParam = *new Microsoft::WRL::ComPtr<ID3D12Device>;
 static ID3D12DescriptorHeap* g_pd3dRtvDescHeap = nullptr;
 static ID3D12DescriptorHeap* g_pd3dSrvDescHeap = nullptr;
 static DescriptorHeapAllocator g_pd3dSrvDescHeapAlloc;
-static ID3D12CommandQueue* g_pd3dCommandQueue = nullptr;
 static ID3D12GraphicsCommandList* g_pd3dCommandList = nullptr;
 static ID3D12CommandAllocator* g_commandAllocators[NUM_BACK_BUFFERS] = {};
 static ID3D12Resource* g_mainRenderTargetResource[NUM_BACK_BUFFERS] = {};
@@ -59,7 +60,7 @@ static UINT64 g_allocatorFenceValues[NUM_BACK_BUFFERS] = {};
 static UINT g_menuSlot = 0;
 
 // current command queue for dx12 swapchain
-static IUnknown* currentSCCommandQueue = nullptr;
+static auto& currentSCCommandQueue = *new Microsoft::WRL::ComPtr<ID3D12CommandQueue>;
 
 // status
 static bool _isInited = false;
@@ -173,11 +174,45 @@ static bool CheckForRealObject(std::string functionName, IUnknown* pObject, IUnk
     if (qResult == S_OK && *ppRealObject != nullptr)
     {
         LOG_INFO("{} Streamline proxy found!", functionName);
-        (*ppRealObject)->Release();
         return true;
     }
 
     return false;
+}
+
+static bool SameMenuObject(IUnknown* a, IUnknown* b)
+{
+    if (!a || !b)
+        return false;
+    if (a == b)
+        return true;
+    Microsoft::WRL::ComPtr<IUnknown> left, right;
+    return SUCCEEDED(a->QueryInterface(IID_PPV_ARGS(&left))) && left &&
+           SUCCEEDED(b->QueryInterface(IID_PPV_ARGS(&right))) && left.Get() == right.Get();
+}
+
+// Some proxies ignore the requested IID. Only use the interface that QI confirms.
+template <class T> static Microsoft::WRL::ComPtr<T> MenuChainDevice(IDXGISwapChain* chain)
+{
+    Microsoft::WRL::ComPtr<T> raw, checked;
+    if (SUCCEEDED(chain->GetDevice(IID_PPV_ARGS(&raw))) && raw &&
+        SUCCEEDED(static_cast<IUnknown*>(raw.Get())->QueryInterface(IID_PPV_ARGS(&checked))))
+        return checked;
+    return {};
+}
+
+// The wrapper supplies the queue used to create (or successfully resize) this
+// chain. Where DXGI exposes the queue, even another direct queue on the same
+// device is wrong. DXVK may only expose its device, so check that owner instead.
+static bool MenuQueueMatches(IDXGISwapChain* chain, ID3D12CommandQueue* created, ID3D12CommandQueue* native,
+                             ID3D12Device* owner)
+{
+    if (!chain || !created || !native || !owner || native->GetDesc().Type != D3D12_COMMAND_LIST_TYPE_DIRECT ||
+        owner->GetDeviceRemovedReason() != S_OK)
+        return false;
+    if (auto queue = MenuChainDevice<ID3D12CommandQueue>(chain))
+        return SameMenuObject(queue.Get(), native) || SameMenuObject(queue.Get(), created);
+    return SameMenuObject(MenuChainDevice<ID3D12Device>(chain).Get(), owner);
 }
 
 static int GetCorrectDXGIFormat(int eCurrentFormat)
@@ -258,7 +293,7 @@ static void CleanupRenderTargetDx12(bool clearQueue)
             HANDLE done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
             if (done != nullptr &&
                 SUCCEEDED(g_pd3dDeviceParam->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence))) &&
-                SUCCEEDED(((ID3D12CommandQueue*) currentSCCommandQueue)->Signal(fence, 1)) &&
+                SUCCEEDED(currentSCCommandQueue->Signal(fence, 1)) &&
                 SUCCEEDED(fence->SetEventOnCompletion(1, done)) && WaitForSingleObject(done, 2000) != WAIT_OBJECT_0)
             {
                 LOG_WARN("menu queue did not go idle in 2 s");
@@ -300,12 +335,10 @@ static void CleanupRenderTargetDx12(bool clearQueue)
         memset(g_allocatorFenceValues, 0, sizeof(g_allocatorFenceValues));
         g_menuSlot = 0;
 
-        if (g_pd3dCommandQueue != nullptr)
-            g_pd3dCommandQueue = nullptr;
+        currentSCCommandQueue = nullptr;
+        g_pd3dDeviceParam = nullptr;
 
         g_pd3dSrvDescHeapAlloc.Destroy();
-
-        // SAFE_RELEASE(g_pd3dDeviceParam);
 
         _dx12Device = false;
         _isInited = false;
@@ -483,7 +516,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
     LOG_FUNC();
 
     // Get device from swapchain
-    ID3D12Device* device = g_pd3dDeviceParam;
+    ID3D12Device* device = g_pd3dDeviceParam.Get();
 
     ImGuiIO& io = ImGui::GetIO();
     (void) io;
@@ -607,7 +640,7 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
 
         ImGui_ImplDX12_InitInfo initInfo {};
         initInfo.Device = device;
-        initInfo.CommandQueue = (ID3D12CommandQueue*) currentSCCommandQueue;
+        initInfo.CommandQueue = currentSCCommandQueue.Get();
         initInfo.NumFramesInFlight = NUM_BACK_BUFFERS;
         initInfo.RTVFormat = scDesc.BufferDesc.Format;
         initInfo.DSVFormat = DXGI_FORMAT_UNKNOWN;
@@ -746,11 +779,11 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
                 }
 
                 ID3D12CommandList* ppCommandLists[] = { g_pd3dCommandList };
-                ((ID3D12CommandQueue*) currentSCCommandQueue)->ExecuteCommandLists(1, ppCommandLists);
+                currentSCCommandQueue->ExecuteCommandLists(1, ppCommandLists);
 
                 if (g_menuFence != nullptr)
                 {
-                    result = ((ID3D12CommandQueue*) currentSCCommandQueue)->Signal(g_menuFence, ++g_menuFenceValue);
+                    result = currentSCCommandQueue->Signal(g_menuFence, ++g_menuFenceValue);
 
                     if (result == S_OK)
                         g_allocatorFenceValues[g_menuSlot] = g_menuFenceValue;
@@ -803,8 +836,12 @@ void MenuOverlayDx::CleanupRenderTarget(bool clearQueue, HWND hWnd)
 void MenuOverlayDx::HoldForResize(bool hold) { _heldForResize = hold; }
 
 void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT Flags,
-                            const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP)
+                            const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP,
+                            bool singlePresentQueue)
 {
+    if (!pSwapChain || !pDevice)
+        return;
+    PresentOutput output(pSwapChain);
     // D3D10: the frame crosses to OptiScaler's own D3D11 device, NR and the menu run there, and it comes back. Only
     // with NR without upscaling on; otherwise OptiScaler leaves a D3D10 game's frames alone, as before.
     Microsoft::WRL::ComPtr<ID3D10Device> device10;
@@ -825,7 +862,7 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             AmdPresentExperimental::RenderTexture11(frame, device11, Util::DllPath().parent_path(), settings);
         }
         _dx10Target = frame;
-        Present(pSwapChain, SyncInterval, Flags, pPresentParameters, device11, hWnd, isUWP);
+        Present(pSwapChain, SyncInterval, Flags, pPresentParameters, device11, hWnd, isUWP, singlePresentQueue);
         _dx10Target = nullptr;
         AmdPresentExperimental::End10();
         return;
@@ -910,7 +947,9 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     // MenuOverlayVk holds io.BackendRendererUserData, so ImGui_ImplDX11/DX12 would run against its
     // data. MenuOverlayVk stands down for vkd3d-proton D3D12 swapchains; this covers the reverse
     // order, where it claimed the backend first.
-    if (State::Instance().menuOverlayIsVulkan)
+    // A single-queue overlay cannot submit to rotating per-buffer queues.
+    // This guard is deliberately after NR and the pre-overlay screenshot.
+    if (State::Instance().menuOverlayIsVulkan || !singlePresentQueue)
         return;
 
     std::unique_lock lock(_overlayMutex, std::defer_lock);
@@ -920,36 +959,53 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         if (_heldForResize)
             return;
     }
+    else if (!lock.try_lock())
+        return; // Another Present is drawing. Do not stall an FG thread for the menu.
 
     LOG_DEBUG("");
 
-    ID3D12CommandQueue* cq = nullptr;
-    ID3D11Device* device = nullptr;
-    ID3D12Device* device12 = nullptr;
+    Microsoft::WRL::ComPtr<ID3D12CommandQueue> cq, native;
+    Microsoft::WRL::ComPtr<ID3D11Device> device;
+    Microsoft::WRL::ComPtr<ID3D12Device> device12;
 
-    // try to obtain directx objects and find the path
-    if (pDevice->QueryInterface(IID_PPV_ARGS(&device)) == S_OK)
+    // Never reuse a previous Present's DX12 pointer when identification fails.
+    if (SUCCEEDED(pDevice->QueryInterface(IID_PPV_ARGS(&device))) && device)
     {
+        if (_dx12Device)
+            return;
         if (!_dx11Device)
             LOG_DEBUG("D3D11Device captured");
 
         _dx11Device = true;
     }
-    else if (pDevice->QueryInterface(IID_PPV_ARGS(&cq)) == S_OK)
+    else
     {
-        if (!_dx12Device)
-            LOG_DEBUG("D3D12CommandQueue captured");
+        if (_dx11Device || FAILED(pDevice->QueryInterface(IID_PPV_ARGS(&cq))) || !cq)
+            return;
 
-        if (!CheckForRealObject(__FUNCTION__, pDevice, &currentSCCommandQueue))
-            currentSCCommandQueue = pDevice;
-
-        if (((ID3D12CommandQueue*) currentSCCommandQueue)->GetDevice(IID_PPV_ARGS(&device12)) == S_OK)
+        Microsoft::WRL::ComPtr<IUnknown> real;
+        if (CheckForRealObject(__FUNCTION__, cq.Get(), real.GetAddressOf()))
         {
-            if (!_dx12Device)
-                LOG_DEBUG("D3D12Device captured");
-
-            _dx12Device = true;
+            if (FAILED(real->QueryInterface(IID_PPV_ARGS(&native))) || !native)
+                return;
         }
+        else
+            native = cq;
+
+        if (FAILED(native->GetDevice(IID_PPV_ARGS(&device12))) ||
+            !MenuQueueMatches(pSwapChain, cq.Get(), native.Get(), device12.Get()))
+            return;
+
+        // Do not submit an existing backend's targets and allocators on a different queue.
+        if (_isInited && _dx12Device && !SameMenuObject(currentSCCommandQueue.Get(), native.Get()))
+        {
+            if (MenuOverlayBase::Handle() == hWnd)
+                return;
+            CleanupRenderTargetDx12(true);
+        }
+        if (currentSCCommandQueue.Get() != native.Get())
+            currentSCCommandQueue = native;
+        _dx12Device = true;
     }
 
     // Process window handle changed, update base
@@ -972,20 +1028,15 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         {
             CleanupRenderTargetDx11(false);
 
-            g_pd3dDevice = device;
+            g_pd3dDevice = device.Get();
 
             CreateRenderTargetDx11(pSwapChain);
             MenuOverlayBase::Dx11Ready();
             _isInited = true;
         }
-        else if (_dx12Device && (g_pd3dDeviceParam != nullptr || device12 != nullptr))
+        else if (_dx12Device && device12)
         {
-            if (g_pd3dDeviceParam != nullptr && device12 == nullptr)
-                device12 = g_pd3dDeviceParam;
-
             CleanupRenderTargetDx12(true);
-
-            g_pd3dCommandQueue = cq;
             g_pd3dDeviceParam = device12;
 
             MenuOverlayBase::Dx12Ready();
@@ -1007,16 +1058,6 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     // the D3D12 list are in, the real present not yet.
     if (!(Flags & DXGI_PRESENT_TEST))
         Screenshot::DxgiMenu(pSwapChain, pDevice, _dx10Target);
-
-    // release used objects
-    if (cq != nullptr)
-        cq->Release();
-
-    if (device != nullptr)
-        device->Release();
-
-    if (device12 != nullptr)
-        device12->Release();
 }
 
 void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain)

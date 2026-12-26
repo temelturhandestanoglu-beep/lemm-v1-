@@ -164,6 +164,65 @@ struct OutputColorSpace
     bool valid = false;
 };
 
+// The game and FG can present different chains on different threads. Keep the
+// successful SetColorSpace1 report on the DXGI object, never on a pointer key
+// that could outlive it. A nested Present restores the outer chain's report.
+struct PresentOutput
+{
+    struct Report
+    {
+        DXGI_FORMAT format;
+        OutputColorSpace space;
+    };
+    static inline constexpr GUID key = { 0x25f58ae0, 0x3898, 0x4fcb, { 0xab, 0x38, 0x9c, 0x41, 0xc0, 0x79, 0xdd, 0xc4 } };
+    static inline std::atomic<bool> reported { false };
+    static inline thread_local IDXGISwapChain* active = nullptr;
+    static inline thread_local Report current {};
+    IDXGISwapChain* previous = active;
+    Report saved = current;
+
+    static void Remember(IDXGISwapChain* chain, const OutputColorSpace& space)
+    {
+        DXGI_SWAP_CHAIN_DESC desc {};
+        if (space.valid && SUCCEEDED(chain->GetDesc(&desc)) && desc.BufferDesc.Format != DXGI_FORMAT_UNKNOWN)
+        {
+            const auto format = desc.BufferDesc.Format;
+            const bool fp16 = format == DXGI_FORMAT_R16G16B16A16_FLOAT;
+            const Report report { format, space };
+            if ((space.transfer != ColorTransfer::Linear || fp16) &&
+                (space.transfer != ColorTransfer::PQ || fp16 || format == DXGI_FORMAT_R10G10B10A2_UNORM) &&
+                SUCCEEDED(chain->SetPrivateData(key, sizeof(report), &report)))
+            {
+                reported.store(true);
+                return;
+            }
+        }
+        chain->SetPrivateData(key, 0, nullptr);
+    }
+
+    explicit PresentOutput(IDXGISwapChain* chain)
+    {
+        if (chain == active)
+            return;
+        active = chain;
+        current = {};
+        Report report {};
+        UINT bytes = sizeof(report);
+        if (!chain || !reported.load() || FAILED(chain->GetPrivateData(key, &bytes, &report)) ||
+            bytes != sizeof(report))
+            return;
+        DXGI_SWAP_CHAIN_DESC desc {};
+        if (SUCCEEDED(chain->GetDesc(&desc)) && desc.BufferDesc.Format == report.format)
+            current = report;
+    }
+
+    ~PresentOutput()
+    {
+        active = previous;
+        current = saved;
+    }
+};
+
 typedef struct CapturedHudlessInfo
 {
     UINT64 usageCount = 1;

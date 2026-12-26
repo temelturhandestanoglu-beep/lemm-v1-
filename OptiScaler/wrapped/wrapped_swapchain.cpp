@@ -178,6 +178,7 @@ static void UpdateOutputColorSpace(IDXGISwapChain* owner, DXGI_COLOR_SPACE_TYPE 
         break;
     }
 
+    PresentOutput::Remember(owner, info);
     state.outputColorSpace = info;
     colorSpaceOwner = owner;
 
@@ -362,7 +363,8 @@ void ReportD3D12LiveObjects(ID3D12Device* device)
 #endif
 
 static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT Flags,
-                            const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP)
+                            const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP,
+                            bool singlePresentQueue)
 {
     if (State::Instance().isShuttingDown)
     {
@@ -567,7 +569,8 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         }
 
         // Draw overlay
-        MenuOverlayDx::Present(pSwapChain, SyncInterval, Flags, pPresentParameters, pDevice, hWnd, isUWP);
+        MenuOverlayDx::Present(pSwapChain, SyncInterval, Flags, pPresentParameters, pDevice, hWnd, isUWP,
+                               singlePresentQueue);
 
         if (State::Instance().activeFgOutput == FGOutput::FSRFG || State::Instance().activeFgOutput == FGOutput::XeFG)
         {
@@ -1207,7 +1210,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::Present(UINT SyncInterval, UIN
 
     if ((Flags & DXGI_PRESENT_TEST) == 0)
     {
-        result = LocalPresent(_real, SyncInterval, Flags, nullptr, _device, _handle, _uwp);
+        result = LocalPresent(_real, SyncInterval, Flags, nullptr, _device, _handle, _uwp, _singlePresentQueue);
 
         // When Reflex can't be used to limit, sleep in present
         // DXVK's DXGI presents through Vulkan where the limiter already sleeps
@@ -1415,6 +1418,9 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount
         result = _real->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
     }
 
+    if (result == S_OK && NewFormat != DXGI_FORMAT_UNKNOWN && desc.BufferDesc.Format != NewFormat)
+        PresentOutput::Remember(this, {});
+
     // Game recreates its views before the next present, resource tracking filters them by swapchain size
     if (result == S_OK && _real->GetDesc(&State::Instance().currentSwapchainDesc) != S_OK)
         LOG_WARN("Can't get swapchain desc!");
@@ -1581,7 +1587,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::Present1(UINT SyncInterval, UI
 
     if ((Flags & DXGI_PRESENT_TEST) == 0)
     {
-        result = LocalPresent(_real1, SyncInterval, Flags, pPresentParameters, _device, _handle, _uwp);
+        result = LocalPresent(_real1, SyncInterval, Flags, pPresentParameters, _device, _handle, _uwp, _singlePresentQueue);
 
         // When Reflex can't be used to limit, sleep in present
         // DXVK's DXGI presents through Vulkan where the limiter already sleeps
@@ -1751,13 +1757,6 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
     }
 #endif
 
-    if (*ppPresentQueue != nullptr)
-    {
-        auto state = &State::Instance();
-        state->currentCommandQueue = (ID3D12CommandQueue*) *ppPresentQueue;
-        _device = state->currentCommandQueue;
-    }
-
     if (State::Instance().activeFgOutput == FGOutput::FSRFG &&
         Config::Instance()->FGUseMutexForSwapchain.value_or_default())
     {
@@ -1891,6 +1890,21 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
         _lastFlags = SwapChainFlags;
         result = _real3->ResizeBuffers1(BufferCount, Width, Height, Format, SwapChainFlags, pCreationNodeMask,
                                         ppPresentQueue);
+    }
+
+    if (result == S_OK && Format != DXGI_FORMAT_UNKNOWN && desc.BufferDesc.Format != Format)
+        PresentOutput::Remember(this, {});
+
+    // Only DXGI's successful resize changes the presentation queue. WaitForGPUIdle
+    // and overlay cleanup above must still refer to the old one on a failed resize.
+    if (result == S_OK && ppPresentQueue && ppPresentQueue[0])
+    {
+        _device = ppPresentQueue[0];
+        State::Instance().currentCommandQueue = static_cast<ID3D12CommandQueue*>(_device);
+        const UINT count = BufferCount ? BufferCount : desc.BufferCount;
+        _singlePresentQueue = count != 0;
+        for (UINT i = 1; i < count; ++i)
+            _singlePresentQueue &= ppPresentQueue[i] == _device;
     }
 
     // Game recreates its views before the next present, resource tracking filters them by swapchain size

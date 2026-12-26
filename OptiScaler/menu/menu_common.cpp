@@ -1527,7 +1527,7 @@ static UiTargetMode getUiTargetMode()
     if (state.menuTargetSrgb)
         return UiTargetMode::LinearHDR;
 
-    const auto& output = state.outputColorSpace;
+    const auto& output = PresentOutput::active ? PresentOutput::current.space : state.outputColorSpace;
 
     // If SetColorSpace1 has not provided a known/valid color space,
     // fall back conservatively.

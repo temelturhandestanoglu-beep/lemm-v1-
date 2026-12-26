@@ -269,7 +269,7 @@ static void GoruntuKorumaControls(Config* config)
         if (match > 0.f &&
             (config->MochizukiRenoSourceEncoding.value_or_default() > 1u ||
              (format != DXGI_FORMAT_UNKNOWN && !srgbTwin && !AmdPresentExperimental::SdrBackBuffer(format)) ||
-             (ten && !State::Instance().outputColorSpace.valid)))
+             (ten && !PresentOutput::current.space.valid)))
             ImGui::TextWrapped("Tone and colour match needs 8-bit SDR or confirmed full-range 10-bit SDR "
                                "(Rec.709, gamma 2.2).");
     }

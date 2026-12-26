@@ -405,9 +405,9 @@ reset += '};\n' + menu[menu.index('template <class... Option> static void Unset'
 reset += menu[menu.index('static void ResetMochizuki('):menu.index('// Beside the runtime')] + r'''
 enum { DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM,
        DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, DXGI_FORMAT_B8G8R8A8_UNORM_SRGB };
+namespace PresentOutput { struct { struct { bool valid = true; } space; } current; }
 struct State {
     struct { struct { int Format = DXGI_FORMAT_R10G10B10A2_UNORM; } BufferDesc; } currentSwapchainDesc;
-    struct { bool valid = true; } outputColorSpace;
     void* currentFeature = nullptr;
     static State& Instance() { static State s; return s; }
 };
@@ -485,14 +485,14 @@ void GuardMenu() {
     }
     state.currentSwapchainDesc.BufferDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
     sdr = true;
-    state.outputColorSpace.valid = false;
+    PresentOutput::current.space.valid = false;
     assert(show().starts_with("Tone and colour match needs"));
     state.currentSwapchainDesc.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     assert(show().empty());
     c.MochizukiRenoSourceEncoding = 3u;
     assert(show().starts_with("Tone and colour match needs"));
     c.MochizukiRenoSourceEncoding = 0u;
-    state.outputColorSpace.valid = true;
+    PresentOutput::current.space.valid = true;
     state.currentSwapchainDesc.BufferDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
     c.LemmyGuardTemporal = true;
     assert(show().starts_with("Stable still areas") && c.LemmyGuardTemporal.value_or_default());

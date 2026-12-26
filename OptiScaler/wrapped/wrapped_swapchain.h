@@ -98,6 +98,7 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c222") WrappedIDXGISwapChai
     UINT _lastFlags = 0;
 
     IUnknown* _device = nullptr;
+    bool _singlePresentQueue = true;
 
     HWND _handle = nullptr;
 

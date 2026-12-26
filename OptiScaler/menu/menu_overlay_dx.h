@@ -12,7 +12,8 @@ void CleanupRenderTarget(bool clearQueue, HWND hWnd);
 // While held, Present draws nothing and creates no render targets, so a swapchain can be resized from another thread.
 void HoldForResize(bool hold);
 void Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT Flags,
-             const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP);
+             const DXGI_PRESENT_PARAMETERS* pPresentParameters, IUnknown* pDevice, HWND hWnd, bool isUWP,
+             bool singlePresentQueue = true);
 // Final-image NR on a native D3D12 game's frame at the frame generation swapchain's Present, before
 // frame generation reads it, and the optical-flow motion and depth for XeFG.
 void FinalImageFrameGen(IDXGISwapChain* fgSwapChain);
