@@ -1,0 +1,4282 @@
+{
+ "V3": {
+  "d18": 0.7145252816892843,
+  "d18bad": 0,
+  "lightUnique": {
+   "age1": [],
+   "age2": [],
+   "first6": [],
+   "away": [],
+   "temporal": [],
+   "chroma": []
+  },
+  "static": {
+   "N3": 12,
+   "color": 12,
+   "dark": 12,
+   "edge": 12,
+   "horizontal": 12,
+   "N1": 0
+  },
+  "worseTiles": 370,
+  "light": {
+   "age1": 0,
+   "age2": 0,
+   "first6": 0,
+   "temporal": 0,
+   "away": 0
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 0,
+   "dark.trail": 0,
+   "dark.fluct": 0,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 0,
+   "dark_walk.temporal": 0,
+   "tint_walk.first6": 0,
+   "tint_walk.away": 0,
+   "pan.temporal": 0,
+   "pan.stop": 0,
+   "spill.rmse": 0,
+   "intact.control": 0
+  },
+  "sparse": 0.40552331701843725,
+  "failed": 3
+ },
+ "balance": {
+  "d18": 0.682798341624255,
+  "d18bad": 6,
+  "lightUnique": {
+   "age1": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.22258709308966995
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.17721042521156993
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.003508817472300585
+    }
+   ],
+   "age2": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.07664018829069996
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.028252254123199982
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.006554696017899708
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.060921897443900086
+    }
+   ],
+   "first6": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.037097848848272996
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.017787094243410018
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0016772522484000962
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.007767567162199951
+    }
+   ],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.026944776145232996
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.017919630341109993
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.00925272138864
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.014369278161400018
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.001739265874045999
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.16842453700439003
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0011692397803999555
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.00533026093419986
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.1292986945008998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.14115007444940997
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.05057161055979997
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0024362393497998625
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.015370716954800301
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 0,
+   "dark": 0,
+   "edge": 7,
+   "horizontal": 12,
+   "N1": 12
+  },
+  "worseTiles": 123,
+  "light": {
+   "age1": 7,
+   "age2": 4,
+   "first6": 8,
+   "temporal": 6,
+   "away": 5
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 2,
+   "dark.trail": 0,
+   "dark.fluct": 0,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 2,
+   "tint_walk.first6": 4,
+   "tint_walk.away": 4,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 8
+  },
+  "sparse": 0.40552331701843725,
+  "failed": 13
+ },
+ "ramp": {
+  "d18": 0.6834099449985656,
+  "d18bad": 6,
+  "lightUnique": {
+   "age1": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.32676133118737993
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.3291279442050099
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.003508817472300585
+    }
+   ],
+   "age2": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.07664018829069996
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.028252254123199982
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.006554696017899708
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.060921897443900086
+    }
+   ],
+   "first6": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.05446022186456301
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.04212744232733001
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0016772522484000962
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.007767567162199951
+    }
+   ],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.028542131768859003
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.00925272138864
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.014369278161400018
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.001537649481681995
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.2572198440035
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0011692397803999555
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.021647148313499898
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.1292986945008998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.23473047599900998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.1227864249799
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0024362393497998625
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.015370716954800301
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 0,
+   "dark": 0,
+   "edge": 7,
+   "horizontal": 12,
+   "N1": 12
+  },
+  "worseTiles": 119,
+  "light": {
+   "age1": 7,
+   "age2": 4,
+   "first6": 8,
+   "temporal": 6,
+   "away": 4
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 2,
+   "dark.trail": 0,
+   "dark.fluct": 0,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 2,
+   "tint_walk.first6": 3,
+   "tint_walk.away": 4,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 8
+  },
+  "sparse": 0.40552331701843725,
+  "failed": 13
+ },
+ "wide": {
+  "d18": 0.6830464762479844,
+  "d18bad": 6,
+  "lightUnique": {
+   "age1": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.26356800443037
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.26537216828478993
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.003508817472300585
+    }
+   ],
+   "age2": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.07664018829069996
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.028252254123199982
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.006554696017899708
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.060921897443900086
+    }
+   ],
+   "first6": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.04392800073839301
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.03153104430946002
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0016772522484000962
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.007767567162199951
+    }
+   ],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.027691535572746007
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.006336638803799977
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.00925272138864
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.014369278161400018
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0014225637298170002
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.21045369740247993
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0011692397803999555
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.017094001275999915
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.1292986945008998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.17956790607082995
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.09268233246260005
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0024362393497998625
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.015370716954800301
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 0,
+   "dark": 0,
+   "edge": 7,
+   "horizontal": 12,
+   "N1": 12
+  },
+  "worseTiles": 124,
+  "light": {
+   "age1": 7,
+   "age2": 4,
+   "first6": 8,
+   "temporal": 6,
+   "away": 5
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 2,
+   "dark.trail": 0,
+   "dark.fluct": 0,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 2,
+   "tint_walk.first6": 4,
+   "tint_walk.away": 4,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 8
+  },
+  "sparse": 0.40552331701843725,
+  "failed": 13
+ },
+ "constant": {
+  "d18": 0.6822936596756362,
+  "d18bad": 5,
+  "lightUnique": {
+   "age1": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.19404063478877998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.24635706003495994
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.003508817472300585
+    }
+   ],
+   "age2": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.07664018829069996
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.028252254123199982
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.006554696017899708
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.060921897443900086
+    }
+   ],
+   "first6": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.032340105798133
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0016772522484000962
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.007767567162199951
+    }
+   ],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.037767163352543
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.02684959244068999
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.00925272138864
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.014369278161400018
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0011491269058379952
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.02977051205739989
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.04740578056499989
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.016910618541999822
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.09394728242044997
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0011692397803999555
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.1292986945008998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.13203822638787
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0024362393497998625
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.015370716954800301
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 0,
+   "dark": 2,
+   "edge": 6,
+   "horizontal": 12,
+   "N1": 12
+  },
+  "worseTiles": 140,
+  "light": {
+   "age1": 7,
+   "age2": 4,
+   "first6": 7,
+   "temporal": 9,
+   "away": 5
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 2,
+   "dark.trail": 6,
+   "dark.fluct": 8,
+   "dark.control": 3,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 3,
+   "tint_walk.away": 3,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 6
+  },
+  "sparse": 0.4061708562500439,
+  "failed": 18
+ },
+ "grain": {
+  "d18": 0.6822936596756362,
+  "d18bad": 5,
+  "lightUnique": {
+   "age1": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.19404063478877998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.24635706003495994
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.003508817472300585
+    }
+   ],
+   "age2": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.07664018829069996
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.028252254123199982
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.006554696017899708
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.060921897443900086
+    }
+   ],
+   "first6": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.032340105798133
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0016772522484000962
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.007767567162199951
+    }
+   ],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.037767163352543
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.02684959244068999
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.00925272138864
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.014369278161400018
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0011491269058379952
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.02977051205739989
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.04740578056499989
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.016910618541999822
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.09394728242044997
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0011692397803999555
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.1292986945008998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.13203822638787
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0024362393497998625
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.015370716954800301
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 0,
+   "dark": 1,
+   "edge": 6,
+   "horizontal": 12,
+   "N1": 12
+  },
+  "worseTiles": 123,
+  "light": {
+   "age1": 7,
+   "age2": 4,
+   "first6": 7,
+   "temporal": 9,
+   "away": 5
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 2,
+   "dark.trail": 0,
+   "dark.fluct": 8,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 3,
+   "tint_walk.away": 4,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 7
+  },
+  "sparse": 0.7176446175471156,
+  "failed": 16
+ },
+ "tone": {
+  "d18": 0.6769490305683957,
+  "d18bad": 5,
+  "lightUnique": {
+   "age1": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.04668760708166997
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.10605627952857999
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.003508817472300585
+    }
+   ],
+   "age2": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.07664018829069996
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.028252254123199982
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.006554696017899708
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.060921897443900086
+    }
+   ],
+   "first6": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.007781267846945009
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0016772522484000962
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.007767567162199951
+    }
+   ],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.022392399148537995
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.01718931173528998
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.00925272138864
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.014369278161400018
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0003115103057999974
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.03645693802522998
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0011692397803999555
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.1292986945008998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.07371958050576999
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0024362393497998625
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.015370716954800301
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 0,
+   "dark": 0,
+   "edge": 3,
+   "horizontal": 2,
+   "N1": 12
+  },
+  "worseTiles": 70,
+  "light": {
+   "age1": 7,
+   "age2": 4,
+   "first6": 7,
+   "temporal": 6,
+   "away": 5
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 2,
+   "dark.trail": 0,
+   "dark.fluct": 8,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 2,
+   "tint_walk.away": 3,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 5
+  },
+  "sparse": 0.5995403041819465,
+  "failed": 15
+ },
+ "limited": {
+  "d18": 0.6817989527869611,
+  "d18bad": 5,
+  "lightUnique": {
+   "age1": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.04697748472733998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.10646730007095995
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.003508817472300585
+    }
+   ],
+   "age2": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.06080508107920002
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.05010556738139993
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.006554696017899708
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.08707145700290009
+    }
+   ],
+   "first6": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.007829580787893003
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0016772522484000962
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.012822398744700036
+    }
+   ],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.020393541352992997
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.02017115760690999
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.005395185435159988
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.008198778187360006
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0002743021303849985
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.036008981124299955
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0011692397803999555
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.049096380059900246
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.049096380059900246
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.11165933745410017
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.07192806523891004
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0024362393497998625
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "rise"
+     ],
+     "delta": 0.0014452977173000647
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "fall"
+     ],
+     "delta": 0.0014452977173000647
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.028925214332200078
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 1,
+   "dark": 1,
+   "edge": 1,
+   "horizontal": 11,
+   "N1": 12
+  },
+  "worseTiles": 96,
+  "light": {
+   "age1": 7,
+   "age2": 4,
+   "first6": 7,
+   "temporal": 6,
+   "away": 5
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 4,
+   "dark.trail": 0,
+   "dark.fluct": 8,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 2,
+   "tint_walk.away": 3,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 5
+  },
+  "sparse": 0.5995403041819465,
+  "failed": 17
+ },
+ "pulse": {
+  "d18": 0.653909766809538,
+  "d18bad": 0,
+  "lightUnique": {
+   "age1": [],
+   "age2": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.10541162625690004
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.010885554574900036
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.00567641001679986
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.022705640067099964
+    }
+   ],
+   "first6": [],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.026947372064448
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.01503816001246
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.014314763857879997
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0016925393281769993
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.016912071446050003
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.06640909797219985
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.019828950058719985
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 0,
+   "dark": 0,
+   "edge": 7,
+   "horizontal": 12,
+   "N1": 12
+  },
+  "worseTiles": 170,
+  "light": {
+   "age1": 0,
+   "age2": 4,
+   "first6": 0,
+   "temporal": 2,
+   "away": 4
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 4,
+   "dark.trail": 0,
+   "dark.fluct": 0,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 2,
+   "tint_walk.first6": 4,
+   "tint_walk.away": 4,
+   "pan.temporal": 6,
+   "pan.stop": 4,
+   "spill.rmse": 2,
+   "intact.control": 2
+  },
+  "sparse": 0.40552331701843725,
+  "failed": 12
+ },
+ "beam": {
+  "d18": 0.6528596213419156,
+  "d18bad": 0,
+  "lightUnique": {
+   "age1": [],
+   "age2": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.10541162625690004
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.010885554574900036
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.00567641001679986
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.022705640067099964
+    }
+   ],
+   "first6": [],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.022542962463008007
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.01927123894570998
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.01503816001246
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.014314763857879997
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0009206860149179943
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.009254076639899855
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.06356241946059993
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.019188386644599875
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.021245834097539995
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.06640909797219985
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.012025536759100008
+    }
+   ]
+  },
+  "static": {
+   "N3": 5,
+   "color": 0,
+   "dark": 0,
+   "edge": 3,
+   "horizontal": 2,
+   "N1": 0
+  },
+  "worseTiles": 134,
+  "light": {
+   "age1": 0,
+   "age2": 4,
+   "first6": 0,
+   "temporal": 5,
+   "away": 5
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 4,
+   "dark.trail": 0,
+   "dark.fluct": 8,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 2,
+   "tint_walk.away": 3,
+   "pan.temporal": 6,
+   "pan.stop": 4,
+   "spill.rmse": 2,
+   "intact.control": 3
+  },
+  "sparse": 0.5995403041819465,
+  "failed": 15
+ },
+ "arc": {
+  "d18": 0.6694509102061909,
+  "d18bad": 0,
+  "lightUnique": {
+   "age1": [],
+   "age2": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.06394181679730004
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.012975269542899959
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0213773947354996
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.0018690618348000676
+    }
+   ],
+   "first6": [],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.022111174566914
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.014513784331039975
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.006502777633559997
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.011302632262080003
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0007484900403239986
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0017894536455299592
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.016418995983199958
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.06082866950999999
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.02215827914320001
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.07201784665670008
+    }
+   ]
+  },
+  "static": {
+   "N3": 8,
+   "color": 0,
+   "dark": 0,
+   "edge": 3,
+   "horizontal": 2,
+   "N1": 12
+  },
+  "worseTiles": 165,
+  "light": {
+   "age1": 0,
+   "age2": 4,
+   "first6": 0,
+   "temporal": 3,
+   "away": 6
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 4,
+   "dark.trail": 0,
+   "dark.fluct": 8,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 2,
+   "tint_walk.away": 3,
+   "pan.temporal": 6,
+   "pan.stop": 1,
+   "spill.rmse": 2,
+   "intact.control": 5
+  },
+  "sparse": 0.5995403041819465,
+  "failed": 15
+ },
+ "lead": {
+  "d18": 0.6712819546438473,
+  "d18bad": 0,
+  "lightUnique": {
+   "age1": [],
+   "age2": [],
+   "first6": [],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.022086945987574005
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.018200854922729992
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.009478566360350008
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0004992817956839951
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.007197827960599978
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.0687056430730999
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.02356924397499993
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.021729914043249976
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.047837296362599924
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.047837296362599924
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.06160510151450005
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.006608604045510003
+    }
+   ]
+  },
+  "static": {
+   "N3": 12,
+   "color": 0,
+   "dark": 0,
+   "edge": 3,
+   "horizontal": 2,
+   "N1": 12
+  },
+  "worseTiles": 188,
+  "light": {
+   "age1": 0,
+   "age2": 0,
+   "first6": 0,
+   "temporal": 5,
+   "away": 4
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 0,
+   "dark.trail": 0,
+   "dark.fluct": 8,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 2,
+   "tint_walk.away": 3,
+   "pan.temporal": 6,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 3
+  },
+  "sparse": 0.5995403041819465,
+  "failed": 12
+ },
+ "span": {
+  "d18": 0.6832325571855405,
+  "d18bad": 5,
+  "lightUnique": {
+   "age1": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.11519824169739001
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.08701521208660001
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.003508817472300585
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.003508817472300585
+    }
+   ],
+   "age2": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.07664018829069996
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.028252254123199982
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.006554696017899708
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.060921897443900086
+    }
+   ],
+   "first6": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.01919970694956301
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0005848029120399945
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0016772522484000962
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.007767567162199951
+    }
+   ],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.035172109443954006
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.023508644410989987
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.00925272138864
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.014369278161400018
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0011101881176129938
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.028726541805899952
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.06363033599519996
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.025108205395899974
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.09984523476957996
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0019426955748000907
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0011692397803999555
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.05593795909020005
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.1292986945008998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.056795829649289975
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0016413344150998377
+    },
+    {
+     "scene": [
+      "alt",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.0024362393497998625
+    },
+    {
+     "scene": [
+      "alt",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.015370716954800301
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 0,
+   "dark": 0,
+   "edge": 6,
+   "horizontal": 12,
+   "N1": 12
+  },
+  "worseTiles": 125,
+  "light": {
+   "age1": 7,
+   "age2": 4,
+   "first6": 7,
+   "temporal": 9,
+   "away": 5
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 2,
+   "dark.trail": 0,
+   "dark.fluct": 8,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 4,
+   "tint_walk.away": 4,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 7
+  },
+  "sparse": 0.40552331701843725,
+  "failed": 14
+ },
+ "pivot": {
+  "d18": 0.6742049276315445,
+  "d18bad": 1,
+  "lightUnique": {
+   "age1": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.11125244449060001
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.07811986224321998
+    }
+   ],
+   "age2": [],
+   "first6": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.018542074081763005
+    }
+   ],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.034824256269144996
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.022897738089059982
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.009478566360350008
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0010375023795929986
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.020682721128999937
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.06564046996329997
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.02404889104189989
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.09754448956400996
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.047837296362599924
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.047837296362599924
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.06160510151450005
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.05421141839755994
+    }
+   ]
+  },
+  "static": {
+   "N3": 7,
+   "color": 0,
+   "dark": 0,
+   "edge": 6,
+   "horizontal": 12,
+   "N1": 12
+  },
+  "worseTiles": 208,
+  "light": {
+   "age1": 3,
+   "age2": 0,
+   "first6": 2,
+   "temporal": 5,
+   "away": 4
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 0,
+   "dark.trail": 0,
+   "dark.fluct": 8,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 4,
+   "tint_walk.away": 4,
+   "pan.temporal": 6,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 4
+  },
+  "sparse": 0.40552331701843725,
+  "failed": 13
+ },
+ "soft": {
+  "d18": 0.6734846401703397,
+  "d18bad": 0,
+  "lightUnique": {
+   "age1": [],
+   "age2": [],
+   "first6": [],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.021886194901614003
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.018552169323159978
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.00814685980306
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0006576328677989976
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.019124314348200055
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.06769988895199996
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.025211556043500005
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.023996419517569978
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.00014220165469991386
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0484126320481002
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0484126320481002
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.06538088387899998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.009485769637059993
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 0,
+   "dark": 0,
+   "edge": 3,
+   "horizontal": 2,
+   "N1": 12
+  },
+  "worseTiles": 107,
+  "light": {
+   "age1": 0,
+   "age2": 0,
+   "first6": 0,
+   "temporal": 5,
+   "away": 4
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 2,
+   "dark.trail": 0,
+   "dark.fluct": 8,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 2,
+   "tint_walk.away": 3,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 7
+  },
+  "sparse": 0.5995403041819465,
+  "failed": 12
+ },
+ "shade": {
+  "d18": 0.67643829948703,
+  "d18bad": 1,
+  "lightUnique": {
+   "age1": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.11397815966633995
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.08643978332727997
+    }
+   ],
+   "age2": [],
+   "first6": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.018996359944393
+    }
+   ],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.034504092899295
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.02306474222523
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.00814685980306
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0011491269058379952
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.032365108979000023
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.06340601187259987
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.02562602787369994
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.09954896000916996
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0484126320481002
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0484126320481002
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.06538088387899998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.05697134365548995
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 0,
+   "dark": 0,
+   "edge": 6,
+   "horizontal": 12,
+   "N1": 12
+  },
+  "worseTiles": 146,
+  "light": {
+   "age1": 3,
+   "age2": 0,
+   "first6": 2,
+   "temporal": 5,
+   "away": 4
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 2,
+   "dark.trail": 0,
+   "dark.fluct": 8,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 4,
+   "tint_walk.away": 4,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 8
+  },
+  "sparse": 0.40552331701843725,
+  "failed": 13
+ },
+ "slope": {
+  "d18": 0.6746346163583893,
+  "d18bad": 0,
+  "lightUnique": {
+   "age1": [],
+   "age2": [],
+   "first6": [],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.020319990308568
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.01792482217954
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.00814685980306
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.00014710208884999992
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.011758237115999881
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.05719153505399999
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.01877345873320002
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.03014240068875995
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0484126320481002
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0484126320481002
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.06538088387899998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.01812896594961999
+    }
+   ]
+  },
+  "static": {
+   "N3": 11,
+   "color": 7,
+   "dark": 12,
+   "edge": 3,
+   "horizontal": 12,
+   "N1": 10
+  },
+  "worseTiles": 226,
+  "light": {
+   "age1": 0,
+   "age2": 0,
+   "first6": 0,
+   "temporal": 5,
+   "away": 4
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 2,
+   "dark.trail": 0,
+   "dark.fluct": 8,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 2,
+   "tint_walk.away": 3,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 9
+  },
+  "sparse": 0.40555167361416095,
+  "failed": 15
+ },
+ "guard": {
+  "d18": 0.6737687491066474,
+  "d18bad": 0,
+  "lightUnique": {
+   "age1": [],
+   "age2": [],
+   "first6": [],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.021886194901614003
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.018552169323159978
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.008145129190250011
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0006576328677989976
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.019124314348200055
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.06769988895199996
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.025211556043500005
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.023996419517569978
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.00014220165469991386
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0484126320481002
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0484126320481002
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.06538088387899998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.009485769637059993
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 0,
+   "dark": 0,
+   "edge": 3,
+   "horizontal": 2,
+   "N1": 12
+  },
+  "worseTiles": 89,
+  "light": {
+   "age1": 0,
+   "age2": 0,
+   "first6": 0,
+   "temporal": 5,
+   "away": 4
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 2,
+   "dark.trail": 0,
+   "dark.fluct": 8,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 2,
+   "tint_walk.away": 3,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 7
+  },
+  "sparse": 0.5995403041819465,
+  "failed": 12
+ },
+ "plain": {
+  "d18": 0.6749052649728412,
+  "d18bad": 0,
+  "lightUnique": {
+   "age1": [],
+   "age2": [],
+   "first6": [],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.026275894294169003
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.0005321634390799967
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.008145129190250011
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0017098454562769969
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.022879263539719974
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0484126320481002
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0484126320481002
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.06538088387899998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.01888948821784997
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 0,
+   "dark": 0,
+   "edge": 7,
+   "horizontal": 12,
+   "N1": 12
+  },
+  "worseTiles": 136,
+  "light": {
+   "age1": 0,
+   "age2": 0,
+   "first6": 0,
+   "temporal": 2,
+   "away": 4
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 2,
+   "dark.trail": 0,
+   "dark.fluct": 0,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 2,
+   "tint_walk.first6": 4,
+   "tint_walk.away": 4,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 10
+  },
+  "sparse": 0.40552331701843725,
+  "failed": 10
+ },
+ "fence": {
+  "d18": 0.6737687491066474,
+  "d18bad": 0,
+  "lightUnique": {
+   "age1": [],
+   "age2": [],
+   "first6": [],
+   "away": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.021886194901614003
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.018552169323159978
+    },
+    {
+     "scene": [
+      "base",
+      "colour",
+      "flash5"
+     ],
+     "delta": 0.008145129190250011
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.0006576328677989976
+    }
+   ],
+   "temporal": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.019124314348200055
+    },
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.06769988895199996
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "rise"
+     ],
+     "delta": 0.025211556043500005
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.023996419517569978
+    }
+   ],
+   "chroma": [
+    {
+     "scene": [
+      "base",
+      "dark",
+      "flash5"
+     ],
+     "delta": 0.00014220165469991386
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "rise"
+     ],
+     "delta": 0.0484126320481002
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "fall"
+     ],
+     "delta": 0.0484126320481002
+    },
+    {
+     "scene": [
+      "base",
+      "mid",
+      "flash5"
+     ],
+     "delta": 0.06538088387899998
+    },
+    {
+     "scene": [
+      "alt",
+      "dark",
+      "fall"
+     ],
+     "delta": 0.009485769637059993
+    }
+   ]
+  },
+  "static": {
+   "N3": 0,
+   "color": 1,
+   "dark": 5,
+   "edge": 4,
+   "horizontal": 10,
+   "N1": 12
+  },
+  "worseTiles": 124,
+  "light": {
+   "age1": 0,
+   "age2": 0,
+   "first6": 0,
+   "temporal": 5,
+   "away": 4
+  },
+  "other": {
+   "effects.near1": 0,
+   "effects.near2": 2,
+   "dark.trail": 0,
+   "dark.fluct": 0,
+   "dark.control": 0,
+   "dark_walk.first6": 0,
+   "dark_walk.away": 2,
+   "dark_walk.temporal": 4,
+   "tint_walk.first6": 2,
+   "tint_walk.away": 3,
+   "pan.temporal": 5,
+   "pan.stop": 0,
+   "spill.rmse": 2,
+   "intact.control": 10
+  },
+  "sparse": 0.40552331701843725,
+  "failed": 12
+ }
+}
