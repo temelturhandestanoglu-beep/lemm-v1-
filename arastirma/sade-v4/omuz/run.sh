@@ -10,6 +10,7 @@ case "${2:-first}" in
   third) gen=temporal; methods=(bothwin bonly bstrong bscale);;
   fourth) gen=combined; methods=(bwide glide bandpass linked);;
   fifth) gen=final; methods=(broad taper woven slope);;
+  sixth) gen=adaptive; methods=(relative closer gentle gentlenear);;
   *) exit 2;;
 esac
 sha256sum -c arastirma/sade-v4/v3.sha256
