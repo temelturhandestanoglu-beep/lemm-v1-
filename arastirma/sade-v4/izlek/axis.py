@@ -13,7 +13,7 @@ def support(x):
     l=x@L
     k=[np.abs(np.roll(l,u,j)-l)for j in (0,1) for u in (1,-1)]
     return np.partition(np.stack(k),1,axis=0)[1,...,None]
-def pic(x,p,q,n,m,slot=0,age=0.,gap=0.,past=None,diagnose=False,raw_now=None,mv=None,second=None):
+def pic(x,p,q,n,m,slot=0,age=0.,gap=0.,past=None,diagnose=False,raw_now=None,mv=None,second=None,field=None):
     base=np.clip(q,0.,1.)
     a=np.clip(p,0.,1.)-x
     b=base-np.clip(p,0.,1.)
@@ -73,9 +73,33 @@ def pic(x,p,q,n,m,slot=0,age=0.,gap=0.,past=None,diagnose=False,raw_now=None,mv=
     tempo=model('joint')
     out.update(photo=output(model('photo'),1.),slopefit=output(model('phase'),1.),
                tempo=output(tempo,1.),weft=finish(tempo,1.))
+    # The other four terms in the existing group sum are at (±4,±4).
+    if field is None:field=np.zeros_like(delta)
+    vv=np.sum(delta*delta,-1,keepdims=True)
+    r=np.sum(delta*field,-1,keepdims=True)/np.maximum(vv,(.015625/255.)**2)
+    agree=smooth(.125,.75,r)
+    linked=np.maximum(agree,moving)
+    joint=model_raw(a,b,slot,delta)
+    stable,v=joint
+    speed=v*((1.-age)*(1.-smooth(.5/255.,2./255.,change)))
+    def corrected(base,rate):
+        return mix(mix(base+speed*rate,floor,day),target,conf*linked)
+    pulse=mix(tether,target,conf*linked)
+    ripple=corrected(stable,linked)
+    bank=corrected(stable+.5*np.clip(miss,-1.5/255.,1.5/255.),linked)
+    wake=corrected(stable,np.maximum(agree,smooth(.015,.1,moving)))
+    out.update(pulse=finish(pulse,1.),ripple=output(ripple,1.),bank=output(bank,1.),wake=output(wake,1.))
     return out
+def model_raw(a,b,slot,delta):
+    c,h,j,k,f,l,s,t=fits['joint']['rounded']
+    raw=c*a+j*b+grey((h-c)*a+(k-j)*b)
+    v=s*delta+grey((t-s)*delta) if slot else f*delta+grey((l-f)*delta)
+    return raw,v
 def batch(t):
     x,p,q,_,slot,other,past,trust,age,mv=t
     def shape(v):return v[...,None] if np.ndim(v)==np.ndim(x)-1 else v
     n=around(other if slot else p-x)
-    return pic(x,p,q,n,around(x),slot,np.clip(shape(age),0.,1.),1.-np.clip(shape(trust),0.,1.),past,mv=mv,second=support(x))
+    delta=(q-p if slot else p-x)-past
+    r=np.pad(delta,((4,4),(4,4),(0,0)),mode='edge')
+    field=.25*(r[:-8,:-8]+r[8:,:-8]+r[:-8,8:]+r[8:,8:])
+    return pic(x,p,q,n,around(x),slot,np.clip(shape(age),0.,1.),1.-np.clip(shape(trust),0.,1.),past,mv=mv,second=support(x),field=field)
