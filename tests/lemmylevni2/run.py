@@ -120,7 +120,12 @@ def build_and_run(root, source, work):
         source = work / source.name[:-3]
         source.write_text(text, encoding='utf-8')
     exe = work / (source.stem + '.bin')
-    built = subprocess.run(CXX + ['-I', str(root / 'OptiScaler'), '-I', str(HERE), str(source), '-o', str(exe)],
+    # --root may be a historical checkout. Resolve the GPU header there, never
+    # relative to the test source, which lives in the current checkout.
+    includes = ['-I', str(root / 'OptiScaler')]
+    if source.name == 'mochizuki011_gpu_completion.cpp':
+        includes += ['-I', str(root / 'third_party/mochizuki/windows/src/core')]
+    built = subprocess.run(CXX + includes + ['-I', str(HERE), str(source), '-o', str(exe)],
                            capture_output=True, text=True)
     if built.returncode:
         return False, 'build failed:\n' + built.stderr[-3000:]

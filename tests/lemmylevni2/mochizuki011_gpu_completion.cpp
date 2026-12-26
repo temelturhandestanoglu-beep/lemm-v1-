@@ -1,7 +1,7 @@
 #include <cassert>
 #include <cstdint>
 #include <iostream>
-#include "../../third_party/mochizuki/windows/src/core/nr_gpu_completion.hpp"
+#include <nr_gpu_completion.hpp>
 
 struct Fence {
     unsigned refs = 1;
