@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-import model, fitmodel
+import model, fitmodel, gradmodel
 
 class Invariants(unittest.TestCase):
     impl=model
@@ -28,5 +28,8 @@ class Invariants(unittest.TestCase):
 
 class FitInvariants(Invariants):
     impl=fitmodel
+
+class GradientInvariants(Invariants):
+    impl=gradmodel
 
 if __name__=='__main__': unittest.main()
