@@ -220,9 +220,19 @@ with tempfile.TemporaryDirectory() as folder:
     exe = Path(folder) / 'names'
     built = subprocess.run(['g++', '-std=c++20', '-O1', '-pthread', '-w', '-x', 'c++', '-', '-o', exe], input=program, text=True, capture_output=True)
     assert built.returncode == 0, built.stderr[:3000]
-    runs = [subprocess.run([exe], capture_output=True, text=True, timeout=120) for _ in range(3)]
-    good = all(r.returncode == 0 and r.stdout.strip() == '0' for r in runs)
-    expect('threads: factories made on four threads leave the table of names whole and empty', good, str([(r.returncode, r.stdout.strip()) for r in runs]))
+    # The historical negative control concurrently mutates an unprotected std::map.
+    # It can loop forever as well as abort. Never accept either on the candidate.
+    runs = []
+    for trial in range(3):
+        try:
+            result = subprocess.run([exe], capture_output=True, text=True, timeout=120)
+            runs.append((result.returncode, result.stdout.strip()))
+        except subprocess.TimeoutExpired:
+            if not args.expect_red or args.base != "e143090658ef37dcadbd8b1a906966315286cb93":
+                raise
+            runs.append(("timeout", "120s"))
+    good = runs == [(0, "0")] * 3
+    expect('threads: factories made on four threads leave the table of names whole and empty', good, str(runs))
     said = subprocess.run([exe, 'overlap'], capture_output=True, text=True, timeout=60).stdout.split()
     expect('names: another use that overlaps neither hides the name nor leaves the checks off', said == ['0', 'dxgi'], str(said))
 hooks12 = text('hooks/D3D12_Hooks.cpp')

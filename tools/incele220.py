@@ -27,6 +27,10 @@ def trace(line):
     for i in range(0, len(frames), 3):
         mask = int(frames[i:i+2], 16)
         tally["scene"] += bool(mask & 2)
+        tally["cut_with_current"] += bool(mask & 2 and frames[i+2] == "N")
+        tally["cut_unconfirmed"] += bool(mask & 2 and frames[i+2] == "U")
+        tally["f5"] += bool(mask & 32)
+        tally["no_motion"] += not (mask & 1)
         tally["scene_missing"] += bool(mask & 2 and frames[i+2] in "RC")
         tally["flow_back"] += bool(mask & 4)
         tally["grid"] += bool(mask & 8)
@@ -43,6 +47,8 @@ def report(lines, start=0, end=86399):
         return (f'NR n={total["n"]} güncel={total["N"]} kayıt_yok={total["R"]} tüketici_ret={total["C"]} '
                 f'doğrulanamadı={total["U"]} yalnız_rehber={total["G"]} hazır<300us={total["low"]} '
                 f'kesme={total["scene"]} kesme_ve_eksik={total["scene_missing"]} hareket_dönüş={total["flow_back"]} '
+                f'kesmede_güncel={total["cut_with_current"]} kesmede_belirsiz={total["cut_unconfirmed"]} '
+                f'F5={total["f5"]} hareketsiz_rehber={total["no_motion"]} '
                 f'ızgara={total["grid"]} yeniden_etkin={total["restart"]}')
 
     for line in lines:
@@ -153,6 +159,10 @@ def test():
         "23:03:11.403 [mochizuki] NR cache: ACO hits=2 miss=32 invalid=0 rejected=0 rebuilt=32 saved=32 write_failed=0",
     ]))
     assert "yeniden_derlenen=32" in builds and "biçim=37" in builds and "yüklenen=CC_SILVER_AARDWOLD_OPTIMIZED" in builds
+    probe = "LemmyTrace220 end=3 n=3 ready_lt300=1 current=1 missing=1 unconfirmed=1 frames=23N02U03R"
+    c, _ = trace(probe)
+    assert c["scene"] == 3 and c["cut_with_current"] == c["cut_unconfirmed"] == c["scene_missing"] == 1
+    assert c["f5"] == 1 and c["no_motion"] == 1
     print("PASS incele220")
 
 

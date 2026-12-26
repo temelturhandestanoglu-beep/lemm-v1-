@@ -41,3 +41,22 @@ python tools/incele220.py OptiScaler.log dx9-host.log mochizuki_nr.log --start 2
 Saatler pencerenin yazıldığı zamanı gösteriyor. Dosyalar otomatik birleştirilmez. Aynı saatte farklı oyun kayıtları olabilir. İlk ve sekizinci kareden sonra 64'lük pencereler var. Kapanışta dolmayan son pencere eksik kalabilir. Her üç karakterde ilk iki hane bayraklar, son harf işlemin sonucu. Bitler sırasıyla hareket geçerli, kesme, hareketin geri gelişi, ızgara, NR açılışı, F5, odaklı NR ve FG rehberi. N güncel çıktı, R kayıt alınamadı, C tüketici reddetti, U güncellik doğrulanamadı, G kayıt istenmedi. U her zaman hata anlamına gelmez. Önceki kareden okunan kesme ile GPU ortalaması tek karelik nedensellik kanıtı vermez.
 
 Gerçek oyunda öncelik aynı kayıttan iki açılış ve aynı kamerada efekt öncesi, sırası ve dönüşü. Kontrol olarak gerçek sahne kesmesi de gerekiyor. Kaynak FPS, kare süresinin %99'luk dilimi, NR çıkışı, VRAM ve etkin model ayrı tutulmalı. XeFG ve OpenFG aynı sahne, çarpan ve hız sınırıyla karşılaştırılmalı. Yeni görsel yöntem eklenmedi.
+
+## İkinci tur ölçümleri ve son denetimler
+
+İlk denetim [51902435793](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51902435793) başlangıç kaydını sınadı. [51904511830](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51904511830) tam değişikliklerle Windows derlemesi, x86 köprü, yedi çalışma zamanı giriş noktası, Windows PowerShell 5.1 üzerinde 20 kurulum çevrimi, eski sürüm geçişleri ve yazılımsal Vulkan efekt aşamasını geçti. Linux'ta PowerShell 7 ile ayrıca 30 çevrim geçti. Bu turda eski sürümü sınayan negatif kontrol zaman aşımına uğradı. Sonraki denetimde yalnızca eski `e1430906` kaydındaki 4 iş parçacıklı isim tablosu yarışı için zaman aşımı eski sürümün başarısızlığı olarak raporlanır. Adayda aynı süre aşımı testi durdurur. Üç deneme, 120 saniye sınırı ve eski sürümde en az 15 hatanın gösterilmesi koşulu değişmedi.
+
+Yazılımsal Vulkan'da 640×360, 4 normal + 2 efektli + 6 temiz kare. Tabloda temiz kamera dizisiyle ortalama mutlak RGB farkı var. Her satırda ilk iki temiz kare gösteriliyor. Ağın yerini test işlevi alıyor. Oyun kaydı, gerçek ağırlıklar ve F5 kararı bu teste dahil değil.
+
+| Sade | Efekt | Hareket korundu | Hareket iki kare kayıp |
+|---|---|---|---|
+| 2,00 | Bulanıklık | 3,923 → 0,384 | 0,024 → 0,002 |
+| 2,00 | Kızarma | 3,241 → 0,068 | 0,024 → 0,002 |
+| 2,00 | Patlama | 3,241 → 0,068 | 0,024 → 0,002 |
+| 3,00 | Bulanıklık | 4,388 → 0,055 | 0,028 → 0,001 |
+| 3,00 | Kızarma | 3,655 → 0,062 | 0,028 → 0,001 |
+| 3,00 | Patlama | 3,655 → 0,062 | 0,028 → 0,001 |
+
+Tüm denemelerde ikinci temiz kareden itibaren sapma bir RGB kodunun altında kaldı. İlk temiz karedeki farkın iz olarak görülüp görülmediğini bu ölçüm tek başına göstermez. Hareket kaybolunca uygulanan uzamsal yolun etkisi bu tablodan çıkarılamaz.
+
+Son kayıt düzeltmesi boyut veya kare sırası değiştiğinde bir önceki pencereyi kendi son sıra numarasıyla kapatıyor. Günlük okuyucusu kesmede güncel, doğrulanamayan ve eksik çıktıları ayırıyor. Kaydın sabit pencereleri, gecikme denetleyicisinin her adımda güncellenen 64 karelik penceresiyle birebir örtüşmeyebilir. 256 bayrak birleşimi ayrıca sınanıyor.

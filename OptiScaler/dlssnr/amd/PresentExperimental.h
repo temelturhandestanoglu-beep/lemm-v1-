@@ -250,15 +250,25 @@ struct Context
             return;
         const auto ticks = DlssNr::Beat219::lay.load(std::memory_order_relaxed);
         const auto us = static_cast<uint64_t>(ticks > 0 ? ticks * (1000000.0 / frequency) : 0.0);
+        // Never label older samples with the new dimensions, or imply adjacency across a skipped call.
+        if (observations.Boundary(gridSerial, width, height))
+            PrintTraceWindow();
+        observations.Stamp(gridSerial, DlssNr::Events213::Ticket(), width, height);
         ++tracedPresents;
         const bool full = observations.Add(flags, answer, us);
-        if (!full && tracedPresents != 1 && tracedPresents != 8)
+        if (full || tracedPresents == 1 || tracedPresents == 8)
+            PrintTraceWindow();
+    }
+    void PrintTraceWindow() noexcept
+    {
+        if (!observations.count)
             return;
         try
         {
             LOG_INFO("LemmyTrace220 end={} ticket={} size={}x{} n={} current={} missing={} unconfirmed={} "
                      "ready_lt300={} ready_min_us={} ready_avg_us={} ready_max_us={} frames={}",
-                     gridSerial, DlssNr::Events213::Ticket(), width, height, observations.count, observations.current,
+                     observations.lastFrame, observations.lastTicket, observations.width, observations.height,
+                     observations.count, observations.current,
                      observations.missing, observations.unconfirmed, observations.lowRoom, observations.low,
                      observations.us / observations.count, observations.high, observations.line);
         }
