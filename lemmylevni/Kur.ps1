@@ -42,6 +42,8 @@ function GeriAl {
     while ($geriAl.Count) {
         $kayit = $geriAl.Pop()
         try {
+            Yazilabilir $kayit.Hedef -SadeceYol
+            if ($kayit.Yedek) { Yazilabilir $kayit.Yedek -SadeceYol }
             if ((Sha256 $kayit.Hedef) -ne $kayit.Ozet) {
                 Yaz "Kurulum sırasında değişen dosya korundu: $($kayit.Hedef)" 'Yellow'
             } elseif ($null -ne $kayit.Ini) {
@@ -88,7 +90,27 @@ function DosyaYaz([string]$hedef, [scriptblock]$yazici, [string]$beklenen = '') 
         else { [IO.File]::Move($tmp, $hedef) }
     } finally { if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) } }
 }
-function Yazilabilir([string]$hedef) {
+function Yazilabilir([string]$hedef, [switch]$SadeceYol) {
+    $baseDir = [IO.Path]::GetFullPath($oyun).TrimEnd('\','/')
+    $current = [IO.Path]::GetFullPath($hedef)
+    if (!$current.StartsWith($baseDir + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Oyun klasörünün dışındaki hedef: $hedef"
+    }
+    while ($current) {
+        try {
+            if ([IO.File]::GetAttributes($current) -band [IO.FileAttributes]::ReparsePoint) {
+                throw "Bağlantılı hedef: $current"
+            }
+        } catch [IO.FileNotFoundException] {
+            # A new file is valid, but we must still check its parent.
+        } catch [IO.DirectoryNotFoundException] {
+            # Newly installed subdirectories do not exist yet.
+        }
+        if ($current.TrimEnd('\','/') -ieq $baseDir) { break }
+        $current = [IO.Path]::GetDirectoryName($current)
+    }
+    if (!$current) { throw "Geçersiz hedef: $hedef" }
+    if ($SadeceYol) { return }
     if (Test-Path -LiteralPath $hedef) {
         $f = [IO.File]::Open($hedef, 'Open', 'ReadWrite', 'None')
         $f.Dispose()
@@ -197,17 +219,22 @@ $yeniKilit = $false
 $kurulumKilidi = [Threading.Mutex]::new($false, "Local\Lemmylevni-$anahtar", [ref]$yeniKilit)
 if (-not $yeniKilit) { Hata 'Bu klasörde başka bir kurulum veya bakım işlemi sürüyor.' }
 
+foreach ($record in @('OptiScaler64\Lemmylevni-kurulum.txt','amd-presr-install.txt','Mochizuki-install.sha256')) {
+    Yazilabilir (Join-Path $oyun $record) -SadeceYol
+}
 # Maintenance must still work when a model is missing from the distribution.
+$kurulu32 = Test-Path -LiteralPath (Join-Path $oyun 'OptiScaler64\Lemmylevni-kurulum.txt') -PathType Leaf
+$kurulu64 = (Test-Path -LiteralPath (Join-Path $oyun 'amd-presr-install.txt') -PathType Leaf) -or
+            (Test-Path -LiteralPath (Join-Path $oyun 'Mochizuki-install.sha256') -PathType Leaf)
+if ($kurulu32 -and $kurulu64) { Hata 'Aynı klasörde iki kurulum kaydı var. İşlem yapılmadı.' }
 if ($Islem -eq 'Onar') {
     & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'ONAR.ps1') -GamePath $oyun
     if ($LASTEXITCODE -ne 0) { Hata 'Model onarımı tamamlanamadı.' }
     Bitir 0
 }
 if ($Islem -eq 'Kaldir') {
-    $x86 = Test-Path -LiteralPath (Join-Path $oyun 'OptiScaler64\Lemmylevni-kurulum.txt') -PathType Leaf
-    $x64 = (Test-Path -LiteralPath (Join-Path $oyun 'amd-presr-install.txt') -PathType Leaf) -or
-           (Test-Path -LiteralPath (Join-Path $oyun 'Mochizuki-install.sha256') -PathType Leaf)
-    if ($x86 -and $x64) { Hata 'Bu klasörde iki kurulum kaydı var. Hiçbir dosya kaldırılmadı.' }
+    $x86 = $kurulu32
+    $x64 = $kurulu64
     if (-not $x86 -and -not $x64) { Hata 'Bu klasörde Lemmylevni kurulum kaydı bulunamadı.' }
     if (-not $Sessiz) {
         Yaz "Oyun klasörü  $oyun"
@@ -262,6 +289,9 @@ if ($Exe) {
 }
 $makine = PeMakine $exeYol
 if ($makine -ne 0x14c -and $makine -ne 0x8664) { Hata "Exe okunamadı: $exeYol" }
+if (($makine -eq 0x14c -and $kurulu64) -or ($makine -eq 0x8664 -and $kurulu32)) {
+    Hata 'Seçilen oyun ile kurulu sürümün mimarisi farklı. Önce mevcut kurulumu kaldırın.'
+}
 Yaz ('Oyun: {0} ({1})' -f (Split-Path -Leaf $exeYol), $(if ($makine -eq 0x14c) { '32-bit' } else { '64-bit' })) 'Green'
 
 $tarih = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
@@ -273,15 +303,16 @@ $yedeklendi = $false
 
 function Kopyala([string]$kaynak, [string]$goreli) {
     $hedef = Join-Path $oyun $goreli
+    Yazilabilir $hedef -SadeceYol
     $ozet = Sha256 $kaynak
     $y = $null
     if (Test-Path -LiteralPath $hedef -PathType Leaf) {
-        # Aynı dosya önceden kullanıcıya aitse onu üstlenme.
         if ((Sha256 $hedef) -eq $ozet) {
-            if ($onceki.ContainsKey($goreli)) { $ozetler[$goreli] = $ozet }
+            # Özet eksikse yalnız ada bakarak eski bir kullanıcı dosyasını üstlenme.
             return
         }
         $y = Join-Path $yedek $goreli
+        Yazilabilir $y -SadeceYol
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $y))
         Copy-Item -LiteralPath $hedef -Destination $y -Force
         # Modun önceki sürümünü sakla ama kaldırmada oyuna geri koyma.
@@ -377,40 +408,16 @@ if ($makine -eq 0x8664) {
     Yaz "Kuruluyor  $Proxy" 'Cyan'
     # No second wizard. The worker backs up an older OptiScaler and refuses to replace other mods.
     $setup = Join-Path $PSScriptRoot 'install-amd-presr.ps1'
-    $log = & $psExe -NoProfile -ExecutionPolicy Bypass -File $setup -Root $paket -GameDir $oyun -Proxy $Proxy -NonInteractive -NoPause
+    # Pass only validated, fully resolved source paths. The worker owns all writes and the rollback stack.
+    $ek = @('-Backend', $secim)
+    if ($nvDlssg) { $ek += @('-NvngxDlssg', $nvDlssg) }
+    if ($nvDlss)  { $ek += @('-NvngxDlss', $nvDlss) }
+    $log = & $psExe -NoProfile -ExecutionPolicy Bypass -File $setup -Root $paket -GameDir $oyun -Proxy $Proxy -NonInteractive -NoPause @ek
     if ($LASTEXITCODE -ne 0) {
         $log | Out-Host
         Hata "64 bit kurulum tamamlanamadı. $Proxy başka bir moda aitse farklı bir bağlantı dosyası seçin."
     }
-    IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })
-    # Kullanıcının NVIDIA dosyaları. Oyunun kendi nvngx_dlssg.dll'ine dokunulmaz; KALDIR yalnız bu listedekini,
-    # özeti tutuyorsa siler.
-    if ($nvDlssg -or $nvDlss) {
-        $nvListe = Join-Path $oyun 'Lemmylevni-nvngx.sha256'
-        $nvBizim = @{}
-        if (Test-Path -LiteralPath $nvListe -PathType Leaf) {
-            foreach ($s in [IO.File]::ReadAllLines($nvListe)) { if ($s -match '^([a-f0-9]{64}) \*(.+)$') { $nvBizim[$Matches[2]] = $Matches[1] } }
-        }
-        foreach ($nv in @(@($nvDlssg, 'nvngx_dlssg.dll'), @($nvDlss, 'opensr\nvngx_dlss.dll'))) {
-            if (-not $nv[0]) { continue }
-            if (-not (Test-Path -LiteralPath (Join-Path $oyun 'OpenSrRuntime.dll') -PathType Leaf)) { Yaz "UYARI: OpenFG/OpenSR kurulmamış; $($nv[1]) kopyalanmadı." 'Yellow'; break }
-            $hedef = Join-Path $oyun $nv[1]
-            if (-not (NvDosyaBizim $hedef $nv[1] $nvBizim)) {
-                Yaz "Oyunda zaten $($nv[1]) var; ona dokunulmadı, runtime onu kullanır." 'Yellow'
-                continue
-            }
-            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $hedef))
-            $nvOzet = Sha256 $nv[0]
-            try { DosyaYaz $hedef { param($yol) [IO.File]::Copy($nv[0], $yol) } $nvOzet }
-            catch [IO.IOException] { Hata "$($nv[1]) yazılamadı: $($_.Exception.Message). Oyunu tamamen kapatıp tekrar deneyin." }
-            $nvBizim[$nv[1]] = $nvOzet
-            Yaz "$($nv[1]) kopyalandı." 'Green'
-        }
-        if ($nvBizim.Count) {
-            $nvSatirlar = [string[]]@($nvBizim.Keys | Sort-Object | ForEach-Object { '{0} *{1}' -f $nvBizim[$_], $_ })
-            DosyaYaz $nvListe { param($yol) [IO.File]::WriteAllLines($yol, $nvSatirlar, [Text.UTF8Encoding]::new($false)) }
-        }
-    }
+    $log | Where-Object { $_ -like 'NV:*' } | Out-Host
     Yaz ''
     Yaz 'Kurulum bitti.' 'Green'
     Bitir 0
@@ -442,6 +449,7 @@ $h = 'OptiScaler64'
 $kayit = Join-Path $oyun "$h\Lemmylevni-kurulum.txt"
 $yedekler = [System.Collections.Generic.List[string]]::new()
 $iniBizim = $false
+$iniDegismis = $false
 $onceki = @{}
 $ozetler = @{}
 $guncellemeler = [System.Collections.Generic.List[string]]::new()
@@ -510,19 +518,20 @@ if ($yeniIni) {
     Yaz 'Yeni OptiScaler.ini: NR ölçeklemesiz yolda açık, kare üretimi XeFG.' 'Green'
 } else {
     $oncekiIni = [IO.File]::ReadAllBytes($ini)
+    $iniDegismis = !$ozetler.ContainsKey("$h\OptiScaler.ini") -or (Sha256 $ini) -ne $ozetler["$h\OptiScaler.ini"]
     Yaz 'Mevcut OptiScaler64\OptiScaler.ini korundu.' 'Green'
 }
 $secim = MotorSec $(if (-not $yeniIni) { IniOku $ini 'DlssNr' 'NrBackend' })
 IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })
 
 if ($yeniIni) { $geriAl.Peek().Ozet = Sha256 $ini }
-else { $geriAl.Push(@{ Hedef=$ini; Ozet=(Sha256 $ini); Ini=$oncekiIni }) }
+else { $geriAl.Push(@{ Hedef=$ini; Ozet=(Sha256 $ini); Ini=$oncekiIni; Yedek=$null }) }
 
 # Activate the bridge only after the matching host and runtime have been verified.
 Kopyala (Join-Path $paket "x86\$kopru") $kopru
-# INI değişebilen bir ayar dosyasıdır. Sahipliği ini=yeni ile izlenir.
+# Preserve the original digest across later user edits. Upgrading must not claim those edits.
 $iniBizim = $iniBizim -or $yeniIni
-$ozetler.Remove("$h\OptiScaler.ini")
+if ($iniBizim -and !$iniDegismis) { $ozetler["$h\OptiScaler.ini"] = Sha256 $ini }
 if ($yedeklendi) { $yedekler.Add((Split-Path -Leaf $yedek)) }
 $icerik = @("# Lemmylevni 2.1.20 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
           ($yedekler | Sort-Object -Unique | ForEach-Object { "yedek=$_" }) +

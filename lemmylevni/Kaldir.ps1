@@ -12,6 +12,8 @@ $kayit = Join-Path $oyun 'OptiScaler64\Lemmylevni-kurulum.txt'
 if (-not (Test-Path -LiteralPath $kayit -PathType Leaf)) {
     Hata "32 bit kurulum kaydı bulunamadı: $kayit"
 }
+if ((Test-Path -LiteralPath (Join-Path $oyun 'amd-presr-install.txt')) -or
+    (Test-Path -LiteralPath (Join-Path $oyun 'Mochizuki-install.sha256'))) { Hata 'Çift kurulum kaydı. İşlem yapılmadı.' }
 $satirlar = [IO.File]::ReadAllLines($kayit)
 # Birden fazla kurulumun yedekleri: yeniden eskiye geri konur, en eski yedek (ilk kurulumdan önceki asıl dosyalar) son
 # yazılır.
@@ -39,6 +41,7 @@ function Kontrol([string]$d) {
         if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { Hata "Bağlantılı dosya: $path" }
     }
 }
+Kontrol 'OptiScaler64\Lemmylevni-kurulum.txt'
 foreach ($d in $dosyalar) { Kontrol $d }
 foreach ($yedekAdi in $yedekAdlari) {
     if ($yedekAdi -notmatch '^Lemmylevni-yedek-\d{8}-\d{6}(?:-\d+)*$') { Hata "Geçersiz yedek adı: $yedekAdi" }
@@ -58,12 +61,15 @@ foreach ($yedekAdi in $yedekAdlari) {
 }
 $silinen = 0
 foreach ($d in $dosyalar) {
-    if ($d -ieq 'OptiScaler64\OptiScaler.ini' -and $iniDurumu -ne 'yeni') { continue }
+    if ($d -ieq 'OptiScaler64\OptiScaler.ini' -and $iniDurumu -ne 'yeni') {
+        $degisenler[$d] = $true
+        continue
+    }
     $yol = Join-Path $oyun $d
     if (Test-Path -LiteralPath $yol -PathType Leaf) {
-        if ($ozetler.ContainsKey($d) -and (Get-FileHash -LiteralPath $yol -Algorithm SHA256).Hash -ne $ozetler[$d]) {
+        if (!$ozetler.ContainsKey($d) -or (Get-FileHash -LiteralPath $yol -Algorithm SHA256).Hash -ne $ozetler[$d]) {
             $degisenler[$d] = $true
-            Yaz "Kurulumdan sonra değişmiş, korundu: $d" 'Yellow'
+            Yaz "Özeti eksik veya değişmiş, korundu: $d" 'Yellow'
             continue
         }
         try { Remove-Item -LiteralPath $yol -Force; $silinen++ }
@@ -85,13 +91,23 @@ foreach ($yedekAdi in $yedekAdlari) {
     }
 }
 Remove-Item -LiteralPath $kayit -Force
-# Boşalan klasörler, en derinden başlayarak.
+# Yalnız kayıttaki dosyaların üst klasörlerini denetle. Diğer klasörleri ve bağlantıları tarama.
 $h = Join-Path $oyun 'OptiScaler64'
-if (Test-Path -LiteralPath $h -PathType Container) {
-    Get-ChildItem -LiteralPath $h -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object {
-        if (-not (Get-ChildItem -LiteralPath $_.FullName -Force)) { Remove-Item -LiteralPath $_.FullName -Force }
+$folders = @{}
+$folders[$h] = $true
+foreach ($d in $dosyalar) {
+    if ($d -notlike 'OptiScaler64\*') { continue }
+    $parent = [IO.Path]::GetDirectoryName((Join-Path $oyun $d))
+    while ($parent -and $parent -ine $h) {
+        $folders[$parent] = $true
+        $parent = [IO.Path]::GetDirectoryName($parent)
     }
-    if (-not (Get-ChildItem -LiteralPath $h -Force)) { Remove-Item -LiteralPath $h -Force }
+}
+foreach ($folder in @($folders.Keys | Sort-Object { $_.Length } -Descending)) {
+    if (![IO.Directory]::Exists($folder)) { continue }
+    $relative = $folder.Substring($oyun.Length).TrimStart('\','/').Replace('/','\')
+    Kontrol "$relative\Lemmylevni-kurulum.txt"
+    if (!(Get-ChildItem -LiteralPath $folder -Force)) { [IO.Directory]::Delete($folder, $false) }
 }
 Yaz ("Kaldırıldı: {0} dosya silindi, {1} dosya yedekten geri kondu." -f $silinen, $geri) 'Green'
 foreach ($yedekAdi in $yedekAdlari) { Yaz "Yedek klasörü silinmedi: $yedekAdi" }

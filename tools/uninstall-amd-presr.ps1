@@ -33,14 +33,6 @@ function Read-YesNo([string]$prompt) {
     }
 }
 
-function Test-OptiProxy([string]$path) {
-    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
-    try {
-        $vi = (Get-Item -LiteralPath $path).VersionInfo
-        return ($vi.ProductName -eq 'OptiScaler' -or $vi.FileDescription -eq 'OptiScaler')
-    } catch { return $false }
-}
-
 # The launcher owns the final pause when -NoPause is supplied. Direct script
 # invocation must also keep unexpected errors visible and return failure.
 trap {
@@ -61,12 +53,11 @@ if (!(Test-Path -LiteralPath $GameDir -PathType Container)) {
 }
 $game = (Resolve-Path -LiteralPath $GameDir).Path
 
-# File names this project installs. Proxy names are deleted only when the file is OptiScaler.
-$proxyNames = @('dxgi.dll','winmm.dll','d3d12.dll','version.dll','winhttp.dll','wininet.dll','dbghelp.dll','d3d9.dll','opengl32.dll')
-$projectLeafNames = @('amd-presr-install.txt')
-# The package owns no launcher in the game directory. Generic or legacy uninstallers
-# may belong to a different application. Never remove them by name.
-$projectLogPatterns = @('OptiScaler.log*','amd_bridge.log*','amd_presr.log*')
+if (Test-Path -LiteralPath (Join-Path $game 'OptiScaler64\Lemmylevni-kurulum.txt')) {
+    Fail '32 bit kurulum kaydı var. İşlem yapılmadı.'
+}
+# Never sweep unrelated proxies, generic log files or another installation's storage.
+$proxyNames = @('dxgi.dll','winmm.dll','d3d12.dll','winhttp.dll','wininet.dll','dbghelp.dll')
 $dependencyPaths = @(
     'amd_fidelityfx_loader_dx12.dll', 'amd_fidelityfx_denoiser_dx12.dll',
     'amd_fidelityfx_upscaler_dx12.dll',
@@ -93,7 +84,7 @@ $errors = New-Object System.Collections.Generic.List[string]
 function Test-UninstallPath([string]$path) {
     $full = [IO.Path]::GetFullPath($path)
     $base = $game.TrimEnd('\')
-    if ($full -ine $base -and -not $full.StartsWith($base + '\', [StringComparison]::OrdinalIgnoreCase)) {
+    if ($full -ine $base -and -not $full.StartsWith($base + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
         $kept.Add("outside game folder: $path")
         return $false
     }
@@ -140,22 +131,35 @@ function Add-PlannedFile([string]$path, [string]$why) {
     }
 }
 
-$recordedProxy = $null
 $installMark = Join-Path $game 'amd-presr-install.txt'
-if ((Test-UninstallPath $installMark) -and (Test-Path -LiteralPath $installMark -PathType Leaf)) {
-    try {
-        foreach ($line in Get-Content -LiteralPath $installMark) {
-            if ($line -match '^(?i)proxy=(.+)$') { $recordedProxy = $Matches[1].Trim() }
-            if ($line -eq 'ini=created') { $projectLeafNames += 'OptiScaler.ini' }
+$proxyFile = $iniFile = $null
+$proxyHash = $iniHash = $null
+$validRecord = $false
+if ((Test-UninstallPath $installMark) -and [IO.File]::Exists($installMark)) {
+    $lines = [IO.File]::ReadAllLines($installMark)
+    $validRecord = $lines -contains 'project=OptiScaler AMD pre-SR'
+    if ($validRecord -and $lines -contains 'architecture=x64') {
+        foreach ($line in $lines) {
+            if ($line -match '^proxy=(.+)$' -and ($proxyNames -contains $Matches[1])) {
+                $proxyFile = Join-Path $game $Matches[1]
+            }
+            if ($line -match '^proxy_sha256=([a-f0-9]{64})$') { $proxyHash = $Matches[1] }
+            if ($line -match '^ini_sha256=([a-f0-9]{64})$' -and $lines -contains 'ini=created') {
+                $iniFile = Join-Path $game 'OptiScaler.ini'
+                $iniHash = $Matches[1]
+            }
         }
-    } catch { $recordedProxy = $null }
+    }
 }
-if ($recordedProxy -and $proxyNames -notcontains $recordedProxy) {
-    $kept.Add("ignored invalid proxy name in install record: $recordedProxy")
-    $recordedProxy = $null
-}
-if ($recordedProxy) {
-    $proxyNames = @($recordedProxy) + @($proxyNames | Where-Object { $_ -ine $recordedProxy })
+function Get-RecordedFiles {
+    # Use the same checks for the preview and immediately before removal.
+    foreach ($entry in @(@($proxyFile,$proxyHash), @($iniFile,$iniHash))) {
+        $path = $entry[0]
+        if (!$path -or !$entry[1] -or !(Test-UninstallPath $path) -or ![IO.File]::Exists($path)) { continue }
+        if ((Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction Stop).Hash -eq $entry[1]) { $path }
+        else { $kept.Add("modified since install: $path") }
+    }
+    if ($validRecord) { $installMark }
 }
 
 function Get-MochizukiPackageFiles([string]$root) {
@@ -197,35 +201,9 @@ function Get-LemmylevniNvngxFiles([string]$root) {
 }
 
 $roots = @($game)
-$storage = Join-Path $game '_storage_'
-if ((Test-UninstallPath $storage) -and (Test-Path -LiteralPath $storage -PathType Container)) {
-    $roots += $storage
-}
-
-foreach ($root in $roots) {
-    if (!(Test-UninstallPath $root)) { continue }
-    foreach ($name in $proxyNames) {
-        $p = Join-Path $root $name
-        if (!(Test-UninstallPath $p)) { continue }
-        if (!(Test-Path -LiteralPath $p -PathType Leaf)) { continue }
-        if (Test-OptiProxy $p) {
-            Add-PlannedFile $p 'opti-proxy'
-        } elseif ($name -ieq 'version.dll') {
-            $kept.Add("left in place (not OptiScaler): $p")
-        }
-    }
-    foreach ($path in (Get-LemmylevniNvngxFiles $root)) { Add-PlannedFile $path 'user-nvngx-copy' }
-    foreach ($path in (Get-MochizukiPackageFiles $root)) { Add-PlannedFile $path 'mochizuki-package-file' }
-    foreach ($name in $projectLeafNames) {
-        if ($root -ine $game -and $name -eq 'OptiScaler.ini') { continue }
-        Add-PlannedFile (Join-Path $root $name) 'project-file'
-    }
-    foreach ($pat in $projectLogPatterns) {
-        Get-ChildItem -LiteralPath $root -Filter $pat -File -ErrorAction SilentlyContinue | ForEach-Object {
-            Add-PlannedFile $_.FullName 'project-log'
-        }
-    }
-}
+foreach ($path in (Get-RecordedFiles)) { Add-PlannedFile $path 'project-file' }
+foreach ($path in (Get-LemmylevniNvngxFiles $game)) { Add-PlannedFile $path 'user-nvngx-copy' }
+foreach ($path in (Get-MochizukiPackageFiles $game)) { Add-PlannedFile $path 'mochizuki-package-file' }
 
 foreach ($name in @('nvngx_dlssnr.dll','dlssnr_on_amd_weights.bin','dlssnr_on_amd_setup.exe','dlssnr_on_amd.log')) {
     foreach ($root in $roots) {
@@ -259,7 +237,7 @@ Write-Host "  $game"
 Write-Host ''
 Write-Host 'This uninstall script is still being tested.' -ForegroundColor Yellow
 Write-Host 'It cannot guarantee it will never remove a game file or another mod.' -ForegroundColor Yellow
-Write-Host 'It only deletes files that look like THIS project (OptiScaler / pass / project logs).' -ForegroundColor Yellow
+Write-Host 'Files with missing or changed ownership hashes, including earlier proxies, are preserved.' -ForegroundColor Yellow
 Write-Host ''
 
 if ($backupDirs.Count -gt 0) {
@@ -336,21 +314,7 @@ function Remove-EmptyDirectory([string]$path) {
 
 foreach ($root in $roots) {
     if (!(Test-UninstallPath $root)) { continue }
-    foreach ($name in $proxyNames) {
-        $p = Join-Path $root $name
-        if (!(Test-UninstallPath $p)) { continue }
-        if (!(Test-Path -LiteralPath $p -PathType Leaf)) { continue }
-        if (Test-OptiProxy $p) { Remove-SafeFile $p 'opti-proxy' }
-    }
-    foreach ($name in $projectLeafNames) {
-        if ($root -ine $game -and $name -eq 'OptiScaler.ini') { continue }
-        Remove-SafeFile (Join-Path $root $name) 'project-file'
-    }
-    foreach ($pat in $projectLogPatterns) {
-        Get-ChildItem -LiteralPath $root -Filter $pat -File -ErrorAction SilentlyContinue | ForEach-Object {
-            Remove-SafeFile $_.FullName 'project-log'
-        }
-    }
+    foreach ($path in (Get-RecordedFiles)) { Remove-SafeFile $path 'project-file' }
     foreach ($path in (Get-LemmylevniNvngxFiles $root)) { Remove-SafeFile $path 'user-nvngx-copy' }
     foreach ($path in (Get-MochizukiPackageFiles $root)) { Remove-SafeFile $path 'mochizuki-package-file' }
     $deps = Join-Path $root 'OptiScaler'

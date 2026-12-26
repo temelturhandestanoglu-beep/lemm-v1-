@@ -7,6 +7,9 @@ param(
     [ValidateSet('dxgi.dll','winmm.dll','d3d12.dll','winhttp.dll','wininet.dll','dbghelp.dll')]
     [string]$Proxy = 'dxgi.dll',
     [string]$Root,
+    [ValidateSet('off','mochizuki')][string]$Backend,
+    [string]$NvngxDlssg,
+    [string]$NvngxDlss,
     [switch]$NonInteractive,
     # KUR.bat owns the final pause; keep all folder/proxy/confirmation prompts.
     [switch]$NoPause
@@ -28,6 +31,8 @@ function Fail([string]$msg) {
     while ($undo.Count) {
         $item = $undo.Pop()
         try {
+            Assert-InstallPath $item.Path
+            if ($item.Previous) { Assert-InstallPath $item.Previous }
             if ($item.Hash -and (Get-Sha256 $item.Path) -ne $item.Hash) { throw 'File changed during setup' }
             if (!$item.Previous) { [IO.File]::Delete($item.Path) }
             elseif (!$item.Hash) { [IO.File]::Move($item.Previous, $item.Path) }
@@ -255,6 +260,36 @@ if (!(Test-Path -LiteralPath $GameDir -PathType Container)) {
     Fail "Game folder not found: $GameDir"
 }
 $game = (Resolve-Path -LiteralPath $GameDir).Path
+if (Test-Path -LiteralPath (Join-Path $game 'OptiScaler64\Lemmylevni-kurulum.txt')) {
+    Fail '32 bit kurulum kaydı bulunan klasöre 64 bit kurulum yapılamaz.'
+}
+
+
+function Assert-InstallPath([string]$path) {
+    $baseDir = [IO.Path]::GetFullPath($game).TrimEnd('\','/')
+    $current = [IO.Path]::GetFullPath($path)
+    if (!$current.StartsWith($baseDir + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Outside game directory: $path"
+    }
+    while ($current) {
+        try {
+            if ([IO.File]::GetAttributes($current) -band [IO.FileAttributes]::ReparsePoint) {
+                throw "Linked destination: $current"
+            }
+        } catch [IO.FileNotFoundException] {
+            # A new file is valid, but we must still check its parent.
+        } catch [IO.DirectoryNotFoundException] {
+            # Newly installed subdirectories do not exist yet.
+        }
+        if ($current.TrimEnd('\','/') -ieq $baseDir) { return }
+        $current = [IO.Path]::GetDirectoryName($current)
+    }
+    throw "Invalid destination: $path"
+}
+foreach ($item in @('dlssnr-amd','OptiScaler','openfg','opensr','OptiScaler.ini','amd-presr-install.txt',
+                     'Mochizuki-install.sha256','MochizukiNrRuntime.dll','Lemmylevni-nvngx.sha256',$Proxy)) {
+    Assert-InstallPath (Join-Path $game $item)
+}
 
 # Store packages: WindowsApps is not a writable install target (ACL / TrustedInstaller).
 if ($game -match '(?i)\\WindowsApps\\') {
@@ -347,8 +382,20 @@ $oldIni = Join-Path $game 'OptiScaler.ini'
 $existingIni = Test-Path -LiteralPath $oldIni -PathType Leaf
 $iniOwned = -not $existingIni
 $priorMark = Join-Path $game 'amd-presr-install.txt'
-if ($existingIni -and (Test-Path -LiteralPath $priorMark -PathType Leaf)) {
-    $iniOwned = [IO.File]::ReadAllLines($priorMark) -contains 'ini=created'
+$priorProxy = $priorHash = $null
+$legacyRecord = $false
+if (Test-Path -LiteralPath $priorMark -PathType Leaf) {
+    $prior = [IO.File]::ReadAllLines($priorMark)
+    if ($prior -contains 'project=OptiScaler AMD pre-SR') {
+        $legacyRecord = !($prior -like 'architecture=*') -and !($prior -like 'proxy_sha256=*')
+        foreach ($line in $prior) {
+            if ($line -match '^proxy=(.+)$') { $priorProxy = $Matches[1] }
+            if ($line -match '^proxy_sha256=([0-9a-f]{64})$') { $priorHash = $Matches[1] }
+            if ($existingIni -and $line -match '^ini_sha256=([0-9a-f]{64})$') {
+                $iniOwned = ($prior -contains 'ini=created') -and ((Get-Sha256 $oldIni) -eq $Matches[1])
+            }
+        }
+    }
 }
 if ($existingIni) {
     $inNr = $false
@@ -360,6 +407,9 @@ if ($existingIni) {
     }
 }
 
+if ($Backend) { $activeBackend = $Backend }
+$proxyPin = Get-Sha256 (Join-Path $release 'OptiScaler.dll')
+$proxyOwned = $true
 $proxies = @(
     'dxgi.dll','winmm.dll','d3d12.dll','version.dll',
     'winhttp.dll','wininet.dll','dbghelp.dll','dinput8.dll'
@@ -403,11 +453,22 @@ $keep = @{}
 
 foreach ($f in $found) {
     $isTarget = ($f.Name -ieq $Proxy)
-    if ($f.IsOptiScaler) {
+    # A previous install of this product may use another basename, or an unrelated
+    # OptiScaler may have been copied here. VersionInfo alone cannot prove ownership.
+    $wasInstalled = ($f.Name -ieq $priorProxy -and $priorHash -and (Get-Sha256 $f.Path) -eq $priorHash)
+    if ($f.IsOptiScaler -or $wasInstalled) {
         # A repeated install should neither move nor back up an identical proxy.
-        if ($isTarget -and (Get-Sha256 $f.Path) -eq (Get-Sha256 (Join-Path $release 'OptiScaler.dll'))) {
+        if ($isTarget -and (Get-Sha256 $f.Path) -eq $proxyPin) {
+            $proxyOwned = [bool]$wasInstalled
             $keep[$f.Name] = $true
             continue
+        }
+        if ($NonInteractive -and !$wasInstalled) {
+            # Legacy installs have no checksum. Only update that exact recorded
+            # proxy in place (with a backup), never relocate a second mod.
+            if (!$isTarget -or !$legacyRecord -or $f.Name -ine $priorProxy) {
+                Fail "Unverified OptiScaler file: $($f.Name). Existing copy preserved."
+            }
         }
         if ($isTarget) {
             if ($NonInteractive) {
@@ -483,8 +544,10 @@ foreach ($f in $found) {
 # Lazily create one backup per changed file. Retain the old proxy under its original
 # name in this timestamped subfolder, outside the game's DLL search directory.
 foreach ($f in $toMove) {
-    [void][IO.Directory]::CreateDirectory($backup)
     $savedProxy = Join-Path $backup $f.Name
+    Assert-InstallPath $f.Path
+    Assert-InstallPath $savedProxy
+    [void][IO.Directory]::CreateDirectory($backup)
     Move-Item -LiteralPath $f.Path -Destination $savedProxy -ErrorAction Stop
     $undo.Push(@{ Path=$f.Path; Previous=$savedProxy; Hash=$null })
     Write-Host ("Moved {0} -> backup" -f $f.Name)
@@ -492,6 +555,7 @@ foreach ($f in $toMove) {
 
 # Do not truncate an active file if the copy or write fails (e.g. full disk).
 function Write-Staged([string]$path, [scriptblock]$writer, [string]$hash = '') {
+    Assert-InstallPath $path
     $tempFile = Join-Path (Split-Path -Parent $path) ([IO.Path]::GetRandomFileName())
     try {
         & $writer $tempFile
@@ -512,6 +576,7 @@ function Install-One([string]$src, [string]$rel, [string]$expectedHash = '') {
         return
     }
     $dest = Join-Path $game $rel
+    Assert-InstallPath $dest
     # Reuse a verified file that is already at the destination (e.g. weights/pass in game dir).
     try {
         $srcFull = [IO.Path]::GetFullPath($src)
@@ -527,6 +592,7 @@ function Install-One([string]$src, [string]$rel, [string]$expectedHash = '') {
             if ((Get-Sha256 $src) -eq (Get-Sha256 $dest)) { return }
             if (-not $skipBackup) {
                 $save = Join-Path $backup $rel
+                Assert-InstallPath $save
                 $sdir = Split-Path -Parent $save
                 if ($sdir) { [void][System.IO.Directory]::CreateDirectory($sdir) }
                 Copy-Item -LiteralPath $dest -Destination $save -Force
@@ -553,6 +619,7 @@ function Set-IniSettings([string]$iniPath, [string]$sectionName, [System.Collect
     if (-not (Test-Path -LiteralPath $iniPath -PathType Leaf)) { return }
     $lines = [System.Collections.Generic.List[string]]::new()
     $lines.AddRange([System.IO.File]::ReadAllLines($iniPath))
+    $changed = $false
     $sectionIdx = -1
     for ($i = 0; $i -lt $lines.Count; ++$i) {
         if ($lines[$i] -match ('^\s*\[' + [regex]::Escape($sectionName) + '\]\s*(?:[;#].*)?$')) {
@@ -561,6 +628,7 @@ function Set-IniSettings([string]$iniPath, [string]$sectionName, [System.Collect
         }
     }
     if ($sectionIdx -lt 0) {
+        $changed = $true
         $lines.Add("")
         $lines.Add("[$sectionName]")
         foreach ($k in $settings.Keys) {
@@ -573,17 +641,22 @@ function Set-IniSettings([string]$iniPath, [string]$sectionName, [System.Collect
             $found = $false
             for ($i = $sectionIdx + 1; $i -lt $endIdx; ++$i) {
                 if ($lines[$i] -match ('^\s*' + [regex]::Escape($k) + '\s*=')) {
-                    $lines[$i] = "$k = $($settings[$k])"
+                    if ($lines[$i] -notmatch ('^\s*' + [regex]::Escape($k) + '\s*=\s*' + [regex]::Escape([string]$settings[$k]) + '\s*(?:[;#].*)?$')) {
+                        $lines[$i] = "$k = $($settings[$k])"
+                        $changed = $true
+                    }
                     $found = $true
                     break
                 }
             }
             if (-not $found) {
+                $changed = $true
                 $lines.Insert($endIdx, "$k = $($settings[$k])")
                 ++$endIdx
             }
         }
     }
+    if (!$changed) { return }
     Write-Staged $iniPath { param($target) [IO.File]::WriteAllLines($target, $lines, [Text.UTF8Encoding]::new($true)) }
 }
 
@@ -618,10 +691,11 @@ if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
     }
     function Install-MochizukiFile([string]$src, [string]$rel) {
         $dest = Join-Path $game $rel
+        Assert-InstallPath $dest
         $expected = Get-Sha256 $src
         $sameFile = (Test-Path -LiteralPath $dest -PathType Leaf) -and (Get-Sha256 $dest) -eq $expected
         if ($sameFile) {
-            if ($mzOwned.Contains($rel)) { $mzOwned[$rel] = $expected }
+            if ($mzOwned.Contains($rel) -and $mzOwned[$rel] -ne $expected) { $mzOwned.Remove($rel) }
             return
         }
         Install-One $src $rel $expected
@@ -661,16 +735,58 @@ $settings = [ordered]@{ NrBackend = $activeBackend }
 if (-not $existingIni) { $settings['Enabled'] = 'true'; $settings['RunBeforeSR'] = 'true'; $settings['PresentWithoutUpscaler'] = 'true' }
 Set-IniSettings $gameIni 'DlssNr' $settings
 
+# Optional copies are part of this transaction. The controller has already
+# checked the selected PE files. A failed second write rolls back the first,
+# the INI, the manifest, and every replaced file before proxy activation.
+if ($NvngxDlssg -or $NvngxDlss) {
+    $nvList = Join-Path $game 'Lemmylevni-nvngx.sha256'
+    $nvOwned = @{}
+    if (Test-Path -LiteralPath $nvList -PathType Leaf) {
+        foreach ($line in [IO.File]::ReadAllLines($nvList)) {
+            if ($line -match '^([a-f0-9]{64}) \*(nvngx_dlssg\.dll|opensr[\\/]nvngx_dlss\.dll)$') {
+                $nvOwned[$Matches[2].Replace('/','\')] = $Matches[1]
+            }
+        }
+    }
+    foreach ($entry in @(@($NvngxDlssg,'nvngx_dlssg.dll'), @($NvngxDlss,'opensr\nvngx_dlss.dll'))) {
+        $source = $entry[0]
+        $rel = $entry[1]
+        if (!$source) { continue }
+        if (!(Test-Path -LiteralPath (Join-Path $game 'OpenSrRuntime.dll') -PathType Leaf)) {
+            Write-Host "NV: OpenFG/OpenSR kurulmamış. $rel kopyalanmadı."
+            continue
+        }
+        $path = Join-Path $game $rel
+        Assert-InstallPath $path
+        if ([IO.File]::Exists($path) -and (!$nvOwned.ContainsKey($rel) -or (Get-Sha256 $path) -ne $nvOwned[$rel])) {
+            Write-Host "NV: Oyunun mevcut dosyası korundu. $rel"
+            continue
+        }
+        $digest = Get-Sha256 $source
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
+        Write-Staged $path { param($target) [IO.File]::Copy($source, $target) } $digest
+        $nvOwned[$rel] = $digest
+        Write-Host "NV: $rel kopyalandı."
+    }
+    if ($nvOwned.Count) {
+        $rows = [string[]]@($nvOwned.Keys | Sort-Object | ForEach-Object { '{0} *{1}' -f $nvOwned[$_], $_ })
+        Write-Staged $nvList { param($target) [IO.File]::WriteAllLines($target,$rows,[Text.UTF8Encoding]::new($false)) }
+    }
+}
+
 # Uninstallation also runs through the package's KUR.bat. Leave the game's own
 # uninstallers untouched and do not install a second set of scripts in the game.
 # Small install record so Uninstall knows which proxy name this install used.
-# Uninstall still verifies OptiScaler by VersionInfo; this is a hint, not a trust root.
+# An empty pin marks a file that already existed and was not ours.
 $installMark = Join-Path $game 'amd-presr-install.txt'
 Write-Staged $installMark {
     param($target)
     @(
         'project=OptiScaler AMD pre-SR',
+        'architecture=x64',
         ('proxy=' + $Proxy),
+        ('proxy_sha256=' + $(if ($proxyOwned) { $proxyPin } else { '' })),
+        ('ini_sha256=' + $(if ($iniOwned) { Get-Sha256 $gameIni } else { '' })),
         ('backend=' + $activeBackend),
         ('ini=' + $(if ($iniOwned) { 'created' } else { 'kept' })),
         ('installed=' + (Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK')),
@@ -680,7 +796,7 @@ Write-Staged $installMark {
 Write-Host "Wrote install record: $installMark" -ForegroundColor Green
 
 # Activate only after the runtime, settings and ownership records have been written.
-Install-One (Join-Path $release 'OptiScaler.dll') $Proxy
+Install-One (Join-Path $release 'OptiScaler.dll') $Proxy $proxyPin
 
 Write-Host ''
 while ($undo.Count) {

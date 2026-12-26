@@ -80,6 +80,96 @@ def restore(path, blob):
         return one(blob, b'        ini.SetValue("DlssNr", "LegacyFlowRepair",\n'
                          b'                     GetBoolValue(Instance()->LegacyFlowRepair.value_for_config()).c_str());\n', b'')
     if path == 'lemmylevni/Kur.ps1':
+        # 2.1.20 moves the x64 writes into the rollback worker. Reverse only reviewed installer spans.
+        assert review["oid"](blob) == "7e9a98b9d3e7bd1fd91e685e07d4fdbfd3c61c72"
+        lines = blob.splitlines(keepends=True)
+        for start, end, prior in (
+            (533, 534, (
+                b'$ozetler.Remove("$h\\OptiScaler.ini")\n'
+            )),
+            (531, 532, (
+                b'# INI de\xc4\x9fi\xc5\x9febilen bir ayar dosyas\xc4\xb1d\xc4\xb1r. Sahipli\xc4\x9fi ini=yeni ile izlenir.\n'
+            )),
+            (527, 528, (
+                b'else { $geriAl.Push(@{ Hedef=$ini; Ozet=(Sha256 $ini); Ini=$oncekiIni }) }\n'
+            )),
+            (520, 521, (
+                b''
+            )),
+            (451, 452, (
+                b''
+            )),
+            (419, 420, (
+                b"    IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })\n"
+                b"    # Kullan\xc4\xb1c\xc4\xb1n\xc4\xb1n NVIDIA dosyalar\xc4\xb1. Oyunun kendi nvngx_dlssg.dll'ine dokunulmaz; KALDIR yaln\xc4\xb1z bu listedekini,\n"
+                b'    # \xc3\xb6zeti tutuyorsa siler.\n'
+                b'    if ($nvDlssg -or $nvDlss) {\n'
+                b"        $nvListe = Join-Path $oyun 'Lemmylevni-nvngx.sha256'\n"
+                b'        $nvBizim = @{}\n'
+                b'        if (Test-Path -LiteralPath $nvListe -PathType Leaf) {\n'
+                b"            foreach ($s in [IO.File]::ReadAllLines($nvListe)) { if ($s -match '^([a-f0-9]{64}) \\*(.+)$') { $nvBizim[$Matches[2]] = $Matches[1] } }\n"
+                b'        }\n'
+                b"        foreach ($nv in @(@($nvDlssg, 'nvngx_dlssg.dll'), @($nvDlss, 'opensr\\nvngx_dlss.dll'))) {\n"
+                b'            if (-not $nv[0]) { continue }\n'
+                b'            if (-not (Test-Path -LiteralPath (Join-Path $oyun \'OpenSrRuntime.dll\') -PathType Leaf)) { Yaz "UYARI: OpenFG/OpenSR kurulmam\xc4\xb1\xc5\x9f; $($nv[1]) kopyalanmad\xc4\xb1." \'Yellow\'; break }\n'
+                b'            $hedef = Join-Path $oyun $nv[1]\n'
+                b'            if (-not (NvDosyaBizim $hedef $nv[1] $nvBizim)) {\n'
+                b'                Yaz "Oyunda zaten $($nv[1]) var; ona dokunulmad\xc4\xb1, runtime onu kullan\xc4\xb1r." \'Yellow\'\n'
+                b'                continue\n'
+                b'            }\n'
+                b'            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $hedef))\n'
+                b'            $nvOzet = Sha256 $nv[0]\n'
+                b'            try { DosyaYaz $hedef { param($yol) [IO.File]::Copy($nv[0], $yol) } $nvOzet }\n'
+                b'            catch [IO.IOException] { Hata "$($nv[1]) yaz\xc4\xb1lamad\xc4\xb1: $($_.Exception.Message). Oyunu tamamen kapat\xc4\xb1p tekrar deneyin." }\n'
+                b'            $nvBizim[$nv[1]] = $nvOzet\n'
+                b'            Yaz "$($nv[1]) kopyaland\xc4\xb1." \'Green\'\n'
+                b'        }\n'
+                b'        if ($nvBizim.Count) {\n'
+                b"            $nvSatirlar = [string[]]@($nvBizim.Keys | Sort-Object | ForEach-Object { '{0} *{1}' -f $nvBizim[$_], $_ })\n"
+                b'            DosyaYaz $nvListe { param($yol) [IO.File]::WriteAllLines($yol, $nvSatirlar, [Text.UTF8Encoding]::new($false)) }\n'
+                b'        }\n'
+                b'    }\n'
+            )),
+            (410, 415, (
+                b'    $log = & $psExe -NoProfile -ExecutionPolicy Bypass -File $setup -Root $paket -GameDir $oyun -Proxy $Proxy -NonInteractive -NoPause\n'
+            )),
+            (314, 315, (
+                b''
+            )),
+            (310, 311, (
+                b'            if ($onceki.ContainsKey($goreli)) { $ozetler[$goreli] = $ozet }\n'
+            )),
+            (309, 309, (
+                b'        # Ayn\xc4\xb1 dosya \xc3\xb6nceden kullan\xc4\xb1c\xc4\xb1ya aitse onu \xc3\xbcstlenme.\n'
+            )),
+            (305, 306, (
+                b''
+            )),
+            (291, 294, (
+                b''
+            )),
+            (235, 237, (
+                b"    $x86 = Test-Path -LiteralPath (Join-Path $oyun 'OptiScaler64\\Lemmylevni-kurulum.txt') -PathType Leaf\n"
+                b"    $x64 = (Test-Path -LiteralPath (Join-Path $oyun 'amd-presr-install.txt') -PathType Leaf) -or\n"
+                b"           (Test-Path -LiteralPath (Join-Path $oyun 'Mochizuki-install.sha256') -PathType Leaf)\n"
+                b"    if ($x86 -and $x64) { Hata 'Bu klas\xc3\xb6rde iki kurulum kayd\xc4\xb1 var. Hi\xc3\xa7bir dosya kald\xc4\xb1r\xc4\xb1lmad\xc4\xb1.' }\n"
+            )),
+            (225, 229, (
+                b''
+            )),
+            (221, 224, (
+                b''
+            )),
+            (92, 113, (
+                b'function Yazilabilir([string]$hedef) {\n'
+            )),
+            (44, 46, (
+                b''
+            )),
+        ):
+            lines[start:end] = [prior]
+        blob = b''.join(lines)
+        assert review["oid"](blob) == "1f525da54fc4d8a25239a019b159f9cdcb3c5349"
         return one(blob, b'Lemmylevni 2.1.20', b'Lemmylevni 2.1.16', 3)
     raise ValueError(path)
 
