@@ -1,0 +1,4754 @@
+{
+ "glide": {
+  "normal/hue/rms": [
+   104,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   880,
+   18432
+  ],
+  "normal/empty/rms": [
+   118,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   824,
+   36864
+  ],
+  "isolated/hue/rms": [
+   192,
+   192
+  ],
+  "isolated/hue/new_gt1": [
+   2972,
+   18432
+  ],
+  "isolated/empty/rms": [
+   192,
+   192
+  ],
+  "isolated/empty/new_gt1": [
+   4108,
+   36864
+  ],
+  "tone/0/1/hue": [
+   961,
+   7008
+  ],
+  "tone/0/1/empty": [
+   4332,
+   14016
+  ],
+  "tone/0/2/hue": [
+   1522,
+   7008
+  ],
+  "tone/0/2/empty": [
+   6600,
+   14016
+  ],
+  "tone/0/3/hue": [
+   1263,
+   7008
+  ],
+  "tone/0/3/empty": [
+   1176,
+   3460
+  ],
+  "tone/0/4/hue": [
+   1087,
+   7008
+  ],
+  "tone/0/4/empty": [
+   1265,
+   3460
+  ],
+  "tone/8/2/hue": [
+   1508,
+   7008
+  ],
+  "tone/8/2/empty": [
+   6609,
+   14016
+  ],
+  "tone/16/1/hue": [
+   979,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2905,
+   10456
+  ],
+  "tone/16/2/hue": [
+   1492,
+   7008
+  ],
+  "tone/16/2/empty": [
+   4655,
+   10456
+  ],
+  "tone/32/1/hue": [
+   988,
+   7008
+  ],
+  "tone/32/1/empty": [
+   1718,
+   9020
+  ],
+  "tone/32/2/hue": [
+   1466,
+   7008
+  ],
+  "tone/32/2/empty": [
+   2022,
+   5750
+  ],
+  "dark/trail": [
+   5,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/chroma": [
+   5,
+   8
+  ],
+  "hue/fluct": [
+   8,
+   8
+  ],
+  "dark_walk/temporal": [
+   2,
+   4
+  ],
+  "tint_walk/temporal": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   2,
+   18
+  ],
+  "light18/age2": [
+   1,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "hue/growth": [
+   1,
+   8
+  ],
+  "hue/flip": [
+   5,
+   8
+  ],
+  "exposure/rms": [
+   1,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   22,
+   96
+  ],
+  "exposure/overshoot": [
+   31,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   11,
+   160
+  ],
+  "spectrum/color": [
+   9,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   115,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   14,
+   36
+  ],
+  "pair/step": [
+   12,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "onlya": {
+  "normal/hue/rms": [
+   140,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   830,
+   18432
+  ],
+  "normal/empty/rms": [
+   158,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   800,
+   36864
+  ],
+  "isolated/hue/rms": [
+   188,
+   192
+  ],
+  "isolated/hue/new_gt1": [
+   896,
+   18432
+  ],
+  "isolated/empty/rms": [
+   192,
+   192
+  ],
+  "isolated/empty/new_gt1": [
+   660,
+   36864
+  ],
+  "tone/0/1/hue": [
+   191,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3502,
+   14016
+  ],
+  "tone/0/2/hue": [
+   753,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5651,
+   14016
+  ],
+  "tone/0/3/hue": [
+   494,
+   7008
+  ],
+  "tone/0/3/empty": [
+   919,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   1003,
+   3460
+  ],
+  "tone/8/2/hue": [
+   734,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5662,
+   14016
+  ],
+  "tone/16/1/hue": [
+   223,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2108,
+   10456
+  ],
+  "tone/16/2/hue": [
+   717,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3731,
+   10456
+  ],
+  "tone/32/1/hue": [
+   251,
+   7008
+  ],
+  "tone/32/1/empty": [
+   982,
+   9020
+  ],
+  "tone/32/2/hue": [
+   708,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1375,
+   5750
+  ],
+  "fit/color": [
+   1,
+   3
+  ],
+  "dark/trail": [
+   5,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/chroma": [
+   5,
+   8
+  ],
+  "hue/fluct": [
+   7,
+   8
+  ],
+  "dark_walk/temporal": [
+   2,
+   4
+  ],
+  "tint_walk/temporal": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   2,
+   18
+  ],
+  "light18/age2": [
+   1,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "hue/growth": [
+   1,
+   8
+  ],
+  "hue/flip": [
+   6,
+   8
+  ],
+  "exposure/rms": [
+   1,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   20,
+   96
+  ],
+  "exposure/overshoot": [
+   31,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   11,
+   160
+  ],
+  "spectrum/color": [
+   9,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   115,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   14,
+   36
+  ],
+  "pair/step": [
+   12,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "onlyx": {
+  "normal/hue/rms": [
+   120,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   424,
+   18432
+  ],
+  "normal/empty/rms": [
+   134,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   578,
+   36864
+  ],
+  "isolated/hue/rms": [
+   192,
+   192
+  ],
+  "isolated/hue/new_gt1": [
+   2880,
+   18432
+  ],
+  "isolated/empty/rms": [
+   192,
+   192
+  ],
+  "isolated/empty/new_gt1": [
+   3936,
+   36864
+  ],
+  "tone/0/1/hue": [
+   961,
+   7008
+  ],
+  "tone/0/1/empty": [
+   4332,
+   14016
+  ],
+  "tone/0/2/hue": [
+   1522,
+   7008
+  ],
+  "tone/0/2/empty": [
+   6600,
+   14016
+  ],
+  "tone/0/3/hue": [
+   1263,
+   7008
+  ],
+  "tone/0/3/empty": [
+   1176,
+   3460
+  ],
+  "tone/0/4/hue": [
+   1087,
+   7008
+  ],
+  "tone/0/4/empty": [
+   1265,
+   3460
+  ],
+  "tone/8/2/hue": [
+   1508,
+   7008
+  ],
+  "tone/8/2/empty": [
+   6606,
+   14016
+  ],
+  "tone/16/1/hue": [
+   985,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2920,
+   10456
+  ],
+  "tone/16/2/hue": [
+   1489,
+   7008
+  ],
+  "tone/16/2/empty": [
+   4669,
+   10456
+  ],
+  "tone/32/1/hue": [
+   1018,
+   7008
+  ],
+  "tone/32/1/empty": [
+   1758,
+   9020
+  ],
+  "tone/32/2/hue": [
+   1472,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1989,
+   5750
+  ],
+  "test/color": [
+   1,
+   9
+  ],
+  "test/horizontal": [
+   4,
+   9
+  ],
+  "fit/color": [
+   1,
+   3
+  ],
+  "fit/horizontal": [
+   1,
+   3
+  ],
+  "dark/trail": [
+   5,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/chroma": [
+   5,
+   8
+  ],
+  "hue/trail": [
+   3,
+   8
+  ],
+  "hue/fluct": [
+   8,
+   8
+  ],
+  "hue/chroma": [
+   4,
+   8
+  ],
+  "dark_walk/temporal": [
+   3,
+   4
+  ],
+  "tint_walk/temporal": [
+   2,
+   4
+  ],
+  "light18/first6": [
+   1,
+   18
+  ],
+  "light18/age2": [
+   1,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "hue/growth": [
+   3,
+   8
+  ],
+  "hue/flip": [
+   6,
+   8
+  ],
+  "exposure/rms": [
+   1,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   22,
+   96
+  ],
+  "exposure/overshoot": [
+   31,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   11,
+   160
+  ],
+  "spectrum/color": [
+   9,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   115,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   14,
+   36
+  ],
+  "pair/step": [
+   12,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "neither": {
+  "normal/hue/rms": [
+   158,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   268,
+   18432
+  ],
+  "normal/empty/rms": [
+   164,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   484,
+   36864
+  ],
+  "tone/0/1/hue": [
+   191,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3502,
+   14016
+  ],
+  "tone/0/2/hue": [
+   753,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5651,
+   14016
+  ],
+  "tone/0/3/hue": [
+   494,
+   7008
+  ],
+  "tone/0/3/empty": [
+   919,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   1003,
+   3460
+  ],
+  "tone/8/2/hue": [
+   734,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5662,
+   14016
+  ],
+  "tone/16/1/hue": [
+   223,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2108,
+   10456
+  ],
+  "tone/16/2/hue": [
+   717,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3715,
+   10456
+  ],
+  "tone/32/1/hue": [
+   251,
+   7008
+  ],
+  "tone/32/1/empty": [
+   981,
+   9020
+  ],
+  "tone/32/2/hue": [
+   708,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1351,
+   5750
+  ],
+  "test/color": [
+   1,
+   9
+  ],
+  "test/horizontal": [
+   3,
+   9
+  ],
+  "fit/color": [
+   1,
+   3
+  ],
+  "fit/horizontal": [
+   1,
+   3
+  ],
+  "dark/trail": [
+   5,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/chroma": [
+   5,
+   8
+  ],
+  "hue/trail": [
+   3,
+   8
+  ],
+  "hue/fluct": [
+   8,
+   8
+  ],
+  "hue/chroma": [
+   4,
+   8
+  ],
+  "dark_walk/temporal": [
+   3,
+   4
+  ],
+  "tint_walk/temporal": [
+   2,
+   4
+  ],
+  "light18/first6": [
+   1,
+   18
+  ],
+  "light18/age2": [
+   1,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "hue/growth": [
+   3,
+   8
+  ],
+  "hue/flip": [
+   5,
+   8
+  ],
+  "exposure/rms": [
+   1,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   20,
+   96
+  ],
+  "exposure/overshoot": [
+   31,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   11,
+   160
+  ],
+  "spectrum/color": [
+   9,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   115,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   14,
+   36
+  ],
+  "pair/step": [
+   12,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "direct": {
+  "normal/hue/rms": [
+   154,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   256,
+   18432
+  ],
+  "normal/empty/rms": [
+   170,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   524,
+   36864
+  ],
+  "tone/0/1/hue": [
+   190,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3522,
+   14016
+  ],
+  "tone/0/2/hue": [
+   750,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5683,
+   14016
+  ],
+  "tone/0/3/hue": [
+   493,
+   7008
+  ],
+  "tone/0/3/empty": [
+   923,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   1007,
+   3460
+  ],
+  "tone/8/2/hue": [
+   734,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5690,
+   14016
+  ],
+  "tone/16/1/hue": [
+   223,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2113,
+   10456
+  ],
+  "tone/16/2/hue": [
+   717,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3747,
+   10456
+  ],
+  "tone/32/1/hue": [
+   253,
+   7008
+  ],
+  "tone/32/1/empty": [
+   979,
+   9020
+  ],
+  "tone/32/2/hue": [
+   709,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1366,
+   5750
+  ],
+  "test/color": [
+   1,
+   9
+  ],
+  "test/horizontal": [
+   9,
+   9
+  ],
+  "test/edge": [
+   1,
+   9
+  ],
+  "fit/horizontal": [
+   3,
+   3
+  ],
+  "dark/trail": [
+   5,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/chroma": [
+   5,
+   8
+  ],
+  "hue/fluct": [
+   6,
+   8
+  ],
+  "hue/chroma": [
+   1,
+   8
+  ],
+  "dark_walk/temporal": [
+   4,
+   4
+  ],
+  "tint_walk/first6": [
+   1,
+   4
+  ],
+  "tint_walk/temporal": [
+   2,
+   4
+  ],
+  "light18/first6": [
+   1,
+   18
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "hue/growth": [
+   1,
+   8
+  ],
+  "hue/flip": [
+   3,
+   8
+  ],
+  "exposure/rms": [
+   1,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   31,
+   96
+  ],
+  "exposure/overshoot": [
+   30,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   11,
+   160
+  ],
+  "spectrum/color": [
+   9,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   116,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   14,
+   36
+  ],
+  "pair/step": [
+   12,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "replica": {
+  "normal/hue/rms": [
+   156,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   256,
+   18432
+  ],
+  "normal/empty/rms": [
+   160,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   444,
+   36864
+  ],
+  "tone/0/1/hue": [
+   193,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3512,
+   14016
+  ],
+  "tone/0/2/hue": [
+   752,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5653,
+   14016
+  ],
+  "tone/0/3/hue": [
+   494,
+   7008
+  ],
+  "tone/0/3/empty": [
+   919,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   1003,
+   3460
+  ],
+  "tone/8/2/hue": [
+   732,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5663,
+   14016
+  ],
+  "tone/16/1/hue": [
+   223,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2109,
+   10456
+  ],
+  "tone/16/2/hue": [
+   715,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3718,
+   10456
+  ],
+  "tone/32/1/hue": [
+   251,
+   7008
+  ],
+  "tone/32/1/empty": [
+   980,
+   9020
+  ],
+  "tone/32/2/hue": [
+   706,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1352,
+   5750
+  ],
+  "test/color": [
+   1,
+   9
+  ],
+  "test/horizontal": [
+   4,
+   9
+  ],
+  "fit/color": [
+   1,
+   3
+  ],
+  "fit/horizontal": [
+   1,
+   3
+  ],
+  "dark/trail": [
+   5,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/chroma": [
+   5,
+   8
+  ],
+  "hue/trail": [
+   3,
+   8
+  ],
+  "hue/fluct": [
+   8,
+   8
+  ],
+  "hue/chroma": [
+   2,
+   8
+  ],
+  "dark_walk/temporal": [
+   4,
+   4
+  ],
+  "tint_walk/temporal": [
+   2,
+   4
+  ],
+  "light18/first6": [
+   2,
+   18
+  ],
+  "light18/age2": [
+   1,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "hue/growth": [
+   3,
+   8
+  ],
+  "hue/flip": [
+   4,
+   8
+  ],
+  "exposure/rms": [
+   1,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   20,
+   96
+  ],
+  "exposure/overshoot": [
+   31,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   11,
+   160
+  ],
+  "spectrum/color": [
+   9,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   115,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   14,
+   36
+  ],
+  "pair/step": [
+   12,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "softcap": {
+  "normal/hue/rms": [
+   84,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   262,
+   18432
+  ],
+  "normal/empty/rms": [
+   84,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   396,
+   36864
+  ],
+  "tone/0/1/hue": [
+   195,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3439,
+   14016
+  ],
+  "tone/0/2/hue": [
+   733,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5532,
+   14016
+  ],
+  "tone/0/3/hue": [
+   491,
+   7008
+  ],
+  "tone/0/3/empty": [
+   907,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   991,
+   3460
+  ],
+  "tone/8/2/hue": [
+   714,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5540,
+   14016
+  ],
+  "tone/16/1/hue": [
+   228,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2039,
+   10456
+  ],
+  "tone/16/2/hue": [
+   699,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3599,
+   10456
+  ],
+  "tone/32/1/hue": [
+   251,
+   7008
+  ],
+  "tone/32/1/empty": [
+   947,
+   9020
+  ],
+  "tone/32/2/hue": [
+   690,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1278,
+   5750
+  ],
+  "test/N3": [
+   3,
+   9
+  ],
+  "test/dark": [
+   7,
+   9
+  ],
+  "test/color": [
+   9,
+   9
+  ],
+  "test/horizontal": [
+   5,
+   9
+  ],
+  "test/edge": [
+   8,
+   9
+  ],
+  "fit/N3": [
+   1,
+   3
+  ],
+  "fit/dark": [
+   3,
+   3
+  ],
+  "fit/color": [
+   3,
+   3
+  ],
+  "fit/horizontal": [
+   2,
+   3
+  ],
+  "fit/edge": [
+   2,
+   3
+  ],
+  "dark/trail": [
+   4,
+   8
+  ],
+  "dark/fluct": [
+   4,
+   8
+  ],
+  "dark/chroma": [
+   4,
+   8
+  ],
+  "hue/fluct": [
+   5,
+   8
+  ],
+  "light18/first6": [
+   4,
+   18
+  ],
+  "light18/age2": [
+   2,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   4,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "intact/control": [
+   2,
+   12
+  ],
+  "dark/growth": [
+   4,
+   8
+  ],
+  "dark/flip": [
+   3,
+   8
+  ],
+  "hue/growth": [
+   2,
+   8
+  ],
+  "hue/flip": [
+   3,
+   8
+  ],
+  "exposure/rms": [
+   4,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   23,
+   96
+  ],
+  "exposure/overshoot": [
+   28,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   26,
+   160
+  ],
+  "spectrum/color": [
+   22,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   116,
+   160
+  ],
+  "spectrum/away": [
+   44,
+   160
+  ],
+  "pair/rms": [
+   7,
+   36
+  ],
+  "pair/step": [
+   7,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "flatcap": {
+  "normal/hue/rms": [
+   22,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   230,
+   18432
+  ],
+  "normal/empty/rms": [
+   16,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   340,
+   36864
+  ],
+  "tone/0/1/hue": [
+   194,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3434,
+   14016
+  ],
+  "tone/0/2/hue": [
+   742,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5533,
+   14016
+  ],
+  "tone/0/3/hue": [
+   493,
+   7008
+  ],
+  "tone/0/3/empty": [
+   904,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   987,
+   3460
+  ],
+  "tone/8/2/hue": [
+   725,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5538,
+   14016
+  ],
+  "tone/16/1/hue": [
+   225,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2036,
+   10456
+  ],
+  "tone/16/2/hue": [
+   708,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3594,
+   10456
+  ],
+  "tone/32/1/hue": [
+   251,
+   7008
+  ],
+  "tone/32/1/empty": [
+   945,
+   9020
+  ],
+  "tone/32/2/hue": [
+   694,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1266,
+   5750
+  ],
+  "test/dark": [
+   7,
+   9
+  ],
+  "test/color": [
+   9,
+   9
+  ],
+  "test/edge": [
+   4,
+   9
+  ],
+  "fit/dark": [
+   3,
+   3
+  ],
+  "fit/color": [
+   3,
+   3
+  ],
+  "fit/edge": [
+   1,
+   3
+  ],
+  "dark/fluct": [
+   2,
+   8
+  ],
+  "hue/fluct": [
+   4,
+   8
+  ],
+  "dark_walk/temporal": [
+   2,
+   4
+  ],
+  "tint_walk/first6": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   4,
+   18
+  ],
+  "light18/age2": [
+   1,
+   18
+  ],
+  "effects/near2": [
+   4,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   5,
+   8
+  ],
+  "dark/flip": [
+   1,
+   8
+  ],
+  "hue/growth": [
+   1,
+   8
+  ],
+  "hue/flip": [
+   1,
+   8
+  ],
+  "exposure/rms": [
+   2,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   21,
+   96
+  ],
+  "exposure/overshoot": [
+   31,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   24,
+   160
+  ],
+  "spectrum/color": [
+   16,
+   160
+  ],
+  "spectrum/old": [
+   29,
+   160
+  ],
+  "spectrum/overshoot": [
+   108,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   9,
+   36
+  ],
+  "pair/step": [
+   7,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "grain": {
+  "normal/hue/rms": [
+   140,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   274,
+   18432
+  ],
+  "normal/empty/rms": [
+   148,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   324,
+   36864
+  ],
+  "tone/0/1/hue": [
+   196,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3494,
+   14016
+  ],
+  "tone/0/2/hue": [
+   749,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5628,
+   14016
+  ],
+  "tone/0/3/hue": [
+   493,
+   7008
+  ],
+  "tone/0/3/empty": [
+   910,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   993,
+   3460
+  ],
+  "tone/8/2/hue": [
+   735,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5634,
+   14016
+  ],
+  "tone/16/1/hue": [
+   223,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2090,
+   10456
+  ],
+  "tone/16/2/hue": [
+   715,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3689,
+   10456
+  ],
+  "tone/32/1/hue": [
+   251,
+   7008
+  ],
+  "tone/32/1/empty": [
+   981,
+   9020
+  ],
+  "tone/32/2/hue": [
+   706,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1322,
+   5750
+  ],
+  "test/dark": [
+   4,
+   9
+  ],
+  "test/color": [
+   4,
+   9
+  ],
+  "test/edge": [
+   1,
+   9
+  ],
+  "fit/dark": [
+   2,
+   3
+  ],
+  "fit/color": [
+   2,
+   3
+  ],
+  "dark/trail": [
+   5,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/chroma": [
+   5,
+   8
+  ],
+  "hue/trail": [
+   2,
+   8
+  ],
+  "hue/fluct": [
+   8,
+   8
+  ],
+  "dark_walk/temporal": [
+   3,
+   4
+  ],
+  "tint_walk/temporal": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   2,
+   18
+  ],
+  "light18/age2": [
+   1,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "hue/growth": [
+   2,
+   8
+  ],
+  "hue/flip": [
+   6,
+   8
+  ],
+  "exposure/rms": [
+   2,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   9,
+   96
+  ],
+  "exposure/overshoot": [
+   31,
+   96
+  ],
+  "exposure/away": [
+   1,
+   96
+  ],
+  "spectrum/rms": [
+   11,
+   160
+  ],
+  "spectrum/color": [
+   9,
+   160
+  ],
+  "spectrum/old": [
+   29,
+   160
+  ],
+  "spectrum/overshoot": [
+   114,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   13,
+   36
+  ],
+  "pair/step": [
+   12,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "texture": {
+  "normal/hue/rms": [
+   144,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   264,
+   18432
+  ],
+  "normal/empty/rms": [
+   152,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   324,
+   36864
+  ],
+  "tone/0/1/hue": [
+   195,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3488,
+   14016
+  ],
+  "tone/0/2/hue": [
+   749,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5620,
+   14016
+  ],
+  "tone/0/3/hue": [
+   493,
+   7008
+  ],
+  "tone/0/3/empty": [
+   910,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   993,
+   3460
+  ],
+  "tone/8/2/hue": [
+   735,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5626,
+   14016
+  ],
+  "tone/16/1/hue": [
+   225,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2088,
+   10456
+  ],
+  "tone/16/2/hue": [
+   715,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3682,
+   10456
+  ],
+  "tone/32/1/hue": [
+   251,
+   7008
+  ],
+  "tone/32/1/empty": [
+   978,
+   9020
+  ],
+  "tone/32/2/hue": [
+   706,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1315,
+   5750
+  ],
+  "test/dark": [
+   5,
+   9
+  ],
+  "test/color": [
+   6,
+   9
+  ],
+  "test/edge": [
+   2,
+   9
+  ],
+  "fit/dark": [
+   3,
+   3
+  ],
+  "fit/color": [
+   2,
+   3
+  ],
+  "dark/trail": [
+   5,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/chroma": [
+   5,
+   8
+  ],
+  "hue/fluct": [
+   8,
+   8
+  ],
+  "dark_walk/temporal": [
+   3,
+   4
+  ],
+  "tint_walk/temporal": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   2,
+   18
+  ],
+  "light18/age2": [
+   1,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "hue/growth": [
+   2,
+   8
+  ],
+  "hue/flip": [
+   5,
+   8
+  ],
+  "exposure/rms": [
+   2,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   9,
+   96
+  ],
+  "exposure/overshoot": [
+   31,
+   96
+  ],
+  "exposure/away": [
+   1,
+   96
+  ],
+  "spectrum/rms": [
+   11,
+   160
+  ],
+  "spectrum/color": [
+   9,
+   160
+  ],
+  "spectrum/old": [
+   29,
+   160
+  ],
+  "spectrum/overshoot": [
+   114,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   13,
+   36
+  ],
+  "pair/step": [
+   12,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "balance": {
+  "normal/hue/rms": [
+   114,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   248,
+   18432
+  ],
+  "normal/empty/rms": [
+   128,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   326,
+   36864
+  ],
+  "tone/0/1/hue": [
+   194,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3480,
+   14016
+  ],
+  "tone/0/2/hue": [
+   748,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5614,
+   14016
+  ],
+  "tone/0/3/hue": [
+   493,
+   7008
+  ],
+  "tone/0/3/empty": [
+   910,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   993,
+   3460
+  ],
+  "tone/8/2/hue": [
+   735,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5619,
+   14016
+  ],
+  "tone/16/1/hue": [
+   225,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2085,
+   10456
+  ],
+  "tone/16/2/hue": [
+   714,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3675,
+   10456
+  ],
+  "tone/32/1/hue": [
+   250,
+   7008
+  ],
+  "tone/32/1/empty": [
+   976,
+   9020
+  ],
+  "tone/32/2/hue": [
+   705,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1314,
+   5750
+  ],
+  "test/dark": [
+   5,
+   9
+  ],
+  "test/color": [
+   6,
+   9
+  ],
+  "fit/dark": [
+   2,
+   3
+  ],
+  "fit/color": [
+   2,
+   3
+  ],
+  "dark/trail": [
+   5,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/chroma": [
+   5,
+   8
+  ],
+  "hue/fluct": [
+   8,
+   8
+  ],
+  "dark_walk/temporal": [
+   3,
+   4
+  ],
+  "tint_walk/temporal": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   2,
+   18
+  ],
+  "light18/age2": [
+   1,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "hue/flip": [
+   3,
+   8
+  ],
+  "exposure/rms": [
+   2,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   12,
+   96
+  ],
+  "exposure/overshoot": [
+   31,
+   96
+  ],
+  "exposure/away": [
+   1,
+   96
+  ],
+  "spectrum/rms": [
+   11,
+   160
+  ],
+  "spectrum/color": [
+   9,
+   160
+  ],
+  "spectrum/old": [
+   29,
+   160
+  ],
+  "spectrum/overshoot": [
+   114,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   13,
+   36
+  ],
+  "pair/step": [
+   12,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "steady": {
+  "normal/hue/rms": [
+   108,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   230,
+   18432
+  ],
+  "normal/empty/rms": [
+   124,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   326,
+   36864
+  ],
+  "tone/0/1/hue": [
+   193,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3480,
+   14016
+  ],
+  "tone/0/2/hue": [
+   746,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5615,
+   14016
+  ],
+  "tone/0/3/hue": [
+   493,
+   7008
+  ],
+  "tone/0/3/empty": [
+   910,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   993,
+   3460
+  ],
+  "tone/8/2/hue": [
+   731,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5621,
+   14016
+  ],
+  "tone/16/1/hue": [
+   223,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2081,
+   10456
+  ],
+  "tone/16/2/hue": [
+   712,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3676,
+   10456
+  ],
+  "tone/32/1/hue": [
+   249,
+   7008
+  ],
+  "tone/32/1/empty": [
+   982,
+   9020
+  ],
+  "tone/32/2/hue": [
+   702,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1315,
+   5750
+  ],
+  "test/dark": [
+   6,
+   9
+  ],
+  "test/color": [
+   6,
+   9
+  ],
+  "fit/dark": [
+   3,
+   3
+  ],
+  "fit/color": [
+   2,
+   3
+  ],
+  "dark/trail": [
+   5,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/chroma": [
+   5,
+   8
+  ],
+  "hue/fluct": [
+   8,
+   8
+  ],
+  "hue/chroma": [
+   1,
+   8
+  ],
+  "dark_walk/temporal": [
+   4,
+   4
+  ],
+  "tint_walk/temporal": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   2,
+   18
+  ],
+  "light18/age2": [
+   1,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "hue/growth": [
+   2,
+   8
+  ],
+  "hue/flip": [
+   2,
+   8
+  ],
+  "exposure/rms": [
+   2,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   17,
+   96
+  ],
+  "exposure/overshoot": [
+   29,
+   96
+  ],
+  "exposure/away": [
+   1,
+   96
+  ],
+  "spectrum/rms": [
+   11,
+   160
+  ],
+  "spectrum/color": [
+   9,
+   160
+  ],
+  "spectrum/old": [
+   29,
+   160
+  ],
+  "spectrum/overshoot": [
+   114,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   13,
+   36
+  ],
+  "pair/step": [
+   12,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "equal": {
+  "normal/hue/rms": [
+   146,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   272,
+   18432
+  ],
+  "normal/empty/rms": [
+   150,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   424,
+   36864
+  ],
+  "tone/0/1/hue": [
+   192,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3507,
+   14016
+  ],
+  "tone/0/2/hue": [
+   754,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5654,
+   14016
+  ],
+  "tone/0/3/hue": [
+   494,
+   7008
+  ],
+  "tone/0/3/empty": [
+   914,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   997,
+   3460
+  ],
+  "tone/8/2/hue": [
+   736,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5664,
+   14016
+  ],
+  "tone/16/1/hue": [
+   223,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2107,
+   10456
+  ],
+  "tone/16/2/hue": [
+   718,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3720,
+   10456
+  ],
+  "tone/32/1/hue": [
+   251,
+   7008
+  ],
+  "tone/32/1/empty": [
+   979,
+   9020
+  ],
+  "tone/32/2/hue": [
+   707,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1358,
+   5750
+  ],
+  "test/color": [
+   1,
+   9
+  ],
+  "test/horizontal": [
+   3,
+   9
+  ],
+  "fit/color": [
+   1,
+   3
+  ],
+  "fit/horizontal": [
+   1,
+   3
+  ],
+  "dark/trail": [
+   5,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/chroma": [
+   5,
+   8
+  ],
+  "hue/trail": [
+   3,
+   8
+  ],
+  "hue/fluct": [
+   8,
+   8
+  ],
+  "hue/chroma": [
+   3,
+   8
+  ],
+  "dark_walk/temporal": [
+   3,
+   4
+  ],
+  "tint_walk/first6": [
+   1,
+   4
+  ],
+  "tint_walk/temporal": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   2,
+   18
+  ],
+  "light18/age2": [
+   1,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "hue/growth": [
+   2,
+   8
+  ],
+  "hue/flip": [
+   5,
+   8
+  ],
+  "exposure/rms": [
+   1,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   18,
+   96
+  ],
+  "exposure/overshoot": [
+   31,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   11,
+   160
+  ],
+  "spectrum/color": [
+   9,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   115,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   14,
+   36
+  ],
+  "pair/step": [
+   12,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "bound": {
+  "normal/hue/rms": [
+   72,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   234,
+   18432
+  ],
+  "normal/empty/rms": [
+   88,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   352,
+   36864
+  ],
+  "tone/0/1/hue": [
+   198,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3489,
+   14016
+  ],
+  "tone/0/2/hue": [
+   745,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5607,
+   14016
+  ],
+  "tone/0/3/hue": [
+   493,
+   7008
+  ],
+  "tone/0/3/empty": [
+   912,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   995,
+   3460
+  ],
+  "tone/8/2/hue": [
+   729,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5615,
+   14016
+  ],
+  "tone/16/1/hue": [
+   225,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2081,
+   10456
+  ],
+  "tone/16/2/hue": [
+   711,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3672,
+   10456
+  ],
+  "tone/32/1/hue": [
+   249,
+   7008
+  ],
+  "tone/32/1/empty": [
+   975,
+   9020
+  ],
+  "tone/32/2/hue": [
+   703,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1321,
+   5750
+  ],
+  "test/dark": [
+   5,
+   9
+  ],
+  "test/color": [
+   9,
+   9
+  ],
+  "fit/dark": [
+   3,
+   3
+  ],
+  "fit/color": [
+   3,
+   3
+  ],
+  "dark/trail": [
+   4,
+   8
+  ],
+  "dark/fluct": [
+   6,
+   8
+  ],
+  "dark/control": [
+   3,
+   8
+  ],
+  "dark/chroma": [
+   4,
+   8
+  ],
+  "hue/fluct": [
+   8,
+   8
+  ],
+  "dark_walk/temporal": [
+   3,
+   4
+  ],
+  "tint_walk/temporal": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   2,
+   18
+  ],
+  "light18/age2": [
+   1,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   5,
+   8
+  ],
+  "dark/flip": [
+   3,
+   8
+  ],
+  "hue/flip": [
+   2,
+   8
+  ],
+  "exposure/rms": [
+   2,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   16,
+   96
+  ],
+  "exposure/overshoot": [
+   31,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   10,
+   160
+  ],
+  "spectrum/color": [
+   8,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   111,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   14,
+   36
+  ],
+  "pair/step": [
+   12,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "disagree": {
+  "normal/hue/rms": [
+   96,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   260,
+   18432
+  ],
+  "normal/empty/rms": [
+   120,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   428,
+   36864
+  ],
+  "tone/0/1/hue": [
+   197,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3482,
+   14016
+  ],
+  "tone/0/2/hue": [
+   746,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5608,
+   14016
+  ],
+  "tone/0/3/hue": [
+   493,
+   7008
+  ],
+  "tone/0/3/empty": [
+   914,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   997,
+   3460
+  ],
+  "tone/8/2/hue": [
+   727,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5615,
+   14016
+  ],
+  "tone/16/1/hue": [
+   224,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2075,
+   10456
+  ],
+  "tone/16/2/hue": [
+   710,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3671,
+   10456
+  ],
+  "tone/32/1/hue": [
+   249,
+   7008
+  ],
+  "tone/32/1/empty": [
+   971,
+   9020
+  ],
+  "tone/32/2/hue": [
+   702,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1312,
+   5750
+  ],
+  "test/N3": [
+   3,
+   9
+  ],
+  "test/dark": [
+   7,
+   9
+  ],
+  "test/color": [
+   9,
+   9
+  ],
+  "test/horizontal": [
+   6,
+   9
+  ],
+  "test/edge": [
+   8,
+   9
+  ],
+  "fit/N3": [
+   1,
+   3
+  ],
+  "fit/dark": [
+   3,
+   3
+  ],
+  "fit/color": [
+   3,
+   3
+  ],
+  "fit/horizontal": [
+   1,
+   3
+  ],
+  "fit/edge": [
+   2,
+   3
+  ],
+  "dark/trail": [
+   7,
+   8
+  ],
+  "dark/fluct": [
+   7,
+   8
+  ],
+  "dark/chroma": [
+   6,
+   8
+  ],
+  "hue/trail": [
+   1,
+   8
+  ],
+  "hue/fluct": [
+   4,
+   8
+  ],
+  "hue/chroma": [
+   1,
+   8
+  ],
+  "dark_walk/first6": [
+   2,
+   4
+  ],
+  "dark_walk/temporal": [
+   4,
+   4
+  ],
+  "dark_walk/away": [
+   2,
+   4
+  ],
+  "tint_walk/first6": [
+   1,
+   4
+  ],
+  "tint_walk/temporal": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   2,
+   18
+  ],
+  "light18/age2": [
+   2,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   8,
+   8
+  ],
+  "dark/flip": [
+   6,
+   8
+  ],
+  "hue/growth": [
+   1,
+   8
+  ],
+  "hue/flip": [
+   3,
+   8
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   27,
+   96
+  ],
+  "exposure/overshoot": [
+   36,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   36,
+   160
+  ],
+  "spectrum/color": [
+   41,
+   160
+  ],
+  "spectrum/old": [
+   33,
+   160
+  ],
+  "spectrum/overshoot": [
+   115,
+   160
+  ],
+  "spectrum/away": [
+   44,
+   160
+  ],
+  "pair/rms": [
+   20,
+   36
+  ],
+  "pair/step": [
+   20,
+   36
+  ],
+  "pair/away": [
+   26,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "reserve": {
+  "normal/hue/rms": [
+   4,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   196,
+   18432
+  ],
+  "normal/empty/rms": [
+   8,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   282,
+   36864
+  ],
+  "tone/0/1/hue": [
+   190,
+   7008
+  ],
+  "tone/0/1/empty": [
+   3434,
+   14016
+  ],
+  "tone/0/2/hue": [
+   736,
+   7008
+  ],
+  "tone/0/2/empty": [
+   5525,
+   14016
+  ],
+  "tone/0/3/hue": [
+   491,
+   7008
+  ],
+  "tone/0/3/empty": [
+   904,
+   3460
+  ],
+  "tone/0/4/hue": [
+   314,
+   7008
+  ],
+  "tone/0/4/empty": [
+   987,
+   3460
+  ],
+  "tone/8/2/hue": [
+   723,
+   7008
+  ],
+  "tone/8/2/empty": [
+   5534,
+   14016
+  ],
+  "tone/16/1/hue": [
+   227,
+   7008
+  ],
+  "tone/16/1/empty": [
+   2042,
+   10456
+  ],
+  "tone/16/2/hue": [
+   706,
+   7008
+  ],
+  "tone/16/2/empty": [
+   3592,
+   10456
+  ],
+  "tone/32/1/hue": [
+   252,
+   7008
+  ],
+  "tone/32/1/empty": [
+   936,
+   9020
+  ],
+  "tone/32/2/hue": [
+   695,
+   7008
+  ],
+  "tone/32/2/empty": [
+   1278,
+   5750
+  ],
+  "test/dark": [
+   2,
+   9
+  ],
+  "test/color": [
+   5,
+   9
+  ],
+  "fit/dark": [
+   1,
+   3
+  ],
+  "fit/color": [
+   2,
+   3
+  ],
+  "dark/trail": [
+   2,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/control": [
+   1,
+   8
+  ],
+  "dark/chroma": [
+   2,
+   8
+  ],
+  "hue/fluct": [
+   7,
+   8
+  ],
+  "dark_walk/temporal": [
+   1,
+   4
+  ],
+  "tint_walk/temporal": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   4,
+   18
+  ],
+  "light18/age2": [
+   2,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   4,
+   8
+  ],
+  "dark/flip": [
+   3,
+   8
+  ],
+  "hue/growth": [
+   1,
+   8
+  ],
+  "hue/flip": [
+   6,
+   8
+  ],
+  "exposure/rms": [
+   2,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   19,
+   96
+  ],
+  "exposure/overshoot": [
+   30,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   24,
+   160
+  ],
+  "spectrum/color": [
+   16,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   110,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   6,
+   36
+  ],
+  "pair/step": [
+   4,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "lightequal": {
+  "normal/hue/rms": [
+   146,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   272,
+   18432
+  ],
+  "normal/empty/rms": [
+   150,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   424,
+   36864
+  ],
+  "tone/0/1/empty": [
+   1270,
+   14016
+  ],
+  "tone/0/2/empty": [
+   3378,
+   14016
+  ],
+  "tone/0/3/empty": [
+   62,
+   3460
+  ],
+  "tone/0/4/empty": [
+   62,
+   3460
+  ],
+  "tone/8/2/empty": [
+   3420,
+   14016
+  ],
+  "tone/16/1/empty": [
+   702,
+   10456
+  ],
+  "tone/16/2/empty": [
+   2038,
+   10456
+  ],
+  "tone/32/1/empty": [
+   46,
+   9020
+  ],
+  "tone/32/2/empty": [
+   420,
+   5750
+  ],
+  "test/color": [
+   1,
+   9
+  ],
+  "test/horizontal": [
+   3,
+   9
+  ],
+  "fit/color": [
+   1,
+   3
+  ],
+  "fit/horizontal": [
+   1,
+   3
+  ],
+  "dark/trail": [
+   5,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/chroma": [
+   5,
+   8
+  ],
+  "hue/trail": [
+   3,
+   8
+  ],
+  "hue/fluct": [
+   8,
+   8
+  ],
+  "hue/chroma": [
+   3,
+   8
+  ],
+  "dark_walk/temporal": [
+   3,
+   4
+  ],
+  "tint_walk/first6": [
+   1,
+   4
+  ],
+  "tint_walk/temporal": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   2,
+   18
+  ],
+  "light18/age2": [
+   1,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "hue/growth": [
+   2,
+   8
+  ],
+  "hue/flip": [
+   5,
+   8
+  ],
+  "exposure/rms": [
+   2,
+   96
+  ],
+  "exposure/color": [
+   1,
+   96
+  ],
+  "exposure/old": [
+   18,
+   96
+  ],
+  "exposure/overshoot": [
+   31,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   11,
+   160
+  ],
+  "spectrum/color": [
+   9,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   115,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   14,
+   36
+  ],
+  "pair/step": [
+   12,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "lightreserve": {
+  "normal/hue/rms": [
+   4,
+   192
+  ],
+  "normal/hue/new_gt1": [
+   196,
+   18432
+  ],
+  "normal/empty/rms": [
+   8,
+   192
+  ],
+  "normal/empty/new_gt1": [
+   282,
+   36864
+  ],
+  "tone/0/1/empty": [
+   1234,
+   14016
+  ],
+  "tone/0/2/empty": [
+   3308,
+   14016
+  ],
+  "tone/0/3/empty": [
+   62,
+   3460
+  ],
+  "tone/0/4/empty": [
+   62,
+   3460
+  ],
+  "tone/8/2/empty": [
+   3352,
+   14016
+  ],
+  "tone/16/1/empty": [
+   684,
+   10456
+  ],
+  "tone/16/2/empty": [
+   1970,
+   10456
+  ],
+  "tone/32/1/empty": [
+   48,
+   9020
+  ],
+  "tone/32/2/empty": [
+   372,
+   5750
+  ],
+  "test/dark": [
+   2,
+   9
+  ],
+  "test/color": [
+   5,
+   9
+  ],
+  "fit/dark": [
+   1,
+   3
+  ],
+  "fit/color": [
+   2,
+   3
+  ],
+  "dark/trail": [
+   2,
+   8
+  ],
+  "dark/fluct": [
+   5,
+   8
+  ],
+  "dark/control": [
+   1,
+   8
+  ],
+  "dark/chroma": [
+   2,
+   8
+  ],
+  "hue/fluct": [
+   7,
+   8
+  ],
+  "dark_walk/temporal": [
+   1,
+   4
+  ],
+  "tint_walk/temporal": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   4,
+   18
+  ],
+  "light18/age2": [
+   2,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   4,
+   8
+  ],
+  "dark/flip": [
+   3,
+   8
+  ],
+  "hue/growth": [
+   1,
+   8
+  ],
+  "hue/flip": [
+   6,
+   8
+  ],
+  "exposure/rms": [
+   2,
+   96
+  ],
+  "exposure/color": [
+   2,
+   96
+  ],
+  "exposure/old": [
+   19,
+   96
+  ],
+  "exposure/overshoot": [
+   29,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   24,
+   160
+  ],
+  "spectrum/color": [
+   16,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   110,
+   160
+  ],
+  "spectrum/away": [
+   40,
+   160
+  ],
+  "pair/rms": [
+   6,
+   36
+  ],
+  "pair/step": [
+   4,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "prism": {
+  "normal/hue/new_gt1": [
+   196,
+   18432
+  ],
+  "normal/empty/new_gt1": [
+   260,
+   36864
+  ],
+  "tone/0/1/empty": [
+   1228,
+   14016
+  ],
+  "tone/0/2/empty": [
+   3292,
+   14016
+  ],
+  "tone/0/3/empty": [
+   62,
+   3460
+  ],
+  "tone/0/4/empty": [
+   62,
+   3460
+  ],
+  "tone/8/2/empty": [
+   3336,
+   14016
+  ],
+  "tone/16/1/empty": [
+   686,
+   10456
+  ],
+  "tone/16/2/empty": [
+   1954,
+   10456
+  ],
+  "tone/32/1/empty": [
+   44,
+   9020
+  ],
+  "tone/32/2/empty": [
+   370,
+   5750
+  ],
+  "test/dark": [
+   3,
+   9
+  ],
+  "test/color": [
+   5,
+   9
+  ],
+  "fit/dark": [
+   1,
+   3
+  ],
+  "fit/color": [
+   2,
+   3
+  ],
+  "dark/trail": [
+   3,
+   8
+  ],
+  "dark/fluct": [
+   7,
+   8
+  ],
+  "dark/chroma": [
+   2,
+   8
+  ],
+  "hue/fluct": [
+   8,
+   8
+  ],
+  "tint_walk/first6": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   4,
+   18
+  ],
+  "light18/age2": [
+   2,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "dark/flip": [
+   4,
+   8
+  ],
+  "hue/growth": [
+   1,
+   8
+  ],
+  "hue/flip": [
+   6,
+   8
+  ],
+  "exposure/rms": [
+   2,
+   96
+  ],
+  "exposure/color": [
+   2,
+   96
+  ],
+  "exposure/old": [
+   19,
+   96
+  ],
+  "exposure/overshoot": [
+   28,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   29,
+   160
+  ],
+  "spectrum/color": [
+   20,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   115,
+   160
+  ],
+  "spectrum/away": [
+   42,
+   160
+  ],
+  "pair/rms": [
+   5,
+   36
+  ],
+  "pair/step": [
+   4,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ },
+ "shield": {
+  "normal/hue/new_gt1": [
+   196,
+   18432
+  ],
+  "normal/empty/new_gt1": [
+   260,
+   36864
+  ],
+  "tone/0/3/empty": [
+   62,
+   3460
+  ],
+  "tone/0/4/empty": [
+   62,
+   3460
+  ],
+  "tone/16/2/empty": [
+   10,
+   10456
+  ],
+  "tone/32/1/empty": [
+   592,
+   9020
+  ],
+  "tone/32/2/empty": [
+   1018,
+   5750
+  ],
+  "test/dark": [
+   3,
+   9
+  ],
+  "test/color": [
+   5,
+   9
+  ],
+  "fit/dark": [
+   1,
+   3
+  ],
+  "fit/color": [
+   2,
+   3
+  ],
+  "dark/trail": [
+   3,
+   8
+  ],
+  "dark/fluct": [
+   7,
+   8
+  ],
+  "dark/chroma": [
+   2,
+   8
+  ],
+  "hue/fluct": [
+   8,
+   8
+  ],
+  "tint_walk/first6": [
+   1,
+   4
+  ],
+  "light18/first6": [
+   4,
+   18
+  ],
+  "light18/age2": [
+   2,
+   18
+  ],
+  "flash5/age3": [
+   1,
+   6
+  ],
+  "effects/near2": [
+   6,
+   8
+  ],
+  "pan/temporal": [
+   6,
+   12
+  ],
+  "pan/stop": [
+   6,
+   12
+  ],
+  "dark/growth": [
+   7,
+   8
+  ],
+  "dark/flip": [
+   4,
+   8
+  ],
+  "hue/growth": [
+   1,
+   8
+  ],
+  "hue/flip": [
+   6,
+   8
+  ],
+  "exposure/rms": [
+   2,
+   96
+  ],
+  "exposure/color": [
+   2,
+   96
+  ],
+  "exposure/old": [
+   19,
+   96
+  ],
+  "exposure/overshoot": [
+   28,
+   96
+  ],
+  "exposure/away": [
+   3,
+   96
+  ],
+  "spectrum/rms": [
+   29,
+   160
+  ],
+  "spectrum/color": [
+   20,
+   160
+  ],
+  "spectrum/old": [
+   27,
+   160
+  ],
+  "spectrum/overshoot": [
+   115,
+   160
+  ],
+  "spectrum/away": [
+   42,
+   160
+  ],
+  "pair/rms": [
+   5,
+   36
+  ],
+  "pair/step": [
+   4,
+   36
+  ],
+  "pair/away": [
+   17,
+   36
+  ],
+  "continuous/brake": [
+   1,
+   1
+  ],
+  "continuous/B_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_B": [
+   1,
+   1
+  ],
+  "continuous/A_affected": [
+   1,
+   1
+  ],
+  "continuous/stale_A": [
+   1,
+   1
+  ]
+ }
+}
