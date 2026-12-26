@@ -78,7 +78,7 @@ def pieces(text):
                     '        if (!FlowReady())\n            return false;\n        ++flowAttempts;\n')
     p['RECORD_FLOW'] = rf.replace('cmd->SetPipelineState(pipeline.Get());',
                                   'cmd->SetPipelineState(pipeline.Get());\n        ++flowInputCopies;')
-    p['TRANSITION'] = cut(text, 'inline void Transition(ID3D12GraphicsCommandList* c, ID3D12Resource* r,', 'struct Context')
+    p['TRANSITION'] = cut(text, 'inline void Transition(ID3D12GraphicsCommandList* c, ID3D12Resource* r,', '\n}\n') + '\n}\n'
     p['CHECK'] = cut(text, 'inline void Check(HRESULT h)\n', '// The backbuffers NR takes')
     return p
 

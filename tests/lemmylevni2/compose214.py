@@ -51,7 +51,7 @@ def pieces(text):
         'COMPOSE': cut(text, '    void ComposeBgra(ID3D12Resource* back, D3D12_RESOURCE_STATES backState)',
                        '};\ninline Context* context = nullptr;'),
         'CHECK': cut(text, 'inline void Check(HRESULT h)\n', '// The backbuffers NR takes'),
-        'TRANSITION': cut(text, 'inline void Transition(ID3D12GraphicsCommandList* c, ID3D12Resource* r,', 'struct Context'),
+        'TRANSITION': cut(text, 'inline void Transition(ID3D12GraphicsCommandList* c, ID3D12Resource* r,', '\n}\n') + '\n}\n',
     }
 
 
