@@ -7,6 +7,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 case "${2:-gate}" in
   gate) gen=make; methods=(balance ramp wide constant);;
   texture) gen=texture; methods=(balance grain tone limited);;
+  light) gen=light; methods=(balance pulse beam arc);;
   *) exit 2;;
 esac
 sha256sum -c arastirma/sade-v4/v3.sha256
