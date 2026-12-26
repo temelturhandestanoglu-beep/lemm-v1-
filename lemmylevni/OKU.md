@@ -1,5 +1,11 @@
 # Lemmylevni 2.1.20
 
+## Test 2 · 26 Aralık 2026
+
+DX11 ile DX12 arasındaki köprü artık eski bir GPU sinyalini yeni kopyanın tamamlandığı şeklinde yorumlamıyor. Kopya doğrulanamadığında pencere boyutu değiştirilmeden oyun bilgilendiriliyor. Önceki bekleme süresi sınırı korundu.
+
+2.1.19’daki yeni Small ve Silver OPTIMIZED ağları, Mochizuki hotfix’i, görüntü seçenekleri ve gecikme ayarları korunur. İlk 2.1.20 testinin üzerine kurarken oyunu kapatıp bu klasördeki `KUR.bat` dosyasından aynı oyun dosyasını seçin.
+
 ## NR geçiş modu
 
 **Insert → NR → Geçiş modu** altında üç seçenek var.

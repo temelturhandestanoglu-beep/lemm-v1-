@@ -16,6 +16,7 @@ cpp = r"""
 #include <wrl/client.h>
 #include <utility>
 #include <cstdint>
+#include "with_dx12/BridgeFence220.h"
 #include <cassert>
 #include <cstdio>
 #pragma comment(lib, "dxgi.lib")
@@ -85,11 +86,30 @@ int main() {
         assert(c.WaitForFrame() && created==3 && closed==2);
     }
     assert(closed==created);
+    // A real abandoned registration, completed after its wait timed out.
+    // Its signal is now pending while we wait for a newer, uncompleted value.
+    ComPtr<ID3D12Fence> bridge;
+    assert(SUCCEEDED(d->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&bridge))));
+    HANDLE event=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+    assert(event);
+    for(UINT64 i=1;i<=32;i+=2){
+        assert(SUCCEEDED(bridge->SetEventOnCompletion(i,event)));
+        assert(BridgeFence220::WaitArmed(bridge.Get(),event,i,0)==WAIT_TIMEOUT);
+        assert(SUCCEEDED(bridge->Signal(i)));
+        assert(SUCCEEDED(bridge->SetEventOnCompletion(i+1,event)));
+        assert(BridgeFence220::WaitArmed(bridge.Get(),event,i+1,15)==WAIT_TIMEOUT);
+        assert(bridge->GetCompletedValue()==i);
+        assert(SUCCEEDED(f.queue->Signal(bridge.Get(),i+1)));
+        assert(BridgeFence220::WaitArmed(bridge.Get(),event,i+1,5000)==WAIT_OBJECT_0);
+        assert(bridge->GetCompletedValue()==i+1);
+    }
+    assert(CloseHandle(event));
+    std::puts("PASS DX11 bridge WARP: 16 late registrations rejected, 16 actual queue completions accepted");
     std::puts("PASS WARP 4096 pending and 4096 ready, one event, two late signals isolated, all handles closed");
 }
 """
 with tempfile.TemporaryDirectory() as t:
     p = Path(t)
     (p / 'wait.cpp').write_text(cpp.replace('@DONE@', done).replace('@WAIT@', wait), encoding='utf-8')
-    subprocess.run(['cl','/nologo','/std:c++20','/utf-8','/EHsc','/O2','/UNDEBUG','wait.cpp'], cwd=p, check=True)
+    subprocess.run(['cl','/nologo','/std:c++20','/utf-8','/EHsc','/O2','/UNDEBUG','/I'+str(root),'wait.cpp'], cwd=p, check=True)
     subprocess.run([str(p/'wait.exe')], cwd=p, check=True, timeout=120)

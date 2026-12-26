@@ -2,6 +2,7 @@
 #include "dx11_with_dx12_sc.h"
 
 #include <with_dx12/with_dx12.h>
+#include <with_dx12/BridgeFence220.h>
 #include <with_dx12/dx11_with_dx12_sync.h>
 #include <with_dx12/WindowSize217.h>
 
@@ -80,7 +81,10 @@ bool WaitForQueueIdle(ID3D12CommandQueue* queue, ID3D12Fence* fence, HANDLE fenc
         return false;
     }
 
-    if (fence->GetCompletedValue() >= waitValue)
+    const auto completed = fence->GetCompletedValue();
+    if (completed == UINT64_MAX)
+        return false;
+    if (completed >= waitValue)
         return true;
 
     result = fence->SetEventOnCompletion(waitValue, fenceEvent);
@@ -91,7 +95,7 @@ bool WaitForQueueIdle(ID3D12CommandQueue* queue, ID3D12Fence* fence, HANDLE fenc
         return false;
     }
 
-    const auto waitResult = WaitForSingleObject(fenceEvent, 5000);
+    const auto waitResult = BridgeFence220::WaitArmed(fence, fenceEvent, waitValue, 5000);
     if (waitResult != WAIT_OBJECT_0)
     {
         LOG_ERROR("FG/present queue idle wait failed. fence {}, completed {}, waitResult {:X}", waitValue,
@@ -756,11 +760,15 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers(UINT BufferCount, UINT Widt
     }
 
     if (!_WaitForCopyQueueIdle())
-        LOG_WARN("continuing ResizeBuffers after copy fence wait failure");
+    {
+        LOG_WARN("ResizeBuffers deferred: shared buffers may still be in use");
+        return BridgeFence220::ResizeFailure(_copyFence);
+    }
 
     if (synchronizeXeFGPresent && !WaitForQueueIdle(_dx12CommandQueue, _copyFence, _copyFenceEvent, _copyFenceValue))
     {
-        LOG_WARN("continuing ResizeBuffers after FG/present queue wait failure");
+        LOG_WARN("ResizeBuffers deferred: presentation queue completion unconfirmed");
+        return BridgeFence220::ResizeFailure(_copyFence);
     }
 
     // With final-image NR, XeFG draws the menu from its own thread and reads NR's motion and depth until its resize
@@ -1029,11 +1037,15 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::ResizeBuffers1(UINT BufferCount, UINT Wid
     }
 
     if (!_WaitForCopyQueueIdle())
-        LOG_WARN("continuing ResizeBuffers1 after copy fence wait failure");
+    {
+        LOG_WARN("ResizeBuffers1 deferred: shared buffers may still be in use");
+        return BridgeFence220::ResizeFailure(_copyFence);
+    }
 
     if (synchronizeXeFGPresent && !WaitForQueueIdle(_dx12CommandQueue, _copyFence, _copyFenceEvent, _copyFenceValue))
     {
-        LOG_WARN("continuing ResizeBuffers1 after FG/present queue wait failure");
+        LOG_WARN("ResizeBuffers1 deferred: presentation queue completion unconfirmed");
+        return BridgeFence220::ResizeFailure(_copyFence);
     }
 
     // With final-image NR, XeFG draws the menu from its own thread and reads NR's motion and depth until its resize
@@ -1434,6 +1446,8 @@ bool Dx11wDx12SC::_WaitForCopyAllocator(UINT slot)
         return true;
 
     const auto completedValue = _copyFence->GetCompletedValue();
+    if (completedValue == UINT64_MAX)
+        return false;
     if (completedValue >= fenceValue)
         return true;
 
@@ -1445,7 +1459,7 @@ bool Dx11wDx12SC::_WaitForCopyAllocator(UINT slot)
         return false;
     }
 
-    const auto waitResult = WaitForSingleObject(_copyFenceEvent, 5000);
+    const auto waitResult = BridgeFence220::WaitArmed(_copyFence, _copyFenceEvent, fenceValue, 5000);
     if (waitResult != WAIT_OBJECT_0)
     {
         LOG_ERROR("copy allocator fence wait failed. slot {}, fence {}, completed {}, waitResult {:X}", slot,
@@ -1593,6 +1607,8 @@ bool Dx11wDx12SC::_WaitForCopyQueueIdle()
         return true;
 
     const auto completedValue = _copyFence->GetCompletedValue();
+    if (completedValue == UINT64_MAX)
+        return false;
     if (completedValue >= waitValue)
         return true;
 
@@ -1604,7 +1620,7 @@ bool Dx11wDx12SC::_WaitForCopyQueueIdle()
         return false;
     }
 
-    const auto waitResult = WaitForSingleObject(_copyFenceEvent, 5000);
+    const auto waitResult = BridgeFence220::WaitArmed(_copyFence, _copyFenceEvent, waitValue, 5000);
     if (waitResult != WAIT_OBJECT_0)
     {
         LOG_ERROR("copy queue idle wait failed. fence {}, completed {}, waitResult {:X}", waitValue,

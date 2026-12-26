@@ -14,6 +14,7 @@
 #include <misc/IdentifyGpu.h>
 
 #include <with_dx12/with_dx12.h>
+#include <with_dx12/BridgeFence220.h>
 #include <misc/DeferredRelease.h>
 
 using Microsoft::WRL::ComPtr;
@@ -181,6 +182,8 @@ bool IFeature_Dx11wDx12::ProcessDx11Textures(const NVSDK_NGX_Parameter* InParame
 
     const auto allocatorFenceValue = Dx12CommandAllocatorFenceValue[commandFrame];
     const auto completedBefore = Dx12Fence->GetCompletedValue();
+    if (completedBefore == UINT64_MAX)
+        return false;
     if (allocatorFenceValue != 0 && completedBefore < allocatorFenceValue)
     {
         result = Dx12Fence->SetEventOnCompletion(allocatorFenceValue, Dx12FenceEvent);
@@ -192,7 +195,7 @@ bool IFeature_Dx11wDx12::ProcessDx11Textures(const NVSDK_NGX_Parameter* InParame
         }
 
         const auto waitStart = Util::MillisecondsNow();
-        const auto waitResult = WaitForSingleObject(Dx12FenceEvent, 5000);
+        const auto waitResult = BridgeFence220::WaitArmed(Dx12Fence, Dx12FenceEvent, allocatorFenceValue, 5000);
         const auto waitMs = Util::MillisecondsNow() - waitStart;
         const auto completedAfter = Dx12Fence->GetCompletedValue();
 
@@ -203,7 +206,7 @@ bool IFeature_Dx11wDx12::ProcessDx11Textures(const NVSDK_NGX_Parameter* InParame
                      waitMs, commandFrame, allocatorFenceValue, completedBefore, completedAfter);
         }
 
-        if (waitResult != WAIT_OBJECT_0)
+        if (waitResult != WAIT_OBJECT_0 || completedAfter == UINT64_MAX || completedAfter < allocatorFenceValue)
         {
             if (waitResult == WAIT_TIMEOUT)
             {
