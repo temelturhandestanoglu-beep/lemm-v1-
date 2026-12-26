@@ -6,6 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 case "${2:-first}" in
   first) gen=make; methods=(pulse4 dim chroma muted);;
+  second) gen=second; methods=(timing split gentle direct);;
   *) exit 2;;
 esac
 sha256sum -c arastirma/sade-v4/v3.sha256
