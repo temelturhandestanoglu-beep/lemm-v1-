@@ -1133,3 +1133,21 @@ Geri dönüş için çalışma dalının `b6de8325027c6d2926cdf799ec077fd70da8f0
 [51786668369](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51786668369)
 koşusunun 15 işi geçti. Actions çıktısı `17852161211`, 418739859 bayt, dış arşiv SHA-256
 `48f11d5f09bd17fbfe04bc5322125b80334be54b9c3693e7564471c72840e85b`.
+
+## 2.1.20 · v0.1.2-alpha-hotfix · 26 Aralık 2026
+
+[GitLab etiketi](https://gitlab.com/mochizuki0323/DLSSNR-AMD/-/releases/v0.1.2-alpha-hotfix)
+`abefa733b86ade1a494f1a1d333a01c81adf4720` kaydını gösteriyor.
+Kaynak ağacı `89e0febface8be5294f6eb19b57b562fac6c12f3`.
+Doğrudan ebeveyn `561258f55ab1e220933597a01c2b7dd179d35269`.
+[22 değişikliğin önceki ve yeni Git nesneleri](../../evidence/2.1.20/mochi/hotfix.tsv)
+kaynak denetiminde iki kayıt arasındaki dosya listesiyle birebir karşılaştırılır.
+MIT lisansı, model tanımları, shader kaynakları ve ACO verileri değişmedi.
+
+Upstream Windows x86 ve x64 paketleri ayrıca derlenir. GE-Proton11-20 kaynağı
+`328521370a8b98e5771add055d36ce598b2e3f41` ve DXVK alt modülü
+`104cf5c72298db77b12e86bb5159b1b6c077c1dc` (v3.2.1-11-g104cf5c72).
+İki paketin dxvk/version.txt içindeki kayıt denetlenir. Bu derlemeler geliştirici
+doğrulaması içindir. Lemmylevni'nin 32 bit DX9 girişinde kendi d3d9.dll köprüsü
+ve 64 bit ana süreci kullanılır. İkinci bir d3d9.dll, ASI, ayrı NR Control menüsü,
+ReShade veya Wine kancası otomatik kurulmaz. Önceki iki ağın verileri korunur.

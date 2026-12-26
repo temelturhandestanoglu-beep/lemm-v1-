@@ -22,6 +22,7 @@ FRAME_SHADERS = UNI + (
     "display11f", "frame_copy16u", "frame_copy16f", "frame_copy11f",
 )
 assert len(FRAME_SHADERS) == len(set(FRAME_SHADERS)) == 32
+DXVK_COMMIT = b"104cf5c72298db77b12e86bb5159b1b6c077c1dc"
 COMMON = (
     "compat.json", "install.ps1", "install.bat", "model-tools/gpu-ids.txt",
     "dlssnr-amd/aco/rdna4/shell-aliases.txt", "model-tools/dlssnr-int4-weights.exe",
@@ -43,7 +44,7 @@ ROOT = "dlssnr-amd/"
 RDNA3 = "aco/rdna3/"
 RDNA4 = "aco/rdna4/"
 
-# v0.1.2-alpha, windows/build/{assemble_product_data,build_package}.sh, NR_INT4=1.
+# v0.1.2-alpha-hotfix, windows/build/{assemble_product_data,build_package}.sh, NR_INT4=1.
 # Count the actual files, including both grade variants and the motion passes.
 SPV = {
     "shaders": 56, "shaders/temporal": 7, "shaders/runtime": 3,
@@ -169,6 +170,8 @@ def validate(path, bits, staged=None, *, trees=TREES):
         missing = sorted(expected - files)
         if missing:
             raise ValueError("missing required files: " + ", ".join(missing))
+        if z.read("dxvk/version.txt").split()[:1] != [DXVK_COMMIT]:
+            raise ValueError("wrong DXVK source revision in the upstream D3D9 package")
         if bits == 32 and any(n.startswith("optiscaler/") for n in files):
             raise ValueError("64-bit OptiScaler must not be in the i686 package")
         if bits == 64 and ("reshade/ReShade32.dll" in files or
@@ -212,6 +215,7 @@ def fixture(bits):
     """Synthetic archive for the auditor, never used as a product test."""
     required, binaries = need(bits)
     values = {n: b"fixture" for n in required}
+    values["dxvk/version.txt"] = DXVK_COMMIT + b" v3.2.1-11-g104cf5c72\n"
     head = bytearray(64)
     head[:2] = b"MZ"
     struct.pack_into("<I", head, 60, 64)
@@ -249,6 +253,8 @@ def self_test():
             good = fixture(bits)
             trees = {prefix: tree_hash(good, good.__getitem__, prefix) for prefix in TREES}
             run(good, bits)
+            for wrong in (b"", b"167f9de16", DXVK_COMMIT[:-1] + b"0", DXVK_COMMIT + b"bad"):
+                run({**good, "dxvk/version.txt": wrong}, bits, "wrong DXVK")
             for name in ("aco-cache/r4-small.nrb", "optiscaler/release/nvngx_dlssg.dll",
                          "OptiScaler/sl.dlss.dll", "unknown.bin",
                          "CC_SILVER_AARDWOLD_OPTIMIZED.bin", "dlssnr_on_amd_weights.bin"):

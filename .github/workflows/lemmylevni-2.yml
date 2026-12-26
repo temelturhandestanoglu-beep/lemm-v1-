@@ -386,8 +386,8 @@ jobs:
       contents: read
     env:
       GIT_TERMINAL_PROMPT: '0'
-      NR_VERSION: '0.1.2-alpha'
-      NR_GE_PROTON: 'GE-Proton11-17'
+      NR_VERSION: '0.1.2-alpha-hotfix'
+      NR_GE_PROTON: 'GE-Proton11-20'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -401,21 +401,27 @@ jobs:
           out="$RUNNER_TEMP/mochizuki012-out"
           mkdir "$src" "$out"
           git -C "$src" init -q
-          sha=561258f55ab1e220933597a01c2b7dd179d35269
-          base_sha=94190508acf079c8aa330c7bd2d778fdc0ca24b9
-          git -C "$src" fetch --no-tags --depth=2 https://gitlab.com/mochizuki0323/DLSSNR-AMD.git "$sha"
+          sha=abefa733b86ade1a494f1a1d333a01c81adf4720
+          base_sha=561258f55ab1e220933597a01c2b7dd179d35269
+          git -C "$src" fetch --no-tags --depth=3 https://gitlab.com/mochizuki0323/DLSSNR-AMD.git "refs/tags/v$NR_VERSION"
           git -C "$src" checkout --detach FETCH_HEAD
           test "$(git -C "$src" rev-parse HEAD)" = "$sha"
           test "$(git -C "$src" rev-parse HEAD^)" = "$base_sha"
-          test "$(git -C "$src" rev-parse HEAD^{tree})" = f78709d47344953851eb9fec07bb2f6130a3c0d7
-          test "$(git -C "$src" rev-parse HEAD:windows)" = 9bd8eb45e5a88e672be701a4c2ce8d0e92fd7cca
-          test "$(git -C "$src" rev-parse HEAD:linux)" = d50d2f49b3a34e326deb503f56ba89e27155d977
+          test "$(git -C "$src" rev-parse HEAD^^)" = 94190508acf079c8aa330c7bd2d778fdc0ca24b9
+          test "$(git -C "$src" rev-parse HEAD^{tree})" = 89e0febface8be5294f6eb19b57b562fac6c12f3
+          test "$(git -C "$src" rev-parse HEAD:windows)" = 3c27937a07cf925d38b2d5ff4fb3ad1072685f60
+          test "$(git -C "$src" rev-parse HEAD:linux)" = 7ff358ca313971a006430f954046fbbfbf5f8d6d
+          git -C "$src" diff --no-renames --raw --no-abbrev "$base_sha" "$sha" | awk -v OFS='\t' '{print $3,$4,$6}' > "$out/hotfix.tsv"
+          cmp evidence/2.1.20/mochi/hotfix.tsv "$out/hotfix.tsv"
+          test "$(git -C "$src" rev-parse HEAD~1^{tree})" = f78709d47344953851eb9fec07bb2f6130a3c0d7
+          test "$(git -C "$src" rev-parse HEAD~1:windows)" = 9bd8eb45e5a88e672be701a4c2ce8d0e92fd7cca
+          test "$(git -C "$src" rev-parse HEAD~1:linux)" = d50d2f49b3a34e326deb503f56ba89e27155d977
           test "$(git -C "$src" rev-parse HEAD:LICENSE)" = 9c35cf6e7eed65947fea020e4252bf1462914fde
           test "$(git -C "$src" rev-parse HEAD:fetch_deps.sh)" = 2e0e36a760193be95620271370080450352cf893
           test "$(git -C "$src" rev-parse HEAD:THIRD_PARTY.md)" = 26c6e8bff812a7f8c1912b9ca2b940f66ccbeeca
           test "$(git rev-parse HEAD:third_party/mochizuki/windows/shaders/frame-reuse)" = "$(git -C "$src" rev-parse HEAD:windows/shaders/frame-reuse)"
           # Upstream parallelized the build. Keep the local serial script pinned to the hotfix and compare all outputs.
-          test "$(git rev-parse HEAD:third_party/mochizuki/windows/build/build_frame_reuse.sh)" = "$(git -C "$src" rev-parse HEAD^:windows/build/build_frame_reuse.sh)"
+          test "$(git rev-parse HEAD:third_party/mochizuki/windows/build/build_frame_reuse.sh)" = "$(git -C "$src" rev-parse HEAD~2:windows/build/build_frame_reuse.sh)"
           test "$(git -C "$src" rev-parse HEAD:windows/build/build_frame_reuse.sh)" = 48b387c20b110d339e67d80c99a01166ec85c8b9
           test "$(git -C "$src" rev-parse HEAD:windows/build/parallel.sh)" = dd47e8a8480327b9ec4b30cbec00cc9a63388f2c
           # The local C++ implementation adds one explicit Vulkan flags conversion for MSVC C2397.
@@ -459,10 +465,10 @@ jobs:
           build="$RUNNER_TEMP/mochizuki012/artifacts/windows/package-build"
           python3 -B tools/validate-mochizuki011.py "$out/DLSSNR-AMD-Vulkan-Windows-$NR_VERSION-x86_64.zip" 64 --staged "$build/package"
           python3 -B tools/validate-mochizuki011.py "$out/DLSSNR-AMD-Vulkan-Windows-$NR_VERSION-i686.zip" 32 --staged "$build/package-i686"
-          (cd "$out" && sha256sum -- *.zip *.tar.gz *.txt *.md > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          (cd "$out" && sha256sum -- *.zip *.tar.gz *.txt *.md *.tsv > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: mochizuki-012-upstream-development-only
+          name: mochizuki-012-hotfix-upstream-development-only
           path: ${{ runner.temp }}/mochizuki012-out/
           if-no-files-found: error
           retention-days: 1
