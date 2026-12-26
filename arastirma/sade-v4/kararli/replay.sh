@@ -7,7 +7,7 @@ out=${2:?empty output directory}
 mkdir -p "$out"
 sha256sum -c arastirma/sade-v4/v3.sha256
 for mode in base alt;do
-    for key in gate texture light stable soft;do
+    for key in gate texture light stable soft guard;do
         log="$out/$key-$mode.txt"
         [[ ! -e "$log" && ! -e "$log.full" ]]
         EDIT="$mode" bash "$here/run.sh" "$base" "$key" 2>&1 | tee "$log.full"

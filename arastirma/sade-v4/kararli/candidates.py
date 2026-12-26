@@ -48,6 +48,9 @@ def pieces(x,a,n,b,z,nb,nx):
     w2=np.maximum(smooth(3.001/255.,11./255.,t),smooth(12./255.,20./255.,c))
     extra.update(soft=m.clipc((1-k)*w*tone+k*high),shade=m.clipc((1-k)*low+k*high),
                  slope=m.clipc((1-k)*w2*tone+k*high))
+    high2=hot+weight*np.clip(lift-hot,-1.5/255.,1.5/255.)
+    extra.update(guard=m.clipc((1-k)*w*tone+k*high2),plain=m.clipc((1-k)*bal+k*high2),
+                 fence=m.clipc((1-k)*h*w*tone+k*high2))
     return final(bal),extra
 def all_terms(t):
     x,A,B,u,s,other,own,trust,age,mv=t

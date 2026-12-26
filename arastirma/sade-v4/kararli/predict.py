@@ -132,6 +132,9 @@ def display(x, a, b, fresh, missing):
     soft = mix(.1875*sa+.375*sb-.125*da+.875*db,1.25*sa-.75*sb+.875*da+.25*db,weight)
     w2 = np.maximum(smooth(3.001/255.,11./255.,rest),smooth(12./255.,20./255.,spread))
     slope = w2*(.19*sa+.3095*sb+.105*da+1.12*db+opp(.0975*sa-.21575*sb+.27*da+.13*db))
+    normal=.1875*sa+.375*sb-.125*da+.875*db
+    strong=1.25*sa-.75*sb+.875*da+.25*db
+    guard=normal+weight*np.clip(strong-normal,-1.5/255.,1.5/255.)
     variants = {
         'V3': rgb(out),
         'balance': frame(old, high, mix(g, 1., k)),
@@ -145,6 +148,9 @@ def display(x, a, b, fresh, missing):
         'soft': frame(tone,soft,k4),
         'shade': frame(span,soft,k4),
         'slope': frame(slope,soft,k4),
+        'guard': frame(tone,guard,k4),
+        'plain': frame(old,guard,k4,1.25*u),
+        'fence': frame(u*tone,guard,k4),
         'drift': frame(tone, .75*sa-.25*sb+.25*da+.625*db, k4),
         'pivotB': frame(span, .75*sa-.25*sb+.25*da+.625*db, k4),
         'shift75': frame(tone, .75*sa-.25*sb+.875*da+.25*db, k4),

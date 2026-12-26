@@ -28,7 +28,7 @@ def report(phases=None):
     for name,frac in [('pan',True),('integer',False)]:
         part(name,pan,[k for k in pan['V3'] if (k[1]<1)==frac],'temporal stop during distance control area')
     groups=['walk','dark_walk','mid_walk','colour_walk','flat_walk','tint_walk','light','dark_light',
-            'mid_light','colour_light','rise','fall','flash5','flash6']
+            'mid_light','colour_light','dark_rise','rise','fall','flash5','flash6']
     for g in groups:
         def include(key):
             net,s,e=key

@@ -79,24 +79,51 @@ def cpu():
         for z in style.values():
             assert set(z)==set(keys+['hybrid'])
             assert all(v['count']==373248 and v['dark_count']>0 and 0<=v['worse']<=32 for v in z.values())
+    clip=load('clamp')
+    sparse=load('sensitivity')
+    assert set(sparse)==set(imgs)
+    for style,groups in imgs.items():
+        for j,t in groups.items():
+            bound=clip['images'][style][j]['bound15']
+            for name in ('dark','color','N3'):
+                assert abs(bound[name]-t['guard'][name])<1.e-10
+            assert bound['max']<=.1875+1.5*13/27+1.e-10
+        for field in ('A','B'):
+            assert set(sparse[style][field])==set(keys)-{'V3'}
+            for key,c in sparse[style][field].items():
+                assert c['all']['center']['n']==50244
+                if field=='A' and key in ('guard','plain','fence'):assert c['all']['center']['over1']==0
+    assert clip['summary']['bound15']['n']==4478976
+    for name,v in clip['estimates'].items():
+        if name.endswith('/bound15'):
+            assert vals['prediction'][name.replace('/bound15','/guard')]==v
     print('CPU and SPIR-V checks OK')
 def gpu():
     stats=report()
     if (D/'evidence/scores.json').exists():assert json.loads(json.dumps(stats))==load('scores')
     vals={tuple(k.split('/')):v for k,v in load('prediction').items()}
     assert check(vals,D.parent/'denge/evidence')<.0001
-    for phase,ids in [('texture',('tone',)),('light',r.variants['light']),('stable',r.variants['stable']),('soft',r.variants['soft'])]:
+    for phase,ids in [('texture',('tone',)),('light',r.variants['light']),('stable',r.variants['stable']),('soft',r.variants['soft']),('guard',r.variants['guard'])]:
         check(vals,r.EV,phase,ids)
     a=r.combine()[-1]
     for m,z in a.items():
         for key,d in z.items():
             if key[-1] in r.light:
-                assert d['age3']==d['age4']==d['age5']==d['age6']==0.,(key,m,d['age3'])
+                # In both dark-rise controls, some history survives through frame 6.
+                # Verify the observed split rather than treating a partial reset as a full one.
+                tail=[d[f'age{i}'] for i in range(3,7)]
+                if key[1:] == ('dark','rise'):
+                    assert min(tail)>0.,(key,m,tail)
+                else:
+                    assert tail==[0.]*4,(key,m,tail)
             if key[-1]=='fall':
-                for c in ['first6','away','chroma']:assert d[c]==z[key[0],key[1],'flash6'][c]
+                for c in ['first6','away','chroma',*r.AGES]:assert d[c]==z[key[0],key[1],'flash6'][c]
     for name,m in stats['dark'].items():
         assert m['trail']['n']==8 and stats['light'][name]['first6']['n']==24
         assert stats['pan'][name]['temporal']['n']==12 and stats['dark_walk'][name]['away']['n']==4
+    if (D/'evidence/compare.json').exists():
+        from compare import compare
+        assert load('compare')==compare()
     print('Vulkan logs checked',len(a),'methods')
 if __name__=='__main__':
     if '--cpu' not in sys.argv:bad_data();gpu()
