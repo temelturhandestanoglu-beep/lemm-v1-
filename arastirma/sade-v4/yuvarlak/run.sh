@@ -9,6 +9,7 @@ case "${2:-first}" in
   second) gen=second; methods=(round spread fade bound);;
   third) gen=third; methods=(limited ratio tracking layer);;
   fourth) gen=fourth; methods=(comp bridge nearby window);;
+  fifth) gen=fifth; methods=(layer bridge guarded signedfix);;
   *) exit 2;;
 esac
 sha256sum -c arastirma/sade-v4/v3.sha256
@@ -95,7 +96,9 @@ echo "ASTART ${EDIT:-base}"
 if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-|[[:space:]]ERROR[[:space:]]' "$tmp/log";then exit 1;fi
 for tag in RROW AROW AAGE; do [[ $(grep -c "^$tag " "$tmp/log") == 110 ]]; done
 grep -q '^ADONE 2880 frames 22 scenes 2 locked' "$tmp/log"
+if [[ "$gen" != make ]]; then
 SADE_HUE_TEST=1 "$tmp/follow" "$tmp/net.spv" "$base" "${clean[@]}" 2>&1 | sed -u 's/^K/J/' | tee "$tmp/log"
 if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-|[[:space:]]ERROR[[:space:]]' "$tmp/log";then exit 1;fi
 [[ $(grep -c '^JROW ' "$tmp/log") == 20 && $(grep -c '^JPART ' "$tmp/log") == 20 ]]
 grep -q '^JDONE 480 frames 4 scenes 0 protected' "$tmp/log"
+fi
