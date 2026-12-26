@@ -37,6 +37,10 @@ assert "currentSCCommandQueue = *new Microsoft::WRL::ComPtr<ID3D12CommandQueue>"
 assert "g_pd3dDeviceParam = *new Microsoft::WRL::ComPtr<ID3D12Device>" in dx
 assert "currentSCCommandQueue->ExecuteCommandLists" in dx and "currentSCCommandQueue = nullptr;" in dx
 assert "10-bit in an HDR colour space" not in present
+assert "match10 = rgb10 && PresentOutput::current.space.valid && SdrBackBuffer(format) && !legacy;" in present
+assert wrap.count("PresentOutput::InitialRgb10(") == 1
+assert "ReadPointer(_real, &table) && InSystemDxgi(table)" in wrap
+assert wrap.count("PresentOutput::ForgetInitial(_real);") == 4
 assert "config->DlssNrEnabled.value_or_default() ? DlssNr::AmdBridge::NeuralMsLast()" in menu
 update = cut(wrap, "static IDXGISwapChain* colorSpaceOwner")
 spaces = sorted(set(re.findall(r"case (DXGI_COLOR_SPACE_\w+):", update)))
@@ -52,6 +56,7 @@ src = r"""
 #define LOG_INFO(...) ((void)0)
 #define IID_PPV_ARGS(x) x
 using UINT = unsigned;
+constexpr int DXGI_ERROR_NOT_FOUND = -2;
 constexpr int S_OK = 0, D3D12_COMMAND_LIST_TYPE_DIRECT = 0;
 struct GUID { unsigned a,b,c; unsigned char d[8]; };
 enum DXGI_FORMAT { DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT,
@@ -72,6 +77,7 @@ struct IUnknown {
         return *out ? S_OK : -1;
     }
 };
+namespace MenuOverlayDx { bool SameMenuObject(IUnknown*, IUnknown*); }
 struct ID3D12Device : IUnknown {
     int reason = 0;
     int GetDeviceRemovedReason() { return reason; }
@@ -110,7 +116,8 @@ struct IDXGISwapChain {
         return S_OK;
     }
     int GetPrivateData(GUID, UINT* n, void* out) {
-        if (!count || count > *n) return -1;
+        if (!count) return DXGI_ERROR_NOT_FOUND;
+        if (count > *n) return -1;
         std::memcpy(out,bytes,count);
         *n = count;
         return S_OK;
@@ -137,7 +144,7 @@ struct Config {
     Flag OverlayMenu, DlssNrBadge, DlssNrEnabled;
 };
 """ + update + cut(menu, "enum class UiTargetMode", "#define MARK_ALL") + cut(menu, "static UiTargetMode getUiTargetMode(") + \
-    cut(present, "inline bool SdrBackBuffer(") + cut(dx, "static bool SameMenuObject(", "static int GetCorrectDXGIFormat(") + r"""
+    cut(present, "inline bool SdrBackBuffer(") + cut(dx, "bool MenuOverlayDx::SameMenuObject(", "static int GetCorrectDXGIFormat(") + r"""
 struct Wrapper {
     IUnknown* _device;
     bool _singlePresentQueue = true;
@@ -165,6 +172,31 @@ int main() {
         assert(getUiTargetMode() == mode);
     };
     check(c,false,UiTargetMode::SDR);
+    for(bool native:{false,true}) for(bool screen:{false,true}) for(bool forced:{false,true}) {
+        IDXGISwapChain fresh;
+        PresentOutput::InitialRgb10(&fresh,native,screen,forced);
+        check(fresh,native && screen && !forced,UiTargetMode::SDR);
+        { PresentOutput scope(&fresh); assert(!PresentOutput::current.space.valid); }
+        PresentOutput::ForgetInitial(&fresh);
+        check(fresh,false,UiTargetMode::SDR);
+    }
+    IDXGISwapChain tenBit;
+    tenBit.writeOK=false;
+    PresentOutput::InitialRgb10(&tenBit,true,true,false);
+    check(tenBit,false,UiTargetMode::SDR);
+    tenBit.writeOK=true;
+    PresentOutput::InitialRgb10(&tenBit,true,true,false);
+    UpdateOutputColorSpace(&b,pq);
+    check(tenBit,true,UiTargetMode::SDR);
+    tenBit.descOK=false;check(tenBit,false,UiTargetMode::SDR);tenBit.descOK=true;
+    UpdateOutputColorSpace(&tenBit,pq);
+    PresentOutput::InitialRgb10(&tenBit,true,true,false);
+    check(tenBit,false,UiTargetMode::PQ);
+    UpdateOutputColorSpace(&tenBit,sdr);
+    PresentOutput::ForgetInitial(&tenBit);
+    check(tenBit,true,UiTargetMode::SDR);
+    UpdateOutputColorSpace(&tenBit,UNKNOWN_SPACE);
+    check(tenBit,false,UiTargetMode::SDR);
     UpdateOutputColorSpace(&a,sdr);
     UpdateOutputColorSpace(&b,pq);
     {
@@ -223,6 +255,31 @@ int main() {
     assert(w._device == &q && w._singlePresentQueue);
     w.resize(0,2,mixed); assert(!w._singlePresentQueue);
     w.resize(0,2,same); assert(w._singlePresentQueue && w._device == &r);
+
+    q.supports = true;
+    IUnknown* aliases[] = {&q,&proxy,&q,&proxy};
+    assert(MenuOverlayDx::SameMenuObject(&q,&proxy));
+    w.resize(0,4,aliases);
+    assert(w._singlePresentQueue);
+    IUnknown* distinct[] = {&q,&proxy,&r,&proxy};
+    w.resize(0,4,distinct);
+    assert(!w._singlePresentQueue);
+    IUnknown* missing[] = {&q,nullptr};
+    w.resize(0,2,missing);
+    assert(!w._singlePresentQueue);
+    proxy.supports=false;
+    w.resize(0,4,aliases);
+    assert(!w._singlePresentQueue);
+    proxy.supports=true;
+    w.resize(-1,4,aliases);
+    assert(!w._singlePresentQueue);
+    for(unsigned i=0; i<50000;++i){
+      w.resize(0,4,aliases);
+      assert(w._singlePresentQueue);
+      w.resize(0,4,distinct);
+      assert(!w._singlePresentQueue);
+    }
+    assert(q.refs == 1 && r.refs == 1 && proxy.refs == 1 && d.refs == 1 && e.refs == 1);
     assert(!NrBadgeShown());
     DlssNr::AmdBridge::neuralMsLast = 9.25f;
     DlssNr::AmdBridge::neuralAt = tick;
@@ -240,4 +297,4 @@ with tempfile.TemporaryDirectory() as work:
                     "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-no-pie", "-x", "c++",
                     "-", "-o", exe], input=src, text=True, check=True)
     subprocess.run([exe], check=True)
-print("PASS NR Control CPU: 20,000 concurrent DXGI reports, colour gates, direct queue ownership, resize, FG badge")
+print("PASS NR Control CPU: 20,000 concurrent DXGI reports, colour gates, native RGB10, direct queue ownership, 100,000 resize decisions, FG badge")

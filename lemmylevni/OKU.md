@@ -4,6 +4,10 @@
 
 DX11 ile DX12 arasındaki köprü artık eski bir GPU sinyalini yeni kopyanın tamamlandığı şeklinde yorumlamıyor. Kopya doğrulanamadığında pencere boyutu değiştirilmeden oyun bilgilendiriliyor. Önceki bekleme süresi sınırı korundu.
 
+INSERT menüsü, aynı sunum kuyruğunun farklı arayüzlerini artık tanıyor. Gerçekten farklı ya da doğrulanamayan kuyruklarda çizim engelleniyor. Bu durumu günlükte “INSERT skipped” ile arayabilirsiniz.
+
+Yeni bir Windows DXGI zincirinde 10 bit RGB kullanan oyun renk bildirimini yapmazsa, yalnız tam aralıklı SDR çıkışı doğrulandığında ve HDR zorlanmadığında son görüntüde NR çalışabilir. Ton ve renk eşlemesi hâlâ oyunun açık SDR bildirimini gerektiriyor. DX11’de 10 bit görüntü işlenemediğinde, SDR’ye dönüşte eski kare geçmişi temizleniyor.
+
 2.1.19’daki yeni Small ve Silver OPTIMIZED ağları, Mochizuki hotfix’i, görüntü seçenekleri ve gecikme ayarları korunur. İlk 2.1.20 testinin üzerine kurarken oyunu kapatıp bu klasördeki `KUR.bat` dosyasından aynı oyun dosyasını seçin.
 
 ## NR geçiş modu

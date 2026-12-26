@@ -96,7 +96,7 @@ inline bool SdrBackBuffer(DXGI_FORMAT f)
     if (f == DXGI_FORMAT_R8G8B8A8_UNORM || f == DXGI_FORMAT_B8G8R8A8_UNORM)
         return true;
     const auto& output = PresentOutput::current;
-    return f == DXGI_FORMAT_R10G10B10A2_UNORM && output.format == f && output.space.valid &&
+    return f == DXGI_FORMAT_R10G10B10A2_UNORM && output.format == f && (output.space.valid || output.initialSdr) &&
            output.space.dxgiColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
 }
 // A resize notification is not guaranteed for resource-based interop. Ignore temporary targets.
@@ -1349,7 +1349,7 @@ struct Context
             const bool sdr = cfg.MochizukiRenoSourceEncoding.value_or_default() <= 1u;
             const bool rgb10 = sdr && format == DXGI_FORMAT_R10G10B10A2_UNORM;
             const bool legacy = cfg.LemmyMatchMigrated;
-            const bool match10 = rgb10 && SdrBackBuffer(format) && !legacy;
+            const bool match10 = rgb10 && PresentOutput::current.space.valid && SdrBackBuffer(format) && !legacy;
             guard.temporal = sdr8 && cfg.LemmyGuardTemporal.value_or_default();
             guard.halo = sdr && cfg.LemmyGuardHalo.value_or_default();
             guard.sade = guard.halo && mochizuki && AmdPreSr::GoruntuKoruma::SadeRuns(cfg);
@@ -2264,6 +2264,9 @@ struct Bridge11
                                                                                           : desc.Format;
         if (desc.SampleDesc.Count != 1 || desc.MipLevels != 1 || desc.ArraySize != 1 || !SdrBackBuffer(sharedFormat))
         {
+            // Frame() would invalidate continuity here. This early D3D11 exit skips it.
+            if (engine && sharedFormat == DXGI_FORMAT_R10G10B10A2_UNORM)
+                engine->stableLast = engine->lastFlowValid = engine->lastNeural = false;
             status = "NR without upscaling: D3D11 backbuffer format or MSAA unsupported";
             if (!formatReported)
                 LOG_WARN("{} (format {}, samples {}{})", status, static_cast<UINT>(desc.Format), desc.SampleDesc.Count,

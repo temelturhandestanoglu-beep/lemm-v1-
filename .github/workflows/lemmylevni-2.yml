@@ -1073,6 +1073,13 @@ jobs:
             Write-Host 'The old game''s path did not run'; $kod++
           }
           exit $kod
+      - name: Compare the same WARP frame before and after INSERT (native DX12 or DX11 with XeFG selected)
+        if: matrix.kip == 'sistem' || matrix.kip == 'katman'
+        shell: powershell
+        run: |
+          $api = if ('${{ matrix.kip }}' -eq 'katman') { 'dx11' } else { 'dx12' }
+          if ($api -eq 'dx11') { $env:ACILIS_DEBUG = '1' }
+          & tests\lemmylevni2\menu_pixels220.ps1 -Game (Join-Path $env:RUNNER_TEMP 'oyun') -Api $api
       - name: The 32-bit bridge from start to exit
         if: matrix.kip == 'kopru32'
         shell: powershell

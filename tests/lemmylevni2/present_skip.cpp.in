@@ -51,6 +51,7 @@ struct
 {
     DXGI_FORMAT format = DXGI_FORMAT_R10G10B10A2_UNORM;
     struct { int dxgiColorSpace = 1; bool valid = true; } space;
+    bool initialSdr = false;
 } current;
 }
 @FORMATS@

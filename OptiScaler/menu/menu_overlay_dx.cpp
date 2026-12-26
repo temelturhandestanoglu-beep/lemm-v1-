@@ -180,7 +180,7 @@ static bool CheckForRealObject(std::string functionName, IUnknown* pObject, IUnk
     return false;
 }
 
-static bool SameMenuObject(IUnknown* a, IUnknown* b)
+bool MenuOverlayDx::SameMenuObject(IUnknown* a, IUnknown* b)
 {
     if (!a || !b)
         return false;
@@ -211,8 +211,8 @@ static bool MenuQueueMatches(IDXGISwapChain* chain, ID3D12CommandQueue* created,
         owner->GetDeviceRemovedReason() != S_OK)
         return false;
     if (auto queue = MenuChainDevice<ID3D12CommandQueue>(chain))
-        return SameMenuObject(queue.Get(), native) || SameMenuObject(queue.Get(), created);
-    return SameMenuObject(MenuChainDevice<ID3D12Device>(chain).Get(), owner);
+        return MenuOverlayDx::SameMenuObject(queue.Get(), native) || MenuOverlayDx::SameMenuObject(queue.Get(), created);
+    return MenuOverlayDx::SameMenuObject(MenuChainDevice<ID3D12Device>(chain).Get(), owner);
 }
 
 static int GetCorrectDXGIFormat(int eCurrentFormat)
@@ -950,7 +950,12 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     // A single-queue overlay cannot submit to rotating per-buffer queues.
     // This guard is deliberately after NR and the pre-overlay screenshot.
     if (State::Instance().menuOverlayIsVulkan || !singlePresentQueue)
+    {
+        static std::atomic_flag reported = ATOMIC_FLAG_INIT;
+        if (!singlePresentQueue && !reported.test_and_set())
+            LOG_WARN("INSERT skipped: swapchain buffers use different or unverified queues");
         return;
+    }
 
     std::unique_lock lock(_overlayMutex, std::defer_lock);
     if (AmdPresentExperimental::IsTarget())
@@ -994,13 +999,23 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
 
         if (FAILED(native->GetDevice(IID_PPV_ARGS(&device12))) ||
             !MenuQueueMatches(pSwapChain, cq.Get(), native.Get(), device12.Get()))
+        {
+            static std::atomic_flag reported = ATOMIC_FLAG_INIT;
+            if (!reported.test_and_set())
+                LOG_WARN("INSERT skipped: DX12 presentation queue or device not verified");
             return;
+        }
 
         // Do not submit an existing backend's targets and allocators on a different queue.
         if (_isInited && _dx12Device && !SameMenuObject(currentSCCommandQueue.Get(), native.Get()))
         {
             if (MenuOverlayBase::Handle() == hWnd)
+            {
+                static std::atomic_flag reported = ATOMIC_FLAG_INIT;
+                if (!reported.test_and_set())
+                    LOG_WARN("INSERT skipped: existing menu belongs to another queue on this window");
                 return;
+            }
             CleanupRenderTargetDx12(true);
         }
         if (currentSCCommandQueue.Get() != native.Get())

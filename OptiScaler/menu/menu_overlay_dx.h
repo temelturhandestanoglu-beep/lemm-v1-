@@ -7,6 +7,8 @@
 
 namespace MenuOverlayDx
 {
+// COM identity, including distinct interfaces of a single presentation queue.
+bool SameMenuObject(IUnknown* a, IUnknown* b);
 ID3D12GraphicsCommandList* MenuCommandList();
 void CleanupRenderTarget(bool clearQueue, HWND hWnd);
 // While held, Present draws nothing and creates no render targets, so a swapchain can be resized from another thread.

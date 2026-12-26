@@ -173,6 +173,7 @@ struct PresentOutput
     {
         DXGI_FORMAT format;
         OutputColorSpace space;
+        bool initialSdr;
     };
     static inline constexpr GUID key = { 0x25f58ae0, 0x3898, 0x4fcb, { 0xab, 0x38, 0x9c, 0x41, 0xc0, 0x79, 0xdd, 0xc4 } };
     static inline std::atomic<bool> reported { false };
@@ -188,7 +189,7 @@ struct PresentOutput
         {
             const auto format = desc.BufferDesc.Format;
             const bool fp16 = format == DXGI_FORMAT_R16G16B16A16_FLOAT;
-            const Report report { format, space };
+            const Report report { format, space, false };
             if ((space.transfer != ColorTransfer::Linear || fp16) &&
                 (space.transfer != ColorTransfer::PQ || fp16 || format == DXGI_FORMAT_R10G10B10A2_UNORM) &&
                 SUCCEEDED(chain->SetPrivateData(key, sizeof(report), &report)))
@@ -198,6 +199,30 @@ struct PresentOutput
             }
         }
         chain->SetPrivateData(key, 0, nullptr);
+    }
+
+    // Only the creation path can attest to the initial DXGI sRGB default.
+    // Do not synthesize a SetColorSpace1 report or infer SDR from a failed read.
+    static void InitialRgb10(IDXGISwapChain* chain, bool native, bool sdrOutput, bool forcedHdr)
+    {
+        if (!native || !sdrOutput || forcedHdr)
+            return;
+        Report prior {};
+        UINT bytes = sizeof(prior);
+        if (chain->GetPrivateData(key, &bytes, &prior) != DXGI_ERROR_NOT_FOUND)
+            return;
+        const Report report { DXGI_FORMAT_R10G10B10A2_UNORM, {}, true };
+        if (SUCCEEDED(chain->SetPrivateData(key, sizeof(report), &report)))
+            reported.store(true);
+    }
+
+    static void ForgetInitial(IDXGISwapChain* chain)
+    {
+        Report report {};
+        UINT bytes = sizeof(report);
+        if (reported.load() && SUCCEEDED(chain->GetPrivateData(key, &bytes, &report)) &&
+            bytes == sizeof(report) && report.initialSdr)
+            chain->SetPrivateData(key, 0, nullptr);
     }
 
     explicit PresentOutput(IDXGISwapChain* chain)

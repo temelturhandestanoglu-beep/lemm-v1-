@@ -883,19 +883,27 @@ WrappedIDXGISwapChain4::WrappedIDXGISwapChain4(IDXGISwapChain* real, IUnknown* p
     _real->AddRef();
     auto refCount = _real->Release();
 
-    CheckForHdrOutput();
+    const bool sdrOutput = CheckForHdrOutput();
 
     // the buffers' reference counts before anyone takes them: the baseline of the counts logged when it goes
     std::string buffers;
     {
         DXGI_SWAP_CHAIN_DESC d {};
         if (_real->GetDesc(&d) == S_OK)
+        {
+            if (d.BufferDesc.Format == DXGI_FORMAT_R10G10B10A2_UNORM && _real3 && !_foreignOwner && !_composition)
+            {
+                void* table = nullptr;
+                const bool native = ReadPointer(_real, &table) && InSystemDxgi(table);
+                PresentOutput::InitialRgb10(_real, native, sdrOutput, Config::Instance()->ForceHDR.value_or_default());
+            }
             for (UINT i = 0; i < d.BufferCount && i < 16; ++i)
             {
                 IUnknown* b = nullptr;
                 if (_real->GetBuffer(i, IID_PPV_ARGS(&b)) == S_OK && b != nullptr)
                     buffers += std::format(" {}", b->Release());
             }
+        }
     }
 
     LOG_INFO("{} created, real: {:X}, refCount: {}, buffer references:{}", _id, (UINT64) real, refCount, buffers);
@@ -1523,7 +1531,8 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount
         State::Instance().currentFG->Mutex.unlockThis(3);
     }
 
-    CheckForHdrOutput();
+    if (!CheckForHdrOutput() || Config::Instance()->ForceHDR.value_or_default())
+        PresentOutput::ForgetInitial(_real);
 
     return result;
 }
@@ -1738,6 +1747,8 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetColorSpace1(DXGI_COLOR_SPAC
 
         LogSwapchainColourSpaceScale(ColorSpace);
     }
+    else
+        PresentOutput::ForgetInitial(_real);
     return result;
 }
 
@@ -1903,8 +1914,8 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
         State::Instance().currentCommandQueue = static_cast<ID3D12CommandQueue*>(_device);
         const UINT count = BufferCount ? BufferCount : desc.BufferCount;
         _singlePresentQueue = count != 0;
-        for (UINT i = 1; i < count; ++i)
-            _singlePresentQueue &= ppPresentQueue[i] == _device;
+        for (UINT i = 1; i < count && _singlePresentQueue; ++i)
+            _singlePresentQueue = MenuOverlayDx::SameMenuObject(ppPresentQueue[i], _device);
     }
 
     // Game recreates its views before the next present, resource tracking filters them by swapchain size
@@ -2007,7 +2018,8 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
         State::Instance().currentFG->Mutex.unlockThis(3);
     }
 
-    CheckForHdrOutput();
+    if (!CheckForHdrOutput() || Config::Instance()->ForceHDR.value_or_default())
+        PresentOutput::ForgetInitial(_real);
 
     return result;
 }
@@ -2016,5 +2028,7 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
 HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::SetHDRMetaData(DXGI_HDR_METADATA_TYPE Type, UINT Size,
                                                                  void* pMetaData)
 {
+    if (Type != DXGI_HDR_METADATA_TYPE_NONE)
+        PresentOutput::ForgetInitial(_real);
     return _real4->SetHDRMetaData(Type, Size, pMetaData);
 }

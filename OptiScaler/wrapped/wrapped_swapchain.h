@@ -106,7 +106,7 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c222") WrappedIDXGISwapChai
     OwnedMutex _localMutex;
 #endif
 
-    void CheckForHdrOutput()
+    bool CheckForHdrOutput()
     {
         ComPtr<IDXGIOutput> output;
 
@@ -121,8 +121,10 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c222") WrappedIDXGISwapChai
                 if (SUCCEEDED(output6->GetDesc1(&desc)))
                 {
                     State::Instance().hdrOutputActive = desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+                    return desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
                 }
             }
         }
+        return false;
     }
 };

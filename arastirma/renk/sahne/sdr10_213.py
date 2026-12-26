@@ -43,7 +43,7 @@ MochizukiPlace MochizukiPlacementNow() { return MochizukiPlace::Legacy; }
 } }
 namespace Admission213 {
 namespace PresentOutput {
-struct { DXGI_FORMAT format; struct { int dxgiColorSpace; bool valid; } space; } current;
+struct { DXGI_FORMAT format; struct { int dxgiColorSpace; bool valid; } space; bool initialSdr = false; } current;
 }
 struct State {
     void* currentFeature = nullptr;

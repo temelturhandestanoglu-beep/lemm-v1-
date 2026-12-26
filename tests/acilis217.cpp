@@ -398,6 +398,12 @@ template <typename Play> static void Run(bool leave)
     const unsigned times = unsigned(Number("ACILIS_TIMES", 1));
     auto play = std::make_unique<Play>();
     play->Begin();
+    const bool menuProbe = Number("ACILIS_MENU_PROBE", 0) != 0;
+    if (menuProbe)
+    {
+        SetForegroundWindow(play->window);
+        SetFocus(play->window);
+    }
     for (unsigned at = 0; at < 120 * times; ++at)
     {
         play->Frame(at);
@@ -406,7 +412,13 @@ template <typename Play> static void Run(bool leave)
         if (at % times)
             continue;
         const unsigned n = at / times;
-        if (n == 20 || n == 40)
+        if (menuProbe && (n == 20 || n == 30 || n == 40))
+        {
+            // Only address this synthetic window. Allow the existing shortcut debounce to expire.
+            Sleep(1100);
+            Key(play->window, n == 30 ? VK_F6 : VK_INSERT);
+        }
+        else if (!menuProbe && (n == 20 || n == 40))
             Key(play->window, VK_INSERT); // the menu, open and closed
         if (n == 60)
             play->Resize(960, 540);

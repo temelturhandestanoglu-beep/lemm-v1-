@@ -22,6 +22,7 @@ def gate(text, start):
 
 ngx = (root / 'inputs/NVNGX_DLSS_Dx12.cpp').read_text(encoding='utf-8-sig')
 parts = {
+    'RESUME': cut(src, '        if (mochizuki && (sceneCut ||', '        AmdPreSr::Frame f {};'),
     'NATIVE': gate(ngx, 'NVNGXProxy::D3D12_EvaluateFeature()(InCmdList'),
     'OPTI': gate(ngx, 'const NVSDK_NGX_Result optiResult = TryEvaluateOptiFeature(InCmdList'),
     'COPY': cut(helper.read_text(), 'inline void CopyUnconditional11(', '} // namespace AmdPresentExperimental'),
@@ -49,7 +50,7 @@ code = r"""
 using UINT=unsigned;
 using BOOL=int;
 using DXGI_FORMAT=int;
-enum {FALSE=0,TRUE=1,DXGI_FORMAT_UNKNOWN,DXGI_FORMAT_R8G8B8A8_UNORM,DXGI_FORMAT_B8G8R8A8_UNORM,
+enum {FALSE=0,TRUE=1,DXGI_FORMAT_R10G10B10A2_UNORM,DXGI_FORMAT_UNKNOWN,DXGI_FORMAT_R8G8B8A8_UNORM,DXGI_FORMAT_B8G8R8A8_UNORM,
     DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,DXGI_FORMAT_B8G8R8A8_UNORM_SRGB,D3D12_RESOURCE_STATE_COMMON,
     D3D12_RESOURCE_STATE_PRESENT,D3D11_BIND_SHADER_RESOURCE,D3D11_DSV_DIMENSION_TEXTURE2D};
 unsigned failures=0;
@@ -112,8 +113,14 @@ struct Bridge {
     ComPtr<ID3D11Texture2D> shared11{&shared},shared12{&shared};
     struct Engine{
         ID3D11DeviceContext& ctx;
-        bool stopped=false,modified=true;
-        bool Frame(ID3D11Texture2D* t,int,int,int,int*,bool,bool,bool){ctx.order+='N';t->value+=10;return modified;}
+        bool stopped=false,modified=true,lastNeural=true,lastFlowValid=true,stableLast=true;
+        struct N { int resets=0; void Invalidate(){++resets;} void InvalidateHistory(){++resets;} } references{},network{};
+        N *mochizuki=&network, *koruma=&network, *stabilizer=&network;
+        void resume(){
+            bool sceneCut=false,flowJustValid=false,neural=true,gridChanged=false;
+@RESUME@
+        }
+        bool Frame(ID3D11Texture2D* t,int,int,int,int*,bool,bool,bool){resume();ctx.order+='N';t->value+=10;return modified;}
         bool WaitForFrame(){ctx.order+='d';return true;}
         void TimedOut(const char*){assert(false);}
     } worker{ctx};
@@ -122,7 +129,7 @@ struct Bridge {
     int directory=0,settings=0;
     bool CaptureDepth(UINT,UINT){return false;}
     bool Wait11(){ctx.order+='D';return true;}
-    bool SdrBackBuffer(int){return true;}
+    bool hdr=false; bool SdrBackBuffer(int f){return f!=DXGI_FORMAT_R10G10B10A2_UNORM || !hdr;}
     void EnsureShared(UINT,UINT,int){}
     void frame(ID3D11Texture2D* back){
 @FRAME@
@@ -133,6 +140,20 @@ struct Bridge {
     }
 };
 void copies(){
+    for(bool fence:{false,true}){
+        Bridge b;ID3D11Texture2D back;
+        back.d.Format=DXGI_FORMAT_R10G10B10A2_UNORM;
+        if(fence)b.fence11=&b.token;
+        b.frame(&back);
+        assert(b.ctx.copies==2&&b.worker.references.resets==0);
+        b.hdr=true;
+        for(int i=0;i<100;++i)b.frame(&back);
+        expect(b.ctx.copies==2&&!b.worker.lastNeural&&!b.worker.lastFlowValid&&!b.worker.stableLast,
+               "no prior SDR history after 100 refused RGB10 frames");
+        b.hdr=false;
+        for(int i=0;i<2;++i){b.fenceValue=0;b.frame(&back);}
+        expect(b.ctx.copies==6&&b.worker.references.resets==1,"one history reset at SDR return");
+    }
     for(bool fence:{false,true})for(bool write:{false,true})for(bool bound:{false,true})
     for(BOOL val:{FALSE,TRUE})for(int fault:{0,1,2}){
         if(fault==2&&!write)continue;

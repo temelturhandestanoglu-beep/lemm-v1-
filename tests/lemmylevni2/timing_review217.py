@@ -778,8 +778,32 @@ for file, (before, after, edits) in REVIEW_220_CONTROL.items():
     REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
 
 
+# Test 2: COM identity at ResizeBuffers1 and local RGB10 defaults. No scheduling changes.
+REVIEW_220_TEST2 = {
+    'OptiScaler/wrapped/wrapped_swapchain.cpp': ('362022866e1f6844ba5639a5d759de57b9919c96', '495254b1762c764b5713e066fb813a0b2216a5ea', (
+        (885, 886, b'    CheckForHdrOutput();\n'),
+        (892, 899, b''),
+        (905, 906, b''),
+        (1533, 1535, b'    CheckForHdrOutput();\n'),
+        (1749, 1751, b''),
+        (1916, 1918, b'        for (UINT i = 1; i < count; ++i)\n            _singlePresentQueue &= ppPresentQueue[i] == _device;\n'),
+        (2020, 2022, b'    CheckForHdrOutput();\n'),
+        (2030, 2032, b''),
+    )),
+    'OptiScaler/wrapped/wrapped_swapchain.h': ('22be7313b1ec9bff4443c4d19f9fd1e50f8bcef2', '69b1795aca91db9c88ed9b9981c3292aad0cb42e', (
+        (108, 109, b'    void CheckForHdrOutput()\n'),
+        (123, 124, b''),
+        (127, 128, b''),
+    )),
+}
+for file, (before, after, edits) in REVIEW_220_TEST2.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent of Test 2 " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data
