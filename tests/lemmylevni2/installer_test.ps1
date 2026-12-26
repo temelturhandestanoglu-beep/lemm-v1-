@@ -437,10 +437,27 @@ if ($PreviousZip) {
             Check ((Hash $settings) -eq $settingsHash) "$arch repeated upgrade preserved the INI"
             CheckNrCopies $live "$arch repeated upgrade"
         }
+        # All three families of auxiliary assets must be restored through the real entry point.
+        $recordPath = if ($arch -eq 'x86') { Join-Path $live 'Lemmylevni-kurulum.txt' } else { Join-Path $live 'Mochizuki-install.sha256' }
+        $recordDigest = Hash $recordPath
+        $shared = (Get-ChildItem -LiteralPath (Join-Path $live 'dlssnr-amd\aco\r4\records') -File -Recurse -Filter '*.nrp' | Select-Object -First 1).FullName
+        $silver = Join-Path $live 'dlssnr-amd\aco\r4-silver\shaders\g_fswin32p.spv'
+        $small = Join-Path $live 'dlssnr-amd\aco\r4-small\shaders\block-routes.txt'
+        $pins = @{}
+        foreach ($item in @($shared,$small,$silver)) { $pins[$item] = Hash $item }
+        [IO.File]::WriteAllText($shared,'damaged shared')
+        [IO.File]::WriteAllText($small,'damaged small')
+        [IO.File]::Delete($silver)
         $damaged = Join-Path $live 'dlssnr-amd\dlssnr-small.bin'
         [IO.File]::WriteAllBytes($damaged, [byte[]](4..48))
         $rc = RunInstaller @('-Islem', 'Onar', '-OyunKlasoru', $dir, '-Sessiz')
         Check ($rc -eq 0 -and (Hash $damaged) -eq (Hash (Join-Path $Package 'dlssnr-amd\dlssnr-small.bin'))) "$arch repair after upgrade"
+        foreach ($item in @($shared,$small,$silver)) { Check ((Hash $item) -eq $pins[$item]) "$arch OPTIMIZED restored $item" }
+        foreach ($item in @($shared,$small)) {
+            $saved = @(Get-ChildItem -LiteralPath (Split-Path -Parent $item) -Filter ((Split-Path -Leaf $item) + '.invalid-*'))
+            Check ($saved.Count -eq 1 -and [IO.File]::ReadAllText($saved[0].FullName) -like 'damaged *') "$arch damaged asset retained"
+        }
+        Check ((Hash $recordPath) -eq $recordDigest) "$arch ownership preserved"
         Check ((Hash $settings) -eq $settingsHash) "$arch repair retained the previous INI byte for byte"
         $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $dir, '-Sessiz')
         Check ($rc -eq 0 -and -not (Test-Path $core) -and -not (Test-Path (Join-Path $dir 'dxgi.dll'))) "$arch uninstalled after upgrade"

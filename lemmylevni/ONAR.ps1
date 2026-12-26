@@ -36,6 +36,106 @@ foreach ($check in @($GamePath, $target, $nr, $cache, (Join-Path $nr 'dlssnr.bin
     }
 }
 
+# Match the canonical (path-sorted, LF-separated, no trailing LF) tools/rdna4_219.tsv.
+# Existing installations may contain user-owned identical files. Never take ownership.
+function Check-RepairPath([string]$path) {
+    $p = [IO.Path]::GetFullPath($path)
+    while ($p) {
+        try {
+            if ([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::ReparsePoint) {
+                throw "Baglantili yol: $p"
+            }
+        } catch [IO.FileNotFoundException] {
+        } catch [IO.DirectoryNotFoundException] {
+        }
+        $p = [IO.Path]::GetDirectoryName($p)
+    }
+}
+function Repair-Optimized {
+    $index = Join-Path $paket 'SHA256SUMS.txt'
+    Check-RepairPath $index
+    $files = @{}
+    foreach ($row in [IO.File]::ReadAllLines($index)) {
+        if ($row -cmatch '^([a-fA-F0-9]{64}) \*(dlssnr-amd/aco/r4(?:-small|-silver)?/[a-zA-Z0-9_.\/-]+)$') {
+            $files.Add($Matches[2],$Matches[1].ToLowerInvariant())
+        }
+    }
+    [string[]]$keys = @($files.Keys)
+    [Array]::Sort($keys, [StringComparer]::Ordinal)
+    $canonical = ($keys | ForEach-Object { $files[$_] + [char]9 + $_ }) -join [char]10
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $pin = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($canonical))).Replace('-','')
+    } finally { $sha.Dispose() }
+    if ($keys.Count -ne 232 -or $pin -ne '3abfe6fb1593f3fe8bad829390d36aefaf06a7502aed939430ec71e489e78f86') {
+        throw 'Pakette OPTIMIZED listesi eksik veya uyumsuz. Ayni surumun tam paketini kullanin.'
+    }
+    $runtime = Join-Path $target 'MochizukiNrRuntime.dll'
+    $core = Join-Path $paket 'MochizukiNrRuntime.dll'
+    Check-RepairPath $runtime
+    Check-RepairPath $core
+    if (!(Test-Path -LiteralPath $core -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $runtime).Hash -ne (Get-FileHash -LiteralPath $core).Hash) {
+        throw 'Mochizuki surumu uyusmuyor. Once bu paketi oyun uzerine kurun.'
+    }
+    $record = if ($x86) { Join-Path $target 'Lemmylevni-kurulum.txt' } else { Join-Path $target 'Mochizuki-install.sha256' }
+    Check-RepairPath $record
+    $rows = [IO.File]::ReadAllLines($record)
+    if (($x86 -and $rows[0] -notlike '# Lemmylevni 2.1.20 kurulumu,*') -or
+        (!$x86 -and $rows -notcontains '# Lemmylevni-owned-v1')) { throw 'Uyumsuz kurulum kaydi.' }
+    $owned = @{}
+    $installed = @{}
+    $pattern = if ($x86) { '^ozet=([a-f0-9]{64}) \*OptiScaler64/(dlssnr-amd/aco/r4.+)$' }
+               else { '^([a-f0-9]{64}) \*(dlssnr-amd/aco/r4.+)$' }
+    foreach ($row in $rows) {
+        $rel = $row.Replace('\','/')
+        if ($rel -match $pattern) { $owned.Add($Matches[2], $Matches[1]) }
+        elseif ($rel -match '^dosya=OptiScaler64/(dlssnr-amd/aco/r4.+)$') { $installed[$Matches[1]] = $true }
+    }
+    $plan = [Collections.Generic.List[object]]::new()
+    foreach ($name in $keys) {
+        $dest = Join-Path $target $name
+        $source = Join-Path $paket $name
+        Check-RepairPath $dest
+        $old = $null
+        if (Test-Path -LiteralPath $dest -PathType Leaf) {
+            $old = (Get-FileHash -LiteralPath $dest -ErrorAction Stop).Hash
+            if ($old -eq $files[$name]) { continue }
+        }
+        if ($owned[$name] -ne $files[$name] -or ($x86 -and !$installed[$name])) {
+            throw "Dosya kurulum kaydina ait degil veya surumu farkli: $name"
+        }
+        Check-RepairPath $source
+        if (!(Test-Path -LiteralPath $source -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $source).Hash -ne $files[$name]) { throw "Pakette kaynak bozuk: $name" }
+        $plan.Add(@{Dest=$dest; Source=$source; Pin=$files[$name]; Old=$old})
+    }
+    foreach ($item in $plan) {
+        $dest = $item.Dest
+        Check-RepairPath $dest
+        $dir = [IO.Path]::GetDirectoryName($dest)
+        [void][IO.Directory]::CreateDirectory($dir)
+        $id = [guid]::NewGuid().ToString('N')
+        $temp = Join-Path $dir ($id + '.part')
+        try {
+            [IO.File]::Copy($item.Source, $temp, $false)
+            if ((Get-FileHash -LiteralPath $temp).Hash -ne $item.Pin) { throw "Kopyalama hatasi: $dest" }
+            if ($item.Old) {
+                if ((Get-FileHash -LiteralPath $dest).Hash -ne $item.Old) { throw "Dosya degisti: $dest" }
+                $saved = "$dest.invalid-$id"
+                [IO.File]::Replace($temp, $dest, $saved)
+                Write-Host "Bozuk dosya saklandi: $saved"
+            } else { [IO.File]::Move($temp, $dest) }
+            if ((Get-FileHash -LiteralPath $dest).Hash -ne $item.Pin) { throw "Onarim dogrulanamadi: $dest" }
+        } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
+    }
+    Write-Host "OPTIMIZED: 232 dosya dogrulandi, $($plan.Count) dosya onarildi."
+}
+if ((Split-Path -Leaf $PSScriptRoot) -eq 'kurulum' -or (Test-Path -LiteralPath (Join-Path $nr 'aco/r4')) -or
+    (Test-Path -LiteralPath (Join-Path $paket 'SHA256SUMS.txt'))) {
+    Repair-Optimized
+} else { Write-Warning 'Tam paket disinda OPTIMIZED ek dosyalari dogrulanamadi.' }
+
 $models = @{
     'dlssnr.bin' = '2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd'
     'dlssnr-small.bin' = '7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33'
