@@ -802,8 +802,34 @@ for file, (before, after, edits) in REVIEW_220_TEST2.items():
     REVIEW[file] = (REVIEW[file][0], after, edits)
 
 
+# Test 3: report preliminary sleep and actual hold in the same window without retuning them.
+REVIEW_220_TEST3 = {
+    'tools/dx9-x86/bridge.h': ('bd86f0328b8dc8fa8ab1207b4961c031322de287', '241cc1af25f859e6235d9ec7dc4bfda0ac87b806', (
+        (627, 628, b'void MenuChanged(bool open)\n'),
+        (636, 636, b'    std::lock_guard guard(clipLock);\n    if (open)\n'),
+        (637, 645, b'        const RECT screen = VirtualScreen();\n        clipNone = !realGetClipCursor(&gameClip) || EqualRect(&gameClip, &screen);\n'),
+        (646, 648, b'    menuOpen = open;\n    realClipCursor(open || clipNone ? nullptr : &gameClip);\n'),
+        (851, 855, b''),
+        (858, 865, b'        uint32_t frames = 0, holds = 0, late = 0;\n        int64_t held = 0, waited = 0, ready = 0;\n'),
+        (866, 912, b''),
+        (957, 958, b''),
+        (959, 960, b'        MenuChanged(false);\n'),
+        (1064, 1066, b''),
+        (1297, 1298, b''),
+        (1306, 1313, b''),
+        (1317, 1318, b'            tally.holds += flight.by >= 0 ? 1 : 0;\n            tally.held += held;\n            tally.waited += answered - arrived;\n            tally.ready += ready;\n            tally.late += flight.by >= 0 && ready < latency219::Start::Empty ? 1 : 0;\n            if (++tally.frames == 3600)\n            {\n                Log("late start: %u of %u frames held, %.2f ms a frame, then waited %.2f ms for the host, ready %.2f ms before "\n                    "the card was free, %u too late",\n                    tally.holds, tally.frames, tally.held / 3.6e6, tally.waited / 3.6e6, tally.ready / 3.6e6, tally.late);\n                tally = {};\n            }\n'),
+        (1321, 1323, b''),
+        (1324, 1326, b'        flight = { begun, answered - arrived, handed - answered, period, by, !paused };\n'),
+    )),
+}
+for file, (before, after, edits) in REVIEW_220_TEST3.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent of Test 3 " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

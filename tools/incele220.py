@@ -39,8 +39,36 @@ def trace(line):
     return tally, end
 
 
+def model_tag(line):
+    # Old timing lines can follow the announcement of the NEXT model. Never infer their owner.
+    tag = re.search(r"\bsession=(\d+) model=([A-Za-z0-9_.-]+) model_size=(\d+x\d+) samples=(\d+)", line)
+    if tag:
+        return f" ağ_oturumu={tag[1]} ölçülen={tag[2]} ağ_boyutu={tag[3]} örnekler={tag[4]}"
+    return " ölçülen=belirsiz"
+
+
+def late_window(line):
+    f = dict(history["PAIR"].findall(line))
+    def value(k):
+        return history["number"](f, k)
+
+    n = value("n")
+    if (not 1 <= n <= 3600 or value("held") + value("probe") > n or value("end") < n
+            or value("late") > min(value("held"), value("low")) or max(value("low"), value("cooling")) > n
+            or value("x") > 15 or value("menu") > 1 or value("fg") > 1
+            or f["backoff"] not in ("none", "late", "reading", "timeout", "tight")
+            or f["reason"] not in ("held", "probe", "fast", "window", "room", "late", "reading", "timeout", "tight")):
+        raise ValueError
+    return (f'son={value("end")} FG={value("fg")} çarpan={value("x") or "?"} menü={value("menu")} '
+            f'tutma={value("held")}/{n} ön_deneme={value("probe")} tutma_us/kare={value("hold_us")} '
+            f'deneme_us/kare={value("probe_us")} host_bekleme_us={value("wait_us")} hazır_us={value("ready_us")} '
+            f'hazır<300us={value("low")} geç={value("late")} geri_çekilme={value("cooling")} '
+            f'son_durum={f["reason"]} geri_çekilme_nedeni={f["backoff"]} kalan_kare={value("remaining")} atlanan_pencere={value("skipped")}')
+
+
 def report(lines, start=0, end=86399):
     prev = None
+    session = 0
     total = Counter()
 
     def summary():
@@ -60,10 +88,29 @@ def report(lines, start=0, end=86399):
             if total:
                 yield summary()
                 total.clear()
+        start_x86 = re.search(r"host (\d+) starting for window ", line)
+        if start_x86:
+            session += 1
         if (now // 1000000 - start) % 86400 > (end - start) % 86400:
             continue
         t = line.lstrip("[")[:8]
-        if m := history["BUILD"].search(line):
+        x86 = f"{t} oturum={session or '?'}"
+        if start_x86:
+            yield f"{x86} host_başlat={start_x86[1]}"
+        elif "LemmyLate220 " in line:
+            try:
+                yield f"{x86} {late_window(line)}"
+            except (KeyError, ValueError):
+                yield f"{x86} geçersiz gecikme penceresi"
+        elif m := re.search(r"late start (on|off|unavailable)\b", line):
+            detail = (" Pipelined=false" if "Pipelined=false" in line else
+                      " işaret_veya_zamanlayıcı_yok" if "nothing is held" in line else "")
+            yield f"{x86} gecikme={m[1]}{detail}"
+        elif m := re.search(r"late start: (held|let go) from frame (\d+) \((\d+)\)", line):
+            yield f"{x86} karar={m[1]} kare={m[2]} geçiş={m[3]}"
+        elif m := re.search(r"INSERT acknowledged open=([01])", line):
+            yield f"{x86} INSERT={m[1]}"
+        elif m := history["BUILD"].search(line):
             yield f"{t} sürüm={m[1]} derleme={m[2]}"
         if m := re.search(r"frame (\d{1,19}) presented \((\d{1,19}) so far\) at interval (\d+), Present ([0-9a-fA-F]+), menu ([01]), frame generation ([01])", line):
             frame, count, interval, result, menu, fg = m.groups()
@@ -86,12 +133,21 @@ def report(lines, start=0, end=86399):
             if c["R"] or c["C"] or c["scene"] or c["grid"] or c["flow_back"] or c["restart"]:
                 yield (f'{t} son={last} n={c["n"]} kesme={c["scene"]} hareket_dönüş={c["flow_back"]} '
                        f'ızgara={c["grid"]} yeniden_etkin={c["restart"]} eksik={c["R"]+c["C"]} doğrulanamadı={c["U"]}')
+        elif "LemmyModel220 " in line or "LemmyGrid220 " in line or "LemmyGridDecision220 " in line:
+            fields = dict(history["PAIR"].findall(line))
+            keys = ("session", "id", "event", "requested", "building", "current", "size", "target",
+                    "effective", "calls", "ms", "hold", "reason")
+            if "event" in fields or "hold" in fields:
+                tag = "ağ" if "LemmyModel220 " in line else "odak"
+                yield f"{t} {tag} " + " ".join(f"{k}={fields[k]}" for k in keys if k in fields)
+        elif m := re.search(r"(?:LemmyRGB10 skip reason=|10-bit without confirmed full-range SDR \(reason=)([^)\s]+)", line):
+            yield f"{t} RGB10_atlandı={m[1]}"
         elif "LemmyTiming220 " in line:
             m = re.search(r"jobs=(\d+) size=(\d+x\d+) reset=([01]) dispatches=(\d+) sample=(\d+) network_ema_ms=(\d+\.\d+) total_ema_ms=(\d+\.\d+)", line)
             if not m:
                 yield f"{t} geçersiz zaman kaydı"
             elif m[5] != '0':
-                yield f"{t} iş={m[1]} boyut={m[2]} sıfırla={m[3]} çağrı={m[4]} örnek={m[5]} ağ_EMA_ms={m[6]} toplam_EMA_ms={m[7]}"
+                yield f"{t} iş={m[1]} boyut={m[2]} sıfırla={m[3]} çağrı={m[4]} örnek={m[5]} ağ_EMA_ms={m[6]} toplam_EMA_ms={m[7]}" + model_tag(line)
         elif "NR perf per thread" in line:
             costs = [f"{key}_ms={int(avg)/1000:.3f}({n})" for key, n, avg in
                      re.findall(r"\b(gpu|wait|lock|record)=(\d+)/(\d{1,12})/\d+/\d+", line) if n != '0']
@@ -103,13 +159,22 @@ def report(lines, start=0, end=86399):
         elif m := re.search(r"XeFG pacing: (\d+)X, real frame [\d.]+ ms \(([\d.]+) fps\)", line):
             yield f"{t} XeFG={m[1]}x kaynak_FPS={m[2]}"
         elif m := re.search(r"OpenFG pacer: last [\d.]+ s: ([\d.]+) presents/s \(([\d.]+) real/s, (\d+) generated", line):
-            yield f"{t} OpenFG sunum_FPS={m[1]} kaynak_FPS={m[2]} üretilen={m[3]}"
+            row = f"{t} OpenFG sunum_FPS={m[1]} kaynak_FPS={m[2]} üretilen={m[3]}"
+            for key, pattern in (
+                ("pencere_s", r"last ([\d.]+) s:"), ("GPU_tutma_toplam_ms", r"game held for the GPU ([\d.]+) ms"),
+                ("GPU_bekleme_toplam_ms", r"GPU wait ([\d.]+) ms"), ("geç_kuyruk", r"game queue late (\d+)"),
+                ("hazır_değil", r"generated not ready (\d+)"), ("atılan", r"\bdropped (\d+)"),
+                ("kayıp_gerçek", r"(\d+) real lost"), ("geç_gerçek", r"(\d+) late\)"),
+            ):
+                if found := re.search(pattern, line):
+                    row += f" {key}={found[1]}"
+            yield row
         elif m := re.search(r"OpenFG pacer: (\d{1,2}) generated frames per real one", line):
             yield f"{t} OpenFG_çarpan={int(m[1])+1}"
         elif m := re.search(r"OpenFG timing: real ([\d.]+) ms, generated ([\d.]+) ms/frame, count (\d+)", line):
             yield f"{t} OpenFG gerçek_ms={m[1]} üretilen_ms={m[2]} adet={m[3]}"
         elif m := re.search(r"late start: (\d+) of (\d+) frames held, ([\d.]+) ms a frame, then waited ([\d.]+) ms for the host, ready ([\d.]+) ms before the card was free, (\d+) too late", line):
-            yield f"{t} tutma={m[1]}/{m[2]} tutma_ms={m[3]} host_bekleme_ms={m[4]} hazır_ms={m[5]} geç={m[6]}"
+            yield f"{x86} tutma={m[1]}/{m[2]} tutma_ms={m[3]} host_bekleme_ms={m[4]} hazır_ms={m[5]} geç={m[6]}"
         elif m := re.search(r"\bbuilding (CC_[A-Z_0-9]+)(?: \([^)]*\))? at (\d+x\d+), VkFormat (\d+)", line):
             yield f"{t} hazırlanan={m[1]} boyut={m[2]} biçim={m[3]}"
         elif m := re.search(r"\[nr\] network (CC_[A-Z_0-9]+)\b", line):
@@ -120,7 +185,7 @@ def report(lines, start=0, end=86399):
         elif m := re.search(r"network ready at (\d+x\d+)(?: \([^)]*\))? in ([\d.]+) s", line):
             yield f"{t} ağ={m[1]} hazırlık_s={m[2]}"
         elif m := re.search(r"network-only average ([\d.]+) ms", line):
-            yield f"{t} oturum_ağ_ms={m[1]}"
+            yield f"{t} oturum_ağ_ms={m[1]}" + model_tag(line)
         elif m := re.search(r"NR Present: output resumed after (\d+) missing calls, (\d+) ms", line):
             yield f"{t} NR_dönüş eksik_çağrı={m[1]} süre_ms={m[2]}"
     if total:

@@ -625,7 +625,7 @@ void PatchInputCalls()
 // OptiScaler's menu opened or closed in the host. While it is open the cursor the game reads stays
 // where it was and the game's cursor clip is lifted; on closing, the clip the game had, or asked for
 // meanwhile, is put back.
-void MenuChanged(bool open)
+void MenuChanged(bool open, bool acknowledged = true)
 {
     if (open == menuOpen)
         return;
@@ -634,14 +634,18 @@ void MenuChanged(bool open)
         PatchInputCalls();
         realGetCursorPos(&heldCursor);
     }
-    std::lock_guard guard(clipLock);
-    if (open)
     {
-        const RECT screen = VirtualScreen();
-        clipNone = !realGetClipCursor(&gameClip) || EqualRect(&gameClip, &screen);
+        std::lock_guard guard(clipLock);
+        if (open)
+        {
+            const RECT screen = VirtualScreen();
+            clipNone = !realGetClipCursor(&gameClip) || EqualRect(&gameClip, &screen);
+        }
+        menuOpen = open;
+        realClipCursor(open || clipNone ? nullptr : &gameClip);
     }
-    menuOpen = open;
-    realClipCursor(open || clipNone ? nullptr : &gameClip);
+    if (acknowledged)
+        Log("INSERT acknowledged open=%d", open ? 1 : 0);
 }
 
 // The message hook on the threads of the game's device and focus windows (once per thread), and the
@@ -845,12 +849,67 @@ template <class Api> struct Bridge
     {
         int64_t begun = 0, waited = 0, reading = 0, period = 0, by = -1;
         bool known = false;
+        int64_t sleep = 0;
+        bool probe = false;
+        const char* reason = "window";
+        int remaining = 0;
     } flight;
     struct
     {
-        uint32_t frames = 0, holds = 0, late = 0;
-        int64_t held = 0, waited = 0, ready = 0;
+        uint32_t frames = 0, holds = 0, late = 0, probes = 0, cooling = 0, low = 0;
+        unsigned key = 0;
+        int64_t held = 0, waited = 0, ready = 0, probeUs = 0;
+        uint64_t last = 0;
+        const char* reason = "window";
+        const char* backoff = "none";
+        int remaining = 0;
     } tally;
+    // A dynamic multiplier can change every frame. Limit partial writes as well as the existing
+    // transition log. Suppress (never combine) additional fragments, count them in the next report.
+    unsigned fragments = 0, skipped = 0;
+    void ReportLate()
+    {
+        const auto n = tally.frames;
+        if (!n)
+            return;
+        if (n < 3600 && fragments >= 40)
+            ++skipped;
+        else
+        {
+            if (n < 3600)
+                ++fragments;
+            Log("LemmyLate220 end=%llu fg=%u x=%u menu=%u n=%u held=%u probe=%u hold_us=%lld probe_us=%lld "
+                "wait_us=%lld ready_us=%lld low=%u late=%u cooling=%u reason=%s backoff=%s remaining=%d skipped=%u",
+                static_cast<unsigned long long>(tally.last), (tally.key >> 1) & 1u, tally.key >> 4, tally.key & 1u,
+                n, tally.holds, tally.probes, static_cast<long long>(tally.held / n),
+                static_cast<long long>(tally.probeUs / n), static_cast<long long>(tally.waited / n),
+                static_cast<long long>(tally.ready / n), tally.low, tally.late, tally.cooling, tally.reason,
+                tally.backoff, tally.remaining, skipped);
+            skipped = 0;
+        }
+        tally = {};
+    }
+    void ObserveLate()
+    {
+        // The ACK is for frame - 1. Use its menu/FG state and the same flight for all durations.
+        tally.key = status.state & 0xF3u;
+        tally.last = frame - 1;
+        tally.holds += flight.by >= 0;
+        tally.held += flight.by >= 0 ? flight.sleep : 0;
+        tally.probes += flight.probe;
+        tally.probeUs += flight.probe ? flight.sleep : 0;
+        tally.waited += flight.waited;
+        tally.ready += ready;
+        tally.low += ready < latency219::Start::Empty;
+        tally.late += flight.by >= 0 && ready < latency219::Start::Empty;
+        tally.cooling += flight.remaining > 0;
+        if (flight.remaining > 0)
+            tally.backoff = flight.reason;
+        tally.reason = flight.reason;
+        tally.remaining = flight.remaining;
+        if (++tally.frames == 3600)
+            ReportLate();
+    }
     void Forget()
     {
         start.Reset();
@@ -896,8 +955,9 @@ template <class Api> struct Bridge
         link = Link::Down;
         built = false;
         pending = 0;
+        ReportLate();
         Forget();
-        MenuChanged(false);
+        MenuChanged(false, false);
     }
 
     void Fault(const char* why, bool retryNow = false)
@@ -1002,6 +1062,8 @@ template <class Api> struct Bridge
             link = Link::Up;
             sinceStart = 0;
             pipelined = Setting(L"Pipelined", true);
+            if (!pipelined)
+                Log("late start unavailable: Pipelined=false");
             Log("host %u connected for window %p", status.hostStarts, window);
         }
         return link == Link::Up;
@@ -1233,6 +1295,7 @@ template <class Api> struct Bridge
         const bool on = (status.state & StateHold) != 0, able = on && host.Tells() && rest.Able();
         if (on != holding)
         {
+            ReportLate();
             holding = on;
             Forget();
             Log("late start %s", !on ? "off" : able ? "on" : "on, but nothing is held: no beat or no timer to begin by");
@@ -1241,27 +1304,26 @@ template <class Api> struct Bridge
             return;
         const int64_t handed = Clock(), period = handed - handedAt;
         const bool paused = !handedAt || period >= latency219::Start::Pause, was = start.Held();
+        // Snapshot the decision that let the game start the frame just posted. Frame() below
+        // uses the previous reply to choose a new one and must not relabel that older decision.
+        const bool probe = start.Early() != 0;
+        const auto reason = start.Reason();
+        const int remaining = start.Remaining();
+        if (tally.frames && (status.state & 0xF3u) != tally.key)
+            ReportLate();
         if (flight.known && told && before)
         {
             start.Frame(static_cast<int32_t>(static_cast<uint32_t>(flight.begun) - before) + flight.waited + ready, ready,
                         flight.reading, flight.period, flight.by);
-            tally.holds += flight.by >= 0 ? 1 : 0;
-            tally.held += held;
-            tally.waited += answered - arrived;
-            tally.ready += ready;
-            tally.late += flight.by >= 0 && ready < latency219::Start::Empty ? 1 : 0;
-            if (++tally.frames == 3600)
-            {
-                Log("late start: %u of %u frames held, %.2f ms a frame, then waited %.2f ms for the host, ready %.2f ms before "
-                    "the card was free, %u too late",
-                    tally.holds, tally.frames, tally.held / 3.6e6, tally.waited / 3.6e6, tally.ready / 3.6e6, tally.late);
-                tally = {};
-            }
+            ObserveLate();
         }
         // (a pause of the game, a loading screen, or a frame the host tells nothing of)
         if (paused || !told)
+        {
+            ReportLate();
             start.Gap();
-        flight = { begun, answered - arrived, handed - answered, period, by, !paused };
+        }
+        flight = { begun, answered - arrived, handed - answered, period, by, !paused, held, probe, reason, remaining };
         before = std::exchange(told, 0);
         handedAt = handed;
         by = -1;

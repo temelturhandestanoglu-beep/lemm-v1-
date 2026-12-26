@@ -183,7 +183,7 @@ dx9 = {
 
 
 # 2.1.20: clear a preliminary delay at the speed floor (latency220.cpp). Everything it changes elsewhere is reversed line by line.
-added = {'tools/dx9-x86/Latency219.h': b"5db468a83aefe4a478d7350530e329977ea8880f"}
+added = {'tools/dx9-x86/Latency219.h': b"01812c1a6f7b5eed9ec471ae44915bec1e7408d6"}
 
 
 def original(entry):

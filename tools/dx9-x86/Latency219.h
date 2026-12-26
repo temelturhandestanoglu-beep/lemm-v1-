@@ -72,7 +72,22 @@ class Start
         after = early = at = seen = lost = proven = tries = shown = 0;
     }
     // The card did not begin with the frame within the longest hold.
-    void Miss() { Drop(); }
+    void Miss() { Drop("timeout"); }
+
+    // Passive diagnostics only. A gap clears the window, but not the cooldown.
+    int Remaining() const { return rest; }
+    const char* Reason() const
+    {
+        if (rest)
+            return dropped;
+        if (holding)
+            return "held";
+        if (early)
+            return "probe";
+        if (mean && mean < Shortest)
+            return "fast";
+        return seen < Window ? "window" : "room";
+    }
 
     // One frame, once its answer is here. could: how long after the beat before it the game could have begun it; behind: how
     // long it lay ready in the host; reading: from the answer to the frame before until it was handed over, which is how long
@@ -95,7 +110,7 @@ class Start
             // (the frame after this one was begun by the same time already)
             after = ++lost > 1 ? 0 : std::clamp<int64_t>(held - reserve, 0, after);
             if (lost >= Lost || !held)
-                return Drop();
+                return Drop("late");
         }
         if (held >= 0)
         {
@@ -125,7 +140,7 @@ class Start
         if (!holding)
             Try(spare >= reserve, reading, reserve + Beyond);
         else if (spare < Tight)
-            Drop();
+            Drop("tight");
         else
             after = wanted > after ? std::min(wanted, after + Rise) : std::max(wanted, after - Fall);
     }
@@ -144,7 +159,7 @@ class Start
         if (!room)
             early = tries = 0;
         else if (shown >= Shown)
-            Drop();
+            Drop("reading");
         else if (early < enough)
             early = std::min(early + Step, enough);
         else if (++tries >= Tries)
@@ -154,8 +169,10 @@ class Start
         }
     }
 
-    void Drop()
+    const char* dropped = "none";
+    void Drop(const char* why)
     {
+        dropped = why;
         if (proven < Proof)
             pause = std::max(pause, Doubt);
         rest = pause;

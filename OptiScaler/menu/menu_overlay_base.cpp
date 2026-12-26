@@ -6,6 +6,7 @@
 #include <State.h>
 #include <dlssnr/FrameBeat219.h>
 #include <framegen/IFGFeature_Dx12.h>
+#include <framegen/openfg/OpenFG_Pacer.h>
 #include <menu/input/input_system.h>
 #include <Logger.h>
 #include <resource.h>
@@ -59,7 +60,17 @@ extern "C" __declspec(dllexport) uint32_t OptiScalerOverlayState()
     uint32_t state = MenuCommon::IsVisible() ? 1u : 0u;
     auto fg = State::Instance().currentFG;
     if (fg != nullptr && fg->IsActive() && !fg->IsPaused())
+    {
         state |= 2u;
+        // Reserved ACK bits 4..7. Report the current output multiplier, including the FFX-fed
+        // OpenFG pacer, as in the FPS overlay. Zero is unknown, not an inferred 2X.
+        auto count = fg->GetInterpolatedFrameCount();
+        if (count && OpenFG::PacerFed())
+            if (const auto own = OpenFG::PacerOwnFrames())
+                count = own;
+        if (count < 15)
+            state |= (count + 1u) << 4;
+    }
     if (State::Instance().currentWrappedSwapchain != nullptr)
         state |= 4u;
     if (Config::Instance()->Game32LateStart.value_or_default())
