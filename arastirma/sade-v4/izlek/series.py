@@ -4,6 +4,7 @@ import sys,hashlib
 D=Path(__file__).resolve().parent
 groups={"trace":("shader","shield anchor vector common")}
 groups["link"]=("tether","tether elastic orbit sail")
+groups["rate"]=("derive","photo slopefit tempo weft")
 def script(phase):
     gen,names=groups[phase]
     code=(D.parent/'omuz/run.sh').read_bytes()

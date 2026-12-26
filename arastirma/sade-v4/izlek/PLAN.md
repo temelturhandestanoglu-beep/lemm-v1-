@@ -9,3 +9,9 @@ Aynı 30/45/60/90 Hz akışları, iki vekil ağ, hatalı geçmiş enjeksiyonu, 1
 ## İkinci aşama farkı
 
 Ön tarama, birinci katkı A ve ikinci katkı B arasındaki küçük farkın doğrudan eşiklenmeden kısmen dengelenmesini sınadı. B tahmini A × (1 + r × A / max(x, 6/255)). r için 0, 0,4, 0,7, 1 ve kazanç için 0,5, 0,75, 1 kullanıldı. Bu seçimdeki üç çizgi seti artık geliştirme verisi. Tether için r=0,4 ve 1,5 kod sınırlı farkın yarısı, Elastic için aynı tahminle yumuşak sınır ve 0,75 kazanç seçildi. Orbit, hareket vektörü varken Shield'ın geçmiş kestirimini bu düzeltmeyle tartar. Sail bu varyantın renk katsayısı kaldırılmış kontrolü. Dördü de grup belleği kullanan yolda son kenar katsayısını merkezden bağımsız sabit tutuyor. Grup dışındaki yolda mevcut komşuluk koruması yerinde. Vekil akışta koyu doku ve frenleme kaybı ayrıca denetlenecek.
+
+## Değişim hızından kestirim
+
+Tether geliştirme çizgilerinde 0/0 verdi, sabit referansın 288 bölgesinde kötüleşenlerin sayısı 104’ten 130’a çıktı. Düşük hızlı kayma ve frenlemede de kayıp görüldü. Bu nedenle üçüncü deney A, B ve son ölçüm farkını birlikte ele alıyor. Koyu bölgede her girdinin kanal ortalaması ile ortalamadan farkı için ayrı katsayılar var. Geçmiş farkı yalnız küçükken doğrusal kabul ediliyor. Ani değişimde aynı bağımsız V4 ışık kuralı kullanılıyor.
+
+Eğitimde N3 grubunun yalnız 0 bölümündeki 96 bölge ile küçük titreşim, renk salınımı, 0,375 piksel kayma ve frenleme dizileri var. Bunlar bağımsız sınav sayılamaz. V3 çıktısı katsayı çözümünde yok. Φ katsayıları için amaç, N3 hatası, uzamsal fark, kayma sırasındaki zamansal fark, ışık ve renk sırasındaki zamansal fark ve üç geçişli sentetik hedefe uzaklığın normalize karelerinin ağırlıklı toplamını azaltmak. Sayılar 1/64 katlarına yuvarlandı. Photo, SlopeFit ve Tempo farklı ağırlıkları deniyor. Weft yalnız Tempo üzerine Shield'ın renk işlemini uygular. Kullanıcı kararında renk ve ayrıntı kaybı kabul edilemez.
