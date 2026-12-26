@@ -1,0 +1,5 @@
+# Ayrı sınama · parlaklık sabitken renk değişimi
+
+Dört aday grubu dondurulduktan sonra belirlenen bu kontrol, iki farklı işleme ve iki başlangıç sırasına dayanır. Kamera hızı 0 ve −0,25 piksel. Altı renk farkının her birinde R + 2G + B sıfırdır. Bu farklara kanalların hepsinde 0, 28 veya 84 eklenir. Ayrıca 28 ve 84 için gri kontrolü vardır. 20 değişim, sekiz ayrı akış grubu, toplam 160 çift. Her renk değişimi altı hazırlık karesinin son üçünde bulunur. Ardından altı ortak kare ölçülür. Temiz akış grupta bir kez çalışır. Toplam 168 akış ve 2.016 adım.
+
+İki CPU işlevi tests/fast217.comp içindeki renk ve kenar dönüşümlerini kullanır. Sadece bu işlevlerin çıkışları yarı hassasiyete yuvarlanır. Ortak geçiş geometrisi, hareket, geçmiş ve son görüntü hesapları NumPy modelindedir. Bu nedenle sonuçlar tam Vulkan çıktısıyla birebir eşit olmak zorunda değildir. V3 veya başka bir yöntemin ekran görüntüsü adaylara girmez. Karşıt yöndeki iz, eski renk yönündeki iz, mutlak artış, renk ve toplam RMS, hem kesirli hem RGB8 için ayrı hesaplanır. Her koşulun ham özetleri saklanır. Yöntem seçilirken bu sınamanın sonuçları kullanılmadı.
