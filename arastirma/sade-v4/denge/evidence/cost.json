@@ -1,0 +1,317 @@
+{
+  "v3": {
+    "source": "1862401e3660e04885a8fb3f4e128c10400061afbf084e990dfed2f65c074053",
+    "base": {
+      "image_reads": 173,
+      "image_writes": 47,
+      "barriers": 18,
+      "math": 1535,
+      "branches": 460,
+      "loads": 4350,
+      "stores": 2161,
+      "function_calls": 299,
+      "total": 20858,
+      "sha256": "fa8ba0709ac381abd4547c79ce540a5a5859ef95ba96e9cc664243b3e440ce58"
+    },
+    "perf": {
+      "image_reads": 674,
+      "image_writes": 131,
+      "barriers": 15,
+      "math": 10754,
+      "branches": 1771,
+      "loads": 2217,
+      "stores": 524,
+      "function_calls": 0,
+      "total": 40884,
+      "sha256": "dcab7b3ab4e98242e57fe3842f4937cf66cc13a56ba16342820587c0f23efb3e"
+    }
+  },
+  "weave": {
+    "source": "13a46175909d12b9bd961ef3c0f55088e70a72eeab6e449d8efdb48a384050cb",
+    "base": {
+      "image_reads": 173,
+      "image_writes": 47,
+      "barriers": 18,
+      "math": 1609,
+      "branches": 465,
+      "loads": 4466,
+      "stores": 2231,
+      "function_calls": 317,
+      "total": 21397,
+      "sha256": "5d2abdbd4868123cf72c3c19f65bcc0a8ed98f0b68f4e91fca1176c8639e0837"
+    },
+    "perf": {
+      "image_reads": 674,
+      "image_writes": 131,
+      "barriers": 15,
+      "math": 10865,
+      "branches": 1778,
+      "loads": 2255,
+      "stores": 524,
+      "function_calls": 0,
+      "total": 41314,
+      "sha256": "b305537e9c9001b64d1e630b8a6e98566483f9a9cfd457af0a97683e5c0539ca"
+    }
+  },
+  "split": {
+    "source": "d997e274773e9e8099590e94bb631761dacfdc22262985591ae70c405f5ade12",
+    "base": {
+      "image_reads": 173,
+      "image_writes": 47,
+      "barriers": 18,
+      "math": 1596,
+      "branches": 465,
+      "loads": 4452,
+      "stores": 2221,
+      "function_calls": 311,
+      "total": 21322,
+      "sha256": "fa1ff285ffe4acf8222f2e438723e513ef3826869843d9c29a1e654f92e12a4d"
+    },
+    "perf": {
+      "image_reads": 674,
+      "image_writes": 131,
+      "barriers": 15,
+      "math": 10848,
+      "branches": 1778,
+      "loads": 2247,
+      "stores": 524,
+      "function_calls": 0,
+      "total": 41250,
+      "sha256": "9c35d71cf356bcd6bb9634bf7e3ff178b01c3f84099db0471cade7f37534a3bf"
+    },
+    "clean_checked": true,
+    "fault_checked": true
+  },
+  "band": {
+    "source": "67c3f97e06d7a6163fc15157eed46e250b350241b38b35a481b44c62159df04c",
+    "base": {
+      "image_reads": 173,
+      "image_writes": 47,
+      "barriers": 18,
+      "math": 1596,
+      "branches": 465,
+      "loads": 4452,
+      "stores": 2221,
+      "function_calls": 311,
+      "total": 21323,
+      "sha256": "4746fd764504a12e1361ec67860331554a63558cd92aed556af55413456a5f11"
+    },
+    "perf": {
+      "image_reads": 674,
+      "image_writes": 131,
+      "barriers": 15,
+      "math": 10848,
+      "branches": 1778,
+      "loads": 2247,
+      "stores": 524,
+      "function_calls": 0,
+      "total": 41251,
+      "sha256": "8e0f62c2b01e055f4c62d4deda6738da8e1d417dd26a3449e0e5aa80d7cbb655"
+    },
+    "clean_checked": true,
+    "fault_checked": true
+  },
+  "leanfix": {
+    "source": "4d8740028a65ce9011390014dacb770b5a58c1b334ec942b9bac67b2fe3a712d",
+    "base": {
+      "image_reads": 173,
+      "image_writes": 47,
+      "barriers": 18,
+      "math": 1578,
+      "branches": 466,
+      "loads": 4412,
+      "stores": 2199,
+      "function_calls": 311,
+      "total": 21201,
+      "sha256": "1e13bec0235c4b895312f955f3faca4cda7c9d89b5500076ec938c0f57045389"
+    },
+    "perf": {
+      "image_reads": 674,
+      "image_writes": 131,
+      "barriers": 15,
+      "math": 10823,
+      "branches": 1783,
+      "loads": 2247,
+      "stores": 524,
+      "function_calls": 0,
+      "total": 41253,
+      "sha256": "9723ada81f91bbf2fd4a672c89a8ef2d7aade2517fd092e10a92c8bd9020c59e"
+    },
+    "clean_checked": true,
+    "fault_checked": true
+  },
+  "clip2": {
+    "source": "44e751f30441a3ae54cd956d9e2db44e6fc638c503feb59b94e1d9d68e5874e3",
+    "base": {
+      "image_reads": 173,
+      "image_writes": 47,
+      "barriers": 18,
+      "math": 1603,
+      "branches": 465,
+      "loads": 4452,
+      "stores": 2218,
+      "function_calls": 311,
+      "total": 21332,
+      "sha256": "113b467bfb0983ed4b95ad0491adae573c3d008134b5bd26da74148504e1e444"
+    },
+    "perf": {
+      "image_reads": 674,
+      "image_writes": 131,
+      "barriers": 15,
+      "math": 10855,
+      "branches": 1778,
+      "loads": 2247,
+      "stores": 524,
+      "function_calls": 0,
+      "total": 41257,
+      "sha256": "7a9817909da555655ca1d4bbaab128947c9f6ac25f49d42b84fc7ea1a400c6e8"
+    },
+    "clean_checked": true,
+    "fault_checked": true
+  },
+  "clip1": {
+    "source": "fcf2a04c25cdc8545fc7829a3790e60a4eb4e58b479d55e5c49bdd5b29bb4895",
+    "base": {
+      "image_reads": 173,
+      "image_writes": 47,
+      "barriers": 18,
+      "math": 1603,
+      "branches": 465,
+      "loads": 4452,
+      "stores": 2218,
+      "function_calls": 311,
+      "total": 21336,
+      "sha256": "f12f474258b61e9af8fd3dfc6be1e19536ca2fc2216415d99f725ec5b178e34a"
+    },
+    "perf": {
+      "image_reads": 674,
+      "image_writes": 131,
+      "barriers": 15,
+      "math": 10855,
+      "branches": 1778,
+      "loads": 2247,
+      "stores": 524,
+      "function_calls": 0,
+      "total": 41261,
+      "sha256": "3fca7020175d4954f5fe962e029dcb7a89807df437b0305975e5c89b4873bb88"
+    },
+    "clean_checked": true,
+    "fault_checked": true
+  },
+  "clipsoft": {
+    "source": "f8d3357509b92000f7eece9fe62a8854d415d8c11ab483caf8b95c524eccf6c7",
+    "base": {
+      "image_reads": 173,
+      "image_writes": 47,
+      "barriers": 18,
+      "math": 1600,
+      "branches": 465,
+      "loads": 4455,
+      "stores": 2220,
+      "function_calls": 311,
+      "total": 21338,
+      "sha256": "bdb6d5d3a95af3144f95858657a9381d541fb5ba888f6fbe4e892f5930c2b66e"
+    },
+    "perf": {
+      "image_reads": 674,
+      "image_writes": 131,
+      "barriers": 15,
+      "math": 10852,
+      "branches": 1778,
+      "loads": 2247,
+      "stores": 524,
+      "function_calls": 0,
+      "total": 41254,
+      "sha256": "d3fb40e749c2e48a1806b7d836ae7b3ead8f53c697cd1fc6ef6605ade6f4606b"
+    },
+    "clean_checked": true,
+    "fault_checked": true
+  },
+  "calm": {
+    "source": "625a9c4e522e2e76c04ac3aac274f9ac4ff1d8be00f74fe63d3f187998913cbe",
+    "base": {
+      "image_reads": 173,
+      "image_writes": 47,
+      "barriers": 18,
+      "math": 1593,
+      "branches": 465,
+      "loads": 4451,
+      "stores": 2222,
+      "function_calls": 311,
+      "total": 21326,
+      "sha256": "e74f6bc3f64c5b1d1210cf73b8a9048429f7ecb8013b7810f03d70478f15281c"
+    },
+    "perf": {
+      "image_reads": 674,
+      "image_writes": 131,
+      "barriers": 15,
+      "math": 10846,
+      "branches": 1778,
+      "loads": 2247,
+      "stores": 524,
+      "function_calls": 0,
+      "total": 41250,
+      "sha256": "9d07728975b31dceaf2ecce892439e79ac7d2032db404eaf8cb5ba0e5220b4a1"
+    },
+    "clean_checked": true,
+    "fault_checked": true
+  },
+  "bound": {
+    "source": "fc11f57ace3c46cd2cf19de0ab535deee4cdc0a50c59481afe973d02518becb0",
+    "base": {
+      "image_reads": 173,
+      "image_writes": 47,
+      "barriers": 18,
+      "math": 1600,
+      "branches": 465,
+      "loads": 4450,
+      "stores": 2218,
+      "function_calls": 311,
+      "total": 21332,
+      "sha256": "95980ce8b369fd8524bf5d3010e7dabd1c591a845a3a6b993380be29f1c0b253"
+    },
+    "perf": {
+      "image_reads": 674,
+      "image_writes": 131,
+      "barriers": 15,
+      "math": 10853,
+      "branches": 1778,
+      "loads": 2247,
+      "stores": 524,
+      "function_calls": 0,
+      "total": 41257,
+      "sha256": "80fcbdf31cf927723e85f59786284f4207cd692ae4e702fdce92876fcfb719cc"
+    },
+    "clean_checked": true,
+    "fault_checked": true
+  },
+  "balance": {
+    "source": "43bd80ebed292c5f7b489e22dcbb1744a36d3468c2b4f916e65f3c0739c5d912",
+    "base": {
+      "image_reads": 173,
+      "image_writes": 47,
+      "barriers": 18,
+      "math": 1607,
+      "branches": 465,
+      "loads": 4462,
+      "stores": 2224,
+      "function_calls": 311,
+      "total": 21362,
+      "sha256": "6cdcbe92f20b12e0b44a1afd88e226365b9cc4735b4f4097882b3a62cd9cf964"
+    },
+    "perf": {
+      "image_reads": 674,
+      "image_writes": 131,
+      "barriers": 15,
+      "math": 10859,
+      "branches": 1778,
+      "loads": 2247,
+      "stores": 524,
+      "function_calls": 0,
+      "total": 41268,
+      "sha256": "30d3fe06157c6802fa357f7d15f6221a3e1170c494eb893cdad7150997dcecc6"
+    },
+    "clean_checked": true,
+    "fault_checked": true
+  }
+}
