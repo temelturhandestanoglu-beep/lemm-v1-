@@ -10,6 +10,7 @@ cd bagimsiz
 python3 -B records.py
 python3 -B results.py
 python3 -B verify.py
+python3 -B checks.py
 ```
 
 Dört çalışmadaki sekiz işin her biri 590 satırdır. V3 önceki denge ölçümleriyle eşleşmelidir. Dört tur × 126 satır = 504 kontrol karşılaştırması. Tekrar eden 378 satır bir kez sayıldıktan sonra 17 yöntem için sırasıyla 238 hata enjeksiyonu, 272 kamera, 884 duvar, 748 eşlenmiş olay satırı kalır. Sayıların her biri birden fazla kareden türetilir. verify.py ayrıca 15 bozulmuş örneğin reddini denetler. Başarılı doğrulama, kayıtların kullanılabildiğini gösterir. Ürün kabulü ayrı değerlendirilir.
@@ -49,3 +50,9 @@ python3 -B "$lab/cost.py"
 ```
 
 `clean` olağan denemeyi, `fault` B katkısına kontrollü renk hatası eklenen sürümü gösterir. `perf` optimize edilmiş SPIR-V sayımıdır. Derleyici çıktısından gerçek kartın kare süresi veya giriş gecikmesi çıkarılamaz.
+
+## Kusur denetimi
+
+`python3 -B checks.py` seçilmiş kalite ölçülerinde her adayın gerilediği koşulları listeler. `--require-clean` seçeneğiyle tüm adaylarda gerileme varsa çıkış kodu 1 olur. Mevcut 16 aday bu ek kontrolden geçmiyor. Başka bir adayın bu alt kümeyi geçmesi tek başına yayına yeterli olmaz. Kayıt doğrulama ve ürün kabulü ayrı tutuldu. Sayısal fark karşılaştırmasında 10⁻¹⁰ hesap toleransı kullanıldı, görsel farkın algı eşiği belirlenmedi.
+
+Gri merkezde ham ve yuvarlanmış farklar boundary.py ile ölçülür. greys.py eşdeğer çıkarma sırasını yalnız CPU belleğinde dener. split_test.py ikinci geçmişe tepkinin etkisini 56 eşli koşulda inceler. extra.py aynı seçimi 12 farklı renk ve iki farklı kamera kaymasında, toplam 96 eşli koşulda tekrarlar. Hiçbiri kayıtlı 16 shader’ı değiştirmez.

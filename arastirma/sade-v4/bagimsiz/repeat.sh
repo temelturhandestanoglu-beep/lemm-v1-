@@ -19,3 +19,4 @@ python3 realtex.py "$tex"
 python3 records.py
 python3 results.py
 python3 verify.py
+python3 checks.py
