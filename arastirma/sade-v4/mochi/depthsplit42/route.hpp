@@ -26,6 +26,7 @@ struct State {
         // IP has 24 32-bit words. Recognize only the pinned Interleaved layout.
         if (w[0]!=320 || w[1]!=320 || w[4]!=320 || w[5]!=320 ||
             w[10]!=2 || w[16]!=320 || w[17]!=320) return false;
+        std::printf("OBS t=%u i=%u mode=%u slot=%u flags=%08x\n",t,index,w[8],w[9],w[11]);
         const unsigned modes[2][5]={{5,0,1,0,1},{5,0,4,2,1}};
         verify(index<5 && w[8]==modes[t!=0][index] &&
                w[9]==(index==0 ? 0u : t==0 ? unsigned(index>=3) : t%2) &&
@@ -33,7 +34,7 @@ struct State {
                w[18]==0 && w[19]==0x3f800000u);
         const uint32_t before=w[11], mode=w[8];
         const uint32_t M=256u,C=512u,D=67108864u;
-        verify((before&131072u)!=0 && (before&1024u)==0);
+        verify(bool(before&131072u)==(t!=0 || mode==5) && (before&1024u)==0);
         const bool moved=t!=0 && mode!=5;
         const bool first=moved && mode==0, fill=moved && mode==4;
         verify(bool(before&4096u)==moved && bool(before&64u)==moved &&

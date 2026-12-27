@@ -10,7 +10,7 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 MOCHI=HERE.parent
-ROOT=Path("/workspace/scratch/mochi40/depthsplit42")
+ROOT=Path("/workspace/scratch/mochi40/depthsplit42b")
 OUT=ROOT/"build"
 BASE=Path("/workspace/scratch/mochi40/large/build")
 SOURCE={

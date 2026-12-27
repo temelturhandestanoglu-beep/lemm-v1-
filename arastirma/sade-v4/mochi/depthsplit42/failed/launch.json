@@ -1,0 +1,147 @@
+{
+  "argv": [
+    "/workspace/scratch/mochi40/depthsplit42/build/split",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/assets",
+    "small",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/shaders/spar",
+    "3",
+    "stripe",
+    "normal",
+    "full",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/stripe111.rgba",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/shaders/spar",
+    "3",
+    "bare",
+    "normal",
+    "full",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/bare111.rgba",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/shaders/spar",
+    "3",
+    "stripe",
+    "normal",
+    "full",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/stripe011.rgba",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/shaders/spar",
+    "3",
+    "bare",
+    "normal",
+    "full",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/bare011.rgba",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/shaders/spar",
+    "3",
+    "stripe",
+    "normal",
+    "full",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/stripe101.rgba",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/shaders/spar",
+    "3",
+    "bare",
+    "normal",
+    "full",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/bare101.rgba",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/shaders/spar",
+    "3",
+    "stripe",
+    "normal",
+    "full",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/stripe110.rgba",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/shaders/spar",
+    "3",
+    "bare",
+    "normal",
+    "full",
+    "/workspace/scratch/mochi40/depthsplit42/small-dropa/bare110.rgba"
+  ],
+  "binary": "2cf95f461abf0c98c7b9c44c4bc0b0d273baeaa06a1d824c4d31bb39017e172b",
+  "bindings": "025f53024b300d2582df5da6c40e60b93217db9aaf57fcc81fef6769401a74a7",
+  "build": "5d89f45e245c48a1d04fa4635f8dd37b2fe99993934a479817f72e0f92cab683",
+  "case": "drop",
+  "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+  "env": {
+    "GALLIVM_PERF": "no_aos_sampling",
+    "LP_NATIVE_VECTOR_WIDTH": "1024",
+    "LP_NUM_THREADS": "2",
+    "NR_RDX_DIRECT_READBACK": "1"
+  },
+  "jobs": [
+    [
+      "spar",
+      "3",
+      "stripe",
+      "normal",
+      "full",
+      "stripe111"
+    ],
+    [
+      "spar",
+      "3",
+      "bare",
+      "normal",
+      "full",
+      "bare111"
+    ],
+    [
+      "spar",
+      "3",
+      "stripe",
+      "normal",
+      "full",
+      "stripe011"
+    ],
+    [
+      "spar",
+      "3",
+      "bare",
+      "normal",
+      "full",
+      "bare011"
+    ],
+    [
+      "spar",
+      "3",
+      "stripe",
+      "normal",
+      "full",
+      "stripe101"
+    ],
+    [
+      "spar",
+      "3",
+      "bare",
+      "normal",
+      "full",
+      "bare101"
+    ],
+    [
+      "spar",
+      "3",
+      "stripe",
+      "normal",
+      "full",
+      "stripe110"
+    ],
+    [
+      "spar",
+      "3",
+      "bare",
+      "normal",
+      "full",
+      "bare110"
+    ]
+  ],
+  "launcher": "0eda9e47e3808ed56d40ae15fed5baf4ae32d2192dc10023443b4316eb3c68c4",
+  "model": "small",
+  "pairs": {
+    "spar": {
+      "renodx_il_sade.spv": "a1b40afbe40ccbbce083376870699ade47a960959443f8e96e1f339c5fce8e81",
+      "renodx_il_sade_ga.spv": "3d9b74f4a00295ec5f8eb2cb367756178ae3d7f498ec3d67ffd8664b2b595513"
+    }
+  },
+  "route_launcher": "25db70d1cbb58957f6e812edc053be6498bf3d88b42d203b1d42a75398f0310f",
+  "split_binary": "57c0c167535c7413cd9676865de4e5df54a536b33109f75b428cd08476c68e47",
+  "split_builder": "62134b57874efd6c4521b064ec3dd05f2eeea0ae7d19f039c62a42cf167e6545",
+  "trial": "a",
+  "upstream": "5e9f5731daf0f64c2a6de12c8b767a40a18659474eb162493edc090dffdda845",
+  "wave": "8bc2690533e56afa4b74ac38e1c00f341a8cab7e1bc65d267444f4eed8c734c0",
+  "weight": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33"
+}

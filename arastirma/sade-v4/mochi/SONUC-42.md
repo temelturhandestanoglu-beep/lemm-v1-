@@ -182,3 +182,24 @@ Silver 3,00'da alıcı onarımı açılmada yönlü izi özgün Spar'a göre 2,9
 ## Small 3,00 · Derinlik kısıtı açıkken dolgu tekrarı
 
 [İki bağımsız koşuda](depth42/small-fill.json) [Spar'dan ayrılan pikseller](depth42/small-fill-paired.json) ölçüldü. Gaussian ve genişleyen komşuluğun sonucu şeritli ve şeritsiz görüntülerde Spar ile aynı. B-spline şeritli görüntüde 377.851 piksel-kareyi değiştirdi. Şeritsiz görüntü aynı kaldı. Spar'a göre yönlü iz %8,74 azaldı, ters iz %9,14 arttı. B-spline'ın yönlü izi 0,5088 ve V3'ünki 0,3488. Tam derinlik ve derinliksiz sınamalar ayrı değerlendirilir.
+
+## 3,00 · Derinlik ve dolgu karşılaştırması
+
+[Small iki tekrar](depth42/small-fillfull.json) ile [üç dolgunun tek tek denetimi](depth42/small-fillfull-paired.json) tamamlandı. [Değişim tablosu](depth42/small-cross.json) özgün ve tam derinlik koşullarında aynı V3 görüntülerini, aynı R32F kılavuzu ve her yöntem için aynı shader kimliklerini denetler. Her satır tek bir yöntemdir. İşaretler aynı V3'e göredir. Son sütun yüzeyin ilk göründüğü yedi bölgeden kaçında yönlü izin arttığını gösterir.
+
+| Tam derinlikli yöntem | Sabit duvar | Açılma MAE | Yönlü iz | Ters iz | Dalgalanma | İlk açılma |
+|---|---:|---:|---:|---:|---:|---:|
+| Spar | −%22,89 | −%12,80 | +%34,42 | +%2,96 | +%9,64 | 6/7 |
+| Gaussian | −%22,19 | −%14,47 | +%54,42 | +%3,35 | +%13,67 | 6/7 |
+| B-spline | −%19,00 | −%18,02 | +%60,20 | −%19,37 | +%11,34 | 6/7 |
+| Genişleyen komşuluk | −%28,63 | −%14,90 | +%57,28 | −%3,33 | +%8,75 | 7/7 |
+
+Gaussian'ın ilk açılışta en büyük ek izi 5. karede ortalama 2,2726 koddu. Üç dolgu da tam derinlikli Spar'ın yönlü izini artırdı. Çizgilerin kaybolduğu yeni komşu çiftleri de ölçüldü. Ortalama RGB hatasındaki düşüş ile bu kayıplar birlikte değerlendirilmelidir. [Ayrıştırma başlatıcısında](depthsplit42/README.md) ilk kare denetimi başarısız oldu. İlgili denemeye puan verilmedi.
+
+[İki yuva denetimi](contract42/README.md) V3'te son ikinci geçiş girdisinin sonraki ilk geçişin geçmişini büyük ölçüde açıkladığını gösterdi. Yeni açılan 6.456 merkezde Small 17, Silver 200 merkez ayrıştı. En büyük fark 0,124512 RGB koduydu. Birbirine bu kadar benzeyen iki tampon da önplan içeriyor olabilir. İkinci yuvada aynı eşitlik varsayılamaz. Bu denetim V4'ün kendi geçmişini kanıtlamaz.
+
+[Small alıcı onarımı](treatment42/small-pilot.json) iki kez aynı sonuçları verdi. [3,00 tam karşılaştırmada](treatment42/small-3-score.json) yönlü iz V3'te 0,3495, Spar'da 0,5559, onarımla 0,7072. Bu yöntemin göreli sabit duvar kazancı kabul için yeterli değil.
+
+## 1,00 · Silver doğal kontrolü
+
+[Silver tek geçişi](one/control/silver.json) iki ayrı süreçte aynı sekiz kareyi verdi. Her süreçte sekiz çağrı ve yedi geçmiş tüketimi kaydedildi. Bu doğal hedefe göre RMSE V3'te 0,63408, Chime'da 0,71259, [iki ağ durumlu Tek Akış'ın ilk koşusunda](stream42/silver-first.json) 0,49674. Sonuncusu ilk iki karede birebir eşleşti. 2. karede 62.541 piksel ayrıştı. Aynı ölçümde giriş her karede RGB8 olarak kaynağa, geçmiş her normal karede bir önceki ağ yanıtına RGB16F olarak eşit. [Sayaç müdahalesi](sync42/README.md) üç gücün her biri için ağ kimliğini ve sayacı ayrı sınamak üzere derlendi.

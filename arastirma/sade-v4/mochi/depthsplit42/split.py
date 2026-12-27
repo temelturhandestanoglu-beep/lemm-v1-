@@ -45,7 +45,7 @@ def expected(frame):
 
 def filtered(mask,t,mode,before):
     # Check the active path independently of the instrumented host.
-    require_bits=1<<17
+    require_bits=(1<<17) if (t or mode==5) else 0
     if t and mode!=5:
         require_bits|=4096|64
         if mode in (0,4):
@@ -149,6 +149,9 @@ def capture(model,case,trial,launch=False):
     text=log.read_text()
     records=d.validate_log(text,int(status.read_text()),model,plan)
     traces=routes(text,plan)
+    obs=[f"OBS t={t} i={i} mode={mode} slot={slot} flags={before:08x}"
+         for rows in traces.values() for t,i,mode,slot,before,_ in rows]
+    check(obs==[l for l in text.splitlines() if l.startswith("OBS ")],"counterpart observation")
     same={}
     for row in plan:
         key=row[-1]

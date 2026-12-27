@@ -2,7 +2,9 @@
 
 **Amaç** aynı tam derinlik yolunda üç kararın çıktı üzerindeki etkisini ölçmek. Yöntem, iki SPIR-V dosyası, önceki kare durumu için kullanılan kurallar, R32F rehber, renk ve hareket girdisi sabit. Her koşul yeni Stage ile başlıyor. Tüm kolların 0. kareleri aynı olmalı. Sonraki karelerde değişen ağ girdisi ve geçmiş, müdahalenin toplam etkisine dahil.
 
-Bu dizinde yalnız derleme ve CPU sınamaları yapıldı. Gerçek ağ sonucu, oyun performansı veya karar eşiği verilmedi.
+İlk gerçek Small koşusu başlangıç denetiminde durdu. [Özgün kayıt](failed/run.json) Wave32 için tek alt grup ve ffffffff gösteriyor. Uygulama ilk derinlik yazımından sonra başarısız oldu. Genel doğrulayıcının sıfır dışı dönüş kodunu da Wave32 hata metniyle bildirmesi kök nedeni gizledi. [Derleme](failed/build.json), [çağrı](failed/launch.json) ve [çıkış kodu](failed/status) korunuyor. Bu koşudan görüntü puanı çıkarılamaz.
+
+[Çekirdek satır 2622](../../../../third_party/mochizuki/windows/src/core/nr_renodx.cpp#L2622) sıfırlamada eşleştirmeyi kapatır. [Satır 2668](../../../../third_party/mochizuki/windows/src/core/nr_renodx.cpp#L2668) 131072 bitini bu karede yalnız kip 5'te kullanır. Eski gözlemci tüm adımlarda bu biti arıyordu. Yeni denetim ilk karede yalnız kip 5'te varlığını, diğer dört adımda yokluğunu, eşli yedi karede tüm adımlarda varlığını zorunlu tutar. Her gönderimin değişim öncesi kaydı ayrıca denetlenir. Bu, test başlatıcısının düzeltilmesidir. Çekirdekte, shader'da ve görüntü eşiklerinde değişiklik yok. Özel çıktı dizini depthsplit42b oldu.
 
 ## Deney
 
@@ -25,7 +27,7 @@ Bu dizinde yalnız derleme ve CPU sınamaları yapıldı. Gerçek ağ sonucu, oy
 
 ## CPU denetimi
 
-Sekiz test geçti. [Sahte alıcı](dry.cpp) Vulkan kitaplığına bağlanmadan aynı parametre denetleyicisini sekiz maske, sekiz kare ve beş adımda sınadı. Hatalı sıra, kip, derinlik, eksik kayıt ve farklı tekrarlı veri reddedildi. [Girdi denetimi](test_split.py) ilk kullanımdan sonra her karede şunları doğruladı.
+Dokuz test geçti. [Sahte alıcı](dry.cpp) Vulkan kitaplığına bağlanmadan aynı parametre denetleyicisini sekiz maske, sekiz kare ve beş adımda sınadı. Hatalı sıra, kip, derinlik, eksik kayıt ve farklı tekrarlı veri reddedildi. [Girdi denetimi](test_split.py) ilk kullanımdan sonra her karede şunları doğruladı.
 
 - Şeridin çevresindeki 26 × 281 − 24 × 279 = **610** duvar örneği hareket genişletmesiyle −8 piksel vektör alır.
 - Önceki 2×2 alanda daha yakın yüzey bulan duvar pikseli sayısı genişletmesiz **2.536**, genişletmeyle **2.544**. Sağ ve aşağı uzanan 2×2 pencere yüzünden dokuz sütun × 280 satıra üst kenarda sırasıyla 16 ve 24 örnek eklenir. Şeritsiz eşte bu iki sayı ve değişen vektör sayısı sıfır.
@@ -44,7 +46,7 @@ taskset -c 0 nice -n 16 python3 -B -m unittest discover -s depthsplit42 -p test_
 python3 -B depthsplit42/split.py small drop --plan
 ```
 
-Özel ikili hazır. Yalnız yeni boş derleme dizini için `python3 -B depthsplit42/build_split.py` kullanılabilir. Derlemede tepe bellek 194.676 KiB oldu. Önceki ana programın `fclose` şablon özniteliği uyarısı korundu.
+Özel ikili hazır. Yalnız yeni boş derleme dizini için `python3 -B depthsplit42/build_split.py` kullanılabilir. Derlemede tepe bellek 194.800 KiB oldu. Önceki ana programın `fclose` şablon özniteliği uyarısı korundu.
 
 **Gerçek ağ çalıştırılmak istendiğinde** ilk komut iki bağımsız süreçle yeni kayıt açar. İkincisi var olan sonuçları denetler. Her yeni kayda ısınmış özel önbelleğin kopyası alınır. Eksik kayıt üzerine yazılmaz.
 

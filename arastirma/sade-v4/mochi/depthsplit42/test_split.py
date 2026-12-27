@@ -55,8 +55,10 @@ class TestSplit(unittest.TestCase):
                            cwd=root,env=dict(os.environ,TMPDIR=root))
             t=subprocess.check_output([exe],text=True).splitlines()
         cls.rows={}
-        for line in t:
+        if len(t)!=640:raise ValueError("trace count")
+        for obs,line in zip(t[::2],t[1::2],strict=True):
             m=s.TRACE.fullmatch(line)
+            if obs!=f"OBS t={m[1]} i={m[2]} mode={m[4]} slot={m[5]} flags={m[6]}":raise ValueError("raw flags")
             cls.rows.setdefault((int(m[3]),int(m[1])),[]).append(line)
 
     def test_routes(self):
@@ -80,6 +82,14 @@ class TestSplit(unittest.TestCase):
                 s.routes(text.replace(old,new,1),plan)
         with self.assertRaises(ValueError):
             s.d.validate_log(text.replace("cumulative_history=1","cumulative_history=0",1),0,"small",plan)
+
+    def test_reset_guide_only_at_store(self):
+        for i in range(5):
+            m=s.TRACE.fullmatch(self.rows[7,0][i])
+            bits=int(m[6],16)
+            self.assertEqual(bool(bits&131072),i==0)
+            with self.assertRaises(ValueError):
+                s.filtered("111",0,int(m[4]),bits^131072)
 
     def test_require_depth_and_motion(self):
         for index in (0,1,2,3):

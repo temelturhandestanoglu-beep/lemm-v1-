@@ -33,7 +33,7 @@ int main(){
             for(unsigned i=0;i<5;i++){
                 const int mode=(t?"50421":"50101")[i]-'0';
                 const bool moved=t && i>0;
-                uint32_t flags=131072|268435456;
+                uint32_t flags=((t || mode==5) ? 131072u : 0u)|268435456u;
                 if (moved) flags|=4096|64|8192;
                 if (moved && mode==0) flags|=0xe0000000u|3|256|512;
                 if (moved && mode==4) flags|=1|256|512|67108864;

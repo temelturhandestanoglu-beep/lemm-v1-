@@ -1,0 +1,27 @@
+{
+  "builder": "12f0dec08ba947a5d9289c7feb4cd6771cdc427a50a615103e873364bf44f6dd",
+  "link": "-Wl,--wrap=vkCmdPushConstants",
+  "objects": {
+    "nr_native_plan.o": "ec6bfe11bb946567f732237d020fc630304d066d9bd73428179b9b6b0b74ceb7",
+    "nr_renodx.o": "8150931ada74e717f1d14452b3911d47dde642b51451485a0370696098061be3",
+    "nr_runtime.o": "8599dfe4066f3aa0913ac560f3908cb1e2937bb4cdeb76bce72f6cfc459c33b7",
+    "seq_scrub.h": "df79c3044858b8c6427800664e11a9c2bceadee4dbd7fdf53a63119f1de57d59",
+    "stage_stats.h": "eec1519fa32a6aa38a61afc5ee25fdabd026366c29aca00cd4051892cce970f5",
+    "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41",
+    "trained.cpp": "21fc350e2cdb120688de19739ba711467ced6d7b798f5c2cbfac7328fbccd548",
+    "wave32.h": "4027626e9590bcc8e2a12b2f7c8bf357e5969ac5a65d9bb02322070bb107c98c"
+  },
+  "products": {
+    "route.hpp": "4c84749c6ee8787491e720d571046187a98a7e4ed481fb7785eb739cce2354ac",
+    "split": "57c0c167535c7413cd9676865de4e5df54a536b33109f75b428cd08476c68e47",
+    "split.cpp": "3d71bd5b7fcb53c0e07f68f1991f13a87f885d37a76b81d6e8580786e0ebd91e",
+    "split.o": "ae3307998d950a7cbe4c8370dbd0624a5d67d7304543c51d16eec75a69f4e472"
+  },
+  "sources": {
+    "depth42/build.json": "5d89f45e245c48a1d04fa4635f8dd37b2fe99993934a479817f72e0f92cab683",
+    "depth42/build_depth.py": "e1a9826d281b8d1737d58515cfa772e8e069e816aea534a99ba38b2455270f87",
+    "depth42/depth.py": "0eda9e47e3808ed56d40ae15fed5baf4ae32d2192dc10023443b4316eb3c68c4",
+    "stripe.py": "14cfa59855f4c1e791d1797bf5828ae3977c9ba4f74e6cf98bfffd41285f8662"
+  },
+  "spar": "9c496366f1591ba1f6b13e0fbe47ac8db9ddce1ad6e28adb71a8b6c5af64a803"
+}
