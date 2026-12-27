@@ -1,6 +1,12 @@
 # Odak • Sade V4 3,00
 
-## En son · 24. seri için ilk açık kareler
+## En son · İki katkıyı birlikte çözme
+
+[Ön kayıt ve denklemler](CENTERLINE-PLAN.md) · [Sonuçlar ve kayıplar](CENTERSTATS.md) · [Ölçüm kaydı](evidence/centerstats.json) · [Ham RGB8 doğrulaması](WALLREADER.md)
+
+**3,00’da V3 kullanımda.** Geçmiş açılmadan önce ve sonra aynı iki değişkenli denklemi kullandık. Balance, iki ağın koyu dokulu yürüyüşünde izi V3’e göre %85,02 ve %70,96 düşürdü. Dalgalanma ilk ağda %33,05 azalırken ikinci ağda %1,09 arttı. Düz 60’ta dalgalanma iki ağda da kayıp. Bunlar yerel yazılımsal Vulkan ölçümleri. Aynı yüzeydeki en kötü 5×5 bölgede zaman ve renk hatası ayrıca görülüyor. Aşağıdaki asıl CI serisi ve 91 adayın sayısı değişmedi.
+
+## 24. seri için ilk açık kareler
 
 [Karar, yeni sonuçlar ve tekrar](PREP24.md) · [Duvar koşulunun sınırı](WALLSPAN.md) · [İlk açık kareler](EARLYCONTRAST.md) · [Yedi seçenekli alt sınır](PATHLIMIT.md) · [Derlenmiş renk hesabı](REFLECTVK.md)
 
