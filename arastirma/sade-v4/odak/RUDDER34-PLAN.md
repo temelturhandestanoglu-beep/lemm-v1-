@@ -1,0 +1,11 @@
+# Yeniden izdüşüm geçerliyken eski yaş bilgisi · 3,00
+
+[Koyu gölge](BRAKEPHASE31.md) ile [iç izi](evidence/brakeprobe33.json) iki aşamayı ayırıyor. Pinion ilk görünür karede sıfır girdinin büyümesini önledi. Sonraki karede geçerli merkez çifti kırmızıda yaklaşık iki kod üretirken yüzey tahmini iki artımı da aşağı çekiyor ve çıktı sıfıra kırpılıyor. Bu etki bir yüzeyin yakın zamanda açıldığı bilgisinin hâlâ yüksek olmasından kaynaklanabilir. Eski bir ölçümün yamada doğru olup olmadığı ile açılmanın ne kadar önce olduğu ayrı sorular.
+
+Taban [Heddle](HEDDLE32.md). Üç yöntemde de yalnız güç 3,00, aynı grup, açılma payı pozitif, yeniden izdüşüm merkezde ve çevrede geçerli, kullanılan pay bir ve geçmiş boşluğu sıfır olmalıdır. Ayrıca son merkez renginin değişimi ölçülememiş olmalı. Gölgelendiricide bu bilgi −1. Bilinmeyen değişimi sıfır saymıyoruz. Bu durum geçerli hareket bilgisi ile birlikte ortaya çıkabilir. Kamera hızı veya etiketine göre ayar yok. V4'ün gösterimden önce oluşmuş iki merkez artımı ve karşı katkısı bu deneye girdi. Tamamlanmış renk, gelecek kare, V3 veya temiz eş aday hesabında yok.
+
+- **Rudder** doğrudan merkez çiftini kullanır. Hareketli yüzeye uygulanan yaş kaynaklı duvar kestirimi kaldırılır. Hızlı bir ışık değişiminde ilk çifte fazla güvenme riski var.
+- **Skeg** yalnız yüzey kestirimi ilk çiftin ikinci ara sonucunda olmayan yeni bir kanal sınırı oluşturursa iki katkıyı birlikte merkezden alır. Kırmızı, yeşil ve mavi için alt ve üst uçlar simetrik. Rastgele bir kanalı kesmek yok. Keskinlikte gerçek bir değişim de sınır üretebilir.
+- **Tiller** tek bir aşamayı ayırır. Merkezden ve yakın ölçümlerden üretilen ilk sapma hesabı korunur. İki katkıyı birlikte yüzeyin genel değerine taşıyan son kestirim o durumda devre dışı. Gösterim gücü ve ton eğrisi korunur.
+
+[Önceki açık vakalar](evidence/heddle32_review.json) içinde ilk sekiz koşulun alan ve eş denetimi aynen geçerli. Sonra iki levha, çift saçak ve ışık, son olarak hareketli kamera. Karşılaştırma V3, Shuttle, Pinion ve Heddle ile aynı konumda. Özellikle temiz eş değişimi, gölge 24 Hz (68,107) ve (69,108) ile iki ağın bütün fren adımlarını ayrı tut. Koşulların hiçbiri bağımsız sınav puanı almaz. Yeni kayıplar, komut sayısı ve eksik donanım ölçümleri kararın parçası.
