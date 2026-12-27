@@ -176,6 +176,13 @@ Close-LmRecovery
     }
     Run 'Kur.ps1' $cli
     Expect $bridge 'tiny'
+    # An already selected backend is a no-op, including user comments and mixed line endings.
+    $custom = "[DlssNr]`nNrBackend = mochizuki  # keep this`r`n[Custom]`nStrength=2.00"
+    Put $cfg $custom
+    $digest = (Get-FileHash -LiteralPath $cfg).Hash
+    Run 'Kur.ps1' $cli
+    Expect $cfg $custom
+    if ((Get-FileHash -LiteralPath $cfg).Hash -ne $digest) { throw 'Profile encoding changed' }
     $record = [IO.File]::ReadAllText($marker)
     Put $cfg 'user settings'
     Put (Join-Path $source 'OptiScaler.dll') 'proxy3'

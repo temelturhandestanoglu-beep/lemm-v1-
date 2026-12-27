@@ -507,8 +507,12 @@ if ($yeniIni) {
     $iniDegismis = !$ozetler.ContainsKey("$h\OptiScaler.ini") -or (Sha256 $ini) -ne $ozetler["$h\OptiScaler.ini"]
     Yaz 'Mevcut OptiScaler64\OptiScaler.ini korundu.' 'Green'
 }
-$secim = MotorSec $(if (-not $yeniIni) { IniOku $ini 'DlssNr' 'NrBackend' })
-IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })
+$kayitliMotor = IniOku $ini 'DlssNr' 'NrBackend'
+$secim = MotorSec $(if (-not $yeniIni) { $kayitliMotor })
+# Keep custom comments, encoding and line endings when the requested value is already present.
+if (!$kayitliMotor -or $kayitliMotor -notmatch ('^' + [regex]::Escape($secim) + '\s*(?:[;#].*)?$')) {
+    IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })
+}
 
 # Activate the bridge only after the matching host and runtime have been verified.
 Kopyala (Join-Path $paket "x86\$kopru") $kopru

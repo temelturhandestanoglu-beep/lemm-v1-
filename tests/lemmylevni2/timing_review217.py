@@ -963,7 +963,7 @@ REVIEW_221 = {
         (1254, 1255, b''),
         (1610, 1611, b''),
     ]),
-    'lemmylevni/Kur.ps1': ('7e9a98b9d3e7bd1fd91e685e07d4fdbfd3c61c72', 'dce9fa55a11d06f63a8432773969cf62f6d2c877', [
+    'lemmylevni/Kur.ps1': ('7e9a98b9d3e7bd1fd91e685e07d4fdbfd3c61c72', '2efdc2152c00e866b338c9def2cffd7ee2c9503f', [
         (2, 3, b'  Lemmylevni 2.1.20 \xe2\x80\x94 tek kurulum ve bak\xc4\xb1m men\xc3\xbcs\xc3\xbc.\n'),
         (29, 30, b'$geriAl = [Collections.Stack]::new()\n'),
         (32, 33, b''),
@@ -981,9 +981,9 @@ REVIEW_221 = {
         (503, 503, b'    $geriAl.Peek().Ozet = Sha256 $ini\n'),
         (504, 504, b'    $geriAl.Peek().Ozet = Sha256 $ini\n'),
         (506, 506, b'    $oncekiIni = [IO.File]::ReadAllBytes($ini)\n'),
-        (511, 511, b'\nif ($yeniIni) { $geriAl.Peek().Ozet = Sha256 $ini }\nelse { $geriAl.Push(@{ Hedef=$ini; Ozet=(Sha256 $ini); Ini=$oncekiIni; Yedek=$null }) }\n'),
-        (518, 519, b'$icerik = @("# Lemmylevni 2.1.20 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { \'yeni\' } else { \'korundu\' })") +\n'),
-        (524, 525, b'$geriAl.Clear()\n'),
+        (509, 515, b"$secim = MotorSec $(if (-not $yeniIni) { IniOku $ini 'DlssNr' 'NrBackend' })\nIniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })\n\nif ($yeniIni) { $geriAl.Peek().Ozet = Sha256 $ini }\nelse { $geriAl.Push(@{ Hedef=$ini; Ozet=(Sha256 $ini); Ini=$oncekiIni; Yedek=$null }) }\n"),
+        (522, 523, b'$icerik = @("# Lemmylevni 2.1.20 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { \'yeni\' } else { \'korundu\' })") +\n'),
+        (528, 529, b'$geriAl.Clear()\n'),
     ]),
 }
 for file, (before, after, edits) in REVIEW_221.items():
