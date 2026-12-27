@@ -1,10 +1,20 @@
 # Odak • Sade V4 3,00
 
-## 16. seri sürüyor · Üç stil ve tek katsayı takımı
+## 17. seri başladı · Kısmi geçmiş ve iki farklı faz
+
+[İlk tanı](SHARE.md) ikinci kez karıştırılan geçmişin, yarım güvende doğru katkının bir kısmını kaybettiğini gösterdi. Güncel katkıyı koruyup yalnız eksik bölümü tamamlamak iki fazda da 96 eğitim bölgesinin tamamında bu kaybı azalttı. İlk fazda gelen çifti olduğu gibi tutmanın ortalama hatası daha küçüktü. İki fazda bağımsız kestirimler araştırılacak. [İdeal N3 alt sınırı](ORACLEBOUND.md) hesaplandı. Henüz yeni bir 17. seri adayı yok.
+
+## Son tamamlanan kayıt · 16 seri ve 63 aday
+
+**3,00 geçmedi. V3 kullanımda kalıyor.** [Kanal kontrastı](SPECTRUM.md) deneyinde Iris 18 ışık koşulunun 16’sında izi azalttı. Ortalama hata %45,67 düştü. Düz koyu yüzeyde dalgalanma %6,58 arttı. N3 uzaklığı 4,05875’ten 4,13123’e çıktı. 192 ince çizgi koşulunda 70 yeni renk adımı kaldı. Bu aday ve diğer üçü reddedildi.
+
+[32 iş, 264.192 yazılımsal Vulkan karesi ve 204 test](SPECTRUM-REPLAY.md) · [Sabit görüntü](SPECTRUMENERGY.md) · [Hareketli gölge](CHASE.md) · [Yuvarlama](SPECTRUMROUND.md) · [Parite](SPECTRUMPARITY.md) · [Eğitim](SPECTRUMFIT.md) · [Plan](SPECTRUM-PLAN.md)
+
+### Ön araştırma · Üç stil ve tek katsayı takımı
 
 [Üç stil için ortak çözümün sınırları](STYLEBOUND.md) 96 eğitim bölgesinde ölçüldü. Üç ek eşit sınır ve 20 bileşen için tek katsayı takımının yetersizliği kayıtlı matrislerde doğrulandı. 32 ve 44 boyutta çözüm var. Bu tanı son sınırlamayı ve hareketi içermiyor. Yeni aday eklenmedi. Sıradaki çalışma, P değişiminde renk farklarını koruyarak X ve Q’dan daha iyi bir merkez kestirmek.
 
-## Son tamamlanan kayıt · 15 seri ve 59 aday
+## Önceki kayıt · 15 seri ve 59 aday
 
 **3,00 geçmedi. V3 kullanımda kalıyor.** [Tek katkı deneylerinde](GAP.md) Galena düz koyu yüzeyde ortalama izi %46,85 ve dalgalanmayı %24,19 azalttı. Ortalama ışık hatası V3’ten %1,20 düşük, fakat 18 koşulun beşinde kayıp var. 192 çizgi koşulunda 256 yeni renk adımı görüldü. Dört yeni yöntemin de son duruş ve N1 hatası yüksek. 2,00 ve 1,00 bağımsız değerlendirmeye açılmadı.
 
