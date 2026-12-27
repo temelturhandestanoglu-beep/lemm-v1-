@@ -58,6 +58,15 @@ Araç kesimden önce iki, sonra altı kareyi F5 ve FidelityFX için ayırır. N 
 
 Bu sayılar yazılım denetimi ve kontrollü hata benzetimidir. Linux üzerindeki yerel adres ve tanımsız davranış sınamalarında LeakSanitizer kapalıydı. Kaynak ömrü ayrıca oluşturma ve bırakma sayaçlarıyla denetlendi. Gerçek oyundaki kare hızı, görüntü kalitesi, sürücü ve VRAM davranışı bu sayılardan çıkarılamaz.
 
+## OpenFG açık göründüğü hâlde etkisiz kalıyorsa
+
+26 Aralık World at War oturumunun 22.46.43 sonrasındaki iki günlüğü aynı süreç aralığını gösteriyor. İlk 2X oyun bölümünde 1.128 karenin 287’sinde geç başlatma var. Menü açıkken 4 geç kareyle koruma başlıyor. 3X'e geçince ve tekrar 2X’e dönünce sürüyor. 2X’te menü kapalıyken sonraki 2.360 karenin tamamı bekleme döneminde kalmış. Bu bölümdeki ortalama 7,346 ms NR payı bir gecikme kazancı değildir. Aynı kayıtta Anti-Lag 2 sürücü çağrısı doğrulanamıyor.
+
+- 32 bit OpenFG’de menü kareleri artık zamanlama örneği sayılmıyor. Menü kapandığında ölçüm tekrarlanıyor. Oynanışta gerçekten geç kalındığında koruma devam eder. Boşluk yetersizse veya ortalama kare süresi başlangıçta 12 ms altındaysa yeni bekleme başlatılmaz.
+- Sabit 2X ve 3X’te düzenleyicinin kendi sunumları 4X korumasını sürekli yenileyebiliyordu. Yüksek çarpan geçmişi ayrıldı. Sürücüye bildirilen kare türleri, çarpan değişimindeki üç saniye, dinamik üretim ve 4X–6X takılma koruması korundu. 4X üzerindeki sürücü beklemesini zorlamadık. Bu koruma 32 bit geç başlatmadan bağımsızdır.
+- Geçici kapatma OpenFG’de kullanıcının seçimini ezmiyor. Çıkış başlatılamazsa yedekle çalışıp 10 saniye sonra tekrar deniyor. Düşük gecikme menüsü sürücü çağrısının alınmadığı, reddedildiği veya koruma nedeniyle kapandığı durumu ayrı bildiriyor. Sürücünün isteği kabul etmesi, fareden ekrana gecikmenin azaldığını kanıtlamaz.
+- Üretim kodu sanal saatle sınandı. 2X–6X oyun, menü ve oyuna dönüş senaryosu ile sabit 2X ve 3X için 3.600 sürücü çağrısı, 3.000 geçiş adımı, FPS sınırı, uzun duraklama ve tekrar deneme denetimleri geçti. XeFG kontrolünde menüdeki zaman bilgisi korundu.
+
 ## Yeniden sınama
 
 ```sh

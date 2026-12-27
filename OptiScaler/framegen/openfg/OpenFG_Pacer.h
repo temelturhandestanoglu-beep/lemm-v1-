@@ -122,8 +122,10 @@ void PacerGameMarker(uint32_t type, uint64_t frameId);
 double PacerFrameStart(bool sleep = true);
 
 // The driver's Anti-Lag 2 sleep at 4X+ for the pacer's frame brake report: 0 off (OpenFGAntiLagAt4X false), 1 on,
-// 2 turned off by its watch for the session (`why`)
+// 2 turned off by its watch, 3 normal enabled, 4 off by request, 5 failed or unavailable
 void PacerAntiLagAt4X(int state, const char* why = nullptr);
+// Last driver request, or -1 if the game has not sent a frame-start call in the last three seconds.
+int PacerAntiLagStatus();
 
 // True on the pacer's own present thread (LocalPresent leaves the 3X drop-instead-of-wait path to Streamline's presents)
 bool PacerPresenting();
@@ -131,6 +133,8 @@ bool PacerPresenting();
 // The pacer presented frames of its own within the last 3 s (leaving 4X+: the driver's Anti-Lag stays as it was at
 // 4X+ for a moment, its sleep and waits would meet a GPU still full of the 4X+ frames)
 bool PacerOwnRecently();
+// Used only for sleep policy. Fixed 2X/3X refresh the marker protection above, not the high-count hold.
+bool PacerHighRecently();
 
 // The game changed the multiplier (any N, FG on / off included) within the last 3 s: Streamline's and our presents
 // change rhythm then, and the GPU still holds frames of the old one

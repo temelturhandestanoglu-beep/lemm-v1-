@@ -9402,6 +9402,34 @@ void MenuCommon::RenderLowLatencySettings(RenderMenuContext& ctx)
         ImGui::EndTable();
     }
 
+    if (state.openFgActive && game32 && config->Game32LateStart.value_or_default())
+        ImGui::TextWrapped("OpenFG measures input timing again after the menu closes. No delay is added without spare NR time.");
+    if (state.openFgActive && activeOutput == LowLatencyMode::AntiLag2)
+    {
+        switch (OpenFG::PacerAntiLagStatus())
+        {
+        case 0:
+            ImGui::TextWrapped("OpenFG keeps Anti-Lag 2 sleep off during the high multiplier guard.");
+            break;
+        case 1:
+        case 3:
+            ImGui::TextWrapped("OpenFG sent a sleep request accepted by Anti-Lag 2.");
+            break;
+        case 2:
+            ImGui::TextWrapped("OpenFG stopped Anti-Lag 2 sleep after repeated long stalls.");
+            break;
+        case 4:
+            ImGui::TextWrapped("OpenFG received a request to disable Anti-Lag 2 sleep.");
+            break;
+        case 5:
+            ImGui::TextWrapped("OpenFG could not update the Anti-Lag 2 driver.");
+            break;
+        default:
+            ImGui::TextWrapped("OpenFG has not received an Anti-Lag 2 update in the last three seconds.");
+            break;
+        }
+    }
+
     if (ImGui::BeginTable("lowLatencySelection", 2, ImGuiTableFlags_SizingStretchSame))
     {
         ImGui::TableNextColumn();

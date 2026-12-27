@@ -31,9 +31,14 @@ inline HRESULT AntiLag2::al2_sleep()
 
     // OpenFG 4X and up: no latency sleep at the start of the game's frame unless asked for (the driver's sleep held the
     // game ~190 ms every few seconds there, test 15); an fps limit set through it stays
-    bool enabled = is_enabled();
-    const bool at4X = OpenFG::PacerOwnFrames() >= 3 || OpenFG::PacerOwnRecently() || OpenFG::PacerDynamic() ||
-                      (State::Instance().openFgActive && ReflexHooks::dlssgFrameCountToGenerate() >= 3);
+    const bool requested = is_enabled();
+    bool enabled = requested;
+    const bool open = State::Instance().openFgActive;
+    const auto own = open ? OpenFG::PacerOwnFrames() : 0u;
+    // The FFX and ReShade paths also pace fixed 2X/3X. Their normal presents must not
+    // extend the high-count guard. Keep the independent frame-type protection below.
+    const bool at4X = open && (own >= 3 || OpenFG::PacerHighRecently() || OpenFG::PacerDynamic() ||
+                                (!own && ReflexHooks::dlssgFrameCountToGenerate() >= 3));
 
     // OpenFGAntiLagAt4X on: the first two holds over 2.5 real frames (and 40 ms) within 10 s turn the driver's sleep off
     // at 4X+ for the rest of the session (what test 15/16 saw: ~190 ms every few seconds), said in the log
@@ -46,15 +51,11 @@ inline HRESULT AntiLag2::al2_sleep()
     if (enabled && at4X && (!wanted4X || al2At4XGaveUp))
         enabled = false;
 
-    // for the pacer's frame brake line (one line with the brake, every 5 s)
-    if (is_enabled() && at4X)
-        OpenFG::PacerAntiLagAt4X(al2At4XGaveUp ? 2 : wanted4X ? 1 : 0);
-
     const auto start = std::chrono::steady_clock::now();
 
     // with the driver's sleep off at 4X+ OptiScaler's frame brake sleeps here instead (OpenFGFrameBrake, off by default);
     // with it on the pacer only learns the game sleeps here (no brake at the FFX swapchain's present then)
-    if (is_enabled() && at4X)
+    if (requested && at4X)
         OpenFG::PacerFrameStart(!enabled);
 
     if (dx12_ctx.m_pAntiLagAPI)
@@ -62,12 +63,19 @@ inline HRESULT AntiLag2::al2_sleep()
     else if (dx11_ctx.m_pAntiLagAPI)
         result = AMD::AntiLag2DX11::Update(&dx11_ctx, enabled, max_fps);
 
+    const bool accepted = (dx12_ctx.m_pAntiLagAPI || dx11_ctx.m_pAntiLagAPI) && SUCCEEDED(result);
+    if (open)
+    {
+        const int report = !accepted ? 5 : !requested ? 4 : !at4X ? 3 : al2At4XGaveUp ? 2 : wanted4X ? 1 : 0;
+        OpenFG::PacerAntiLagAt4X(report);
+    }
+
     // a long sleep there holds the game's frame: say so
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
 
     const double interval = OpenFG::PacerRealInterval();
 
-    if (enabled && at4X && ms > std::max(40.0, 2.5 * interval))
+    if (accepted && enabled && at4X && ms > std::max(40.0, 2.5 * interval))
     {
         if (lastLongHold.time_since_epoch().count() != 0 && start - lastLongHold < std::chrono::seconds(10))
         {
@@ -82,7 +90,7 @@ inline HRESULT AntiLag2::al2_sleep()
     }
     // Shorter holds that still take more than a real frame and a half, again and again (5 within 10 s): the driver's
     // sleep is not just taking the queue off (at most about one frame), it holds the game. Off the same way.
-    else if (enabled && at4X && interval > 0.0 && ms > 1.5 * interval)
+    else if (accepted && enabled && at4X && interval > 0.0 && ms > 1.5 * interval)
     {
         const auto oldest = holds[holdNext % 5];
         holds[holdNext++ % 5] = start;
@@ -115,7 +123,7 @@ inline HRESULT AntiLag2::al2_sleep()
         sum += ms;
         worst = std::max(worst, ms);
         ++calls;
-        sleeping += enabled ? 1u : 0u;
+        sleeping += accepted && enabled ? 1u : 0u;
         const double window = std::chrono::duration<double>(std::chrono::steady_clock::now() - windowStart).count();
 
         if (window >= 5.0)

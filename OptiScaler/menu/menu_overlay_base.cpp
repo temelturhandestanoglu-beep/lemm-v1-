@@ -83,6 +83,11 @@ extern "C" __declspec(dllexport) uint32_t OptiScalerOverlayState()
 extern "C" __declspec(dllexport) void OptiScalerFrameBeat(int64_t* freed, int64_t* ready)
 {
     DlssNr::Beat219::Take(freed, ready);
+    // The x86 host consumes the beat even when the OpenFG overlay delays a frame.
+    // Mark menu samples as gaps. A real gameplay cooldown survives a gap, but menu
+    // stalls cannot start another one. Re-measure spare time after closing the menu.
+    if (State::Instance().openFgActive && MenuCommon::IsVisible())
+        *freed = *ready = 0;
 }
 
 // The first of the two as it comes, on the presenting thread: the game side holds the game's next frame until then.

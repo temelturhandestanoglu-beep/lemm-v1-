@@ -44,6 +44,7 @@ std::atomic<bool> s_installed { false };
 std::atomic<bool> s_fed { false }; // the installed pacer is fed by the FFX frame generation callback
 std::atomic<uint32_t> s_gameFrames { 0 };
 std::atomic<int64_t> s_lastOwnPresent { 0 }; // steady clock ticks of the pacer's last own present
+std::atomic<int64_t> s_lastHighPresent { 0 }; // only 4X+ and dynamic work, never fixed 2X/3X
 std::atomic<int64_t> s_lastChange { 0 };     // steady clock ticks of the game's last multiplier change
 std::atomic<bool> s_dynamic { false };       // the game's Dynamic MFG: the pacer presents every count (2X..6X)
 std::atomic<uint32_t> s_dynMax { 0 };
@@ -58,6 +59,7 @@ std::string s_brakeOffWhy;
 // The driver's Anti-Lag 2 sleep at 4X+ as ll_antilag2 last set it: -1 never asked, 0 off (OpenFGAntiLagAt4X false),
 // 1 on, 2 turned off by its watch (s_al2Why)
 std::atomic<int> s_al2State { -1 };
+std::atomic<int64_t> s_lastAl2Update { 0 };
 std::mutex s_al2Mutex;
 std::string s_al2Why;
 
@@ -354,6 +356,13 @@ struct Job
     bool hasReal = false;      // the real frame is in the set's copy
     bool noReal = false;        // it will not come (Streamline went straight through)
 };
+
+void NoteOwnPresent(Clock::time_point t)
+{
+    s_lastOwnPresent = t.time_since_epoch().count();
+    if (PacerOwnFrames() >= 3 || PacerDynamic())
+        s_lastHighPresent = t.time_since_epoch().count();
+}
 
 class Pacer;
 std::shared_mutex s_pacerMutex;
@@ -2547,7 +2556,7 @@ class Pacer final : public IDXGISwapChain4
                     _jobGapFirst = gap;
             }
             _lastShown = t, _declareUntil = t + std::chrono::seconds(2);
-            s_lastOwnPresent = t.time_since_epoch().count();
+            NoteOwnPresent(t);
 #ifdef OPENFG_PACER_STANDALONE
             if (FILE* f = Trace())
                 fprintf(f, "P %.4f\n", Ms(t.time_since_epoch()));
@@ -2874,10 +2883,19 @@ class Pacer final : public IDXGISwapChain4
         else if (mode == 1 || mode == 2)
             out += "; no check yet (5 s after it starts sleeping)";
 
-        switch (s_al2State.load())
+        switch (PacerAntiLagStatus())
         {
         case -1:
-            out += "; driver Anti-Lag 2 sleep: not called by the game";
+            out += "; driver Anti-Lag 2: no recent Update";
+            break;
+        case 3:
+            out += "; driver Anti-Lag 2: last Update accepted with sleep enabled at 2X/3X";
+            break;
+        case 4:
+            out += "; driver Anti-Lag 2: last Update requested sleep off";
+            break;
+        case 5:
+            out += "; driver Anti-Lag 2: no driver context or Update failed";
             break;
         case 0:
             out += "; driver Anti-Lag 2 sleep at 4X+: off (OpenFGAntiLagAt4X false)";
@@ -3276,6 +3294,7 @@ IDXGISwapChain1* WrapWithPacer(IDXGISwapChain1* inner, IUnknown* gameQueueUnknow
     {
         std::unique_lock lock(s_pacerMutex);
         s_pacer = pacer;
+        s_al2State = -1;
         s_installed = true;
         s_fed = fed;
     }
@@ -3472,6 +3491,16 @@ void PacerAntiLagAt4X(int state, const char* why)
     }
 
     s_al2State = state;
+    s_lastAl2Update = Clock::now().time_since_epoch().count();
+}
+
+int PacerAntiLagStatus()
+{
+    const auto last = s_lastAl2Update.load();
+    if (!last || Clock::now().time_since_epoch().count() - last >=
+                     std::chrono::duration_cast<Clock::duration>(std::chrono::seconds(3)).count())
+        return -1;
+    return s_al2State.load();
 }
 
 bool PacerPresenting() { return t_presenting; }
@@ -3479,6 +3508,13 @@ bool PacerPresenting() { return t_presenting; }
 bool MultiplierChangedRecently()
 {
     const int64_t last = s_lastChange.load();
+    return last != 0 && Clock::now().time_since_epoch().count() - last <
+                            std::chrono::duration_cast<Clock::duration>(std::chrono::seconds(3)).count();
+}
+
+bool PacerHighRecently()
+{
+    const int64_t last = s_lastHighPresent.load();
     return last != 0 && Clock::now().time_since_epoch().count() - last <
                             std::chrono::duration_cast<Clock::duration>(std::chrono::seconds(3)).count();
 }

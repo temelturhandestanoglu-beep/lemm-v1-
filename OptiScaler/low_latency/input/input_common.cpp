@@ -66,6 +66,34 @@ bool InputCommon::deinit_current_tech()
     return false;
 }
 
+static ForceReflex latency_override(LowLatencyMode output, bool xefgPaced, bool onPresent)
+{
+    const auto& state = State::Instance();
+    auto& force = Config::Instance()->FN_ForceReflex;
+    const auto requested = force.value_or_default();
+
+    // AntiLag 2 handles fixed DLSSG counts. XeLL outside XeFG and LatencyFlex need the multi-frame guard.
+    const bool multiFrame = state.dlssgLastSetMode == sl::DLSSGMode::eDynamic ||
+                            (state.dlssgDetectedInterpolationCount > 1 && output != LowLatencyMode::AntiLag2);
+    const bool guard = multiFrame && output != LowLatencyMode::Reflex && output != LowLatencyMode::FpsLimiter &&
+                       !xefgPaced && requested != ForceReflex::ForceEnable;
+
+    // OpenFG can switch counts live. Keep the guard local to the output, including its first sleep.
+    // The detected count can still describe the last generated frame after the game switches FG off.
+    if (state.openFgActive)
+        return guard && state.dlssgLastSetMode != sl::DLSSGMode::eOff ? ForceReflex::ForceDisable : requested;
+
+    // Other providers keep the existing one-time override on entry to multi-frame generation.
+    static bool lastMultiFrame = false;
+    if (onPresent && !std::exchange(lastMultiFrame, multiFrame) && guard)
+    {
+        LOG_INFO("Multi frame generation, disabling {}", magic_enum::enum_name(output));
+        force.set_volatile_value(ForceReflex::ForceDisable);
+    }
+
+    return force.value_or_default();
+}
+
 bool InputCommon::init_tech(IUnknown* pDevice, API api, LowLatencyMode desiredMode)
 {
     if (!currently_active_tech.load() && delay_deinit == 0)
@@ -114,7 +142,8 @@ bool InputCommon::init_tech(IUnknown* pDevice, API api, LowLatencyMode desiredMo
             failed_output = desiredMode;
             failed_time = std::chrono::steady_clock::now();
             isInitialized = try_init(std::make_shared<LatencyFlex>(), "LatencyFlex (Fallback)");
-            if (isInitialized)
+            // OpenFG retries the requested output after failed_time. Only activeOutput should name the fallback.
+            if (isInitialized && !State::Instance().openFgActive)
             {
                 Config::Instance()->LowLatencyOutput.set_volatile_value(LowLatencyMode::LatencyFlex);
             }
@@ -126,8 +155,9 @@ bool InputCommon::init_tech(IUnknown* pDevice, API api, LowLatencyMode desiredMo
             output_api = api;
 
             // XeFG needs XeLL in low latency mode, disabling it only stops sending the sleep and marker calls
-            current_tech->set_forced_mode(xefg_paced());
-            current_tech->set_low_latency_override(Config::Instance()->FN_ForceReflex.value_or_default());
+            const bool xefgPaced = xefg_paced();
+            current_tech->set_forced_mode(xefgPaced);
+            current_tech->set_low_latency_override(latency_override(activeOutput, xefgPaced, false));
 
             apply_sleep_mode(current_tech.get()); // Restore any potential sleep mode
             return true;
@@ -1368,28 +1398,10 @@ void InputCommon::update()
     {
         bool xefgPaced = xefg_paced();
 
-        // LatencyFlex and XeLL without XeFG fall apart with more than 1 generated DLSSG frame, AntiLag 2 only with
-        // Dynamic MFG (its frame types come from the presents, dlssg_present). Only when it starts, Force State can be
-        // changed back afterwards. The FPS Limiter doesn't care.
-        // Force State back at 2X or off
-
-        static bool lastMultiFrame = false;
-        bool multiFrame = state.dlssgLastSetMode == sl::DLSSGMode::eDynamic ||
-                          (state.dlssgDetectedInterpolationCount > 1 && activeOutput != LowLatencyMode::AntiLag2);
-
-        if (!std::exchange(lastMultiFrame, multiFrame) && multiFrame && activeOutput != LowLatencyMode::Reflex &&
-            activeOutput != LowLatencyMode::FpsLimiter && !xefgPaced &&
-            Config::Instance()->FN_ForceReflex.value_or_default() != ForceReflex::ForceEnable)
-        {
-
-            LOG_INFO("Multi frame generation, disabling {}", magic_enum::enum_name(activeOutput));
-            Config::Instance()->FN_ForceReflex.set_volatile_value(ForceReflex::ForceDisable);
-        }
-
         // OptiScaler's XeFG can start and stop at any time
         static bool lastXefgPaced = false;
         static ForceReflex lastOverride = ForceReflex::InGame;
-        auto lowLatencyOverride = Config::Instance()->FN_ForceReflex.value_or_default();
+        auto lowLatencyOverride = latency_override(activeOutput, xefgPaced, true);
         current_tech->set_low_latency_override(lowLatencyOverride);
         current_tech->set_forced_mode(xefgPaced);
 

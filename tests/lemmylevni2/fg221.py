@@ -1,7 +1,8 @@
 """Portable regression probes for 2.1.21; use real control code with synthetic resources and time."""
 from pathlib import Path
 import subprocess, tempfile, runpy
-runpy.run_path(str(Path(__file__).with_name("pacer_lifetime221.py")))
+for test in ("pacer_lifetime221.py", "openfg_latency221.py", "openfg_input221.py"):
+    runpy.run_path(str(Path(__file__).with_name(test)))
 root = Path(__file__).resolve().parents[2]
 opti = root / 'OptiScaler'
 header = (opti / 'Config.h').read_text()
