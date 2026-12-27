@@ -31,7 +31,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-sys.path[:0] = [str(ROOT / "koruma/quiet"), str(ROOT / "eksen")]
+sys.path[:0] = [str(ROOT / "eksen"), str(ROOT / "koruma/quiet")]
 import quiet as q
 import axis
 
