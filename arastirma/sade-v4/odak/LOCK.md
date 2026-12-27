@@ -6,7 +6,7 @@
 
 ## Deney
 
-[Önceki seride](SUPPORT.md) Mica kısmi geçmişten hareketle iki katkıyı onarıyordu. Aynı işlem rengi de oynatabiliyordu. Yeni model renk yönünü giriş X ve ikinci geçiş Q ile belirliyor. İlk geçiş P ve taşınan düzeltme, ortak parlaklığa katılıyor. Yasal RGB sınırında önce renk korunuyor. Son kodlamada tek bir kanal farklı yuvarlanabilir. Flint birleşik, Jasper stil başına orantılı bütçe kullanıyor. Slate ve Chert aynı katsayıların yarım kod sınırlarına ek pay bırakan eşleri. Çalışma sırasında stil seçimi, önceki ekran RGB’si veya V3 erişimi yok. Etki ve kare sunum ayarları değiştirilmedi.
+[Önceki seride](SUPPORT.md) Mica kısmi geçmişten hareketle iki katkıyı onarıyordu. Aynı işlem rengi de oynatabiliyordu. Yeni model renk yönünü giriş X ve ikinci geçiş Q ile belirliyor. İlk geçiş P ve taşınan düzeltme, ortak parlaklığa katılıyor. Yasal RGB sınırında önce renk korunuyor. Son kodlamada tek bir kanal farklı yuvarlanabilir. Flint birleşik, Jasper stil başına orantılı bütçe kullanıyor. Slate ve Chert aynı katsayıların yarım kod sınırlarına ek pay bırakan eşleri. Çalışma sırasında stil seçimi, önceki çıktı RGB’si veya V3 erişimi yok. Shader yavaş harekette hız 0,25’in altındaysa önceki giriş merkeziyle farkı kullanabiliyor. Fern bu farkı vermiyor. Etki ve kare sunum ayarları değiştirilmedi.
 
 ### Yazılımsal Vulkan
 
@@ -28,16 +28,16 @@ Jasper’da düz iz %47,58, düz dalgalanma %30,76, dokulu iz %36,41, dokulu dal
 
 [Bağımsız Fern sınavı](FERN.md) önceden sabitlendi. Aşağıdaki değerler FP16 → RGB8 kodlamasında Jasper’ın sonuçları. Diğer sahneler tekrarlanan kontroller. Her sahnede 32 farklı koşul var.
 
-| Sahne | Açılma izi V3 → Jasper | İz kaybı | Duruş RGB V3 → Jasper | Duruş kaybı |
+| Sahne | Açılma izi V3 → Jasper | İz kaybı | Son duruş RGB MAE V3 → Jasper | Duruş kaybı |
 |---|---|---:|---|---:|
 | Fern, ince dal ve ışık | 1,7407 → 1,6268 | 1 | 1,9444 → 2,7742 | 32 |
 | Driftwall, dönen teller | 4,5429 → 4,0245 | 3 | 4,4472 → 5,4691 | 16 |
 | Chase, takip | 3,7991 → 3,7708 | 15 | 3,9088 → 6,1003 | 32 |
 | Glint, saç ve parlama | 1,3259 → 1,1200 | 6 | 1,5939 → 2,1874 | 32 |
 
-- Fern’de merkez ve dört komşu aynı renk kaldığında Jasper’ın RGB hatası 1,8988 → 2,2754. 32 koşuldan 31’inde yükseldi. Aynı renkte yüzey değiştiren grupta V3 sabitken 77 yeni renk adımı görüldü. Genel zamansal RMS 3,1516 → 2,9397 düştü.
+- Fern’de yüzey değişirken merkez ve dört komşu aynı renk kaldığında Jasper’ın RGB hatası 1,8988 → 2,2754. 32 koşuldan 31’inde yükseldi. Aynı renkte yüzey değiştiren grupta V3’ün renk farkları sabitken 77 yeni renk adımı görüldü. Genel zamansal RMS 3,1516 → 2,9397 düştü.
 - Jasper’da V3’e göre en büyük kare gerilemesi 30 × 22, 30 kare/s, ince ağ, faz 0 ve doğru vektörlerde 18. karede 1,7464 → 3,2024. Aynı koşulda 15. karede (21, 6) renk hatası 4 → 17. En büyük 5 × 5 alan gerilemesi 45 × 33, 50 kare/s, ince ağ, faz 1 ve bozuk vektörlerde 8. karenin (20, 13) merkezinde 2,6683 → 4,7776. İlk kare 0.
-- [Uzun CPU dizisinde](evidence/long_lock.json) 48 × 27 ve 80 × 45, 30/45/60/90 kare/s, iki ağ ve iki fazda 24 saniyelik 32 koşul, toplam 43.200 kare var. Doğru ve bozuk vektörle duruş RGB hatası sırasıyla 5,3330 → 7,2556 ve 5,4526 → 7,2938. Her grupta 32 kayıp. Aynı sırada zamansal hata 0,7073 → 0,5060 ve 1,1391 → 0,8926. Bozuk vektörle bir koşulda zamansal kayıp kaldı.
+- [Uzun CPU dizisinde](evidence/long_lock.json) 48 × 27 ve 80 × 45, 30/45/60/90 kare/s, iki ağ ve iki fazda 24 saniyelik 32 koşul, toplam 43.200 kare var. Doğru ve bozuk vektörle duruşta ham RGB hatasının RMS değeri sırasıyla 5,3330 → 7,2556 ve 5,4526 → 7,2938. Her grupta 32 kayıp. Aynı sırada zamansal hata 0,7073 → 0,5060 ve 1,1391 → 0,8926. Bozuk vektörle bir koşulda zamansal kayıp kaldı.
 - [Kod değişimi sınavında](evidence/lockprobe.json) yalnız P değiştiğinde dört yöntemde de beş güven düzeyi ve iki fazın her birinde V3’ün renk farkı sabit olan 162.196 örnekte bir kodu aşan yeni adım yok. Q veya P ile Q ters yönde değişince bu özellik kayboluyor. Ayrı 48 koşullu [kör sınavda](evidence/blind_lock.json) Jasper’da iki dalgalanma kaybı ve beş yeni adım var.
 
 | Aday | 192 çizgi, iki renk | 192 çizgi, boş eş | 2.304 çizgi, iki renk | N1 | N3 | N3 kaybı / 288 |
@@ -50,7 +50,7 @@ Jasper’da düz iz %47,58, düz dalgalanma %30,76, dokulu iz %36,41, dokulu dal
 | Jasper | 74 | 56 | 622 | 7,63752 | 4,25986 | 247 |
 | Chert | 78 | 56 | 634 | 7,63752 | 4,25988 | 247 |
 
-İlk üç sütun V3 sabitken bir kodu aşan yeni renk olayı sayıları. Aynı koşulda birden fazla olay oluşabilir. [192 çizgi](evidence/lines_lock.json) ve [2.304 aktarım koşulu](evidence/transfer_lock.json) ayrı tutuldu.
+İlk üç sütun V3’ün renk farkları sabitken bir kodu aşan yeni renk olayı sayıları. Aynı koşulda birden fazla olay oluşabilir. [192 çizgi](evidence/lines_lock.json) ve [2.304 aktarım koşulu](evidence/transfer_lock.json) ayrı tutuldu.
 
 ### NVIDIA ve donanım
 

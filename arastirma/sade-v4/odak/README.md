@@ -1,12 +1,22 @@
 # Odak • Sade V4 3,00
 
-## 18. seri · Renk farklarını ve etkinin alt sınırını birlikte korumak
+## Son tamamlanan kayıt · 18 seri ve 71 aday
+
+**3,00 geçmedi. V3 korunuyor.** [Renk yönü](LOCK.md) deneyinde Jasper düz koyu duvardaki sekiz ve dokulu koyu yüzeydeki dört yazılımsal Vulkan koşulunun tamamında ortalama izi ve dalgalanmayı azalttı. Buna rağmen 192 çizgi koşulunda 74 yeni renk adımı, [Fern](FERN.md) sınavında 32 duruş kaybı ve [ayrılan NVIDIA bölgelerinde](LOCKENERGY.md) %4,96 daha yüksek N3 hatası var. Gerçek donanım ölçülmedi. 2,00 ve 1,00 bekliyor. [Komutlar, CI kayıtları ve çevrimdışı rapor](LOCK-REPLAY.md) · [Kayıplar](evidence/lock_regressions.json) · [Kaynak araştırması](RESEARCH.md).
+
+## 19. seri · Renk değişiminin ve parlaklığın ayrı izlenmesi
+
+- [Ortak yuvarlama](CELL.md) 74 olayı 16’ya indirdi, ama sekiz sorunsuz konumu bozdu. [Yerel kayıtlar](CELLLINES.md) hangi adreslerin değiştiğini gösteriyor. [Q’nun bir kodluk hareketinde](QSTEPS.md) çift duyarlıkta bile tamsayı, yasal aralık ve özdeşlik ayrı sınırlamalar getiriyor.
+- [Sabit giriş rengi](COLOURFLOOR.md), [basit Q katsayısı](ANCHORBOUND.md) ve [ortak parlaklık sınırı](GREYBOX.md) incelendi. [Terim seçimi ve eğitim](SPARSEGREY.md) 96 bölgeyle sınırlı. Bu kayıtlar 18. serideki Jasper sonuçlarına eklenemez.
+- [19. seri planı](GROVE-PLAN.md) 8 ve 16 terimde renk onarımını ayırıyor. [Ridge sınavı](RIDGE-SCENE.md) 02b0d0f kaydında, hiçbir yöntem çalıştırılmadan sabitlendi. Bütün adaylar ve eşikler sabitlenene kadar bu veriden puan üretme. [Mevcut güven kanalı](TRANSPORTCOST.md) bit düzeyinde kayıpsız ek işaret saklayamıyor.
+
+## 18. serinin başlangıç notu · Renk farklarını ve etkinin alt sınırını birlikte korumak
 
 [İlk tanı](QUANTGUARD.md) yarı güvende P bir kod değiştiğinde Mica’nın 52.860 / 47.990 yeni adımını 0 / 0’a indirdi. V3’ün renk farkının sabit olduğu alt küme ölçüldü. Q değiştiğinde 376 / 431 adım kaldı. Tam güvende Q etkisi 1,93268 ile 1,94’ün altında. Yöntem reddedildi. Sonraki hesapta merkez ile son sınırlamayı birlikte çöz. Çıktıdan sonra yapılan müdahalelerin renk ve ayrıntı maliyetini ayrıca denetle. Önce 96 eğitim bölgesinde bütün koşulları sabitle. 18. seri için henüz derlenmiş yeni bir aday yok.
 
 [Karşılıklı komşuluk](AXISFIT.md) tek başına her üç stilde N1 ve N3’ü birlikte iyileştirmedi. [Yanlış yüzeyi ayırt etme](CONFIDENCE.md) deneyinde hareketle taşınan girdi daha iyi sıralama sağladı. İzin verilen kaynaklardan hızlı harekette bu bilgiyi ek okuma olmadan edinme ihtimalini denetle. Karşılaştırmada güncel RGB aynı kalırken farklı yüzey gelen ve aynı yüzeyde gölge değişen örnekler ayrılmalı. Bu amaçla [Fern](FERN-SCENE.md) yeni sınavı sabitlendi. Adaylar sabitlenmeden bu sınavda sonuç üretme. Driftwall artık bilinen karşı örnektir.
 
-## Son tamamlanan kayıt · 17 seri ve 67 aday
+## Önceki kayıt · 17 seri ve 67 aday
 
 **3,00 geçmedi. V3 kullanımda kalıyor.** [Karşı katkı](SUPPORT.md) deneyinde Mica düz koyu yüzeyde ortalama izi %46,85, dalgalanmayı %24,19 ve ani ışık hatasını %52,63 azalttı. 90 Hz’de gerileme, 192 çizgi koşulunda 94 yeni renk adımı, N1 ve son duruşta kayıp var. Donanım ölçümleri eksik. 2,00 ve 1,00 bekliyor.
 
