@@ -31,7 +31,7 @@ class MatchedTest(unittest.TestCase):
 
     def test_wrong_strengths(self):
         for method,info in g.EXTRA.items():
-            self.assertIn(info['strength'],('1','2'))
+            self.assertIn(info['strength'],('1','2','3'))
             self.assertEqual(set(info['bindings']),set(g.build.PAIR))
             self.assertTrue(all(len(v)==64 and v not in g.build.PAIRS['v3'] for v in info['bindings'].values()))
 
@@ -43,7 +43,7 @@ class MatchedTest(unittest.TestCase):
             for name in (*g.build.PAIR,*[str(j) for j in range(41)]):(original/name).write_bytes(b'x')
             for method,info in g.EXTRA.items():
                 with self.assertRaisesRegex(ValueError,'strength'):
-                    g.overlay(lab,lab/'assets/small',method,'3')
+                    g.overlay(lab,lab/'assets/small',method,'switch')
                 path=lab/info['path']
                 path.mkdir(parents=True)
                 for name in g.build.PAIR:(path/name).write_bytes(b'x')

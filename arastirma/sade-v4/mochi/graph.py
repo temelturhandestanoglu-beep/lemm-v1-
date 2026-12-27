@@ -116,7 +116,7 @@ def overlay(lab,root,method,strength):
 def workroot(lab,model,strength,method):
     root=lab/'assets'/model
     assets.check_tree(root,model,runtime=True)
-    if strength=='3':
+    if strength=='3' and method not in EXTRA:
         return root
     dest=lab/'power41'/strength/model
     if method in EXTRA:dest=dest.parent/(model+'-'+method)

@@ -23,6 +23,14 @@
     "path": "one/build/lilt",
     "strength": "1"
   },
+  "pergel": {
+    "bindings": {
+      "renodx_il_sade.spv": "196fa2c84470ca99ccd4fd70a9dac18e4002078ef111a76c42ebe34be280caea",
+      "renodx_il_sade_ga.spv": "190aa2e2324e7a0104873f8866824e0b245a92221bc8ec7d7dbf3f0ea62c31e2"
+    },
+    "path": "three/pergel",
+    "strength": "3"
+  },
   "rota": {
     "bindings": {
       "renodx_il_sade.spv": "95075c61d22f46d1708c891d9a4bc52707b2a8e72a83bb70362edcd129a72c17",
@@ -30,6 +38,14 @@
     },
     "path": "two/rota",
     "strength": "2"
+  },
+  "simetri": {
+    "bindings": {
+      "renodx_il_sade.spv": "8d0e7fd28bff1453bc483456b027b48b327cf07576db6116e834b2e9f767cedb",
+      "renodx_il_sade_ga.spv": "5f660ea24115647363120cdefc840f60282881d9cb175e28480c8cce80cea40d"
+    },
+    "path": "three/simetri",
+    "strength": "3"
   },
   "swell": {
     "bindings": {

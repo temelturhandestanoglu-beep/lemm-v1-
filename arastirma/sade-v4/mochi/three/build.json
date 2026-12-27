@@ -1,0 +1,99 @@
+{
+  "base": "9c496366f1591ba1f6b13e0fbe47ac8db9ddce1ad6e28adb71a8b6c5af64a803",
+  "fit": "d71970973a732cffd59605cc633b887f079e6f4bc062f44f4493e54fdf224de0",
+  "modes": {
+    "pergel": {
+      "hash": {
+        "renodx_il_sade.spv": "196fa2c84470ca99ccd4fd70a9dac18e4002078ef111a76c42ebe34be280caea",
+        "renodx_il_sade_ga.spv": "190aa2e2324e7a0104873f8866824e0b245a92221bc8ec7d7dbf3f0ea62c31e2",
+        "v.comp": "3a7dbfeb8fd0f31ddb1fdfb5b2a43b46095e21ed096fca2c1e8115260cfe4411"
+      },
+      "static": {
+        "renodx_il_sade.spv": {
+          "OpControlBarrier": 18,
+          "OpDot": 66,
+          "OpFAdd": 294,
+          "OpFDiv": 146,
+          "OpFMul": 244,
+          "OpImageFetch": 71,
+          "OpImageRead": 100,
+          "OpImageWrite": 47
+        },
+        "renodx_il_sade_ga.spv": {
+          "OpControlBarrier": 18,
+          "OpDot": 66,
+          "OpFAdd": 296,
+          "OpFDiv": 146,
+          "OpFMul": 245,
+          "OpImageFetch": 71,
+          "OpImageRead": 100,
+          "OpImageWrite": 47
+        }
+      }
+    },
+    "simetri": {
+      "hash": {
+        "renodx_il_sade.spv": "8d0e7fd28bff1453bc483456b027b48b327cf07576db6116e834b2e9f767cedb",
+        "renodx_il_sade_ga.spv": "5f660ea24115647363120cdefc840f60282881d9cb175e28480c8cce80cea40d",
+        "v.comp": "70ee8fdc5c5a04c91b0b58d009f87182b3ae1e0dca178db4805f4d7ecf1bbcd1"
+      },
+      "static": {
+        "renodx_il_sade.spv": {
+          "OpControlBarrier": 18,
+          "OpDot": 66,
+          "OpFAdd": 292,
+          "OpFDiv": 146,
+          "OpFMul": 244,
+          "OpImageFetch": 71,
+          "OpImageRead": 100,
+          "OpImageWrite": 47
+        },
+        "renodx_il_sade_ga.spv": {
+          "OpControlBarrier": 18,
+          "OpDot": 66,
+          "OpFAdd": 294,
+          "OpFDiv": 146,
+          "OpFMul": 245,
+          "OpImageFetch": 71,
+          "OpImageRead": 100,
+          "OpImageWrite": 47
+        }
+      }
+    },
+    "spar": {
+      "hash": {
+        "renodx_il_sade.spv": "a1b40afbe40ccbbce083376870699ade47a960959443f8e96e1f339c5fce8e81",
+        "renodx_il_sade_ga.spv": "3d9b74f4a00295ec5f8eb2cb367756178ae3d7f498ec3d67ffd8664b2b595513",
+        "v.comp": "9c496366f1591ba1f6b13e0fbe47ac8db9ddce1ad6e28adb71a8b6c5af64a803"
+      },
+      "static": {
+        "renodx_il_sade.spv": {
+          "OpControlBarrier": 18,
+          "OpDot": 71,
+          "OpFAdd": 391,
+          "OpFDiv": 165,
+          "OpFMul": 313,
+          "OpImageFetch": 71,
+          "OpImageRead": 102,
+          "OpImageWrite": 47
+        },
+        "renodx_il_sade_ga.spv": {
+          "OpControlBarrier": 18,
+          "OpDot": 71,
+          "OpFAdd": 393,
+          "OpFDiv": 165,
+          "OpFMul": 314,
+          "OpImageFetch": 71,
+          "OpImageRead": 102,
+          "OpImageWrite": 47
+        }
+      }
+    }
+  },
+  "script": "8d654213d7b313e497abb8ea757ee709300bed71f35ad9386337724b516b3ba4",
+  "tools": {
+    "glslangValidator": "3a4fb1feabbe3f2a61a42f067d67c0d2ee6a982ea863fb02c66b7aa271f830eb",
+    "spirv-dis": "3ace20d898230836c111aac904a1c566f2f9df58e75dc72ccce1897513fb5449",
+    "spirv-val": "f386e67676bc134802b6bfec6d96fff0f9437d0f60e4c97ee0afa59ab4f1c4ea"
+  }
+}

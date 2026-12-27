@@ -39,3 +39,9 @@ Bu satırlar hipotezdir. Bir yöntem başka yöntemden iyi sonuç ödünç alama
 ## NVIDIA eşleme sınırı
 
 [Önceki dokuz panelin incelemesi](../odak/REFSCOPE30.md) tek Witcher 3 görüntüsündeki üç stili ve bir, iki, üç gerçek geçişi ayırır. JPEG paneller, bu hareketli 320×320 desenin veya 640×384 yapay dizilerin eşlenmiş hedefleri değildir. Kesirli örnek konumunun ayrıntı sıralamasını değiştirebildiği biliniyor. Model ailesi, değerlendirme adedi, çözünürlük ve aşama eşleşmeden yüzde üstünlük verilemez. Üç Sade gücü resmî NVIDIA ayarı olarak kullanılamaz.
+
+## Ayrı güçler için derleme bağları
+
+[Deney çiftleri](pairs41.json) tek tek sabitlenir. [1,00 Chime, Swell ve Lilt](one/README.md), [2,00 Aralık ve Rota](two/README.md) ile [3,00 Pergel ve Simetri](three/PLAN.md) sadece kendi sabit güçlerinde denenebilir. Ara değerler ve güç geçişleri bu özel adaylar için doğrulanmadı. Adayları tek görüntü yöntemi gibi birleştirmiyoruz. [Eşlenik okuyucu](matched.py) sekiz karelik her kaydı ve tekrarını dosyadan yeniden denetler. Kaynağı yeniden kurup değişen piksel sayısının yürütme günlüğüyle eşleşmesini de zorunlu tutar.
+
+`wall` şeridin hiçbir karede uğramadığı merkezlerdir. Renk sıçraması, aynı model ve güçte V3'ün (R−G, B−G) adımı tam sıfırken adayın en az bir bileşende bir kodu aşmasıdır. Duvar ve açılan bölgedeki olaylar farklı paydalara aittir. Renk adımı iki kod olsa da iki kanalın zıt yönde birer kod değişimi buna yol açabilir. Bu sayılar görünen hatalı kare veya insan tarafından fark edilen olay sayısı değildir. Kaynak ile çıktı arasındaki RMS farkı yalnız etki büyüklüğünün bir göstergesidir. Daha küçük olması kaliteyi kanıtlamaz.

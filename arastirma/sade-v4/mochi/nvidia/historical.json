@@ -1,0 +1,1489 @@
+{
+  "candidate": "DLSSNR-AMD historical Linux",
+  "environment": {
+    "Pillow": "13.0.0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "inputs": {
+    "HDSilverAMD": "0e62cad68cc2358a76aceb29e017d5b827cb7311c31b94210970ff0059218abd",
+    "HDSilverNV": "8d5cb3cc1f3c5e47f8191a155c7c94e3eee1111739c403a54aae2a54f7f477b2",
+    "HDSmallAMD": "7c6a2720e0743a834e18f00be08febabd57e464d03aa3f9d3160691ce4079cde",
+    "HDSmallNV": "8fdaf826def6beacdd9de4da4bff00ee8a8c682a31a0fad6dac5775f30fc58b2",
+    "SilverAMD": "e1e4cfe8a7d42ee0b4f6ae3034e3b71a429b5e0e8006bf5bc6bbc19faf7b42b0",
+    "SilverNV": "a0d55e69f7af46c45aac8ba2939d2e020dfd1e5b9f08a2a0ce0b07c2c8b52baa",
+    "SmallAMD": "2296e38c9ad2dd7d9aa133c5fa2f8cc8148d082166313f33a968a67a57f0d2b9",
+    "SmallNV": "6a5884cd5ad2651854b6569860be15fbe4e50ae4ca7879cf293bfa4a8f1c8e48"
+  },
+  "method": "single",
+  "pairs": {
+    "Silver1080": {
+      "colour": {
+        "chroma_bias": 0.010018558,
+        "chroma_mae": 0.36525818,
+        "de00_mean": 0.647498282,
+        "de00_p95": 1.387900808,
+        "de00_p99": 1.94575742,
+        "de00_peak": 6.725179939,
+        "de76_mean": 0.728651489,
+        "lightness_bias": 0.175093796,
+        "lightness_mae": 0.384403996,
+        "peak_amd": [
+          25,
+          23,
+          20
+        ],
+        "peak_ngx": [
+          45,
+          41,
+          32
+        ],
+        "peak_xy": [
+          1003,
+          1067
+        ]
+      },
+      "full": {
+        "absolute_sum": 5632996,
+        "contrast_amd": 9.253632632,
+        "contrast_mae": 0.198248689,
+        "contrast_ngx": 9.320927957,
+        "de00_mean": 0.647498282,
+        "edges": {
+          "amd_mean": 6.242138146,
+          "gradient_mae": 0.610974475,
+          "ngx_mean": 6.325473972,
+          "pairs": 4144200,
+          "reversed": 0,
+          "strong": 1036382,
+          "weak": 619472
+        },
+        "mae": 0.905509902,
+        "psnr_db": 45.559730877,
+        "squared_sum": 11244846,
+        "ssim": 0.996833078,
+        "xywh": [
+          0,
+          0,
+          1920,
+          1080
+        ],
+        "y_amd": 91.209337214,
+        "y_bias": 0.415568104,
+        "y_mae": 0.899668419,
+        "y_ngx": 90.79376911
+      },
+      "regions": {
+        "dark_wood": {
+          "absolute_sum": 406615,
+          "contrast_amd": 9.871763901,
+          "contrast_mae": 0.160049931,
+          "contrast_ngx": 9.861265445,
+          "de00_mean": 0.686420511,
+          "edges": {
+            "amd_mean": 7.448255902,
+            "gradient_mae": 0.541452507,
+            "ngx_mean": 7.491542889,
+            "pairs": 258450,
+            "reversed": 0,
+            "strong": 86934,
+            "weak": 48017
+          },
+          "mae": 1.045820473,
+          "psnr_db": 45.560273931,
+          "squared_sum": 702715,
+          "ssim": 0.998000538,
+          "xywh": [
+            1335,
+            649,
+            480,
+            270
+          ],
+          "y_amd": 45.430387255,
+          "y_bias": 1.018054708,
+          "y_mae": 1.071729647,
+          "y_ngx": 44.412332546
+        },
+        "face_surround": {
+          "absolute_sum": 178922,
+          "contrast_amd": 12.540398235,
+          "contrast_mae": 0.316150672,
+          "contrast_ngx": 12.700120919,
+          "de00_mean": 0.816259228,
+          "edges": {
+            "amd_mean": 7.173535662,
+            "gradient_mae": 0.824508152,
+            "ngx_mean": 7.29134239,
+            "pairs": 92862,
+            "reversed": 0,
+            "strong": 24509,
+            "weak": 14972
+          },
+          "mae": 1.27830647,
+          "psnr_db": 42.999290861,
+          "squared_sum": 456226,
+          "ssim": 0.994854511,
+          "xywh": [
+            840,
+            472,
+            288,
+            162
+          ],
+          "y_amd": 105.098119324,
+          "y_bias": 0.396229222,
+          "y_mae": 1.22842064,
+          "y_ngx": 104.701890102
+        },
+        "rail": {
+          "absolute_sum": 315458,
+          "contrast_amd": 10.143060719,
+          "contrast_mae": 0.197482698,
+          "contrast_ngx": 10.226613819,
+          "de00_mean": 0.601160755,
+          "edges": {
+            "amd_mean": 6.584859352,
+            "gradient_mae": 0.587053097,
+            "ngx_mean": 6.657510862,
+            "pairs": 258450,
+            "reversed": 0,
+            "strong": 69815,
+            "weak": 39587
+          },
+          "mae": 0.811363169,
+          "psnr_db": 46.169459858,
+          "squared_sum": 610746,
+          "ssim": 0.997227707,
+          "xywh": [
+            510,
+            348,
+            480,
+            270
+          ],
+          "y_amd": 119.476130398,
+          "y_bias": 0.367223702,
+          "y_mae": 0.785796628,
+          "y_ngx": 119.108906696
+        },
+        "sky": {
+          "absolute_sum": 171341,
+          "contrast_amd": 0.699851707,
+          "contrast_mae": 0.072851221,
+          "contrast_ngx": 0.699916192,
+          "de00_mean": 0.395212694,
+          "edges": {
+            "amd_mean": 0.566977082,
+            "gradient_mae": 0.452135514,
+            "ngx_mean": 0.56607501,
+            "pairs": 258450,
+            "reversed": 0,
+            "strong": 0,
+            "weak": 0
+          },
+          "mae": 0.440691872,
+          "psnr_db": 51.323350809,
+          "squared_sum": 186411,
+          "ssim": 0.996495633,
+          "xywh": [
+            768,
+            90,
+            480,
+            270
+          ],
+          "y_amd": 163.289427733,
+          "y_bias": 0.167357594,
+          "y_mae": 0.436269113,
+          "y_ngx": 163.122070139
+        }
+      },
+      "structure": {
+        "levels": [
+          {
+            "centres": 2043700,
+            "cs": 0.997169369,
+            "shape": [
+              1080,
+              1920
+            ],
+            "ssim": 0.996833078
+          },
+          {
+            "centres": 503500,
+            "cs": 0.998313595,
+            "shape": [
+              540,
+              960
+            ],
+            "ssim": 0.998031567
+          },
+          {
+            "centres": 122200,
+            "cs": 0.999020959,
+            "shape": [
+              270,
+              480
+            ],
+            "ssim": 0.998817179
+          },
+          {
+            "centres": 28750,
+            "cs": 0.99929452,
+            "shape": [
+              135,
+              240
+            ],
+            "ssim": 0.999179821
+          },
+          {
+            "centres": 6270,
+            "cs": 0.999517341,
+            "shape": [
+              67,
+              120
+            ],
+            "ssim": 0.999448292
+          }
+        ],
+        "ms_ssim": 0.998857337,
+        "ssim": 0.996833078
+      },
+      "tiles": {
+        "extremes": {
+          "colour": {
+            "absolute_sum": 14309,
+            "contrast_amd": 3.176475086,
+            "contrast_mae": 1.120261287,
+            "contrast_ngx": 4.296736373,
+            "de00_mean": 3.612651444,
+            "edges": {
+              "amd_mean": 2.72369837,
+              "gradient_mae": 1.348680435,
+              "ngx_mean": 3.670207428,
+              "pairs": 1104,
+              "reversed": 0,
+              "strong": 111,
+              "weak": 109
+            },
+            "mae": 8.280671296,
+            "psnr_db": 29.334290602,
+            "squared_sum": 130977,
+            "ssim": 0.911396026,
+            "xywh": [
+              1056,
+              1032,
+              24,
+              24
+            ],
+            "y_amd": 20.331995833,
+            "y_bias": -8.623420833,
+            "y_mae": 8.623420833,
+            "y_ngx": 28.955416667
+          },
+          "contrast": {
+            "absolute_sum": 4221,
+            "contrast_amd": 29.696044041,
+            "contrast_mae": 2.04529799,
+            "contrast_ngx": 31.741342031,
+            "de00_mean": 1.349349444,
+            "edges": {
+              "amd_mean": 9.834581522,
+              "gradient_mae": 1.242706341,
+              "ngx_mean": 10.628352717,
+              "pairs": 1104,
+              "reversed": 0,
+              "strong": 489,
+              "weak": 414
+            },
+            "mae": 2.442708333,
+            "psnr_db": 36.91300969,
+            "squared_sum": 22873,
+            "ssim": 0.994042472,
+            "xywh": [
+              936,
+              528,
+              24,
+              24
+            ],
+            "y_amd": 59.148382292,
+            "y_bias": -1.765073264,
+            "y_mae": 2.360992708,
+            "y_ngx": 60.913455556
+          },
+          "mae": {
+            "absolute_sum": 14615,
+            "contrast_amd": 4.47838541,
+            "contrast_mae": 1.169907716,
+            "contrast_ngx": 5.646040879,
+            "de00_mean": 3.339023528,
+            "edges": {
+              "amd_mean": 3.318977355,
+              "gradient_mae": 1.467406341,
+              "ngx_mean": 4.339102536,
+              "pairs": 1104,
+              "reversed": 0,
+              "strong": 153,
+              "weak": 146
+            },
+            "mae": 8.45775463,
+            "psnr_db": 29.214854791,
+            "squared_sum": 134629,
+            "ssim": 0.920691679,
+            "xywh": [
+              1080,
+              1056,
+              24,
+              24
+            ],
+            "y_amd": 24.056310764,
+            "y_bias": -8.814621875,
+            "y_mae": 8.814621875,
+            "y_ngx": 32.870932639
+          },
+          "ssim": {
+            "absolute_sum": 12611,
+            "contrast_amd": 2.453281616,
+            "contrast_mae": 1.004075731,
+            "contrast_ngx": 3.432816019,
+            "de00_mean": 3.277184213,
+            "edges": {
+              "amd_mean": 3.156244565,
+              "gradient_mae": 1.335457246,
+              "ngx_mean": 3.969359783,
+              "pairs": 1104,
+              "reversed": 0,
+              "strong": 132,
+              "weak": 82
+            },
+            "mae": 7.298032407,
+            "psnr_db": 30.097331162,
+            "squared_sum": 109873,
+            "ssim": 0.883618922,
+            "xywh": [
+              1032,
+              1032,
+              24,
+              24
+            ],
+            "y_amd": 19.546444097,
+            "y_bias": -7.694030208,
+            "y_mae": 7.783830208,
+            "y_ngx": 27.240474306
+          }
+        },
+        "previous": {
+          "count": 3600,
+          "mae_max": 8.457755,
+          "mae_p95": 1.768576,
+          "max_xy": [
+            1080,
+            1056
+          ],
+          "side": 24
+        }
+      }
+    },
+    "Silver1440": {
+      "colour": {
+        "chroma_bias": 0.002886339,
+        "chroma_mae": 0.32594898,
+        "de00_mean": 0.549768544,
+        "de00_p95": 1.190007526,
+        "de00_p99": 1.67831921,
+        "de00_peak": 5.556944778,
+        "de76_mean": 0.609792374,
+        "lightness_bias": 0.035706479,
+        "lightness_mae": 0.270987487,
+        "peak_amd": [
+          194,
+          202,
+          213
+        ],
+        "peak_ngx": [
+          199,
+          209,
+          210
+        ],
+        "peak_xy": [
+          989,
+          628
+        ]
+      },
+      "full": {
+        "absolute_sum": 7268620,
+        "contrast_amd": 8.42899445,
+        "contrast_mae": 0.144103922,
+        "contrast_ngx": 8.441601219,
+        "de00_mean": 0.549768544,
+        "edges": {
+          "amd_mean": 5.568992517,
+          "gradient_mae": 0.528702677,
+          "ngx_mean": 5.576367137,
+          "pairs": 7368800,
+          "reversed": 2,
+          "strong": 1612665,
+          "weak": 807160
+        },
+        "mae": 0.657246455,
+        "psnr_db": 47.993476371,
+        "squared_sum": 11414488,
+        "ssim": 0.99759504,
+        "xywh": [
+          0,
+          0,
+          2560,
+          1440
+        ],
+        "y_amd": 91.196129197,
+        "y_bias": 0.084055545,
+        "y_mae": 0.6385766,
+        "y_ngx": 91.112073652
+      },
+      "regions": {
+        "dark_wood": {
+          "absolute_sum": 380147,
+          "contrast_amd": 9.610429815,
+          "contrast_mae": 0.130822046,
+          "contrast_ngx": 9.604969964,
+          "de00_mean": 0.540487494,
+          "edges": {
+            "amd_mean": 7.034280659,
+            "gradient_mae": 0.481459348,
+            "ngx_mean": 7.027546295,
+            "pairs": 459800,
+            "reversed": 0,
+            "strong": 143343,
+            "weak": 67225
+          },
+          "mae": 0.549981192,
+          "psnr_db": 49.812178045,
+          "squared_sum": 469317,
+          "ssim": 0.998640191,
+          "xywh": [
+            1780,
+            866,
+            640,
+            360
+          ],
+          "y_amd": 43.647538438,
+          "y_bias": 0.222931624,
+          "y_mae": 0.535671872,
+          "y_ngx": 43.424606814
+        },
+        "face_surround": {
+          "absolute_sum": 295604,
+          "contrast_amd": 10.870291961,
+          "contrast_mae": 0.249979048,
+          "contrast_ngx": 10.937081486,
+          "de00_mean": 0.755894938,
+          "edges": {
+            "amd_mean": 6.277806938,
+            "gradient_mae": 0.714527193,
+            "ngx_mean": 6.330651741,
+            "pairs": 165288,
+            "reversed": 0,
+            "strong": 38255,
+            "weak": 21021
+          },
+          "mae": 1.187966178,
+          "psnr_db": 42.724125341,
+          "squared_sum": 864120,
+          "ssim": 0.995137121,
+          "xywh": [
+            1120,
+            630,
+            384,
+            216
+          ],
+          "y_amd": 106.551933435,
+          "y_bias": -0.294911552,
+          "y_mae": 1.152527621,
+          "y_ngx": 106.846844987
+        },
+        "rail": {
+          "absolute_sum": 509022,
+          "contrast_amd": 9.140795501,
+          "contrast_mae": 0.151088674,
+          "contrast_ngx": 9.157501282,
+          "de00_mean": 0.549228344,
+          "edges": {
+            "amd_mean": 5.742152285,
+            "gradient_mae": 0.523921194,
+            "ngx_mean": 5.750597489,
+            "pairs": 459800,
+            "reversed": 0,
+            "strong": 106346,
+            "weak": 52273
+          },
+          "mae": 0.736432292,
+          "psnr_db": 46.626250859,
+          "squared_sum": 977370,
+          "ssim": 0.997699835,
+          "xywh": [
+            680,
+            464,
+            640,
+            360
+          ],
+          "y_amd": 121.325173563,
+          "y_bias": -0.179052208,
+          "y_mae": 0.717518634,
+          "y_ngx": 121.504225772
+        },
+        "sky": {
+          "absolute_sum": 234583,
+          "contrast_amd": 0.647855723,
+          "contrast_mae": 0.065038748,
+          "contrast_ngx": 0.645979028,
+          "de00_mean": 0.349359265,
+          "edges": {
+            "amd_mean": 0.53341255,
+            "gradient_mae": 0.38633493,
+            "ngx_mean": 0.531155622,
+            "pairs": 459800,
+            "reversed": 0,
+            "strong": 0,
+            "weak": 0
+          },
+          "mae": 0.339385127,
+          "psnr_db": 52.7204781,
+          "squared_sum": 240235,
+          "ssim": 0.997204528,
+          "xywh": [
+            1024,
+            120,
+            640,
+            360
+          ],
+          "y_amd": 166.57651867,
+          "y_bias": 0.093238456,
+          "y_mae": 0.327817506,
+          "y_ngx": 166.483280214
+        }
+      },
+      "structure": {
+        "levels": [
+          {
+            "centres": 3646500,
+            "cs": 0.997703414,
+            "shape": [
+              1440,
+              2560
+            ],
+            "ssim": 0.99759504
+          },
+          {
+            "centres": 901700,
+            "cs": 0.998728361,
+            "shape": [
+              720,
+              1280
+            ],
+            "ssim": 0.998641907
+          },
+          {
+            "centres": 220500,
+            "cs": 0.999325273,
+            "shape": [
+              360,
+              640
+            ],
+            "ssim": 0.999260286
+          },
+          {
+            "centres": 52700,
+            "cs": 0.999553763,
+            "shape": [
+              180,
+              320
+            ],
+            "ssim": 0.999509282
+          },
+          {
+            "centres": 12000,
+            "cs": 0.999660836,
+            "shape": [
+              90,
+              160
+            ],
+            "ssim": 0.999634434
+          }
+        ],
+        "ms_ssim": 0.99917716,
+        "ssim": 0.99759504
+      },
+      "tiles": {
+        "extremes": {
+          "colour": {
+            "absolute_sum": 16276,
+            "contrast_amd": 9.957603587,
+            "contrast_mae": 0.536213614,
+            "contrast_ngx": 10.438779674,
+            "de00_mean": 2.185522074,
+            "edges": {
+              "amd_mean": 7.743134476,
+              "gradient_mae": 1.147934375,
+              "ngx_mean": 8.15908881,
+              "pairs": 1984,
+              "reversed": 0,
+              "strong": 771,
+              "weak": 569
+            },
+            "mae": 5.298177083,
+            "psnr_db": 32.855947924,
+            "squared_sum": 103492,
+            "ssim": 0.991513795,
+            "xywh": [
+              1312,
+              800,
+              32,
+              32
+            ],
+            "y_amd": 80.169851562,
+            "y_bias": -5.121367773,
+            "y_mae": 5.12515332,
+            "y_ngx": 85.291219336
+          },
+          "contrast": {
+            "absolute_sum": 9935,
+            "contrast_amd": 10.742496561,
+            "contrast_mae": 0.965375356,
+            "contrast_ngx": 11.694796748,
+            "de00_mean": 1.480954443,
+            "edges": {
+              "amd_mean": 7.043052117,
+              "gradient_mae": 1.056621976,
+              "ngx_mean": 7.549367843,
+              "pairs": 1984,
+              "reversed": 0,
+              "strong": 584,
+              "weak": 475
+            },
+            "mae": 3.234049479,
+            "psnr_db": 36.770972043,
+            "squared_sum": 42015,
+            "ssim": 0.991178035,
+            "xywh": [
+              1280,
+              800,
+              32,
+              32
+            ],
+            "y_amd": 54.880352344,
+            "y_bias": -3.137535742,
+            "y_mae": 3.204018945,
+            "y_ngx": 58.017888086
+          },
+          "mae": {
+            "absolute_sum": 16276,
+            "contrast_amd": 9.957603587,
+            "contrast_mae": 0.536213614,
+            "contrast_ngx": 10.438779674,
+            "de00_mean": 2.185522074,
+            "edges": {
+              "amd_mean": 7.743134476,
+              "gradient_mae": 1.147934375,
+              "ngx_mean": 8.15908881,
+              "pairs": 1984,
+              "reversed": 0,
+              "strong": 771,
+              "weak": 569
+            },
+            "mae": 5.298177083,
+            "psnr_db": 32.855947924,
+            "squared_sum": 103492,
+            "ssim": 0.991513795,
+            "xywh": [
+              1312,
+              800,
+              32,
+              32
+            ],
+            "y_amd": 80.169851562,
+            "y_bias": -5.121367773,
+            "y_mae": 5.12515332,
+            "y_ngx": 85.291219336
+          },
+          "ssim": {
+            "absolute_sum": 11769,
+            "contrast_amd": 5.00734208,
+            "contrast_mae": 0.407094499,
+            "contrast_ngx": 5.289830452,
+            "de00_mean": 1.709656609,
+            "edges": {
+              "amd_mean": 4.410225706,
+              "gradient_mae": 1.382774093,
+              "ngx_mean": 4.709003427,
+              "pairs": 1984,
+              "reversed": 0,
+              "strong": 327,
+              "weak": 246
+            },
+            "mae": 3.831054688,
+            "psnr_db": 35.018302137,
+            "squared_sum": 62903,
+            "ssim": 0.974667782,
+            "xywh": [
+              1344,
+              800,
+              32,
+              32
+            ],
+            "y_amd": 49.101308594,
+            "y_bias": -3.244660352,
+            "y_mae": 3.736436133,
+            "y_ngx": 52.345968945
+          }
+        },
+        "previous": {
+          "count": 3600,
+          "mae_max": 5.298177,
+          "mae_p95": 1.258805,
+          "max_xy": [
+            1312,
+            800
+          ],
+          "side": 32
+        }
+      }
+    },
+    "Small1080": {
+      "colour": {
+        "chroma_bias": 0.006335707,
+        "chroma_mae": 0.288436482,
+        "de00_mean": 0.502695517,
+        "de00_p95": 1.081166258,
+        "de00_p99": 1.492403847,
+        "de00_peak": 4.759215566,
+        "de76_mean": 0.548266247,
+        "lightness_bias": 0.003263896,
+        "lightness_mae": 0.244385736,
+        "peak_amd": [
+          173,
+          175,
+          136
+        ],
+        "peak_ngx": [
+          185,
+          192,
+          148
+        ],
+        "peak_xy": [
+          755,
+          428
+        ]
+      },
+      "full": {
+        "absolute_sum": 3581319,
+        "contrast_amd": 9.781860843,
+        "contrast_mae": 0.13899336,
+        "contrast_ngx": 9.770060841,
+        "de00_mean": 0.502695517,
+        "edges": {
+          "amd_mean": 6.770108087,
+          "gradient_mae": 0.539543497,
+          "ngx_mean": 6.751572956,
+          "pairs": 4144200,
+          "reversed": 0,
+          "strong": 1101749,
+          "weak": 500025
+        },
+        "mae": 0.575700714,
+        "psnr_db": 49.154957782,
+        "squared_sum": 4913951,
+        "ssim": 0.997763851,
+        "xywh": [
+          0,
+          0,
+          1920,
+          1080
+        ],
+        "y_amd": 90.376993395,
+        "y_bias": -0.005482307,
+        "y_mae": 0.580275899,
+        "y_ngx": 90.382475702
+      },
+      "regions": {
+        "dark_wood": {
+          "absolute_sum": 163239,
+          "contrast_amd": 10.085757812,
+          "contrast_mae": 0.11639267,
+          "contrast_ngx": 10.080201389,
+          "de00_mean": 0.463519303,
+          "edges": {
+            "amd_mean": 7.814150787,
+            "gradient_mae": 0.457953791,
+            "ngx_mean": 7.808127159,
+            "pairs": 258450,
+            "reversed": 0,
+            "strong": 90084,
+            "weak": 40271
+          },
+          "mae": 0.419853395,
+          "psnr_db": 51.517697694,
+          "squared_sum": 178253,
+          "ssim": 0.99886393,
+          "xywh": [
+            1335,
+            649,
+            480,
+            270
+          ],
+          "y_amd": 40.789184282,
+          "y_bias": 0.058927042,
+          "y_mae": 0.435259934,
+          "y_ngx": 40.730257241
+        },
+        "face_surround": {
+          "absolute_sum": 117115,
+          "contrast_amd": 13.414655632,
+          "contrast_mae": 0.200871545,
+          "contrast_ngx": 13.415676378,
+          "de00_mean": 0.637836314,
+          "edges": {
+            "amd_mean": 7.979001611,
+            "gradient_mae": 0.749252215,
+            "ngx_mean": 7.964429765,
+            "pairs": 92862,
+            "reversed": 0,
+            "strong": 26058,
+            "weak": 12488
+          },
+          "mae": 0.836726966,
+          "psnr_db": 46.766614828,
+          "squared_sum": 191623,
+          "ssim": 0.995943919,
+          "xywh": [
+            840,
+            472,
+            288,
+            162
+          ],
+          "y_amd": 101.647925403,
+          "y_bias": -0.181384872,
+          "y_mae": 0.822283792,
+          "y_ngx": 101.829310275
+        },
+        "rail": {
+          "absolute_sum": 232478,
+          "contrast_amd": 10.867687312,
+          "contrast_mae": 0.145426312,
+          "contrast_ngx": 10.845033251,
+          "de00_mean": 0.504522677,
+          "edges": {
+            "amd_mean": 7.26059413,
+            "gradient_mae": 0.564283646,
+            "ngx_mean": 7.233092877,
+            "pairs": 258450,
+            "reversed": 0,
+            "strong": 75631,
+            "weak": 32575
+          },
+          "mae": 0.597937243,
+          "psnr_db": 48.768863257,
+          "squared_sum": 335676,
+          "ssim": 0.997613977,
+          "xywh": [
+            510,
+            348,
+            480,
+            270
+          ],
+          "y_amd": 117.490898333,
+          "y_bias": 0.045386904,
+          "y_mae": 0.596345114,
+          "y_ngx": 117.445511429
+        },
+        "sky": {
+          "absolute_sum": 127580,
+          "contrast_amd": 0.679242539,
+          "contrast_mae": 0.068089912,
+          "contrast_ngx": 0.67944131,
+          "de00_mean": 0.353698471,
+          "edges": {
+            "amd_mean": 0.526144344,
+            "gradient_mae": 0.377332264,
+            "ngx_mean": 0.525712128,
+            "pairs": 258450,
+            "reversed": 0,
+            "strong": 0,
+            "weak": 0
+          },
+          "mae": 0.32813786,
+          "psnr_db": 52.893646632,
+          "squared_sum": 129850,
+          "ssim": 0.997163638,
+          "xywh": [
+            768,
+            90,
+            480,
+            270
+          ],
+          "y_amd": 164.1590069,
+          "y_bias": -0.00419948,
+          "y_mae": 0.318724582,
+          "y_ngx": 164.16320638
+        }
+      },
+      "structure": {
+        "levels": [
+          {
+            "centres": 2043700,
+            "cs": 0.997822919,
+            "shape": [
+              1080,
+              1920
+            ],
+            "ssim": 0.997763851
+          },
+          {
+            "centres": 503500,
+            "cs": 0.998775475,
+            "shape": [
+              540,
+              960
+            ],
+            "ssim": 0.998729955
+          },
+          {
+            "centres": 122200,
+            "cs": 0.999378767,
+            "shape": [
+              270,
+              480
+            ],
+            "ssim": 0.999344528
+          },
+          {
+            "centres": 28750,
+            "cs": 0.999695595,
+            "shape": [
+              135,
+              240
+            ],
+            "ssim": 0.999671739
+          },
+          {
+            "centres": 6270,
+            "cs": 0.999797801,
+            "shape": [
+              67,
+              120
+            ],
+            "ssim": 0.999783446
+          }
+        ],
+        "ms_ssim": 0.99926539,
+        "ssim": 0.997763851
+      },
+      "tiles": {
+        "extremes": {
+          "colour": {
+            "absolute_sum": 5869,
+            "contrast_amd": 41.824486246,
+            "contrast_mae": 0.928614054,
+            "contrast_ngx": 42.457795887,
+            "de00_mean": 1.450541499,
+            "edges": {
+              "amd_mean": 25.067961775,
+              "gradient_mae": 1.546683333,
+              "ngx_mean": 25.582598732,
+              "pairs": 1104,
+              "reversed": 0,
+              "strong": 792,
+              "weak": 538
+            },
+            "mae": 3.396412037,
+            "psnr_db": 35.312293036,
+            "squared_sum": 33067,
+            "ssim": 0.997991674,
+            "xywh": [
+              744,
+              408,
+              24,
+              24
+            ],
+            "y_amd": 153.63365625,
+            "y_bias": -3.523927083,
+            "y_mae": 3.629717361,
+            "y_ngx": 157.157583333
+          },
+          "contrast": {
+            "absolute_sum": 5869,
+            "contrast_amd": 41.824486246,
+            "contrast_mae": 0.928614054,
+            "contrast_ngx": 42.457795887,
+            "de00_mean": 1.450541499,
+            "edges": {
+              "amd_mean": 25.067961775,
+              "gradient_mae": 1.546683333,
+              "ngx_mean": 25.582598732,
+              "pairs": 1104,
+              "reversed": 0,
+              "strong": 792,
+              "weak": 538
+            },
+            "mae": 3.396412037,
+            "psnr_db": 35.312293036,
+            "squared_sum": 33067,
+            "ssim": 0.997991674,
+            "xywh": [
+              744,
+              408,
+              24,
+              24
+            ],
+            "y_amd": 153.63365625,
+            "y_bias": -3.523927083,
+            "y_mae": 3.629717361,
+            "y_ngx": 157.157583333
+          },
+          "mae": {
+            "absolute_sum": 5869,
+            "contrast_amd": 41.824486246,
+            "contrast_mae": 0.928614054,
+            "contrast_ngx": 42.457795887,
+            "de00_mean": 1.450541499,
+            "edges": {
+              "amd_mean": 25.067961775,
+              "gradient_mae": 1.546683333,
+              "ngx_mean": 25.582598732,
+              "pairs": 1104,
+              "reversed": 0,
+              "strong": 792,
+              "weak": 538
+            },
+            "mae": 3.396412037,
+            "psnr_db": 35.312293036,
+            "squared_sum": 33067,
+            "ssim": 0.997991674,
+            "xywh": [
+              744,
+              408,
+              24,
+              24
+            ],
+            "y_amd": 153.63365625,
+            "y_bias": -3.523927083,
+            "y_mae": 3.629717361,
+            "y_ngx": 157.157583333
+          },
+          "ssim": {
+            "absolute_sum": 2362,
+            "contrast_amd": 2.794315534,
+            "contrast_mae": 0.189788598,
+            "contrast_ngx": 2.917764375,
+            "de00_mean": 0.752171507,
+            "edges": {
+              "amd_mean": 3.998011232,
+              "gradient_mae": 1.016231159,
+              "ngx_mean": 4.19795471,
+              "pairs": 1104,
+              "reversed": 0,
+              "strong": 117,
+              "weak": 80
+            },
+            "mae": 1.366898148,
+            "psnr_db": 43.384796848,
+            "squared_sum": 5154,
+            "ssim": 0.984743188,
+            "xywh": [
+              1056,
+              576,
+              24,
+              24
+            ],
+            "y_amd": 163.845475347,
+            "y_bias": -0.69135625,
+            "y_mae": 1.290467361,
+            "y_ngx": 164.536831597
+          }
+        },
+        "previous": {
+          "count": 3600,
+          "mae_max": 3.396412,
+          "mae_p95": 1.058478,
+          "max_xy": [
+            744,
+            408
+          ],
+          "side": 24
+        }
+      }
+    },
+    "Small1440": {
+      "colour": {
+        "chroma_bias": -0.01392823,
+        "chroma_mae": 0.295296544,
+        "de00_mean": 0.503434645,
+        "de00_p95": 1.07691675,
+        "de00_p99": 1.489635483,
+        "de00_peak": 5.073618381,
+        "de76_mean": 0.55138053,
+        "lightness_bias": -0.004545681,
+        "lightness_mae": 0.238533173,
+        "peak_amd": [
+          236,
+          207,
+          174
+        ],
+        "peak_ngx": [
+          235,
+          216,
+          178
+        ],
+        "peak_xy": [
+          1416,
+          1047
+        ]
+      },
+      "full": {
+        "absolute_sum": 6259690,
+        "contrast_amd": 8.978511943,
+        "contrast_mae": 0.133882553,
+        "contrast_ngx": 8.992475857,
+        "de00_mean": 0.503434645,
+        "edges": {
+          "amd_mean": 6.124119278,
+          "gradient_mae": 0.542660703,
+          "ngx_mean": 6.138298425,
+          "pairs": 7368800,
+          "reversed": 1,
+          "strong": 1800396,
+          "weak": 905514
+        },
+        "mae": 0.566016529,
+        "psnr_db": 49.399805261,
+        "squared_sum": 8257024,
+        "ssim": 0.997581999,
+        "xywh": [
+          0,
+          0,
+          2560,
+          1440
+        ],
+        "y_amd": 90.645685787,
+        "y_bias": 0.004081644,
+        "y_mae": 0.567418655,
+        "y_ngx": 90.641604143
+      },
+      "regions": {
+        "dark_wood": {
+          "absolute_sum": 317557,
+          "contrast_amd": 10.471625592,
+          "contrast_mae": 0.128829514,
+          "contrast_ngx": 10.506648103,
+          "de00_mean": 0.492694037,
+          "edges": {
+            "amd_mean": 7.850601989,
+            "gradient_mae": 0.509337222,
+            "ngx_mean": 7.881575809,
+            "pairs": 459800,
+            "reversed": 0,
+            "strong": 160527,
+            "weak": 81670
+          },
+          "mae": 0.45942853,
+          "psnr_db": 50.952021528,
+          "squared_sum": 360979,
+          "ssim": 0.99864024,
+          "xywh": [
+            1780,
+            866,
+            640,
+            360
+          ],
+          "y_amd": 42.809201362,
+          "y_bias": -0.15903951,
+          "y_mae": 0.478561518,
+          "y_ngx": 42.968240872
+        },
+        "face_surround": {
+          "absolute_sum": 203433,
+          "contrast_amd": 11.047200043,
+          "contrast_mae": 0.193556759,
+          "contrast_ngx": 11.069276434,
+          "de00_mean": 0.637057638,
+          "edges": {
+            "amd_mean": 6.773377029,
+            "gradient_mae": 0.7254918,
+            "ngx_mean": 6.804773156,
+            "pairs": 165288,
+            "reversed": 0,
+            "strong": 41099,
+            "weak": 21611
+          },
+          "mae": 0.817551601,
+          "psnr_db": 46.865958326,
+          "squared_sum": 332959,
+          "ssim": 0.995371207,
+          "xywh": [
+            1120,
+            630,
+            384,
+            216
+          ],
+          "y_amd": 100.907708143,
+          "y_bias": -0.069946383,
+          "y_mae": 0.794083165,
+          "y_ngx": 100.977654526
+        },
+        "rail": {
+          "absolute_sum": 411886,
+          "contrast_amd": 9.654966003,
+          "contrast_mae": 0.130347121,
+          "contrast_ngx": 9.685587691,
+          "de00_mean": 0.505245479,
+          "edges": {
+            "amd_mean": 6.311254937,
+            "gradient_mae": 0.548165754,
+            "ngx_mean": 6.340530012,
+            "pairs": 459800,
+            "reversed": 0,
+            "strong": 119347,
+            "weak": 62202
+          },
+          "mae": 0.595899884,
+          "psnr_db": 49.0930134,
+          "squared_sum": 553838,
+          "ssim": 0.997409295,
+          "xywh": [
+            680,
+            464,
+            640,
+            360
+          ],
+          "y_amd": 116.338679105,
+          "y_bias": -0.038908354,
+          "y_mae": 0.582579111,
+          "y_ngx": 116.377587459
+        },
+        "sky": {
+          "absolute_sum": 316049,
+          "contrast_amd": 0.636609868,
+          "contrast_mae": 0.074408993,
+          "contrast_ngx": 0.636388258,
+          "de00_mean": 0.385772681,
+          "edges": {
+            "amd_mean": 0.517811892,
+            "gradient_mae": 0.381108666,
+            "ngx_mean": 0.518496777,
+            "pairs": 459800,
+            "reversed": 0,
+            "strong": 0,
+            "weak": 0
+          },
+          "mae": 0.457246817,
+          "psnr_db": 51.308911346,
+          "squared_sum": 332501,
+          "ssim": 0.997149207,
+          "xywh": [
+            1024,
+            120,
+            640,
+            360
+          ],
+          "y_amd": 164.98302564,
+          "y_bias": 0.38955096,
+          "y_mae": 0.461191743,
+          "y_ngx": 164.59347468
+        }
+      },
+      "structure": {
+        "levels": [
+          {
+            "centres": 3646500,
+            "cs": 0.997627991,
+            "shape": [
+              1440,
+              2560
+            ],
+            "ssim": 0.997581999
+          },
+          {
+            "centres": 901700,
+            "cs": 0.998648059,
+            "shape": [
+              720,
+              1280
+            ],
+            "ssim": 0.998614842
+          },
+          {
+            "centres": 220500,
+            "cs": 0.99931547,
+            "shape": [
+              360,
+              640
+            ],
+            "ssim": 0.999291495
+          },
+          {
+            "centres": 52700,
+            "cs": 0.999671001,
+            "shape": [
+              180,
+              320
+            ],
+            "ssim": 0.99965427
+          },
+          {
+            "centres": 12000,
+            "cs": 0.999787822,
+            "shape": [
+              90,
+              160
+            ],
+            "ssim": 0.999776872
+          }
+        ],
+        "ms_ssim": 0.999194557,
+        "ssim": 0.997581999
+      },
+      "tiles": {
+        "extremes": {
+          "colour": {
+            "absolute_sum": 5809,
+            "contrast_amd": 21.223462964,
+            "contrast_mae": 0.666071355,
+            "contrast_ngx": 21.744678507,
+            "de00_mean": 1.018706195,
+            "edges": {
+              "amd_mean": 16.467212702,
+              "gradient_mae": 0.97109375,
+              "ngx_mean": 16.780479032,
+              "pairs": 1984,
+              "reversed": 0,
+              "strong": 1220,
+              "weak": 749
+            },
+            "mae": 1.890950521,
+            "psnr_db": 40.150117754,
+            "squared_sum": 19297,
+            "ssim": 0.997056927,
+            "xywh": [
+              1184,
+              992,
+              32,
+              32
+            ],
+            "y_amd": 85.038242773,
+            "y_bias": -1.660931055,
+            "y_mae": 1.969124805,
+            "y_ngx": 86.699173828
+          },
+          "contrast": {
+            "absolute_sum": 5809,
+            "contrast_amd": 21.223462964,
+            "contrast_mae": 0.666071355,
+            "contrast_ngx": 21.744678507,
+            "de00_mean": 1.018706195,
+            "edges": {
+              "amd_mean": 16.467212702,
+              "gradient_mae": 0.97109375,
+              "ngx_mean": 16.780479032,
+              "pairs": 1984,
+              "reversed": 0,
+              "strong": 1220,
+              "weak": 749
+            },
+            "mae": 1.890950521,
+            "psnr_db": 40.150117754,
+            "squared_sum": 19297,
+            "ssim": 0.997056927,
+            "xywh": [
+              1184,
+              992,
+              32,
+              32
+            ],
+            "y_amd": 85.038242773,
+            "y_bias": -1.660931055,
+            "y_mae": 1.969124805,
+            "y_ngx": 86.699173828
+          },
+          "mae": {
+            "absolute_sum": 6268,
+            "contrast_amd": 10.746203996,
+            "contrast_mae": 0.663921746,
+            "contrast_ngx": 10.680233204,
+            "de00_mean": 0.975876284,
+            "edges": {
+              "amd_mean": 7.410370464,
+              "gradient_mae": 0.830120968,
+              "ngx_mean": 7.392574294,
+              "pairs": 1984,
+              "reversed": 0,
+              "strong": 595,
+              "weak": 225
+            },
+            "mae": 2.040364583,
+            "psnr_db": 39.604145585,
+            "squared_sum": 21882,
+            "ssim": 0.991019228,
+            "xywh": [
+              1184,
+              960,
+              32,
+              32
+            ],
+            "y_amd": 63.97609043,
+            "y_bias": -1.090213281,
+            "y_mae": 2.160176563,
+            "y_ngx": 65.066303711
+          },
+          "ssim": {
+            "absolute_sum": 3477,
+            "contrast_amd": 6.343394693,
+            "contrast_mae": 0.362149421,
+            "contrast_ngx": 6.37754264,
+            "de00_mean": 0.858044063,
+            "edges": {
+              "amd_mean": 4.093829335,
+              "gradient_mae": 1.230240222,
+              "ngx_mean": 4.184969153,
+              "pairs": 1984,
+              "reversed": 1,
+              "strong": 266,
+              "weak": 173
+            },
+            "mae": 1.131835938,
+            "psnr_db": 43.787630885,
+            "squared_sum": 8351,
+            "ssim": 0.981436155,
+            "xywh": [
+              2432,
+              640,
+              32,
+              32
+            ],
+            "y_amd": 28.073051953,
+            "y_bias": -0.54967793,
+            "y_mae": 1.204308398,
+            "y_ngx": 28.622729883
+          }
+        },
+        "previous": {
+          "count": 3600,
+          "mae_max": 2.040365,
+          "mae_p95": 0.94401,
+          "max_xy": [
+            1184,
+            960
+          ],
+          "side": 32
+        }
+      }
+    }
+  },
+  "reference": "NGX",
+  "scene": "Tomb Raider 2013",
+  "source": "mochizuki0323/DLSSNR-AMD v0.1.2-alpha-hotfix docs/ngx-verification",
+  "sources": {
+    "baseline.json": "97895165a209c824ccf38bd9cce5a8e63dcf896953b70861745eb405ec2b25df",
+    "compare.py": "65ccf993f58dd31c18246d84fb7051387eab0311ac55d39f9eb986a0c63898f0",
+    "historical.py": "578f370d7e8e3e33f8c5fc531718d2978c93a07bef21d092f99cf44054362911"
+  },
+  "versions": {
+    "Silver": "310.8.0",
+    "Small": "310.9.16"
+  }
+}
