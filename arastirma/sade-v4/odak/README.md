@@ -1,5 +1,15 @@
 # Odak • Sade V4 3,00
 
+## 35. tur · Açılan çizgi ve sahne geçişi
+
+**V3 kullanımda.** [İlk Drift sonucu](DRIFT34.md) Pinion için 12 koşulun 3'ünde dalgalanmanın arttığını gösterdi. [405 çizgi merkezi](DRIFTLOSS35.md) ve [ilk görünür kare](WIRETRACE35.md) kaybın yerini açıklıyor. [Mast deneyi](MAST35-PLAN.md), [Drift tekrarı](DRIFTRERUN35.md) ve yalnız Pawl'ın aday olduğu [Cut](CUT33-PLAN.md) ayrı çalışmalardır. [İlk Cut günlük hatası](CUTFIX35.md) ayrı kaydedildi.
+
+## 29–34. turlar · 3,00
+
+- [Rudder, Skeg, Tiller](RUDDER34.md) koyu fren enerjisini düşürdü fakat sıçramaları artırdı. [Fren denetimi](BRAKECHECK34.md) · [Pawl seçimi](SELECT34.md).
+- [Pawl, Ratchet, Axle](PAWL33.md) ve [yeni taşma](HALOCHECK33.md). 52 koşullu önceki raporu [report33.py](report33.py) üretir. [Heddle](HEDDLE32.md) Pinion'a göre net 158 sıçramayı giderdi, aynı konumlarda 499 yeni olay da var.
+- [Pinion](PINION31.md), [Drift ön kaydı](DRIFT30.md), [Weft](WEFT30.md), [Harbor](HARBOR30.md), [NVIDIA kıyasının kapsamı](REFSCOPE30.md) ve [Plait grubunun reddi](PLAIT29.md). İlk sınamalar daha sonraki yöntemler için geliştirme verisidir.
+
 ## 28. seri · Shuttle ve koyu çizgi kenarları
 
 **V3 kullanımda.** [Shuttle](SHUTTLE28.md) 44 geliştirme koşulunda 487.668 merkezde, ilk altı görünür karenin V3’e göre toplam iz hatasını %74,04, zamansal RMS’i %34,43 ve renk RMS’ini %46,48 düşürdü. Her merkez aynı ağırlıkta. Üç hata da Tenon'a göre 28 koşulda azaldı, 16 koşulda değişmedi. V3 sabitken 11.303 sıçrama var. Tenon'a göre 137 olay giderildi, o ölçütte yeni olay yok. İki levhanın önünden geçtiği dört çapraz desen koşulunda iki modelin RGB8 izleri birebir aynı. Sıradaki sorun [koyu zeminde renkli çizgi komşuluğu](BRAKE28.md). Phaseveil'de zemin ve kamera sabit. [Hareketli kamera sınavı](HARBOR28.md) ayrı.
