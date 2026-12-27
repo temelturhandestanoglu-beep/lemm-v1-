@@ -115,7 +115,12 @@ class Arithmetic(unittest.TestCase):
         t = (np.full((2,2,3),.5),)*3+(None,0,np.zeros((2,2,3)),np.zeros((2,2,3)),
              np.ones((2,2)),np.zeros((2,2)),np.zeros((2,2,2)))
         G.freeze(t[:3]+t[5:])
-        state = m,{}
+        state = SimpleNamespace(**vars(m),memo={})
+        state.q.sat = lambda x:x
+        state.q.model = lambda x,op:x
+        raw,goal,_ = c.stream(t[0][None],t[9][None],t[7][None],"wide",0,state)
+        np.testing.assert_array_equal(raw[0,:,:,0,:],goal[0])
+        self.assertEqual(len(state.memo),1)
         k,v = c.display(t,state,True)
         self.assertEqual(k,V.digest(t))
         self.assertTrue((v==.5).all())

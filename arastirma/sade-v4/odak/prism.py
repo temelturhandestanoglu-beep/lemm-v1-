@@ -64,8 +64,8 @@ def load():
                            glade=V.load_path("glademodel.py"))
 
 
-def display(t,state,check):
-    m,memo = state
+def display(t,m,check):
+    memo = m.memo
     assert len(t)==10 and t[3] is None
     assert all(not a.flags.writeable for a in t if isinstance(a,np.ndarray))
     key = V.digest(t)
@@ -157,7 +157,7 @@ def response(error,which,zones,rows,top,idx):
 
 def case(geometry,op,phase,guide,models,idx,peaks):
     images,guides,_,_,d = geometry
-    state = (models,{})
+    state = SimpleNamespace(**vars(models),memo={})
     streams = {k:stream(images[k],guides[k][guide],d["trust"],op,phase,state) for k in G.STREAMS}
     check_light(images,{k:q[1] for k,q in streams.items()},d)
     result = {}
