@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Lemmylevni 2.1.20 — tek kurulum ve bakım menüsü.
+  Lemmylevni 2.1.21 — tek kurulum ve bakım menüsü.
 .DESCRIPTION
   KUR.bat veya KUR.bat -OyunKlasoru 'D:\Oyunlar\Oyun' -Islem Kur
   -Islem Onar modelleri doğrular. -Islem Kaldir kurulum kaydına göre 32 veya 64 bit kaldırmayı seçer.
@@ -27,9 +27,10 @@ $paket = Split-Path -Parent $PSScriptRoot
 $psExe = Join-Path $PSHOME 'powershell.exe'
 
 $kurulumKilidi = $null
-$geriAl = [Collections.Stack]::new()
+. (Join-Path $PSScriptRoot 'Recovery.ps1')
 function Yaz([string]$m, [string]$renk = 'Gray') { Write-Host $m -ForegroundColor $renk }
 function Bitir([int]$kod) {
+    Close-LmRecovery
     if ($null -ne $kurulumKilidi) { $kurulumKilidi.Dispose() }
     if (-not $Sessiz) {
         Write-Host ''
@@ -37,23 +38,7 @@ function Bitir([int]$kod) {
     }
     exit $kod
 }
-function GeriAl {
-    # Replay only successful writes from this invocation, in reverse order.
-    while ($geriAl.Count) {
-        $kayit = $geriAl.Pop()
-        try {
-            Yazilabilir $kayit.Hedef -SadeceYol
-            if ($kayit.Yedek) { Yazilabilir $kayit.Yedek -SadeceYol }
-            if ((Sha256 $kayit.Hedef) -ne $kayit.Ozet) {
-                Yaz "Kurulum sırasında değişen dosya korundu: $($kayit.Hedef)" 'Yellow'
-            } elseif ($null -ne $kayit.Ini) {
-                DosyaYaz $kayit.Hedef { param($yol) [IO.File]::WriteAllBytes($yol, $kayit.Ini) }
-            } elseif ($kayit.Yedek) {
-                DosyaYaz $kayit.Hedef { param($yol) [IO.File]::Copy($kayit.Yedek, $yol) }
-            } else { [IO.File]::Delete($kayit.Hedef) }
-        } catch { Yaz "Geri alınamadı: $($kayit.Hedef) $($_.Exception.Message)" 'Yellow' }
-    }
-}
+function GeriAl { Undo-LmChanges }
 function Hata([string]$m) {
     GeriAl
     Write-Host ''
@@ -80,14 +65,12 @@ function Sha256([string]$yol) {
     try { return ([BitConverter]::ToString($alg.ComputeHash($fs))).Replace('-', '').ToLowerInvariant() }
     finally { $fs.Dispose(); $alg.Dispose() }
 }
-# Write beside the destination. A failed copy never truncates a working DLL or a manifest.
+# Stage on the destination volume. A failed copy never truncates a working DLL or a manifest.
 function DosyaYaz([string]$hedef, [scriptblock]$yazici, [string]$beklenen = '') {
-    $tmp = Join-Path (Split-Path -Parent $hedef) ([IO.Path]::GetRandomFileName())
+    $tmp = New-LmStage
     try {
         & $yazici $tmp
-        if ($beklenen -and (Sha256 $tmp) -ne $beklenen) { throw "Dosya doğrulanamadı: $hedef" }
-        if ([IO.File]::Exists($hedef)) { [IO.File]::Replace($tmp, $hedef, [System.Management.Automation.Language.NullString]::Value) }
-        else { [IO.File]::Move($tmp, $hedef) }
+        Set-LmTarget $hedef -Expected $beklenen
     } finally { if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) } }
 }
 function Yazilabilir([string]$hedef, [switch]$SadeceYol) {
@@ -188,7 +171,7 @@ function AktifDosya([string]$yol) {
 }
 
 Yaz ''
-Yaz 'Lemmylevni 2.1.20' 'Cyan'
+Yaz 'Lemmylevni 2.1.21' 'Cyan'
 # A command-line folder keeps its original meaning. A double-click shows the single menu.
 if (-not $Islem) {
     $Islem = 'Kur'
@@ -219,6 +202,7 @@ $yeniKilit = $false
 $kurulumKilidi = [Threading.Mutex]::new($false, "Local\Lemmylevni-$anahtar", [ref]$yeniKilit)
 if (-not $yeniKilit) { Hata 'Bu klasörde başka bir kurulum veya bakım işlemi sürüyor.' }
 
+Open-LmRecovery $oyun
 foreach ($record in @('OptiScaler64\Lemmylevni-kurulum.txt','amd-presr-install.txt','Mochizuki-install.sha256')) {
     Yazilabilir (Join-Path $oyun $record) -SadeceYol
 }
@@ -242,6 +226,7 @@ if ($Islem -eq 'Kaldir') {
         else { Yaz '64 bit kurulum kaldırılır. Yedek klasörleri saklanır.' }
         if ((Sec 'Kayıtlı mod dosyaları ve modun ayarları kaldırılsın mı?' @('Vazgeç', 'Kaldır')) -ne 2) { exit 0 }
     }
+    Close-LmRecovery
     if ($x86) {
         & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Kaldir.ps1') -OyunKlasoru $oyun -Sessiz
     } else {
@@ -302,6 +287,7 @@ $kurulanlar = [System.Collections.Generic.List[string]]::new()
 $yedeklendi = $false
 
 function Kopyala([string]$kaynak, [string]$goreli) {
+    $goreli = $goreli.Replace('/','\')
     $hedef = Join-Path $oyun $goreli
     Yazilabilir $hedef -SadeceYol
     $ozet = Sha256 $kaynak
@@ -322,7 +308,6 @@ function Kopyala([string]$kaynak, [string]$goreli) {
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $hedef))
     try { DosyaYaz $hedef { param($yol) [IO.File]::Copy($kaynak, $yol) } $ozet }
     catch [IO.IOException] { Hata "$goreli yazılamadı: $($_.Exception.Message). Oyunu tamamen kapatıp tekrar deneyin." }
-    $geriAl.Push(@{ Hedef=$hedef; Yedek=$y; Ozet=$ozet; Ini=$null })
     $kurulanlar.Add($goreli)
     $ozetler[$goreli] = $ozet
 }
@@ -412,6 +397,7 @@ if ($makine -eq 0x8664) {
     $ek = @('-Backend', $secim)
     if ($nvDlssg) { $ek += @('-NvngxDlssg', $nvDlssg) }
     if ($nvDlss)  { $ek += @('-NvngxDlss', $nvDlss) }
+    Close-LmRecovery
     $log = & $psExe -NoProfile -ExecutionPolicy Bypass -File $setup -Root $paket -GameDir $oyun -Proxy $Proxy -NonInteractive -NoPause @ek
     if ($LASTEXITCODE -ne 0) {
         $log | Out-Host
@@ -480,8 +466,11 @@ if (Test-Path -LiteralPath $mevcutProxy -PathType Leaf) {
     }
 }
 
-foreach ($hedef in @($kayit, $mevcutProxy, "$oyun\$h\OptiScalerDx9Host.exe", "$oyun\$h\OptiScaler.dll",
-                      "$oyun\$h\MochizukiNrRuntime.dll", "$oyun\$h\OptiScaler.ini")) { Yazilabilir $hedef }
+Yazilabilir $kayit
+Yazilabilir $mevcutProxy
+foreach ($ad in 'OptiScalerDx9Host.exe','OptiScaler.dll','MochizukiNrRuntime.dll','OptiScaler.ini') {
+    Yazilabilir (Join-Path $oyun "$h\$ad")
+}
 Kopyala (Join-Path $paket 'x86\OptiScalerDx9Host.exe') "$h\OptiScalerDx9Host.exe"
 Kopyala (Join-Path $paket 'OptiScaler.dll') "$h\OptiScaler.dll"
 KlasorKopyala (Join-Path $paket 'OptiScaler') "$h\OptiScaler"
@@ -512,20 +501,14 @@ $yeniIni = -not (Test-Path -LiteralPath $ini -PathType Leaf)
 if ($yeniIni) {
     Kopyala (Join-Path $paket 'OptiScaler.ini') "$h\OptiScaler.ini"
     IniYaz $ini 'DlssNr' ([ordered]@{ Enabled = 'true'; PresentWithoutUpscaler = 'true' })
-    $geriAl.Peek().Ozet = Sha256 $ini
     IniYaz $ini 'FrameGen' ([ordered]@{ Enabled = 'true'; FGInput = 'upscaler'; FGOutput = 'xefg' })
-    $geriAl.Peek().Ozet = Sha256 $ini
     Yaz 'Yeni OptiScaler.ini: NR ölçeklemesiz yolda açık, kare üretimi XeFG.' 'Green'
 } else {
-    $oncekiIni = [IO.File]::ReadAllBytes($ini)
     $iniDegismis = !$ozetler.ContainsKey("$h\OptiScaler.ini") -or (Sha256 $ini) -ne $ozetler["$h\OptiScaler.ini"]
     Yaz 'Mevcut OptiScaler64\OptiScaler.ini korundu.' 'Green'
 }
 $secim = MotorSec $(if (-not $yeniIni) { IniOku $ini 'DlssNr' 'NrBackend' })
 IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })
-
-if ($yeniIni) { $geriAl.Peek().Ozet = Sha256 $ini }
-else { $geriAl.Push(@{ Hedef=$ini; Ozet=(Sha256 $ini); Ini=$oncekiIni; Yedek=$null }) }
 
 # Activate the bridge only after the matching host and runtime have been verified.
 Kopyala (Join-Path $paket "x86\$kopru") $kopru
@@ -533,13 +516,13 @@ Kopyala (Join-Path $paket "x86\$kopru") $kopru
 $iniBizim = $iniBizim -or $yeniIni
 if ($iniBizim -and !$iniDegismis) { $ozetler["$h\OptiScaler.ini"] = Sha256 $ini }
 if ($yedeklendi) { $yedekler.Add((Split-Path -Leaf $yedek)) }
-$icerik = @("# Lemmylevni 2.1.20 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
+$icerik = @("# Lemmylevni 2.1.21 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
           ($yedekler | Sort-Object -Unique | ForEach-Object { "yedek=$_" }) +
           ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" }) +
           ($guncellemeler | Sort-Object -Unique | ForEach-Object { "guncelleme=$_" }) +
           ($ozetler.Keys | Sort-Object | ForEach-Object { "ozet=$($ozetler[$_]) *$_" })
 DosyaYaz $kayit { param($yol) [IO.File]::WriteAllLines($yol, $icerik, [Text.UTF8Encoding]::new($false)) }
-$geriAl.Clear()
+Complete-LmChanges
 
 Yaz ''
 Yaz ('Kurulum bitti: {0} dosya.' -f ($kurulanlar | Sort-Object -Unique).Count) 'Green'

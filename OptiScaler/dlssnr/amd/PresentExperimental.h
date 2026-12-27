@@ -1318,8 +1318,10 @@ struct Context
         // A live setting change must not enable the stabilizer on an already delayed answer.
         const float strength = record ? Config::Instance()->MochizukiStabilizerStrength.value_or_default() : 0.f;
         bool refusedConsumer = false;
+        bool dualHaloApplied = false;
         if (record && mochizuki)
         {
+            in.dualHaloApplied = &dualHaloApplied;
             in.frameReuseEligible = flowValid && !foveated;
             in.fastMotionAvailable = flowValid;
             in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f;
@@ -1449,7 +1451,7 @@ struct Context
             const bool legacy = cfg.LemmyMatchMigrated;
             const bool match10 = rgb10 && PresentOutput::current.space.valid && SdrBackBuffer(format) && !legacy;
             guard.temporal = sdr8 && cfg.LemmyGuardTemporal.value_or_default();
-            guard.halo = sdr && cfg.LemmyGuardHalo.value_or_default();
+            guard.halo = sdr && cfg.LemmyGuardHalo.value_or_default() && !(mochizuki && dualHaloApplied);
             guard.sade = guard.halo && mochizuki && AmdPreSr::GoruntuKoruma::SadeRuns(cfg);
             // Profiles without an explicit level match keep all four independent 2.1.15 settings.
             const float match = legacy ? 0.f : std::clamp(cfg.LemmyLevelMatch.value_or_default(), 0.f, 1.f);

@@ -70,6 +70,7 @@ struct Resource {
     Resource GetDesc() { return *this; }
 };
 struct Feature : IFGFeature_Dx12 {
+    bool _uiComposition = true, _uiFailureReported = true;
     bool _isActive = true, _generationOff = false, refuse = false;
     UINT64 _frameCount = 1, _targetFrame = 0, targets = 0, releases = 0, destroyed = 0;
     std::unordered_map<FG_ResourceType,bool> _resourceReady[BUFFER_COUNT];
@@ -133,7 +134,7 @@ int main() {
     auto& config=*Config::Instance();
     Feature f;
     f.Create();
-    assert(contexts==1);
+    assert(contexts==1 && !f._uiComposition && !f._uiFailureReported);
     for(int i=0;i<4;i++)assert(f.Tag(i,A));
     assert(!f.Tag(1,B) && state.fgChanged);
     f.Evaluate();

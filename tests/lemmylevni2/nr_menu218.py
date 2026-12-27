@@ -536,6 +536,9 @@ int main() {
     Config c;
     c.LemmyMatchMigrated = true;
     c.LemmyGuardHalo = c.LemmyDither = c.LemmyGuardTemporal = true;
+    c.LemmyLookProfile = 2u;
+    c.LemmyLookStrength = .35f;
+    c.LemmyDualHalo = c.LemmySkinGuard = c.LemmyAutoPostDetail = true;
     c.LemmyLevelMatch = c.LemmyHudGuard = 0.8f;
     c.NrFoveation = 4;
     c.MochizukiContinuity = false;
@@ -550,6 +553,9 @@ int main() {
     for (int i = 0; i < 2; ++i) {
         ResetMochizuki(&c);
         assert(!c.LemmyGuardHalo && !c.LemmyDither && !c.LemmyGuardTemporal);
+        assert(!c.LemmyLookProfile && !c.LemmyLookStrength && !c.LemmyDualHalo && !c.LemmySkinGuard &&
+               !c.LemmyAutoPostDetail && c.LemmyLookProfile.value_or_default() == 0u &&
+               c.LemmyLookStrength.value_or_default() == 1.f);
         assert(!c.LemmyLevelMatch && !c.LemmyMatchMigrated && !c.NrFoveation);
         assert(!c.LemmyHudGuard);
         assert(!c.MochizukiContinuity.has_value() && c.MochizukiContinuity.value_or_default());

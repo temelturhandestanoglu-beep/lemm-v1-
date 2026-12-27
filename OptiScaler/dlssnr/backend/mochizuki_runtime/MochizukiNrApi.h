@@ -132,6 +132,8 @@ extern "C"
 #define MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY (1u << 20)
 /* A guide may be bound while optical flow is warming up. Older callers leave this bit clear. */
 #define MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION (1u << 21)
+/* Opt in to automatic detail stability on a post-SR frame with usable game vectors. */
+#define MOCHIZUKI_NR_FRAME_FLAG_POST_DETAIL (1u << 22)
 
     typedef struct MochizukiNrFrameInfo
     {

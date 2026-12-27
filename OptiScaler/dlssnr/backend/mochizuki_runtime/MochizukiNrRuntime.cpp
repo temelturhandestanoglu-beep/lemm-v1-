@@ -1869,6 +1869,7 @@ struct Job
     bool reset = false;
     bool terminalImage = false, reuseGuidesValid = false;
     bool fastMotionAvailable = true;
+    bool postDetail = false;
     UINT64 fastRoom = 0;
     ULONGLONG fastSample = 0;
     bool continuity = false;
@@ -5898,7 +5899,6 @@ struct Session
             sf.meter_height = job.height;
         }
         sf.reset = job.reset;
-        sf.after_upscale = false; // this runtime runs before Super Resolution only
         sf.motion = frame.motion;
         sf.fast_motion_available = job.fastMotionAvailable;
         frame.motion_scale_x *= rs.mvec_scale_x;
@@ -5915,6 +5915,10 @@ struct Session
         }
         sf.motion_scale_x = frame.motion_scale_x;
         sf.motion_scale_y = frame.motion_scale_y;
+        // RenoDX checks the motion extent and applies this hint to Auto only. Reject neutral or zero-scale
+        // guides here too. Manual stabilization, Off and Always retain their existing priority.
+        sf.after_upscale = job.postDetail && sf.fast_motion_available && sf.motion.image &&
+                           sf.motion_scale_x != 0.f && sf.motion_scale_y != 0.f;
         sf.preprocess = job.controls.preprocess;
         // Interleaved's disocclusion test reads the game's depth (the network's own history does not); it grades its
         // composition as the runtime grades the post block.
@@ -7079,6 +7083,7 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             next.terminalImage = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_IMAGE) != 0;
             next.reuseGuidesValid = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) != 0;
             next.fastMotionAvailable = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION) == 0;
+            next.postDetail = (info->flags & MOCHIZUKI_NR_FRAME_FLAG_POST_DETAIL) != 0;
             // Query the adapter only while an idle set is nearing retirement. The recording
             // thread consumes the bounded snapshot and never calls into the budget API.
             if (renodx && reno.passes_mode == 1 && !s->infoBuilding &&

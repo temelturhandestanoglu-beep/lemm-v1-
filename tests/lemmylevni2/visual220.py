@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 import hashlib
+import runpy
 
 # git ls-tree -rz 08e6440e1a0250d5216ef05683cd36f4d92cb896 -- <paths>, including file modes and names.
 root = Path(__file__).resolve().parents[2]
@@ -37,6 +38,19 @@ def git(*args):
 
 tree = git("write-tree", "--missing-ok").strip().decode()
 records = git("ls-tree", "-rz", tree, "--", *paths)
+# Verify each reviewed 2.1.21 delta, then apply the older checks to the exact parent.
+review = runpy.run_path(str(Path(__file__).with_name("timing_review217.py")))
+parents = {}
+for path, delta in review["REVIEW_221"].items():
+    if not any(path == part or path.startswith(part + "/") for part in paths):
+        continue
+    before, after, _ = delta
+    entry = b"100644 blob " + after.encode() + b"\t" + path.encode() + b"\0"
+    if records.count(entry) != 1:
+        raise SystemExit("Unreviewed 2.1.21 graphics change " + path)
+    parents[path] = review["undo"](path, git("cat-file", "blob", after), delta)
+    records = records.replace(entry, entry.replace(after.encode(), before.encode()))
+
 # The 0.1.2 hotfix changes only the completion header inside the pinned core.
 # Verify the upstream blob after reversing just our existing strict queue-proof rule,
 # then project its one entry back onto the untouched 2.1.19 tree fingerprint.
@@ -62,8 +76,8 @@ records = records.replace(entry, entry.replace(blob, b"e90078639c50549151a3fa796
 # Only the host predicate for the edge rule changed. Reverse that exact expression
 # and require the original complete header (including all shader strings) byte for byte.
 guard = "OptiScaler/dlssnr/amd/GoruntuKoruma.h"
-guard_id = git("rev-parse", tree + ":" + guard).strip()
-guard_bytes = git("cat-file", "blob", guard_id.decode())
+guard_bytes = parents[guard]
+guard_id = review["oid"](guard_bytes).encode()
 updated = b'        const auto variant = cfg.MochizukiRenoFastVariant.value_or_default();\n        return cfg.MochizukiRenoPassesMode.value_or_default() != 0u &&\n               !cfg.MochizukiRenoFastUseExtrapolation.value_or_default() && (variant == 0u || variant > 4u);'
 original = b'        return cfg.MochizukiRenoPassesMode.value_or_default() != 0u &&\n               !cfg.MochizukiRenoFastUseExtrapolation.value_or_default();'
 if guard_bytes.count(updated) != 1:

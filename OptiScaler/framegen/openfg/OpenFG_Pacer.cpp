@@ -824,7 +824,7 @@ class Pacer final : public IDXGISwapChain4
         _swallow = std::min(_swallow + (job.hasReal ? 1u : 0u), 4u);
         _jobs.push_back(job);
         ++_stats.real;
-        _measure221.Record(this, "OpenFG", static_cast<int>(job.generated));
+        _measure221.Record(this, "OpenFG", static_cast<int>(job.generated), "queue");
         Trace("frame handed over by the FFX callback, set {} ({} frames), thread {}", job.set, job.generated,
               _readyThread);
         lock.unlock();
@@ -1146,7 +1146,7 @@ class Pacer final : public IDXGISwapChain4
             _waitingEarly = job.hasReal;
             _waitingSeq = job.seq;
             ++_stats.real;
-            _measure221.Record(this, "OpenFG", static_cast<int>(job.generated));
+            _measure221.Record(this, "OpenFG", static_cast<int>(job.generated), "queue");
             Trace("generated present of Streamline dropped, set {} ({} frames), {:.2f} ms after Evaluate, thread {} "
                   "(Evaluate on {})",
                   job.set, job.generated, Ms(now - _readyTime), GetCurrentThreadId(), _readyThread);

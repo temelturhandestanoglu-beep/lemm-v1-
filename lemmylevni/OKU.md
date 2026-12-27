@@ -1,8 +1,16 @@
-# Lemmylevni 2.1.20
+# Lemmylevni 2.1.21
 
 ## Kurulum ve güncelleme
 
 Oyunu kapatın ve ZIP’in tamamını oyun klasörünün dışında boş bir klasöre açın. **KUR.bat → 1 · Kur / güncelle** ile önceki kurulumun oyun klasörünü seçin. 2.1.20 Test 1, 2 veya 3 kullanıyorsanız da bu işlemi yapın. Önceki ayarlarınızı yedekleyin. Eski ZIP’in üzerine dosya kopyalamayın.
+
+## 2.1.21 görüntü seçenekleri
+
+**Insert → NR → Gelişmiş** altında görüntü profilini seçin. Orijinal, elle yaptığınız görünüm ayarlarını korur. Dengeli Sinema parlak ve koyu bölgelerdeki değişimi azaltır. Full N, renk ve ince ayrıntı katkısını artırır. İki profilin de gücü ayarlanabilir. Sade ile birlikte kullanılabilirler.
+
+Çift taraflı hale azaltma ve ten koruması ayrı ayrı açılır. Çift taraflı hale açıkken aynı etkiyi iki kez uygulamamak için dış parlak kenar filtresi devreden çıkar. Ten koruması modelin işlediği renkleri ve sonraki kareleri etkileyebilir. Yükseltme sonrası otomatik ayrıntı için işlem noktasını yükseltme sonrası seçip kaydedin ve oyunu yeniden başlatın. Ayrıntı kararlılığı Otomatik olmalı. İşlev yalnız geçerli hareket verisiyle çalışır.
+
+Yeni seçenekler ilk kurulumda kapalıdır. Varsayılan görüntüye dönmek için Orijinal’i seçin ve yeni üç kutuyu kapatın. Bir bakım işlemi yarım kaldıysa oyun kapalıyken KUR.bat üzerinden aynı klasörü tekrar seçin. Kurtarma bir çakışma bildirirse yedekleri silmeyin.
 
 ## Geçiş modu
 

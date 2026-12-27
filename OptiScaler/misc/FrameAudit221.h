@@ -92,8 +92,8 @@ class Window
         sum = {};
         return true;
     }
-#ifdef _WIN32
-    void Record(const void* producer, const char* provider, int extra)
+#if defined(_WIN32) && defined(LOG_INFO)
+    void Record(const void* producer, const char* provider, int extra, const char* stage)
     {
         static const bool enabled = [] {
             wchar_t value[2] {};
@@ -104,8 +104,8 @@ class Window
         const auto stamp = std::chrono::steady_clock::now().time_since_epoch();
         Summary s;
         if (Sample(producer, std::chrono::duration_cast<std::chrono::microseconds>(stamp).count(), extra, s))
-            LOG_INFO("LemmyCompare221 provider={} real={} generated={} unknown={} us={} p99_us={}",
-                     provider, s.real, s.generated, s.unknown, s.micros, s.p99);
+            LOG_INFO("LemmyCompare221 provider={} real={} generated={} unknown={} us={} p99_us={} stage={}",
+                     provider, s.real, s.generated, s.unknown, s.micros, s.p99, stage);
     }
 #endif
 };

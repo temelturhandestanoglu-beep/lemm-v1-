@@ -1046,6 +1046,8 @@ class GoruntuKoruma
             case DXGI_FORMAT_R8G8B8A8_UNORM:
             case DXGI_FORMAT_B8G8R8A8_UNORM:
                 return true;
+            case DXGI_FORMAT_R9G9B9E5_SHAREDEXP:
+                return encoding == 0u || encoding == 2u; // RE Engine RGB9E5 is a linear SRV. Output remains FP16.
             case DXGI_FORMAT_R10G10B10A2_UNORM:
                 return encoding == 1u; // Only when explicitly identified as SDR. Auto cannot exclude PQ here.
             default:
@@ -1057,7 +1059,8 @@ class GoruntuKoruma
         const auto format = ReadFormat(src.Format);
         const bool hdr =
             encoding == 2u ||
-            (!encoding && (format == DXGI_FORMAT_R16G16B16A16_FLOAT || format == DXGI_FORMAT_R11G11B10_FLOAT));
+            (!encoding && (format == DXGI_FORMAT_R16G16B16A16_FLOAT || format == DXGI_FORMAT_R11G11B10_FLOAT ||
+                           format == DXGI_FORMAT_R9G9B9E5_SHAREDEXP));
         constexpr auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
         constexpr auto write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
         constexpr auto fp16 = DXGI_FORMAT_R16G16B16A16_FLOAT;

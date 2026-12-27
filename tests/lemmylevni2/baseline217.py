@@ -193,9 +193,11 @@ def original(entry):
         if meta.rsplit(b' ', 1)[1] != added[path]:
             raise SystemExit('Unreviewed ' + path)
         return b''
+    reviewed_data = None
     if path in review['REVIEW']:
         prefix, current = meta.rsplit(b' ', 1)
         data = review['reverse'](path, git('cat-file', 'blob', current.decode()))
+        reviewed_data = data
         meta = prefix + b' ' + review['oid'](data).encode()
     if path in dx9:
         prefix, oid = meta.rsplit(b' ', 1)
@@ -205,7 +207,7 @@ def original(entry):
         meta = prefix + b' ' + previous
     if path in ('OptiScaler.ini', 'OptiScaler/Config.h', 'OptiScaler/Config.cpp', 'lemmylevni/Kur.ps1'):
         prefix, oid = meta.rsplit(b' ', 1)
-        data = restore(path, git('cat-file', 'blob', oid.decode()))
+        data = restore(path, reviewed_data if reviewed_data is not None else git('cat-file', 'blob', oid.decode()))
         meta = prefix + b' ' + subprocess.check_output(['git', 'hash-object', '--stdin'], input=data, cwd=root).strip()
     return meta + b'\t' + name + b'\0'
 

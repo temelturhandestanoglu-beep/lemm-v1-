@@ -7,6 +7,7 @@
 #include "mochizuki_runtime/MochizukiNrApi.h"
 #include "mochizuki_runtime/MochizukiNrControls.h"
 #include "MochizukiGuides.h"
+#include "Profile221.h"
 #include "../amd/AmdBridge.h"
 #include <State.h>
 #include <cmath>
@@ -52,6 +53,7 @@ struct MochizukiBackend::Api
     MochizukiNrControls controlDefaults {};
     MochizukiNrControls controlsSent {};
     bool controlsSentValid = false;
+    bool dualHaloAccepted = false;
 };
 
 namespace
@@ -289,6 +291,7 @@ bool MochizukiBackend::CanKeepNetwork(ID3D12CommandQueue* q)
         return false;
     MochizukiNrControls requested = api->controlDefaults;
     FillMochizukiControls(*Config::Instance(), requested);
+    Profile221::Apply(requested, *Config::Instance());
     return std::memcmp(&requested, &api->controlsSent, sizeof requested) == 0 && api->canKeep(session) == 1;
 }
 
@@ -312,8 +315,13 @@ void MochizukiBackend::SendControls()
         return;
     MochizukiNrControls c = api->controlDefaults;
     FillMochizukiControls(*Config::Instance(), c);
+    const bool dualHalo = Profile221::Apply(c, *Config::Instance());
     if (api->controlsSentValid && std::memcmp(&c, &api->controlsSent, sizeof c) == 0)
+    {
+        // A manual look can already have both gains set. The switch can change without changing the ABI bytes.
+        api->dualHaloAccepted = dualHalo;
         return;
+    }
     const int32_t rc = api->setControls(session, &c);
     if (rc != MZ_NR_OK)
     {
@@ -329,6 +337,7 @@ void MochizukiBackend::SendControls()
         return;
     }
     api->controlsSent = c;
+    api->dualHaloAccepted = dualHalo;
     api->controlsSentValid = true;
     // A slider moves them every frame; the log keeps the first few and then every hundredth.
     static std::atomic<uint32_t> sends { 0 };
@@ -1042,6 +1051,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     RefreshRuntimeStatus();
     {
         SendControls();
+        if (frame.dualHaloApplied)
+            *frame.dualHaloApplied = api->controlsSentValid && api->dualHaloAccepted;
         if (api->setExposure)
             api->setExposure(session, GameExposure(cmd, frame));
     }
@@ -1166,6 +1177,9 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         fi.motion_height = frame.motionHeight;
         fi.motion_scale_x = frame.motionScaleX;
         fi.motion_scale_y = frame.motionScaleY;
+        if (frame.afterUpscale && frame.fastMotionAvailable && !frame.terminalImage &&
+            Config::Instance()->LemmyAutoPostDetail.value_or_default())
+            fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_POST_DETAIL;
         if (pair && !ownLists && !frame.afterUpscale && !frame.terminalImage && !frame.continuityCrop && frame.depth &&
             frame.fastMotionAvailable && frame.frameReuseEligible && api->controlsSentValid && accepted.apply_model &&
             accepted.reno_nr_enabled && accepted.reno_fast_strength > 2.f && accepted.reno_fast_strength <= 3.f &&

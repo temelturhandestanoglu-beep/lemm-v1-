@@ -881,8 +881,121 @@ for file, (before, after, edits) in REVIEW_220_FAST.items():
     REVIEW[file] = (REVIEW[file][0], after, edits)
 
 
+# 2.1.21 opt-in controls, FG observation, HUD transition, allocation rollback and durable installer.
+# Pin both complete blobs before reconstructing all earlier layers.
+REVIEW_221 = {
+    'OptiScaler/Config.cpp': ('b1f87999ec04bb813089cdae15dd83e6f8ae2361', '97371453b6356550756d4d10fc2149f62d6b40fa', [
+        (653, 658, b''),
+        (2014, 2019, b''),
+    ]),
+    'OptiScaler/Config.h': ('710de0c09f7fe110eef2cbf5f40fa964b25ef756', '7b3acea451b9b2da8f224e23ca445fb5441944e3', [
+        (388, 393, b''),
+    ]),
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('8890c97d2ebcf9d6f419441766713e2ccd65f520', '36dfdc325ff5085a2b45531cbbf8d92f0fba1c40', [
+        (732, 757, b''),
+        (778, 779, b''),
+    ]),
+    'OptiScaler/dlssnr/amd/GoruntuKoruma.h': ('3cb679c4f15fa780b1b3520d1ca77c47aa913525', '4e5d2cac4de5d75e9df5d1c42c78038affe340c8', [
+        (1048, 1050, b''),
+        (1061, 1063, b'            (!encoding && (format == DXGI_FORMAT_R16G16B16A16_FLOAT || format == DXGI_FORMAT_R11G11B10_FLOAT));\n'),
+    ]),
+    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('151f9a7adba30881d1d61d9428a5ec8cbe0977c9', 'c25d3813d28e0f9e6642e07b45547db08be96d25', [
+        (9, 10, b''),
+        (55, 56, b''),
+        (293, 294, b''),
+        (317, 318, b''),
+        (319, 322, b''),
+        (323, 324, b''),
+        (339, 340, b''),
+        (1053, 1055, b''),
+        (1179, 1182, b''),
+    ]),
+    'OptiScaler/framegen/openfg/OpenFG_Pacer.cpp': ('aaadfb0c6aee00ce42873aa7a65798be6bd4a1b5', '5c7db992f6133869d7bcf16afe1a028c03e692c8', [
+        (1, 2, b''),
+        (603, 616, b'        for (uint32_t i = 0; i < Sets; ++i)\n            for (uint32_t k = 0; k < n; ++k)\n                if (FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d,\n                                                           D3D12_RESOURCE_STATE_COMMON, nullptr,\n                                                           IID_PPV_ARGS(&_gens[i][k]))))\n                {\n                    if (!_gensFailed)\n                        LOG_ERROR("OpenFG pacer: can\'t create the generated frame textures (out of VRAM?), trying again every 2 s");\n                    _genFormat = DXGI_FORMAT_UNKNOWN;\n                    _gensFailed = true;\n                    _gensFailedAt = Clock::now();\n                    return false;\n                }\n'),
+        (642, 654, b'        for (uint32_t i = 0; i < Sets; ++i)\n            for (uint32_t k = _gensN; k < count; ++k)\n                if (_gens[i][k] == nullptr &&\n                    FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, D3D12_RESOURCE_STATE_COMMON,\n                                                           nullptr, IID_PPV_ARGS(&_gens[i][k]))))\n                {\n                    if (!_gensFailed)\n                        LOG_ERROR("OpenFG pacer: can\'t create the generated frame textures for {} frames (out of VRAM?), trying again every 2 s", count);\n                    _gensFailed = true;\n                    _gensFailedAt = Clock::now();\n                    return false;\n                }\n'),
+        (826, 827, b''),
+        (1148, 1149, b''),
+        (2810, 2811, b''),
+    ]),
+    'OptiScaler/framegen/xefg/XeFG_Dx12.cpp': ('eb53ae8fb9f969d8567f38003f911e61086957c6', '66d4ba72578e44c65b97a36dbf474c03259d974c', [
+        (1, 2, b''),
+        (476, 478, b''),
+        (1124, 1126, b'    if (XeFGProxy::SetUiCompositionState() != nullptr &&\n        Config::Instance()->FGXeFGUIComposition.value_or_default() != _uiComposition && IsUsingHudless(fIndex))\n'),
+        (1127, 1129, b'        // To prevent XeLL issues\n        LOG_DEBUG("UI Composition state changed {}, skipping rendering for 10 frames", _uiComposition);\n        state.WAR_xefgRequestFGToggle = true;\n\n        _uiComposition = Config::Instance()->FGXeFGUIComposition.value_or_default();\n\n        auto uiState =\n            _uiComposition ? XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_ENABLED : XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_DISABLED;\n\n'),
+        (1130, 1147, b'        ScopedSkipSpoofingGlobal skipSpoofingGlobal {};\n#endif // !DONT_USE_XMX\n\n        auto uiResult = XeFGProxy::SetUiCompositionState()(_swapChainContext, uiState);\n\n        if (uiResult != XEFG_SWAPCHAIN_RESULT_SUCCESS)\n            LOG_ERROR("SetUiCompositionState error: {} ({})", magic_enum::enum_name(uiResult), (UINT) uiResult);\n'),
+    ]),
+    'OptiScaler/framegen/xefg/XeFG_Dx12.h': ('e8211890fd9433fb35a501d6d0651a7d1d86eef9', '478446bfadb02e7c84246dab858d755b75254068', [
+        (35, 36, b''),
+    ]),
+    'OptiScaler/hooks/D3D12_Hooks.cpp': ('4ef810583e6636badd5da7144e3b9238839eb6eb', '38c45c2290b1e45572088e2a8f534af0a153a09f', [
+        (1, 2, b''),
+        (5, 6, b''),
+        (2738, 2740, b'        if (callerModule == xefgModule || callerModule == xessModule)\n'),
+        (2741, 2742, b'            LOG_WARN("SetResidencyPriority failed, faking success for xess/xefg");\n'),
+        (2743, 2755, b''),
+    ]),
+    'OptiScaler/hooks/FG_Hooks.cpp': ('cf2fe965e42af0f23e62845f940afdf4f0633cc2', 'be0e73cdaef1c4122995a722afc5447736924617', [
+        (1, 2, b''),
+        (1448, 1449, b''),
+        (1458, 1461, b''),
+        (1462, 1469, b''),
+    ]),
+    'OptiScaler/menu/i18n/keys.inl': ('77ef8c06b562280a9232c0c5a0066fa28df87edb', '9e69827abf989f4aff034b8c8b1202035533e9a8', [
+        (180, 181, b''),
+        (193, 194, b''),
+        (716, 717, b''),
+        (974, 975, b''),
+        (1055, 1056, b''),
+        (1090, 1092, b''),
+        (1207, 1209, b''),
+        (1257, 1258, b''),
+        (1613, 1614, b''),
+    ]),
+    'OptiScaler/menu/i18n/tr.inl': ('903c59847f10876f1a2d9a4920ad98f083658135', '23df0d4183424e3c76422c241447790cdefd9b18', [
+        (173, 174, b''),
+        (191, 192, b''),
+        (709, 710, b''),
+        (970, 971, b''),
+        (1052, 1053, b''),
+        (1087, 1089, b''),
+        (1204, 1206, b''),
+        (1254, 1255, b''),
+        (1610, 1611, b''),
+    ]),
+    'lemmylevni/Kur.ps1': ('7e9a98b9d3e7bd1fd91e685e07d4fdbfd3c61c72', 'dce9fa55a11d06f63a8432773969cf62f6d2c877', [
+        (2, 3, b'  Lemmylevni 2.1.20 \xe2\x80\x94 tek kurulum ve bak\xc4\xb1m men\xc3\xbcs\xc3\xbc.\n'),
+        (29, 30, b'$geriAl = [Collections.Stack]::new()\n'),
+        (32, 33, b''),
+        (40, 41, b'function GeriAl {\n    # Replay only successful writes from this invocation, in reverse order.\n    while ($geriAl.Count) {\n        $kayit = $geriAl.Pop()\n        try {\n            Yazilabilir $kayit.Hedef -SadeceYol\n            if ($kayit.Yedek) { Yazilabilir $kayit.Yedek -SadeceYol }\n            if ((Sha256 $kayit.Hedef) -ne $kayit.Ozet) {\n                Yaz "Kurulum s\xc4\xb1ras\xc4\xb1nda de\xc4\x9fi\xc5\x9fen dosya korundu: $($kayit.Hedef)" \'Yellow\'\n            } elseif ($null -ne $kayit.Ini) {\n                DosyaYaz $kayit.Hedef { param($yol) [IO.File]::WriteAllBytes($yol, $kayit.Ini) }\n            } elseif ($kayit.Yedek) {\n                DosyaYaz $kayit.Hedef { param($yol) [IO.File]::Copy($kayit.Yedek, $yol) }\n            } else { [IO.File]::Delete($kayit.Hedef) }\n        } catch { Yaz "Geri al\xc4\xb1namad\xc4\xb1: $($kayit.Hedef) $($_.Exception.Message)" \'Yellow\' }\n    }\n}\n'),
+        (67, 68, b'# Write beside the destination. A failed copy never truncates a working DLL or a manifest.\n'),
+        (69, 70, b'    $tmp = Join-Path (Split-Path -Parent $hedef) ([IO.Path]::GetRandomFileName())\n'),
+        (72, 73, b'        if ($beklenen -and (Sha256 $tmp) -ne $beklenen) { throw "Dosya do\xc4\x9frulanamad\xc4\xb1: $hedef" }\n        if ([IO.File]::Exists($hedef)) { [IO.File]::Replace($tmp, $hedef, [System.Management.Automation.Language.NullString]::Value) }\n        else { [IO.File]::Move($tmp, $hedef) }\n'),
+        (173, 174, b"Yaz 'Lemmylevni 2.1.20' 'Cyan'\n"),
+        (204, 205, b''),
+        (228, 229, b''),
+        (289, 290, b''),
+        (310, 310, b'    $geriAl.Push(@{ Hedef=$hedef; Yedek=$y; Ozet=$ozet; Ini=$null })\n'),
+        (399, 400, b''),
+        (468, 473, b'foreach ($hedef in @($kayit, $mevcutProxy, "$oyun\\$h\\OptiScalerDx9Host.exe", "$oyun\\$h\\OptiScaler.dll",\n                      "$oyun\\$h\\MochizukiNrRuntime.dll", "$oyun\\$h\\OptiScaler.ini")) { Yazilabilir $hedef }\n'),
+        (503, 503, b'    $geriAl.Peek().Ozet = Sha256 $ini\n'),
+        (504, 504, b'    $geriAl.Peek().Ozet = Sha256 $ini\n'),
+        (506, 506, b'    $oncekiIni = [IO.File]::ReadAllBytes($ini)\n'),
+        (511, 511, b'\nif ($yeniIni) { $geriAl.Peek().Ozet = Sha256 $ini }\nelse { $geriAl.Push(@{ Hedef=$ini; Ozet=(Sha256 $ini); Ini=$oncekiIni; Yedek=$null }) }\n'),
+        (518, 519, b'$icerik = @("# Lemmylevni 2.1.20 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { \'yeni\' } else { \'korundu\' })") +\n'),
+        (524, 525, b'$geriAl.Clear()\n'),
+    ]),
+}
+for file, (before, after, edits) in REVIEW_221.items():
+    if file in REVIEW:
+        if before != REVIEW[file][1]:
+            raise ValueError("Unexpected 2.1.20 parent " + file)
+        before = REVIEW[file][0]
+    REVIEW[file] = (before, after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

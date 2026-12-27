@@ -2,12 +2,15 @@
 [CmdletBinding()]
 param([string]$OyunKlasoru = '', [switch]$Sessiz)
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Recovery.ps1')
+trap { Hata $_.Exception.Message }
 function Yaz([string]$m, [string]$renk = 'Gray') { Write-Host $m -ForegroundColor $renk }
 function Bitir([int]$kod) { if (-not $Sessiz) { Write-Host ''; Read-Host 'Kapatmak için Enter tuşuna basın' | Out-Null }; exit $kod }
-function Hata([string]$m) { Write-Host ''; Write-Host "HATA: $m" -ForegroundColor Red; Bitir 1 }
+function Hata([string]$m) { Undo-LmChanges; Write-Host ''; Write-Host "HATA: $m" -ForegroundColor Red; Bitir 1 }
 
 if ([string]::IsNullOrWhiteSpace($OyunKlasoru)) { Hata 'KUR.bat içindeki Kaldır seçeneğini kullanın.' }
 $oyun = (Resolve-Path -LiteralPath $OyunKlasoru).ProviderPath
+Open-LmRecovery $oyun
 $kayit = Join-Path $oyun 'OptiScaler64\Lemmylevni-kurulum.txt'
 if (-not (Test-Path -LiteralPath $kayit -PathType Leaf)) {
     Hata "32 bit kurulum kaydı bulunamadı: $kayit"
@@ -52,7 +55,7 @@ foreach ($yedekAdi in $yedekAdlari) {
         Get-ChildItem -LiteralPath $yedek -Recurse -Force | ForEach-Object {
             if ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) { Hata "Bağlantılı yedek: $($_.FullName)" }
             if (-not $_.PSIsContainer) {
-                $goreli = $_.FullName.Substring($yedek.Length).TrimStart('\', '/')
+                $goreli = $_.FullName.Substring($yedek.Length).TrimStart('\', '/').Replace('/','\')
                 Kontrol $goreli
                 if ($dosyalar -notcontains $goreli) { Hata "Kayıt dışı yedek: $goreli" }
             }
@@ -72,7 +75,7 @@ foreach ($d in $dosyalar) {
             Yaz "Özeti eksik veya değişmiş, korundu: $d" 'Yellow'
             continue
         }
-        try { Remove-Item -LiteralPath $yol -Force; $silinen++ }
+        try { Set-LmTarget $yol -Remove -Expected $ozetler[$d]; $silinen++ }
         catch { Hata "$d silinemedi: $($_.Exception.Message). Oyunu kapatıp tekrar deneyin." }
     }
 }
@@ -81,16 +84,18 @@ foreach ($yedekAdi in $yedekAdlari) {
     $yedek = Join-Path $oyun $yedekAdi
     if (Test-Path -LiteralPath $yedek -PathType Container) {
         Get-ChildItem -LiteralPath $yedek -Recurse -File | ForEach-Object {
-            $goreli = $_.FullName.Substring($yedek.Length).TrimStart('\', '/')
+            $goreli = $_.FullName.Substring($yedek.Length).TrimStart('\', '/').Replace('/','\')
             if ($guncellemeler.ContainsKey("$yedekAdi|$goreli") -or $degisenler.ContainsKey($goreli)) { return }
             $hedef = Join-Path $oyun $goreli
             [void][IO.Directory]::CreateDirectory((Split-Path -Parent $hedef))
-            Copy-Item -LiteralPath $_.FullName -Destination $hedef -Force
+            $staged = New-LmStage
+            [IO.File]::Copy($_.FullName, $staged)
+            Set-LmTarget $hedef -Expected (Get-LmHash $_.FullName)
             $geri++
         }
     }
 }
-Remove-Item -LiteralPath $kayit -Force
+Set-LmTarget $kayit -Remove
 # Yalnız kayıttaki dosyaların üst klasörlerini denetle. Diğer klasörleri ve bağlantıları tarama.
 $h = Join-Path $oyun 'OptiScaler64'
 $folders = @{}
@@ -109,6 +114,7 @@ foreach ($folder in @($folders.Keys | Sort-Object { $_.Length } -Descending)) {
     Kontrol "$relative\Lemmylevni-kurulum.txt"
     if (!(Get-ChildItem -LiteralPath $folder -Force)) { [IO.Directory]::Delete($folder, $false) }
 }
+Complete-LmChanges
 Yaz ("Kaldırıldı: {0} dosya silindi, {1} dosya yedekten geri kondu." -f $silinen, $geri) 'Green'
 foreach ($yedekAdi in $yedekAdlari) { Yaz "Yedek klasörü silinmedi: $yedekAdi" }
 Bitir 0

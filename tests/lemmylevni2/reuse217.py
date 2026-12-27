@@ -55,7 +55,7 @@ ULONGLONG GetTickCount64() {static ULONGLONG now;return now+=16;}
 struct Config {
     static Config* Instance(){static Config c;return &c;}
     struct { bool value_or_default(){return true;} } MochizukiTemporal,MochizukiJitterHistory;
-    struct { bool on=true;bool value_or_default(){return on;} } MochizukiUseDepth;
+    struct { bool on=true;bool value_or_default(){return on;} } MochizukiUseDepth, LemmyAutoPostDetail{false};
 };
 struct MochizukiFrameSettings { UINT passes=1,flags=0; };
 MochizukiFrameSettings MochizukiFrame(Config&){return {};}
@@ -247,6 +247,26 @@ int main(){
         picture.continuityCrop=false;picture.height=1440;verify(true);verify(false);
         a.reno_passes_mode=0;verify(true);verify(false);
         a.reno_passes_mode=1;verify(true);verify(false);
+    }
+    {
+        Backend post;
+        auto inputFrame = input();
+        auto check = [&](bool expected) {
+            assert(post.record(inputFrame));
+            assert(bool(post.info.flags & MOCHIZUKI_NR_FRAME_FLAG_POST_DETAIL) == expected);
+        };
+        inputFrame.afterUpscale = true;
+        check(false);
+        Config::Instance()->LemmyAutoPostDetail.on = true;
+        check(true);
+        inputFrame.fastMotionAvailable = false;
+        check(false);
+        inputFrame.fastMotionAvailable = true;
+        inputFrame.motion = nullptr;
+        check(false);
+        inputFrame = input();
+        check(false);
+        Config::Instance()->LemmyAutoPostDetail.on = false;
     }
     Backend b;
     auto f=input();

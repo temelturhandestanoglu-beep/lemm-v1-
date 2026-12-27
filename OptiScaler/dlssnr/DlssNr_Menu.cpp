@@ -730,6 +730,31 @@ static void MochizukiNetworkControls(Config* config)
         config->LemmyGuardHalo = haloGuard;
     HelpMarker("Targets bright lines added by NR while trying to preserve the game's own lighting."
                "\nWhile Sade is chosen, its own rule takes back the white line between a character and the world.");
+
+    static const char* const profiles[] = { "Original", "Balanced Cinema", "Full N" };
+    const auto selectedProfile = config->LemmyLookProfile.value_or_default();
+    int profile = selectedProfile < uint32_t(IM_ARRAYSIZE(profiles)) ? int(selectedProfile) : 0;
+    if (ImGui::Combo("NR image profile", &profile, profiles, IM_ARRAYSIZE(profiles)))
+        config->LemmyLookProfile = uint32_t(profile);
+    HelpMarker("Original keeps your manual look. Balanced Cinema softens contrast. Full N adds colour and texture.");
+    if (profile != 0)
+    {
+        const float raw = config->LemmyLookStrength.value_or_default();
+        float strength = std::isfinite(raw) ? std::clamp(raw, 0.f, 1.f) * 100.f : 0.f;
+        if (ImGui::SliderFloat("Profile strength", &strength, 0.f, 100.f, "%.0f%%"))
+            config->LemmyLookStrength = std::clamp(strength, 0.f, 100.f) / 100.f;
+    }
+    bool dualHalo = config->LemmyDualHalo.value_or_default();
+    if (ImGui::Checkbox("Reduce halos on both sides", &dualHalo))
+        config->LemmyDualHalo = dualHalo;
+    bool skinGuard = config->LemmySkinGuard.value_or_default();
+    if (ImGui::Checkbox("Protect skin and highlights", &skinGuard))
+        config->LemmySkinGuard = skinGuard;
+    HelpMarker("Uses the model's skin mask and limits highlight edits. May change the model history.");
+    bool autoDetail = config->LemmyAutoPostDetail.value_or_default();
+    if (ImGui::Checkbox("Auto detail after upscaling", &autoDetail))
+        config->LemmyAutoPostDetail = autoDetail;
+    HelpMarker("Only in Auto mode with valid motion vectors after upscaling. Manual stabilization takes priority.");
 }
 
 static void ResetMochizuki(Config* c)
@@ -751,6 +776,7 @@ static void ResetMochizuki(Config* c)
 #undef MZR_U
 #undef MZR_B
     Unset(c->MochizukiContinuity);
+    Unset(c->LemmyLookProfile, c->LemmyLookStrength, c->LemmyDualHalo, c->LemmySkinGuard, c->LemmyAutoPostDetail);
     Unset(c->MochizukiAco, c->MochizukiRdna2Int8, c->MochizukiPlacement, c->NrFoveation, c->LemmyGuardHalo,
           c->LemmyLevelMatch, c->LemmyHudGuard, c->LemmyDither, c->LemmyGuardTemporal);
     c->LemmyMatchMigrated = false;

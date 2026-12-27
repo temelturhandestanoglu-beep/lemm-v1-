@@ -651,6 +651,11 @@ bool Config::Reload(std::filesystem::path iniPath)
             LemmyGuardTemporal.set_from_config(readBool("DlssNr", "LemmyGuardTemporal"));
             LemmyGuardHalo.set_from_config(readBool("DlssNr", "LemmyGuardHalo"));
             LemmyDither.set_from_config(readBool("DlssNr", "LemmyDither"));
+            LemmyLookProfile.set_from_config(readUInt("DlssNr", "LemmyLookProfile"));
+            LemmyLookStrength.set_from_config(readFloat("DlssNr", "LemmyLookStrength"));
+            LemmyAutoPostDetail.set_from_config(readBool("DlssNr", "LemmyAutoPostDetail"));
+            LemmyDualHalo.set_from_config(readBool("DlssNr", "LemmyDualHalo"));
+            LemmySkinGuard.set_from_config(readBool("DlssNr", "LemmySkinGuard"));
             LegacyFlowEngine.set_from_config(readUInt("DlssNr", "LegacyFlowEngine"));
             LegacyFlowCamera.set_from_config(readBool("DlssNr", "LegacyFlowCamera"));
             LegacyFlowEdges.set_from_config(readBool("DlssNr", "LegacyFlowEdges"));
@@ -2007,6 +2012,11 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->LemmyGuardTemporal.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyGuardHalo", GetBoolValue(Instance()->LemmyGuardHalo.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "LemmyDither", GetBoolValue(Instance()->LemmyDither.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "LemmyLookProfile", GetIntValue(Instance()->LemmyLookProfile.value_as_chosen()).c_str());
+        ini.SetValue("DlssNr", "LemmyLookStrength", GetFloatValue(Instance()->LemmyLookStrength.value_as_chosen()).c_str());
+        ini.SetValue("DlssNr", "LemmyAutoPostDetail", GetBoolValue(Instance()->LemmyAutoPostDetail.value_as_chosen()).c_str());
+        ini.SetValue("DlssNr", "LemmyDualHalo", GetBoolValue(Instance()->LemmyDualHalo.value_as_chosen()).c_str());
+        ini.SetValue("DlssNr", "LemmySkinGuard", GetBoolValue(Instance()->LemmySkinGuard.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowEngine",
                      GetIntValue(Instance()->LegacyFlowEngine.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowCamera",
