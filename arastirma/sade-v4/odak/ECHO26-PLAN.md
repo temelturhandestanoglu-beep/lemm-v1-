@@ -1,0 +1,7 @@
+# Tek adayla ayrılmış sınav · 26
+
+Echo, ilk 20 geliştirme koşulunun her birinde 3,00 için V3'ten daha düşük iz, dalgalanma ve renk RMS değeri verdi. Accord da aynı üç ortalamayı düşürdü. V3'te renk farkı sabitken bir kodu aşan yeni adım toplamı Echo için 6985, Accord için 7209. Parlaklık taşması vekili 687 ve 708, uzamsal kenar artışı 17100 ve 15740. Echo, V3 sabitken daha az sıçrama ve taşma gerekçesiyle bağımsız sınavın tek adayı. Geliştirme sonuçlarında zaten yerel kayıplar var. Bu bir sürüm seçimi değildir.
+
+Kaynak SHA-256 f31dc53cc30dec8c40269897ca9ca0b2cf19e3bb385436bb3a6c20c6312aa3a8. [Dondurulan dosyaların](evidence/blind26_method.json) özeti b9baf236c1c36afa062e877d81bd48afe112b91d259bc05c5b4110319120cad4. Yedi yöntem sırayla V3, Aspen, Plum, Variance, Bridge, Witness, Echo. Kontrollerin hiçbir sonucu Echo hanesine yazılamaz. Katsayı değişikliği veya yeni aday yok.
+
+Önceden üretilen sekiz sahne ve iki vekil ağda altı açık yaş ve beş geçiş. Tüm eşler, en kötü piksel, 5×5 alan, kare, adımlar ve bir kodu geçen sıçramalar Phaseveil ölçümleri ile değerlendirilecek. V3 sabitken oluşan daha küçük farklar da sayılacak. Aynı koordinatların çevrilmiş sahnedeki, bozuk vektörlü sahnedeki ve farklı ön renkteki eşleri arasında gösterim farkı, olaysız eş farkı ve işaretli iz farkı ayrı incelenecek. Gerçek oyun FPS ve gecikme ölçümü bu sınavın dışında. Kayıt bittiğinde bu sınav veri kümesi geliştirmeye açılacak.
