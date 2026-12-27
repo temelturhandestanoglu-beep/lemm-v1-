@@ -1,0 +1,217 @@
+{
+ "pins": {
+  "crossroom.py": "563bf369a5931e9ccf51d35b51f0c5eb234c6cdecd743ac0131cc6ba052ae1a9",
+  "test_crossroom.py": "e53046c492c1bf0304ff002172da08b6fbb008979873eb6283d69843b167c0f4",
+  "crossleaf.py": "cba5d0993ed4baea720029d8ee0e9cab06a005614289ced26c943c77afbb4f28",
+  "pigment.py": "e3c84d354291849aca56578a3a59328a39300fba5d47442f4c962f7f5db72f3d",
+  "evidence/pigment.json": "4545e2b86eebfb9d639a4e3a6620880b6b7a0345cc5d32d2d92f9667b4ab2e44",
+  "evidence/crossleaf.json": "47910fa81b300b946028d69b069f85dcd989a73941de2393b6ad6f611b032660",
+  "stylepair.py": "05e01dd5bdadeb70e7fceccd89b57b3d38e40ab063cbde15b6ac02bc982114b8",
+  "evidence/stylepair.json": "00d32206a04647770a4a5a09003e384f99c306f68fa0d8dec6bfdeaf27b73a72",
+  "lockfit.py": "5515b4fa54d5a052e955b2a9691391702a3b61717c1b42a634556cdc38e1f421",
+  "rgbprojection.py": "f11b8e2f9873ad43be8a37d021937b4bbd49c5af12bd292e295f513daae150cc",
+  "sprigjoint.py": "2b34c006e52e4c69338e8a0b52a70e77c1c56b2a49da2cd80e36c91714576b22",
+  "slopefamily.py": "1be12d33c3923c7307cc040260b48eec00a7cae36c21cde846f40021bae37f3b",
+  "calibration.py": "deb6364dc332d7bd4953ccbadbbcc820206d83184607c01681af903030dd7858",
+  "../koruma/pins.json": "19c83b4264ec1e6b7647f04cfc72491a30d761da69ab0f7ec846fc4f35cbd49f",
+  "codewalk.py": "40308f1e9ee7fd9c16bbef057c66090ce00d3d72d049a50d6521528da3b4ce41",
+  "test_codewalk.py": "bcb78023d9bece31a4232cd9721860fd8d4e84fdfe33bcd049bb84c85173acb5",
+  "evidence/crossroom.json": "b436dc1ac838395cb09a0efa7054efcb479b832aa9f1f5da089c2f02cc8e0110",
+  "glademodel.py": "65c872bcd9c8838a1117e1946adf9da994bef23cfb0763e070fe67cf074c9c42",
+  "sprigcarry.py": "627a9a89f2551fcd6c82f84c4769ae8dac88705d7ae246c91151830aa5ac40ef",
+  "sprigcell.py": "33bfa36d437d86a604540f89f513a22300bee502ad16201151b71df4ccb11bca",
+  "cell.py": "e15c20b08b3859361133029ead335ebe1a6f09e7224bff0b9a181ab06cd890e2",
+  "evidence/sprigjoint.json": "9caf06db020ce6ca5c26de1fa32d08e0a0344fd99ff108ccc3f6835820d6ab9b",
+  "nullprobe.py": "be8460dc347be63646f933bfb74893ab2495328ea08b84e960c807b46e8371ed",
+  "../koruma/quiet/quiet.py": "93c50133ee15dbc25963fd0f97ed52e8e721f2095c2eb486167ad6e7569f3558",
+  "crossstep.py": "c152e65d377529941c6f7ec2fa8a8c30dd760a11d9c8489cf5377101cde93c28"
+ },
+ "seed": 72154531,
+ "conditions": 64,
+ "paths": 192,
+ "steps": 48960,
+ "stable": 829,
+ "colour": 856,
+ "rows": {
+  "V3": {
+   "paths": 192,
+   "changed": 170,
+   "steps": 1360,
+   "deficit": 1360,
+   "excess": 1360,
+   "minimum": 1359,
+   "peak": 2,
+   "at": [
+    0,
+    0,
+    14,
+    14,
+    16
+   ],
+   "new": 0,
+   "hue": 0
+  },
+  "ash": {
+   "paths": 192,
+   "changed": 189,
+   "steps": 4297,
+   "deficit": 4299,
+   "excess": 4299,
+   "minimum": 4169,
+   "peak": 3,
+   "at": [
+    0,
+    24,
+    3,
+    3,
+    6
+   ],
+   "new": 71,
+   "hue": 84
+  },
+  "beech": {
+   "paths": 192,
+   "changed": 189,
+   "steps": 4241,
+   "deficit": 4243,
+   "excess": 4243,
+   "minimum": 4124,
+   "peak": 3,
+   "at": [
+    0,
+    24,
+    3,
+    3,
+    6
+   ],
+   "new": 71,
+   "hue": 103
+  },
+  "common/16": {
+   "paths": 192,
+   "changed": 188,
+   "steps": 3227,
+   "deficit": 3227,
+   "excess": 3227,
+   "minimum": 2691,
+   "peak": 2,
+   "at": [
+    0,
+    0,
+    0,
+    0,
+    2
+   ],
+   "new": 36,
+   "hue": 0
+  },
+  "base/b": {
+   "paths": 192,
+   "changed": 186,
+   "steps": 2449,
+   "deficit": 2449,
+   "excess": 2449,
+   "minimum": 2377,
+   "peak": 2,
+   "at": [
+    0,
+    1,
+    254,
+    253,
+    255
+   ],
+   "new": 41,
+   "hue": 24
+  },
+  "base/t": {
+   "paths": 192,
+   "changed": 186,
+   "steps": 2137,
+   "deficit": 2137,
+   "excess": 2137,
+   "minimum": 2066,
+   "peak": 2,
+   "at": [
+    0,
+    0,
+    0,
+    0,
+    2
+   ],
+   "new": 39,
+   "hue": 29
+  },
+  "x/b": {
+   "paths": 192,
+   "changed": 183,
+   "steps": 2130,
+   "deficit": 2130,
+   "excess": 2130,
+   "minimum": 2054,
+   "peak": 2,
+   "at": [
+    0,
+    0,
+    254,
+    253,
+    255
+   ],
+   "new": 43,
+   "hue": 26
+  },
+  "x/t": {
+   "paths": 192,
+   "changed": 186,
+   "steps": 2100,
+   "deficit": 2100,
+   "excess": 2100,
+   "minimum": 2033,
+   "peak": 2,
+   "at": [
+    0,
+    0,
+    0,
+    0,
+    2
+   ],
+   "new": 37,
+   "hue": 28
+  },
+  "splitx/b": {
+   "paths": 192,
+   "changed": 186,
+   "steps": 2106,
+   "deficit": 2106,
+   "excess": 2106,
+   "minimum": 1990,
+   "peak": 2,
+   "at": [
+    0,
+    0,
+    254,
+    253,
+    255
+   ],
+   "new": 38,
+   "hue": 26
+  },
+  "splitx/t": {
+   "paths": 192,
+   "changed": 185,
+   "steps": 2079,
+   "deficit": 2079,
+   "excess": 2079,
+   "minimum": 1981,
+   "peak": 2,
+   "at": [
+    0,
+    0,
+    0,
+    0,
+    2
+   ],
+   "new": 38,
+   "hue": 32
+  }
+ }
+}
