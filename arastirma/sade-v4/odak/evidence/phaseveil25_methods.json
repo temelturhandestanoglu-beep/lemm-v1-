@@ -1,0 +1,72 @@
+[
+  {
+    "name": "V3",
+    "directory": "/workspace/scratch/v3",
+    "source": "/workspace/sade/third_party/mochizuki/windows/shaders/renodx-fast/il.comp",
+    "source_sha256": "1862401e3660e04885a8fb3f4e128c10400061afbf084e990dfed2f65c074053",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+      "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71"
+    }
+  },
+  {
+    "name": "aspen",
+    "directory": "/workspace/scratch/orchardsurface/tmpil6ayty9/aspen",
+    "source": "/workspace/scratch/orchardsurface/tmpil6ayty9/aspen/v.comp",
+    "source_sha256": "d4f1b08d011709624b4141175b67ac2659c33c910d881639a93a250ed23c2f32",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "09000478c6baf80a0029228a1abb331a3fc0f8bab2e72bf5acd18c158a983a8e",
+      "renodx_il_sade_ga.spv": "23668494140c451b966f1d3ea3ec5f7dcc822a03296e87ac2a5a4a1bbca79f2a"
+    }
+  },
+  {
+    "name": "plum",
+    "directory": "/workspace/scratch/weight24/plum",
+    "source": "/workspace/scratch/weight24/plum/v.comp",
+    "source_sha256": "11c58efa1858bd64bcb57ae13e3bfe587e8c6df22f7616f98704f81cc047b2c5",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "85549a6c90c80aa0e0abba69456bc060d7ddedad85e162c7be697f1ed982713c",
+      "renodx_il_sade_ga.spv": "cdf53cb25256eb294bf02e95ffb943ffa2822a042a53c3987ca2a186f1f09fa4"
+    }
+  },
+  {
+    "name": "variance",
+    "directory": "/workspace/scratch/weight24/variance",
+    "source": "/workspace/scratch/weight24/variance/v.comp",
+    "source_sha256": "e36c1de6a84c4cc46febf37563804ec1a6fc24d1f871ccf262aaf0c83723cf09",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "ff4c3482a0e30f95935401fc7742ce5c6f260d5ae2132f25aceb4c5474686711",
+      "renodx_il_sade_ga.spv": "4d7ada7dc4b9ea23fc0e0528261a104c9fcfc66e8e37c96288704988385902d2"
+    }
+  },
+  {
+    "name": "bridge",
+    "directory": "/workspace/scratch/transfer25/bridge",
+    "source": "/workspace/scratch/transfer25/bridge/v.comp",
+    "source_sha256": "d12ee754ba3170be0730bc55b87fa29b08cf7d08804d6f2377d4531deaf5853b",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "56e65c70acc3c908470a58edbe9e6c8dd8bdf914e3580493cb0c7169bb8403ca",
+      "renodx_il_sade_ga.spv": "c6e227de349df37e334cf6b591d1a351a96ba2ca4318e77a62082af371707857"
+    }
+  },
+  {
+    "name": "relay",
+    "directory": "/workspace/scratch/relay25/relay",
+    "source": "/workspace/scratch/relay25/relay/v.comp",
+    "source_sha256": "1186c331fddb9d8a728984c25e2946a4eb47efdf50dcfdc044da926d09130c69",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "5c4ba42cc8fc5c3dc28d23f3bc08a8d9e174c7a513f2f8dc412df76e4cadaf0f",
+      "renodx_il_sade_ga.spv": "147d6e4394700ed60abc9d6edd64136eb9cddc7a49645055ba8644e7cfb0e9c5"
+    }
+  },
+  {
+    "name": "witness",
+    "directory": "/workspace/scratch/reach25/witness",
+    "source": "/workspace/scratch/reach25/witness/v.comp",
+    "source_sha256": "040d26797fc094b7d776be1aa151d8f5d990d8fa8c22144489f71e6860585018",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "6f02fc557188659f0376510709df0fa7de21232897d5d381afa9deda5c519aac",
+      "renodx_il_sade_ga.spv": "ed9b59424c13d1306a0d60fe4a5e04ccf9d94ce7a286500495e25423f7817f3d"
+    }
+  }
+]
