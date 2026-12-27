@@ -1,6 +1,6 @@
 # Tek çalışma zamanında sekiz karelik ayrı deneyler
 
-Amaç aynı modelin ağır kurulumunu bir kez yapmak ve sonuçları [ayrı süreç denetimleriyle](../GRAPH.md) karşılaştırmak. **Ana koşu değişmedi.** Derleme ve altı CPU testi tamamlandı. Gerçek bayt eşliği ve hız kazancı için ayrıca ölçüm gerekiyor.
+Amaç aynı modelin ağır kurulumunu bir kez yapmak ve sonuçları [ayrı süreç denetimleriyle](../GRAPH.md) karşılaştırmak. **Ana koşu değişmedi.** Derleme ve altı CPU testi tamamlandı. Silver 3,00 için [ilk üç blok](proofa.json), [bağımsız kayıtlarla birebir eşleşti](proofa-verified.json). V3, Spar, V3 sırasındaki 24 karenin RGBA8 baytları ile komut ve geçmiş sayıları aynı çıktı. Bu kontrol diğer güçleri, ters sırayı, şeritsiz sahneyi, Small ağını veya bir hız kazancını doğrulamıyor. Aşağıdaki komutta kayıtlı deneyin adı `proofa` idi.
 
 ## Durum ayrımı
 

@@ -1,0 +1,29 @@
+{
+  "trial": "proofa",
+  "model": "silver",
+  "checked": 3,
+  "compared": {
+    "orig": {
+      "isolated": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/silver-v3-c",
+      "record_sha256": "a43896032c2895fb624f1e510d51fb1a22d70b9c00dd10263f12dae07e810287",
+      "same": true,
+      "changed_frames": [],
+      "changed_rows": []
+    },
+    "alt": {
+      "isolated": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/silver-spar-event",
+      "record_sha256": "cbdd17c9883da37f1c0300122d0ae37abc5b97a20ebefc6096183797aa169be4",
+      "same": true,
+      "changed_frames": [],
+      "changed_rows": []
+    },
+    "repeat": {
+      "isolated": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/silver-v3-c",
+      "record_sha256": "a43896032c2895fb624f1e510d51fb1a22d70b9c00dd10263f12dae07e810287",
+      "same": true,
+      "changed_frames": [],
+      "changed_rows": []
+    }
+  },
+  "unpaired": []
+}

@@ -31,3 +31,15 @@ taskset -c 3,4 "$P" -B series.py "$lab" silver v3 spar
 ```
 
 Yalnız yeniden değerlendirmek için sona `--verify` eklenir. İlk V3 şerit kaydı `c`, sonraki kayıtlar `repeat`, `twin`, `twin2`. V4 adayları bağımsız `event` ile başlar. Kayıtlar araştırmaya özel ICD dizininin altında ve ölçümler onun bir üstündedir. Her ağ için 8 kare × 2 durum × 2 tekrar × 2 yöntem, toplam 64 kare hedeflenir. Tekrarlar ek bağımsız örnek olarak sayılmaz.
+
+### Üç güce genişletme
+
+1,00 ve 2,00 için hem V3 hem aday `power`, `powerrep`, `twin`, `twin2` adlarını kullanır. 3,00 adlandırması aynıdır. [Aday tablosundaki](pairs41.json) güç dışında bir shader çifti kabul edilmez. Şerit ve ikiz tekrarları için tüm sayaç satırları ve görüntüler eşleşmelidir. Aynı baytlar bir başka gücün doğrulaması sayılmaz. Dosya yolları güce göre ayrılır.
+
+```bash
+python3 -B series.py "$lab" silver v3 aralik --strength 2
+python3 -B series.py "$lab" small v3 chime --strength 1
+python3 -B series.py "$lab" silver v3 spar pergel --strength 3
+```
+
+Eşikler, merkezler ve dış kenar maskeleri için [aynı değerlendirme kodu](stripe.py) çalışır. İlk iki satırda her V4 adayı kendi gücünün V3 kaydıyla sınanır. Son satırda hem Spar hem Pergel aynı V3 eşine göre raporlanır. Hiçbiri diğerinin iyi bölgelerini alamaz.
