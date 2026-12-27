@@ -1,0 +1,4814 @@
+{
+ "scope": "Arithmetic diagnostics only, original rejection preserved",
+ "seed": 310219,
+ "extra_seed": 17753,
+ "strength": 3.0,
+ "grouped": true,
+ "limit_rgb8": 0.0001,
+ "driver": "llvmpipe (LLVM 19.1.7, 256 bits)",
+ "compiler": "Glslang Version: 11:15.2.0",
+ "numpy": "2.3.5",
+ "sha256": {
+  "test": "ed23db066f52ac966470d6cbfc82a73ea4a15696d7d2c85407f30263b822c09f",
+  "original": "7c173908c0dd74d8b6e9971b98176290dfc57c0d6c5f66cadc6568ca693dbb1a",
+  "tonalparity.py": "b39e818f68051e38e21afa125c20f421c8866321bc4407c4b8c1064a692e1276",
+  "slots": "e9c813b2f94494bd8743c7314af5ac66f234edd0a27204cef6b584007b97472d",
+  "measured": "4df8547be7e1883f7cebfa457cf7c9523130486ab4b08c7efb1c3030ed561fa1",
+  "independent_raw": "a425065220c90ae2ed8b11ffe1ebd1425b2563d5470ecf395eed4ad311e330c3",
+  "disabled": "06c37596da6c3475b9b4bcd4734dbce14bd6125e68c3b1a0d272d1d4077f55e1"
+ },
+ "summary": {
+  "original": {
+   "timbre": {
+    "channels": 5351904,
+    "max_rgb8": 7.21961259841919e-05,
+    "over_limit": 0,
+    "fp16_changed": 163,
+    "rgb8_changed": 0,
+    "rgb8_max": 0,
+    "rgb8_vs_original": 0
+   },
+   "ochre": {
+    "channels": 5351904,
+    "max_rgb8": 6.079673767089844e-05,
+    "over_limit": 0,
+    "fp16_changed": 107,
+    "rgb8_changed": 0,
+    "rgb8_max": 0,
+    "rgb8_vs_original": 0
+   },
+   "vellum": {
+    "channels": 5351904,
+    "max_rgb8": 0.00012159347534179688,
+    "over_limit": 57,
+    "fp16_changed": 172,
+    "rgb8_changed": 8,
+    "rgb8_max": 1,
+    "rgb8_vs_original": 0
+   },
+   "agate": {
+    "channels": 5351904,
+    "max_rgb8": 0.00010639429092407227,
+    "over_limit": 8,
+    "fp16_changed": 214,
+    "rgb8_changed": 0,
+    "rgb8_max": 0,
+    "rgb8_vs_original": 0
+   }
+  },
+  "mean_v": {
+   "timbre": {
+    "channels": 5351904,
+    "max_rgb8": 4.559755325317383e-05,
+    "over_limit": 0,
+    "fp16_changed": 68,
+    "rgb8_changed": 1,
+    "rgb8_max": 1,
+    "rgb8_vs_original": 1
+   },
+   "ochre": {
+    "channels": 5351904,
+    "max_rgb8": 4.559755325317383e-05,
+    "over_limit": 0,
+    "fp16_changed": 47,
+    "rgb8_changed": 0,
+    "rgb8_max": 0,
+    "rgb8_vs_original": 0
+   },
+   "vellum": {
+    "channels": 5351904,
+    "max_rgb8": 9.119510650634766e-05,
+    "over_limit": 0,
+    "fp16_changed": 139,
+    "rgb8_changed": 0,
+    "rgb8_max": 0,
+    "rgb8_vs_original": 8
+   },
+   "agate": {
+    "channels": 5351904,
+    "max_rgb8": 0.00012159347534179688,
+    "over_limit": 1,
+    "fp16_changed": 200,
+    "rgb8_changed": 0,
+    "rgb8_max": 0,
+    "rgb8_vs_original": 0
+   }
+  },
+  "mean_v_relief": {
+   "timbre": {
+    "channels": 5351904,
+    "max_rgb8": 4.559755325317383e-05,
+    "over_limit": 0,
+    "fp16_changed": 68,
+    "rgb8_changed": 1,
+    "rgb8_max": 1,
+    "rgb8_vs_original": 1
+   },
+   "ochre": {
+    "channels": 5351904,
+    "max_rgb8": 4.559755325317383e-05,
+    "over_limit": 0,
+    "fp16_changed": 47,
+    "rgb8_changed": 0,
+    "rgb8_max": 0,
+    "rgb8_vs_original": 0
+   },
+   "vellum": {
+    "channels": 5351904,
+    "max_rgb8": 7.599592208862305e-05,
+    "over_limit": 0,
+    "fp16_changed": 146,
+    "rgb8_changed": 0,
+    "rgb8_max": 0,
+    "rgb8_vs_original": 8
+   },
+   "agate": {
+    "channels": 5351904,
+    "max_rgb8": 0.00012159347534179688,
+    "over_limit": 2,
+    "fp16_changed": 178,
+    "rgb8_changed": 0,
+    "rgb8_max": 0,
+    "rgb8_vs_original": 0
+   }
+  }
+ },
+ "results": {
+  "original": {
+   "timbre": {
+    "clean": "67e555a8cf958f6008336eebbbd73d7d60268fda3a84671bb69570c25eb724db",
+    "kernel": "f59fefc6b17f0d7eeb11a11cb0047fca23fa5c83ff75f1df09f5651c9b6f5fd8",
+    "spirv": "f2bb005625ea59e615fe58fef270b9743b9b4adcf4fc3e6b16d6100077ed9b53",
+    "slots": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 6.079673767089844e-05,
+      "worst": {
+       "index": 8634,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.3648691773414612,
+         0.09527796506881714,
+         0.09794843196868896
+        ],
+        [
+         0.6815882325172424,
+         0.6010932922363281,
+         0.9807486534118652
+        ],
+        [
+         0.11798954010009766,
+         0.14560067653656006,
+         0.5006259083747864
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07574786245822906,
+       "vulkan": 0.07574762403964996
+      },
+      "fp16": {
+       "numpy_ties": 4790,
+       "vulkan_ties": 4793,
+       "changed": 20,
+       "changed_at_tie": 7,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 6.079673767089844e-05,
+      "worst": {
+       "index": 47208,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.09249907732009888,
+         0.008468091487884521,
+         0.010306000709533691
+        ],
+        [
+         0.20052021741867065,
+         0.013510346412658691,
+         0.7909390926361084
+        ],
+        [
+         0.885521411895752,
+         0.6940315365791321,
+         0.9052185416221619
+        ]
+       ],
+       "gap": 0.25,
+       "numpy": 0.6787506341934204,
+       "vulkan": 0.6787508726119995
+      },
+      "fp16": {
+       "numpy_ties": 4766,
+       "vulkan_ties": 4765,
+       "changed": 20,
+       "changed_at_tie": 12,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "measured": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 5.129724740982056e-05,
+      "worst": {
+       "index": 220884,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.11764705926179886,
+         0.11764705926179886,
+         0.11764705926179886
+        ],
+        [
+         0.9976470470428467,
+         0.9976470470428467,
+         0.9976470470428467
+        ],
+        [
+         0.054901961237192154,
+         0.054901961237192154,
+         0.054901961237192154
+        ]
+       ],
+       "gap": 0.14865058660507202,
+       "numpy": 0.038940709084272385,
+       "vulkan": 0.03894050791859627
+      },
+      "fp16": {
+       "numpy_ties": 4793,
+       "vulkan_ties": 4796,
+       "changed": 24,
+       "changed_at_tie": 10,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 6.079673767089844e-05,
+      "worst": {
+       "index": 47208,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.09249907732009888,
+         0.008468091487884521,
+         0.010306000709533691
+        ],
+        [
+         0.20052021741867065,
+         0.013510346412658691,
+         0.7909390926361084
+        ],
+        [
+         0.885521411895752,
+         0.6940315365791321,
+         0.9052185416221619
+        ]
+       ],
+       "gap": 0.25,
+       "numpy": 0.6787506341934204,
+       "vulkan": 0.6787508726119995
+      },
+      "fp16": {
+       "numpy_ties": 4768,
+       "vulkan_ties": 4768,
+       "changed": 19,
+       "changed_at_tie": 11,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "independent_raw": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.21961259841919e-05,
+      "worst": {
+       "index": 36403,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.9976470470428467,
+         0.9976470470428467,
+         0.9976470470428467
+        ],
+        [
+         0.9976470470428467,
+         0.9976470470428467,
+         0.9976470470428467
+        ],
+        [
+         0.0235294122248888,
+         0.0235294122248888,
+         0.0235294122248888
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.011984186246991158,
+       "vulkan": 0.011983903124928474
+      },
+      "fp16": {
+       "numpy_ties": 4796,
+       "vulkan_ties": 4795,
+       "changed": 17,
+       "changed_at_tie": 11,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 6.079673767089844e-05,
+      "worst": {
+       "index": 539,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.7087726593017578,
+         0.14421731233596802,
+         0.38857173919677734
+        ],
+        [
+         0.45041757822036743,
+         0.5893688797950745,
+         0.44161784648895264
+        ],
+        [
+         0.9998270869255066,
+         0.95038902759552,
+         0.943575382232666
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9012290239334106,
+       "vulkan": 0.9012287855148315
+      },
+      "fp16": {
+       "numpy_ties": 4776,
+       "vulkan_ties": 4771,
+       "changed": 21,
+       "changed_at_tie": 12,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "disabled": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 5.129724740982056e-05,
+      "worst": {
+       "index": 220884,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.11764705926179886,
+         0.11764705926179886,
+         0.11764705926179886
+        ],
+        [
+         0.9976470470428467,
+         0.9976470470428467,
+         0.9976470470428467
+        ],
+        [
+         0.054901961237192154,
+         0.054901961237192154,
+         0.054901961237192154
+        ]
+       ],
+       "gap": 0.14865058660507202,
+       "numpy": 0.03869481012225151,
+       "vulkan": 0.038694608956575394
+      },
+      "fp16": {
+       "numpy_ties": 4798,
+       "vulkan_ties": 4797,
+       "changed": 22,
+       "changed_at_tie": 9,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 6.079673767089844e-05,
+      "worst": {
+       "index": 47208,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.09249907732009888,
+         0.008468091487884521,
+         0.010306000709533691
+        ],
+        [
+         0.20052021741867065,
+         0.013510346412658691,
+         0.7909390926361084
+        ],
+        [
+         0.885521411895752,
+         0.6940315365791321,
+         0.9052185416221619
+        ]
+       ],
+       "gap": 0.25,
+       "numpy": 0.6787506341934204,
+       "vulkan": 0.6787508726119995
+      },
+      "fp16": {
+       "numpy_ties": 4770,
+       "vulkan_ties": 4767,
+       "changed": 20,
+       "changed_at_tie": 10,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ]
+   },
+   "ochre": {
+    "clean": "f1d486f150659b984de9835cbd94229fb896dab65fe481dce6b145f903b2ce19",
+    "kernel": "a1820f2d45ae71344efb6327d7c05bf504db8e6b8b812f41924fa85878a53ddc",
+    "spirv": "b3abe200f3555ed0d6e880b947f3c83512fc54554aca41926226dda2d2bc71eb",
+    "slots": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 6725,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.06409966945648193,
+         0.15831679105758667,
+         0.011564314365386963
+        ],
+        [
+         0.7433260679244995,
+         0.2554450035095215,
+         0.6515700817108154
+        ],
+        [
+         0.4756661653518677,
+         0.9137848019599915,
+         0.8848686814308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9012829661369324,
+       "vulkan": 0.901282787322998
+      },
+      "fp16": {
+       "numpy_ties": 4782,
+       "vulkan_ties": 4788,
+       "changed": 15,
+       "changed_at_tie": 7,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 6725,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.06409966945648193,
+         0.15831679105758667,
+         0.011564314365386963
+        ],
+        [
+         0.7433260679244995,
+         0.2554450035095215,
+         0.6515700817108154
+        ],
+        [
+         0.4756661653518677,
+         0.9137848019599915,
+         0.8848686814308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9343697428703308,
+       "vulkan": 0.9343695640563965
+      },
+      "fp16": {
+       "numpy_ties": 4753,
+       "vulkan_ties": 4751,
+       "changed": 11,
+       "changed_at_tie": 5,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "measured": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 6725,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.06409966945648193,
+         0.15831679105758667,
+         0.011564314365386963
+        ],
+        [
+         0.7433260679244995,
+         0.2554450035095215,
+         0.6515700817108154
+        ],
+        [
+         0.4756661653518677,
+         0.9137848019599915,
+         0.8848686814308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9047194719314575,
+       "vulkan": 0.9047192931175232
+      },
+      "fp16": {
+       "numpy_ties": 4779,
+       "vulkan_ties": 4784,
+       "changed": 15,
+       "changed_at_tie": 7,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 6725,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.06409966945648193,
+         0.15831679105758667,
+         0.011564314365386963
+        ],
+        [
+         0.7433260679244995,
+         0.2554450035095215,
+         0.6515700817108154
+        ],
+        [
+         0.4756661653518677,
+         0.9137848019599915,
+         0.8848686814308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9343697428703308,
+       "vulkan": 0.9343695640563965
+      },
+      "fp16": {
+       "numpy_ties": 4759,
+       "vulkan_ties": 4757,
+       "changed": 13,
+       "changed_at_tie": 4,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "independent_raw": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 6.079673767089844e-05,
+      "worst": {
+       "index": 220023,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.054901961237192154,
+         0.054901961237192154,
+         0.054901961237192154
+        ],
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         0.9976470470428467,
+         0.9976470470428467,
+         0.9976470470428467
+        ]
+       ],
+       "gap": 0.0046340227127075195,
+       "numpy": 0.9973101615905762,
+       "vulkan": 0.9973104000091553
+      },
+      "fp16": {
+       "numpy_ties": 4783,
+       "vulkan_ties": 4786,
+       "changed": 9,
+       "changed_at_tie": 3,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.7497451305389404e-05,
+      "worst": {
+       "index": 36523,
+       "channel": "G",
+       "x_p_q": [
+        [
+         1.0,
+         1.0,
+         1.0
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.0235294122248888,
+         0.0235294122248888,
+         0.0235294122248888
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.01966477371752262,
+       "vulkan": 0.019664959982037544
+      },
+      "fp16": {
+       "numpy_ties": 4766,
+       "vulkan_ties": 4764,
+       "changed": 17,
+       "changed_at_tie": 7,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "disabled": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 6725,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.06409966945648193,
+         0.15831679105758667,
+         0.011564314365386963
+        ],
+        [
+         0.7433260679244995,
+         0.2554450035095215,
+         0.6515700817108154
+        ],
+        [
+         0.4756661653518677,
+         0.9137848019599915,
+         0.8848686814308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9343697428703308,
+       "vulkan": 0.9343695640563965
+      },
+      "fp16": {
+       "numpy_ties": 4778,
+       "vulkan_ties": 4783,
+       "changed": 11,
+       "changed_at_tie": 4,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 6725,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.06409966945648193,
+         0.15831679105758667,
+         0.011564314365386963
+        ],
+        [
+         0.7433260679244995,
+         0.2554450035095215,
+         0.6515700817108154
+        ],
+        [
+         0.4756661653518677,
+         0.9137848019599915,
+         0.8848686814308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9343697428703308,
+       "vulkan": 0.9343695640563965
+      },
+      "fp16": {
+       "numpy_ties": 4760,
+       "vulkan_ties": 4757,
+       "changed": 16,
+       "changed_at_tie": 7,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ]
+   },
+   "vellum": {
+    "clean": "559f374e4cf39c47af7ca4c853218080951870c743445b474e123991e5ede8e6",
+    "kernel": "cd8580e736c3d145eb9eabc7d169f7b3da5c498096cac9cd678295826dfedebc",
+    "spirv": "22d94fb0374d807ee7005e091bb6a9e22e08c7299a94872f22713a77eb4e4843",
+    "slots": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 7,
+      "max_rgb8": 0.00012159347534179688,
+      "worst": {
+       "index": 36442,
+       "channel": "R",
+       "x_p_q": [
+        [
+         1.0,
+         1.0,
+         1.0
+        ],
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9135090708732605,
+       "vulkan": 0.9135095477104187
+      },
+      "fp16": {
+       "numpy_ties": 4799,
+       "vulkan_ties": 4797,
+       "changed": 13,
+       "changed_at_tie": 6,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 1,
+       "rounded_rgb8_max": 1
+      },
+      "failed_channels": [
+       [
+        8432,
+        0
+       ],
+       [
+        36232,
+        0
+       ],
+       [
+        36232,
+        1
+       ],
+       [
+        36232,
+        2
+       ],
+       [
+        36442,
+        0
+       ],
+       [
+        36442,
+        1
+       ],
+       [
+        36442,
+        2
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 8,
+      "max_rgb8": 0.00012159347534179688,
+      "worst": {
+       "index": 36442,
+       "channel": "R",
+       "x_p_q": [
+        [
+         1.0,
+         1.0,
+         1.0
+        ],
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9135090708732605,
+       "vulkan": 0.9135095477104187
+      },
+      "fp16": {
+       "numpy_ties": 4777,
+       "vulkan_ties": 4777,
+       "changed": 21,
+       "changed_at_tie": 9,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 1,
+       "rounded_rgb8_max": 1
+      },
+      "failed_channels": [
+       [
+        8432,
+        0
+       ],
+       [
+        36232,
+        0
+       ],
+       [
+        36232,
+        1
+       ],
+       [
+        36232,
+        2
+       ],
+       [
+        36442,
+        0
+       ],
+       [
+        36442,
+        1
+       ],
+       [
+        36442,
+        2
+       ],
+       [
+        36458,
+        0
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "measured": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 7,
+      "max_rgb8": 0.00012159347534179688,
+      "worst": {
+       "index": 36442,
+       "channel": "R",
+       "x_p_q": [
+        [
+         1.0,
+         1.0,
+         1.0
+        ],
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9135090708732605,
+       "vulkan": 0.9135095477104187
+      },
+      "fp16": {
+       "numpy_ties": 4801,
+       "vulkan_ties": 4802,
+       "changed": 15,
+       "changed_at_tie": 8,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 1,
+       "rounded_rgb8_max": 1
+      },
+      "failed_channels": [
+       [
+        8432,
+        0
+       ],
+       [
+        36232,
+        0
+       ],
+       [
+        36232,
+        1
+       ],
+       [
+        36232,
+        2
+       ],
+       [
+        36442,
+        0
+       ],
+       [
+        36442,
+        1
+       ],
+       [
+        36442,
+        2
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 7,
+      "max_rgb8": 0.00012159347534179688,
+      "worst": {
+       "index": 36442,
+       "channel": "R",
+       "x_p_q": [
+        [
+         1.0,
+         1.0,
+         1.0
+        ],
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9135090708732605,
+       "vulkan": 0.9135095477104187
+      },
+      "fp16": {
+       "numpy_ties": 4777,
+       "vulkan_ties": 4778,
+       "changed": 23,
+       "changed_at_tie": 8,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 1,
+       "rounded_rgb8_max": 1
+      },
+      "failed_channels": [
+       [
+        8432,
+        0
+       ],
+       [
+        36232,
+        0
+       ],
+       [
+        36232,
+        1
+       ],
+       [
+        36232,
+        2
+       ],
+       [
+        36442,
+        0
+       ],
+       [
+        36442,
+        1
+       ],
+       [
+        36442,
+        2
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "independent_raw": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 7,
+      "max_rgb8": 0.00012159347534179688,
+      "worst": {
+       "index": 36442,
+       "channel": "R",
+       "x_p_q": [
+        [
+         1.0,
+         1.0,
+         1.0
+        ],
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9135090708732605,
+       "vulkan": 0.9135095477104187
+      },
+      "fp16": {
+       "numpy_ties": 4799,
+       "vulkan_ties": 4799,
+       "changed": 25,
+       "changed_at_tie": 7,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 1,
+       "rounded_rgb8_max": 1
+      },
+      "failed_channels": [
+       [
+        8432,
+        0
+       ],
+       [
+        36232,
+        0
+       ],
+       [
+        36232,
+        1
+       ],
+       [
+        36232,
+        2
+       ],
+       [
+        36442,
+        0
+       ],
+       [
+        36442,
+        1
+       ],
+       [
+        36442,
+        2
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 7,
+      "max_rgb8": 0.00012159347534179688,
+      "worst": {
+       "index": 36442,
+       "channel": "R",
+       "x_p_q": [
+        [
+         1.0,
+         1.0,
+         1.0
+        ],
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9135090708732605,
+       "vulkan": 0.9135095477104187
+      },
+      "fp16": {
+       "numpy_ties": 4787,
+       "vulkan_ties": 4795,
+       "changed": 29,
+       "changed_at_tie": 12,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 1,
+       "rounded_rgb8_max": 1
+      },
+      "failed_channels": [
+       [
+        8432,
+        0
+       ],
+       [
+        36232,
+        0
+       ],
+       [
+        36232,
+        1
+       ],
+       [
+        36232,
+        2
+       ],
+       [
+        36442,
+        0
+       ],
+       [
+        36442,
+        1
+       ],
+       [
+        36442,
+        2
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "disabled": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 7,
+      "max_rgb8": 0.00012159347534179688,
+      "worst": {
+       "index": 36442,
+       "channel": "R",
+       "x_p_q": [
+        [
+         1.0,
+         1.0,
+         1.0
+        ],
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9135090708732605,
+       "vulkan": 0.9135095477104187
+      },
+      "fp16": {
+       "numpy_ties": 4795,
+       "vulkan_ties": 4798,
+       "changed": 20,
+       "changed_at_tie": 8,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 1,
+       "rounded_rgb8_max": 1
+      },
+      "failed_channels": [
+       [
+        8432,
+        0
+       ],
+       [
+        36232,
+        0
+       ],
+       [
+        36232,
+        1
+       ],
+       [
+        36232,
+        2
+       ],
+       [
+        36442,
+        0
+       ],
+       [
+        36442,
+        1
+       ],
+       [
+        36442,
+        2
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 7,
+      "max_rgb8": 0.00012159347534179688,
+      "worst": {
+       "index": 36442,
+       "channel": "R",
+       "x_p_q": [
+        [
+         1.0,
+         1.0,
+         1.0
+        ],
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9135090708732605,
+       "vulkan": 0.9135095477104187
+      },
+      "fp16": {
+       "numpy_ties": 4782,
+       "vulkan_ties": 4787,
+       "changed": 26,
+       "changed_at_tie": 11,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 1,
+       "rounded_rgb8_max": 1
+      },
+      "failed_channels": [
+       [
+        8432,
+        0
+       ],
+       [
+        36232,
+        0
+       ],
+       [
+        36232,
+        1
+       ],
+       [
+        36232,
+        2
+       ],
+       [
+        36442,
+        0
+       ],
+       [
+        36442,
+        1
+       ],
+       [
+        36442,
+        2
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ]
+   },
+   "agate": {
+    "clean": "775510e8ee614591b69db403dfb6e7b329b8e77f10636cf30f18210fba613e9b",
+    "kernel": "3764921a19133ad80345b3924b1efc21ede1bb4efb3f6faaf504b2046172fa19",
+    "spirv": "d17f0ecf17c404fc06564a8894bd19440808fb0e4850695b81f7983536792042",
+    "slots": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 1,
+      "max_rgb8": 0.00010639429092407227,
+      "worst": {
+       "index": 14914,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.8647241592407227,
+         0.8417601585388184,
+         0.9354594945907593
+        ],
+        [
+         0.4042494297027588,
+         0.6065293550491333,
+         0.5995840430259705
+        ],
+        [
+         0.3796656131744385,
+         0.14870595932006836,
+         0.4282635450363159
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.1571902632713318,
+       "vulkan": 0.15718984603881836
+      },
+      "fp16": {
+       "numpy_ties": 4792,
+       "vulkan_ties": 4788,
+       "changed": 27,
+       "changed_at_tie": 17,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [
+       [
+        14914,
+        1
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 1,
+      "max_rgb8": 0.00010639429092407227,
+      "worst": {
+       "index": 14914,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.8647241592407227,
+         0.8417601585388184,
+         0.9354594945907593
+        ],
+        [
+         0.4042494297027588,
+         0.6065293550491333,
+         0.5995840430259705
+        ],
+        [
+         0.3796656131744385,
+         0.14870595932006836,
+         0.4282635450363159
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.14627760648727417,
+       "vulkan": 0.14627718925476074
+      },
+      "fp16": {
+       "numpy_ties": 4767,
+       "vulkan_ties": 4762,
+       "changed": 24,
+       "changed_at_tie": 12,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [
+       [
+        14914,
+        1
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "measured": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 1,
+      "max_rgb8": 0.00010639429092407227,
+      "worst": {
+       "index": 14914,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.8647241592407227,
+         0.8417601585388184,
+         0.9354594945907593
+        ],
+        [
+         0.4042494297027588,
+         0.6065293550491333,
+         0.5995840430259705
+        ],
+        [
+         0.3796656131744385,
+         0.14870595932006836,
+         0.4282635450363159
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.1474125236272812,
+       "vulkan": 0.14741210639476776
+      },
+      "fp16": {
+       "numpy_ties": 4788,
+       "vulkan_ties": 4786,
+       "changed": 27,
+       "changed_at_tie": 17,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [
+       [
+        14914,
+        1
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 1,
+      "max_rgb8": 0.00010639429092407227,
+      "worst": {
+       "index": 14914,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.8647241592407227,
+         0.8417601585388184,
+         0.9354594945907593
+        ],
+        [
+         0.4042494297027588,
+         0.6065293550491333,
+         0.5995840430259705
+        ],
+        [
+         0.3796656131744385,
+         0.14870595932006836,
+         0.4282635450363159
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.14627760648727417,
+       "vulkan": 0.14627718925476074
+      },
+      "fp16": {
+       "numpy_ties": 4769,
+       "vulkan_ties": 4765,
+       "changed": 21,
+       "changed_at_tie": 8,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [
+       [
+        14914,
+        1
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "independent_raw": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 1,
+      "max_rgb8": 0.00010639429092407227,
+      "worst": {
+       "index": 14914,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.8647241592407227,
+         0.8417601585388184,
+         0.9354594945907593
+        ],
+        [
+         0.4042494297027588,
+         0.6065293550491333,
+         0.5995840430259705
+        ],
+        [
+         0.3796656131744385,
+         0.14870595932006836,
+         0.4282635450363159
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.1829988956451416,
+       "vulkan": 0.18299847841262817
+      },
+      "fp16": {
+       "numpy_ties": 4791,
+       "vulkan_ties": 4788,
+       "changed": 30,
+       "changed_at_tie": 21,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [
+       [
+        14914,
+        1
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 1,
+      "max_rgb8": 0.00010639429092407227,
+      "worst": {
+       "index": 14914,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.8647241592407227,
+         0.8417601585388184,
+         0.9354594945907593
+        ],
+        [
+         0.4042494297027588,
+         0.6065293550491333,
+         0.5995840430259705
+        ],
+        [
+         0.3796656131744385,
+         0.14870595932006836,
+         0.4282635450363159
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.14627760648727417,
+       "vulkan": 0.14627718925476074
+      },
+      "fp16": {
+       "numpy_ties": 4768,
+       "vulkan_ties": 4762,
+       "changed": 28,
+       "changed_at_tie": 11,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [
+       [
+        14914,
+        1
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "disabled": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 1,
+      "max_rgb8": 0.00010639429092407227,
+      "worst": {
+       "index": 14914,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.8647241592407227,
+         0.8417601585388184,
+         0.9354594945907593
+        ],
+        [
+         0.4042494297027588,
+         0.6065293550491333,
+         0.5995840430259705
+        ],
+        [
+         0.3796656131744385,
+         0.14870595932006836,
+         0.4282635450363159
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.14627760648727417,
+       "vulkan": 0.14627718925476074
+      },
+      "fp16": {
+       "numpy_ties": 4789,
+       "vulkan_ties": 4784,
+       "changed": 31,
+       "changed_at_tie": 20,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [
+       [
+        14914,
+        1
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 1,
+      "max_rgb8": 0.00010639429092407227,
+      "worst": {
+       "index": 14914,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.8647241592407227,
+         0.8417601585388184,
+         0.9354594945907593
+        ],
+        [
+         0.4042494297027588,
+         0.6065293550491333,
+         0.5995840430259705
+        ],
+        [
+         0.3796656131744385,
+         0.14870595932006836,
+         0.4282635450363159
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.14627760648727417,
+       "vulkan": 0.14627718925476074
+      },
+      "fp16": {
+       "numpy_ties": 4768,
+       "vulkan_ties": 4765,
+       "changed": 26,
+       "changed_at_tie": 10,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [
+       [
+        14914,
+        1
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ]
+   }
+  },
+  "mean_v": {
+   "timbre": {
+    "clean": "4b6bb2e3becbb9b4f3ef724cbac40e480dc90390abd43158a22e431507e96b8d",
+    "kernel": "bfe330904be292d0c32c1d8c8599fd5f7d94d6c352dce2bb9726edc87fbba7b4",
+    "spirv": "a631b3f1c145fb9773d9891bc2f90b8b7553322502f183b7a273f81715e1eca7",
+    "slots": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 531,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.175182044506073,
+         0.21837395429611206,
+         0.261801540851593
+        ],
+        [
+         0.34376537799835205,
+         0.1301586627960205,
+         0.7932828068733215
+        ],
+        [
+         0.7402987480163574,
+         0.930238664150238,
+         0.7149345278739929
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9831575751304626,
+       "vulkan": 0.983157753944397
+      },
+      "fp16": {
+       "numpy_ties": 4790,
+       "vulkan_ties": 4792,
+       "changed": 7,
+       "changed_at_tie": 5,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 3.7997961044311523e-05,
+      "worst": {
+       "index": 12054,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.8561856746673584,
+         0.9912881851196289,
+         0.8447500467300415
+        ],
+        [
+         0.1620059609413147,
+         0.89942467212677,
+         0.9468110203742981
+        ],
+        [
+         0.07930934429168701,
+         0.629121720790863,
+         0.10970020294189453
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.09217558801174164,
+       "vulkan": 0.09217573702335358
+      },
+      "fp16": {
+       "numpy_ties": 4766,
+       "vulkan_ties": 4767,
+       "changed": 9,
+       "changed_at_tie": 8,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "measured": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 531,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.175182044506073,
+         0.21837395429611206,
+         0.261801540851593
+        ],
+        [
+         0.34376537799835205,
+         0.1301586627960205,
+         0.7932828068733215
+        ],
+        [
+         0.7402987480163574,
+         0.930238664150238,
+         0.7149345278739929
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9831575751304626,
+       "vulkan": 0.983157753944397
+      },
+      "fp16": {
+       "numpy_ties": 4793,
+       "vulkan_ties": 4793,
+       "changed": 8,
+       "changed_at_tie": 6,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 3.7997961044311523e-05,
+      "worst": {
+       "index": 12054,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.8561856746673584,
+         0.9912881851196289,
+         0.8447500467300415
+        ],
+        [
+         0.1620059609413147,
+         0.89942467212677,
+         0.9468110203742981
+        ],
+        [
+         0.07930934429168701,
+         0.629121720790863,
+         0.10970020294189453
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.09217558801174164,
+       "vulkan": 0.09217573702335358
+      },
+      "fp16": {
+       "numpy_ties": 4768,
+       "vulkan_ties": 4770,
+       "changed": 10,
+       "changed_at_tie": 9,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "independent_raw": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 3.7997961044311523e-05,
+      "worst": {
+       "index": 12054,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.8561856746673584,
+         0.9912881851196289,
+         0.8447500467300415
+        ],
+        [
+         0.1620059609413147,
+         0.89942467212677,
+         0.9468110203742981
+        ],
+        [
+         0.07930934429168701,
+         0.629121720790863,
+         0.10970020294189453
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.09217558801174164,
+       "vulkan": 0.09217573702335358
+      },
+      "fp16": {
+       "numpy_ties": 4796,
+       "vulkan_ties": 4791,
+       "changed": 10,
+       "changed_at_tie": 9,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 1,
+       "rounded_rgb8_max": 1
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 3115,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.6081346869468689,
+         0.2398364543914795,
+         0.0714220404624939
+        ],
+        [
+         0.6692618727684021,
+         0.019106805324554443,
+         0.5282518863677979
+        ],
+        [
+         0.6492366194725037,
+         0.9941604733467102,
+         0.8599236011505127
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.8630372285842896,
+       "vulkan": 0.8630370497703552
+      },
+      "fp16": {
+       "numpy_ties": 4776,
+       "vulkan_ties": 4774,
+       "changed": 7,
+       "changed_at_tie": 5,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "disabled": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 3.7997961044311523e-05,
+      "worst": {
+       "index": 12054,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.8561856746673584,
+         0.9912881851196289,
+         0.8447500467300415
+        ],
+        [
+         0.1620059609413147,
+         0.89942467212677,
+         0.9468110203742981
+        ],
+        [
+         0.07930934429168701,
+         0.629121720790863,
+         0.10970020294189453
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.09217558801174164,
+       "vulkan": 0.09217573702335358
+      },
+      "fp16": {
+       "numpy_ties": 4798,
+       "vulkan_ties": 4796,
+       "changed": 8,
+       "changed_at_tie": 6,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 3.7997961044311523e-05,
+      "worst": {
+       "index": 12054,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.8561856746673584,
+         0.9912881851196289,
+         0.8447500467300415
+        ],
+        [
+         0.1620059609413147,
+         0.89942467212677,
+         0.9468110203742981
+        ],
+        [
+         0.07930934429168701,
+         0.629121720790863,
+         0.10970020294189453
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.09217558801174164,
+       "vulkan": 0.09217573702335358
+      },
+      "fp16": {
+       "numpy_ties": 4770,
+       "vulkan_ties": 4771,
+       "changed": 9,
+       "changed_at_tie": 7,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ]
+   },
+   "ochre": {
+    "clean": "f243086677f3c2ad665016ba1c6152bc2ab5b2fb6962e89a06b90ae60a458f52",
+    "kernel": "04a3f2f48febe1161cea309d5e0b5f21a7ba30e114660e0a7be7664e05eb9d82",
+    "spirv": "e8756e293e8c5896193defcef8b7240dc2fff6c5a92b9e0c12bb3b2d5b97a443",
+    "slots": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.10971308499574661,
+       "vulkan": 0.10971290618181229
+      },
+      "fp16": {
+       "numpy_ties": 4782,
+       "vulkan_ties": 4783,
+       "changed": 7,
+       "changed_at_tie": 3,
+       "max_rgb8": 0.0311279296875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4753,
+       "vulkan_ties": 4747,
+       "changed": 5,
+       "changed_at_tie": 5,
+       "max_rgb8": 0.0311279296875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "measured": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4779,
+       "vulkan_ties": 4782,
+       "changed": 7,
+       "changed_at_tie": 4,
+       "max_rgb8": 0.0311279296875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4759,
+       "vulkan_ties": 4752,
+       "changed": 5,
+       "changed_at_tie": 4,
+       "max_rgb8": 0.01556396484375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "independent_raw": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4783,
+       "vulkan_ties": 4785,
+       "changed": 5,
+       "changed_at_tie": 3,
+       "max_rgb8": 0.0311279296875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4766,
+       "vulkan_ties": 4759,
+       "changed": 5,
+       "changed_at_tie": 4,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "disabled": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4778,
+       "vulkan_ties": 4781,
+       "changed": 6,
+       "changed_at_tie": 4,
+       "max_rgb8": 0.0311279296875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4760,
+       "vulkan_ties": 4750,
+       "changed": 7,
+       "changed_at_tie": 7,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ]
+   },
+   "vellum": {
+    "clean": "a037e4de2cb128f73a1aebbb833950ec61e228b3cbc2cd71f855afc271bcffd0",
+    "kernel": "bd059932910b5acb5ba6e13cf12a3584bc0c23d3c7bae89e5d50867ac7f85e60",
+    "spirv": "8540909379b4b22141f6e170aad0724346e3a483827cb70d9586bd054adac22b",
+    "slots": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 10361,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.5881951451301575,
+         0.03947031497955322,
+         0.431735634803772
+        ],
+        [
+         0.19365036487579346,
+         0.07219558954238892,
+         0.9422014355659485
+        ],
+        [
+         0.17614692449569702,
+         0.9601652026176453,
+         0.3950725793838501
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.42469078302383423,
+       "vulkan": 0.42469048500061035
+      },
+      "fp16": {
+       "numpy_ties": 4799,
+       "vulkan_ties": 4794,
+       "changed": 13,
+       "changed_at_tie": 8,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 12750,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.0931476354598999,
+         0.08241164684295654,
+         0.5830038785934448
+        ],
+        [
+         0.8227477073669434,
+         0.2543661594390869,
+         0.04368889331817627
+        ],
+        [
+         0.8372417688369751,
+         0.6132217049598694,
+         0.9173048138618469
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9542158842086792,
+       "vulkan": 0.9542155861854553
+      },
+      "fp16": {
+       "numpy_ties": 4777,
+       "vulkan_ties": 4773,
+       "changed": 17,
+       "changed_at_tie": 11,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     }
+    ],
+    "measured": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 10361,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.5881951451301575,
+         0.03947031497955322,
+         0.431735634803772
+        ],
+        [
+         0.19365036487579346,
+         0.07219558954238892,
+         0.9422014355659485
+        ],
+        [
+         0.17614692449569702,
+         0.9601652026176453,
+         0.3950725793838501
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.42469078302383423,
+       "vulkan": 0.42469048500061035
+      },
+      "fp16": {
+       "numpy_ties": 4801,
+       "vulkan_ties": 4798,
+       "changed": 14,
+       "changed_at_tie": 10,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 10361,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.5881951451301575,
+         0.03947031497955322,
+         0.431735634803772
+        ],
+        [
+         0.19365036487579346,
+         0.07219558954238892,
+         0.9422014355659485
+        ],
+        [
+         0.17614692449569702,
+         0.9601652026176453,
+         0.3950725793838501
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.42469078302383423,
+       "vulkan": 0.42469048500061035
+      },
+      "fp16": {
+       "numpy_ties": 4777,
+       "vulkan_ties": 4772,
+       "changed": 20,
+       "changed_at_tie": 10,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     }
+    ],
+    "independent_raw": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 3563,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.06581217050552368,
+         0.44809281826019287,
+         0.024011194705963135
+        ],
+        [
+         0.835993766784668,
+         0.8835452795028687,
+         0.22142070531845093
+        ],
+        [
+         0.27437031269073486,
+         0.7012934684753418,
+         0.8407756090164185
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.8446086049079895,
+       "vulkan": 0.8446083068847656
+      },
+      "fp16": {
+       "numpy_ties": 4799,
+       "vulkan_ties": 4795,
+       "changed": 18,
+       "changed_at_tie": 9,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 9.119510650634766e-05,
+      "worst": {
+       "index": 36027,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.0235294122248888,
+         0.0235294122248888,
+         0.0235294122248888
+        ],
+        [
+         0.003921568859368563,
+         0.003921568859368563,
+         0.003921568859368563
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.004073963034898043,
+       "vulkan": 0.00407360540702939
+      },
+      "fp16": {
+       "numpy_ties": 4787,
+       "vulkan_ties": 4784,
+       "changed": 24,
+       "changed_at_tie": 13,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     }
+    ],
+    "disabled": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 10361,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.5881951451301575,
+         0.03947031497955322,
+         0.431735634803772
+        ],
+        [
+         0.19365036487579346,
+         0.07219558954238892,
+         0.9422014355659485
+        ],
+        [
+         0.17614692449569702,
+         0.9601652026176453,
+         0.3950725793838501
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.42469078302383423,
+       "vulkan": 0.42469048500061035
+      },
+      "fp16": {
+       "numpy_ties": 4795,
+       "vulkan_ties": 4793,
+       "changed": 12,
+       "changed_at_tie": 8,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 10361,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.5881951451301575,
+         0.03947031497955322,
+         0.431735634803772
+        ],
+        [
+         0.19365036487579346,
+         0.07219558954238892,
+         0.9422014355659485
+        ],
+        [
+         0.17614692449569702,
+         0.9601652026176453,
+         0.3950725793838501
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.42469078302383423,
+       "vulkan": 0.42469048500061035
+      },
+      "fp16": {
+       "numpy_ties": 4782,
+       "vulkan_ties": 4779,
+       "changed": 21,
+       "changed_at_tie": 12,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     }
+    ]
+   },
+   "agate": {
+    "clean": "651cb2f7b21fa622b01c0f1f661e8e27f712b4c1e83a26395af6cbffa8f84e8d",
+    "kernel": "2909e382a504ea7f005d01ccd4372706040e47e79d4e72fc80380c20f1c05e2c",
+    "spirv": "fb551323bc38a9dceb9c3de7331384cc7059d2e187c7fae9a06f8701e04d77ec",
+    "slots": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 9.499490261077881e-05,
+      "worst": {
+       "index": 36378,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.9976470470428467,
+         0.9976470470428467,
+         0.9976470470428467
+        ],
+        [
+         0.501960813999176,
+         0.501960813999176,
+         0.501960813999176
+        ],
+        [
+         0.1764705926179886,
+         0.1764705926179886,
+         0.1764705926179886
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.17651377618312836,
+       "vulkan": 0.1765134036540985
+      },
+      "fp16": {
+       "numpy_ties": 4792,
+       "vulkan_ties": 4787,
+       "changed": 35,
+       "changed_at_tie": 23,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 9.499490261077881e-05,
+      "worst": {
+       "index": 36378,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.9976470470428467,
+         0.9976470470428467,
+         0.9976470470428467
+        ],
+        [
+         0.501960813999176,
+         0.501960813999176,
+         0.501960813999176
+        ],
+        [
+         0.1764705926179886,
+         0.1764705926179886,
+         0.1764705926179886
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.17085467278957367,
+       "vulkan": 0.17085430026054382
+      },
+      "fp16": {
+       "numpy_ties": 4767,
+       "vulkan_ties": 4768,
+       "changed": 16,
+       "changed_at_tie": 10,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "measured": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 9.499490261077881e-05,
+      "worst": {
+       "index": 36378,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.9976470470428467,
+         0.9976470470428467,
+         0.9976470470428467
+        ],
+        [
+         0.501960813999176,
+         0.501960813999176,
+         0.501960813999176
+        ],
+        [
+         0.1764705926179886,
+         0.1764705926179886,
+         0.1764705926179886
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.17651377618312836,
+       "vulkan": 0.1765134036540985
+      },
+      "fp16": {
+       "numpy_ties": 4788,
+       "vulkan_ties": 4787,
+       "changed": 34,
+       "changed_at_tie": 21,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 9.499490261077881e-05,
+      "worst": {
+       "index": 36378,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.9976470470428467,
+         0.9976470470428467,
+         0.9976470470428467
+        ],
+        [
+         0.501960813999176,
+         0.501960813999176,
+         0.501960813999176
+        ],
+        [
+         0.1764705926179886,
+         0.1764705926179886,
+         0.1764705926179886
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.17592522501945496,
+       "vulkan": 0.1759248524904251
+      },
+      "fp16": {
+       "numpy_ties": 4769,
+       "vulkan_ties": 4771,
+       "changed": 16,
+       "changed_at_tie": 9,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "independent_raw": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 1,
+      "max_rgb8": 0.00012159347534179688,
+      "worst": {
+       "index": 36614,
+       "channel": "B",
+       "x_p_q": [
+        [
+         1.0,
+         1.0,
+         1.0
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.054901961237192154,
+         0.054901961237192154,
+         0.054901961237192154
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.015248510986566544,
+       "vulkan": 0.01524803414940834
+      },
+      "fp16": {
+       "numpy_ties": 4791,
+       "vulkan_ties": 4790,
+       "changed": 26,
+       "changed_at_tie": 17,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [
+       [
+        36614,
+        2
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 9.499490261077881e-05,
+      "worst": {
+       "index": 36378,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.9976470470428467,
+         0.9976470470428467,
+         0.9976470470428467
+        ],
+        [
+         0.501960813999176,
+         0.501960813999176,
+         0.501960813999176
+        ],
+        [
+         0.1764705926179886,
+         0.1764705926179886,
+         0.1764705926179886
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.17651377618312836,
+       "vulkan": 0.1765134036540985
+      },
+      "fp16": {
+       "numpy_ties": 4768,
+       "vulkan_ties": 4766,
+       "changed": 22,
+       "changed_at_tie": 10,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "disabled": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 9.499490261077881e-05,
+      "worst": {
+       "index": 36378,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.9976470470428467,
+         0.9976470470428467,
+         0.9976470470428467
+        ],
+        [
+         0.501960813999176,
+         0.501960813999176,
+         0.501960813999176
+        ],
+        [
+         0.1764705926179886,
+         0.1764705926179886,
+         0.1764705926179886
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.17651377618312836,
+       "vulkan": 0.1765134036540985
+      },
+      "fp16": {
+       "numpy_ties": 4789,
+       "vulkan_ties": 4785,
+       "changed": 33,
+       "changed_at_tie": 21,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 9.499490261077881e-05,
+      "worst": {
+       "index": 36378,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.9976470470428467,
+         0.9976470470428467,
+         0.9976470470428467
+        ],
+        [
+         0.501960813999176,
+         0.501960813999176,
+         0.501960813999176
+        ],
+        [
+         0.1764705926179886,
+         0.1764705926179886,
+         0.1764705926179886
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.17651377618312836,
+       "vulkan": 0.1765134036540985
+      },
+      "fp16": {
+       "numpy_ties": 4768,
+       "vulkan_ties": 4769,
+       "changed": 18,
+       "changed_at_tie": 9,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ]
+   }
+  },
+  "mean_v_relief": {
+   "timbre": {
+    "clean": "4b6bb2e3becbb9b4f3ef724cbac40e480dc90390abd43158a22e431507e96b8d",
+    "kernel": "bfe330904be292d0c32c1d8c8599fd5f7d94d6c352dce2bb9726edc87fbba7b4",
+    "spirv": "a631b3f1c145fb9773d9891bc2f90b8b7553322502f183b7a273f81715e1eca7",
+    "slots": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 531,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.175182044506073,
+         0.21837395429611206,
+         0.261801540851593
+        ],
+        [
+         0.34376537799835205,
+         0.1301586627960205,
+         0.7932828068733215
+        ],
+        [
+         0.7402987480163574,
+         0.930238664150238,
+         0.7149345278739929
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9831575751304626,
+       "vulkan": 0.983157753944397
+      },
+      "fp16": {
+       "numpy_ties": 4790,
+       "vulkan_ties": 4792,
+       "changed": 7,
+       "changed_at_tie": 5,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 3.7997961044311523e-05,
+      "worst": {
+       "index": 12054,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.8561856746673584,
+         0.9912881851196289,
+         0.8447500467300415
+        ],
+        [
+         0.1620059609413147,
+         0.89942467212677,
+         0.9468110203742981
+        ],
+        [
+         0.07930934429168701,
+         0.629121720790863,
+         0.10970020294189453
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.09217558801174164,
+       "vulkan": 0.09217573702335358
+      },
+      "fp16": {
+       "numpy_ties": 4766,
+       "vulkan_ties": 4767,
+       "changed": 9,
+       "changed_at_tie": 8,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "measured": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 531,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.175182044506073,
+         0.21837395429611206,
+         0.261801540851593
+        ],
+        [
+         0.34376537799835205,
+         0.1301586627960205,
+         0.7932828068733215
+        ],
+        [
+         0.7402987480163574,
+         0.930238664150238,
+         0.7149345278739929
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9831575751304626,
+       "vulkan": 0.983157753944397
+      },
+      "fp16": {
+       "numpy_ties": 4793,
+       "vulkan_ties": 4793,
+       "changed": 8,
+       "changed_at_tie": 6,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 3.7997961044311523e-05,
+      "worst": {
+       "index": 12054,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.8561856746673584,
+         0.9912881851196289,
+         0.8447500467300415
+        ],
+        [
+         0.1620059609413147,
+         0.89942467212677,
+         0.9468110203742981
+        ],
+        [
+         0.07930934429168701,
+         0.629121720790863,
+         0.10970020294189453
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.09217558801174164,
+       "vulkan": 0.09217573702335358
+      },
+      "fp16": {
+       "numpy_ties": 4768,
+       "vulkan_ties": 4770,
+       "changed": 10,
+       "changed_at_tie": 9,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "independent_raw": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 3.7997961044311523e-05,
+      "worst": {
+       "index": 12054,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.8561856746673584,
+         0.9912881851196289,
+         0.8447500467300415
+        ],
+        [
+         0.1620059609413147,
+         0.89942467212677,
+         0.9468110203742981
+        ],
+        [
+         0.07930934429168701,
+         0.629121720790863,
+         0.10970020294189453
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.09217558801174164,
+       "vulkan": 0.09217573702335358
+      },
+      "fp16": {
+       "numpy_ties": 4796,
+       "vulkan_ties": 4791,
+       "changed": 10,
+       "changed_at_tie": 9,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 1,
+       "rounded_rgb8_max": 1
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 3115,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.6081346869468689,
+         0.2398364543914795,
+         0.0714220404624939
+        ],
+        [
+         0.6692618727684021,
+         0.019106805324554443,
+         0.5282518863677979
+        ],
+        [
+         0.6492366194725037,
+         0.9941604733467102,
+         0.8599236011505127
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.8630372285842896,
+       "vulkan": 0.8630370497703552
+      },
+      "fp16": {
+       "numpy_ties": 4776,
+       "vulkan_ties": 4774,
+       "changed": 7,
+       "changed_at_tie": 5,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "disabled": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 3.7997961044311523e-05,
+      "worst": {
+       "index": 12054,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.8561856746673584,
+         0.9912881851196289,
+         0.8447500467300415
+        ],
+        [
+         0.1620059609413147,
+         0.89942467212677,
+         0.9468110203742981
+        ],
+        [
+         0.07930934429168701,
+         0.629121720790863,
+         0.10970020294189453
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.09217558801174164,
+       "vulkan": 0.09217573702335358
+      },
+      "fp16": {
+       "numpy_ties": 4798,
+       "vulkan_ties": 4796,
+       "changed": 8,
+       "changed_at_tie": 6,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 3.7997961044311523e-05,
+      "worst": {
+       "index": 12054,
+       "channel": "B",
+       "x_p_q": [
+        [
+         0.8561856746673584,
+         0.9912881851196289,
+         0.8447500467300415
+        ],
+        [
+         0.1620059609413147,
+         0.89942467212677,
+         0.9468110203742981
+        ],
+        [
+         0.07930934429168701,
+         0.629121720790863,
+         0.10970020294189453
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.09217558801174164,
+       "vulkan": 0.09217573702335358
+      },
+      "fp16": {
+       "numpy_ties": 4770,
+       "vulkan_ties": 4771,
+       "changed": 9,
+       "changed_at_tie": 7,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ]
+   },
+   "ochre": {
+    "clean": "f243086677f3c2ad665016ba1c6152bc2ab5b2fb6962e89a06b90ae60a458f52",
+    "kernel": "04a3f2f48febe1161cea309d5e0b5f21a7ba30e114660e0a7be7664e05eb9d82",
+    "spirv": "e8756e293e8c5896193defcef8b7240dc2fff6c5a92b9e0c12bb3b2d5b97a443",
+    "slots": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.10971308499574661,
+       "vulkan": 0.10971290618181229
+      },
+      "fp16": {
+       "numpy_ties": 4782,
+       "vulkan_ties": 4783,
+       "changed": 7,
+       "changed_at_tie": 3,
+       "max_rgb8": 0.0311279296875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4753,
+       "vulkan_ties": 4747,
+       "changed": 5,
+       "changed_at_tie": 5,
+       "max_rgb8": 0.0311279296875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "measured": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4779,
+       "vulkan_ties": 4782,
+       "changed": 7,
+       "changed_at_tie": 4,
+       "max_rgb8": 0.0311279296875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4759,
+       "vulkan_ties": 4752,
+       "changed": 5,
+       "changed_at_tie": 4,
+       "max_rgb8": 0.01556396484375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "independent_raw": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4783,
+       "vulkan_ties": 4785,
+       "changed": 5,
+       "changed_at_tie": 3,
+       "max_rgb8": 0.0311279296875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4766,
+       "vulkan_ties": 4759,
+       "changed": 5,
+       "changed_at_tie": 4,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "disabled": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4778,
+       "vulkan_ties": 4781,
+       "changed": 6,
+       "changed_at_tie": 4,
+       "max_rgb8": 0.0311279296875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 4.559755325317383e-05,
+      "worst": {
+       "index": 34816,
+       "channel": "R",
+       "x_p_q": [
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.10980392247438431,
+         0.10980392247438431,
+         0.10980392247438431
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.07562971860170364,
+       "vulkan": 0.07562953978776932
+      },
+      "fp16": {
+       "numpy_ties": 4760,
+       "vulkan_ties": 4750,
+       "changed": 7,
+       "changed_at_tie": 7,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ]
+   },
+   "vellum": {
+    "clean": "b584d0f84b64c9c2e777fca7ceeff78ab4e3b01abbc150c45838acfa4106f0d7",
+    "kernel": "1f7451f6ed758d782057dd953fba619909dad7480108ef7db256b1ad509fe78c",
+    "spirv": "10e05a93bc1b427632c9f49dec0074f51ba7a1225fbf4279f90109fc95bd0dbf",
+    "slots": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 2090,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.036031484603881836,
+         0.3274535536766052,
+         0.11863350868225098
+        ],
+        [
+         0.9613035321235657,
+         0.09001314640045166,
+         0.6884467005729675
+        ],
+        [
+         0.6619946360588074,
+         0.9764444231987,
+         0.7335014939308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9911842942237854,
+       "vulkan": 0.9911839962005615
+      },
+      "fp16": {
+       "numpy_ties": 4799,
+       "vulkan_ties": 4794,
+       "changed": 12,
+       "changed_at_tie": 8,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 2090,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.036031484603881836,
+         0.3274535536766052,
+         0.11863350868225098
+        ],
+        [
+         0.9613035321235657,
+         0.09001314640045166,
+         0.6884467005729675
+        ],
+        [
+         0.6619946360588074,
+         0.9764444231987,
+         0.7335014939308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9911842942237854,
+       "vulkan": 0.9911839962005615
+      },
+      "fp16": {
+       "numpy_ties": 4777,
+       "vulkan_ties": 4771,
+       "changed": 19,
+       "changed_at_tie": 11,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     }
+    ],
+    "measured": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 2090,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.036031484603881836,
+         0.3274535536766052,
+         0.11863350868225098
+        ],
+        [
+         0.9613035321235657,
+         0.09001314640045166,
+         0.6884467005729675
+        ],
+        [
+         0.6619946360588074,
+         0.9764444231987,
+         0.7335014939308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9911842942237854,
+       "vulkan": 0.9911839962005615
+      },
+      "fp16": {
+       "numpy_ties": 4801,
+       "vulkan_ties": 4799,
+       "changed": 14,
+       "changed_at_tie": 11,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 2090,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.036031484603881836,
+         0.3274535536766052,
+         0.11863350868225098
+        ],
+        [
+         0.9613035321235657,
+         0.09001314640045166,
+         0.6884467005729675
+        ],
+        [
+         0.6619946360588074,
+         0.9764444231987,
+         0.7335014939308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9911842942237854,
+       "vulkan": 0.9911839962005615
+      },
+      "fp16": {
+       "numpy_ties": 4777,
+       "vulkan_ties": 4772,
+       "changed": 19,
+       "changed_at_tie": 10,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     }
+    ],
+    "independent_raw": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 2090,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.036031484603881836,
+         0.3274535536766052,
+         0.11863350868225098
+        ],
+        [
+         0.9613035321235657,
+         0.09001314640045166,
+         0.6884467005729675
+        ],
+        [
+         0.6619946360588074,
+         0.9764444231987,
+         0.7335014939308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9911842942237854,
+       "vulkan": 0.9911839962005615
+      },
+      "fp16": {
+       "numpy_ties": 4799,
+       "vulkan_ties": 4796,
+       "changed": 17,
+       "changed_at_tie": 8,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 2090,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.036031484603881836,
+         0.3274535536766052,
+         0.11863350868225098
+        ],
+        [
+         0.9613035321235657,
+         0.09001314640045166,
+         0.6884467005729675
+        ],
+        [
+         0.6619946360588074,
+         0.9764444231987,
+         0.7335014939308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9911842942237854,
+       "vulkan": 0.9911839962005615
+      },
+      "fp16": {
+       "numpy_ties": 4787,
+       "vulkan_ties": 4784,
+       "changed": 28,
+       "changed_at_tie": 17,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     }
+    ],
+    "disabled": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 2090,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.036031484603881836,
+         0.3274535536766052,
+         0.11863350868225098
+        ],
+        [
+         0.9613035321235657,
+         0.09001314640045166,
+         0.6884467005729675
+        ],
+        [
+         0.6619946360588074,
+         0.9764444231987,
+         0.7335014939308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9911842942237854,
+       "vulkan": 0.9911839962005615
+      },
+      "fp16": {
+       "numpy_ties": 4795,
+       "vulkan_ties": 4792,
+       "changed": 12,
+       "changed_at_tie": 9,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 7.599592208862305e-05,
+      "worst": {
+       "index": 2090,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.036031484603881836,
+         0.3274535536766052,
+         0.11863350868225098
+        ],
+        [
+         0.9613035321235657,
+         0.09001314640045166,
+         0.6884467005729675
+        ],
+        [
+         0.6619946360588074,
+         0.9764444231987,
+         0.7335014939308167
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.9911842942237854,
+       "vulkan": 0.9911839962005615
+      },
+      "fp16": {
+       "numpy_ties": 4782,
+       "vulkan_ties": 4778,
+       "changed": 25,
+       "changed_at_tie": 16,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 1,
+       "maximum": 1
+      }
+     }
+    ]
+   },
+   "agate": {
+    "clean": "94de33a2a2c59a0465759d3312e3096dfa820c89094965fd9e59eb420bbdc273",
+    "kernel": "8011a8927f0309a1af8eb1cc3b1aa581aa81ce486388ae84aaae21a36d4f7d64",
+    "spirv": "34bff420b5dcf2d77925fb5ab9ac27b594a4eab8c78096e40276d604e4a9c3f6",
+    "slots": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 8.074566721916199e-05,
+      "worst": {
+       "index": 14589,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.9500628709793091,
+         0.819094181060791,
+         0.9618003368377686
+        ],
+        [
+         0.5322453379631042,
+         0.6328868269920349,
+         0.274283766746521
+        ],
+        [
+         0.20378005504608154,
+         0.05030733346939087,
+         0.13758158683776855
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.05165567249059677,
+       "vulkan": 0.05165598914027214
+      },
+      "fp16": {
+       "numpy_ties": 4792,
+       "vulkan_ties": 4791,
+       "changed": 29,
+       "changed_at_tie": 23,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 8.074566721916199e-05,
+      "worst": {
+       "index": 14589,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.9500628709793091,
+         0.819094181060791,
+         0.9618003368377686
+        ],
+        [
+         0.5322453379631042,
+         0.6328868269920349,
+         0.274283766746521
+        ],
+        [
+         0.20378005504608154,
+         0.05030733346939087,
+         0.13758158683776855
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.05165567249059677,
+       "vulkan": 0.05165598914027214
+      },
+      "fp16": {
+       "numpy_ties": 4767,
+       "vulkan_ties": 4762,
+       "changed": 15,
+       "changed_at_tie": 9,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "measured": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 8.074566721916199e-05,
+      "worst": {
+       "index": 14589,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.9500628709793091,
+         0.819094181060791,
+         0.9618003368377686
+        ],
+        [
+         0.5322453379631042,
+         0.6328868269920349,
+         0.274283766746521
+        ],
+        [
+         0.20378005504608154,
+         0.05030733346939087,
+         0.13758158683776855
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.05165567249059677,
+       "vulkan": 0.05165598914027214
+      },
+      "fp16": {
+       "numpy_ties": 4788,
+       "vulkan_ties": 4786,
+       "changed": 28,
+       "changed_at_tie": 19,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 8.074566721916199e-05,
+      "worst": {
+       "index": 14589,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.9500628709793091,
+         0.819094181060791,
+         0.9618003368377686
+        ],
+        [
+         0.5322453379631042,
+         0.6328868269920349,
+         0.274283766746521
+        ],
+        [
+         0.20378005504608154,
+         0.05030733346939087,
+         0.13758158683776855
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.05165567249059677,
+       "vulkan": 0.05165598914027214
+      },
+      "fp16": {
+       "numpy_ties": 4769,
+       "vulkan_ties": 4765,
+       "changed": 14,
+       "changed_at_tie": 9,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "independent_raw": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 2,
+      "max_rgb8": 0.00012159347534179688,
+      "worst": {
+       "index": 36614,
+       "channel": "B",
+       "x_p_q": [
+        [
+         1.0,
+         1.0,
+         1.0
+        ],
+        [
+         0.9450980424880981,
+         0.9450980424880981,
+         0.9450980424880981
+        ],
+        [
+         0.054901961237192154,
+         0.054901961237192154,
+         0.054901961237192154
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.015248510986566544,
+       "vulkan": 0.01524803414940834
+      },
+      "fp16": {
+       "numpy_ties": 4791,
+       "vulkan_ties": 4791,
+       "changed": 30,
+       "changed_at_tie": 20,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [
+       [
+        6820,
+        2
+       ],
+       [
+        36614,
+        2
+       ]
+      ],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 8.074566721916199e-05,
+      "worst": {
+       "index": 14589,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.9500628709793091,
+         0.819094181060791,
+         0.9618003368377686
+        ],
+        [
+         0.5322453379631042,
+         0.6328868269920349,
+         0.274283766746521
+        ],
+        [
+         0.20378005504608154,
+         0.05030733346939087,
+         0.13758158683776855
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.05165567249059677,
+       "vulkan": 0.05165598914027214
+      },
+      "fp16": {
+       "numpy_ties": 4768,
+       "vulkan_ties": 4762,
+       "changed": 17,
+       "changed_at_tie": 8,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ],
+    "disabled": [
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 8.074566721916199e-05,
+      "worst": {
+       "index": 14589,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.9500628709793091,
+         0.819094181060791,
+         0.9618003368377686
+        ],
+        [
+         0.5322453379631042,
+         0.6328868269920349,
+         0.274283766746521
+        ],
+        [
+         0.20378005504608154,
+         0.05030733346939087,
+         0.13758158683776855
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.05165567249059677,
+       "vulkan": 0.05165598914027214
+      },
+      "fp16": {
+       "numpy_ties": 4789,
+       "vulkan_ties": 4786,
+       "changed": 30,
+       "changed_at_tie": 22,
+       "max_rgb8": 0.12451171875,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     },
+     {
+      "pixels": 222996,
+      "channels": 668988,
+      "over_limit": 0,
+      "max_rgb8": 8.074566721916199e-05,
+      "worst": {
+       "index": 14589,
+       "channel": "G",
+       "x_p_q": [
+        [
+         0.9500628709793091,
+         0.819094181060791,
+         0.9618003368377686
+        ],
+        [
+         0.5322453379631042,
+         0.6328868269920349,
+         0.274283766746521
+        ],
+        [
+         0.20378005504608154,
+         0.05030733346939087,
+         0.13758158683776855
+        ]
+       ],
+       "gap": 0.0,
+       "numpy": 0.05165567249059677,
+       "vulkan": 0.05165598914027214
+      },
+      "fp16": {
+       "numpy_ties": 4768,
+       "vulkan_ties": 4763,
+       "changed": 15,
+       "changed_at_tie": 9,
+       "max_rgb8": 0.062255859375,
+       "rounded_rgb8_changed": 0,
+       "rounded_rgb8_max": 0
+      },
+      "failed_channels": [],
+      "rgb8_vs_original": {
+       "changed": 0,
+       "maximum": 0
+      }
+     }
+    ]
+   }
+  }
+ }
+}
