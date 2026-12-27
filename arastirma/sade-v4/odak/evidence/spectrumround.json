@@ -1,0 +1,494 @@
+{
+ "names": [
+  "V3",
+  "shield",
+  "prizm",
+  "amber",
+  "iris",
+  "topaz"
+ ],
+ "inputs": {
+  "odak/lines.py": "9ef0acb69880ed52f1f27ee412863ae5ce8a61d636221d435e3906f10e420c60",
+  "bagimsiz/directional.py": "9ca5c8ee3e258457eefdfa2bd56f8f8f9b5ab41170732ba061860b8bbc9b24db",
+  "koruma/quiet/quiet.py": "93c50133ee15dbc25963fd0f97ed52e8e721f2095c2eb486167ad6e7569f3558",
+  "omuz/candidates.py": "228414dc967b22bb04cfe33494235447201807a9e8d87f9afcbbf3e000bfccd6",
+  "omuz/filament.py": "65fb900323663f9c923d271c49ad8d982ee071e1181026d988fd05c209018ceb",
+  "omuz/transverse.py": "8e58fbf23d57558496b0a7c628cee31a720e2a79004b9c0db31ec9290f426633",
+  "eksen/axis.py": "458f95ce73ef519d770180a989d433e4b8f74707861f91dbcb4148f8c8ffba9a",
+  "eksen/oblique.py": "9eb51719a5651c1a4ac2d256864de01ed5b2700eebe498bbca41959285743ab9",
+  "eksen/terrain.py": "09293836cd218ff5bf64de6a7446c51203d74ba10d853396b072cd37f1a25a7d",
+  "eksen/toneprobe.py": "96f7ec48bdec585946e0caeaa339f5c7c271359e2e099eab09230c82f4543e92",
+  "eksen/evidence/filament.json": "d2918b4d5c2a36f0d5b736dbdc4746399919b972044170d503c8d8035ac522ec",
+  "eksen/evidence/transverse.json": "f41b8e7d448edaca3acef9343a7ef0da564e4c4d67c4a9ab2ef2fefe4cb85f5d",
+  "eksen/evidence/oblique.json": "67af318742ebe2a2f57788c96c8046e4c1a874096a9ea79aed3632fa07d8002a",
+  "eksen/evidence/terrain.json": "61dcb3fdf7fb5c5146c5b5becf711f7acc2b210824df9b5a75071c0b924c447e",
+  "eksen/evidence/joint.json": "f3ea4cd7f3d6cb6a0183200c64a2ad7ff94cf19e57199b7c38f9fed0e1d130a0",
+  "eksen/evidence/fit.json": "afa613aa68cc822e68349666c3ec2216d4fd7fbb90dc7d383d982deed0e33841",
+  "candidate": "64af7656c406b2af86959139b9badb1dd9b05623f7991aea3eb700fe6a655bd5",
+  "odak/spectrumround.py": "5ecb0ee0e9d3e8ecffa2d8a4c14e634e22e72cf224a7773e64aad38a97c55a81",
+  "odak/spectrumplan.py": "5d74050f7d77c913e2cc8aae69f0a237cf4a3f816d30d0d5567e64fd5539c37e",
+  "odak/spectrumbasis.py": "d29a6fcc9ef32d14188aff2d6b3d35d7d12f106ea8d79c65f655edfcf7a8b497",
+  "odak/bandbasis.py": "65bd020440e4d083f20b0949209f15932a2d72dbeb2c8074c09f65f9645d049d",
+  "odak/echomodel.py": "ffa088f3aca04f97a8e6f420b47f2e0008b7558df284e886e2d3f46778124c7e",
+  "odak/rgbprojection.py": "f11b8e2f9873ad43be8a37d021937b4bbd49c5af12bd292e295f513daae150cc",
+  "odak/evidence/spectrumfit.json": "3cbbb58714e62807e88358976b65080aa983bb412adefa2573cf64c9878952a1",
+  "odak/evidence/lines_spectrum.json": "5bce4f050c81a1088d44016495a20ba68614efe5af1b2fa7c91b4cdf6ca95858"
+ },
+ "modes": [
+  "raw",
+  "half",
+  "direct",
+  "display",
+  "joint"
+ ],
+ "results": {
+  "hue": {
+   "n": 18432,
+   "stable": 11932,
+   "cohorts": {
+    "0000": [
+     11924,
+     11656,
+     11590,
+     11602,
+     11846,
+     11852
+    ],
+    "1000": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "0100": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "1100": [
+     8,
+     80,
+     70,
+     60,
+     12,
+     12
+    ],
+    "0010": [
+     0,
+     0,
+     4,
+     4,
+     4,
+     0
+    ],
+    "1010": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "0110": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "1110": [
+     0,
+     0,
+     2,
+     0,
+     0,
+     0
+    ],
+    "0001": [
+     0,
+     0,
+     2,
+     0,
+     2,
+     0
+    ],
+    "1001": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "0101": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "1101": [
+     0,
+     2,
+     0,
+     0,
+     0,
+     0
+    ],
+    "0011": [
+     0,
+     18,
+     74,
+     60,
+     64,
+     52
+    ],
+    "1011": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "0111": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "1111": [
+     0,
+     176,
+     190,
+     206,
+     4,
+     16
+    ]
+   },
+   "totals": {
+    "raw": [
+     8,
+     258,
+     262,
+     266,
+     16,
+     28
+    ],
+    "half": [
+     8,
+     258,
+     262,
+     266,
+     16,
+     28
+    ],
+    "direct": [
+     0,
+     194,
+     270,
+     270,
+     72,
+     68
+    ],
+    "display": [
+     0,
+     196,
+     266,
+     266,
+     70,
+     68
+    ],
+    "joint": [
+     20,
+     226,
+     212,
+     202,
+     32,
+     20
+    ]
+   },
+   "changed_by_fp16": [
+    0,
+    2,
+    2,
+    0,
+    2,
+    0
+   ],
+   "avoided_by_fp16": [
+    0,
+    0,
+    6,
+    4,
+    4,
+    0
+   ],
+   "joint_new": [
+    20,
+    60,
+    46,
+    22,
+    32,
+    8
+   ],
+   "joint_removed": [
+    0,
+    30,
+    100,
+    86,
+    70,
+    56
+   ],
+   "raw_at_display": [
+    0,
+    178,
+    190,
+    206,
+    4,
+    16
+   ],
+   "raw_control_still": [
+    0,
+    94,
+    176,
+    154,
+    24,
+    24
+   ]
+  },
+  "empty": {
+   "n": 36864,
+   "stable": 24738,
+   "cohorts": {
+    "0000": [
+     24690,
+     24220,
+     24252,
+     24214,
+     24592,
+     24548
+    ],
+    "1000": [
+     0,
+     0,
+     0,
+     8,
+     0,
+     4
+    ],
+    "0100": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "1100": [
+     48,
+     258,
+     118,
+     148,
+     48,
+     82
+    ],
+    "0010": [
+     0,
+     0,
+     4,
+     4,
+     4,
+     4
+    ],
+    "1010": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "0110": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "1110": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "0001": [
+     0,
+     0,
+     0,
+     2,
+     0,
+     2
+    ],
+    "1001": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "0101": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "1101": [
+     0,
+     0,
+     0,
+     2,
+     0,
+     2
+    ],
+    "0011": [
+     0,
+     12,
+     56,
+     48,
+     66,
+     44
+    ],
+    "1011": [
+     0,
+     0,
+     0,
+     4,
+     0,
+     0
+    ],
+    "0111": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "1111": [
+     0,
+     248,
+     308,
+     308,
+     28,
+     52
+    ]
+   },
+   "totals": {
+    "raw": [
+     48,
+     506,
+     426,
+     470,
+     76,
+     140
+    ],
+    "half": [
+     48,
+     506,
+     426,
+     458,
+     76,
+     136
+    ],
+    "direct": [
+     0,
+     260,
+     368,
+     364,
+     98,
+     100
+    ],
+    "display": [
+     0,
+     260,
+     364,
+     364,
+     94,
+     100
+    ],
+    "joint": [
+     20,
+     328,
+     274,
+     298,
+     12,
+     44
+    ]
+   },
+   "changed_by_fp16": [
+    0,
+    0,
+    0,
+    4,
+    0,
+    4
+   ],
+   "avoided_by_fp16": [
+    0,
+    0,
+    4,
+    4,
+    4,
+    4
+   ],
+   "joint_new": [
+    20,
+    102,
+    8,
+    36,
+    4,
+    24
+   ],
+   "joint_removed": [
+    0,
+    34,
+    98,
+    102,
+    86,
+    80
+   ],
+   "raw_at_display": [
+    0,
+    248,
+    308,
+    314,
+    28,
+    54
+   ],
+   "raw_control_still": [
+    0,
+    108,
+    158,
+    144,
+    0,
+    0
+   ]
+  }
+ }
+}
