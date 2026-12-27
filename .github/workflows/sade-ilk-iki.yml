@@ -1,0 +1,26 @@
+name: Sade V3 - ilk iki kare
+on:
+  push:
+    branches: ['work/lemmylevni-2.1.19-sade-ilk-iki']
+    paths: ['arastirma/sade-v4/mochi/ilkiki/**', '.github/workflows/sade-ilk-iki.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: debian:13
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check research source and pinned V3
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c arastirma/sade-v4/v3.sha256
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates curl
+          curl -fsSIL --retry 2 -o /dev/null https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.19/Lemmylevni-2.1.19-Tam-Kurulum.zip
+          curl -fsSIL --retry 2 -o /dev/null https://archive.mesa3d.org/mesa-25.2.8.tar.xz
+          echo 'V3 source and dependency availability only. No network inference yet.'
