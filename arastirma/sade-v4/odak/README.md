@@ -1,10 +1,14 @@
 # Odak • Sade V4 3,00
 
-## 14. seri sürüyor · Renk duyarlılığı
+## Güncel kayıt · 14 seri ve 55 aday
 
-[Bir kodluk değişimin renk ve parlaklık etkisini ayırdık](SENSITIVITY.md). 96 eğitim bölgesindeki 6.614.692 geçerli değişimden dört deneysel aday çıktı. Bunlar 13 tamamlanmış serideki 51 adaya dahil edilmedi. 3,00 onaysız. Üründe V3 korunuyor.
+**V3 kullanımda kalıyor.** [Duyarlılık deneyinde](NULLSPACE.md) Helium 3,00 düz koyu yüzeyde ortalama izi %46,85 ve dalgalanmayı %24,19 düşürdü. Aynı yöntem ani ışıkta %27,87 daha yüksek hata verdi. Orta parlaklıkta iki karelik parlama sonrasında ilk kare hatası 5,76’dan 11,67 koda çıktı. İnce çizgilerde 470 yeni renk adımı var. N1 arttı, N3 toplu olarak azalsa da 288 bölgenin 204’ünde arttı. 3,00 geçmedi.
 
-## Son tamamlanan kayıt · 13 seri ve 51 aday
+[28 yazılımsal Vulkan işi ve denetim](NULL-REPLAY.md), [eğitim](SENSITIVITY.md), [etki ve NVIDIA](NULLENERGY.md), [32.768 bağımsız merkez](NULLPROBE.md), [son sınır](PROJECTION.md), [iki katmanda açılma](NULLVEIL.md), [18 ışık durumu](evidence/nulllight.json), [geçmiş etkisi](evidence/nullparts.json), [ışık payı](evidence/nullgap.json), [43.200 kare](evidence/long_nullspace.json), [kayıplar](evidence/nullspace_regressions.json).
+
+Sonraki modelde ışık değişiminden sonra geçmişin kullanılabilirliğini ölç. Yalnız tek katkı bilindiğinde tam merkezin çıkışını kestir. Geçmiş düzeltmesindeki ortak kanal ve renk tepkilerini ayrı sına. Önceki sınavları eğitimde kullanma. Modeli ve yeni sınavı sonuçları okumadan sabitle. 2,00 ve 1,00 bağımsız değerlendirmeleri 3,00 geçene kadar bekleyecek.
+
+## Önceki kayıt · 13 seri ve 51 aday
 
 **3,00 geçmedi. V3 korunuyor.** [Bant serisinde](BAND.md) Ellipse’in ortalama iz ve dalgalanma hataları koyu düz yüzeyde %48,54 ve %21,32, koyu dokuda %36,48 ve %16,43 azaldı. Aynı adayda 90 Hz koşulunda iz ikinci ve üçüncü karede büyüdü. Ani ışık hatası %10,75 yükseldi. 192 çizgi koşulunda 474 yeni renk adımı var. Ölçümler işlemci ve yazılımsal Vulkan sonuçlarıdır. [Tekrar ve veri kaynağı](BAND-REPLAY.md).
 
