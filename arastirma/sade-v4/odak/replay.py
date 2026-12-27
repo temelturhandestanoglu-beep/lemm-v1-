@@ -74,6 +74,6 @@ def replay(phases):
 
 if __name__=='__main__':
     if not __debug__:raise RuntimeError('Assertions required')
-    data=replay(sys.argv[1:] or list(groups))
+    data=replay(sys.argv[1:] or ['centre','fit','grad','mix'])
     if not sys.argv[1:]:
         (E/'motion.json').write_text(json.dumps(data,allow_nan=False,separators=(',',':'))+'\n')

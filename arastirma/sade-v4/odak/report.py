@@ -190,7 +190,7 @@ Sade V4 <small>Odak araştırması</small></div>
 </section>
 </main>
 <footer><span>Sade V4 · Odak · Çevrimdışı ölçüm raporu</span>
-<a href="https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/arastirma/sade-v4-izlek-devam/arastirma/sade-v4/odak" target="_blank" rel="noopener noreferrer">Kaynak kodu ve ölçüm kayıtları ↗</a></footer>
+<a href="https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.19-sade-v4/arastirma/sade-v4/odak" target="_blank" rel="noopener noreferrer">Kaynak kodu ve ölçüm kayıtları ↗</a></footer>
 <script id="data" type="application/json">__SUMMARY__</script>
 <script>
 'use strict';
