@@ -14,15 +14,20 @@ def read(name):return json.loads((E/(name+'.json')).read_text())
 def write(name,data):
     (E/(name+'.json')).write_text(json.dumps(data,indent=1,ensure_ascii=False,allow_nan=False)+'\n')
 
-def summarize(motion,blind):
+def summarize(motion,blind,phases=phases,labels=labels,transfer=None):
     summary=[]
     archive={}
-    transfer=read('transfer')
-    assert transfer['names']==blind['names']
+    if transfer is None:
+        transfer=read('transfer')
+        assert transfer['names']==blind['names']
+        assert transfer['control_values_checked']==2398
+        for path,digest in transfer['local_sha256'].items():assert sha(D/path)==digest
+    else:
+        assert transfer['names']==['V3','shield','arc',*blind['names'][2:]]
+        assert transfer['matched']==3578
+        for path,digest in transfer['inputs'].items():assert sha(D/path)==digest
     assert transfer['normal']['cases']==transfer['isolated']['cases']==2304
     assert transfer['transitions_per_mode']==dict(hue=221184,empty=442368)
-    assert transfer['control_values_checked']==2398
-    for path,digest in transfer['local_sha256'].items():assert sha(D/path)==digest
     for phase,label in zip(phases,labels,strict=True):
         post='' if phase=='centre' else '_'+phase
         model=phase if post else ''
@@ -36,12 +41,13 @@ def summarize(motion,blind):
         assert lines['names']==controls+candidates
         assert parity['sha256']['candidate']==lines['sha256']['candidate']==sha(D/(model+'model.py'))
         assert parity['sha256']['shader']==sha(D/(model+'shader.py'))
-        for k,p in [('test','parity.py'),('runner','parity.cpp')]:
+        specific=phase if phase in ('echo','residual') else ''
+        for k,p in [('test',specific+'parity.py'),('runner','parity.cpp')]:
             assert parity['sha256'][k]==sha(D/p)
         assert lines['groups']['normal']['n']==lines['groups']['isolated']['n']==192
         assert list(parity['results'])==candidates
         for name in controls:
-            if phase!='centre':
+            if phase!=phases[0]:
                 assert archive[name]==stills['test'][name]
                 for code in ('raw','fp16_rgb8'):
                     for ref in ('hue','empty'):
@@ -51,9 +57,10 @@ def summarize(motion,blind):
             else:
                 archive[name]=stills['test'][name]
                 baseline=lines
-        for name in (controls if phase=='centre' else [])+candidates:
+        for name in (controls if phase==phases[0] else [])+candidates:
             i=lines['names'].index(name)
             j=blind['names'].index(name)
+            t=transfer['names'].index(name)
             s=stills['test'][name]
             assert s['tiles']==288 and s['count']==3359232
             wire=lines['groups']['normal']['fp16_rgb8']
@@ -83,17 +90,17 @@ def summarize(motion,blind):
               wallTrail=avg('hue','trail'),wallFluct=avg('hue','fluct'),light=avg('light18','first6'),
               blindTrail=blind8['trail']['avg'][j],blindFluct=blind8['fluct']['avg'][j],
               blindWorse=blind8['fluct']['worse'][j],blindSteps=blind8['new_step']['total'][j],
-              transferHue=transfer['normal']['fp16_rgb8/hue']['new_over1'][j],
-              transferEmpty=transfer['normal']['fp16_rgb8/empty']['new_over1'][j],
-              transferWorse=transfer['normal']['fp16_rgb8/hue']['step_worse'][j],
+              transferHue=transfer['normal']['fp16_rgb8/hue']['new_over1'][t],
+              transferEmpty=transfer['normal']['fp16_rgb8/empty']['new_over1'][t],
+              transferWorse=transfer['normal']['fp16_rgb8/hue']['step_worse'][t],
               math=counts['math'],reads=counts['image_reads'],writes=counts['image_writes'],barriers=counts['barriers'],
               rawMax=raw,roundedDiff=diff))
-    assert len(summary)==17 and [v['name'] for v in summary]==blind['names']
+    assert len(summary)==2+sum(len(set(groups[k][1].split())-{'shield'})for k in phases) and [v['name'] for v in summary]==blind['names']
     return summary
 
-def defects(motion,blind):
+def defects(motion,blind,phases=phases,transfer=None):
     out={}
-    transfer=read("transfer")
+    if transfer is None:transfer=read("transfer")
     for phase in phases:
         post='' if phase=='centre' else '_'+phase
         cost=read('cost-'+phase)
@@ -102,6 +109,7 @@ def defects(motion,blind):
         for name in lines['names'][2:]:
             i=lines['names'].index(name)
             j=blind['names'].index(name)
+            t=transfer['names'].index(name)
             errors=out[name]={}
             def log(k,n):
                 if n:errors[k]=n
@@ -128,7 +136,7 @@ def defects(motion,blind):
             for mode in ('normal','isolated'):
                 for ref in ('raw/hue','raw/empty','fp16_rgb8/hue','fp16_rgb8/empty'):
                     for key in ('step_worse','new_over1','peak_step_worse'):
-                        log('transfer/'+mode+'/'+ref+'/'+key,transfer[mode][ref][key][j])
+                        log('transfer/'+mode+'/'+ref+'/'+key,transfer[mode][ref][key][t])
             for code in ['raw','fp16_rgb8']:
                 for metric,a in blind['overall'][code].items():
                     log('blind/'+code+'/'+metric,a['worse'][j])
