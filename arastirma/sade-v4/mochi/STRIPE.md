@@ -19,7 +19,7 @@ python3 -B stripe.py --model small \
 Silver için `--model silver` ve o ağa ait çiftleri kullanın. `--out` yeni bir dosya açar. Belirtilmezse JSON standart çıktıya yazılır.
 
 - Girdiler [trained.cpp](../real/trained.cpp) biçiminde, başlıksız 320 × 320 RGBA8, soldan sağa ve yukarıdan aşağı, 4–28 eşit uzunlukta kare, alfa 255. Başlangıç kare numarası 0. 28 kare sınırı ikinci sıfırlamayı dışarıda bırakır.
-- Olay özgün şerittir. İkiz için yalnız `stripe=false` seçilir. Böylece şerit rengi kadar şeride ait hareket vektörü de kalkar. İki çekimde temiz başlangıç, aynı yöntem, model, güç 3,00, ağ ve shader dosyaları, sürücü ve zamanlama gerekir.
+- Olay özgün şerittir. İkiz için yalnız `stripe=false` seçilir. Böylece şerit rengi kadar şeride ait hareket vektörü de kalkar. İki çekimde temiz başlangıç, aynı yöntem, model, güç (1,00, 2,00 veya 3,00), ağ ve shader dosyaları, sürücü ve zamanlama gerekir.
 - Betik kare uzunluğu, alfa, özgün C++ kimliği ve ayrı yolları denetler. JSON içinde her girdinin yolu ve SHA-256 özeti bulunur. Baytlardan yöntem, güç, ağ, sürücü veya başlangıç durumu doğrulanamaz. Bu ilişki için koşu kayıtları gereklidir. Eşli fark nesne ve vektör geçmişinin toplam etkisini ölçer. Ağ ve gösterim katmanlarının payını ayırmaz.
 
 ## Açılan duvar ve karşı örnek

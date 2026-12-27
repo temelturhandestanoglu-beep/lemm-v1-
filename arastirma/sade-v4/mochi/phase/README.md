@@ -64,3 +64,13 @@ taskset -c 0 nice -n 18 python3 -B phase.py \
 `--twins` verilmezse yalnız şeritli ölçüm yapılır, ayrı bir `--out` gerekir. Small için `--model small --pin "$OLAY_SHA"` ve ikizli ölçümde ayrıca `--twins ../evidence/real/small-3-v3-spar-stripe.json --twin-pin "$IKIZ_SHA"` kullanın. İkiz raporunun yanında ağın `-3-v3.json` ve `-3-spar.json` kayıtları gerekir. `--event` ve `--lab` ile olay raporu ve arşiv kökü verilebilir. Asıl kayıtların mutlak dosya yolları denetlenir.
 
 Betik sürücü, ICD, çalıştırıcı, iki shader çifti, ağırlık, günlük, durum, RGBA ve kare özetlerini karşılaştırır. V3’ün özgün c koşusunda ayrı launch dosyası yoktur. Dosya imzaları ve kayıt alanları kontrol edilir. Tekrarların görüntüleri ve sayaçları birebir aynı olmalıdır. Ölçüm yalnız mevcut arşivleri okur. Silver için azami süreç belleği 74.360 KiB ölçüldü.
+
+## Small 3,00 ile bağımsız tekrar
+
+[Small kaydında](small.json) hiç örtülmeyen alanda 108.342 sabit V3 renk adımının 4.413'ünde yeni karşıt renk olayı görüldü. 4.239'unda RGB kanallarının her biri en fazla birer kod değişti. Çift kareye gelen adımlarda 4.075/50.790, tek karelere gelenlerde 338/57.552. Bu dağılım Silver'daki yönle tutarlı. Olay sayısı gözle görülebilir kusur sayısı olarak yorumlanmamalı.
+
+```bash
+p=../evidence/real/small-3-v3-spar-event.json
+t=../evidence/real/small-3-v3-spar-stripe.json
+python3 -B phase.py --model small --pin "$(sha256sum "$p" | cut -d' ' -f1)" --twins "$t" --twin-pin "$(sha256sum "$t" | cut -d' ' -f1)" --out small.json
+```

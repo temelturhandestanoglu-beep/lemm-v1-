@@ -1,0 +1,9 @@
+# İki katkı için enerji kısıtlı kestirim
+
+Önceki 2,00 Rota ve Aralık çalışmasında merkez ve çevrede hiç destek yokken iki yöntem de iki kez F kullanıyor. Bu kez yalnız bu belirsizlik sınırını [3,00 çalışmasındaki](../three/fit.py) aynı Small panellerinin ilk **iki gerçek AMD geçişiyle** sınayacağız. Ağ, kamera veya hareketli bir dizi üretmeyeceğiz. Önceki iki adayı değiştirmeyeceğiz.
+
+X girdi, P ilk AMD, Q ikinci AMD görüntüsü. Hedef iki artımın toplamı S=Q−X. Tek gözlem sırasıyla F=P−X veya F=Q−P. İkinci seçenek doğru ilk geçiş üstünde ölçülmüş artımı varsayar. İki gözlemi aynı kestirime verme. Şiddeti ve görüntüyü zayıflatıp düşük hata elde etmeye karşı, her yuva için eğitimde toplam nötr ve kromatik enerjiyi ayrı ayrı gerçek iki geçişe eşitle. Öngörülen eksik artım Ŝ−F olur.
+
+RGB ortalaması L ve bu ortalamadan sapma C olarak iki dik bileşen al. Her birini F'den alıp dört ortak öznitelik üzerinde skaler katsayıyla çarp. Girdi parlaklığı, renk zenginliği ve artım ölçeği [fit.py](../three/fit.py) ile aynı, sabit terim yalnız katsayının içinde. Katsayılarda en küçük kareler ve bileşen başına aynı izdüşümün gerçek enerji küresine taşınmasını karşılaştır. Sıfır girdi artımı sıfır yanıt verir. Öngörülen etkide aşırı küçülme, yön değişimi, taşma ve kayıp bölgeleri ayrıca say. Ara görüntü veya örnek başına genliği değiştiren ek kural yok.
+
+Aynı 32 konum × üç stil eğitim, 96 konum × üç stil değerlendirme. Kırpım [6,114)². Üç stilde ortak katsayılar, ayrı rapor. JPEG A2 tek öğrenme hedefi. NVIDIA ikinci paneli yalnız ölçümde kullan. A2 ve N2 hatası, renk farkı, çizgi, gölge, etki, iki ayrı gözlemle bulunan sonuçlar arasındaki duyarlılık, aynı konumda 2F'ye göre kayıplar ve yanlış yönler ayrı kaydedilsin. Kısıtsız ham uzayda gözlem yönüyle ulaşılamayan bileşen alt sınırı sayılsın. Bu tanı seçilmiş aday veya bağımsız oyun sınavı sayılmayacak.

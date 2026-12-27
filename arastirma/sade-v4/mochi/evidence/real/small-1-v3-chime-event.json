@@ -1,0 +1,738 @@
+{
+  "frames": 8,
+  "input": "stripe",
+  "methods": {
+    "chime": {
+      "metrics": {
+        "changed_vs_v3": 357053,
+        "colour": {
+          "better": 50327,
+          "new": 29433,
+          "new_peak": {
+            "code": 4,
+            "t": 1,
+            "x": 28,
+            "y": 2
+          },
+          "per_step_new": [
+            20725,
+            929,
+            2293,
+            162,
+            1493,
+            75,
+            3756
+          ],
+          "stable": 370340,
+          "wall_peak": {
+            "code": 6,
+            "t": 2,
+            "x": 63,
+            "y": 20
+          },
+          "wall_rms_step": 0.76123196,
+          "worse": 221007
+        },
+        "first_rgb_rms_vs_v3": 0.61791294,
+        "frame_effect": [
+          1.51033549,
+          1.65384062,
+          1.59848459,
+          1.54122601,
+          1.09489375,
+          1.10710742,
+          1.29240318,
+          1.13974567
+        ],
+        "frame_rms_vs_v3": [
+          0.61791294,
+          0.98571172,
+          0.1842072,
+          0.78821272,
+          0.21472487,
+          0.78924245,
+          0.22918561,
+          0.52649836
+        ],
+        "max_vs_v3": {
+          "code": 6,
+          "t": 3,
+          "x": 56,
+          "y": 22
+        },
+        "reveal_difference_vs_v3": 0.76618899,
+        "reveal_n": 15624,
+        "reveal_peak_vs_v3": {
+          "code": 4,
+          "t": 5,
+          "x": 71,
+          "y": 68
+        },
+        "rgb": {
+          "better": 39563,
+          "new": 20491,
+          "new_peak": {
+            "code": 3,
+            "t": 1,
+            "x": 28,
+            "y": 2
+          },
+          "per_step_new": [
+            20221,
+            32,
+            66,
+            3,
+            11,
+            6,
+            152
+          ],
+          "stable": 369828,
+          "wall_peak": {
+            "code": 7,
+            "t": 2,
+            "x": 63,
+            "y": 20
+          },
+          "wall_rms_step": 0.60566656,
+          "worse": 217463
+        },
+        "source_chroma_rms": 1.21074088,
+        "source_rgb_rms": 1.38476704,
+        "wall_edges": {
+          "x_boundary": {
+            "delta_vs_source": 0.57807052,
+            "delta_vs_v3": 0.49864584,
+            "edge_rms": 16.22332302,
+            "n": 35248,
+            "reversals": 0
+          },
+          "x_interior": {
+            "delta_vs_source": 0.36150746,
+            "delta_vs_v3": 0.38904053,
+            "edge_rms": 1.95812628,
+            "n": 600600,
+            "reversals": 5
+          },
+          "y_boundary": {
+            "delta_vs_source": 0.62028589,
+            "delta_vs_v3": 0.42773092,
+            "edge_rms": 15.76182382,
+            "n": 37760,
+            "reversals": 0
+          },
+          "y_interior": {
+            "delta_vs_source": 0.36492148,
+            "delta_vs_v3": 0.39247284,
+            "edge_rms": 1.9507761,
+            "n": 599680,
+            "reversals": 1
+          }
+        },
+        "wall_n": 640640,
+        "wall_rgb_rms": 0.88401503
+      },
+      "records": [
+        {
+          "columns": [
+            "frame",
+            "calls",
+            "dispatches",
+            "cumulative_history",
+            "changed",
+            "minR",
+            "maxR"
+          ],
+          "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+          "env": {
+            "GALLIVM_PERF": "no_aos_sampling",
+            "LP_NATIVE_VECTOR_WIDTH": "1024",
+            "LP_NUM_THREADS": "2",
+            "NR_RDX_DIRECT_READBACK": "1"
+          },
+          "files": {
+            "dlssnr-small.bin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+            "renodx_il_sade.spv": "0d8b0c9b801c86fea842e2d90958e7f61ed048df025352f75a02cdd269bcfba2",
+            "renodx_il_sade_ga.spv": "c4245e8b4a1ff4940af78b1db8eacf386a7703168d03cdae4f9246e46b41ba53",
+            "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+          },
+          "frame_sha256": [
+            "23d4ad65f1f7c4dc03be7687787eec1ed3ab71d280f687a02c7c568e5e046940",
+            "a1ea6274618c665a7f2395f1215131aff31837d79815f2094898327b7e566ba4",
+            "174aa25b5f517f7f39b6a3bd1b8e54aad187c43db11c8147f80d3d7c899efc79",
+            "fb6ed1ae92bccf5d75857acc7535e954d03965d4128b4260efcf4c5128f994c9",
+            "f0e4832e2805b38a84e4e4adfd104fb3c6a3ba99f35ef3cf6a6c7dd049381bc1",
+            "cf39103afec644836e71e093398b4a8391aa163d2b0d1aa00e95d44475cac9d3",
+            "108910efa8ca8dc41af81649b8b9e6fc41995204bdff7d31426ace719e60cfea",
+            "2611bde2dff171bc4577700e1f9694440946d5dc20f401dd3824e79156a75482"
+          ],
+          "frames": 8,
+          "log_sha256": "aaebdfe8629c3b190868af99607ab7691e6869a747da50023dc2cfa7108e2000",
+          "measurements": [
+            [
+              0,
+              2,
+              154,
+              0,
+              87569,
+              31,
+              244
+            ],
+            [
+              1,
+              1,
+              77,
+              1,
+              100689,
+              30,
+              244
+            ],
+            [
+              2,
+              1,
+              77,
+              2,
+              99198,
+              30,
+              245
+            ],
+            [
+              3,
+              1,
+              77,
+              3,
+              99898,
+              30,
+              241
+            ],
+            [
+              4,
+              1,
+              77,
+              4,
+              89481,
+              31,
+              244
+            ],
+            [
+              5,
+              1,
+              77,
+              5,
+              93815,
+              31,
+              241
+            ],
+            [
+              6,
+              1,
+              77,
+              6,
+              99482,
+              31,
+              243
+            ],
+            [
+              7,
+              1,
+              77,
+              7,
+              95703,
+              30,
+              242
+            ]
+          ],
+          "method": "chime",
+          "model": "small",
+          "rgba_sha256": "c31abb8df8b1626f29ebb47ee1997cf139257a7a834b169b27a281f32e6e7d05",
+          "scene": "stripe",
+          "size": [
+            320,
+            320
+          ],
+          "strength": 1
+        },
+        {
+          "columns": [
+            "frame",
+            "calls",
+            "dispatches",
+            "cumulative_history",
+            "changed",
+            "minR",
+            "maxR"
+          ],
+          "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+          "env": {
+            "GALLIVM_PERF": "no_aos_sampling",
+            "LP_NATIVE_VECTOR_WIDTH": "1024",
+            "LP_NUM_THREADS": "2",
+            "NR_RDX_DIRECT_READBACK": "1"
+          },
+          "files": {
+            "dlssnr-small.bin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+            "renodx_il_sade.spv": "0d8b0c9b801c86fea842e2d90958e7f61ed048df025352f75a02cdd269bcfba2",
+            "renodx_il_sade_ga.spv": "c4245e8b4a1ff4940af78b1db8eacf386a7703168d03cdae4f9246e46b41ba53",
+            "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+          },
+          "frame_sha256": [
+            "23d4ad65f1f7c4dc03be7687787eec1ed3ab71d280f687a02c7c568e5e046940",
+            "a1ea6274618c665a7f2395f1215131aff31837d79815f2094898327b7e566ba4",
+            "174aa25b5f517f7f39b6a3bd1b8e54aad187c43db11c8147f80d3d7c899efc79",
+            "fb6ed1ae92bccf5d75857acc7535e954d03965d4128b4260efcf4c5128f994c9",
+            "f0e4832e2805b38a84e4e4adfd104fb3c6a3ba99f35ef3cf6a6c7dd049381bc1",
+            "cf39103afec644836e71e093398b4a8391aa163d2b0d1aa00e95d44475cac9d3",
+            "108910efa8ca8dc41af81649b8b9e6fc41995204bdff7d31426ace719e60cfea",
+            "2611bde2dff171bc4577700e1f9694440946d5dc20f401dd3824e79156a75482"
+          ],
+          "frames": 8,
+          "log_sha256": "a06d0230bb03c8090e3cb25e8ad5bfdd40e52ad4740a7d2ce4b94d2a14c9b547",
+          "measurements": [
+            [
+              0,
+              2,
+              154,
+              0,
+              87569,
+              31,
+              244
+            ],
+            [
+              1,
+              1,
+              77,
+              1,
+              100689,
+              30,
+              244
+            ],
+            [
+              2,
+              1,
+              77,
+              2,
+              99198,
+              30,
+              245
+            ],
+            [
+              3,
+              1,
+              77,
+              3,
+              99898,
+              30,
+              241
+            ],
+            [
+              4,
+              1,
+              77,
+              4,
+              89481,
+              31,
+              244
+            ],
+            [
+              5,
+              1,
+              77,
+              5,
+              93815,
+              31,
+              241
+            ],
+            [
+              6,
+              1,
+              77,
+              6,
+              99482,
+              31,
+              243
+            ],
+            [
+              7,
+              1,
+              77,
+              7,
+              95703,
+              30,
+              242
+            ]
+          ],
+          "method": "chime",
+          "model": "small",
+          "rgba_sha256": "c31abb8df8b1626f29ebb47ee1997cf139257a7a834b169b27a281f32e6e7d05",
+          "scene": "stripe",
+          "size": [
+            320,
+            320
+          ],
+          "strength": 1
+        }
+      ]
+    },
+    "v3": {
+      "metrics": {
+        "changed_vs_v3": 0,
+        "colour": {
+          "better": 0,
+          "new": 0,
+          "new_peak": null,
+          "per_step_new": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "stable": 370340,
+          "wall_peak": {
+            "code": 4,
+            "t": 6,
+            "x": 254,
+            "y": 196
+          },
+          "wall_rms_step": 0.54537984,
+          "worse": 0
+        },
+        "first_rgb_rms_vs_v3": 0.0,
+        "frame_effect": [
+          1.45161548,
+          1.38996356,
+          1.57396936,
+          1.56289058,
+          1.06426477,
+          1.0138767,
+          1.25848423,
+          1.21784555
+        ],
+        "frame_rms_vs_v3": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "max_vs_v3": {
+          "code": 0,
+          "t": 0,
+          "x": 0,
+          "y": 0
+        },
+        "reveal_difference_vs_v3": 0.0,
+        "reveal_n": 15624,
+        "reveal_peak_vs_v3": {
+          "code": 0,
+          "t": 1,
+          "x": 32,
+          "y": 21
+        },
+        "rgb": {
+          "better": 0,
+          "new": 0,
+          "new_peak": null,
+          "per_step_new": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "stable": 369828,
+          "wall_peak": {
+            "code": 4,
+            "t": 2,
+            "x": 63,
+            "y": 20
+          },
+          "wall_rms_step": 0.42404438,
+          "worse": 0
+        },
+        "source_chroma_rms": 1.2379489,
+        "source_rgb_rms": 1.33166853,
+        "wall_edges": {
+          "x_boundary": {
+            "delta_vs_source": 0.58364667,
+            "delta_vs_v3": 0.0,
+            "edge_rms": 16.10242004,
+            "n": 35248,
+            "reversals": 0
+          },
+          "x_interior": {
+            "delta_vs_source": 0.35410944,
+            "delta_vs_v3": 0.0,
+            "edge_rms": 1.95372484,
+            "n": 600600,
+            "reversals": 0
+          },
+          "y_boundary": {
+            "delta_vs_source": 0.65232635,
+            "delta_vs_v3": 0.0,
+            "edge_rms": 15.69590803,
+            "n": 37760,
+            "reversals": 0
+          },
+          "y_interior": {
+            "delta_vs_source": 0.36430635,
+            "delta_vs_v3": 0.0,
+            "edge_rms": 1.94813564,
+            "n": 599680,
+            "reversals": 0
+          }
+        },
+        "wall_n": 640640,
+        "wall_rgb_rms": 0.83576433
+      },
+      "records": [
+        {
+          "columns": [
+            "frame",
+            "calls",
+            "dispatches",
+            "cumulative_history",
+            "changed",
+            "minR",
+            "maxR"
+          ],
+          "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+          "env": {
+            "GALLIVM_PERF": "no_aos_sampling",
+            "LP_NATIVE_VECTOR_WIDTH": "1024",
+            "LP_NUM_THREADS": "2",
+            "NR_RDX_DIRECT_READBACK": "1"
+          },
+          "files": {
+            "dlssnr-small.bin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+            "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+            "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+            "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+          },
+          "frame_sha256": [
+            "b7a172ee6146c6b53b7a75c27cffdaa38b3f83d1628921cea6426112e89ddfc0",
+            "b4bd5d3f05dc661ae7552c728df0dee5301275aa6c4a84916071288ceff85d1f",
+            "0216fd0b6875252b7c6cb5b06149e5a171bb9b5945e22ac4ca11fddb530497fa",
+            "b78c3b17ee64ad9e33aea1d4a5f81d9e9593dee54114267c2860952726edd5a6",
+            "cec7ec6ab2a4dda64a676d028ceb1c2ea99e329cb0d0e3d5cd71e6f79c73e7cb",
+            "4d7a1cc7ef8e468b9f29980f91c38ca90f30195885894e3fb28b7d5fd7a23dda",
+            "7e23fd6e2405b7dba71a78dfd994a16c5920b7e223e50ba728cc7d51dd211b7d",
+            "86976631e35624e56944455dbdb2a5b8b7fa72058ce6519f7972ecce939929c2"
+          ],
+          "frames": 8,
+          "log_sha256": "b168fb5a24d776515cce308bdce354fef1ef1b5ad6ec5b0f610c9dbc305e2d25",
+          "measurements": [
+            [
+              0,
+              2,
+              154,
+              0,
+              92271,
+              31,
+              244
+            ],
+            [
+              1,
+              1,
+              77,
+              1,
+              92377,
+              31,
+              243
+            ],
+            [
+              2,
+              1,
+              77,
+              2,
+              99200,
+              30,
+              244
+            ],
+            [
+              3,
+              1,
+              77,
+              3,
+              99202,
+              30,
+              242
+            ],
+            [
+              4,
+              1,
+              77,
+              4,
+              89921,
+              31,
+              243
+            ],
+            [
+              5,
+              1,
+              77,
+              5,
+              89670,
+              31,
+              242
+            ],
+            [
+              6,
+              1,
+              77,
+              6,
+              99695,
+              31,
+              242
+            ],
+            [
+              7,
+              1,
+              77,
+              7,
+              99648,
+              31,
+              242
+            ]
+          ],
+          "method": "v3",
+          "model": "small",
+          "rgba_sha256": "4dd4616a8a47e0868f6fd889080d77022d1774096b179bce71d787348677bf20",
+          "scene": "stripe",
+          "size": [
+            320,
+            320
+          ],
+          "strength": 1
+        },
+        {
+          "columns": [
+            "frame",
+            "calls",
+            "dispatches",
+            "cumulative_history",
+            "changed",
+            "minR",
+            "maxR"
+          ],
+          "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+          "env": {
+            "GALLIVM_PERF": "no_aos_sampling",
+            "LP_NATIVE_VECTOR_WIDTH": "1024",
+            "LP_NUM_THREADS": "2",
+            "NR_RDX_DIRECT_READBACK": "1"
+          },
+          "files": {
+            "dlssnr-small.bin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+            "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+            "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+            "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+          },
+          "frame_sha256": [
+            "b7a172ee6146c6b53b7a75c27cffdaa38b3f83d1628921cea6426112e89ddfc0",
+            "b4bd5d3f05dc661ae7552c728df0dee5301275aa6c4a84916071288ceff85d1f",
+            "0216fd0b6875252b7c6cb5b06149e5a171bb9b5945e22ac4ca11fddb530497fa",
+            "b78c3b17ee64ad9e33aea1d4a5f81d9e9593dee54114267c2860952726edd5a6",
+            "cec7ec6ab2a4dda64a676d028ceb1c2ea99e329cb0d0e3d5cd71e6f79c73e7cb",
+            "4d7a1cc7ef8e468b9f29980f91c38ca90f30195885894e3fb28b7d5fd7a23dda",
+            "7e23fd6e2405b7dba71a78dfd994a16c5920b7e223e50ba728cc7d51dd211b7d",
+            "86976631e35624e56944455dbdb2a5b8b7fa72058ce6519f7972ecce939929c2"
+          ],
+          "frames": 8,
+          "log_sha256": "d6111e4c57461e5b85724fc8904ab5a671ca98e44e3923f90cff4c3709840f6c",
+          "measurements": [
+            [
+              0,
+              2,
+              154,
+              0,
+              92271,
+              31,
+              244
+            ],
+            [
+              1,
+              1,
+              77,
+              1,
+              92377,
+              31,
+              243
+            ],
+            [
+              2,
+              1,
+              77,
+              2,
+              99200,
+              30,
+              244
+            ],
+            [
+              3,
+              1,
+              77,
+              3,
+              99202,
+              30,
+              242
+            ],
+            [
+              4,
+              1,
+              77,
+              4,
+              89921,
+              31,
+              243
+            ],
+            [
+              5,
+              1,
+              77,
+              5,
+              89670,
+              31,
+              242
+            ],
+            [
+              6,
+              1,
+              77,
+              6,
+              99695,
+              31,
+              242
+            ],
+            [
+              7,
+              1,
+              77,
+              7,
+              99648,
+              31,
+              242
+            ]
+          ],
+          "method": "v3",
+          "model": "small",
+          "rgba_sha256": "4dd4616a8a47e0868f6fd889080d77022d1774096b179bce71d787348677bf20",
+          "scene": "stripe",
+          "size": [
+            320,
+            320
+          ],
+          "strength": 1
+        }
+      ]
+    }
+  },
+  "model": "small",
+  "strength": 1
+}
