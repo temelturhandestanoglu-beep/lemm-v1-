@@ -1,0 +1,23 @@
+{
+  "common": "ff0ae263be7e901daa0fb796074dcdc9c0be215c82b5375f2002841fbf85acc8",
+  "compiler": "Glslang Version: 11:15.2.0",
+  "program": "0a4ce607b617c307e4e9c5d78db579b15b2e1a1a161d0d768050a8679b864fd6",
+  "shaders": {
+    "chime": {
+      "renodx_il_sade.spv": "0d8b0c9b801c86fea842e2d90958e7f61ed048df025352f75a02cdd269bcfba2",
+      "renodx_il_sade_ga.spv": "c4245e8b4a1ff4940af78b1db8eacf386a7703168d03cdae4f9246e46b41ba53",
+      "source": "ffde2d8e46efe7b6e3077be415094a2671217652f885e5f9b555e119fd711e16"
+    },
+    "lilt": {
+      "renodx_il_sade.spv": "1d1f7f086383212d7eadbbd2a2c92d753adf4f3840a67b7afcf1671910f97dc8",
+      "renodx_il_sade_ga.spv": "7a2d2a63c78f255753c5f2569403d7520f54944ad43ed58c98628a086d6a25e3",
+      "source": "2232e1aa36b469f767dcfc01111e65e4d11c63db3f51293d004b0263c1967b36"
+    },
+    "swell": {
+      "renodx_il_sade.spv": "34e121581620cfcbdfd62ffd4718119604a6ca69387fee410afe7231e0277179",
+      "renodx_il_sade_ga.spv": "b91bd5c777b20cf47c0a435fc89b853009c055db9629fdbb17567cf0c444d119",
+      "source": "c61c72e6ce3a4da23dc833758cb570eab1e64bbaf4eafb70d6a9013d65c5b0ba"
+    }
+  },
+  "template": "9a8bfe70bcab34970bbe23c8c36079f17401de85a562c156d482ee776bc64852"
+}

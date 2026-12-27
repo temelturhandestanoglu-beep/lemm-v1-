@@ -1,0 +1,42 @@
+{
+  "aralik": {
+    "bindings": {
+      "renodx_il_sade.spv": "e8c6cf425dc7e2d7cad862ab893780fb9486640cc1af5127fee9500a6c3baa63",
+      "renodx_il_sade_ga.spv": "0c74c00ff65e810bd164e688f5871e82e51170d5cec6a7f9777bf2f9b619046e"
+    },
+    "path": "two/aralik",
+    "strength": "2"
+  },
+  "chime": {
+    "bindings": {
+      "renodx_il_sade.spv": "0d8b0c9b801c86fea842e2d90958e7f61ed048df025352f75a02cdd269bcfba2",
+      "renodx_il_sade_ga.spv": "c4245e8b4a1ff4940af78b1db8eacf386a7703168d03cdae4f9246e46b41ba53"
+    },
+    "path": "one/build/chime",
+    "strength": "1"
+  },
+  "lilt": {
+    "bindings": {
+      "renodx_il_sade.spv": "1d1f7f086383212d7eadbbd2a2c92d753adf4f3840a67b7afcf1671910f97dc8",
+      "renodx_il_sade_ga.spv": "7a2d2a63c78f255753c5f2569403d7520f54944ad43ed58c98628a086d6a25e3"
+    },
+    "path": "one/build/lilt",
+    "strength": "1"
+  },
+  "rota": {
+    "bindings": {
+      "renodx_il_sade.spv": "95075c61d22f46d1708c891d9a4bc52707b2a8e72a83bb70362edcd129a72c17",
+      "renodx_il_sade_ga.spv": "fffefe7c8eac7e4a5185b39f8af84b1cc93bda4d48aa543a7ce350905c485cac"
+    },
+    "path": "two/rota",
+    "strength": "2"
+  },
+  "swell": {
+    "bindings": {
+      "renodx_il_sade.spv": "34e121581620cfcbdfd62ffd4718119604a6ca69387fee410afe7231e0277179",
+      "renodx_il_sade_ga.spv": "b91bd5c777b20cf47c0a435fc89b853009c055db9629fdbb17567cf0c444d119"
+    },
+    "path": "one/build/swell",
+    "strength": "1"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "generated": {
+    "aralik": {
+      "renodx_il_sade.spv": "e8c6cf425dc7e2d7cad862ab893780fb9486640cc1af5127fee9500a6c3baa63",
+      "renodx_il_sade_ga.spv": "0c74c00ff65e810bd164e688f5871e82e51170d5cec6a7f9777bf2f9b619046e",
+      "v.comp": "6effd6a271d5c7bcf2e67e7cd94f81159dfb71f7e7484ec95589aa174a8317ec"
+    },
+    "rota": {
+      "renodx_il_sade.spv": "95075c61d22f46d1708c891d9a4bc52707b2a8e72a83bb70362edcd129a72c17",
+      "renodx_il_sade_ga.spv": "fffefe7c8eac7e4a5185b39f8af84b1cc93bda4d48aa543a7ce350905c485cac",
+      "v.comp": "1879da4402857e3f0579a500be8da0ba06c7383fdfd5739aee169b7cd08b3cb9"
+    }
+  },
+  "includes": {
+    "nr_style_grade.glsl": "0cd4f7ea620cfa96896f07b7fba817bfb6456d3bbfa1cef2586f6f21f93d9115",
+    "nr_style_grade_closed.glsl": "3cc2167dded01a71c503d56160ab52d001bf3923571510926e31da6c91742aef"
+  },
+  "inputs": {
+    "PLAN.md": "8dd4aa98eeeff71552e06cb2e2cf0b7dcc105c5158129b8883a05b4b9feec895",
+    "display.glsl": "18f20a1c3a7a7c231df36bebc9c3ea89526e7a3ce9fad36ae4239ea2addc360e",
+    "two.py": "0f378facc3e7de5439530c9ec8f62ee1e67fcc4d71abf4cfd19634fbf9cb1ccc"
+  },
+  "parent": "9a8bfe70bcab34970bbe23c8c36079f17401de85a562c156d482ee776bc64852",
+  "primary": "aralik",
+  "strength": 2,
+  "tools": {
+    "glslangValidator": "3a4fb1feabbe3f2a61a42f067d67c0d2ee6a982ea863fb02c66b7aa271f830eb",
+    "spirv-val": "f386e67676bc134802b6bfec6d96fff0f9437d0f60e4c97ee0afa59ab4f1c4ea"
+  }
+}

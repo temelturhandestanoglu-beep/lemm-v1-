@@ -85,12 +85,41 @@ def check_pixels(path,wid,hei,rows):
             result.append(hashlib.sha256(frame).hexdigest())
     return result
 
-def workroot(lab,model,strength):
+EXTRA=load(Path(__file__).with_name('pairs41.json'))
+
+
+def overlay(lab,root,method,strength):
+    original=root/'dlssnr-amd/shaders/renodx'
+    expected=build.directory_files(original)
+    require(len(expected)==43,'unexpected number of original shader files')
+    if method in EXTRA:
+        info=EXTRA[method]
+        require(info['strength']==strength,'method not available for requested strength')
+        source=lab/info['path']
+        require(source.resolve().is_relative_to(lab) and set(info['bindings'])==set(build.PAIR),'bad pair')
+        for key,digest in info['bindings'].items():
+            require(w.sha(source/key)==digest and digest!=expected[key],'wrong research pair')
+        expected.update(info['bindings'])
+        shaders=lab/'power41'/'overlays'/method
+        if not shaders.exists():
+            shaders.mkdir(parents=True)
+            for name in expected:
+                folder=source if name in build.PAIR else original
+                shutil.copy2(folder/name,shaders/name)
+    else:
+        shaders=lab/'build/renodx'/method
+        expected.update(dict(zip(build.PAIR,build.PAIRS[method][1:])))
+    require(build.directory_files(shaders)==expected,'unexpected overlay')
+    return shaders
+
+
+def workroot(lab,model,strength,method):
     root=lab/'assets'/model
     assets.check_tree(root,model,runtime=True)
     if strength=='3':
         return root
     dest=lab/'power41'/strength/model
+    if method in EXTRA:dest=dest.parent/(model+'-'+method)
     if not dest.exists():
         dest.parent.mkdir(parents=True,exist_ok=True)
         shutil.copytree(root,dest,ignore=shutil.ignore_patterns('pipeline-rdna2.cache'))
@@ -111,12 +140,9 @@ def preflight(lab,model,method,scene,strength='3'):
     require(env.get('VK_INSTANCE_LAYERS')=='VK_LAYER_KHRONOS_validation' and
             env.get('VK_LAYER_ENABLES')=='VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT','validation missing')
     host=large/'build/trained'
-    root=workroot(lab,model,strength)
-    shaders=lab/'build/renodx'/method
+    root=workroot(lab,model,strength,method)
     assets.check_tree(root,model,runtime=True)
-    expected=build.directory_files(root/'dlssnr-amd/shaders/renodx')
-    expected.update(dict(zip(build.PAIR,build.PAIRS[method][1:])))
-    require(build.directory_files(shaders)==expected and len(expected)==43,'unexpected overlay')
+    shaders=overlay(lab,root,method,strength)
     weights=root/'dlssnr-amd'/build.MODEL[model][0]
     if scene in ('S0','S1'):
         sc=load(EVIDENCE/'scene_host41.json')
@@ -170,7 +196,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('lab',type=Path)
     p.add_argument('model',choices=MODELS)
-    p.add_argument('method',choices=build.PAIRS)
+    p.add_argument('method',choices=(*build.PAIRS,*EXTRA))
     p.add_argument('scene',choices=['stripe','bare','S0','S1'])
     p.add_argument('trial')
     p.add_argument('frames',type=int)
