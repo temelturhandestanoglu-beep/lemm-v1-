@@ -7,6 +7,10 @@ permissions:
   contents: read
 jobs:
   capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [small, silver]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     container: debian:13
@@ -17,13 +21,26 @@ jobs:
       LAB: /tmp/ilkiki
       TRIAL: arastirma/sade-v4/mochi/ilkiki
     steps:
+      - name: Prepare git
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates git
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /arastirma/sade-v4/
+            /third_party/mochizuki/windows/
+            /tools/
+            /tests/
+            /OptiScaler/dlssnr/backend/mochizuki_runtime/
       - name: Verify V3 and install isolated driver dependencies
         run: |
           sha256sum -c arastirma/sade-v4/v3.sha256
           bash "$TRIAL/mesa_ci.sh" "$LAB" deps
+      - name: Pinned model files and unmodified V3 pipeline
+        run: bash "$TRIAL/build_net.sh" "$LAB"
       - uses: actions/cache/restore@v4
         id: mesa
         with:
@@ -42,3 +59,26 @@ jobs:
             /tmp/ilkiki/large/out/src/gallium/targets/lavapipe/libvulkan_lvp.so
             /tmp/ilkiki/large/source-pins.json
             /tmp/ilkiki/checksums
+      - name: Two Wave32 checks
+        run: bash "$TRIAL/mesa_ci.sh" "$LAB" probe
+      - name: Independent capture and repeat
+        env:
+          MODEL: ${{ matrix.model }}
+        run: bash "$TRIAL/capture.sh" "$LAB" "$MODEL"
+      - name: Save synthetic clips and measurements only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sade-V3-${{ matrix.model }}-${{ github.run_attempt }}
+          path: |
+            /tmp/ilkiki/clips/*.json
+            /tmp/ilkiki/clips/*.log
+            /tmp/ilkiki/clips/a/*.rgba
+            /tmp/ilkiki/clips/a/*.json
+            /tmp/ilkiki/clips/a/*.log
+            /tmp/ilkiki/clips/b/*.json
+            /tmp/ilkiki/clips/b/*.log
+          if-no-files-found: warn
+          compression-level: 7
+          retention-days: 3
+
