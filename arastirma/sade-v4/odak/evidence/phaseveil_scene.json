@@ -1,0 +1,227 @@
+{
+  "fixture": "phaseveil",
+  "size": [
+    384,
+    216
+  ],
+  "frames": 12,
+  "paired_ages": 6,
+  "margin": 5,
+  "cases": {
+    "step/counter": {
+      "n": 8485,
+      "starts": [
+        208,
+        203,
+        329,
+        1303,
+        3167,
+        3275
+      ],
+      "groups": {
+        "near": 3474,
+        "far": 5011,
+        "prior_both": 670,
+        "overlap": 3753,
+        "switched": 5530,
+        "reopened": 2119,
+        "even": 4781,
+        "odd": 3704,
+        "low": 4261,
+        "edge": 453,
+        "high": 3771
+      },
+      "address_sha256": "168e055d0350b28d02d3d058f3361acc22935ad737d4fe3193ef66f4aaefb43c",
+      "layers_sha256": "4c65fe36a9e297e9057833857b7a3a5986f185eb863718266efad3c1f0fd6084",
+      "masks_sha256": "3fc49bc5baa8203fd6c573ce63d8c41f75eab9dcd63197badd7bf7401295a5fd",
+      "frames_sha256": {
+        "event": "2ea6c41433a1182847dc9bd5d96e1afc376927cf352762ffcefa1f234489f284",
+        "control": "f99a2ef021ab5d6f442698ac18fa0aaba0564491e85f4d5646e712c4a2ea0728"
+      },
+      "sentinels_sha256": "ef7659037cdd7cd1e96dffaedc63bd8c3f14b872635facfaf0e28d47499a6c10"
+    },
+    "step/brake": {
+      "n": 4537,
+      "starts": [
+        937,
+        950,
+        520,
+        611,
+        798,
+        721
+      ],
+      "groups": {
+        "near": 3356,
+        "far": 1181,
+        "prior_both": 253,
+        "overlap": 987,
+        "switched": 1295,
+        "reopened": 159,
+        "even": 2282,
+        "odd": 2255,
+        "low": 2170,
+        "edge": 153,
+        "high": 2214
+      },
+      "address_sha256": "c259d543837a579c2a42b39177e86b1129e234c06bd502685fb5836363a7af69",
+      "layers_sha256": "b12d1cc5e0f37f31717233d261f70adb850910c1ef3ec6da57badf2d5f42998c",
+      "masks_sha256": "4b02717e43888ecfefedadc6bd57e6a965acb6e05fd7dfbb9b8fc2f36367330d",
+      "frames_sha256": {
+        "event": "226e8bcd36e1a5f4220a87b7c7055348b3f01ea001d3103a263ec1bf8b12d460",
+        "control": "f99a2ef021ab5d6f442698ac18fa0aaba0564491e85f4d5646e712c4a2ea0728"
+      },
+      "sentinels_sha256": "1af2691f9e749cee364c0985c3bcab48646d0ebb02ba8790714bb08b51284f1e"
+    },
+    "strand/counter": {
+      "n": 8485,
+      "starts": [
+        208,
+        203,
+        329,
+        1303,
+        3167,
+        3275
+      ],
+      "groups": {
+        "near": 3474,
+        "far": 5011,
+        "prior_both": 670,
+        "overlap": 3753,
+        "switched": 5530,
+        "reopened": 2119,
+        "even": 4781,
+        "odd": 3704,
+        "base": 7205,
+        "wire": 410,
+        "strip": 819,
+        "crossing": 51
+      },
+      "address_sha256": "168e055d0350b28d02d3d058f3361acc22935ad737d4fe3193ef66f4aaefb43c",
+      "layers_sha256": "4c65fe36a9e297e9057833857b7a3a5986f185eb863718266efad3c1f0fd6084",
+      "masks_sha256": "d8a589f40d8e75216e437d0589bddbd8da356c0198517ded666d51bf80f1d263",
+      "frames_sha256": {
+        "event": "f0d0c1af331a9640592a87678c715ad0c899a57c97021fa8ac2f73f3453000a7",
+        "control": "9164c4a576838692c13436e2ce53789b21bb295d1a639dc99adc33a39dc9829f"
+      },
+      "sentinels_sha256": "ef7659037cdd7cd1e96dffaedc63bd8c3f14b872635facfaf0e28d47499a6c10"
+    },
+    "strand/brake": {
+      "n": 4537,
+      "starts": [
+        937,
+        950,
+        520,
+        611,
+        798,
+        721
+      ],
+      "groups": {
+        "near": 3356,
+        "far": 1181,
+        "prior_both": 253,
+        "overlap": 987,
+        "switched": 1295,
+        "reopened": 159,
+        "even": 2282,
+        "odd": 2255,
+        "base": 3911,
+        "wire": 209,
+        "strip": 398,
+        "crossing": 19
+      },
+      "address_sha256": "c259d543837a579c2a42b39177e86b1129e234c06bd502685fb5836363a7af69",
+      "layers_sha256": "b12d1cc5e0f37f31717233d261f70adb850910c1ef3ec6da57badf2d5f42998c",
+      "masks_sha256": "0865dff7b1acd1e4bba0cb110ea26f184308ec2944c54a8030cb7dcc46d169ae",
+      "frames_sha256": {
+        "event": "1e217ba735027a3ffc13ea43b67c690bee213c3579626fd4d258c2969f404d93",
+        "control": "9164c4a576838692c13436e2ce53789b21bb295d1a639dc99adc33a39dc9829f"
+      },
+      "sentinels_sha256": "1af2691f9e749cee364c0985c3bcab48646d0ebb02ba8790714bb08b51284f1e"
+    },
+    "inlay/counter": {
+      "n": 8485,
+      "starts": [
+        208,
+        203,
+        329,
+        1303,
+        3167,
+        3275
+      ],
+      "groups": {
+        "near": 3474,
+        "far": 5011,
+        "prior_both": 670,
+        "overlap": 3753,
+        "switched": 5530,
+        "reopened": 2119,
+        "even": 4781,
+        "odd": 3704,
+        "base": 6580,
+        "warm": 877,
+        "cool": 912,
+        "joint": 116
+      },
+      "address_sha256": "168e055d0350b28d02d3d058f3361acc22935ad737d4fe3193ef66f4aaefb43c",
+      "layers_sha256": "4c65fe36a9e297e9057833857b7a3a5986f185eb863718266efad3c1f0fd6084",
+      "masks_sha256": "735f7c5d590b9ed2c1af8d8424a8e20cbc46c60f596cf4845c92a3dc5a042585",
+      "frames_sha256": {
+        "event": "55ab604acb27f5c2bc475bddf2c488a6bae6c4ea25d11f215b5723f8b5a24de3",
+        "control": "2e3360e64c5eab95716ec4af9fa0d4db5e8e4bd18f461adacfcb0bf713223350"
+      },
+      "sentinels_sha256": "ef7659037cdd7cd1e96dffaedc63bd8c3f14b872635facfaf0e28d47499a6c10"
+    },
+    "inlay/brake": {
+      "n": 4537,
+      "starts": [
+        937,
+        950,
+        520,
+        611,
+        798,
+        721
+      ],
+      "groups": {
+        "near": 3356,
+        "far": 1181,
+        "prior_both": 253,
+        "overlap": 987,
+        "switched": 1295,
+        "reopened": 159,
+        "even": 2282,
+        "odd": 2255,
+        "base": 3509,
+        "warm": 485,
+        "cool": 492,
+        "joint": 51
+      },
+      "address_sha256": "c259d543837a579c2a42b39177e86b1129e234c06bd502685fb5836363a7af69",
+      "layers_sha256": "b12d1cc5e0f37f31717233d261f70adb850910c1ef3ec6da57badf2d5f42998c",
+      "masks_sha256": "d0926b44b5f3b107ccd97a5ecb2a58721a1fa8a248a7d4b3852c71a673aafb7c",
+      "frames_sha256": {
+        "event": "5c1770d97b387a6eeee19f4908eda1ec5def053748d2696b9a97ed7a3f1eb60f",
+        "control": "2e3360e64c5eab95716ec4af9fa0d4db5e8e4bd18f461adacfcb0bf713223350"
+      },
+      "sentinels_sha256": "1af2691f9e749cee364c0985c3bcab48646d0ebb02ba8790714bb08b51284f1e"
+    }
+  },
+  "order": [
+    "step/counter",
+    "step/brake",
+    "strand/counter",
+    "strand/brake",
+    "inlay/counter",
+    "inlay/brake"
+  ],
+  "centers": 39066,
+  "paired_observations": 234396,
+  "bytes_per_method": 1406376,
+  "frames_per_method": 144,
+  "sha256": {
+    "scene": "4d157824ae6faec4c4491529a63d93aa24698db4e6486c4deb6d446e7e80dd87",
+    "cpu": "7fd3a432eee369eb1b07747cb89db83e995f6c64726f9286e1f24b07cde0578b",
+    "host": "05987ec59ff8f2af8eef1c8fc8753029d48a5dbd06fb61066ee05357dfedd139",
+    "reversal": "f4cbce69460e1d682732d204c0d34e2d492ed46b5d343f388945ecb807d2dc7c",
+    "generator": "4174b1a961d51436df418ee826af37fc0c0757816d00125a16f6f46c7c2ec2b4"
+  }
+}
