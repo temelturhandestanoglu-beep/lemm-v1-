@@ -69,3 +69,5 @@ done
 | Uyum kontrolü | fa6a504 | [52030227374](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52030227374) |
 
 İlk dört seri, dal adı belirtilmeden önce oluşturulan `arastirma/sade-v4-izlek-devam` dalında çalıştı. Kayıtları c8218a6 üzerine aktaran ilk çalışma kaydı 4d3c7c1. Sonraki üç seri yalnız istenen `work/lemmylevni-2.1.19-sade-v4` dalında çalıştı. İş akışı yalnız bu dalda `odak/replay-series.txt` değiştiğinde tetiklenir. GitHub içeriğini yalnız okur, ürün derlemesi ve yayımlama yapmaz.
+
+Ek eleme için `python3 -B arastirma/sade-v4/odak/paircheck.py` karşılıklı komşu deneylerini kontrol eder. [İkili işaretçi deneyi](GATE.md) için Vulkan ortamı hazırlanmış depo kökünde `python3 -B arastirma/sade-v4/odak/gate.py "$V3DIR"` çalıştırın. Her ikisi de ana karşılaştırmadan ayrıdır.

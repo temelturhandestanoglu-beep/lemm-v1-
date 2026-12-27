@@ -28,3 +28,7 @@ Tek bir adayın aynı testlerdeki sonuçları aşağıda. Küçük değer daha i
 - [Kaynak taraması](RESEARCH.md) ve [ilk deney planı](PLAN.md). Derlenmiş Settle için 674 okuma, 131 yazma ve 15 bariyer aynı kaldı. Statik matematik işlemi 10.754’ten 10.832’ye çıktı. Bunlar süre ölçümü sağlamaz.
 
 Gerçek NVIDIA görüntü eşlemesi ve RX 9070 XT oyun deneyi eksik. Ortalama ve düşük yüzdelik FPS, kare süreleri, mikro takılma, giriş gecikmesi ve uzun oyun kararlılığı doğrulanmadı. Şimdiki sonuçlardan fiziksel GPU maliyeti veya sürüm kararı çıkarılamaz.
+
+## Açılma sonrası inceleme
+
+[Karşılıklı komşu desteği](PAIRS.md) dört ek CPU adayında renk ve tepe hatalarını birlikte çözemedi. [İkili Vulkan işaretçileri](GATE.md), düz koyu yüzeyde ilk açık karede Settle için gereken geçmişin hiçbir örnekte geçerli olmadığını gösterdi. Bu ayrım bir sonraki hesapta geçerli geçmiş gerektirmeyen ayrı bir açılma terimini sınamayı mümkün kılıyor.
