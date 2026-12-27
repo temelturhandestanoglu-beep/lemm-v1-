@@ -2080,7 +2080,7 @@
  },
  "sources": {
   "FASTPAIR-PLAN.md": "24bb5c82abf8029c35350736d815d4a18fd2b9f0a57a6619a2a488cdfc1fcb61",
-  "fastpair.py": "354d5b940480fbe80ca00ffe2e1ec812dda7ae7efb88f15b69db4354254ee609",
+  "fastpair.py": "fd2c70ed9e90c2e6327dc691fa1e347416977f2ebeb0fdf08f414c9a65c13ac6",
   "test_fastpair.py": "2a5bb27bcd809a5a62bb1dd781681d0cac35973ca01e7ba146ab7f2c08136ed6",
   "orchardparity.py": "43bcc9e3ddcb8e9e1c4eb97d1e805b4166c69033f60d9f7028cd07810bc7c2f6",
   "boughparity.py": "40c593c499a958f0981e31969306c71c07204f61f35b06e7dc58bd3f1d9ec639",

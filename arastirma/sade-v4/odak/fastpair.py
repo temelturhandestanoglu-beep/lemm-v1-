@@ -6,8 +6,10 @@ for k in ('OPENBLAS_NUM_THREADS','OMP_NUM_THREADS','MKL_NUM_THREADS','LP_NUM_THR
 import numpy as np
 import orchardparity as orchard
 from parity import HERE,ROOT,LIMIT,F32,sha
-sys.path.insert(0,str(HERE.parent/'koruma'))
-import shadercheck as check
+from importlib.util import spec_from_file_location,module_from_spec
+_spec=spec_from_file_location("_fastpair_check",HERE.parent/"koruma/shadercheck.py")
+check=module_from_spec(_spec)
+_spec.loader.exec_module(check)
 
 PLAN='24bb5c82abf8029c35350736d815d4a18fd2b9f0a57a6619a2a488cdfc1fcb61'
 PREVIOUS='c5d8bae3b0c8fb2732150c64576b4c88fa31ab9d9b092e7c5968d9426642e1a8'
