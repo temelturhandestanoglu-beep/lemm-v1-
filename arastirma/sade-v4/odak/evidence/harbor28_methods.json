@@ -1,0 +1,112 @@
+[
+  {
+    "name": "V3",
+    "directory": "/workspace/scratch/v3",
+    "source": "/workspace/sade/third_party/mochizuki/windows/shaders/renodx-fast/il.comp",
+    "source_sha256": "1862401e3660e04885a8fb3f4e128c10400061afbf084e990dfed2f65c074053",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+      "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71"
+    }
+  },
+  {
+    "name": "aspen",
+    "directory": "/workspace/scratch/orchardsurface/tmpil6ayty9/aspen",
+    "source": "/workspace/scratch/orchardsurface/tmpil6ayty9/aspen/v.comp",
+    "source_sha256": "d4f1b08d011709624b4141175b67ac2659c33c910d881639a93a250ed23c2f32",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "09000478c6baf80a0029228a1abb331a3fc0f8bab2e72bf5acd18c158a983a8e",
+      "renodx_il_sade_ga.spv": "23668494140c451b966f1d3ea3ec5f7dcc822a03296e87ac2a5a4a1bbca79f2a"
+    }
+  },
+  {
+    "name": "plum",
+    "directory": "/workspace/scratch/weight24/plum",
+    "source": "/workspace/scratch/weight24/plum/v.comp",
+    "source_sha256": "11c58efa1858bd64bcb57ae13e3bfe587e8c6df22f7616f98704f81cc047b2c5",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "85549a6c90c80aa0e0abba69456bc060d7ddedad85e162c7be697f1ed982713c",
+      "renodx_il_sade_ga.spv": "cdf53cb25256eb294bf02e95ffb943ffa2822a042a53c3987ca2a186f1f09fa4"
+    }
+  },
+  {
+    "name": "variance",
+    "directory": "/workspace/scratch/weight24/variance",
+    "source": "/workspace/scratch/weight24/variance/v.comp",
+    "source_sha256": "e36c1de6a84c4cc46febf37563804ec1a6fc24d1f871ccf262aaf0c83723cf09",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "ff4c3482a0e30f95935401fc7742ce5c6f260d5ae2132f25aceb4c5474686711",
+      "renodx_il_sade_ga.spv": "4d7ada7dc4b9ea23fc0e0528261a104c9fcfc66e8e37c96288704988385902d2"
+    }
+  },
+  {
+    "name": "bridge",
+    "directory": "/workspace/scratch/transfer25/bridge",
+    "source": "/workspace/scratch/transfer25/bridge/v.comp",
+    "source_sha256": "d12ee754ba3170be0730bc55b87fa29b08cf7d08804d6f2377d4531deaf5853b",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "56e65c70acc3c908470a58edbe9e6c8dd8bdf914e3580493cb0c7169bb8403ca",
+      "renodx_il_sade_ga.spv": "c6e227de349df37e334cf6b591d1a351a96ba2ca4318e77a62082af371707857"
+    }
+  },
+  {
+    "name": "witness",
+    "directory": "/workspace/scratch/reach25/witness",
+    "source": "/workspace/scratch/reach25/witness/v.comp",
+    "source_sha256": "040d26797fc094b7d776be1aa151d8f5d990d8fa8c22144489f71e6860585018",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "6f02fc557188659f0376510709df0fa7de21232897d5d381afa9deda5c519aac",
+      "renodx_il_sade_ga.spv": "ed9b59424c13d1306a0d60fe4a5e04ccf9d94ce7a286500495e25423f7817f3d"
+    }
+  },
+  {
+    "name": "echo",
+    "directory": "/workspace/scratch/local26/echo",
+    "source": "/workspace/scratch/local26/echo/v.comp",
+    "source_sha256": "f31dc53cc30dec8c40269897ca9ca0b2cf19e3bb385436bb3a6c20c6312aa3a8",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "42a1d9bd6558c4e6409418353e503188959c3ae932a846a00bdbc7ff7009da36",
+      "renodx_il_sade_ga.spv": "f2f0652db86360e88f0e496c5a264bb73278c62db78067f392e4d2d6fcbb5c63"
+    }
+  },
+  {
+    "name": "filament",
+    "directory": "/workspace/scratch/crest26/filament",
+    "source": "/workspace/scratch/crest26/filament/v.comp",
+    "source_sha256": "854c9b62ea17f963ebe8609ed8213bef6d28fc14e53d6b4eacdb8d493176b865",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "3c09521ef97192e9c57a101a61e56c96912f0636e252a24c0e2958a21a949e00",
+      "renodx_il_sade_ga.spv": "84ce9c4096d25802827aeb544f7595d51dc617a18fd2e616f0c0cbe26cea3330"
+    }
+  },
+  {
+    "name": "rivet",
+    "directory": "/workspace/scratch/rivet27/rivet",
+    "source": "/workspace/scratch/rivet27/rivet/v.comp",
+    "source_sha256": "efb71a91c5a697018f19b8f91ebf4d3bff9cbdd6666dc5d0958de5b88869c94b",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "9b6982104963afbf65a78050401b47f1527696d6551cf97e78ed002212d1a8cb",
+      "renodx_il_sade_ga.spv": "90c17268b917190344520d57789c50c0b84a7125c6bccefb9fa6d1676028c2cc"
+    }
+  },
+  {
+    "name": "tenon",
+    "directory": "/workspace/scratch/rivet27/tenon",
+    "source": "/workspace/scratch/rivet27/tenon/v.comp",
+    "source_sha256": "4d238dbd3353984a941c98aa0424ef5fba20ee548e166cb68bc6dd0cb5ad727c",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "29c0926a01fa01e8704c81c546399dda318bf4a35da1f209e94c5bc391d9e513",
+      "renodx_il_sade_ga.spv": "0d9f3299b389f7d6b64f4f8d578cbca90347243b4476ac9ac32b324d2366f2a8"
+    }
+  },
+  {
+    "name": "shuttle",
+    "directory": "/workspace/scratch/shuttle28/shuttle",
+    "source": "/workspace/scratch/shuttle28/shuttle/v.comp",
+    "source_sha256": "b43e617b51d9e4751fa26907ae5fda792db00ee0fbdbfcc8f878f34eb2811509",
+    "spv_sha256": {
+      "renodx_il_sade.spv": "4f87a5ba201e9acd8a052d42d987b9089070b1b51b7b2670928f15b3bd88dcc4",
+      "renodx_il_sade_ga.spv": "f9a7fafe08491e92f5d61e3860e51729a6778e8be1d34809657610fcb0dd1ba1"
+    }
+  }
+]
