@@ -28,7 +28,7 @@ Ardışık gösterim ve ton dönüşümü öncesi yarım kod içindeki iki artı
 
 ## Geçiş kararı ve tekrar
 
-[Bağımsız Drift](DRIFT34.md) yalnız Pinion'a, [Cut](CUT35.md) yalnız Pawl'a ait. Yeni adaylar bunların sonuçlarını devralamaz. Drift'in Mast grubu ile [tekrarı](DRIFTRERUN35.md) geliştirme kapsamındadır. Etiketlenmiş yeni bir sürüm yok. Fiziksel RX 9070 XT, gerçek oyun performansı, eşlenmiş NVIDIA üstünlüğü, 2,00 ve 1,00 açık. Görüntü okuma 674, yazma 131, bariyer 15. Aritmetik sayıları V3 10.754, Mast 12.054, Davit 12.066 ve Cleat 12.079. Statik sayımdan FPS ve gecikme sonucu çıkartılamaz.
+[Bağımsız Drift](DRIFT34.md) yalnız Pinion'a, [Cut](CUT35.md) yalnız Pawl'a ait. Yeni adaylar bunların sonuçlarını devralamaz. Drift'in Mast grubu ile [tekrarı](DRIFTDEV35.md) geliştirme kapsamındadır. Etiketlenmiş yeni bir sürüm yok. Fiziksel RX 9070 XT, gerçek oyun performansı, eşlenmiş NVIDIA üstünlüğü, 2,00 ve 1,00 açık. Görüntü okuma 674, yazma 131, bariyer 15. Aritmetik sayıları V3 10.754, Mast 12.054, Davit 12.066 ve Cleat 12.079. Statik sayımdan FPS ve gecikme sonucu çıkartılamaz.
 
 ```bash
 source /workspace/scratch/env.sh
