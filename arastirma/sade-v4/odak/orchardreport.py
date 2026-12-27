@@ -133,6 +133,34 @@ def chapter(data):
     fast=read('fastpair')['summary']
     assert fast['different']==0 and fast['channels']==13264080
     assert (fast['paths']['all']['original'],fast['paths']['all']['shared'])==(7655488,6921600)
+    forced=read('wallspan')['results']
+    transitions=read('wallcontrast')['records']
+    first=read('earlycontrast')['records']
+    assert list(forced)==list(first)==list(transitions)
+    def contrast_cells(data):
+        def cells(name):
+            for net in ('base','alt'):
+                for speed in (30,60):
+                    s=data[f'{net}/flat/walk{speed}']['means'][name]
+                    for stat in ('mae','temporal'):yield f(s[stat],5)
+        return cells
+    def lower(name):
+        prefix='base' if name=='ilk ağ' else 'alt'
+        r=forced[prefix+'/flat/walk60']
+        for k in ('V3','fixed'):
+            yield str(r['trail'][k]['total'])
+        for k in ('V3','plum','integer','menu'):
+            yield str(r['step'][k]['total'])
+        yield r['step']['integer']['worse']
+    newfields=read('bandfield')['hybrid']['groups']['stored']['all']
+    def fieldrow(name):
+        r=newfields[name]
+        for stat in ('rms','mae','detail'):yield f(r[stat],4)
+        yield r['worse']['V3']['rms']
+        yield r['worse']['V3']['mae']
+        yield r['reverse']
+        yield r['defined']
+    localcols=('İlk 30 iz','Dalga','İlk 60 iz','Dalga','İkinci 30 iz','Dalga','İkinci 60 iz','Dalga')
     labels=('A RMS','B RMS','C RMS','A katkı','Çift katkısı','Geçmiş katkısı')
     return f"""<section id="ikieksen">
 <div class="eyebrow">23. seri · İki renk ekseni · 3,00</div>
@@ -146,6 +174,17 @@ def chapter(data):
 <details><summary>İki ağda 30 ve 60 kare/sn hızlarında düz duvar</summary>
 <p>Aynı girdilerde olaylı akıştan olaysız eş çıkarıldı. Her sütun çiftinde altı karede ortalama mutlak iz ve beş adımda zamansal RMS var. Bu hızlar senaryonun girdi hızlarıdır.</p>
 {table('Yerel Vulkan tekrarı',('İlk 30','RMS','İlk 60','RMS','İkinci 30','RMS','İkinci 60','RMS'),['V3','aspen',*NEW],walls)}
+</details>
+<h3>İlk iki kare neden önemli?</h3>
+<p>60 kare/sn’de açılan düz duvarın her ağda 4.746 merkezini izledik. İlk açık karede hiçbir merkezde kullanılabilir geçmiş yok. Geçerli geçmiş isteyen geç düzeltme ikinci karede 348, üçüncüde 3.860, daha sonra 4.746 merkezi etkileyebiliyor.</p>
+<p>İkinci ağda yalnız geç düzeltmenin erişemediği hataların toplamı <strong>6.715</strong> kod. V3’ün altı yaştaki toplamı <strong>4.841</strong>. Geç aşamadaki her hatayı yok etmek bile bu açığı kapatmıyor.</p>
+{table('60 kare/sn · toplam hata',('V3 iz','Sabit iz','V3 kareler toplamı','Plum','Serbest alt sınır','Dört seçenek','Yerel kayıp'),('ilk ağ','ikinci ağ'),lower)}
+<p>İz mutlak kod toplamı, dalgalanma beş değişimdeki kanal farklarının kareleri toplamıdır. Serbest hesap geç düzeltme etkin olduğunda herhangi bir tamsayıya izin veriyor. Dört seçenekli hesap geleceği bilerek her adreste ve her yaşta en iyi RGB üçlüsünü seçebiliyor. İkisi de çevrimdışı alt sınır. Yerel kayıp, serbest hesapta bile V3’ü aşan adres sayısıdır.</p>
+<details open><summary>Dört geç düzeltme ve dört erken düzeltme</summary>
+<p>Bu iki tabloda iz ortalama mutlak hata, dalgalanma zamansal RMS değeridir. Düşük değer iyi. Geç deneyde Plain son taşıma adımını kaldırır. Full duvar öncesi iki katkıyı kullanır. Phase yalnız yenilenen katkıyı taşır.</p>
+{table('Geçerli geçmişle düz duvar',localcols,('V3','aspen','plum','plain','full','phase'),contrast_cells(transitions))}
+<p>Erken deneyde güvenilir geçmiş yokken ve boşluk sıfırken Fresh yenilenen katkıyı, Other diğer katkıyı, Whole ikisini duvar öncesinden alır. Plum’ın geç hesabı bütün kollarda aynı kaldı. Her deney kendi başına 768 yerel yazılımsal Vulkan karesidir. CI toplamına eklenmedi.</p>
+{table('Geçmiş oluşmadan önce düz duvar',localcols,('V3','aspen','plum','fresh','other','whole'),contrast_cells(first))}
 </details>
 <h3>Bağımsız CPU sınavı · İki dönüş, gölge ve parlama</h3>
 <p>32 koşulda üç eş akış, akış başına 816 kare. İlk iki sütun mutlak RGB hatası ve hareketle eşlenen hata farkının RMS değeridir. Son sütunda kamera durmuştur. İz için karakterli ve karaktersiz görüntülerin farkı ölçülür.</p>
@@ -191,6 +230,10 @@ def chapter(data):
 <details><summary>Dört bağımsız dönüşümde en büyük kayıp</summary>
 {table('Aile başına RMS',('Ortam ışığı','Netlik','Parlama','Yansıma','En kötü koşul','RMS'),nextnames,families)}
 </details>
+<h3>Yansıma ve 72 farklı karma yüzey</h3>
+<p>Zero ve Low aynı yansımanın parlaklık bilgisini kullanıyor. Low ayrıca renk yönüne 1/32 ağırlık veriyor. Bu CPU deneyinin girişleri yukarıdaki 72 koşuldan ayrıdır. Her iki model ortalama RMS değerini düşürdü. İkisinde de ortalama mutlak hata arttı.</p>
+{table('Ayrı karma yüzeyler',('RMS','Mutlak','Ayrıntı','RMS kaybı','Mutlak kayıp','Ters yön','Tanımlı'),('V3','shield','aspen','olive','plum','guard.turn','zero','low'),fieldrow)}
+<p>Yansımanın ham renk sınırı dört modelde 589.824 adımın tamamında korundu. Low için P hareketinde V3’ün rengi sabitken saklanan renk farkının bir kodu aştığı adım sayısı CPU’da 1.707, yazılımsal Vulkan’da 1.709. Bu nedenle ham sınır, görüntü kabulü için yeterli olmadı.</p>
 </section>"""
 
 def build():

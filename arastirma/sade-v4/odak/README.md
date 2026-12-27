@@ -1,5 +1,11 @@
 # Odak • Sade V4 3,00
 
+## En son · 24. seri için ilk açık kareler
+
+[Karar, yeni sonuçlar ve tekrar](PREP24.md) · [Duvar koşulunun sınırı](WALLSPAN.md) · [İlk açık kareler](EARLYCONTRAST.md) · [Yedi seçenekli alt sınır](PATHLIMIT.md) · [Derlenmiş renk hesabı](REFLECTVK.md)
+
+İkinci ağın düz 60 koşulunda yalnız geçmişi geçersiz olan merkezlerdeki iz V3’ün altı yaştaki toplamından %38,71 fazla. Erken müdahale izi azaltsa da düz duvardaki dalgalanmayı artırdı. 3,00 araştırması sürüyor. V3 kullanımda.
+
 ## 23. seri · İki renk ekseni
 
 [Özet ve karar](ORCHARD.md) · [Tekrar komutları](ORCHARD-REPLAY.md) · [Kayıplar](evidence/orchard_regressions.json) · [CI çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52076094567)
