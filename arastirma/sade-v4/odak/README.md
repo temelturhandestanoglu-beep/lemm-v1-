@@ -1,6 +1,14 @@
 # Odak • Sade V4 3,00
 
-## Güncel kayıt · 12 seri ve 47 aday
+## Güncel kayıt · 13 seri ve 51 aday
+
+**3,00 geçmedi. V3 korunuyor.** [Bant serisinde](BAND.md) Ellipse’in ortalama iz ve dalgalanma hataları koyu düz yüzeyde %48,54 ve %21,32, koyu dokuda %36,48 ve %16,43 azaldı. Aynı adayda 90 Hz koşulunda iz ikinci ve üçüncü karede büyüdü. Ani ışık hatası %10,75 yükseldi. 192 çizgi koşulunda 474 yeni renk adımı var. Ölçümler işlemci ve yazılımsal Vulkan sonuçlarıdır. [Tekrar ve veri kaynağı](BAND-REPLAY.md).
+
+[İlk üç kare](evidence/bandtail.json), [43.200 kare](evidence/long_band.json), [yarı saydam katmanlar](VEIL.md), [tek kod hassasiyeti](BANDSTEPS.md), [renk yönü](CALIBRATION.md), [bölgesel etki](BANDENERGY.md), [sayısal ret](BANDPARITY.md), [toplama sırası](BANDORDER.md) ve [13. seri kayıpları](evidence/band_regressions.json). Önceki kayıtlar korunuyor.
+
+Sonraki araştırmada P değişirken Q sabit olduğunda, karşıt renk duyarlılığı yüksek yönleri parlaklık yönlerinden ayır. Eğitim için yalnız 96 bölgeyi kullan. İkinci ve üçüncü karede hatanın büyümesini ve sönmesini ayrı denetle. Daha önce ölçülen açılma, kafes ve yarı saydam akışlar artık bilinen karşı örnekler. Yeni mimari sabitlendikten sonra ayrı bir sınav üret. Gerçek NVIDIA hareket karşılaştırması ve fiziksel RX 9070 XT deneyi hâlâ eksik.
+
+## Önceki kayıt · 12 seri ve 47 aday
 
 **V3 kullanımda kalıyor.** [Yerel kestirim deneyinde](FLOW.md) Axial, düz koyu yüzeyde ortalama izi %38,65 ve dalgalanmayı %12,95 azalttı. Dalgalanma sekiz koşulun üçünde arttı ve 192 çizgi koşulunda 496 yeni renk adımı görüldü. [47 adayda en az bir gerileme](evidence/flow_regressions.json) kaydedildi. 3,00 geçmedi. Ürün ve oyun ayarları değişmedi.
 
