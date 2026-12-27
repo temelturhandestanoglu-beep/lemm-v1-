@@ -1020,8 +1020,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_ReleaseFeature(NVSDK_NGX_Handle*
     auto* deviceContext = context.feature.get();
     if (deviceContext || !context.pendingBridges.empty())
     {
-        if (deviceContext == State::Instance().currentFeature)
-            State::Instance().currentFeature = nullptr;
+        State::Instance().currentFeature.Withdraw(deviceContext);
 
         // The game can release this handle between the switch phases, when the
         // new feature does not exist yet. Never start a device wait in that gap.
@@ -1235,7 +1234,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_Shutdown(void)
     vkPD = nullptr;
     vkDevice = nullptr;
 
-    State::Instance().currentFeature = nullptr;
+    State::Instance().currentFeature.Clear();
 
     if (Config::Instance()->DLSSEnabled.value_or_default() && NVNGXProxy::IsVulkanInited() &&
         NVNGXProxy::VULKAN_Shutdown() != nullptr)

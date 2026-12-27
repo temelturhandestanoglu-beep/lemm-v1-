@@ -987,13 +987,14 @@ void XeFG_Dx12::Activate()
     if (_countNeedsReinit)
         return;
 
-    auto currentFeature = State::Instance().currentFeature;
+    auto currentFeature = State::Instance().currentFeature.TryRead();
     bool nativeAA = false;
     if (State::Instance().activeFgInput == FGInput::Upscaler && currentFeature != nullptr)
         nativeAA = currentFeature->RenderWidth() == currentFeature->DisplayWidth();
 
     const bool finalImageFlow = Config::Instance()->DlssNrPresent.value_or_default() &&
                                 State::Instance().activeFgInput == FGInput::Upscaler && currentFeature == nullptr;
+    currentFeature.Reset();
 
     if (_swapChainContext != nullptr && _fgContext != nullptr && !_isActive &&
         (IsLowResMV() || nativeAA || finalImageFlow ||

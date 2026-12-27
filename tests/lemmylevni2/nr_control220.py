@@ -130,10 +130,11 @@ struct IDXGISwapChain {
     }
 };
 """ + cut(state, "enum class ColorTransfer", "typedef struct CapturedHudlessInfo") + r"""
+#include <upscalers/FeatureSnapshot.h>
 struct Feature { bool IsHdr() const { return false; } };
 struct State {
     static State& Instance() { static State s; return s; }
-    Feature* currentFeature = nullptr;
+    PublishedFeature<Feature> currentFeature;
     ID3D12CommandQueue* currentCommandQueue = nullptr;
     bool menuTargetSrgb = false;
     OutputColorSpace outputColorSpace;
@@ -293,7 +294,7 @@ int main() {
 """
 with tempfile.TemporaryDirectory() as work:
     exe = Path(work) / "nr_control"
-    subprocess.run(["g++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-pthread", "-O1", "-g",
+    subprocess.run(["g++", "-std=c++20", "-I", str(opti), "-Wall", "-Wextra", "-Werror", "-pthread", "-O1", "-g",
                     "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-no-pie", "-x", "c++",
                     "-", "-o", exe], input=src, text=True, check=True)
     subprocess.run([exe], check=True)

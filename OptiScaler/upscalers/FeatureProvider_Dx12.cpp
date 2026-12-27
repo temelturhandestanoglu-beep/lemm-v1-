@@ -251,7 +251,7 @@ bool FeatureProvider_Dx12::ChangeFeature(Upscaler upscaler, ID3D12Device* device
 
             dc = nullptr;
 
-            State::Instance().currentFeature = nullptr;
+            state.currentFeature.Withdraw(contextData->feature.get());
 
             Util::DelayedDestroy(std::move(contextData->feature));
 

@@ -14,7 +14,7 @@ Taban `ad0e36ff` (2.1.20). Bu dosya geliştirme sırasında yapılan kontrolleri
 5. DX11 ve Vulkan ile DX12 arasındaki köprüde üç sınırsız olay bekleyişi kaldırıldı. Süre aşımı GPU işinin bittiğini göstermez. Sinyal, aygıt ve bağlam denetimleri başarısız olduğunda kaynakların erken kullanımına izin verilmez. Vulkan'da ertelenen gönderimin sinyali iki kez reddedilirse hata yolunda en fazla 5 saniyelik bir bekleme olabilir. Aygıt bırakılırken devam eden iş için tamamlanma kanıtı alınamazsa ilgili nesneler süreç kapanana kadar bellekte kalabilir.
 6. XeFG, HUD'sız giriş olmadan arayüz birleştirmesini kapatabiliyor. SDK isteği reddederse durum değişmez. Kabul edilen geçişte mevcut koruma süresi korunur.
 7. OpenSR, Unreal Engine'de yalnızca okumaya uygun dokuya yazma durumu atamıyor. Elle girilen kaynak durumu tercihleri geçerlidir.
-8. AMD ve ReShade için öncelik hatalarında çağıran modül denetlenir. Yalnız doğrudan XeSS veya XeFG'nin isteğe bağlı öncelik isteğindeki E_INVALIDARG özel olarak işlenir. Diğer hatalar iletilir. LemmyResidency221 ilk tanı kaydıdır. Bu denetim bütün ReShade zincirlerinde çalışmayı kanıtlamaz.
+8. AMD ve ReShade için öncelik hatalarında çağıran modül denetlenir. XeSS ve XeFG'nin doğrudan veya doğrulanmış ReShade üzerinden ilettiği isteğe bağlı öncelik isteğinde yalnız E_INVALIDARG özel olarak işlenir. Diğer hatalar iletilir. LemmyResidency221 ilk tanı kaydıdır. Bu denetim bütün ReShade zincirlerinde çalışmayı kanıtlamaz.
 9. OpenFG doku grubu büyürken bir tahsis başarısız olursa yeni geçici dokular bırakılır. Önceki grup korunur. Başarısız 9.000 tahsis senaryosu ve 2.000 HUD döngüsü sahte kaynaklarla sınandı. 2.700 hatalı ağ kurulumundaki kaynak sayımı ile 100 değişim için vram220 de geçti. Fiziksel VRAM kullanımı ölçülmedi.
 10. KUR ve ONAR, aynı oyun için yarım kalan işlemi bir sonraki çalıştırmada geri alır. Tamamlanmış işlemi tekrar uygulamaz. Kullanıcı değişikliği, geçersiz kayıt veya bozuk yedekte işlem durur ve kurtarma malzemesi saklanır. Windows dışındaki PowerShell 7.5.2 ile on işlem kesintisi, 20 tam çevrim ve eski kurulum senaryoları denendi. Elektrik kesintisi denenmedi.
 
@@ -66,6 +66,22 @@ Bu sayılar yazılım denetimi ve kontrollü hata benzetimidir. Linux üzerindek
 - Sabit 2X ve 3X’te düzenleyicinin kendi sunumları 4X korumasını sürekli yenileyebiliyordu. Yüksek çarpan geçmişi ayrıldı. Sürücüye bildirilen kare türleri, çarpan değişimindeki üç saniye, dinamik üretim ve 4X–6X takılma koruması korundu. 4X üzerindeki sürücü beklemesini zorlamadık. Bu koruma 32 bit geç başlatmadan bağımsızdır.
 - Geçici kapatma OpenFG’de kullanıcının seçimini ezmiyor. Çıkış başlatılamazsa yedekle çalışıp 10 saniye sonra tekrar deniyor. Düşük gecikme menüsü sürücü çağrısının alınmadığı, reddedildiği veya koruma nedeniyle kapandığı durumu ayrı bildiriyor. Sürücünün isteği kabul etmesi, fareden ekrana gecikmenin azaldığını kanıtlamaz.
 - Üretim kodu sanal saatle sınandı. 2X–6X oyun, menü ve oyuna dönüş senaryosu ile sabit 2X ve 3X için 3.600 sürücü çağrısı, 3.000 geçiş adımı, FPS sınırı, uzun duraklama ve tekrar deneme denetimleri geçti. XeFG kontrolünde menüdeki zaman bilgisi korundu.
+
+## MFG Unlocker 1.8.2 ile karşılaştırma
+
+[MFG Unlocker 1.8.2](https://github.com/dashdogy/MFG-Unlocker/releases/tag/v1.8.2) ve [yanındaki OptiScaler derlemesi](https://github.com/dashdogy/OptiScaler/releases/tag/mfgunlocker-v1.8.2) ayrı incelendi. MFG’nin DLL’si veya oyun profilleri pakete eklenmedi.
+
+| Konu | 2.1.21’deki karar ve sınırı |
+| --- | --- |
+| Eksik nesne hareketi | [Hareket kestirimi](https://github.com/dashdogy/MFG-Unlocker/blob/v1.8.2/source/native/scene_feed/live_compose.cpp#L1191-L1194) güncel gerçek derinlik, derinlik yönü ve parlaklık ister. Son kareden çalışan eski oyun yolunda sabit 0,5 derinlik gerçek yüzey bilgisi sağlamaz. Deneysel LegacyFlowRepair kapalı kalır. Açılırsa yalnız FG kopyasını düzeltir. NR’ye verilen hareket aynı kalır. |
+| HUD | [Katman seçimi](https://github.com/dashdogy/MFG-Unlocker/blob/v1.8.2/source/native/scene_feed/layer_policy.h) hazır arayüzsüz görüntüden yararlanabilir. Oyundan yalnız birleşik renk gelirse nişangâh ve yazıları eksiksiz ayırma garantisi yoktur. OpenFG’de yalnız XeFG’nin kullandığı sabit HUD kutusu gizlendi. D3D12 OpenFG geçmişi kurulum ve kapanışta temizleniyor. Arayüzsüz giriş kaybolduktan sonra yeniden kabul için 30 ardışık başarılı kayıt gerekiyor. Reddedilen kayıt seriyi bozuyor. |
+| XeFG ve FSR FG menüsü | Menü çizilirken yükseltici serbest bırakılabilir. Yükselticinin sahibi değişmeden kalır, menü ihtiyaç duyduğu değerleri kısa bir okuma sırasında kopyalar. Bırakma ve sağlayıcı değişiminde eski nesne erişimden çıkarılır. Menü çizimi boyunca kilit tutulmaz. |
+| Oyunun kendi hareketi | 1.8.2 notlarında adı geçen yeni oyun Rise of the Tomb Raider. Bizde desteklenen yerel girişlerden gelen hareket korunur. World at War DX9 x86 köprüsü yalnız son renkli görüntüyü aktarır. Ona oyun içi derinlik, hareket verisi veya bağımsız HUD eklenmedi. |
+| AMD, ReShade ve XeFG | Sürücü aygıtı çalışıyor ve AMD ise Intel çalışma zamanından doğrudan veya doğrulanmış ReShade üzerinden gelen isteğe bağlı öncelik çağrısı ayrıştırılır. Yalnız E_INVALIDARG özel işlenir. Başka eklenti, doğrulanamayan kaynak, eksik aygıt eşleşmesi ve gerçek sürücü hataları korunur. Gerçek oyunda yükleme henüz doğrulanmadı. |
+| DX11 | [SceneFeed kuyruğu](https://github.com/dashdogy/MFG-Unlocker/blob/v1.8.2/source/native/scene_feed/bridge_queue.h) için belirtilen DX11 gecikme kazanımı FG kapalıyken geçerli. [Elden Ring ve Sekiro ayar taraması](https://github.com/dashdogy/MFG-Unlocker/blob/v1.8.2/source/native/scene_feed/fromsoft_screen.cpp) da bu projede yok. Genel bekleme veya kare sınırı eklenmedi. |
+| Dinamik DLSS | Hedef FPS için DLSS iç çözünürlüğünü değiştirme özelliği AMD/Sade akışına taşınmadı. Oyunun yaptığı çözünürlük değişimlerini izleme desteği korunur. |
+
+`fg221.py` içinde üç ek sınama var. `hud_open221.py` önceki dört HUD hatasını, `residency221.py` öncelik çağrısının kaynağını ve 15.000 değişmeden geçmesi gereken sonucu, `menu_owner221.py` ise yükseltici bırakma ve değiştirme sırasında menünün okuduğu değerleri denetler. Sınamalar hareket hâlindeki karakter izini veya fiziksel giriş gecikmesini ölçmez.
 
 ## Yeniden sınama
 

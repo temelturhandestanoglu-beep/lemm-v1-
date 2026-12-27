@@ -478,7 +478,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown(void)
 
     D3D12Device = nullptr;
 
-    if (const auto feature = State::Instance().currentFeature)
+    if (auto* feature = State::Instance().currentFeature.Clear())
     {
         const bool usesDx12Dlss = feature->GetUpscalerType() == Upscaler::DLSS && feature->Api() == API::DX12;
 
@@ -488,8 +488,6 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown(void)
             dlssFeature->Shutdown(D3D12Device);
         }
     }
-
-    State::Instance().currentFeature = nullptr;
 
     // Unhooking and cleaning stuff causing issues during shutdown.
     // Disabled for now to check if it cause any issues
@@ -1195,11 +1193,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* 
 
         if (auto* deviceContext = entry.feature.get())
         {
-            // Clear global reference if it matches
-            if (deviceContext == State::Instance().currentFeature)
-                State::Instance().currentFeature = nullptr;
-
-            else if (!shutdown && !State::Instance().isShuttingDown && State::Instance().api == API::DX12 &&
+            const bool wasCurrent = State::Instance().currentFeature.Withdraw(deviceContext);
+            if (!wasCurrent && !shutdown && !State::Instance().isShuttingDown && State::Instance().api == API::DX12 &&
                      State::Instance().currentFeature && deviceContext->GetUpscalerType() == Upscaler::FFX)
                 RetireFfx(std::move(entry.feature), handleId);
 

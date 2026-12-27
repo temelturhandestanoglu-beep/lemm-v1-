@@ -604,8 +604,8 @@ bool FSRFG_Dx12::Dispatch()
                 return false;
             }
 
-            if (state.currentFeature && state.activeFgInput == FGInput::Upscaler)
-                dfgPrepare.renderSize = { state.currentFeature->RenderWidth(), state.currentFeature->RenderHeight() };
+            if (auto feature = state.currentFeature.TryRead(); feature && state.activeFgInput == FGInput::Upscaler)
+                dfgPrepare.renderSize = { feature->RenderWidth(), feature->RenderHeight() };
             else if (depth)
                 dfgPrepare.renderSize = { static_cast<uint32_t>(depth->width), depth->height };
             else
@@ -950,9 +950,12 @@ ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* par
                                   Config::Instance()->DlssNrPresent.value_or_default();
 
     // If fg is active but upscaling paused
-    if ((state.currentFeature == nullptr && state.activeFgInput == FGInput::Upscaler && !finalImageGuides) ||
-        state.fgChanged ||
-        fIndex < 0 || !IsActive() || (state.currentFeature && state.currentFeature->FrameCount() == 0))
+    const bool upscalerPaused = [&]
+    {
+        auto feature = state.currentFeature.TryRead();
+        return feature ? feature->FrameCount() == 0 : state.activeFgInput == FGInput::Upscaler && !finalImageGuides;
+    }();
+    if (upscalerPaused || state.fgChanged || fIndex < 0 || !IsActive())
     {
         LOG_WARN("Upscaling paused! frameID: {}", params->frameID);
         params->numGeneratedFrames = 0;

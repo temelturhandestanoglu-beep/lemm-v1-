@@ -1178,11 +1178,12 @@ static VkResult hkvkQueuePresentKHR(VkQueue queue, const VkPresentInfoKHR* pPres
     LOG_FUNC();
 
     // Upscaler GPU time computation
-    if (auto vkFeature = dynamic_cast<IFeature_Vk*>(State::Instance().currentFeature); vkFeature != nullptr)
+    if (auto feature = State::Instance().currentFeature.TryRead(); auto* vkFeature = dynamic_cast<IFeature_Vk*>(feature.get()))
     {
         if (auto upscalerTimeOpt = vkFeature->ReadUpscalerTime(nullptr); upscalerTimeOpt.has_value())
         {
             vkFeature->ReadDetailedGpuTimes(nullptr, State::Instance().detailedGpuTimes);
+            feature.Reset();
 
             auto upscalerTime = upscalerTimeOpt.value();
             // filter out possibly wrong measured high values
@@ -1204,7 +1205,7 @@ static VkResult hkvkQueuePresentKHR(VkQueue queue, const VkPresentInfoKHR* pPres
         State::Instance().swapchainApi = Vulkan;
 
         // Tick feature to let it know if it's frozen
-        if (auto currentFeature = State::Instance().currentFeature; currentFeature != nullptr)
+        if (auto currentFeature = State::Instance().currentFeature.TryRead())
         {
             if (auto currentFg = State::Instance().CurrentFG(); currentFg != nullptr)
                 currentFeature->TickFrozenCheck(currentFg->GetInterpolatedFrameCount());

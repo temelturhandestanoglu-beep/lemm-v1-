@@ -3,7 +3,6 @@
 #include "D3D12_Hooks.h"
 #include <dlssnr/Creation217.h>
 #include <psapi.h>
-#include <misc/IdentifyGpu.h>
 #include <dlssnr/DlssNr_ExposureScan.h>
 #include <dlssnr/amd/GraphicsTracker.h>
 #include <dlssnr/amd/GraphicsInvocation.h>
@@ -2722,40 +2721,83 @@ static HRESULT hkCreatePlacedResource(ID3D12Device* device, ID3D12Heap* pHeap, U
     return created;
 }
 
+// A non-owning module identifier on the unwrapped device. Its lifetime follows
+// the device, so another device with the same vtable cannot inherit this claim.
+static constexpr GUID ResidencyProxyKey = { 0x423e38bf, 0x4017, 0x4d81, { 0xa2,0xfe,0x52,0xc0,0x8d,0x88,0xe7,0x9b } };
+
+static bool FromReShadeXe(ID3D12Device1* device, void* origin, HMODULE caller, HMODULE fg, HMODULE sr)
+{
+    if (!caller || (!fg && !sr) || !GetProcAddress(caller, "ReShadeRegisterAddon") ||
+        !GetProcAddress(caller, "ReShadeUnregisterAddon"))
+        return false;
+
+    HMODULE proxy = nullptr;
+    UINT size = sizeof(proxy);
+    if (device->GetPrivateData(ResidencyProxyKey, &size, &proxy) != S_OK || size != sizeof(proxy) || proxy != caller)
+        return false;
+
+    // Locate the exact caller first. Only contiguous ReShade frames can lead
+    // to the known Intel runtime. A distant Xe frame across an add-on is unrelated.
+    void* frames[12] {};
+    const auto count = CaptureStackBackTrace(0, (DWORD) std::size(frames), frames, nullptr);
+    bool found = false;
+    for (USHORT i = 0; i < count; ++i)
+    {
+        if (!found)
+        {
+            found = frames[i] == origin;
+            continue;
+        }
+        const auto module = Util::GetCallerModule(frames[i]);
+        if (module != caller)
+            return Fg221::DirectIntel(module, fg, sr);
+    }
+    return false;
+}
+
 VALIDATE_HOOK(hkSetResidencyPriority, PFN_SetResidencyPriority)
 static HRESULT hkSetResidencyPriority(ID3D12Device1* This, UINT NumObjects, ID3D12Pageable* const* ppObjects,
                                       const D3D12_RESIDENCY_PRIORITY* pPriorities)
 {
-    auto result = o_SetResidencyPriority(This, NumObjects, ppObjects, pPriorities);
+    const auto result = o_SetResidencyPriority(This, NumObjects, ppObjects, pPriorities);
+    if (result != E_INVALIDARG || !NumObjects || !ppObjects || !pPriorities || !This ||
+        This->GetDeviceRemovedReason() != S_OK || !IdentifyGpu::isAmdAdapter(This->GetAdapterLuid()))
+        return result;
 
-    // HACK: AMD Windows 25.20 drivers fail in xess/xefg with E_INVALIDARG
-    // This hack allows them to work without the priority being actually set
-    if (FAILED(result))
+    for (UINT i = 0; i < NumObjects; ++i)
     {
-        auto callerModule = Util::GetCallerModule(_ReturnAddress());
-        auto xefgModule = XeFGProxy::Module();
-        auto xessModule = XeSSProxy::Module();
-
-        const bool direct = Fg221::DirectIntel(callerModule, xefgModule, xessModule);
-        if (direct && result == E_INVALIDARG)
+        if (!ppObjects[i])
+            return result;
+        switch (pPriorities[i])
         {
-            LOG_WARN("SetResidencyPriority: XeSS/XeFG optional priority refused (E_INVALIDARG)");
-            result = S_OK;
-        }
-        else
-        {
-            // Distinguish a forwarded priority request from an allocation/device failure.
-            // ReShade can use the name dxgi.dll. Never infer ownership from a filename.
-            static std::atomic_flag reported = ATOMIC_FLAG_INIT;
-            if (!reported.test_and_set(std::memory_order_relaxed))
-            {
-                const bool reshade = callerModule && GetProcAddress(callerModule, "ReShadeRegisterAddon");
-                LOG_WARN("LemmyResidency221 AMD={} ReShadeCaller={} IntelCaller={} hr={:X} objects={}",
-                         IdentifyGpu::isAmdAdapter(This->GetAdapterLuid()), reshade, direct, (UINT) result, NumObjects);
-            }
+        case D3D12_RESIDENCY_PRIORITY_MINIMUM:
+        case D3D12_RESIDENCY_PRIORITY_LOW:
+        case D3D12_RESIDENCY_PRIORITY_NORMAL:
+        case D3D12_RESIDENCY_PRIORITY_HIGH:
+        case D3D12_RESIDENCY_PRIORITY_MAXIMUM:
+            break;
+        default:
+            return result;
         }
     }
 
+    auto* origin = _ReturnAddress();
+    const auto caller = Util::GetCallerModule(origin);
+    const auto fg = XeFGProxy::Module();
+    const auto sr = XeSSProxy::Module();
+    const bool direct = Fg221::DirectIntel(caller, fg, sr);
+    const bool forwarded = !direct && FromReShadeXe(This, origin, caller, fg, sr);
+    if (direct || forwarded)
+    {
+        static std::atomic_flag accepted = ATOMIC_FLAG_INIT;
+        if (!accepted.test_and_set(std::memory_order_relaxed))
+            LOG_WARN("LemmyResidency221 AMD XeSS/XeFG optional priority refused (E_INVALIDARG), ReShade={}", forwarded);
+        return S_OK;
+    }
+
+    static std::atomic_flag reported = ATOMIC_FLAG_INIT;
+    if (!reported.test_and_set(std::memory_order_relaxed))
+        LOG_WARN("LemmyResidency221 AMD unconfirmed priority caller, unchanged hr={:X} objects={}", (UINT) result, NumObjects);
     return result;
 }
 
@@ -3052,17 +3094,35 @@ static void HookToDevice(ID3D12Device* InDevice)
     o_CreateCommandList = (PFN_CreateCommandList) pVTable[12];
     o_CreateCommandSignature = (PFN_CreateCommandSignature) pVTable[41];
 
-    ID3D12Device1* device12_1 = nullptr;
-    if (realDevice)
-        realDevice->QueryInterface(IID_PPV_ARGS(&device12_1));
-    else
-        InDevice->QueryInterface(IID_PPV_ARGS(&device12_1));
-
-    if (device12_1 /*&& isAMD*/)
+    // Resolve only the residency entry through ReShade's public 6.7+
+    // IID_UnwrappedObject. No borrowed pointers survive the setup call.
     {
-        PVOID* pVTable = *(PVOID**) device12_1;
-        o_SetResidencyPriority = (PFN_SetResidencyPriority) pVTable[46];
-        device12_1->Release();
+        constexpr GUID reshadeOriginal = { 0x7f2c9a11, 0x3b4e, 0x4d6a, { 0x81,0x2f,0x5e,0x9c,0xd3,0x7a,0x1b,0x42 } };
+        auto* candidate = realDevice ? realDevice : InDevice;
+        const auto module = Util::GetCallerModule(pVTable[0]);
+        Microsoft::WRL::ComPtr<ID3D12Device1> target;
+        if (module && GetProcAddress(module, "ReShadeRegisterAddon") && GetProcAddress(module, "ReShadeUnregisterAddon"))
+        {
+            Microsoft::WRL::ComPtr<IUnknown> original;
+            if (candidate->QueryInterface(reshadeOriginal, reinterpret_cast<void**>(original.GetAddressOf())) == S_OK &&
+                original && original.Get() != static_cast<IUnknown*>(candidate) && original.As(&target) == S_OK &&
+                target && target.Get() != candidate &&
+                IsEqualLUID(candidate->GetAdapterLuid(), target->GetAdapterLuid()))
+            {
+                if (target->SetPrivateData(ResidencyProxyKey, sizeof(module), &module) != S_OK)
+                    LOG_WARN("LemmyResidency221 could not verify the ReShade device for priority forwarding");
+            }
+            else
+            {
+                target.Reset();
+                LOG_WARN("LemmyResidency221 ReShade device identity unavailable, preserving driver priority results");
+            }
+        }
+        else
+            candidate->QueryInterface(IID_PPV_ARGS(&target));
+
+        if (target)
+            o_SetResidencyPriority = (PFN_SetResidencyPriority) (*reinterpret_cast<PVOID**>(target.Get()))[46];
     }
 
     ID3D12Device4* device12_4 = nullptr;
@@ -3095,8 +3155,9 @@ static void HookToDevice(ID3D12Device* InDevice)
             DetourAttach(&(PVOID&) o_D3D12DeviceRelease, hkD3D12DeviceRelease);
 
         // HACK: see reason in hkSetResidencyPriority
-        if (o_SetResidencyPriority != nullptr)
-            DetourAttach(&(PVOID&) o_SetResidencyPriority, hkSetResidencyPriority);
+        if (o_SetResidencyPriority != nullptr &&
+            DetourAttach(&(PVOID&) o_SetResidencyPriority, hkSetResidencyPriority) != NO_ERROR)
+            o_SetResidencyPriority = nullptr;
 
         // The resource creation hooks were installed only for the Unreal atomics spoof, which meant
         // that in every other game they were absent -- and the exposure scan, which needs to see the
@@ -3148,6 +3209,7 @@ static void HookToDevice(ID3D12Device* InDevice)
         {
             LOG_ERROR("Failed to detour ID3D12Device methods, error: {:X}", detourResult);
             o_CreateSampler = nullptr;
+            o_SetResidencyPriority = nullptr;
             o_CheckFeatureSupport = nullptr;
             o_CreateRootSignature = nullptr;
             o_CreateCommittedResource = nullptr;
@@ -3225,6 +3287,9 @@ static void UnhookDevice()
     if (o_CreatePlacedResource != nullptr)
         DetourDetach(&(PVOID&) o_CreatePlacedResource, hkCreatePlacedResource);
 
+    if (o_SetResidencyPriority != nullptr)
+        DetourDetach(&(PVOID&) o_SetResidencyPriority, hkSetResidencyPriority);
+
     if (o_D3D12DeviceRelease != nullptr)
         DetourDetach(&(PVOID&) o_D3D12DeviceRelease, hkD3D12DeviceRelease);
 
@@ -3239,6 +3304,7 @@ static void UnhookDevice()
     else
     {
         o_CreateSampler = nullptr;
+        o_SetResidencyPriority = nullptr;
         o_CheckFeatureSupport = nullptr;
         o_CreateCommittedResource = nullptr;
         o_CreatePlacedResource = nullptr;
@@ -3314,6 +3380,9 @@ void D3D12Hooks::Unhook()
     if (o_GetResourceAllocationInfo != nullptr)
         DetourDetach(&(PVOID&) o_GetResourceAllocationInfo, hkGetResourceAllocationInfo);
 
+    if (o_SetResidencyPriority != nullptr)
+        DetourDetach(&(PVOID&) o_SetResidencyPriority, hkSetResidencyPriority);
+
     if (o_D3D12DeviceRelease != nullptr)
         DetourDetach(&(PVOID&) o_D3D12DeviceRelease, hkD3D12DeviceRelease);
 
@@ -3325,6 +3394,7 @@ void D3D12Hooks::Unhook()
     else
     {
         o_CreateSampler = nullptr;
+        o_SetResidencyPriority = nullptr;
         o_CheckFeatureSupport = nullptr;
         o_CreateCommittedResource = nullptr;
         o_CreatePlacedResource = nullptr;

@@ -48,6 +48,8 @@ CustomOptional<uint32_t> LegacyFlowEngine{1},MochizukiPreprocessExposure{1};
 };
 int GetModuleHandleW(const wchar_t*) { return 1; } // Simulate the DX9 host.
 namespace LemmyHud213{std::atomic<uint64_t> session{};}
+struct State { bool openFgActive=false; static State& Instance(){static State st;return st;} };
+int opaqueHudCount=0;
 namespace MenuLocale { std::string StatusText(std::string_view note) { return std::string(note); } }
 namespace DlssNr {
 struct MochizukiNrInfo {unsigned struct_size = 0, failed = 0, building = 0, pass_path = 0, depth_path = 0;};
@@ -93,7 +95,7 @@ template<class T> bool Combo(const char* n,int* v,const T& items) {
     *v=requestedMode;
     return true;
 }
-bool Checkbox(const char*n,bool*v){++controls;if(!strcmp(n,"Fast extrapolation")) ++legacyBoxes;
+bool Checkbox(const char*n,bool*v){++controls;if(!strncmp(n,"Restore opaque HUD",18))++opaqueHudCount;if(!strcmp(n,"Fast extrapolation")) ++legacyBoxes;
 if(!strncmp(n,"F5 ",3)||!strncmp(n,"Restore",7))details++;if(lock&&!strcmp(n,"Unlock passes")){*v=false;return true;}return false;}
 ImGuiID GetID(const char*){return 4;}
 bool SliderInt(const char*,int*v,int lo,int hi){++controls;if(edit){*v=std::clamp(iv,lo,hi);return edited=true;}return edited=false;}
@@ -129,6 +131,14 @@ int run()
             std::cerr << "FAIL " << name << "\n";
         }
     };
+    for (bool open : {false,true,false,true,false}) {
+        State::Instance().openFgActive=open;
+        Config cfg;
+        opaqueHudCount=0;
+        MotionEngineControls(&cfg,true);
+        check(opaqueHudCount == (open ? 0 : 1), "only XeFG has the legacy opaque HUD layer");
+    }
+    motion = details = controls = 0;
     for (int bits=0; bits < 1024; ++bits)
     {
         Config cfg;

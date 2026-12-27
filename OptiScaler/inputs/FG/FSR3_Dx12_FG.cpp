@@ -564,13 +564,13 @@ hkffxFrameInterpolationContextCreate(FfxFrameInterpolationContext* context,
     _fgConst.displayHeight = contextDescription->displaySize.height;
     _fgConst.displayWidth = contextDescription->displaySize.width;
 
-    auto uf = State::Instance().currentFeature;
-
-    if (uf != nullptr && !uf->LowResMV())
-        _fgConst.flags |= FG_Flags::DisplayResolutionMVs;
-
-    if (uf != nullptr && !uf->JitteredMV())
-        _fgConst.flags |= FG_Flags::JitteredMVs;
+    if (auto uf = State::Instance().currentFeature.TryRead())
+    {
+        if (!uf->LowResMV())
+            _fgConst.flags |= FG_Flags::DisplayResolutionMVs;
+        if (!uf->JitteredMV())
+            _fgConst.flags |= FG_Flags::JitteredMVs;
+    }
 
     if ((contextDescription->flags & FFX_FRAMEINTERPOLATION_ENABLE_DEPTH_INVERTED) > 0)
         _fgConst.flags |= FG_Flags::InvertedDepth;

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "menu_common.h"
+#include "MenuFeature.h"
 #include <framegen/openfg/OpenFG_Bridge.h>
 #include <framegen/openfg/OpenFG_Pacer.h>
 #include <framegen/openfg/OpenFG_VkMulti.h>
@@ -353,7 +354,7 @@ static int HeldModifiers()
 
 // The text for a binding, e.g. "Ctrl+Shift+Home".
 static std::string ShortcutName(int binding);
-static std::string NameWithVersion(IFeature* feature)
+static std::string NameWithVersion(const MenuFeature* feature)
 {
     const auto version = feature->Version();
     return StrFmt("%s %u.%u.%u", feature->ShortName().c_str(), version.major, version.minor, version.patch);
@@ -361,7 +362,7 @@ static std::string NameWithVersion(IFeature* feature)
 
 // An upscaler a plugin runs itself (PluginApi ReportUpscaler, WrongGPU's ray reconstruction for example) while none
 // of OptiScaler's own upscalers is in use: its name and the GPU time of its last frame
-static bool PluginUpscaler(IFeature* feature, std::string* name = nullptr, float* gpuTimeMs = nullptr)
+static bool PluginUpscaler(const MenuFeature* feature, std::string* name = nullptr, float* gpuTimeMs = nullptr)
 {
     if (feature != nullptr && feature->IsInited() && !feature->IsFrozen())
         return false;
@@ -665,13 +666,12 @@ void MenuCommon::ShowResetButton(CustomOptional<bool, NoDefault>* initFlag, std:
 
 inline void MenuCommon::ReInitUpscaler()
 {
-    if (!State::Instance().currentFeature)
-        return;
-
-    if (State::Instance().currentFeature->GetUpscalerType() == Upscaler::DLSSD)
-        State::Instance().newBackend = Upscaler::DLSSD;
-    else
-        State::Instance().newBackend = currentBackend;
+    {
+        auto feature = State::Instance().currentFeature.TryRead();
+        if (!feature)
+            return;
+        State::Instance().newBackend = feature->GetUpscalerType() == Upscaler::DLSSD ? Upscaler::DLSSD : currentBackend;
+    }
 
     MARK_ALL_BACKENDS_CHANGED();
 }
@@ -818,7 +818,7 @@ static std::string ShortcutName(int binding)
 
 Upscaler MenuCommon::GetBackendCode(const API api)
 {
-    if (auto feature = State::Instance().currentFeature)
+    if (auto feature = State::Instance().currentFeature.TryRead())
         return feature->GetUpscalerType();
 
     Upscaler upscaler;
@@ -953,12 +953,11 @@ void MenuCommon::RenderUpscalerCombo(const API api, Upscaler currentUpscaler, co
         targetBackend = currentUpscaler;
 
     // FSR names already include the version, others only know theirs once running
+    const auto feature = MenuFeature::Capture(State::Instance().currentFeature);
     auto upscalerName = [&](Upscaler upscaler, int index)
     {
-        auto feature = State::Instance().currentFeature;
-
-        if (upscaler == currentUpscaler && !IsFsr(upscaler) && feature != nullptr)
-            return NameWithVersion(feature);
+        if (upscaler == currentUpscaler && !IsFsr(upscaler) && feature)
+            return NameWithVersion(&*feature);
 
         return ShortUpscalerName(upscaler, api, index);
     };
@@ -1248,7 +1247,7 @@ template <HasDefaultValue B> void MenuCommon::AddResourceBarrier(std::string nam
     }
 }
 
-static uint32_t GetPresetIndex(IFeature* feature, bool dlssd = false)
+static uint32_t GetPresetIndex(const MenuFeature* feature, bool dlssd = false)
 {
     auto ratio = (float) feature->TargetWidth() / (float) feature->RenderWidth();
 
@@ -1517,7 +1516,7 @@ static UiTargetMode getUiTargetMode()
     {
         // We have no reliable swapchain/output color-space information here.
         // Only classify the upscaled working image.
-        if (state.currentFeature && state.currentFeature->IsHdr())
+        if (auto feature = state.currentFeature.TryRead(); feature && feature->IsHdr())
             return UiTargetMode::LinearHDR;
 
         return UiTargetMode::SDR;
@@ -2014,16 +2013,16 @@ static UINT64 uwpTargetFrame = 0;
 
 // Present and the overlay have separate timing paths. Only observe, never initiate an upscale or reset.
 static thread_local LemmySR::Watch upscaleWatch;
-static void ObserveUpscaler(double now, bool fromOverlay)
+static void ObserveUpscaler(double now, bool fromOverlay, const MenuFeature* feature = nullptr)
 {
     auto& state = State::Instance();
     const bool dx12 = state.swapchainApi == API::DX12;
     // Keep the original non-overlay warning on native DX11/Vulkan too. Exclude legacy interop hosts.
     const bool legacyWarning = !fromOverlay && (state.swapchainApi == API::DX11 || state.swapchainApi == API::Vulkan);
     const bool native = state.swapchainInteropApi == SwapchainInteropApi::None && (dx12 || legacyWarning);
-    auto* feature = state.currentFeature;
-    // The non-overlay Present path can run on another thread. Never dereference its borrowed pointer.
-    const bool active = native && feature && (!fromOverlay || (feature->IsInited() && !feature->IsFrozen()));
+    // Non-overlay Present only checks publication. The overlay has a detached copy.
+    const bool present = fromOverlay ? feature != nullptr : state.currentFeature != nullptr;
+    const bool active = native && present && (!fromOverlay || (feature->IsInited() && !feature->IsFrozen()));
     const auto event = upscaleWatch.Update(now, native, active);
     if (event == LemmySR::Event::Missing)
     {
@@ -2051,7 +2050,7 @@ static void ObserveUpscaler(double now, bool fromOverlay)
                  cfg->UseFfxInputs.value_or_default(), cfg->EnableFsr2Inputs.value_or_default(),
                  cfg->UseFsr2Inputs.value_or_default(), cfg->EnableFsr3Inputs.value_or_default(),
                  cfg->UseFsr3Inputs.value_or_default(), cfg->DlssNrEnabled.value_or_default(),
-                 cfg->DlssNrPresent.value_or_default(), feature != nullptr);
+                 cfg->DlssNrPresent.value_or_default(), present);
     }
     else if (event == LemmySR::Event::Recovered)
     {
@@ -2106,7 +2105,7 @@ struct MenuCommon::RenderMenuContext
     State& state;
     decltype(Config::Instance()) config;
     ImGuiIO& io;
-    IFeature* currentFeature = nullptr;
+    const MenuFeature* currentFeature = nullptr;
 
     double now = 0.0;
     double frameTime = 0.0;
@@ -2142,7 +2141,7 @@ void MenuCommon::UpdateRenderTiming(RenderMenuContext& ctx)
     if (config->OverlayMenu.value_or_default())
     {
         _frameCount++;
-        ObserveUpscaler(now, true);
+        ObserveUpscaler(now, true, ctx.currentFeature);
 
         // FPS & frame time calculation
         if (lastTime > 0.0)
@@ -2345,9 +2344,9 @@ void MenuCommon::HandleMenuShortcuts(RenderMenuContext& ctx)
                 state.artursFgFileAvailable = enablerExists.Get(optiPath / L"dlss-enabler-headless.dll");
                 state.nukemsFgFileAvailable = nukemsExists.Get(optiPath / L"dlssg_to_fsr3_amd_is_better.dll");
 
-                if (State::Instance().currentFeature != nullptr)
+                if (ctx.currentFeature != nullptr)
                 {
-                    auto upscalerType = State::Instance().currentFeature->GetUpscalerType();
+                    auto upscalerType = ctx.currentFeature->GetUpscalerType();
 
                     if (upscalerType == Upscaler::DLSSD)
                         comboPreset = config->DLSSDRenderPresetForAll.value_or_default();
@@ -11628,7 +11627,7 @@ void MenuCommon::RenderStatusInfo(RenderMenuContext& ctx)
     ImGui::PopStyleVar(2);
 }
 
-static bool IsUpscalerActive(IFeature* feature) { return feature != nullptr && !feature->IsFrozen(); }
+static bool IsUpscalerActive(const MenuFeature* feature) { return feature != nullptr && !feature->IsFrozen(); }
 
 static float FooterPlotHeight() { return ImGui::GetFrameHeight() * 1.0f; }
 
@@ -13248,7 +13247,8 @@ bool MenuCommon::RenderMenu()
 
     RenderMenuContext ctx { State::Instance(), Config::Instance(), ImGui::GetIO() };
     ctx.now = Util::MillisecondsNow();
-    ctx.currentFeature = ctx.state.currentFeature;
+    const auto feature = MenuFeature::Capture(ctx.state.currentFeature);
+    ctx.currentFeature = feature ? &*feature : nullptr;
 
     // 1) Collect timing and input state before any ImGui drawing.
     UpdateRenderTiming(ctx);

@@ -1,5 +1,6 @@
 #pragma once
 #include "upscalers/IFeature.h"
+#include "upscalers/FeatureSnapshot.h"
 
 #include "misc/Quirks.h"
 #include "misc/SkipSpoof.h"
@@ -556,7 +557,7 @@ class State
     bool libxessExists = false;
     bool fsrHooks = false;
 
-    IFeature* currentFeature = nullptr;
+    PublishedFeature<IFeature> currentFeature;
     // Vulkan: the game created currentFeature as Ray Reconstruction, whatever upscaler runs it now
     bool vkFeatureIsRr = false;
     IFGFeature_Dx12* currentFG = nullptr;

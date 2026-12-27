@@ -256,7 +256,7 @@ bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, V
             contextData->createQuality = dc->PerfQualityValue();
             ApplyVkCreateSize(*contextData, parameters);
 
-            state.currentFeature = nullptr;
+            state.currentFeature.Withdraw(contextData->feature.get());
             if (failed)
                 contextData->pendingBridges.emplace_back(std::move(contextData->feature));
             else

@@ -470,7 +470,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     // Upscaler GPU time computation
     if (willPresent && (fg == nullptr || !fg->IsActive() || fg->IsPaused()))
     {
-        if (auto currentFeature = State::Instance().currentFeature; currentFeature != nullptr)
+        if (auto currentFeature = State::Instance().currentFeature.TryRead())
         {
             std::optional<double> upscalerTimeOpt {};
 
@@ -510,6 +510,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             if (upscalerTimeOpt.has_value())
             {
                 auto upscalerTime = upscalerTimeOpt.value();
+                currentFeature.Reset();
                 // filter out possibly wrong measured high values
                 if (upscalerTime < 100.0)
                 {
@@ -560,7 +561,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     if (willPresent)
     {
         // Tick feature to let it know if it's frozen
-        if (auto currentFeature = State::Instance().currentFeature; currentFeature != nullptr)
+        if (auto currentFeature = State::Instance().currentFeature.TryRead())
         {
             if (auto currentFg = State::Instance().currentFG; currentFg != nullptr)
                 currentFeature->TickFrozenCheck(std::max(currentFg->GetInterpolatedFrameCount(), 1u));
@@ -600,7 +601,7 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     // submission of this frame and before the next frame's list, which is
     // exactly this point: the title has submitted all its command lists and
     // the swapchain has not been presented yet.
-    if (auto* feature = State::Instance().currentFeature)
+    if (auto feature = State::Instance().currentFeature.TryRead())
         feature->SubmitDeferredCommandLists();
 
     LOG_DEBUG("Calling original present");

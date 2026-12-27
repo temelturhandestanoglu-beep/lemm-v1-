@@ -682,7 +682,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     {
         params->Get(NVSDK_NGX_Parameter_OutWidth, &width);
         params->Get(NVSDK_NGX_Parameter_OutHeight, &height);
-        auto* upscaler = State::Instance().currentFeature;
+        auto* upscaler = std::to_address(State::Instance().currentFeature);
         if (!on || !upscaler || !width || !height || width != renderWidth || height != renderHeight)
             return;
         const UINT displayWidth = upscaler->DisplayWidth(), displayHeight = upscaler->DisplayHeight();
@@ -890,7 +890,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     auto& screen = State::Instance();
     const auto chain = screen.currentRealSwapchain ? screen.currentRealSwapchain : screen.currentSwapchain;
     const auto& surface = screen.currentSwapchainDesc.BufferDesc;
-    auto* feature = screen.currentFeature;
+    auto* feature = std::to_address(screen.currentFeature);
     const auto colourFormat = !dynamicResolution && f.colour ? extent.Format : gateFormat;
     const DlssNr::Continuity::Source sourceKey { reinterpret_cast<uintptr_t>(chain),
                                                  reinterpret_cast<uintptr_t>(q),

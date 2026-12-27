@@ -884,7 +884,7 @@ static void MotionEngineControls(Config* config, bool advanced)
     // The experimental motion corrections of 2.1.2/2.1.3 were removed: on WARP none of them took away a measurable
     // share of the trails.
     static const bool bridge = GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr);
-    if (bridge)
+    if (bridge && !State::Instance().openFgActive)
     {
         auto hudVersion = LemmyHud213::session.load(std::memory_order_relaxed);
         bool restoreHud = (hudVersion & 1) != 0;
@@ -1589,12 +1589,17 @@ void RenderMenu(Config* config, float menuResScale)
             }
             // The model is D3D12 and Vulkan only. A native D3D11 upscaler creates no D3D12 device,
             // so nothing ever arrives and the wait below would never end.
-            else if (auto feature = State::Instance().currentFeature;
-                     feature != nullptr && feature->Api() == API::DX11 && !feature->IsWithDx12())
+            else if (const auto nativeName = []() -> std::string
+                     {
+                         if (auto feature = State::Instance().currentFeature.TryRead();
+                             feature && feature->Api() == API::DX11 && !feature->IsWithDx12())
+                             return feature->Name();
+                         return {};
+                     }(); !nativeName.empty())
             {
                 ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f),
                                    "%s runs natively on D3D11, which the model has no path for.",
-                                   feature->Name().c_str());
+                                   nativeName.c_str());
                 ImGui::TextDisabled("Pick an upscaler marked w/Dx12 above, or Save Settings and restart: with NR on, "
                                     "the game starts on the w/Dx12 one.");
             }

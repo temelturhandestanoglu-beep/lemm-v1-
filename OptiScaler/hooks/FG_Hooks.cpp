@@ -1266,7 +1266,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
 
     if (fg != nullptr && willPresent && fg->IsActive() && !fg->IsPaused())
     {
-        if (auto currentFeature = State::Instance().currentFeature; currentFeature != nullptr)
+        if (auto currentFeature = State::Instance().currentFeature.TryRead())
         {
             std::optional<double> upscalerTimeOpt {};
 
@@ -1302,6 +1302,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             if (upscalerTimeOpt.has_value())
             {
                 auto upscalerTime = upscalerTimeOpt.value();
+                currentFeature.Reset();
                 // filter out possibly wrong measured high values
                 if (upscalerTime < 100.0)
                 {

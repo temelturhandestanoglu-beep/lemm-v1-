@@ -18,7 +18,7 @@ assert len(init) == 2 and init[0] and init[0] == init[1]
 parts = {
     '@FIELDS@': cut(header, 'float DynamicTargetFps(', 'std::unique_ptr<DI_Dx12>'),
     '@INIT@': init[0],
-    '@ACTIVATE@': cut(cpp, 'void XeFG_Dx12::Activate()', 'auto currentFeature = State::Instance().currentFeature;'),
+    '@ACTIVATE@': cut(cpp, 'void XeFG_Dx12::Activate()', 'auto currentFeature = State::Instance().currentFeature.TryRead();'),
     '@DISABLE@': cut(cpp[cpp.index('void XeFG_Dx12::Deactivate()'):],
                      'xefg_swapchain_result_t result =', '//_lastDispatchedFrame'),
     '@RESOURCE@': cut(cpp, 'bool XeFG_Dx12::SetResource(', '// For late sent SL resources'),

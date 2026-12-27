@@ -166,7 +166,7 @@ bool FeatureProvider_Dx11::ChangeFeature(Upscaler upscaler, ID3D11Device* device
             contextData->createParams->Set(NVSDK_NGX_Parameter_OutHeight, dc->DisplayHeight());
             contextData->createParams->Set(NVSDK_NGX_Parameter_PerfQualityValue, dc->PerfQualityValue());
 
-            State::Instance().currentFeature = nullptr;
+            state.currentFeature.Withdraw(contextData->feature.get());
 
             Util::DelayedDestroy(std::move(contextData->feature));
 

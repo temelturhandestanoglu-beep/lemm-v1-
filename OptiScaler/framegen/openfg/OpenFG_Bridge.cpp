@@ -88,10 +88,15 @@ uint32_t UiRecompose()
 }
 bool s_slotReady[OFG_SLOTS] {};
 // The runtime starts over whenever the HUD-less comes or goes, as the DLSS-FG does, and holds the real frame that time.
-// HUDFix finds it only on some frames in some games: left out until it was there HudlessSteady frames in a row.
+// The first native image can be used immediately. After a gap, require HudlessSteady consecutive
+// successful recordings with an image, since HUDFix can find it intermittently.
 constexpr uint32_t HudlessSteady = 30;
-uint32_t s_hudlessWait = 0;
-bool s_hudlessUsed = false;
+struct HudlessHistory
+{
+    uint32_t wait = 0;
+    bool used = false;
+};
+HudlessHistory s_hudless;
 
 // A/B timing: means of the runtime's GPU timestamps over ~300 real frames
 uint32_t s_timedFrames = 0;
@@ -295,6 +300,7 @@ void StartBuild(ID3D12Device* device, uint32_t width, uint32_t height, DXGI_FORM
 
     for (auto& r : s_slotReady)
         r = false;
+    s_hudless = {};
 
     s_preset = PresetFor(height);
     s_guard = ConfigGuard();
@@ -588,19 +594,9 @@ bool RecordInputs(ID3D12Device* device, ID3D12GraphicsCommandList* list, uint32_
     fi.depth = { in.depth, (uint32_t) in.depthState };
     fi.motion_vectors = { in.motionVectors, (uint32_t) in.motionVectorsState };
 
-    if (in.hudless == nullptr)
-    {
-        if (s_hudlessUsed || s_hudlessWait > 0)
-            s_hudlessWait = HudlessSteady;
-    }
-    else if (s_hudlessWait > 0)
-    {
-        --s_hudlessWait;
-    }
-
-    s_hudlessUsed = in.hudless != nullptr && s_hudlessWait == 0;
-
-    if (s_hudlessUsed)
+    // Offer the image on the 30th recording, but advance history only if the runtime accepts it.
+    const bool useHudless = in.hudless != nullptr && s_hudless.wait <= 1;
+    if (useHudless)
         fi.hudless = { in.hudless, (uint32_t) in.hudlessState };
 
     fi.ui = { in.ui, (uint32_t) in.uiState };
@@ -623,9 +619,18 @@ bool RecordInputs(ID3D12Device* device, ID3D12GraphicsCommandList* list, uint32_
 
     if (result == OFG_OK)
     {
+        if (in.hudless == nullptr && (s_hudless.used || s_hudless.wait > 0))
+            s_hudless.wait = HudlessSteady;
+        else if (s_hudless.wait > 0)
+            --s_hudless.wait;
+        s_hudless.used = useHudless;
         s_slotReady[slot] = true;
         return true;
     }
+
+    // A refusal breaks a recovery streak without changing what the active context last accepted.
+    if (s_hudless.wait > 0)
+        s_hudless.wait = HudlessSteady;
 
     if (result == OFG_ERROR)
     {
@@ -874,6 +879,7 @@ void Shutdown()
 
     s_ctx = nullptr;
     s_phase = Phase::Idle;
+    s_hudless = {};
     s_width = 0;
     s_refusedInRow = 0;
 }

@@ -1,5 +1,6 @@
 // Exercise the real ReleaseFeature ownership transfer. The WARP test covers the fence.
 #include <cassert>
+#include <upscalers/FeatureSnapshot.h>
 #include <functional>
 #include <map>
 #include <memory>
@@ -23,7 +24,7 @@ void Enqueue(std::function<void()> destroy) { waiting.push_back(std::move(destro
 struct Entry { std::unique_ptr<Feature> feature = std::make_unique<Feature>(); };
 struct State {
     API api = API::DX12;
-    Feature* currentFeature = nullptr;
+    PublishedFeature<Feature> currentFeature;
     bool isShuttingDown = false;
     static State& Instance() { static State state; return state; }
 };
