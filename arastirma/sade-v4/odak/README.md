@@ -1,5 +1,11 @@
 # Odak • Sade V4 3,00
 
+## 28. seri · Shuttle ve koyu çizgi kenarları
+
+**V3 kullanımda.** [Shuttle](SHUTTLE28.md) 44 geliştirme koşulunda 487.668 merkezde, ilk altı görünür karenin V3’e göre toplam iz hatasını %74,04, zamansal RMS’i %34,43 ve renk RMS’ini %46,48 düşürdü. Her merkez aynı ağırlıkta. Üç hata da Tenon'a göre 28 koşulda azaldı, 16 koşulda değişmedi. V3 sabitken 11.303 sıçrama var. Tenon'a göre 137 olay giderildi, o ölçütte yeni olay yok. İki levhanın önünden geçtiği dört çapraz desen koşulunda iki modelin RGB8 izleri birebir aynı. Sıradaki sorun [koyu zeminde renkli çizgi komşuluğu](BRAKE28.md). Phaseveil'de zemin ve kamera sabit. [Hareketli kamera sınavı](HARBOR28.md) ayrı.
+
+[İlk iki geçiş](ONION28.md) · [Geliştirme verileri](evidence/review28.json) · [Ayrı CPU deneyi](UMBER28.md) · [Üç sayfalık ilerleme raporunun üreticisi](progress28.py). Odak klasöründe `python3 -B progress28.py /workspace` HTML ve CSV üretir. HTML yazdırma stili A4 için. Umber ve Shuttle farklı yöntemlerdir. Ölçümler ekran kartı süresi ve oyun doğrulaması sağlamaz.
+
 ## 27. seri · Hareket sonrasındaki ilk iki geçiş
 
 **V3 kullanımda.** [Rivet, Latch ve Tenon](RIVET27.md) ile [parlama ve gölge tekrarı](RIVETFENER27.md) tamamlandı. Tenon, Filament'e göre ilk 36 koşuldaki renk sıçramalarını 10.500'den 9.494'e, sekiz ek koşulda 2.060'tan 1.946'ya indirdi. İkinci grupta farklı yerlerde 12 yeni sıçrama var. Aynı grupta Rivet'in Filament'e göre yeni sıçraması yok ama V3'e göre 1.951 sıçraması var. Sırada ilk iki geçişteki renk kestirimi var. Bu 44 koşul geliştirme verisi.
