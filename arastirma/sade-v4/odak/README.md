@@ -1,10 +1,18 @@
 # Odak • Sade V4 3,00
 
-## 17. seri başladı · Kısmi geçmiş ve iki farklı faz
+## 18. seri · Renk farklarını ve etkinin alt sınırını birlikte korumak
 
-[İlk tanı](SHARE.md) ikinci kez karıştırılan geçmişin, yarım güvende doğru katkının bir kısmını kaybettiğini gösterdi. Güncel katkıyı koruyup yalnız eksik bölümü tamamlamak iki fazda da 96 eğitim bölgesinin tamamında bu kaybı azalttı. İlk fazda gelen çifti olduğu gibi tutmanın ortalama hatası daha küçüktü. İki fazda bağımsız kestirimler araştırılacak. [İdeal N3 alt sınırı](ORACLEBOUND.md) hesaplandı. Henüz yeni bir 17. seri adayı yok.
+[İlk tanı](QUANTGUARD.md) yarı güvende P bir kod değiştiğinde Mica’nın 52.860 / 47.990 yeni adımını 0 / 0’a indirdi. V3’ün renk farkının sabit olduğu alt küme ölçüldü. Q değiştiğinde 376 / 431 adım kaldı. Tam güvende Q etkisi 1,93268 ile 1,94’ün altında. Yöntem reddedildi. Sonraki hesapta merkez ile son sınırlamayı birlikte çöz. Çıktıdan sonra yapılan müdahalelerin renk ve ayrıntı maliyetini ayrıca denetle. Önce 96 eğitim bölgesinde bütün koşulları sabitle. 18. seri için henüz derlenmiş yeni bir aday yok.
 
-## Son tamamlanan kayıt · 16 seri ve 63 aday
+[Karşılıklı komşuluk](AXISFIT.md) tek başına her üç stilde N1 ve N3’ü birlikte iyileştirmedi. [Yanlış yüzeyi ayırt etme](CONFIDENCE.md) deneyinde hareketle taşınan girdi daha iyi sıralama sağladı. İzin verilen kaynaklardan hızlı harekette bu bilgiyi ek okuma olmadan edinme ihtimalini denetle. Karşılaştırmada güncel RGB aynı kalırken farklı yüzey gelen ve aynı yüzeyde gölge değişen örnekler ayrılmalı. Bu amaçla [Fern](FERN-SCENE.md) yeni sınavı sabitlendi. Adaylar sabitlenmeden bu sınavda sonuç üretme. Driftwall artık bilinen karşı örnektir.
+
+## Son tamamlanan kayıt · 17 seri ve 67 aday
+
+**3,00 geçmedi. V3 kullanımda kalıyor.** [Karşı katkı](SUPPORT.md) deneyinde Mica düz koyu yüzeyde ortalama izi %46,85, dalgalanmayı %24,19 ve ani ışık hatasını %52,63 azalttı. 90 Hz’de gerileme, 192 çizgi koşulunda 94 yeni renk adımı, N1 ve son duruşta kayıp var. Donanım ölçümleri eksik. 2,00 ve 1,00 bekliyor.
+
+[34 iş, 280.704 yazılımsal Vulkan karesi ve 253 test](SUPPORT-REPLAY.md) · [Ana deney planı](SUPPORT-PLAN.md) · [Eğitim](SUPPORTFIT.md) · [Sabit görüntüler](SUPPORTENERGY.md) · [Dönen kasnak ve gölge](DRIFTWALL.md) · [Sayısal doğrulama](SUPPORTPARITY.md) · [Kayıplar](evidence/support_regressions.json) · [Fazların ilk tanısı](SHARE.md) · [Hata alt sınırı](ORACLEBOUND.md)
+
+## Önceki kayıt · 16 seri ve 63 aday
 
 **3,00 geçmedi. V3 kullanımda kalıyor.** [Kanal kontrastı](SPECTRUM.md) deneyinde Iris 18 ışık koşulunun 16’sında izi azalttı. Ortalama hata %45,67 düştü. Düz koyu yüzeyde dalgalanma %6,58 arttı. N3 uzaklığı 4,05875’ten 4,13123’e çıktı. 192 ince çizgi koşulunda 70 yeni renk adımı kaldı. Bu aday ve diğer üçü reddedildi.
 

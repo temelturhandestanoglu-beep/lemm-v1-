@@ -19,6 +19,7 @@ def main():
     series.add_argument('--duyarlilik',action='store_true')
     series.add_argument('--katki',action='store_true')
     series.add_argument('--kontrast',action='store_true')
+    series.add_argument('--destek',action='store_true')
     args=p.parse_args()
     dst=args.output.resolve()
     dst.mkdir(exist_ok=True,parents=True)
@@ -49,8 +50,10 @@ git switch --detach {commit}
 python3 -B arastirma/sade-v4/odak/audit.py
 python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
 """.encode()
-    if args.merkez or args.akis or args.bant or args.duyarlilik or args.katki or args.kontrast:
-        if args.kontrast:
+    if args.merkez or args.akis or args.bant or args.duyarlilik or args.katki or args.kontrast or args.destek:
+        if args.destek:
+            from supportreport import build
+        elif args.kontrast:
             from spectrumreport import build
         elif args.katki:
             from gapreport import build
@@ -65,6 +68,7 @@ python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
         contents.pop(header)
         header='Sade-V4-Tek-Katki.html' if args.katki else 'Sade-V4-Duyarlilik.html' if args.duyarlilik else 'Sade-V4-Bant.html' if args.bant else 'Sade-V4-Akis.html' if args.akis else 'Sade-V4-Merkez.html'
         if args.kontrast:header='Sade-V4-Kanal-Kontrasti.html'
+        if args.destek:header='Sade-V4-Karsi-Katki.html'
         contents[header]=build().encode()
         doc=contents['BASLA.txt'].decode().replace('Sade-V4-Odak.html',header).replace('Odak araştırması','Merkez ve renk tepkisi')
         doc=doc.replace('/report.py ','/jointreport.py ').replace('audit.py','tonalaudit.py')
@@ -79,6 +83,9 @@ python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
             doc=doc.replace('Merkez ve renk tepkisi','Tek katkı').replace('jointreport.py','gapreport.py').replace('tonalaudit.py','gapaudit.py')
         if args.kontrast:
             doc=doc.replace('Merkez ve renk tepkisi','Kanal kontrastı').replace('jointreport.py','spectrumreport.py').replace('tonalaudit.py','spectrumaudit.py')
+        if args.destek:
+            doc=doc.replace('Merkez ve renk tepkisi','Karşı katkı').replace('jointreport.py','supportreport.py').replace('tonalaudit.py','supportaudit.py')
+            doc=doc.replace('odak/README.md','odak/SUPPORT-REPLAY.md')
         contents['BASLA.txt']=doc.encode()
     contents['SHA256SUMS']=''.join(f'{digest(v)}  {k}\n'for k,v in sorted(contents.items())).encode()
     (dst/header).write_bytes(contents[header])
