@@ -22,6 +22,7 @@ jobs:
       run:
         shell: bash
     env:
+      SADE_SECOND: '1'
       LAB: /tmp/ilkiki
       TRIAL: arastirma/sade-v4/mochi/ilkiki
     steps:
@@ -73,7 +74,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Sade-V3-${{ matrix.model }}-${{ github.run_attempt }}
+          name: Sade-V3-ikinci-${{ matrix.model }}-${{ github.run_attempt }}
           path: |
             /tmp/ilkiki/clips/*.json
             /tmp/ilkiki/clips/*.log

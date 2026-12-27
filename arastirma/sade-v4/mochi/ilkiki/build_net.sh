@@ -51,7 +51,7 @@ python3 -B build.py --host-only --glslang "$lab/net_glslang" --out "$lab/build" 
 python3 -B cpu_host.py "$lab/build" "$lab/large/build"
 python3 -B - "$lab" <<'PY'
 from pathlib import Path
-import hashlib, json, shutil, subprocess, sys
+import hashlib, json, shutil, subprocess, sys, os
 import build as b
 from batch import build_batch as bb
 from depth42 import build_depth as bd
@@ -76,6 +76,10 @@ source=out/'depth.cpp'
 source.write_text(bd.generate(bb))
 expected=json.loads((bd.HERE/'build.json').read_text())
 b.check(b.sha(source)==expected['products']['depth.cpp'] and b.sha(Path(bd.__file__))==expected['builder'],'generated depth host mismatch')
+challenge=os.environ.get('SADE_SECOND')=='1'
+if challenge:
+    from ilkiki import second
+    source.write_text(second.source(source.read_text()))
 # Rebuild and record local toolchain artifacts. Do not pretend they are a previous lab's binaries.
 flags=[x.replace(str(b.CORE),str(base/'core')) for x in b.compile_args(base)[:-len(b.SOURCES)]]
 objects=[base/name for name in bb.PINS if name.endswith('.o')]
@@ -85,6 +89,9 @@ record={'products':{f.name:b.sha(f) for f in (source,exe)},'flags':flags,
         'local_cpu':{name:b.sha(base/name) for name in bb.PINS},'core':bb.CORE,
         'sources':bd.SOURCE,'shaders':b.directory_files(target),'weights':b.MODEL,
         'inputs':{x:b.sha(b.HERE/x) for x in ['depth42/depth.py','wavecheck.py','assets.py']}}
+if challenge:
+    record['inputs']['ilkiki/second.py']=b.sha(b.HERE/'ilkiki/second.py')
+    record['challenge']='cool-2'
 (out/'build.json').write_text(json.dumps(record,indent=2,sort_keys=True)+'\n')
 (lab/'net-root').write_text(str(b.HERE))
 print('V3 controls built:',record['products'])
@@ -115,6 +122,9 @@ base=lab/'assets'/args.model
 shaders=lab/'build/renodx/v3'
 manifest=json.loads((build/'build.json').read_text())
 check(sha(exe)==manifest['products']['depth'] and d.b.directory_files(shaders)==manifest['shaders'],'host or shaders changed')
+if manifest.get('challenge')=='cool-2':
+    from ilkiki import second
+    second.install_validation(d)
 for key,pin in manifest['inputs'].items():
     check(sha(mo/key)==pin,'changed validator '+key)
 d.assets.check_tree(base,args.model)

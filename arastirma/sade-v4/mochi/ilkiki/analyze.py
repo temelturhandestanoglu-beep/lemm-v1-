@@ -10,6 +10,7 @@ import numpy as np
 import alici
 import region
 import donors
+import guard
 import select_depth
 import last_seen
 HERE = Path(__file__).resolve().parent
@@ -40,17 +41,22 @@ def sequence(event):
     return (raw,flow,depth)
 
 
-def check_pair(root):
+def check_pair(root,count=14):
+    host=json.loads((root/'host.json').read_text())
+    require((host.get('challenge')=='cool-2')==(count==6),'unexpected scene')
+    if count==6:
+        require(hashlib.sha256((HERE/'second.py').read_bytes()).hexdigest()==host['inputs']['ilkiki/second.py'],'wrong scene source')
+
     def record(i):
         where=root/i
         doc=json.loads((where/'record.json').read_text())
         log=(where/'run.log').read_bytes()
         require(hashlib.sha256(log).hexdigest()==doc['log_sha256'],'unverified log')
-        require(b'TRAINED_DEPTH_PASS blocks=14' in log,'missing depth result')
+        require(log.splitlines()[-1]==f'TRAINED_DEPTH_PASS blocks={count}'.encode(),'missing depth result')
         require(b'measured subgroup=32 subgroups=1 shuffle-mask=ffffffff' in log,'no wave32')
         require(doc['weights']==stock.MODEL[doc['model']][1], 'wrong weight file')
         require(doc['pair']==dict(zip(stock.PAIR,stock.PAIRS['v3'][1:])), 'wrong V3 pair')
-        require(len(doc['blocks'])==14,'expected 14 jobs')
+        require(len(doc['blocks'])==count and len(doc['jobs'])==count,'job count')
         return doc
     a,b = record('a'),record('b')
     for k in ('jobs','weights','model','driver','binary','build','pair','env'):
@@ -76,6 +82,8 @@ def method(name,planes,base,full):
     raw,flow,z=planes
     if name=='V3':
         return base,np.zeros(z.shape,np.uint8)
+    if name in ('guard','guard_flat'):
+        return guard.repair(raw,base,flow,z,flat=(name=='guard_flat'))
     if name=='donors':
         return donors.repair(raw,base,flow,z)
     if name in ('region','region_pair'):
@@ -148,12 +156,24 @@ def measure(name,planes,control,full):
     return data
 
 
-def analyse(root):
-    meta,clips=check_pair(root)
+def analyse(root,challenge=False):
+    import second
+    baseline=scoring.wall,scoring.STRIPE
+    try:
+        if challenge:
+            scoring.wall,scoring.STRIPE=second.wall,second.STRIPE
+        return score(root,challenge)
+    finally:
+        scoring.wall,scoring.STRIPE=baseline
+
+
+def score(root,challenge):
+    meta,clips=check_pair(root,6 if challenge else 14)
     model=meta['model']
     result=dict(model=model, pins={k:meta[k] for k in ('weights','driver','binary','pair','build')},
                 inputs={k:v['rgba_sha256'] for k,v in meta['blocks'].items()},results={})
-    hashes=json.loads((HERE/'prior.json').read_text())[model]
+    result['scene']='cool-2' if challenge else 'warm-1'
+    hashes={} if challenge else json.loads((HERE/'prior.json').read_text())[model]
     result['compared_to_existing']={k:result['inputs'][k]==val for k,val in hashes.items()}
     print('PRIOR',model,result['compared_to_existing'],flush=True)
     planes=[sequence(True),sequence(False)]
@@ -161,12 +181,15 @@ def analyse(root):
         def pair(k):
             return [clips[k+p+s] for s in 'sb']
         gain=pair('g')
-        full=pair('f')
-        no_z=pair('n') if p=='3' else gain
+        full=None if challenge else pair('f')
+        no_z=pair('n') if not challenge and p=='3' else gain
         table=result['results'][p]={}
-        for name in ('V3','depth2','local2','same_surface','V3_noz','local2_noz','donors','region','region_pair'):
+        names=('V3','depth2','local2','same_surface','V3_noz','local2_noz','donors','region','region_pair','guard','guard_flat')
+        if challenge:
+            names=('V3','guard','guard_flat')
+        for name in names:
             base=no_z if name.endswith('_noz') else gain
-            data=measure('V3' if name=='V3_noz' else name,planes,base,full)
+            data=measure('V3' if name=='V3_noz' else name,planes,base,full if full is not None else [None,None])
             table[name]=data
             print(model,p,name,json.dumps(dict(first=data['first_two'],all=data['summary'],
                   pixels=data['changes'][0]['total'],lost=data['texture']['rgb']['added_lost'],
@@ -178,7 +201,8 @@ if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('artifact',type=Path)
     p.add_argument('--out',required=True,type=Path)
+    p.add_argument('--second',action='store_true')
     args=p.parse_args()
-    result=analyse(args.artifact)
+    result=analyse(args.artifact,args.second)
     args.out.write_text(json.dumps(result,ensure_ascii=False,sort_keys=True,allow_nan=False,indent=2)+'\n')
 
