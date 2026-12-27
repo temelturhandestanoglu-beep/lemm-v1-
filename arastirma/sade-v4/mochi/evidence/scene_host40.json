@@ -1,0 +1,85 @@
+{
+  "cpu": {
+    "cpu.json": "6f446410ee233868987d83c5a6ea7310cbb7c8c520d14bc5119fa4546ffb4fab",
+    "nr_native_plan.o": "ec6bfe11bb946567f732237d020fc630304d066d9bd73428179b9b6b0b74ceb7",
+    "nr_renodx.o": "8150931ada74e717f1d14452b3911d47dde642b51451485a0370696098061be3",
+    "nr_runtime.o": "8599dfe4066f3aa0913ac560f3908cb1e2937bb4cdeb76bce72f6cfc459c33b7",
+    "trained.cpp": "21fc350e2cdb120688de19739ba711467ced6d7b798f5c2cbfac7328fbccd548",
+    "wave32.h": "4027626e9590bcc8e2a12b2f7c8bf357e5969ac5a65d9bb02322070bb107c98c"
+  },
+  "files": {
+    "build.py": "bab8e62fe5260d91b8cf0c9cfc71fa657c83f102a4a33fe203b859139d8fc301",
+    "cpu_host.py": "2bd00998c550d8f65590ca42278717aa8f5430ec871ac60ba8ed754ebbe7b91a",
+    "scene_host.py": "aeacf59a50e556d4b68f88f20a518fa288788589675ddbec1ae4419e854e476f",
+    "scenes.py": "aac5add70129a94da4ffcea69840982497a2b1db8f1b8f0e66e36c276a273283"
+  },
+  "host": {
+    "scene.o": "a703d91cad33b0f29f0d5024674ce57c7128f2b4d08e6d6b729f564220ded074",
+    "trained": "22e8ef9c68f2224306e371e0ceb457c8574126e9bc30115e1e065e677a34dae0",
+    "trained.cpp": "18978f6afb80526b1131a4e0622de2621ddd894b570961f82153995663cbd389"
+  },
+  "inputs": {
+    "S0": {
+      "bytes": 58982400,
+      "sha256": "d0f959c79259a3588a97052243283f396b9d15e98afe136e0be25e61cecfd338",
+      "source": {
+        "scenes": {
+          "kar": {
+            "mv": "8df5eb6951993a8d137015ad460e6f29f22106daa9d5d31709529e1e54981451",
+            "x": "a8ae9985156d8235a2459cf1d9e8ec0f00499621cca993afc341b76bb7d9f24d"
+          },
+          "satranc": {
+            "mv": "00444f83f611aaf59fc5c5b7afaa8b6e4e23a4b2d06b16ad6477126dec5574c8",
+            "x": "2fbe9beebee81c4ec94c2a2ddeeda09d2d777e41249e450de45e561284381410"
+          },
+          "witcher3": {
+            "mv": "54fb7ab9eb0f5b0aa2898ae8b8c24e8136b882f1be63374c549998e45d94e870",
+            "x": "2df42f8a4e06ef9ee9d029237cb8ffe7ec3b13e7b1e7e6b4f41a30924d7e28f9"
+          }
+        },
+        "sha256": "9441625da73f0e2d6ef643cfde29c386c54417d5ec93c6af2e0de130d848e157"
+      }
+    },
+    "S1": {
+      "bytes": 58982400,
+      "sha256": "122d76ed0b350f06a2fd511d65c501692400a16c697333dfa461cd5ead88559e",
+      "source": {
+        "scenes": {
+          "kar": {
+            "mv": "4ac7f1830296b5bac4762744f14da68a9dcb158c83163d9009c47e4c75e21628",
+            "x": "4106e783b1347c98642bdefeb184b0e9aa8a2b191ee099602bc147291e096fe6"
+          },
+          "satranc": {
+            "mv": "de15f2eb27fb3548d8ea3876da42653ac61ffdadc4f55e1e6d3770dd1bd313a5",
+            "x": "64002ba416996b57e28ac10966280c0431ebf86301618d0b70811819baa55e93"
+          },
+          "witcher3": {
+            "mv": "a71542045c803d1b1582d97b65ba06708915ed81eddf1e8f3e6848cb68e7e456",
+            "x": "542b5584e05bf78e1468e003374da1f520b92d7995127993b2ccade8a515903c"
+          }
+        },
+        "sha256": "8d786b07cd55b05ccf807dd420e2ffb80fe54ba5112e563e3dee0a4151948dd8"
+      }
+    }
+  },
+  "order": [
+    "witcher3",
+    "satranc",
+    "kar"
+  ],
+  "resets": [
+    0,
+    10,
+    20
+  ],
+  "scenes_sha256": "89ba7b784f85d19ee5c64d389c353a12b7dcad392ea117a4e5cbce878ea68d16",
+  "shape": [
+    3,
+    10,
+    2,
+    384,
+    640,
+    4
+  ],
+  "strength": 3
+}

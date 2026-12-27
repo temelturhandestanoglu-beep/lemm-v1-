@@ -36,6 +36,20 @@ class AssetTests(unittest.TestCase):
     def prepare(self, verify=False):
         return a.prepare(self.archive, self.root, verify)
 
+    def test_runtime_cache(self):
+        self.fixture()
+        self.prepare()
+        root = self.root / "small"
+        cache = root / a.BASE / "pipeline-rdna2.cache"
+        cache.write_bytes(bytes.fromhex("2000000001000000050001000000000032352e322e3861616161616161616161"))
+        with self.assertRaises(ValueError):
+            a.check_tree(root, "small")
+        a.check_tree(root, "small", runtime=True)
+        for bad in (bytes(32), bytes(33)):
+            cache.write_bytes(bad)
+            with self.assertRaises(ValueError):
+                a.check_tree(root, "small", runtime=True)
+
     def test_pins(self):
         a.check_models()
         with patch.object(a, "MODELS", {}), self.assertRaises(ValueError):

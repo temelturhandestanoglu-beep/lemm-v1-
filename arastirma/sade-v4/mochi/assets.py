@@ -42,7 +42,10 @@ def check_models():
         raise ValueError("trained.sh model kimlikleri değişmiş")
 
 
-def check_tree(root, model):
+LLVMP_CACHE_HEADER = "164e5e8d1ee26656a5cb2e72e13a375d303f8d7794c362f85117789b0512a21f"
+
+
+def check_tree(root, model, *, runtime=False):
     name, expected = MODELS[model]
     if root.is_symlink() or not root.is_dir():
         raise ValueError(f"Kök geçersiz: {root}")
@@ -59,6 +62,11 @@ def check_tree(root, model):
         if not path.is_file() or path.stat().st_nlink != 1:
             raise ValueError(f"Özel dosya: {path}")
         key = path.relative_to(root / BASE).as_posix()
+        if runtime and key == "pipeline-rdna2.cache":
+            # Mesa 25.2.8 writes an empty 32-byte pipeline cache after graph construction.
+            if path.stat().st_size != 32 or sha256(path.read_bytes()).hexdigest() != LLVMP_CACHE_HEADER:
+                raise ValueError("Unexpected pipeline cache payload")
+            continue
         if key != name and not SHADER.fullmatch(key):
             raise ValueError(f"Beklenmeyen dosya: {key}")
         required.update((path.parent, *path.parent.parents))
