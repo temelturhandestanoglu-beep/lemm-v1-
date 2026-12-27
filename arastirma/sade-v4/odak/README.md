@@ -11,6 +11,16 @@
 - [İlk kare düzeltmesi](GLADESURFACE.md) kapanırken duvarda ek hata oluşuyor. [İki farklı eğri](ENERGYCURVE.md) bu hatayı düşürdü, ışık kazancını da azalttı. Base ağın düz duvarında düzeltme zaten sıfır. Geçerli geçmişteki dalgalanma ayrı inceleniyor.
 - [Ortak renk kodu](SPRIGJOINT.md) eğitimde üç stildeki sınırları korudu. P bir kod oynadığında saklanan renk sıçraması sıfıra indi, mutlak RGB sıçraması 388’e yükseldi. [Yeni yürüyüş ve duruş sahnesi](LATTICEWALL-SCENE.md) seçimden önce donduruldu. Eğitim bu girdiyi kullanmıyor.
 
+### 22. seri için yeni bulgular
+
+[Geçerli geçmiş](STILLPAIR.md) ve [adım sınırlaması](PAIRLIMIT.md) ayrı 576’şar karede ölçüldü. İki ağda sekiz koşulun tamamında yarım aktarım, iz ve dalgalanma ortalamalarında V3’ü geçti. Koyu doku ve ani ışıkta en kötü yerel geçişler hâlâ daha yüksek. Bir kod sınırı ilk geçişi iyileştirirken hatayı sonraki karelere taşıyabiliyor. İlk açılma ve daha sonraki geçerli geçmişi ayrı izle.
+
+[Renk adımındaki iki hata](SPRIGPHASE.md) · [İki örnekte ortak parlaklığın sınırı](SLOPEBOUND.md) · [130 terim](SLOPEFAMILY.md) · [Sekiz renk eğrisi](PIGMENT.md) · [Çapraz kanallar](CROSSLEAF.md) · [Kutu ve saklama](CROSSSTEP.md).
+
+[Altı yeni modelin](CROSSROOM.md) üçü 105 eğitim denetiminden geçti. [Tek kod adımlarında](ROOMSTEP.md) ve [48.960 geçişlik tam aralık taramasında](CODEWALK.md) üçü de V3 sabitken yeni sıçramalar üretti. İlk tam aday seçilmedi. Ayrılmış sahneler bu ölçümlerle karıştırılmamalı.
+
+Sıradaki çalışma, iki geçişin renklerini ve ortak parlaklığı birlikte sınırlarken P eğimine ve RGB saklama payına nasıl yer ayrılabileceğini araştıracak. Kısa bir model için maliyet sayımı gerekecek. Geçerli geçmişteki iki katkının hedefleri birden değiştiğinde yönü ve geçmişin geçerli olduğu süreyi ayırt edebilecek gözlemleri incele. Yeni aday sabitlenmeden Latticewall puanlarını kullanma. Eski kayıtları, 20. serinin toplayıcısını ve 21. serinin kaynak özetlerini koru.
+
 ## 20. seri tamamlandı · 3,00 geçişi reddedildi
 
 [İlk bakış ve sayılar](CROWN.md) · [Tekrarlama komutları](CROWN-REPLAY.md) · [Tüm gerilemeler](evidence/crown_regressions.json) · [20. seri GitHub çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52060236856)

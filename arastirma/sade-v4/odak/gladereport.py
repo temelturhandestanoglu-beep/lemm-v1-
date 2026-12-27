@@ -8,6 +8,37 @@ from grovereport import chapter as grove,lock,support,diagnostics,spectrum,table
 NEW=groups['glade'][1].split()
 BOTH=['V3','shield','willow','larch','elm','cedar',*NEW]
 
+def early():
+    methods={'V3':'V3','Beech':'beech','Yarım':'halfway','1 kod':'limit1','2 kod':'limit2'}
+    walls=read('pairlimit')['records']
+    def pair(m):
+        for k in ('base/flat/walk30','base/flat/walk60','alt/flat/walk30','alt/flat/walk60'):
+            r=walls[k]
+            z=r['scores'][methods[m]]['all']
+            yield f(sum(z['absolute'])/(r['n']*18),5)
+            yield f((sum(z['movement'])/(r['n']*15))**.5,5)
+    laws=read('crossroom')['trials']
+    ramp=read('codewalk')
+    bank=read('roomstep')
+    def surfaces(m):
+        t=laws[m]['history'][-1]
+        yield f(sum(k!=0 for k in t['weights']),0)
+        yield str(105-t['miss'])+'/105'
+        i=bank['names'].index(m)
+        for tag in ('P','Q'):
+            for key in ('rgb','colour'):
+                yield f(bank['results'][tag][key]['stable']['over'][i][-1],0)
+        for k in ('new','hue'):yield f(ramp['rows'][m][k],0)
+    return f"""
+<h3>Geçmiş yeniden kullanılabildiğinde</h3>
+<p>Önceki duvar düzeltmesinin hemen öncesinde hesaplanan iki değere birlikte yaklaşmayı denedik. Yarım aktarım, geçerli geçmiş ve hareketsiz merkezlerde Beech’in aynı karedeki iki ara değerini eşit oranda değiştiriyor. Sonraki iki deneme bu adımı 1 ve 2 kodla sınırlıyor. Bu üç yol ana aday sayısına dahil edilmedi.</p>
+{table('Düz duvarda iz ve dalgalanma',('Ana 30 iz','Dalga','Ana 60 iz','Dalga','Alt 30 iz','Dalga','Alt 60 iz','Dalga'),list(methods),pair)}
+<p>İki yerel deneyin her biri 576 yazılımsal Vulkan karesi içeriyor. Yarım aktarımda ortalama iz ve dalgalanma sekiz koşulun tamamında V3’ün altında kaldı. Koyu dokuda V3’e göre en kötü 5 × 5 geçiş hatası artışı ikinci ağda Beech için 67, yarım aktarımda 158 ve bir kod sınırında 109 kod². Sınırlar dört düz duvar koşulundaki RGB8 çıktısını değiştirmedi.</p>
+<h3>Parlaklık ve renk sınırları</h3>
+<p>Aynı pikselde kanalların birbirini nasıl etkilediğini değiştirdik. CPU’da üç model, 96 eğitim bölgesinde 105 kontrolün hepsini geçti. Sonraki sütunlar V3 sabitken bir kodu aşan değişimleri sayıyor. P ve Q için tek geçişin kanalını oynattık. Son iki sütunda bir Q kanalı sıfırdan 255’e yürüdü.</p>
+{table('Altı eğitim modeli ve yerel renk olayları',('Katsayı','Eğitim','P RGB','P renk','Q RGB','Q renk','Uçlar RGB','Uçlar renk'),list(laws),surfaces)}
+<p>Son iki sütunun kapsadığı 48.960 adımda V3’ün üç kanalı 829 adımda, iki renk farkı 856 adımda sabit. Üç eğitim başarısının her birinde bu iki sınavda da yeni sıçrama var. Bunlar CPU tanıları. Hiçbiri tam hareket, ayrılmış NVIDIA bölgeleri ve fiziksel donanım doğrulamasından geçmedi.</p>"""
+
 def chapter(data):
     energy=read('energy_glade')
     ex=read('glade_extra')
@@ -139,6 +170,7 @@ def chapter(data):
 <p>İlk CPU çözümü üç stilde her iki NVIDIA eğitim hatasını düşürdü. Common, Minimum ve Local, son renk kodunu nasıl saklayacağını da hesaba katarak yeniden eğitildi. Son iki satırdaki daha kısa modeller eğitim şartlarını geçemedi. Bu tabloda bağımsız oyun veya ekran kartı sonucu bulunmuyor.</p>
 {table('Tek kod değiştiğinde bir kodu aşan olaylar',('Ham P','Ham Q','Ham ters','Renk P','Renk Q','Renk ters','RGB P','RGB Q','RGB ters'),list(labels),screen)}
 <p>P ve Q tek geçişin tek kanalında bir kod değişikliktir. Ters sütununda iki geçiş aynı kanalda zıt yönde değişir. Ham ve saklanan renk sütunları V3 renk farkları sabitken, son üç sütun V3’ün tüm kanalları sabitken ölçüldü. İki yöntemde üç renk sayısı da sıfır. Ham renk ve son RGB değerlerindeki olaylar sürdü. Bu yöntemler ana aday sayısına girmiyor.</p>
+{early()}
 </section>"""
 
 def build():

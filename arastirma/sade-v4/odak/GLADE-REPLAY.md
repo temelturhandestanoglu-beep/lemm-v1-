@@ -100,3 +100,35 @@ python3 -B "$d/test_energycurve.py"
 ~~~
 
 [576 yerel Vulkan karesinin tekrarı](ENERGYCURVE.md) ayrı girdi dizinini ve önceki Glade ölçümünü gerektirir. Sonraki eğitim amaçlı [renk denemeleri](SPRIGJOINT.md) ve [yeni bağımsız girdi](LATTICEWALL-SCENE.md) 21. seri adaylarını ya da kararını değiştirmez.
+
+## 22. seri için ek deneyler
+
+[Geçerli geçmiş](STILLPAIR.md) ve [adım sınırı](PAIRLIMIT.md) iki ayrı 576 karelik yerel yazılımsal Vulkan tanısı. Her birinde V3 kontrolü var. Bunlar GitHub 21. seri kare toplamına dahil edilmedi. [Eğitim ve hesap](CROSSROOM.md), [tek adımlar](ROOMSTEP.md) ve [0–255 taraması](CODEWALK.md) ayrı çalışmalardır. Aşağıdaki komutlar Odak dizininde, arşivdeki kayıtlarla çalışır.
+
+~~~sh
+set -eu
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+for test in stillpair pairlimit sprigphase slopebound slopefamily pigment crossleaf crossstep crossroom roomstep codewalk; do
+  python3 -B "test_${test}.py"
+done
+for script in slopebound slopefamily pigment crossleaf crossstep crossroom roomstep codewalk; do
+  python3 -B "$script.py"
+done
+~~~
+
+Özgün dokuz görüntüden eğitim için aynı dizinde aşağıdaki işlem sırasını kullanın. Komutlar mevcut kayıtları tekrar üretir.
+
+~~~sh
+for script in sprigphase slopebound slopefamily pigment crossleaf; do
+  python3 -B "$script.py" "$DATA"
+done
+out=$(mktemp -d)
+for mode in base x splitx; do
+  python3 -B crossroom.py "$DATA" "$mode" "$out/$mode.json"
+done
+python3 -B crossroom.py --join "$out"
+~~~
+
+Yeni model üretirken 20. seri toplayıcısı için `history20/` içeriğini, 21. seri için [yeni kaynak özetlerini](evidence/lava_sources_21.json) koruyun. Eski sürümde kullanılan dosyalarla yeni girişlerin eşliğini ayrıca denetleyin.
+
+Ek deneyler dahil beş grubun son tam çalışması 5 + 10 + 9 + 608 + 8 = 640 test geçti. İlk 594 testlik sayı ek deneylerden önceki çalışmaya aittir.
