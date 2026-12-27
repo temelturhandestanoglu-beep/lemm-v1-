@@ -1,0 +1,1477 @@
+{
+ "sources": {
+  "phaseanchors.py": "b0e4bfe6838e17991d71fe4bf3d5203012fed7456d138213d03e2aa76611882d",
+  "test_phaseanchors.py": "44a8ed4d9391cc62e56b238def171df66a299d0654415b0fb2a070e63df18d4b",
+  "evidence/phaseobs.json": "84f9a3a0712bb1f89bbe8dc559bd2bd29beb31e0cae40a94e41d3ebbcbe73d38"
+ },
+ "results": {
+  "base/flat/walk30": [
+   {
+    "n": 5586,
+    "early": 5586,
+    "total": 2687,
+    "error": 2687,
+    "tests": {
+     "source": {
+      "count": 448,
+      "first": 432,
+      "any": 446,
+      "covered": 118,
+      "correct": 111
+     },
+     "both": {
+      "count": 448,
+      "first": 438,
+      "any": 446,
+      "covered": 118,
+      "correct": 115
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 428,
+      "first": 426,
+      "any": 426,
+      "covered": 111,
+      "correct": 111
+     },
+     "stencil": {
+      "count": 448,
+      "first": 438,
+      "any": 446,
+      "covered": 118,
+      "correct": 115
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 5586,
+    "early": 5586,
+    "total": 6839,
+    "error": 6839,
+    "tests": {
+     "source": {
+      "count": 1000,
+      "first": 719,
+      "any": 819,
+      "covered": 386,
+      "correct": 237
+     },
+     "both": {
+      "count": 4,
+      "first": 2,
+      "any": 2,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 829,
+      "first": 658,
+      "any": 658,
+      "covered": 337,
+      "correct": 231
+     },
+     "stencil": {
+      "count": 937,
+      "first": 756,
+      "any": 819,
+      "covered": 332,
+      "correct": 255
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 5586,
+    "early": 3230,
+    "total": 2258,
+    "error": 1906,
+    "tests": {
+     "source": {
+      "count": 359,
+      "first": 343,
+      "any": 359,
+      "covered": 29,
+      "correct": 28
+     },
+     "both": {
+      "count": 359,
+      "first": 350,
+      "any": 359,
+      "covered": 29,
+      "correct": 29
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 340,
+      "first": 340,
+      "any": 340,
+      "covered": 28,
+      "correct": 28
+     },
+     "stencil": {
+      "count": 359,
+      "first": 350,
+      "any": 359,
+      "covered": 29,
+      "correct": 29
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 3230,
+      "covered": 1906
+     }
+    }
+   },
+   {
+    "n": 5586,
+    "early": 3514,
+    "total": 1488,
+    "error": 1488,
+    "tests": {
+     "source": {
+      "count": 264,
+      "first": 261,
+      "any": 264,
+      "covered": 8,
+      "correct": 7
+     },
+     "both": {
+      "count": 264,
+      "first": 264,
+      "any": 264,
+      "covered": 8,
+      "correct": 8
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 261,
+      "first": 261,
+      "any": 261,
+      "covered": 7,
+      "correct": 7
+     },
+     "stencil": {
+      "count": 264,
+      "first": 263,
+      "any": 264,
+      "covered": 8,
+      "correct": 7
+     },
+     "centre": {
+      "count": 3510,
+      "covered": 1482
+     },
+     "trusted": {
+      "count": 3514,
+      "covered": 1488
+     }
+    }
+   }
+  ],
+  "base/dark/rise": [
+   {
+    "n": 77044,
+    "early": 36082,
+    "total": 272738,
+    "error": 131798,
+    "tests": {
+     "source": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "stencil": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 0,
+    "early": 0,
+    "total": 0,
+    "error": 0
+   },
+   {
+    "n": 0,
+    "early": 0,
+    "total": 0,
+    "error": 0
+   },
+   {
+    "n": 77044,
+    "early": 0,
+    "total": 2277,
+    "error": 0,
+    "tests": {
+     "source": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "stencil": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   }
+  ],
+  "base/flat/walk60": [
+   {
+    "n": 2373,
+    "early": 2373,
+    "total": 1424,
+    "error": 1424,
+    "tests": {
+     "source": {
+      "count": 120,
+      "first": 116,
+      "any": 120,
+      "covered": 64,
+      "correct": 60
+     },
+     "both": {
+      "count": 120,
+      "first": 118,
+      "any": 120,
+      "covered": 64,
+      "correct": 62
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 116,
+      "first": 116,
+      "any": 116,
+      "covered": 60,
+      "correct": 60
+     },
+     "stencil": {
+      "count": 120,
+      "first": 118,
+      "any": 120,
+      "covered": 64,
+      "correct": 62
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 2373,
+    "early": 2373,
+    "total": 2923,
+    "error": 2923,
+    "tests": {
+     "source": {
+      "count": 597,
+      "first": 372,
+      "any": 433,
+      "covered": 576,
+      "correct": 342
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 383,
+      "first": 296,
+      "any": 296,
+      "covered": 375,
+      "correct": 265
+     },
+     "stencil": {
+      "count": 538,
+      "first": 391,
+      "any": 433,
+      "covered": 526,
+      "correct": 361
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 2373,
+    "early": 2164,
+    "total": 1242,
+    "error": 1169,
+    "tests": {
+     "source": {
+      "count": 451,
+      "first": 296,
+      "any": 329,
+      "covered": 116,
+      "correct": 86
+     },
+     "both": {
+      "count": 388,
+      "first": 305,
+      "any": 329,
+      "covered": 109,
+      "correct": 86
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 387,
+      "first": 268,
+      "any": 268,
+      "covered": 101,
+      "correct": 76
+     },
+     "stencil": {
+      "count": 388,
+      "first": 305,
+      "any": 329,
+      "covered": 109,
+      "correct": 86
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 2164,
+      "covered": 1169
+     }
+    }
+   },
+   {
+    "n": 2373,
+    "early": 2234,
+    "total": 183,
+    "error": 183,
+    "tests": {
+     "source": {
+      "count": 74,
+      "first": 74,
+      "any": 74,
+      "covered": 41,
+      "correct": 41
+     },
+     "both": {
+      "count": 66,
+      "first": 66,
+      "any": 66,
+      "covered": 33,
+      "correct": 33
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 74,
+      "first": 74,
+      "any": 74,
+      "covered": 41,
+      "correct": 41
+     },
+     "stencil": {
+      "count": 74,
+      "first": 74,
+      "any": 74,
+      "covered": 41,
+      "correct": 41
+     },
+     "centre": {
+      "count": 2158,
+      "covered": 165
+     },
+     "trusted": {
+      "count": 2234,
+      "covered": 183
+     }
+    }
+   }
+  ],
+  "base/dark/walk30": [
+   {
+    "n": 5586,
+    "early": 5586,
+    "total": 7848,
+    "error": 7848,
+    "tests": {
+     "source": {
+      "count": 9,
+      "first": 0,
+      "any": 0,
+      "covered": 22,
+      "correct": 0
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 9,
+      "first": 0,
+      "any": 0,
+      "covered": 22,
+      "correct": 0
+     },
+     "stencil": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 5586,
+    "early": 5586,
+    "total": 11548,
+    "error": 11548,
+    "tests": {
+     "source": {
+      "count": 24,
+      "first": 0,
+      "any": 0,
+      "covered": 69,
+      "correct": 0
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 24,
+      "first": 0,
+      "any": 0,
+      "covered": 69,
+      "correct": 0
+     },
+     "stencil": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 5586,
+    "early": 3165,
+    "total": 5901,
+    "error": 3624,
+    "tests": {
+     "source": {
+      "count": 6,
+      "first": 0,
+      "any": 0,
+      "covered": 8,
+      "correct": 0
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 6,
+      "first": 0,
+      "any": 0,
+      "covered": 8,
+      "correct": 0
+     },
+     "stencil": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 3165,
+      "covered": 3624
+     }
+    }
+   },
+   {
+    "n": 5586,
+    "early": 3327,
+    "total": 1229,
+    "error": 1102,
+    "tests": {
+     "source": {
+      "count": 6,
+      "first": 0,
+      "any": 0,
+      "covered": 5,
+      "correct": 0
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 6,
+      "first": 0,
+      "any": 0,
+      "covered": 5,
+      "correct": 0
+     },
+     "stencil": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "centre": {
+      "count": 3306,
+      "covered": 1091
+     },
+     "trusted": {
+      "count": 3327,
+      "covered": 1102
+     }
+    }
+   }
+  ],
+  "alt/flat/walk30": [
+   {
+    "n": 5586,
+    "early": 5586,
+    "total": 2739,
+    "error": 2739,
+    "tests": {
+     "source": {
+      "count": 448,
+      "first": 432,
+      "any": 446,
+      "covered": 158,
+      "correct": 152
+     },
+     "both": {
+      "count": 448,
+      "first": 438,
+      "any": 446,
+      "covered": 158,
+      "correct": 155
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 428,
+      "first": 426,
+      "any": 426,
+      "covered": 150,
+      "correct": 150
+     },
+     "stencil": {
+      "count": 448,
+      "first": 438,
+      "any": 446,
+      "covered": 158,
+      "correct": 155
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 5586,
+    "early": 5586,
+    "total": 4757,
+    "error": 4757,
+    "tests": {
+     "source": {
+      "count": 1000,
+      "first": 733,
+      "any": 826,
+      "covered": 817,
+      "correct": 664
+     },
+     "both": {
+      "count": 9,
+      "first": 9,
+      "any": 9,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 838,
+      "first": 674,
+      "any": 674,
+      "covered": 671,
+      "correct": 605
+     },
+     "stencil": {
+      "count": 937,
+      "first": 770,
+      "any": 826,
+      "covered": 800,
+      "correct": 683
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 5586,
+    "early": 3230,
+    "total": 1941,
+    "error": 1558,
+    "tests": {
+     "source": {
+      "count": 359,
+      "first": 345,
+      "any": 359,
+      "covered": 77,
+      "correct": 77
+     },
+     "both": {
+      "count": 359,
+      "first": 352,
+      "any": 359,
+      "covered": 77,
+      "correct": 77
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 344,
+      "first": 344,
+      "any": 344,
+      "covered": 77,
+      "correct": 77
+     },
+     "stencil": {
+      "count": 359,
+      "first": 352,
+      "any": 359,
+      "covered": 77,
+      "correct": 77
+     },
+     "centre": {
+      "count": 1,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 3230,
+      "covered": 1558
+     }
+    }
+   },
+   {
+    "n": 5586,
+    "early": 3514,
+    "total": 166,
+    "error": 166,
+    "tests": {
+     "source": {
+      "count": 264,
+      "first": 261,
+      "any": 264,
+      "covered": 18,
+      "correct": 18
+     },
+     "both": {
+      "count": 260,
+      "first": 260,
+      "any": 260,
+      "covered": 18,
+      "correct": 18
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 261,
+      "first": 261,
+      "any": 261,
+      "covered": 18,
+      "correct": 18
+     },
+     "stencil": {
+      "count": 264,
+      "first": 263,
+      "any": 264,
+      "covered": 18,
+      "correct": 18
+     },
+     "centre": {
+      "count": 3495,
+      "covered": 164
+     },
+     "trusted": {
+      "count": 3514,
+      "covered": 166
+     }
+    }
+   }
+  ],
+  "alt/dark/rise": [
+   {
+    "n": 77044,
+    "early": 36082,
+    "total": 208760,
+    "error": 94155,
+    "tests": {
+     "source": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "stencil": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 0,
+    "early": 0,
+    "total": 0,
+    "error": 0
+   },
+   {
+    "n": 0,
+    "early": 0,
+    "total": 0,
+    "error": 0
+   },
+   {
+    "n": 77044,
+    "early": 0,
+    "total": 8848,
+    "error": 0,
+    "tests": {
+     "source": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "stencil": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   }
+  ],
+  "alt/flat/walk60": [
+   {
+    "n": 2373,
+    "early": 2373,
+    "total": 1109,
+    "error": 1109,
+    "tests": {
+     "source": {
+      "count": 120,
+      "first": 116,
+      "any": 120,
+      "covered": 64,
+      "correct": 60
+     },
+     "both": {
+      "count": 120,
+      "first": 118,
+      "any": 120,
+      "covered": 64,
+      "correct": 62
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 116,
+      "first": 116,
+      "any": 116,
+      "covered": 60,
+      "correct": 60
+     },
+     "stencil": {
+      "count": 120,
+      "first": 118,
+      "any": 120,
+      "covered": 64,
+      "correct": 62
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 2373,
+    "early": 2373,
+    "total": 3054,
+    "error": 3054,
+    "tests": {
+     "source": {
+      "count": 597,
+      "first": 374,
+      "any": 439,
+      "covered": 805,
+      "correct": 506
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 383,
+      "first": 296,
+      "any": 296,
+      "covered": 541,
+      "correct": 403
+     },
+     "stencil": {
+      "count": 538,
+      "first": 393,
+      "any": 439,
+      "covered": 732,
+      "correct": 521
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 2373,
+    "early": 2164,
+    "total": 1433,
+    "error": 1334,
+    "tests": {
+     "source": {
+      "count": 451,
+      "first": 296,
+      "any": 329,
+      "covered": 318,
+      "correct": 186
+     },
+     "both": {
+      "count": 388,
+      "first": 305,
+      "any": 329,
+      "covered": 263,
+      "correct": 188
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 387,
+      "first": 268,
+      "any": 268,
+      "covered": 278,
+      "correct": 168
+     },
+     "stencil": {
+      "count": 388,
+      "first": 305,
+      "any": 329,
+      "covered": 263,
+      "correct": 188
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 2164,
+      "covered": 1334
+     }
+    }
+   },
+   {
+    "n": 2373,
+    "early": 2234,
+    "total": 1084,
+    "error": 1084,
+    "tests": {
+     "source": {
+      "count": 74,
+      "first": 74,
+      "any": 74,
+      "covered": 108,
+      "correct": 108
+     },
+     "both": {
+      "count": 63,
+      "first": 63,
+      "any": 63,
+      "covered": 89,
+      "correct": 89
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 74,
+      "first": 74,
+      "any": 74,
+      "covered": 108,
+      "correct": 108
+     },
+     "stencil": {
+      "count": 74,
+      "first": 74,
+      "any": 74,
+      "covered": 108,
+      "correct": 108
+     },
+     "centre": {
+      "count": 2156,
+      "covered": 984
+     },
+     "trusted": {
+      "count": 2234,
+      "covered": 1084
+     }
+    }
+   }
+  ],
+  "alt/dark/walk30": [
+   {
+    "n": 5586,
+    "early": 5586,
+    "total": 7111,
+    "error": 7111,
+    "tests": {
+     "source": {
+      "count": 9,
+      "first": 0,
+      "any": 0,
+      "covered": 13,
+      "correct": 0
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 9,
+      "first": 0,
+      "any": 0,
+      "covered": 13,
+      "correct": 0
+     },
+     "stencil": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 5586,
+    "early": 5586,
+    "total": 17689,
+    "error": 17689,
+    "tests": {
+     "source": {
+      "count": 24,
+      "first": 0,
+      "any": 0,
+      "covered": 20,
+      "correct": 0
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 24,
+      "first": 0,
+      "any": 0,
+      "covered": 20,
+      "correct": 0
+     },
+     "stencil": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 0,
+      "covered": 0
+     }
+    }
+   },
+   {
+    "n": 5586,
+    "early": 3165,
+    "total": 10040,
+    "error": 5572,
+    "tests": {
+     "source": {
+      "count": 6,
+      "first": 0,
+      "any": 0,
+      "covered": 2,
+      "correct": 0
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 6,
+      "first": 0,
+      "any": 0,
+      "covered": 2,
+      "correct": 0
+     },
+     "stencil": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "centre": {
+      "count": 0,
+      "covered": 0
+     },
+     "trusted": {
+      "count": 3165,
+      "covered": 5572
+     }
+    }
+   },
+   {
+    "n": 5586,
+    "early": 3327,
+    "total": 2828,
+    "error": 2283,
+    "tests": {
+     "source": {
+      "count": 6,
+      "first": 0,
+      "any": 0,
+      "covered": 12,
+      "correct": 0
+     },
+     "both": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "swapped": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "consensus": {
+      "count": 6,
+      "first": 0,
+      "any": 0,
+      "covered": 12,
+      "correct": 0
+     },
+     "stencil": {
+      "count": 0,
+      "first": 0,
+      "any": 0,
+      "covered": 0,
+      "correct": 0
+     },
+     "centre": {
+      "count": 3307,
+      "covered": 2256
+     },
+     "trusted": {
+      "count": 3327,
+      "covered": 2283
+     }
+    }
+   }
+  ]
+ }
+}
