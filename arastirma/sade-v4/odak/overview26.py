@@ -11,7 +11,7 @@ import zipfile
 
 D = Path(__file__).resolve().parent
 TITLE = "Sade-V4-Ozet-26"
-MATRICES = ("rb26b", "rb26c", "rb26d")
+MATRICES = ("rb26b", "rb26c", "rb26d", "rb26e")
 SETS = {"orchard": 8, "camera": 12, "fringe": 16}
 FIELDS = ("mae", "temporal", "chroma")
 PEAKS = ("worst", "worst_step", "worst_chroma")
@@ -162,7 +162,7 @@ summary{cursor:pointer;font-weight:650}details p{margin:9px 0}code{overflow-wrap
 </style></head><body>
 <header><div><div class="row"><span class="brand">SADE V4　/　26. SERİ</span><span class="flag">V3 kullanımda · Güç 3,00</span></div>
 <h1>36 koşulda görüntü hatası</h1>
-<p>Son 16 koşulda bağımsız sınava yalnız Echo girdi. İz hatası tümünde azaldı, dalgalanma 12 koşulda ve renk hatası 7 koşulda arttı. Bu 36 koşul artık geliştirme verisi. Yeni sürüm yayımlanmadı.</p>
+<p>__SUMMARY__</p>
 <nav><a href="#selection">Yöntem</a><a href="#cases">Koşullar</a><a href="#peaks">Uç değerler</a><a href="#steps">Adımlar</a><a href="#still">Sabit görüntü</a></nav></div></header>
 <main>
 <noscript>Tabloları göstermek için tarayıcıda JavaScript’i etkinleştirin. Dosya ağ bağlantısı kullanmaz.</noscript>
@@ -198,7 +198,7 @@ function relative(a,b){return a==null||b==null||b===-100?null:(a-b)*100/(100+b)}
 function pc(x){let a=x==null?'—':x===0?'0,00':(x<0?'−':'+')+(Math.abs(x)<.005?'&lt;0,01':num(Math.abs(x),2));return '<td class="num '+(x<0?'y':x>0?'r':'')+'">'+a+'</td>'}
 let group='fringe';
 for (let m of Object.keys(all))$('method').add(new Option(tr(m),m));
-$('method').value='echo';
+$('method').value=all.filament?'filament':'echo';
 function draw(){
  const m=$('method').value,b=$('base').value,g=all[m][group],ref=all[b][group],n=Object.keys(g.cases).length;
  document.querySelectorAll('#groups button').forEach(o=>o.setAttribute('aria-pressed',String(o.dataset.key===group)));
@@ -230,7 +230,13 @@ def payload(files):
     checked_still()
     data = collect(files)
     raw = json.dumps(data,allow_nan=False,separators=(",",":")).replace("<","\\u003c")
-    page = PAGE.replace("__DATA__",raw).replace("__STILL__",STILL_SHA)
+    note="Son 16 koşul Echo için bağımsız sınavdı. Bu 36 koşul artık geliştirme verisi. Yeni sürüm yayımlanmadı."
+    if "filament" in data["methods"]:
+        g=data["methods"]["filament"]
+        require(all(max(v)<0 for group in g.values() for v in group["cases"].values()),"Filament ortalamaları")
+        require(sum(group["new"]["scene_colour"]for group in g.values())==10500,"Renk adımı")
+        note="Filament her koşulda üç ortalama hatayı da düşürdü. V3’te renk sabitken 10.500 yeni renk adımı görüldü. "+note
+    page = PAGE.replace("__SUMMARY__",note).replace("__DATA__",raw).replace("__STILL__",STILL_SHA)
     return {TITLE+".html":page.encode(), TITLE+".csv":spreadsheet(data), **files,
             **{k:(D/k).read_bytes() for k in ("overview26.py","test_overview26.py")}}
 

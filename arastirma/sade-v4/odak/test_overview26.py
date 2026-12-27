@@ -52,7 +52,7 @@ class Overview(unittest.TestCase):
 
     def test_extensions(self):
         files = dict(self.files)
-        for k,n in (("c",11),("d",14)):
+        for k,n in (("c",11),("d",14),("e",17)):
             files[f"evidence/rb26{k}_matrix.json"] = batch(k)
             data = o.collect(files)
             self.assertEqual(len(data["methods"]),n)
