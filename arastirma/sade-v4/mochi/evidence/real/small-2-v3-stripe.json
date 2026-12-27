@@ -1,0 +1,498 @@
+{
+  "frames": 8,
+  "host_sha256": "3cdfa7193eca8f9b3d53e8d2593db829965fd4103b32a634732e2cf54a8a07c4",
+  "methods": {
+    "v3": {
+      "ages": [
+        {
+          "absolute": 66803,
+          "age": 0,
+          "area2": 6081,
+          "chroma": 151974,
+          "halo": 273,
+          "matched": {
+            "behind": 13370,
+            "behind_squared": 31834,
+            "front": 7625,
+            "front_squared": 12549,
+            "n": 2152
+          },
+          "n": 15064,
+          "new_halo": 0,
+          "patches": 11214,
+          "reverse": 5166.094367826303,
+          "squared": 152689,
+          "stable_halo": 10941,
+          "trail": 12123.284493069763,
+          "vs_v3": {
+            "gain": 0,
+            "higher": 0,
+            "loss": 0,
+            "lower": 0
+          }
+        },
+        {
+          "absolute": 42734,
+          "age": 1,
+          "area2": 3015,
+          "chroma": 76730,
+          "halo": 16,
+          "matched": {
+            "behind": 13469,
+            "behind_squared": 23739,
+            "front": 12550,
+            "front_squared": 20004,
+            "n": 4304
+          },
+          "n": 12912,
+          "new_halo": 0,
+          "patches": 9612,
+          "reverse": 7982.38634790372,
+          "squared": 81318,
+          "stable_halo": 9596,
+          "trail": 5894.138498040934,
+          "vs_v3": {
+            "gain": 0,
+            "higher": 0,
+            "loss": 0,
+            "lower": 0
+          }
+        },
+        {
+          "absolute": 28729,
+          "age": 2,
+          "area2": 1176,
+          "chroma": 42962,
+          "halo": 3,
+          "matched": {
+            "behind": 15911,
+            "behind_squared": 26039,
+            "front": 14141,
+            "front_squared": 19421,
+            "n": 6456
+          },
+          "n": 10760,
+          "new_halo": 0,
+          "patches": 8010,
+          "reverse": 10021.845004778957,
+          "squared": 47613,
+          "stable_halo": 8007,
+          "trail": 1636.7402757795012,
+          "vs_v3": {
+            "gain": 0,
+            "higher": 0,
+            "loss": 0,
+            "lower": 0
+          }
+        },
+        {
+          "absolute": 22097,
+          "age": 3,
+          "area2": 1551,
+          "chroma": 25965,
+          "halo": 64,
+          "matched": {
+            "behind": 22097,
+            "behind_squared": 38523,
+            "front": 18115,
+            "front_squared": 23289,
+            "n": 8608
+          },
+          "n": 8608,
+          "new_halo": 0,
+          "patches": 6408,
+          "reverse": 12217.49212428181,
+          "squared": 38523,
+          "stable_halo": 6344,
+          "trail": 392.4994804931958,
+          "vs_v3": {
+            "gain": 0,
+            "higher": 0,
+            "loss": 0,
+            "lower": 0
+          }
+        },
+        {
+          "absolute": 15572,
+          "age": 4,
+          "area2": 737,
+          "chroma": 15594,
+          "halo": 26,
+          "matched": {
+            "behind": 15572,
+            "behind_squared": 24926,
+            "front": 13090,
+            "front_squared": 16792,
+            "n": 6456
+          },
+          "n": 6456,
+          "new_halo": 0,
+          "patches": 4806,
+          "reverse": 8603.052544492088,
+          "squared": 24926,
+          "stable_halo": 4780,
+          "trail": 106.80701700278213,
+          "vs_v3": {
+            "gain": 0,
+            "higher": 0,
+            "loss": 0,
+            "lower": 0
+          }
+        },
+        {
+          "absolute": 8727,
+          "age": 5,
+          "area2": 81,
+          "chroma": 7453,
+          "halo": 26,
+          "matched": {
+            "behind": 8727,
+            "behind_squared": 11845,
+            "front": 10851,
+            "front_squared": 17499,
+            "n": 4304
+          },
+          "n": 4304,
+          "new_halo": 0,
+          "patches": 3204,
+          "reverse": 4426.960132210948,
+          "squared": 11845,
+          "stable_halo": 3178,
+          "trail": 245.03516673263806,
+          "vs_v3": {
+            "gain": 0,
+            "higher": 0,
+            "loss": 0,
+            "lower": 0
+          }
+        }
+      ],
+      "files": {
+        "bare": {
+          "path": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/p2-small-v3-twin/colour.rgba",
+          "sha256": "6ccbae26778d746b9550b88426c483d4289030889369a1ad690b15f99c722ab3"
+        },
+        "event": {
+          "path": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/p2-small-v3-power/colour.rgba",
+          "sha256": "f359ba1c283c5ed6e08d6b64bdde87440e027881ad44b88fb8992dfff2c88cb0"
+        }
+      },
+      "peaks": {
+        "absolute": {
+          "age": 0,
+          "frame": 3,
+          "value": 12,
+          "x": 52,
+          "y": 58
+        },
+        "absolute_loss": null,
+        "absolute_loss5": null,
+        "movement": {
+          "age": 1,
+          "frame": 2,
+          "value": 22,
+          "x": 36,
+          "y": 125
+        },
+        "movement_loss": null,
+        "movement_loss5": null,
+        "new_control_colour": null,
+        "new_control_rgb": null,
+        "new_halo": null,
+        "new_paired_colour": null,
+        "new_paired_rgb": null,
+        "new_scene_colour": null,
+        "new_scene_rgb": null
+      },
+      "steps": [
+        {
+          "away": 9752,
+          "control_colour": {
+            "new": 0,
+            "over1": 142,
+            "stable": 7502
+          },
+          "control_rgb": {
+            "new": 0,
+            "over1": 0,
+            "stable": 7458
+          },
+          "cross": 1504,
+          "movement": 44183,
+          "n": 12912,
+          "paired_colour": {
+            "new": 0,
+            "over1": 5677,
+            "stable": 1152
+          },
+          "paired_rgb": {
+            "new": 0,
+            "over1": 4919,
+            "stable": 901
+          },
+          "scene_colour": {
+            "new": 0,
+            "over1": 4671,
+            "stable": 1332
+          },
+          "scene_rgb": {
+            "new": 0,
+            "over1": 4049,
+            "stable": 1199
+          },
+          "to_age": 1,
+          "toward": 20451,
+          "tv": 30203,
+          "vs_v3": {
+            "gain": 0,
+            "higher": 0,
+            "loss": 0,
+            "lower": 0
+          }
+        },
+        {
+          "away": 8053,
+          "control_colour": {
+            "new": 0,
+            "over1": 112,
+            "stable": 6096
+          },
+          "control_rgb": {
+            "new": 0,
+            "over1": 0,
+            "stable": 6047
+          },
+          "cross": 1176,
+          "movement": 34597,
+          "n": 10760,
+          "paired_colour": {
+            "new": 0,
+            "over1": 3971,
+            "stable": 1130
+          },
+          "paired_rgb": {
+            "new": 0,
+            "over1": 3901,
+            "stable": 996
+          },
+          "scene_colour": {
+            "new": 0,
+            "over1": 3251,
+            "stable": 1200
+          },
+          "scene_rgb": {
+            "new": 0,
+            "over1": 3571,
+            "stable": 1179
+          },
+          "to_age": 2,
+          "toward": 15528,
+          "tv": 23581,
+          "vs_v3": {
+            "gain": 0,
+            "higher": 0,
+            "loss": 0,
+            "lower": 0
+          }
+        },
+        {
+          "away": 6975,
+          "control_colour": {
+            "new": 0,
+            "over1": 103,
+            "stable": 5000
+          },
+          "control_rgb": {
+            "new": 0,
+            "over1": 0,
+            "stable": 4959
+          },
+          "cross": 1013,
+          "movement": 22657,
+          "n": 8608,
+          "paired_colour": {
+            "new": 0,
+            "over1": 2861,
+            "stable": 986
+          },
+          "paired_rgb": {
+            "new": 0,
+            "over1": 2236,
+            "stable": 786
+          },
+          "scene_colour": {
+            "new": 0,
+            "over1": 2252,
+            "stable": 1190
+          },
+          "scene_rgb": {
+            "new": 0,
+            "over1": 1775,
+            "stable": 1029
+          },
+          "to_age": 3,
+          "toward": 9992,
+          "tv": 16967,
+          "vs_v3": {
+            "gain": 0,
+            "higher": 0,
+            "loss": 0,
+            "lower": 0
+          }
+        },
+        {
+          "away": 5343,
+          "control_colour": {
+            "new": 0,
+            "over1": 68,
+            "stable": 3744
+          },
+          "control_rgb": {
+            "new": 0,
+            "over1": 0,
+            "stable": 3702
+          },
+          "cross": 683,
+          "movement": 11480,
+          "n": 6456,
+          "paired_colour": {
+            "new": 0,
+            "over1": 1108,
+            "stable": 1359
+          },
+          "paired_rgb": {
+            "new": 0,
+            "over1": 830,
+            "stable": 1170
+          },
+          "scene_colour": {
+            "new": 0,
+            "over1": 461,
+            "stable": 1785
+          },
+          "scene_rgb": {
+            "new": 0,
+            "over1": 364,
+            "stable": 1668
+          },
+          "to_age": 4,
+          "toward": 4213,
+          "tv": 9556,
+          "vs_v3": {
+            "gain": 0,
+            "higher": 0,
+            "loss": 0,
+            "lower": 0
+          }
+        },
+        {
+          "away": 2340,
+          "control_colour": {
+            "new": 0,
+            "over1": 53,
+            "stable": 2617
+          },
+          "control_rgb": {
+            "new": 0,
+            "over1": 0,
+            "stable": 2601
+          },
+          "cross": 64,
+          "movement": 4456,
+          "n": 4304,
+          "paired_colour": {
+            "new": 0,
+            "over1": 463,
+            "stable": 1433
+          },
+          "paired_rgb": {
+            "new": 0,
+            "over1": 150,
+            "stable": 1395
+          },
+          "scene_colour": {
+            "new": 0,
+            "over1": 157,
+            "stable": 2019
+          },
+          "scene_rgb": {
+            "new": 0,
+            "over1": 0,
+            "stable": 2008
+          },
+          "to_age": 5,
+          "toward": 1816,
+          "tv": 4156,
+          "vs_v3": {
+            "gain": 0,
+            "higher": 0,
+            "loss": 0,
+            "lower": 0
+          }
+        }
+      ],
+      "summary": {
+        "behind_mae": 0.92054936,
+        "chroma_rms": 1.66117953,
+        "front_mae": 0.78864106,
+        "halos": 408,
+        "mae": 1.05937629,
+        "matched": 32280,
+        "movement": 117373,
+        "n": 58104,
+        "new_colour": 0,
+        "new_halo": 0,
+        "reverse": 0.833296,
+        "rgb_rms": 1.43092921,
+        "stable_colour": 7526,
+        "steps": 43040,
+        "temporal_rms": 0.95342677,
+        "trail": 0.35106886
+      },
+      "texture": {
+        "colour": {
+          "added_lost": 0,
+          "added_new": 0,
+          "added_reversed": 0,
+          "added_weaker": 0,
+          "bare_lost_vs_v3": 0,
+          "bare_reversed_vs_v3": 0,
+          "components": 217458,
+          "edge_rms_bare": 4.79749632,
+          "edge_rms_event": 4.65370726,
+          "edge_rms_source": 4.95071406,
+          "lost": 1074,
+          "new": 3503,
+          "pairs": 108729,
+          "reversed": 639,
+          "rms_bare": 12.19632115,
+          "rms_event": 11.9193411,
+          "rms_source": 12.4105307,
+          "samples": 116208,
+          "weaker": 35416
+        },
+        "rgb": {
+          "added_lost": 0,
+          "added_new": 0,
+          "added_reversed": 0,
+          "added_weaker": 0,
+          "bare_lost_vs_v3": 0,
+          "bare_reversed_vs_v3": 0,
+          "components": 326187,
+          "edge_rms_bare": 3.50117015,
+          "edge_rms_event": 3.37801769,
+          "edge_rms_source": 3.5150315,
+          "lost": 197,
+          "new": 817,
+          "pairs": 108729,
+          "reversed": 20,
+          "samples": 174312,
+          "weaker": 42233
+        }
+      }
+    }
+  },
+  "model": "small",
+  "script_sha256": "14cfa59855f4c1e791d1797bf5828ae3977c9ba4f74e6cf98bfffd41285f8662",
+  "strength": 2
+}

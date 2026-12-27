@@ -108,3 +108,43 @@ Chime'ın tek geçişe ortalama uzaklığı %13,2 azaldı. İlk temiz kare, iç 
 - [Derinlik ayrıştırması](depthsplit42/README.md) aynı Spar hesaplamasında hareket genişletmesini, karşılaştırmayı ve dolgu ağırlığını ayrı ayrı kapatıyor. Tam piramit korunuyor. İlk çalışma henüz tek başına sonuç sayılmıyor.
 - [Az okumalı deney](lowtap42/README.md) iki alıcıdaki hareketin aynı geçmiş konumuna işaret etmesini arıyor. Kaynakta en çok sekiz ek doku okuması var. Ani ışık değişimindeki karşı örneği ve gerçek ağ denetimini geçmeden kabul edilemez.
 - İki ağda ve üç güçte aynı işlem kaydından bağımsız biçimde doğrulanan ölçümler ayrı saklanır. Özellikle tek tekrardan veya farklı adaylardan ortak başarı sonucu çıkarılmaz.
+
+## Ön sonuçlar · Tek aday tekrarı, kabul için kullanılamaz
+
+Bu bölümdeki çıktılar birinci süreçte doğrulanan araştırma bulgularıdır. İkinci sürecin ve diğer modelin sonucu ayrıca gereklidir. Yüzdeler yalnız belirtildiği denetim koşulu içindir.
+
+### 1,00 · Tek Akış
+
+[İlk Small kaydı](stream42/small-first.json) iki kez eşleşen doğal tek geçişe karşı 0,3951 RGB RMS farkı verdi. Aynı uzaklık V3'te 0,6275 ve Chime'da 0,5446 koddu. V3'e göre %37,03 daha küçük bu fark, tek geçişe yakınlık ölçüsüdür. Genel kalite veya NVIDIA benzerliği yüzdesi değildir. İlk iki fiziksel görüntü tek geçişle eşleşti. Üçüncüde 55.557 piksel değişti, en büyük kanal farkı dört kod.
+
+Bu koşulun şeritli ve şeritsiz kayıtlarında ilk iki çağrı da dâhil ağa verilen görüntü RGB8'e dönünce her pikselde girişle aynıydı. Her normal karedeki açık geçmişin RGB bileşenleri son ağ yanıtına eşitti. [Sayaç deneyi](seed42/README.md) üçüncü karede başlayan farkı inceliyor.
+
+### 2,00 · Artımın yönü ve büyüklüğü
+
+[Dönme](arc42/README.md) hesabı sentetik doğrusal değişim sırasında hatanın dalgalanmasını azalttı. Açılan yüzeyde ise ortalama hata Aralık'ın 0,298 kodundan 1,623 koda çıktı. Yanlış yüzeyden gelen artımın uzunluğunu korumak hatayı da koruyabiliyor. Bu sonuçlar sentetik ön elemeden geliyor.
+
+### 3,00 · Dolgu yöntemleri
+
+İlk [kısıtlı](depth42/small-fill-first.json) ve [tam derinlik](depth42/small-fillfull-first.json) süreçlerinde her yöntem Small ile hem şerit hem şeritsiz ikiz üzerinde çalıştı. Kısıtlı yolda Gauss ve genişleme ile Spar görüntüleri bayt düzeyinde aynı. [Kaynakta](../../../../third_party/mochizuki/windows/src/core/nr_renodx.cpp#L2623) tam derinlik koşulu kapalıyken derinlikli dolgu ağırlıkları kullanılmaz. Genişleme farkının sıfır olmasından o dalın hiç çalışmadığı sonucu çıkmaz. B-spline şeritli koşulda 377.851 piksel-kareyi değiştirdi, şeritsiz ikizinde sıfır fark verdi.
+
+| Small 3,00 | Ortalama mutlak hata | Yönlü iz | Ters iz | Dalgalanma | Yeni renk | Yeni hale |
+|---|---:|---:|---:|---:|---:|---:|
+| V3, özgün derinlik | 1,2883 | 0,3488 | 1,0703 | 1,0362 | 0 | 0 |
+| Spar, tam derinlik | 1,1234 | 0,4689 | 1,1019 | 1,1361 | 859 | 2.153 |
+| Gauss, tam derinlik | 1,1019 | 0,5386 | 1,1061 | 1,1778 | 705 | 2.606 |
+| B-spline, tam derinlik | 1,0562 | 0,5588 | 0,8630 | 1,1538 | 555 | 1.611 |
+| Genişleme, tam derinlik | 1,0963 | 0,5486 | 1,0346 | 1,1269 | 548 | 2.532 |
+
+Yeni renk ve hale sayımları her zaman aynı V3 karşılığına göredir. Dolgu yönteminin tek başına farkı için tam derinlikli Spar satırıyla karşılaştırılmalıdır. Tam derinlikte üç yöntem de hareketli görüntüyü değiştirdi. Üçünde de şeritsiz ikiz aynı kaldı. B-spline, tam derinlikli Spar'a göre ters izi %21,68 azalttı, yönlü izi %19,18 artırdı. Üç yöntem de yönlü iz ve dalgalanmada V3'ün gerisinde.
+
+### Üç güç · Hareketle örnekleme sonrası alıcıda onarım
+
+[Small ilk denemesi](treatment42/small-first.json) aynı özel ağ ön ve son işlemini her gücün kendi yöntemiyle birleştirdi. Ölçü, şeridin hiçbir karede örtemediği duvarda ardışık RGB farkının RMS değeridir. Her satırda kendi V3 karşılığı ve özgün V4 aynı model ve güçtedir. Son sütun, V3'te renk sabitken iki karşıt renk bileşeninden en az birinde bir kodu aşan olayları sayıyor.
+
+| Güç | Yöntem | V3 | Özgün V4 | V4 ve alıcı onarımı | V3'e göre | Yeni renk olayı |
+|---|---|---:|---:|---:|---:|---:|
+| 1,00 | Chime | 0,4240 | 0,6057 | 0,5284 | +%24,61 | 8.627 |
+| 2,00 | Aralık | 0,6621 | 0,8634 | 0,7324 | +%10,61 | 10.630 |
+| 3,00 | Spar | 0,7964 | 0,6312 | 0,5837 | −%26,71 | 4.019 |
+
+Spar 3,00 ile alıcı onarımı açılan yüzeyde mutlak hatayı 1,0986'dan 1,0476'ya düşürdü. Yönlü iz ise 0,5559'dan 0,7072'ye yükseldi. Derinliksiz V3 karşılığı 0,3495. Aynı adayın şeritsiz ikizi özgün Spar ile eşleşti. Hareketli nesnenin kendisinde özgün Spar'a göre 46.867 piksel-kare değişti. Bu sayım bir farkın varlığını gösterir, hata oranını belirlemez. Sabit yüzeydeki değişim tek başına kabul için yeterli değil.
