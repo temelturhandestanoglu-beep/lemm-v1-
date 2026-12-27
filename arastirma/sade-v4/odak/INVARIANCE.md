@@ -52,3 +52,17 @@ Sınır uçtaki örneğin büyümesine katkıda bulundu. Her yöntemde olayları
 ## Aynı çapraz dönüşü tekrar oynatma
 
 [Önceki eğik nesne kaydının](DIAGONAL.md) V3, Shield, Track ve Settle sonuçları tüm ölçüleriyle ve yürütülen shader özetleriyle eşleşti. İkinci oynatmada yeni yöntemler dışındaki dört kontrol korundu. Bu 1.536 kare tekrar niteliğindedir. Her yeni yöntemde ilk açık kare, üç karelik dalgalanma ve sabit V3 maskesinde yeni adımlar sekiz koşulun sekizinde geriledi. Durma hatası ortalamada iyileşse de Combined ve Potential için birer, Netgain ve Bend için ikişer koşulda yükseldi. [Ölçümler](evidence/diagonal_invariant.json) ve [üretim](repeatdiag.py).
+
+## Dokuzuncu seri • Yazılımsal Vulkan
+
+İki vekilde [ana](evidence/invariant-base.txt) ve [alternatif](evidence/invariant-alt.txt) kayıtlar V3 eşitlik denetiminden geçti. Düz duvarda ortalama izi V3’ün altına indirebilen tek Toplam adayı Combined oldu. Dört koşulda daha iyi, dört koşulda daha kötüydü. En büyük iz kaybı ana vekilde 45 kare/sn koşulunda +0,03274 kod. Ortalama dalgalanma %3,07 arttı.
+
+| Aday | Düz iz | Düz dalgalanma | Düz dalgalanma kaybı / 8 | Koyu doku izi | Koyu doku dalgalanması | Işık |
+|---|---:|---:|---:|---:|---:|---:|
+| V3 | 0,09646 | 0,07458 | 0 | 0,82018 | 0,64926 | 0,71453 |
+| Netgain | 0,11891 | 0,12430 | 8 | 0,72237 | 0,70104 | 0,78738 |
+| Potential | 0,10860 | 0,10361 | 6 | 0,72720 | 0,69833 | 0,78324 |
+| Bend | 0,17544 | 0,12649 | 8 | 0,69302 | 0,69489 | 0,78526 |
+| Combined | 0,09273 | 0,07686 | 4 | 0,67645 | 0,69023 | 0,79318 |
+
+Combined için koyu dokuda ortalama iz %17,52 azaldı. Aynı dokuda dalgalanma %6,31, ani ışık hatası %11,01 arttı. 2.304 çizgi koşulunda renk karşılaştırmasında 314, boş zemin karşılaştırmasında 392 yeni adım kaydedildi. [Bütün kayıplar](evidence/all_regressions.json) aynı adayın hanesine işlendi. Geçiş yok.

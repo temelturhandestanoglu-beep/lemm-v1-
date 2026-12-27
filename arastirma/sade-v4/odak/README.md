@@ -1,6 +1,10 @@
 # Odak • Sade V4 3,00
 
-**V3 kullanımda kalıyor.** Sekiz serideki 31 adayın her birinde [ölçülmüş bir gerileme](evidence/all_regressions.json) var. 1,00 ve 2,00 yalnız kilit kontrolü olarak çalıştı. Bağımsız değerlendirmeleri 3,00 geçişinden sonra yapılacak. Üründe veya ayarlarda değişiklik yok.
+**V3 kullanımda kalıyor.** Dokuz serideki 35 adayın her birinde [ölçülmüş bir gerileme](evidence/all_regressions.json) var. 1,00 ve 2,00 yalnız kilit kontrolü olarak çalıştı. Bağımsız değerlendirmeleri 3,00 geçişinden sonra yapılacak. Üründe veya ayarlarda değişiklik yok.
+
+## Son sonuç
+
+Dokuzuncu seride Combined, düz koyu yüzeydeki ortalama izi %3,87 ve koyu dokudaki ortalama izi %17,52 azalttı. Aynı yüzeylerdeki dalgalanma sırasıyla %3,07 ve %6,31 arttı. Düz yüzeyde sekiz koşulun dördünde iz de arttı. Tek Witcher 3 sahnesinde N3 hatası %16,61 azaldı, N1 hatası %23,49 arttı. [Ölçümler ve uç değerler](INVARIANCE.md). Bu bulgulardan sonra [ayrı yüzey sınavının](SURFACE.md) kapsamı belirlendi.
 
 ## Settle örneğinde açılmanın ilk üç karesi
 
@@ -21,7 +25,7 @@ Tek bir adayın aynı testlerdeki sonuçları aşağıda. Küçük değer daha i
 
 ## Hangi sonuç neyi gösteriyor?
 
-- [Tekrar adımları ve kaynak kayıtları](REPLAY.md). Sekiz seri, iki vekil, 16 kabul edilmiş GitHub Actions kaydı ve yinelenen kontroller dahil 132.096 yazılımsal Vulkan karesi. [Yerel iki kaydın](LOCAL.md) V3 sonuçları arşivle birebir uyuşmadığı için puana katılmadı.
+- [Tekrar adımları ve kaynak kayıtları](REPLAY.md). Dokuz seri, iki vekil, 18 kabul edilmiş GitHub Actions kaydı ve yinelenen kontroller dahil 148.608 yazılımsal Vulkan karesi. [Yerel iki kaydın](LOCAL.md) V3 sonuçları arşivle birebir uyuşmadığı için puana katılmadı.
 - [Sabit görüntü](STILLS.md), [renk bulaşması](TRANSFER.md), [yuvarlama](QUANT.md) ve [geçici değişimler](GRAD.md). 192 çizgi koşulunda sıfır yeni adım ölçülen Arc, genişletilmiş 2.304 koşulda renk karşılaştırmasında 72, boş yüzey karşılaştırmasında 126 yeni adım üretti.
 - [Tarihsel değişim](INNOVATION.md), [eksik katkı](RESIDUAL.md), [ilk üç kare](RECOVERY.md), [iki nesneli bağımsız sınav](RETURNING.md), [uzun hareket](LONG.md). 43.200 karelik kamera dizileri üç seri için aynı. Tekrarlar bağımsız örnek sayısını artırmaz.
 - [Gözlemin sınırı](SCOPE.md). Merkez bilgileri çakışan 1.024 çiftin 656’sında üç geçişli vekilin RGB8 cevabı farklıydı. Bu gözlem yalnız bu vekillere ve bu girdilere ait. Geçmişin kullanılabilirliğini ve aynı karedeki ölçümün güvenilirliğini ayrı sınamak gerekiyor.
@@ -34,3 +38,9 @@ Gerçek NVIDIA görüntü eşlemesi ve RX 9070 XT oyun deneyi eksik. Ortalama ve
 [Karşılıklı komşu desteği](PAIRS.md) dört ek CPU adayında renk ve tepe hatalarını birlikte çözemedi. [İkili Vulkan işaretçileri](GATE.md), düz koyu yüzeyde ilk açık karede Settle için gereken geçmişin hiçbir örnekte geçerli olmadığını gösterdi. Bu ayrım bir sonraki hesapta geçerli geçmiş gerektirmeyen ayrı bir açılma terimini sınamayı mümkün kılıyor.
 
 [Açılma serisi](OPENING.md) geçmişi geçersiz olan yüzeylerde aynı karedeki artışlardan eksik olanı kestirdi. Dört adayın tamamında düz koyu zeminin dalgalanması 8/8 koşulda arttı. [Eğik yarıklarla eklenen yerel sınavda](DIAGONAL.md) yine 8/8 kayıp var. Bu sınavdaki 1.536 kare CI toplamına dahil edilmedi. [En kötü konumlar](WORST.md) kamera, yaprak ve iki nesneli açılma deneylerinde ayrı incelendi. Örneğin Settle’ın 42.480 karede RGB hatası azalsa da kamera duruşunda V3’ün renk farkı sabitken bir pikselde 20 kodluk renk sıçraması oluştu.
+
+## Sonraki araştırma için bulgular
+
+[5.983.618 eşlenmiş piksel geçişinde](ATTRIBUTION.md) son artışa girmeden önceki ve sonraki renk farklarını ayırdık. Radial için 46.002 olayın 45.389'unda girişteki adım bir kodu aşmıyordu. [Toplam serisi](INVARIANCE.md), aynı ham toplamın iki faz arasında nasıl bölündüğünden bağımsız bir yanıt üretti. Buna karşılık 65.536 çiftte aynı RGB8 değerinin farklı kesirleri dört yöntemde de iki veya üç kodluk yeni renk adımlarına yol açtı. Simetrik sınırı etkinleştirmeyen örnekler bile her adayın olaylarının %96'dan fazlasını açıklıyor. Çözüm için yalnızca sınırı değiştirmek yeterli görünmüyor.
+
+Bir sonraki deneyde iki hatayı ayır. Birinde yüzey doğru ve yalnız alt kod düzeyinde gürültü var. Ötekinde aynı merkezde farklı malzeme açığa çıkıyor. İlk durumda kararlı kalması gereken renk farkı, ikinci durumda tek karede değişebilmeli. Renk farkından bağımsız bir yüzey göstergesi olarak mevcut yeniden izdüşüm ve merkez girişinin önceki kareye göre değişimi incelenebilir. İşlemde bulunmayan renk geçmişini var sayma. Sıcak başlangıç, ilk geçiş ve duruşu ayrı say. Şimdiye kadar kullanılan sahnelerin tamamı yeni seçimler için geliştirme verisi sayılmalı. Yeni bir sınavı önceden dondur ve eski gerileme ölçülerini koru.

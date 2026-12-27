@@ -25,7 +25,7 @@ def main():
     header='Sade-V4-Odak.html'
     data=json.loads(contents[prefix+'evidence/all.json'])
     extra=json.loads(contents[prefix+'evidence/extended.json'])
-    assert len(data)==33
+    assert len(data)==37
     contents[header]=render(data,extra).encode()
     contents['BASLA.txt']=f"""Sade V4 3,00 • Odak araştırması
 Önce Sade-V4-Odak.html dosyasını açın. Çevrimdışı çalışır.

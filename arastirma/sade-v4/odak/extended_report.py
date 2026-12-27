@@ -161,7 +161,7 @@ def opening_section(data):
     candidates=('joint','radial','collar','rebuild')
     alt=data['disabled']
     if tuple(alt)!=candidates:raise ValueError('Eksik geçmiş kontrolü')
-    methods=('V3','shield','track','settle',*candidates)
+    methods=tuple(data['diagonal'])
     def cells(name):
         for k in ('trail','first','fluctuation','stopped','uncovered','new','v3_stable_peak'):
             entry=data['diagonal'][name][k]
@@ -174,7 +174,7 @@ def opening_section(data):
     detail=', '.join(f'{n.capitalize()} {alt[n]["count"]}'for n in candidates)
     return f"""
 <section id="egik" style="margin:36px 0">
-<div class="eyebrow">Yerel yazılımsal Vulkan · 8 koşul · 1.536 ek kare</div>
+<div class="eyebrow">Yerel yazılımsal Vulkan · 8 koşul · İki oynatmada toplam 3.072 kare</div>
 <h2 style="margin:10px 0 12px">Geçmişi olmayan yüzeyde ne oluyor?</h2>
 <p>İlk denetimde düz koyu duvarın yeniden göründüğü 93.170 piksel örneğinin hiçbirinde
 Settle’ın geçmiş koşulu sağlanmadı. Dört yeni aday bu durumda iki güncel artıştan eksik katkıyı tahmin ediyor.
@@ -188,4 +188,34 @@ V3’te R−G ve B−G sabitken bir kodu aşan olaylar toplanır. Son sütun ayn
 Bu yerel deney GitHub Actions toplamının dışında. Her satır V3 ile karşılaştırılıyor.</p>
 <p class="small">Ayrı sayısal kontrolde geçmiş devre dışıyken aday başına 1.337.976 ek kanal sınandı.
 FP16 sonrası RGB8 fark sayıları sırasıyla {detail}. Bu sayılar ana tablodaki geçerli geçmiş denetimine eklenmedi.</p>
+</section>"""
+
+def total_section(data):
+    methods=('netgain','potential','bend','combined')
+    def cells(name):
+        r=data['splitprobe'][name]
+        for k,col in [('redistribute','raw_changed'),('slot_and_gap','raw_changed'),
+                      ('same_code','new'),('same_code','peak'),('common','new'),('common','peak')]:
+            yield number(r[k][col],0)
+    block=table('Faz ayrımı ve yuvarlamanın etkisi',('Pay değişti','Faz ve güven değişti',
+                'Aynı RGB8 kodu','Tepe','Ortak değişim','Tepe'),methods,cells)
+    rows=data['transitions']['radial']['all']
+    return f"""
+<section id="toplam" style="margin:36px 0">
+<div class="eyebrow">3,00 · Sayısal deney · Yazılımsal Vulkan</div>
+<h2 style="margin:10px 0 12px">Ara katkılar farklıysa renk ne zaman değişiyor?</h2>
+<p>Eğik nesne deneyinde Radial’ın {number(rows[1]+rows[3],0)} yeni adımının
+{number(rows[1],0)}’inde son düzeltmeye giren görüntüdeki renk değişimi en fazla bir koddu.
+Bunun üzerine dört adayda yalnız giriş rengini ve iki aşamanın toplamını kullandık.</p>
+{block}
+<p class="small">İlk iki sütun, ham toplam sabitken 65.536 çiftte değişen çıkış sayısıdır.
+Diğer sütunlar R−G veya B−G farkının bir koddan fazla değiştiği çiftleri ve en büyük adımı gösterir.
+Önce 65.536 çiftte toplamın RGB8 kodu eşit kalacak şekilde kesirleri değiştirdik.
+Son olarak üç kanala aynı değeri ekledik ve iki renk farkı sabit kalan 40.479 çifti saydık.
+Bunlar yapay girişlerdir. Gerçek bir oyun sahnesindeki görülme sıklığını ölçmez.</p>
+<details><summary>Tek bir pikselde üç kodluk adım nasıl oluştu?</summary>
+<p>Netgain için 2.330 numaralı örnekte iki toplam da 8 bite yuvarlandığında (1, 34, 20) oldu.
+Kesirler hesaba girince çıktı birinde (3, 37, 23), diğerinde (1, 38, 23) oldu.
+R−G farkı −34’ten −37’ye geçti. İkinci örnekte siyaha kalan uzaklık kırmızıdaki artışı sınırladı.
+Sınır burada adımı büyüttü. Aynı adayda gözlenen 5.863 olayın 5.738’inde ise bu sınırın etkisi yoktu.</p></details>
 </section>"""

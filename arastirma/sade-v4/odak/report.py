@@ -13,8 +13,8 @@ light blindTrail blindFluct blindWorse blindSteps math reads writes barriers raw
 def render(data,extra=None):
     names = {row["name"].lower() for row in data}
     expected=("V3 shield solo union secant plain level ratio localfit grad track tangent firm arc bow span impulse "
-              "bridge chord slew lead flux orient split equal reclaim settle hinge balance joint radial collar rebuild").split()
-    if len(data) not in (17,25,29,33) or [r["name"] for r in data]!=expected[:len(data)]:
+              "bridge chord slew lead flux orient split equal reclaim settle hinge balance joint radial collar rebuild netgain potential bend combined").split()
+    if len(data) not in (17,25,29,33,37) or [r["name"] for r in data]!=expected[:len(data)]:
         raise ValueError("V3, Shield ve eksiksiz aday grupları gerekli")
     for row in data:
         for field,cap in dict(tilesWorse=288,hueWorse=192,transferWorse=2304,flatWorse=8,blindWorse=48).items():
@@ -35,10 +35,14 @@ def render(data,extra=None):
     if extra is not None:
         import extended_report
         html=html.replace('<section id="yontem">',extended_report.returning_section(extra)+extended_report.render(extra)+'<section id="yontem">')
-    if n==31:
+    if n>=31:
         if extra is None:raise ValueError('Eksik açılma denetimi')
         block=extended_report.opening_section(extra)
         html=html.replace('<section id="donus"',block+'<section id="donus"')
+    if n==35:
+        html=html.replace('Settle, işlemcide iki nesneyle sınanan 192 açılmada ortalama iz hatasını %69 azalttı. Yazılımsal Vulkan’da ise düz koyu duvar sekiz koşulun tamamında daha fazla dalgalandı.',
+                          'Son seride Combined, yazılımsal Vulkan’da düz koyu duvardaki ortalama izi %3,87 azalttı. Aynı yüzeyde dalgalanma %3,07 arttı. Sekiz koşulun dördünde iz daha belirgindi.')
+        html=html.replace('<section id="egik"',extended_report.total_section(extra)+'<section id="egik"')
     return (html.replace('4 seri · 15 aday',f'{count} seri · {n} aday')
             .replace('66.048',format(count*16512,',').replace(',','.'))
             .replace('Dört seri iki vekil modelle sekiz CI işinde',f'{count} seri iki vekil modelle {2*count} GitHub Actions işinde'))
@@ -252,7 +256,7 @@ function delta(v,r,k){
  const d=v[k]-r[k], rounded=Number(d.toFixed(digits[k]||0));
  return [(rounded>0?'+':'')+fmt(rounded,k),neutral.includes(k)||!rounded?'':(rounded>0?'up':'down')];
 }
-let active=candidates.find(r=>r.name==='settle')||candidates.find(r=>r.name==='arc'), base=controls[0], group=0, order='', direction=1;
+let active=candidates.find(r=>r.name==='combined')||candidates.find(r=>r.name==='settle')||candidates.find(r=>r.name==='arc'), base=controls[0], group=0, order='', direction=1;
 const option=(label,index)=>'<option value="'+index+'">'+esc(label)+'</option>';
 el('pick').innerHTML=candidates.map((r,i)=>option(name(r),i)).join('');
 el('group').innerHTML=groups.map((g,i)=>option(g[0],i)).join('');
@@ -336,6 +340,6 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     data=json.loads(SOURCE.read_text())
-    if len(data)!=33:raise ValueError("Tüm serileri doğrulamak için önce audit.py çalıştırın")
+    if len(data)!=37:raise ValueError("Tüm serileri doğrulamak için önce audit.py çalıştırın")
     extra=json.loads(SOURCE.with_name('extended.json').read_text())
     args.output.write_text(render(data,extra),encoding="utf-8")

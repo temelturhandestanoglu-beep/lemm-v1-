@@ -2,7 +2,7 @@
 import argparse,json,subprocess,hashlib
 from summary import D,E,ROOT,read,write,sha,summarize,defects,phases,groups,replay
 
-extras={'echo':'Yenileme','residual':'Kestirim','recovery':'Uyum kontrolü','opening':'Açılma'}
+extras={'echo':'Yenileme','residual':'Kestirim','recovery':'Uyum kontrolü','opening':'Açılma','invariant':'Toplam'}
 def integrity():
     subprocess.run(['sha256sum','-c','arastirma/sade-v4/v3.sha256'],cwd=ROOT,check=True)
     for p,h in read('residualweights')['inputs'].items():assert sha(D.parent/p)==h
@@ -23,20 +23,26 @@ def integrity():
                 assert n>=r>=both and n>=new>=full>=0 and gap==0
                 if age==1:assert new==n and c==r==0
 
+def prune(motion,phase):
+    names=groups[phase][1].split()
+    base=dict(files={k:v for k,v in motion['files'].items() if not k.startswith(phase+'-')})
+    for k in ('scores','steps'):
+        base[k]={f:{n:v for n,v in rows.items() if n not in names}for f,rows in motion[k].items()}
+    return base
+
+def digest(obj,compact=False):
+    opts=dict(separators=(',',':')) if compact else dict(indent=1,ensure_ascii=False)
+    return hashlib.sha256((json.dumps(obj,allow_nan=False,**opts)+'\n').encode()).hexdigest()
+
 def verify_new(items,bad,special,motion):
     # Independently lock all aggregate measurements from the first seven runs.
-    def digest(obj,compact=False):
-        opts=dict(separators=(',',':')) if compact else dict(indent=1,ensure_ascii=False)
-        return hashlib.sha256((json.dumps(obj,allow_nan=False,**opts)+'\n').encode()).hexdigest()
     prior=items[:29]
     assert digest(prior)=='4b80bec79e4391bee7b507588fef1acc027b52ca34c248c231fc7bee995ea2d5'
     older={i['name']:bad[i['name']]for i in prior[2:]}
     assert digest(older)=='a32517941d912394937383a3ad8a6249d09f13e69a93186f4d1214b3db775741'
     assert digest(special)=='aa0e5848b4bc32064a4f71e7a55e47a2d8126534310e0fae4c62c5d0c73cdbe6'
     names=groups['opening'][1].split()
-    base=dict(files={k:v for k,v in motion['files'].items() if not k.startswith('opening-')})
-    for k in ('scores','steps'):
-        base[k]={f:{n:v for n,v in rows.items() if n not in names}for f,rows in motion[k].items()}
+    base=prune(motion,'opening')
     assert digest(base,True)=='c6d7fbf16548e26de33d94232ba7d0dd76bae9853cb6221014909aef8fe38ab8'
     p=read('parity_opening')
     assert p['sha256']['samples']==read('parity_recovery')['sha256']['samples']
@@ -140,6 +146,55 @@ def record(special,bad):
             for key,nums in values.items():
                 assert abs(nums[-1]-wall['cases'][k][code][key][2])<1.e-10
 
+def diagonal_metrics(bad,results):
+    for name,data in results.items():
+        if name not in bad:continue
+        for key,stat in data.items():
+            if stat['losses']:bad[name]['local_diagonal/'+key]=len(stat['losses'])
+
+def ninth(items,bad,special,motion):
+    import transitions,repeatdiag
+    previous=prune(motion,'invariant')
+    verify_new(items[:33],bad,special,previous)
+    import diacheck
+    special['diagonal']=diacheck.check()
+    diagonal_metrics(bad,special['diagonal'])
+    assert digest(items[:33])=='1814aed6dbcc248e3a6fdccca473ac9ec32869f9512fac72d39cd6f06d105629'
+    assert digest(previous,True)=='9cddb40501c25e7db8b7cab36abd258d553482aabd58b62554ec6dbd0adead62'
+    assert digest(special)=='7530246a0b74a15fce335da050bf12bcdbda79d3e180ca5837344272026fd51a'
+    assert digest({r['name']:bad[r['name']]for r in items[2:33]})=='310185a4bfd6d981a83f2a6eacb69494a9624e3273dcdb19f612f6103ed9a27e'
+    assert transitions.table() in (D/'ATTRIBUTION.md').read_text()
+    special['transitions']=transitions.check()
+    newly=repeatdiag.verify(read('diagonal_invariant'))
+    diagonal_metrics(bad,newly)
+    special['diagonal'].update(newly)
+    data=read('splitprobe')
+    assert data['size']==65536 and data['seed']==950313
+    for path,sh in data['inputs'].items():assert sha(D/path)==sh
+    p=read('parity_invariant')
+    assert p['sha256']['base']==sha(D/'parity.py')
+    assert p['sha256']['coefficients']==sha(E/'invariantweights.json')
+    assert p['sha256']['basis']==sha(D/'invarianttrain.py')
+    assert p['sha256']['limit']==sha(D/'echomodel.py')
+    assert [r['name']for r in items[33:]]==list(data['results'])==list(newly)
+    for name,row in data['results'].items():
+        for k in ('redistribute','slot_and_gap'):
+            assert row[k]['n']==65536 and row[k]['raw_changed']==row[k]['new']==row[k]['peak']==0
+        for k,n in [('same_code',65536),('common',40479)]:
+            s=row[k]
+            assert s['n']==n and 0<=s['dark']<=s['new']<=s['raw_changed']<=n
+            if s['new']:bad[name]['split_probe/'+k]=s['new']
+    analysis=read('limiter')
+    for p,h in analysis['inputs'].items():assert sha(D/p)==h
+    assert analysis['cases'].keys()==data['results'].keys()
+    for name,rec in analysis['cases'].items():
+        stat=rec['all']
+        assert stat['with_reach']==rec['gpu_count']==data['results'][name]['same_code']['new']
+        assert stat['with_reach']==stat['without']+stat['added']-stat['removed']
+        assert rec['example']['limited']==data['results'][name]['same_code']['worst']['out']
+    special['limiter']=analysis['cases']
+    special['splitprobe']=data['results']
+
 def run(only_echo=False):
     integrity()
     selected=['echo'] if only_echo else list(extras)
@@ -165,17 +220,11 @@ def run(only_echo=False):
     if only_echo:return
     special={}
     record(special,bad)
-    for phase in extras:
+    for phase in ('echo','residual','recovery'):
         for name in groups[phase][1].split():
             for part in ['fit','test']:
                 assert read('stills_'+phase)[part][name]==read('stills_echo')[part]['bridge']
-    verify_new(items,bad,special,motion)
-    import diacheck
-    special['diagonal']=diacheck.check()
-    for name,data in special['diagonal'].items():
-        if name not in bad:continue
-        for key,stat in data.items():
-            if stat['losses']:bad[name]['local_diagonal/'+key]=len(stat['losses'])
+    ninth(items,bad,special,motion)
     write('all',items)
     write('extended',special)
     write('all_regressions',bad)
