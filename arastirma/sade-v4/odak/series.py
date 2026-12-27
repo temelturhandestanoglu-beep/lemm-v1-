@@ -12,6 +12,7 @@ groups["recovery"] = ("recoveryshader", "reclaim settle hinge balance")
 groups["opening"] = ("openingshader", "joint radial collar rebuild")
 groups["invariant"] = ("invariantshader", "netgain potential bend combined")
 groups["jointfit"] = ("jointshader", "plane facet rivet relief")
+groups["tonal"] = ("tonalshader", "timbre ochre vellum agate")
 def script(phase):
     gen = runpy.run_path(str(D.parent/'izlek/series.py'))
     gen['groups'].update(groups)
