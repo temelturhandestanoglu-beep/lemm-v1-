@@ -1,0 +1,389 @@
+{
+  "model": "silver",
+  "power": 1,
+  "reference": {
+    "build": "83514e247f53c787205c526913ee992b073a7a977bb79bfea6efadd3474f790f",
+    "files": {
+      "direct": "27a19625dc5df7bb57f4edaf466846ce8cd8c0989e34caba4f5c5d9b1824e741",
+      "dlssnr.bin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"
+    },
+    "frames": [
+      "fb365c1fe4c954502778f2fe110f4cf2c5c02e5f0ecd1e104775af95f74b232e",
+      "6aa619dc83fd7d6393e00f5211e54807a7d7d328b7bd833471de5d7ce74c9714",
+      "e27810fc85ba75aadd5de7c64663209a9ea931f1b4d5a0d879178f2561ddffd3",
+      "118f5b53e52bd9b31604f253133997261f399014b2f6c8cc853c5158169250c2",
+      "8942dbef645e9ab0c12389ba0bdb1a0183570506a4ef17032b0c4ff6c4db99c7",
+      "f06952065b0b4048901b4e2a96037036654dfa7971e81c2ecc25de0a9e80e322",
+      "27bfc52bc7ab20db39407e8d404073ca9f112620c9a42747043b0902fcb42b9b",
+      "e9079b61e86006a34084e4a83e63383d972c1553390f05a3e2739b44cdfee6f3"
+    ],
+    "launcher": "68cbe352ef834f10902522f71eb6311f7787bebc78939614ea42c86333d32b19",
+    "measurements": [
+      [
+        0,
+        1,
+        153,
+        0,
+        102214,
+        29,
+        240
+      ],
+      [
+        1,
+        1,
+        153,
+        1,
+        102278,
+        30,
+        239
+      ],
+      [
+        2,
+        1,
+        153,
+        2,
+        102347,
+        29,
+        239
+      ],
+      [
+        3,
+        1,
+        153,
+        3,
+        102100,
+        30,
+        237
+      ],
+      [
+        4,
+        1,
+        153,
+        4,
+        102214,
+        29,
+        237
+      ],
+      [
+        5,
+        1,
+        153,
+        5,
+        102394,
+        30,
+        238
+      ],
+      [
+        6,
+        1,
+        153,
+        6,
+        102181,
+        29,
+        237
+      ],
+      [
+        7,
+        1,
+        153,
+        7,
+        102205,
+        30,
+        237
+      ]
+    ],
+    "private_assets": "ba6d764aee882fb328f7a18e9c53865f331b129a99ed352f64f53d494b10ad0e",
+    "rgba": "cf3b6cc62cb3613747611c8250fd62362904f41cab9e929184c5c0da0732bab7",
+    "trials": {
+      "a": "89200352e136a28474673cd00a924b0ae722e90c929432fad3e3dba4e79e0403",
+      "b": "8ab29972617bbe789ab1ee5bf5add2a3a12f481c8f5c1ccc82d82222d3cfd7bc"
+    }
+  },
+  "rows": {
+    "direct": {
+      "effect": {
+        "constant_chroma_rms": 1.6789180167445046,
+        "constant_luma_rms": 1.0162069363664419,
+        "constant_rms": 1.7849550110122745,
+        "fewer_than_half_length": 11,
+        "lost": 0,
+        "more_than_twice_length": 2,
+        "nonzero_v3": 80080,
+        "points": 80080,
+        "signed_projection_on_v3": 0.9445212362968934,
+        "stable_opposite": 0,
+        "temporal_rms": 0.4325571265968581,
+        "total_rms": 1.8366191927309155
+      },
+      "measure": {
+        "changed_vs_v3": 448521,
+        "colour": {
+          "better": 44210,
+          "new": 21523,
+          "new_peak": {
+            "code": 7,
+            "t": 3,
+            "x": 74,
+            "y": 18
+          },
+          "per_step_new": [
+            3096,
+            1570,
+            7224,
+            1550,
+            3538,
+            395,
+            4150
+          ],
+          "stable": 415513,
+          "wall_peak": {
+            "code": 9,
+            "t": 3,
+            "x": 75,
+            "y": 20
+          },
+          "wall_rms_step": 0.74510378,
+          "worse": 265301
+        },
+        "first_rgb_rms_vs_v3": 0.0,
+        "frame_effect": [
+          2.3313645,
+          2.31988615,
+          2.66314607,
+          2.53189357,
+          2.56531159,
+          2.62276194,
+          2.47604999,
+          2.48368046
+        ],
+        "frame_rms_vs_v3": [
+          0.0,
+          0.60002984,
+          0.50851794,
+          0.89589268,
+          0.60775425,
+          0.63538507,
+          0.61887099,
+          0.79945049
+        ],
+        "max_vs_v3": {
+          "code": 10,
+          "t": 3,
+          "x": 55,
+          "y": 26
+        },
+        "reveal_difference_vs_v3": 1.65602723,
+        "reveal_n": 15624,
+        "reveal_peak_vs_v3": {
+          "code": 10,
+          "t": 3,
+          "x": 55,
+          "y": 26
+        },
+        "rgb": {
+          "better": 36555,
+          "new": 3792,
+          "new_peak": {
+            "code": 8,
+            "t": 3,
+            "x": 75,
+            "y": 19
+          },
+          "per_step_new": [
+            431,
+            655,
+            1395,
+            198,
+            127,
+            44,
+            942
+          ],
+          "stable": 408988,
+          "wall_peak": {
+            "code": 13,
+            "t": 3,
+            "x": 75,
+            "y": 20
+          },
+          "wall_rms_step": 0.59466123,
+          "worse": 258248
+        },
+        "source_chroma_rms": 1.75727469,
+        "source_rgb_rms": 2.50197822,
+        "wall_edges": {
+          "x_boundary": {
+            "delta_vs_source": 0.9948422,
+            "delta_vs_v3": 0.58183724,
+            "edge_rms": 16.2329097,
+            "n": 35248,
+            "reversals": 0
+          },
+          "x_interior": {
+            "delta_vs_source": 0.40091332,
+            "delta_vs_v3": 0.47314729,
+            "edge_rms": 1.96097824,
+            "n": 600600,
+            "reversals": 281
+          },
+          "y_boundary": {
+            "delta_vs_source": 1.1474225,
+            "delta_vs_v3": 0.56335857,
+            "edge_rms": 15.5733729,
+            "n": 37760,
+            "reversals": 1
+          },
+          "y_interior": {
+            "delta_vs_source": 0.38708012,
+            "delta_vs_v3": 0.46330759,
+            "edge_rms": 1.9499764,
+            "n": 599680,
+            "reversals": 72
+          }
+        },
+        "wall_n": 640640,
+        "wall_rgb_rms": 1.83661919
+      }
+    },
+    "v3": {
+      "effect": {
+        "constant_chroma_rms": 1.7545973656164886,
+        "constant_luma_rms": 1.0435849196953342,
+        "constant_rms": 1.877829547183412,
+        "fewer_than_half_length": 0,
+        "lost": 0,
+        "more_than_twice_length": 0,
+        "nonzero_v3": 80080,
+        "points": 80080,
+        "signed_projection_on_v3": 1.0,
+        "stable_opposite": 0,
+        "temporal_rms": 0.3734549562026916,
+        "total_rms": 1.9146050278288242
+      },
+      "measure": {
+        "changed_vs_v3": 0,
+        "colour": {
+          "better": 0,
+          "new": 0,
+          "new_peak": null,
+          "per_step_new": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "stable": 415513,
+          "wall_peak": {
+            "code": 9,
+            "t": 4,
+            "x": 82,
+            "y": 300
+          },
+          "wall_rms_step": 0.45544002,
+          "worse": 0
+        },
+        "first_rgb_rms_vs_v3": 0.0,
+        "frame_effect": [
+          2.3313645,
+          2.29235312,
+          2.64512991,
+          2.65061473,
+          2.49782848,
+          2.48388229,
+          2.67756704,
+          2.65001535
+        ],
+        "frame_rms_vs_v3": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "max_vs_v3": {
+          "code": 0,
+          "t": 0,
+          "x": 0,
+          "y": 0
+        },
+        "reveal_difference_vs_v3": 0.0,
+        "reveal_n": 15624,
+        "reveal_peak_vs_v3": {
+          "code": 0,
+          "t": 1,
+          "x": 32,
+          "y": 21
+        },
+        "rgb": {
+          "better": 0,
+          "new": 0,
+          "new_peak": null,
+          "per_step_new": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "stable": 408988,
+          "wall_peak": {
+            "code": 9,
+            "t": 4,
+            "x": 80,
+            "y": 300
+          },
+          "wall_rms_step": 0.37357391,
+          "worse": 0
+        },
+        "source_chroma_rms": 1.80953761,
+        "source_rgb_rms": 2.53262164,
+        "wall_edges": {
+          "x_boundary": {
+            "delta_vs_source": 0.97859718,
+            "delta_vs_v3": 0.0,
+            "edge_rms": 16.28127366,
+            "n": 35248,
+            "reversals": 0
+          },
+          "x_interior": {
+            "delta_vs_source": 0.39862261,
+            "delta_vs_v3": 0.0,
+            "edge_rms": 1.96291203,
+            "n": 600600,
+            "reversals": 194
+          },
+          "y_boundary": {
+            "delta_vs_source": 1.10250581,
+            "delta_vs_v3": 0.0,
+            "edge_rms": 15.62853237,
+            "n": 37760,
+            "reversals": 0
+          },
+          "y_interior": {
+            "delta_vs_source": 0.37917383,
+            "delta_vs_v3": 0.0,
+            "edge_rms": 1.9504947,
+            "n": 599680,
+            "reversals": 26
+          }
+        },
+        "wall_n": 640640,
+        "wall_rgb_rms": 1.91460503
+      }
+    }
+  },
+  "sources": {
+    "direct_wall.py": "cfd435ae083420406f41a0d629c2b2a49311b4e4356c17435c4cadc31c262344",
+    "matched.py": "b346c51396e693b9f98f34db5a7350de73e959648858bf38d74596364a5c555d",
+    "silver-1-v3-chime-event.json": "74409b946fe897183dc52718e33d3189766f297c41baa7ba85f5fb293c4d821c",
+    "silver.json": "0674e76853a31c3304768d87449b83552a87f4e05b85ebfd3c52fb9a111bb22b",
+    "static.py": "44ab46f7d783b1a4b0078e47423629cdb8e4913d70ce0be8053de49185974856"
+  }
+}

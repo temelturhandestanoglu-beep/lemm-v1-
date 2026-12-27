@@ -235,3 +235,14 @@ Gaussian'ın ilk açılışta en büyük ek izi 5. karede ortalama 2,2726 koddu.
 **3,00'da sabit etki de zayıfladı.** Spar'ın sabit bileşeni V3'e göre Small'da %28,60, Silver'da %24,04 küçük. Alıcı onarımı ile toplam düşüş sırasıyla %31,62 ve %26,72. Aynı bölgede onarımlı 3,00'ın sabit bileşeni onarımlı 2,00'ın bile altına indi. Bu dar sahnede daha az titreşimi tek başına kazanım saymıyoruz. Renk ve parlaklık etkisi iki modelde aynı oranda değişmediği için genel bir güç çarpanı uygulamadık.
 
 [Silver iki durumlu Tek Akış](stream42/silver-stream.json) için ayrı kayıt başlatıcısı da ikinci kez aynı çıktıyı ve aynı ağ girişlerini üretti. Bu, sayaç müdahalesi veya tek ortak durum deneyiyle karıştırılmamalıdır.
+
+## Sabit 1,00 · Gerçek tek geçiş kendi başına yeterli mi?
+
+[Small](seed42/small-direct-wall.json) ve [Silver](seed42/silver-direct-wall.json) için bağımsız başlatıcıdaki gerçek doğal tek geçişler iki kez aynı RGBA8 çıkışını verdi. Her sekiz karelik koşuda sekiz komut zinciri ve yedi geçmiş tüketimi var. Aynı şeritli sahnede, her iki modelin de kendi V3 1,00 gösterimi daha az dalgalandı.
+
+| Doğrudan ağ | V3 sabit duvar adımı | Tek geçiş | Fark | Renk adımı değişimi | Yeni renk olayı |
+|---|---:|---:|---:|---:|---:|
+| Small | 0,42404 | 0,59647 | +%40,66 | +%42,57 | 33.385 |
+| Silver | 0,37357 | 0,59466 | +%59,18 | +%63,60 | 21.523 |
+
+[Silver ortak kimlik ilk koşusu](seed42/silver-first.json) da [819.200 pikselde tam eşleşme](seed42/silver-first-quality.json) verdi. Ayrı kimliklerle karşılaştırıldığında 2. karede her iki giriş de aynı, fakat ağ yanıtının 102.391 pikseli farklı. Ortak kimlik deneyinin Silver tekrarı ayrı kanıttır. Yukarıdaki duvar değerleri iki kez çalıştırılan **doğrudan** ağa aittir. Hedefe tam eşleşme ile V3 dalgalanma koşulunun birlikte sağlanamadığı bu sahnede, gerçek ölçümü koruyan ayrıca bir gösterim hesabı gerekecek. Aynı ağın doğrudan çıkışını NVIDIA olarak adlandırmıyoruz.
