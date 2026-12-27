@@ -7,14 +7,15 @@ import reach25 as r
 from reach25 import t,w,c,replace,NETS
 import postmerge25 as pm
 from summary import D,sha
-NAMES=('plum','echo','domain','accord')
+NAMES=('plum','echo','domainfix','accordfix')
 RADII={'echo':0,'domain':2,'accord':1}
 MARKER='vec3 v4_picture(vec3 x,vec3 p,vec3 q){'
 
 
 def directions(radius):
     d=4-radius
-    e=9-radius
+    # Outside the central 16 rows the horizontal footprint narrows.
+    e=9 if radius==0 else 5-radius
     return [(-d,-d),(d,-d),(-d,d),(d,d),(e,0),(-e,0),(0,e),(0,-e)]
 
 
@@ -73,6 +74,7 @@ CHECK="""precise vec3 newGain26=(pc.slot==1u?nowL:otherL)/(inL*(1.-inL)+floorT);
 
 
 def model(src,k):
+    k=k.removesuffix('fix')
     rad=RADII[k]
     if rad:
         src=replace(src,MARKER,helpers(rad)+(PHASE if k=='accord' else '')+MARKER)
@@ -94,7 +96,7 @@ def laws(src):
 
 
 def sources():
-    return {**r.sources(),**{k:sha(D/k)for k in ('LOCAL26-PLAN.md','local26.py','test_local26.py',
+    return {**r.sources(),**{k:sha(D/k)for k in ('LOCAL26-PLAN.md','FOOTPRINT26.md','local26.py','test_local26.py',
         'postmerge25.py','evidence/reach25stats.json','evidence/shared25stats.json',
         'evidence/phaseveil25_score.json','evidence/blockrisk25.json')}}
 

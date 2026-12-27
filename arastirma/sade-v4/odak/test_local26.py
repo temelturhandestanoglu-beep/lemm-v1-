@@ -30,9 +30,20 @@ class Test(unittest.TestCase):
         base=l.model(l.template(),'echo')
         for k in l.NAMES[1:]:
             src=l.model(l.template(),k)
-            self.assertEqual('predicted26'in src,k!='domain')
+            self.assertEqual('predicted26'in src,k!='domainfix')
             self.assertEqual('matches26('in src,k!='echo')
             self.assertIn('aL<=.75',src)
-            self.assertEqual('shadow26'in src,k=='accord')
+            self.assertEqual('shadow26'in src,k=='accordfix')
             for op in ('barrier()', 'imageStore(', 'imageLoad(', 'texelFetch(', 'texture('):
                 self.assertEqual(src.count(op),base.count(op))
+
+    def test_former_failure(self):
+        from summary import read,D,sha
+        saved=read('local26stats')['capture']['sources']
+        for filename in ('local26.py','test_local26.py'):
+            self.assertEqual(saved[filename],sha(D/'evidence/retired26'/(filename+'.txt')))
+        self.assertEqual(l.directions(0)[4:],[(9,0),(-9,0),(0,9),(0,-9)])
+        self.assertEqual(l.directions(1)[4],(4,0))
+        self.assertEqual(l.directions(2)[4],(3,0))
+
+if __name__=='__main__':unittest.main()
