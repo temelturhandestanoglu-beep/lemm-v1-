@@ -1,0 +1,90 @@
+{
+ "inputs": {
+  "transportfit.py": "cb548718a3a7005cbdc7b04d0557903e537a94918ff6f26ffd9dd0495e5aa1c3",
+  "flowmodel.py": "302cbe51eec41dd90320106c81a4274c013fc74ace295cdd288d508f519c7093",
+  "../koruma/pins.json": "19c83b4264ec1e6b7647f04cfc72491a30d761da69ab0f7ec846fc4f35cbd49f",
+  "calibration.py": "deb6364dc332d7bd4953ccbadbbcc820206d83184607c01681af903030dd7858",
+  "bandmodel.py": "ab622f03e9f4cb5712a043373670f9a6085bb934fd7ae0faae618d468053bb96",
+  "bandbasis.py": "65bd020440e4d083f20b0949209f15932a2d72dbeb2c8074c09f65f9645d049d",
+  "bandplan.py": "9b2ea04948c1e94439787cab941cbd22c65071e8fafb036de0257741f5308f1d",
+  "evidence/bandfit.json": "3f7d15bf2a49464a1a0c46d6ef25015c0bbd968d9cb87041654369dd49dd0316",
+  "bandsteps.py": "bc400e4cfdd76fbdfd36fadfc1a22aa8509db4c239e75ee06ae9210f49d5a4c2",
+  "tonalmodel.py": "8c469c32c7161358e4d2660777cb7eb98173769c66b8cec661d75e5d95574343",
+  "tonaltrain.py": "b5173defe77a725d1bc0e9ff93b96e095aa2a0460c3dbb2ed67eeb90aeeead4e",
+  "echomodel.py": "ffa088f3aca04f97a8e6f420b47f2e0008b7558df284e886e2d3f46778124c7e",
+  "jointmodel.py": "bb04497cd6b1e3522f538e005617a9b7828cca7c73a442e9fe08fe34eafeb9ca",
+  "evidence/agreementfit.json": "92a94ed60afa737d62bc0d58c5e2e7816633101b83b239c387710ee5e685efd8",
+  "evidence/tonalfit.json": "94382f317dde7ef9e8cfcbc5f2a3a98d08869b89585a452788912530344e4275",
+  "evidence/jointweights.json": "bf09a72015ce65e302d84eb915804d0e9367fd4bd81f390e64257db2ac5a12c5",
+  "evidence/tonalanchor.json": "93b82248f741fe7efeca116a16931fa8d733c60531d2ece860137aabfa499e81",
+  "../koruma/quiet/quiet.py": "93c50133ee15dbc25963fd0f97ed52e8e721f2095c2eb486167ad6e7569f3558",
+  "bandphase.py": "c676f7f5d4f943abbe8c30a13bdf6255cc88ed82960eca5e594de9066fb9196b",
+  "steps": "a1a6b29b67dccfe72ccd8a80f0d2e5a2221498681ece558c252ac7c5368a465e"
+ },
+ "names": [
+  "V3",
+  "ochre",
+  "axial",
+  "sector",
+  "canal",
+  "ellipse",
+  "quartz"
+ ],
+ "n": 183768,
+ "stable": 141141,
+ "new": [
+  0,
+  7278,
+  13320,
+  5259,
+  6191,
+  5260,
+  7266
+ ],
+ "integrated_stable": 137737.85104179382,
+ "expected": [
+  0.0,
+  7059.050733566284,
+  12821.55214881897,
+  5196.9787311553955,
+  6292.144810676575,
+  6296.183767318726,
+  8411.608695983887
+ ],
+ "possible": [
+  0,
+  83147,
+  74262,
+  76081,
+  87103,
+  71079,
+  90342
+ ],
+ "persistent": [
+  0,
+  0,
+  336,
+  0,
+  0,
+  0,
+  0
+ ],
+ "masked": [
+  0,
+  75869,
+  60942,
+  70822,
+  80912,
+  65819,
+  83076
+ ],
+ "ties": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ]
+}

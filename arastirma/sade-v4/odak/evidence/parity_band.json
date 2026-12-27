@@ -1,0 +1,3001 @@
+{
+  "seed": 310219,
+  "extra_seed": 17753,
+  "strength": 3.0,
+  "grouped": true,
+  "limit_rgb8": 0.0001,
+  "dark_seed": 1243709,
+  "directions": [
+    "independent",
+    "converging",
+    "turning"
+  ],
+  "histories": [
+    "neutral",
+    "open",
+    "partial",
+    "disabled"
+  ],
+  "summary": {
+    "sector": {
+      "common": {
+        "channels": 5351904,
+        "over_limit": 0,
+        "max_rgb8": 6.079673767089844e-05,
+        "fp16_changed": 92,
+        "fp16_tie": 68,
+        "rgb8_changed": 1,
+        "rgb8_max": 1
+      },
+      "dark_motion": {
+        "channels": 589824,
+        "over_limit": 0,
+        "max_rgb8": 3.7997961044311523e-06,
+        "fp16_changed": 7,
+        "fp16_tie": 7,
+        "rgb8_changed": 0,
+        "rgb8_max": 0
+      },
+      "all": {
+        "channels": 5941728,
+        "over_limit": 0,
+        "max_rgb8": 6.079673767089844e-05,
+        "fp16_changed": 99,
+        "fp16_tie": 75,
+        "rgb8_changed": 1,
+        "rgb8_max": 1
+      }
+    },
+    "canal": {
+      "common": {
+        "channels": 5351904,
+        "over_limit": 0,
+        "max_rgb8": 4.559755325317383e-05,
+        "fp16_changed": 115,
+        "fp16_tie": 76,
+        "rgb8_changed": 0,
+        "rgb8_max": 0
+      },
+      "dark_motion": {
+        "channels": 589824,
+        "over_limit": 0,
+        "max_rgb8": 3.7997961044311523e-06,
+        "fp16_changed": 0,
+        "fp16_tie": 0,
+        "rgb8_changed": 0,
+        "rgb8_max": 0
+      },
+      "all": {
+        "channels": 5941728,
+        "over_limit": 0,
+        "max_rgb8": 4.559755325317383e-05,
+        "fp16_changed": 115,
+        "fp16_tie": 76,
+        "rgb8_changed": 0,
+        "rgb8_max": 0
+      }
+    },
+    "ellipse": {
+      "common": {
+        "channels": 5351904,
+        "over_limit": 12,
+        "max_rgb8": 0.00012159347534179688,
+        "fp16_changed": 123,
+        "fp16_tie": 53,
+        "rgb8_changed": 4,
+        "rgb8_max": 1
+      },
+      "dark_motion": {
+        "channels": 589824,
+        "over_limit": 0,
+        "max_rgb8": 3.7997961044311523e-06,
+        "fp16_changed": 1,
+        "fp16_tie": 1,
+        "rgb8_changed": 0,
+        "rgb8_max": 0
+      },
+      "all": {
+        "channels": 5941728,
+        "over_limit": 12,
+        "max_rgb8": 0.00012159347534179688,
+        "fp16_changed": 124,
+        "fp16_tie": 54,
+        "rgb8_changed": 4,
+        "rgb8_max": 1
+      }
+    },
+    "quartz": {
+      "common": {
+        "channels": 5351904,
+        "over_limit": 0,
+        "max_rgb8": 7.599592208862305e-05,
+        "fp16_changed": 168,
+        "fp16_tie": 93,
+        "rgb8_changed": 2,
+        "rgb8_max": 1
+      },
+      "dark_motion": {
+        "channels": 589824,
+        "over_limit": 0,
+        "max_rgb8": 3.7997961044311523e-06,
+        "fp16_changed": 2,
+        "fp16_tie": 2,
+        "rgb8_changed": 0,
+        "rgb8_max": 0
+      },
+      "all": {
+        "channels": 5941728,
+        "over_limit": 0,
+        "max_rgb8": 7.599592208862305e-05,
+        "fp16_changed": 170,
+        "fp16_tie": 95,
+        "rgb8_changed": 2,
+        "rgb8_max": 1
+      }
+    }
+  },
+  "numpy": "2.3.5",
+  "driver": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "compiler": "Glslang Version: 11:15.2.0",
+  "sha256": {
+    "runner": "e80fa8ba104feb664458a982504d97f319adecd7f29681a1f236ac42c1d11351",
+    "base": "5c07778530b957a40357e252f271bbdd807f2d1f6eea930f26d167c6744c4123",
+    "reader": "6e21807206fcb2ef0332b8e787946ed26653ec2931527787c992d12b512cd1ea",
+    "echo": "883f3d639cbea7ba2ba66daece03bb633c9f97cf0a3424ae4a2c574c947c8a54",
+    "limit": "ffa088f3aca04f97a8e6f420b47f2e0008b7558df284e886e2d3f46778124c7e",
+    "prior": "9b09e4a173052971e8261980eab7090668c72332e3fef39fda888afe21e49d0f",
+    "jointmodel": "bb04497cd6b1e3522f538e005617a9b7828cca7c73a442e9fe08fe34eafeb9ca",
+    "jointfit": "9255d7762d9f0b0a3fb210208d0f16d10e1b37b96dcc137d82b0dae57e986cc4",
+    "jointshader": "e675eddc3477906e95d6f1404ffaf5cd0319284807835837a6a0e25378880fc3",
+    "jointparity": "8a8a876d6d83b84e46425c09f3a4d55544445fb7716b3ea0fea1cec93b0a2a9d",
+    "residualshader": "e5230cb30b5b003139a6fe8f9864b311b23a96f394d50b7fd67e0353452094d9",
+    "echoshader": "dba8392021a4160dd000863961a2ae13b44aa6fd2d3506e735414ca61ba4a97e",
+    "fitshader": "91c52b24ac7d0a07b1bbb512b1405754f59a89d38ac8377e6da4e5ac260f089f",
+    "shader_parent": "6a6ae76de66aa7c79d06aa019695816d257b94cbaab17dd2ec88158477665e7d",
+    "residualmodel": "0356b45fc3c53e0a4be5ea3f876875c69c4ac319ff08c40803ebcf617819aa05",
+    "tonalfit": "7714f809c30e0d01f02718ed5388bcc46158067b20c2984451715404825b4a11",
+    "tonalanchor": "505fdf6247629c363bdf138f44356259e74804a4e759b806253f9e8c04ba36c6",
+    "tonalbound": "572dfce79efee445039422724ef31449d6c679e4ec42cfe5f286d0feb5b5ae4b",
+    "frontier": "6896e49923ab7de4daae4939e3ae246e68d2c0f13f6932e22b25731c7229e75d",
+    "evidence/weights.json": "56ba7e6992df9552fefb2ce2bd94519126a32ed84f281175d4f1f039f2b0eca5",
+    "evidence/gradweights.json": "9ce55df2f820cda5506de39a58f532a1f2cda2b74831b51498efc25bb605f130",
+    "evidence/jointweights.json": "bf09a72015ce65e302d84eb915804d0e9367fd4bd81f390e64257db2ac5a12c5",
+    "evidence/residualweights.json": "46ad769d946eed0205a57497974e6f2f62d1b163b8c582c8a653c028ed227a5c",
+    "evidence/tonalfit.json": "94382f317dde7ef9e8cfcbc5f2a3a98d08869b89585a452788912530344e4275",
+    "evidence/tonalanchor.json": "93b82248f741fe7efeca116a16931fa8d733c60531d2ece860137aabfa499e81",
+    "evidence/tonalmoments.json": "132ef59dd3f38c933c590f5b9c18db370f2a810eeb304f0412a979f5309ee5a6",
+    "tonalparity": "be329cc80a8f4bc84519a243c3ea3a3dd3028acd9f176859d932c338f7a3da57",
+    "tonalmodel": "8c469c32c7161358e4d2660777cb7eb98173769c66b8cec661d75e5d95574343",
+    "tonalshader": "d95eccd46c821a585d88cf807c8ef0de7014bc9fbbde4e6c25b44446f6262ed9",
+    "agreementfit": "46973b220cd9533db2295df6fbb170392960ada2cb31dced96e2daf5061888b5",
+    "transportfit": "cb548718a3a7005cbdc7b04d0557903e537a94918ff6f26ffd9dd0495e5aa1c3",
+    "tonaltrain": "b5173defe77a725d1bc0e9ff93b96e095aa2a0460c3dbb2ed67eeb90aeeead4e",
+    "tonal_record": "ed0156e8c2f41c0c9811d0d981fe45464cc05ae5fad9daad3542292b4cc8cc44",
+    "il": "1862401e3660e04885a8fb3f4e128c10400061afbf084e990dfed2f65c074053",
+    "../izlek/shader.py": "121d01908925c911bf6e17bf602c4c0dde105cc7194fdfe89198e805fe9d09ae",
+    "../eksen/ridge.py": "6b8fb2b55dde77f3a0017d9244edd6514523a744d60e6bd2b5d743867dd6b0cb",
+    "../eksen/flex.py": "ece61a8fd03a9c7a259bf197cc9c95c274506d0b4b47111ca61b3f91128f264b",
+    "../eksen/model.py": "efc5ee9f5bc0c5d626a7aa60bc8ad32492e13a2ca4f0a147aba37a2634e86b64",
+    "../eksen/center.py": "4d923938b34e4d28ec34d28bc4d557c3438657313ede44b71635fa50d3b4cde5",
+    "../eksen/shader.py": "16927d005b5bb1b7b42d5fa041003d9dfde418348d8e80ae9bb1d99b7031ad7d",
+    "../omuz/combined.py": "19914bd837af3fb549855374e8d3f83a5fa7155bf7bd70b4b7030fff353ee325",
+    "../omuz/temporal.py": "5711fdf3b1355679a314794c2c285c57fd20bd2a8eb1549fe7383f19bd9e43f9",
+    "../omuz/spatial.py": "06d256e1ec47a67c314fe7fe4496e672be7a462e1b904968fd69024d6cc12324",
+    "../omuz/main.py": "c628551e2997a6177fc4df0bcf63b7e8e4b82110043f9da855646ed1aa2a06b5",
+    "../yuvarlak/fifth.py": "27f99139f6b4aa5ee7de78efcff53f1c5d463dba6f3131e29eba868c77c6d351",
+    "../yuvarlak/fourth.py": "50599fb107b5e8c974b1a823a56013355182bbe8c4e59690bc7b256fb01555b6",
+    "../yuvarlak/third.py": "82885763c640ded57e5f7ed583f77fc12593a1d149c74aea06aa100f20dad0cc",
+    "../yuvarlak/second.py": "053b37d2547997b49c1eae5ba5471badfeb646c096a8e336f1a368e91766483d",
+    "../yuvarlak/make.py": "ecebeec233f379150c4082812a98ce4acd310f2940fcee0f5ca59c54e7e50cad",
+    "../ayrim/fourth.py": "c13dec55f4f1dcc21c5cf8dcd9a29004d90be50e6bac7f9032015a0b8cbdfd7a",
+    "../ayrim/third.py": "31b4000de92fc8d9af3868f9fd7bd15ff9e8b9d385d97ada78334acceb84a476",
+    "../ayrim/second.py": "215ff205a605962a83c9ed32a849cc833f0b5bd42001c3f481f50dbf965bbb1f",
+    "../ayrim/make.py": "e96d810aa29c4ba38deecdb3e5b70688073c46c9bda32f8157febb5a1856d843",
+    "../bagimsiz/fourth.py": "9e7bb3d14fee46a87f9b519fee22066b8f8e69fb5b3c2295318308722c6b8045",
+    "../bagimsiz/third.py": "f4ea486304ec20fde7dc02c4e6b10d2eb3e05f872c78d97b8438820d90efd7bd",
+    "../bagimsiz/second.py": "ba2c7cc5f5bafc717b65cc2c9583bd5c75f74bd003c6d3da9a8b6ef281af7372",
+    "../bagimsiz/make.py": "4c82c4bad4776b7675518426dfe0585a4f358aa949297d3ff5e374bb2b1538c1",
+    "../eksen/evidence/fit.json": "afa613aa68cc822e68349666c3ec2216d4fd7fbb90dc7d383d982deed0e33841",
+    "../eksen/evidence/joint.json": "f3ea4cd7f3d6cb6a0183200c64a2ad7ff94cf19e57199b7c38f9fed0e1d130a0",
+    "evidence/agreementfit.json": "92a94ed60afa737d62bc0d58c5e2e7816633101b83b239c387710ee5e685efd8",
+    "evidence/transportfit.json": "c2e98586d90493b30765e001cd5a635331915f335437ab623e5e99bef34e6d3b",
+    "agreementfit.py": "46973b220cd9533db2295df6fbb170392960ada2cb31dced96e2daf5061888b5",
+    "transportfit.py": "cb548718a3a7005cbdc7b04d0557903e537a94918ff6f26ffd9dd0495e5aa1c3",
+    "tonalfit.py": "7714f809c30e0d01f02718ed5388bcc46158067b20c2984451715404825b4a11",
+    "tonaltrain.py": "b5173defe77a725d1bc0e9ff93b96e095aa2a0460c3dbb2ed67eeb90aeeead4e",
+    "frontier.py": "6896e49923ab7de4daae4939e3ae246e68d2c0f13f6932e22b25731c7229e75d",
+    "echomodel.py": "ffa088f3aca04f97a8e6f420b47f2e0008b7558df284e886e2d3f46778124c7e",
+    "../omuz/still.py": "6033391b8a6346f03afe6d77394c00f275a60b4ebeb385a84109cd99d359ff2e",
+    "../koruma/settled.py": "eb891685ee37284f10b95271cbce3b72aa53bc684dc80c82cc5893ddc99ec3e3",
+    "../koruma/pins.json": "19c83b4264ec1e6b7647f04cfc72491a30d761da69ab0f7ec846fc4f35cbd49f",
+    "flowparity": "c9e2e216a81bbfc44b49e962729d1b4fc1d77a882803376b55a8be5ed81fe7e5",
+    "flowmodel": "302cbe51eec41dd90320106c81a4274c013fc74ace295cdd288d508f519c7093",
+    "flowshader": "ef0511bcc30a4eb0a77356f365c56c0d157c5a203fef54f1304028720b054ae4",
+    "test": "a4f54ab3d67e7227f6da499f6de83151cbb7e92a143d1df539520378c546b14f",
+    "candidate": "ab622f03e9f4cb5712a043373670f9a6085bb934fd7ae0faae618d468053bb96",
+    "shader": "1f04422e939a0fb4851a6a749e7df84b55cb2d28c83d08eca70a2933d7bbc535",
+    "bandplan": "9b2ea04948c1e94439787cab941cbd22c65071e8fafb036de0257741f5308f1d",
+    "bandfit": "b5c44ae6d9afb16b7fc6dc20f9b10499b8f7516b6d3d890eb69450b9f57387c8",
+    "bandbasis": "65bd020440e4d083f20b0949209f15932a2d72dbeb2c8074c09f65f9645d049d",
+    "features": "65bd020440e4d083f20b0949209f15932a2d72dbeb2c8074c09f65f9645d049d",
+    "flow_record": "b0e0b3ce02a3be200fa20267f3099218546c98f4d428537d074da563755ec38b",
+    "evidence/bandfit.json": "3f7d15bf2a49464a1a0c46d6ef25015c0bbd968d9cb87041654369dd49dd0316",
+    "bandfit.py": "b5c44ae6d9afb16b7fc6dc20f9b10499b8f7516b6d3d890eb69450b9f57387c8",
+    "bandbasis.py": "65bd020440e4d083f20b0949209f15932a2d72dbeb2c8074c09f65f9645d049d",
+    "slots": "e9c813b2f94494bd8743c7314af5ac66f234edd0a27204cef6b584007b97472d",
+    "measured": "4df8547be7e1883f7cebfa457cf7c9523130486ab4b08c7efb1c3030ed561fa1",
+    "independent_raw": "a425065220c90ae2ed8b11ffe1ebd1425b2563d5470ecf395eed4ad311e330c3",
+    "disabled": "06c37596da6c3475b9b4bcd4734dbce14bd6125e68c3b1a0d272d1d4077f55e1",
+    "dark_motion": "4233c09b5c5fb82dc6d2e9512291a9b4fe333f8530b67d4b1a2b7ea873ea2c63"
+  },
+  "results": {
+    "sector": {
+      "clean": "b30f2c91b0aa5dda8c55151b11bf2d0aa043319610a755ceaf7ad775126dacb5",
+      "kernel": "c7b80bec2027ae973b9b1d723bafacd10f510ba8a9aa97c6d3c7baa574d87703",
+      "spirv": "62bbf8e6f36cefda37f9c3c83b1294de7852d78e3d51b1432a8254882e5877ad",
+      "slots": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 6.079673767089844e-05,
+          "worst": {
+            "index": 2078,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.6688928008079529,
+                0.025190114974975586,
+                0.9383379817008972
+              ],
+              [
+                0.47238773107528687,
+                0.0520210862159729,
+                0.7202847599983215
+              ],
+              [
+                0.8611487150192261,
+                0.9138717651367188,
+                0.2725173234939575
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.8805816173553467,
+            "vulkan": 0.8805818557739258,
+            "raw": [
+              -0.196533203125,
+              0.026824951171875,
+              -0.218017578125
+            ],
+            "past": [
+              -0.210205078125,
+              0.0277557373046875,
+              -0.23388671875
+            ],
+            "age": 0.0,
+            "change": -1.0,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4820,
+            "vulkan_ties": 4816,
+            "changed": 10,
+            "changed_at_tie": 7,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 6.079673767089844e-05,
+          "worst": {
+            "index": 34747,
+            "channel": "R",
+            "x_p_q": [
+              [
+                0.10980392247438431,
+                0.10980392247438431,
+                0.10980392247438431
+              ],
+              [
+                0.11764705926179886,
+                0.11764705926179886,
+                0.11764705926179886
+              ],
+              [
+                0.9450980424880981,
+                0.9450980424880981,
+                0.9450980424880981
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.9055007696151733,
+            "vulkan": 0.9055010080337524,
+            "raw": [
+              0.82763671875,
+              0.82763671875,
+              0.82763671875
+            ],
+            "past": [
+              0.86669921875,
+              0.8359375,
+              0.84814453125
+            ],
+            "age": 0.0,
+            "change": -1.0,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4760,
+            "vulkan_ties": 4769,
+            "changed": 14,
+            "changed_at_tie": 9,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        }
+      ],
+      "measured": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 6.079673767089844e-05,
+          "worst": {
+            "index": 2078,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.6688928008079529,
+                0.025190114974975586,
+                0.9383379817008972
+              ],
+              [
+                0.47238773107528687,
+                0.0520210862159729,
+                0.7202847599983215
+              ],
+              [
+                0.8611487150192261,
+                0.9138717651367188,
+                0.2725173234939575
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.8816752433776855,
+            "vulkan": 0.8816754817962646,
+            "raw": [
+              -0.196533203125,
+              0.026824951171875,
+              -0.218017578125
+            ],
+            "past": [
+              -0.210205078125,
+              0.0277557373046875,
+              -0.23388671875
+            ],
+            "age": 0.0,
+            "change": 0.0053826021030545235,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4818,
+            "vulkan_ties": 4817,
+            "changed": 9,
+            "changed_at_tie": 6,
+            "max_rgb8": 0.0311279296875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 6.079673767089844e-05,
+          "worst": {
+            "index": 34747,
+            "channel": "R",
+            "x_p_q": [
+              [
+                0.10980392247438431,
+                0.10980392247438431,
+                0.10980392247438431
+              ],
+              [
+                0.11764705926179886,
+                0.11764705926179886,
+                0.11764705926179886
+              ],
+              [
+                0.9450980424880981,
+                0.9450980424880981,
+                0.9450980424880981
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.9055007696151733,
+            "vulkan": 0.9055010080337524,
+            "raw": [
+              0.82763671875,
+              0.82763671875,
+              0.82763671875
+            ],
+            "past": [
+              0.86669921875,
+              0.8359375,
+              0.84814453125
+            ],
+            "age": 0.0,
+            "change": 0.0117647061124444,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4769,
+            "vulkan_ties": 4775,
+            "changed": 14,
+            "changed_at_tie": 11,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 1,
+            "rounded_rgb8_max": 1
+          },
+          "failed_channels": []
+        }
+      ],
+      "independent_raw": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 6.079673767089844e-05,
+          "worst": {
+            "index": 34747,
+            "channel": "R",
+            "x_p_q": [
+              [
+                0.10980392247438431,
+                0.10980392247438431,
+                0.10980392247438431
+              ],
+              [
+                0.11764705926179886,
+                0.11764705926179886,
+                0.11764705926179886
+              ],
+              [
+                0.9450980424880981,
+                0.9450980424880981,
+                0.9450980424880981
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.9055007696151733,
+            "vulkan": 0.9055010080337524,
+            "raw": [
+              0.056243896484375,
+              0.1466064453125,
+              -0.1343994140625
+            ],
+            "past": [
+              0.007228851318359375,
+              0.00830078125,
+              0.0078582763671875
+            ],
+            "age": 0.0,
+            "change": 0.0117647061124444,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4806,
+            "vulkan_ties": 4803,
+            "changed": 7,
+            "changed_at_tie": 5,
+            "max_rgb8": 0.0311279296875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 6.079673767089844e-05,
+          "worst": {
+            "index": 2078,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.6688928008079529,
+                0.025190114974975586,
+                0.9383379817008972
+              ],
+              [
+                0.47238773107528687,
+                0.0520210862159729,
+                0.7202847599983215
+              ],
+              [
+                0.8611487150192261,
+                0.9138717651367188,
+                0.2725173234939575
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.8821014165878296,
+            "vulkan": 0.8821016550064087,
+            "raw": [
+              -0.0309295654296875,
+              -0.061248779296875,
+              0.16064453125
+            ],
+            "past": [
+              0.384521484375,
+              0.86083984375,
+              -0.444580078125
+            ],
+            "age": 0.0,
+            "change": 0.014988526701927185,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4766,
+            "vulkan_ties": 4774,
+            "changed": 15,
+            "changed_at_tie": 13,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        }
+      ],
+      "disabled": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 6.079673767089844e-05,
+          "worst": {
+            "index": 2078,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.6688928008079529,
+                0.025190114974975586,
+                0.9383379817008972
+              ],
+              [
+                0.47238773107528687,
+                0.0520210862159729,
+                0.7202847599983215
+              ],
+              [
+                0.8611487150192261,
+                0.9138717651367188,
+                0.2725173234939575
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.8821014165878296,
+            "vulkan": 0.8821016550064087,
+            "raw": [
+              0.1943359375,
+              -0.1353759765625,
+              0.0013360977172851562
+            ],
+            "past": [
+              -0.210205078125,
+              0.0277557373046875,
+              -0.23388671875
+            ],
+            "age": 0.0,
+            "change": 0.0053826021030545235,
+            "usable": false
+          },
+          "fp16": {
+            "numpy_ties": 4809,
+            "vulkan_ties": 4807,
+            "changed": 10,
+            "changed_at_tie": 6,
+            "max_rgb8": 0.0311279296875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 6.079673767089844e-05,
+          "worst": {
+            "index": 2078,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.6688928008079529,
+                0.025190114974975586,
+                0.9383379817008972
+              ],
+              [
+                0.47238773107528687,
+                0.0520210862159729,
+                0.7202847599983215
+              ],
+              [
+                0.8611487150192261,
+                0.9138717651367188,
+                0.2725173234939575
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.8821014165878296,
+            "vulkan": 0.8821016550064087,
+            "raw": [
+              -0.0309295654296875,
+              -0.061248779296875,
+              0.16064453125
+            ],
+            "past": [
+              0.384521484375,
+              0.86083984375,
+              -0.444580078125
+            ],
+            "age": 0.0,
+            "change": 0.014988526701927185,
+            "usable": false
+          },
+          "fp16": {
+            "numpy_ties": 4761,
+            "vulkan_ties": 4770,
+            "changed": 13,
+            "changed_at_tie": 11,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        }
+      ],
+      "dark_motion": [
+        {
+          "pixels": 98304,
+          "channels": 294912,
+          "over_limit": 0,
+          "max_rgb8": 3.7997961044311523e-06,
+          "worst": {
+            "index": 82,
+            "channel": "B",
+            "x_p_q": [
+              [
+                0.09019608050584793,
+                0.019607843831181526,
+                0.15294118225574493
+              ],
+              [
+                0.09026414155960083,
+                0.019232606515288353,
+                0.15384435653686523
+              ],
+              [
+                0.09433241188526154,
+                0.030128110200166702,
+                0.14331836998462677
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.14512255787849426,
+            "vulkan": 0.14512254297733307,
+            "raw": [
+              6.80685043334961e-05,
+              -0.0003752708435058594,
+              0.0009031295776367188
+            ],
+            "past": [
+              3.5822391510009766e-05,
+              -0.0031528472900390625,
+              -0.0015611648559570312
+            ],
+            "age": 0.25,
+            "change": 0.0058823530562222,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 22,
+            "vulkan_ties": 27,
+            "changed": 3,
+            "changed_at_tie": 3,
+            "max_rgb8": 0.0311279296875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": [],
+          "direction": {
+            "independent": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 2,
+              "fp16_tie": 2,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "converging": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 1,
+              "fp16_tie": 1,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "turning": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          },
+          "history": {
+            "neutral": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 2,
+              "fp16_tie": 2,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "open": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 1,
+              "fp16_tie": 1,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "partial": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "disabled": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          }
+        },
+        {
+          "pixels": 98304,
+          "channels": 294912,
+          "over_limit": 0,
+          "max_rgb8": 3.7997961044311523e-06,
+          "worst": {
+            "index": 740,
+            "channel": "B",
+            "x_p_q": [
+              [
+                0.14901961386203766,
+                0.054901961237192154,
+                0.15294118225574493
+              ],
+              [
+                0.14222222566604614,
+                0.04076526314020157,
+                0.1528490036725998
+              ],
+              [
+                0.1492268145084381,
+                0.052521008998155594,
+                0.1451810598373413
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.14712995290756226,
+            "vulkan": 0.14712996780872345,
+            "raw": [
+              0.0070037841796875,
+              0.01175689697265625,
+              -0.00766754150390625
+            ],
+            "past": [
+              0.0070037841796875,
+              0.01175689697265625,
+              -0.00766754150390625
+            ],
+            "age": 0.0,
+            "change": -1.0,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 27,
+            "vulkan_ties": 28,
+            "changed": 4,
+            "changed_at_tie": 4,
+            "max_rgb8": 0.0311279296875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": [],
+          "direction": {
+            "independent": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 3,
+              "fp16_tie": 3,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "converging": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 1,
+              "fp16_tie": 1,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "turning": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          },
+          "history": {
+            "neutral": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 2,
+              "fp16_tie": 2,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "open": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 1,
+              "fp16_tie": 1,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "partial": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 1,
+              "fp16_tie": 1,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "disabled": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          }
+        }
+      ]
+    },
+    "canal": {
+      "clean": "0138f471ca8a8fe18801233355e7e4b701f875491f2bc90902e6686ed516ff12",
+      "kernel": "6b893243c6a09d32414b261488722d93e4b551aa19e9411dcd744c52075516d7",
+      "spirv": "38ed09db8b1d23954986a86c216c35676ec82b79635fac95b3a578394aa500a6",
+      "slots": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 4.559755325317383e-05,
+          "worst": {
+            "index": 5013,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.2639063596725464,
+                0.5556162595748901,
+                0.661344051361084
+              ],
+              [
+                0.13447672128677368,
+                0.04601329565048218,
+                0.7684178948402405
+              ],
+              [
+                0.8771790266036987,
+                0.7139551639556885,
+                0.8407387733459473
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.7450838088989258,
+            "vulkan": 0.7450839877128601,
+            "raw": [
+              -0.12939453125,
+              -0.509765625,
+              0.1070556640625
+            ],
+            "past": [
+              -0.12841796875,
+              -0.50927734375,
+              0.107177734375
+            ],
+            "age": 0.0,
+            "change": -1.0,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4810,
+            "vulkan_ties": 4808,
+            "changed": 12,
+            "changed_at_tie": 6,
+            "max_rgb8": 0.062255859375,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 4.559755325317383e-05,
+          "worst": {
+            "index": 5013,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.2639063596725464,
+                0.5556162595748901,
+                0.661344051361084
+              ],
+              [
+                0.13447672128677368,
+                0.04601329565048218,
+                0.7684178948402405
+              ],
+              [
+                0.8771790266036987,
+                0.7139551639556885,
+                0.8407387733459473
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.7450838088989258,
+            "vulkan": 0.7450839877128601,
+            "raw": [
+              0.74267578125,
+              0.66796875,
+              0.07232666015625
+            ],
+            "past": [
+              0.75439453125,
+              0.66015625,
+              0.093017578125
+            ],
+            "age": 1.0,
+            "change": -1.0,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4774,
+            "vulkan_ties": 4771,
+            "changed": 16,
+            "changed_at_tie": 12,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        }
+      ],
+      "measured": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 4.559755325317383e-05,
+          "worst": {
+            "index": 5013,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.2639063596725464,
+                0.5556162595748901,
+                0.661344051361084
+              ],
+              [
+                0.13447672128677368,
+                0.04601329565048218,
+                0.7684178948402405
+              ],
+              [
+                0.8771790266036987,
+                0.7139551639556885,
+                0.8407387733459473
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.7450838088989258,
+            "vulkan": 0.7450839877128601,
+            "raw": [
+              -0.12939453125,
+              -0.509765625,
+              0.1070556640625
+            ],
+            "past": [
+              -0.12841796875,
+              -0.50927734375,
+              0.107177734375
+            ],
+            "age": 0.0,
+            "change": 0.015427162870764732,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4812,
+            "vulkan_ties": 4805,
+            "changed": 8,
+            "changed_at_tie": 3,
+            "max_rgb8": 0.062255859375,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 4.559755325317383e-05,
+          "worst": {
+            "index": 5013,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.2639063596725464,
+                0.5556162595748901,
+                0.661344051361084
+              ],
+              [
+                0.13447672128677368,
+                0.04601329565048218,
+                0.7684178948402405
+              ],
+              [
+                0.8771790266036987,
+                0.7139551639556885,
+                0.8407387733459473
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.7450838088989258,
+            "vulkan": 0.7450839877128601,
+            "raw": [
+              0.74267578125,
+              0.66796875,
+              0.07232666015625
+            ],
+            "past": [
+              0.75439453125,
+              0.66015625,
+              0.093017578125
+            ],
+            "age": 1.0,
+            "change": 0.00816439837217331,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4776,
+            "vulkan_ties": 4774,
+            "changed": 16,
+            "changed_at_tie": 12,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        }
+      ],
+      "independent_raw": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 4.559755325317383e-05,
+          "worst": {
+            "index": 5013,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.2639063596725464,
+                0.5556162595748901,
+                0.661344051361084
+              ],
+              [
+                0.13447672128677368,
+                0.04601329565048218,
+                0.7684178948402405
+              ],
+              [
+                0.8771790266036987,
+                0.7139551639556885,
+                0.8407387733459473
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.7450838088989258,
+            "vulkan": 0.7450839877128601,
+            "raw": [
+              0.1365966796875,
+              -0.02130126953125,
+              -0.116455078125
+            ],
+            "past": [
+              -0.12841796875,
+              -0.50927734375,
+              0.107177734375
+            ],
+            "age": 0.0,
+            "change": 0.015427162870764732,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4819,
+            "vulkan_ties": 4814,
+            "changed": 8,
+            "changed_at_tie": 5,
+            "max_rgb8": 0.062255859375,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 4.559755325317383e-05,
+          "worst": {
+            "index": 5013,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.2639063596725464,
+                0.5556162595748901,
+                0.661344051361084
+              ],
+              [
+                0.13447672128677368,
+                0.04601329565048218,
+                0.7684178948402405
+              ],
+              [
+                0.8771790266036987,
+                0.7139551639556885,
+                0.8407387733459473
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.7450838088989258,
+            "vulkan": 0.7450839877128601,
+            "raw": [
+              -0.09954833984375,
+              0.06298828125,
+              0.083740234375
+            ],
+            "past": [
+              0.75439453125,
+              0.66015625,
+              0.093017578125
+            ],
+            "age": 1.0,
+            "change": 0.00816439837217331,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4779,
+            "vulkan_ties": 4773,
+            "changed": 23,
+            "changed_at_tie": 16,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        }
+      ],
+      "disabled": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 4.559755325317383e-05,
+          "worst": {
+            "index": 5013,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.2639063596725464,
+                0.5556162595748901,
+                0.661344051361084
+              ],
+              [
+                0.13447672128677368,
+                0.04601329565048218,
+                0.7684178948402405
+              ],
+              [
+                0.8771790266036987,
+                0.7139551639556885,
+                0.8407387733459473
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.7450838088989258,
+            "vulkan": 0.7450839877128601,
+            "raw": [
+              0.1365966796875,
+              -0.02130126953125,
+              -0.116455078125
+            ],
+            "past": [
+              -0.12841796875,
+              -0.50927734375,
+              0.107177734375
+            ],
+            "age": 0.0,
+            "change": 0.015427162870764732,
+            "usable": false
+          },
+          "fp16": {
+            "numpy_ties": 4811,
+            "vulkan_ties": 4807,
+            "changed": 11,
+            "changed_at_tie": 7,
+            "max_rgb8": 0.062255859375,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 4.559755325317383e-05,
+          "worst": {
+            "index": 5013,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.2639063596725464,
+                0.5556162595748901,
+                0.661344051361084
+              ],
+              [
+                0.13447672128677368,
+                0.04601329565048218,
+                0.7684178948402405
+              ],
+              [
+                0.8771790266036987,
+                0.7139551639556885,
+                0.8407387733459473
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.7450838088989258,
+            "vulkan": 0.7450839877128601,
+            "raw": [
+              -0.09954833984375,
+              0.06298828125,
+              0.083740234375
+            ],
+            "past": [
+              0.75439453125,
+              0.66015625,
+              0.093017578125
+            ],
+            "age": 1.0,
+            "change": 0.00816439837217331,
+            "usable": false
+          },
+          "fp16": {
+            "numpy_ties": 4779,
+            "vulkan_ties": 4776,
+            "changed": 21,
+            "changed_at_tie": 15,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        }
+      ],
+      "dark_motion": [
+        {
+          "pixels": 98304,
+          "channels": 294912,
+          "over_limit": 0,
+          "max_rgb8": 3.7997961044311523e-06,
+          "worst": {
+            "index": 1045,
+            "channel": "R",
+            "x_p_q": [
+              [
+                0.15294118225574493,
+                0.09803921729326248,
+                0.0313725508749485
+              ],
+              [
+                0.15835796296596527,
+                0.10379265248775482,
+                0.04008831828832626
+              ],
+              [
+                0.1579684615135193,
+                0.10437091439962387,
+                0.04077756777405739
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.16695857048034668,
+            "vulkan": 0.16695855557918549,
+            "raw": [
+              0.0054168701171875,
+              0.0057525634765625,
+              0.0087127685546875
+            ],
+            "past": [
+              -0.0015096664428710938,
+              0.0038928985595703125,
+              0.01471710205078125
+            ],
+            "age": 0.0,
+            "change": 0.0117647061124444,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 30,
+            "vulkan_ties": 29,
+            "changed": 0,
+            "changed_at_tie": 0,
+            "max_rgb8": 0.0,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": [],
+          "direction": {
+            "independent": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "converging": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "turning": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          },
+          "history": {
+            "neutral": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "open": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "partial": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "disabled": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          }
+        },
+        {
+          "pixels": 98304,
+          "channels": 294912,
+          "over_limit": 0,
+          "max_rgb8": 3.7997961044311523e-06,
+          "worst": {
+            "index": 190,
+            "channel": "R",
+            "x_p_q": [
+              [
+                0.15294118225574493,
+                0.10196078568696976,
+                0.05882352963089943
+              ],
+              [
+                0.16705818474292755,
+                0.10844501852989197,
+                0.06099701300263405
+              ],
+              [
+                0.15679635107517242,
+                0.11405875533819199,
+                0.08141303807497025
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.16025418043136597,
+            "vulkan": 0.16025416553020477,
+            "raw": [
+              -0.01026153564453125,
+              0.005615234375,
+              0.020416259765625
+            ],
+            "past": [
+              0.00371551513671875,
+              0.01383209228515625,
+              0.01267242431640625
+            ],
+            "age": 0.25,
+            "change": 0.0058823530562222,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 35,
+            "vulkan_ties": 34,
+            "changed": 0,
+            "changed_at_tie": 0,
+            "max_rgb8": 0.0,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": [],
+          "direction": {
+            "independent": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "converging": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "turning": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          },
+          "history": {
+            "neutral": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "open": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "partial": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "disabled": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          }
+        }
+      ]
+    },
+    "ellipse": {
+      "clean": "5da6bacb6902b87163d84dabee2cd03793843e80531f02fa092e88828b3e49f1",
+      "kernel": "c1f152a0115c3e2d859196c961167af3b91c3facd606d136b150a01edd1f976d",
+      "spirv": "3fbad0df92764c1c5cbec9090f102b0c7cfa920403529e746ad4db942b7385d8",
+      "slots": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 9.119510650634766e-05,
+          "worst": {
+            "index": 222287,
+            "channel": "G",
+            "x_p_q": [
+              [
+                1.0,
+                1.0,
+                1.0
+              ],
+              [
+                0.0023529413156211376,
+                0.0023529413156211376,
+                0.0023529413156211376
+              ],
+              [
+                0.9450980424880981,
+                0.9450980424880981,
+                0.9450980424880981
+              ]
+            ],
+            "gap": 0.34236806631088257,
+            "numpy": 0.9424585700035095,
+            "vulkan": 0.9424589276313782,
+            "raw": [
+              -0.99755859375,
+              -0.99755859375,
+              -0.99755859375
+            ],
+            "past": [
+              -1.0,
+              -0.9423828125,
+              -0.9833984375
+            ],
+            "age": 0.0,
+            "change": -1.0,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4776,
+            "vulkan_ties": 4775,
+            "changed": 12,
+            "changed_at_tie": 6,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 3,
+          "max_rgb8": 0.00012159347534179688,
+          "worst": {
+            "index": 72558,
+            "channel": "R",
+            "x_p_q": [
+              [
+                0.23529411852359772,
+                0.23529411852359772,
+                0.23529411852359772
+              ],
+              [
+                0.07058823853731155,
+                0.07058823853731155,
+                0.07058823853731155
+              ],
+              [
+                0.9450980424880981,
+                0.9450980424880981,
+                0.9450980424880981
+              ]
+            ],
+            "gap": 0.25,
+            "numpy": 0.9504342079162598,
+            "vulkan": 0.9504337310791016,
+            "raw": [
+              0.87451171875,
+              0.87451171875,
+              0.87451171875
+            ],
+            "past": [
+              0.93115234375,
+              0.85205078125,
+              0.91357421875
+            ],
+            "age": 0.0,
+            "change": -1.0,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4759,
+            "vulkan_ties": 4758,
+            "changed": 22,
+            "changed_at_tie": 8,
+            "max_rgb8": 0.062255859375,
+            "rounded_rgb8_changed": 1,
+            "rounded_rgb8_max": 1
+          },
+          "failed_channels": [
+            [
+              72558,
+              0
+            ],
+            [
+              72558,
+              1
+            ],
+            [
+              72558,
+              2
+            ]
+          ]
+        }
+      ],
+      "measured": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 9.119510650634766e-05,
+          "worst": {
+            "index": 222287,
+            "channel": "G",
+            "x_p_q": [
+              [
+                1.0,
+                1.0,
+                1.0
+              ],
+              [
+                0.0023529413156211376,
+                0.0023529413156211376,
+                0.0023529413156211376
+              ],
+              [
+                0.9450980424880981,
+                0.9450980424880981,
+                0.9450980424880981
+              ]
+            ],
+            "gap": 0.34236806631088257,
+            "numpy": 0.9424585700035095,
+            "vulkan": 0.9424589276313782,
+            "raw": [
+              -0.99755859375,
+              -0.99755859375,
+              -0.99755859375
+            ],
+            "past": [
+              -1.0,
+              -0.9423828125,
+              -0.9833984375
+            ],
+            "age": 0.0,
+            "change": 0.013753578066825867,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4779,
+            "vulkan_ties": 4780,
+            "changed": 12,
+            "changed_at_tie": 5,
+            "max_rgb8": 0.062255859375,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 3,
+          "max_rgb8": 0.00012159347534179688,
+          "worst": {
+            "index": 72558,
+            "channel": "R",
+            "x_p_q": [
+              [
+                0.23529411852359772,
+                0.23529411852359772,
+                0.23529411852359772
+              ],
+              [
+                0.07058823853731155,
+                0.07058823853731155,
+                0.07058823853731155
+              ],
+              [
+                0.9450980424880981,
+                0.9450980424880981,
+                0.9450980424880981
+              ]
+            ],
+            "gap": 0.25,
+            "numpy": 0.9504342079162598,
+            "vulkan": 0.9504337310791016,
+            "raw": [
+              0.87451171875,
+              0.87451171875,
+              0.87451171875
+            ],
+            "past": [
+              0.93115234375,
+              0.85205078125,
+              0.91357421875
+            ],
+            "age": 0.0,
+            "change": 0.005047584883868694,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4760,
+            "vulkan_ties": 4761,
+            "changed": 21,
+            "changed_at_tie": 10,
+            "max_rgb8": 0.062255859375,
+            "rounded_rgb8_changed": 1,
+            "rounded_rgb8_max": 1
+          },
+          "failed_channels": [
+            [
+              72558,
+              0
+            ],
+            [
+              72558,
+              1
+            ],
+            [
+              72558,
+              2
+            ]
+          ]
+        }
+      ],
+      "independent_raw": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 7.599592208862305e-05,
+          "worst": {
+            "index": 2822,
+            "channel": "R",
+            "x_p_q": [
+              [
+                0.0797964334487915,
+                0.1707601547241211,
+                0.4725644588470459
+              ],
+              [
+                0.041152894496917725,
+                0.6702488660812378,
+                0.33717185258865356
+              ],
+              [
+                0.9626055359840393,
+                0.27019745111465454,
+                0.30353134870529175
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.9570254683494568,
+            "vulkan": 0.9570251703262329,
+            "raw": [
+              0.1806640625,
+              -0.1705322265625,
+              0.0205230712890625
+            ],
+            "past": [
+              -0.03936767578125,
+              0.499755859375,
+              -0.1363525390625
+            ],
+            "age": 1.0,
+            "change": 0.008923035115003586,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4777,
+            "vulkan_ties": 4778,
+            "changed": 14,
+            "changed_at_tie": 8,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 3,
+          "max_rgb8": 0.00012159347534179688,
+          "worst": {
+            "index": 72558,
+            "channel": "R",
+            "x_p_q": [
+              [
+                0.23529411852359772,
+                0.23529411852359772,
+                0.23529411852359772
+              ],
+              [
+                0.07058823853731155,
+                0.07058823853731155,
+                0.07058823853731155
+              ],
+              [
+                0.9450980424880981,
+                0.9450980424880981,
+                0.9450980424880981
+              ]
+            ],
+            "gap": 0.25,
+            "numpy": 0.9504342079162598,
+            "vulkan": 0.9504337310791016,
+            "raw": [
+              -0.1651611328125,
+              0.0743408203125,
+              0.06488037109375
+            ],
+            "past": [
+              0.93115234375,
+              0.85205078125,
+              0.91357421875
+            ],
+            "age": 0.0,
+            "change": 0.005047584883868694,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4755,
+            "vulkan_ties": 4757,
+            "changed": 13,
+            "changed_at_tie": 4,
+            "max_rgb8": 0.062255859375,
+            "rounded_rgb8_changed": 1,
+            "rounded_rgb8_max": 1
+          },
+          "failed_channels": [
+            [
+              72558,
+              0
+            ],
+            [
+              72558,
+              1
+            ],
+            [
+              72558,
+              2
+            ]
+          ]
+        }
+      ],
+      "disabled": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 7.599592208862305e-05,
+          "worst": {
+            "index": 2822,
+            "channel": "R",
+            "x_p_q": [
+              [
+                0.0797964334487915,
+                0.1707601547241211,
+                0.4725644588470459
+              ],
+              [
+                0.041152894496917725,
+                0.6702488660812378,
+                0.33717185258865356
+              ],
+              [
+                0.9626055359840393,
+                0.27019745111465454,
+                0.30353134870529175
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.9570254683494568,
+            "vulkan": 0.9570251703262329,
+            "raw": [
+              0.1806640625,
+              -0.1705322265625,
+              0.0205230712890625
+            ],
+            "past": [
+              -0.03936767578125,
+              0.499755859375,
+              -0.1363525390625
+            ],
+            "age": 1.0,
+            "change": 0.008923035115003586,
+            "usable": false
+          },
+          "fp16": {
+            "numpy_ties": 4771,
+            "vulkan_ties": 4773,
+            "changed": 12,
+            "changed_at_tie": 5,
+            "max_rgb8": 0.062255859375,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 3,
+          "max_rgb8": 0.00012159347534179688,
+          "worst": {
+            "index": 72558,
+            "channel": "R",
+            "x_p_q": [
+              [
+                0.23529411852359772,
+                0.23529411852359772,
+                0.23529411852359772
+              ],
+              [
+                0.07058823853731155,
+                0.07058823853731155,
+                0.07058823853731155
+              ],
+              [
+                0.9450980424880981,
+                0.9450980424880981,
+                0.9450980424880981
+              ]
+            ],
+            "gap": 0.25,
+            "numpy": 0.9504342079162598,
+            "vulkan": 0.9504337310791016,
+            "raw": [
+              -0.1651611328125,
+              0.0743408203125,
+              0.06488037109375
+            ],
+            "past": [
+              0.93115234375,
+              0.85205078125,
+              0.91357421875
+            ],
+            "age": 0.0,
+            "change": 0.005047584883868694,
+            "usable": false
+          },
+          "fp16": {
+            "numpy_ties": 4754,
+            "vulkan_ties": 4757,
+            "changed": 17,
+            "changed_at_tie": 7,
+            "max_rgb8": 0.062255859375,
+            "rounded_rgb8_changed": 1,
+            "rounded_rgb8_max": 1
+          },
+          "failed_channels": [
+            [
+              72558,
+              0
+            ],
+            [
+              72558,
+              1
+            ],
+            [
+              72558,
+              2
+            ]
+          ]
+        }
+      ],
+      "dark_motion": [
+        {
+          "pixels": 98304,
+          "channels": 294912,
+          "over_limit": 0,
+          "max_rgb8": 3.7997961044311523e-06,
+          "worst": {
+            "index": 201,
+            "channel": "R",
+            "x_p_q": [
+              [
+                0.1882352977991104,
+                0.03921568766236305,
+                0.0313725508749485
+              ],
+              [
+                0.16732260584831238,
+                0.037442684173583984,
+                0.020735394209623337
+              ],
+              [
+                0.16796700656414032,
+                0.035602424293756485,
+                0.020528381690382957
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.13072136044502258,
+            "vulkan": 0.1307213455438614,
+            "raw": [
+              -0.0209197998046875,
+              -0.0017728805541992188,
+              -0.0106353759765625
+            ],
+            "past": [
+              -0.00243377685546875,
+              -0.0185089111328125,
+              -0.027069091796875
+            ],
+            "age": 0.0,
+            "change": 0.0117647061124444,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 35,
+            "vulkan_ties": 35,
+            "changed": 0,
+            "changed_at_tie": 0,
+            "max_rgb8": 0.0,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": [],
+          "direction": {
+            "independent": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "converging": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "turning": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          },
+          "history": {
+            "neutral": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "open": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "partial": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "disabled": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          }
+        },
+        {
+          "pixels": 98304,
+          "channels": 294912,
+          "over_limit": 0,
+          "max_rgb8": 3.7997961044311523e-06,
+          "worst": {
+            "index": 82,
+            "channel": "B",
+            "x_p_q": [
+              [
+                0.09019608050584793,
+                0.019607843831181526,
+                0.15294118225574493
+              ],
+              [
+                0.09026414155960083,
+                0.019232606515288353,
+                0.15384435653686523
+              ],
+              [
+                0.09433241188526154,
+                0.030128110200166702,
+                0.14331836998462677
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.14439743757247925,
+            "vulkan": 0.14439742267131805,
+            "raw": [
+              0.00406646728515625,
+              0.010894775390625,
+              -0.010528564453125
+            ],
+            "past": [
+              0.00476837158203125,
+              0.013092041015625,
+              -0.00849151611328125
+            ],
+            "age": 0.25,
+            "change": 0.0058823530562222,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 34,
+            "vulkan_ties": 34,
+            "changed": 1,
+            "changed_at_tie": 1,
+            "max_rgb8": 0.0038909912109375,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": [],
+          "direction": {
+            "independent": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "converging": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "turning": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 1,
+              "fp16_tie": 1,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          },
+          "history": {
+            "neutral": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "open": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "partial": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 1,
+              "fp16_tie": 1,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "disabled": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          }
+        }
+      ]
+    },
+    "quartz": {
+      "clean": "e8a0565afa3c708985c3e99868583e835f13f14255fe6b2dce5169d2261cc263",
+      "kernel": "b3b2d9992df40f60de62c3d1dda532e959065f68befe0496e228b0a2d06e15e4",
+      "spirv": "562b374d461ec07341e1194a385ef47e7fe5cad406767884389a59636ae258cc",
+      "slots": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 7.599592208862305e-05,
+          "worst": {
+            "index": 6495,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.7496063709259033,
+                0.8350735306739807,
+                0.4650953412055969
+              ],
+              [
+                0.992206871509552,
+                0.23714196681976318,
+                0.49663829803466797
+              ],
+              [
+                0.17832720279693604,
+                0.8285515904426575,
+                0.5147141814231873
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.8035725951194763,
+            "vulkan": 0.8035722970962524,
+            "raw": [
+              0.2425537109375,
+              -0.59814453125,
+              0.03155517578125
+            ],
+            "past": [
+              0.2427978515625,
+              -0.59814453125,
+              0.0318603515625
+            ],
+            "age": 0.0,
+            "change": -1.0,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4794,
+            "vulkan_ties": 4794,
+            "changed": 19,
+            "changed_at_tie": 10,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 7.599592208862305e-05,
+          "worst": {
+            "index": 6495,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.7496063709259033,
+                0.8350735306739807,
+                0.4650953412055969
+              ],
+              [
+                0.992206871509552,
+                0.23714196681976318,
+                0.49663829803466797
+              ],
+              [
+                0.17832720279693604,
+                0.8285515904426575,
+                0.5147141814231873
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.8035725951194763,
+            "vulkan": 0.8035722970962524,
+            "raw": [
+              -0.81396484375,
+              0.59130859375,
+              0.0180816650390625
+            ],
+            "past": [
+              -0.81298828125,
+              0.591796875,
+              0.0172882080078125
+            ],
+            "age": 1.0,
+            "change": -1.0,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4763,
+            "vulkan_ties": 4767,
+            "changed": 23,
+            "changed_at_tie": 13,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        }
+      ],
+      "measured": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 7.599592208862305e-05,
+          "worst": {
+            "index": 6495,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.7496063709259033,
+                0.8350735306739807,
+                0.4650953412055969
+              ],
+              [
+                0.992206871509552,
+                0.23714196681976318,
+                0.49663829803466797
+              ],
+              [
+                0.17832720279693604,
+                0.8285515904426575,
+                0.5147141814231873
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.8035725951194763,
+            "vulkan": 0.8035722970962524,
+            "raw": [
+              0.2425537109375,
+              -0.59814453125,
+              0.03155517578125
+            ],
+            "past": [
+              0.2427978515625,
+              -0.59814453125,
+              0.0318603515625
+            ],
+            "age": 0.0,
+            "change": 0.015009013935923576,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4794,
+            "vulkan_ties": 4788,
+            "changed": 22,
+            "changed_at_tie": 12,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 7.599592208862305e-05,
+          "worst": {
+            "index": 6495,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.7496063709259033,
+                0.8350735306739807,
+                0.4650953412055969
+              ],
+              [
+                0.992206871509552,
+                0.23714196681976318,
+                0.49663829803466797
+              ],
+              [
+                0.17832720279693604,
+                0.8285515904426575,
+                0.5147141814231873
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.8035725951194763,
+            "vulkan": 0.8035722970962524,
+            "raw": [
+              -0.81396484375,
+              0.59130859375,
+              0.0180816650390625
+            ],
+            "past": [
+              -0.81298828125,
+              0.591796875,
+              0.0172882080078125
+            ],
+            "age": 1.0,
+            "change": 0.006332423537969589,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4761,
+            "vulkan_ties": 4765,
+            "changed": 20,
+            "changed_at_tie": 12,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        }
+      ],
+      "independent_raw": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 7.599592208862305e-05,
+          "worst": {
+            "index": 6495,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.7496063709259033,
+                0.8350735306739807,
+                0.4650953412055969
+              ],
+              [
+                0.992206871509552,
+                0.23714196681976318,
+                0.49663829803466797
+              ],
+              [
+                0.17832720279693604,
+                0.8285515904426575,
+                0.5147141814231873
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.8035725951194763,
+            "vulkan": 0.8035722970962524,
+            "raw": [
+              0.1480712890625,
+              -0.06353759765625,
+              -0.179931640625
+            ],
+            "past": [
+              0.2427978515625,
+              -0.59814453125,
+              0.0318603515625
+            ],
+            "age": 0.0,
+            "change": 0.015009013935923576,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4786,
+            "vulkan_ties": 4787,
+            "changed": 19,
+            "changed_at_tie": 9,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 1,
+            "rounded_rgb8_max": 1
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 7.599592208862305e-05,
+          "worst": {
+            "index": 6495,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.7496063709259033,
+                0.8350735306739807,
+                0.4650953412055969
+              ],
+              [
+                0.992206871509552,
+                0.23714196681976318,
+                0.49663829803466797
+              ],
+              [
+                0.17832720279693604,
+                0.8285515904426575,
+                0.5147141814231873
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.8035725951194763,
+            "vulkan": 0.8035722970962524,
+            "raw": [
+              0.016998291015625,
+              0.04095458984375,
+              0.1759033203125
+            ],
+            "past": [
+              -0.81298828125,
+              0.591796875,
+              0.0172882080078125
+            ],
+            "age": 1.0,
+            "change": 0.006332423537969589,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 4757,
+            "vulkan_ties": 4759,
+            "changed": 20,
+            "changed_at_tie": 12,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        }
+      ],
+      "disabled": [
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 7.599592208862305e-05,
+          "worst": {
+            "index": 6495,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.7496063709259033,
+                0.8350735306739807,
+                0.4650953412055969
+              ],
+              [
+                0.992206871509552,
+                0.23714196681976318,
+                0.49663829803466797
+              ],
+              [
+                0.17832720279693604,
+                0.8285515904426575,
+                0.5147141814231873
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.8035725951194763,
+            "vulkan": 0.8035722970962524,
+            "raw": [
+              0.1480712890625,
+              -0.06353759765625,
+              -0.179931640625
+            ],
+            "past": [
+              0.2427978515625,
+              -0.59814453125,
+              0.0318603515625
+            ],
+            "age": 0.0,
+            "change": 0.015009013935923576,
+            "usable": false
+          },
+          "fp16": {
+            "numpy_ties": 4791,
+            "vulkan_ties": 4787,
+            "changed": 22,
+            "changed_at_tie": 10,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 1,
+            "rounded_rgb8_max": 1
+          },
+          "failed_channels": []
+        },
+        {
+          "pixels": 222996,
+          "channels": 668988,
+          "over_limit": 0,
+          "max_rgb8": 7.599592208862305e-05,
+          "worst": {
+            "index": 6495,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.7496063709259033,
+                0.8350735306739807,
+                0.4650953412055969
+              ],
+              [
+                0.992206871509552,
+                0.23714196681976318,
+                0.49663829803466797
+              ],
+              [
+                0.17832720279693604,
+                0.8285515904426575,
+                0.5147141814231873
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.8035725951194763,
+            "vulkan": 0.8035722970962524,
+            "raw": [
+              0.016998291015625,
+              0.04095458984375,
+              0.1759033203125
+            ],
+            "past": [
+              -0.81298828125,
+              0.591796875,
+              0.0172882080078125
+            ],
+            "age": 1.0,
+            "change": 0.006332423537969589,
+            "usable": false
+          },
+          "fp16": {
+            "numpy_ties": 4760,
+            "vulkan_ties": 4763,
+            "changed": 23,
+            "changed_at_tie": 15,
+            "max_rgb8": 0.12451171875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": []
+        }
+      ],
+      "dark_motion": [
+        {
+          "pixels": 98304,
+          "channels": 294912,
+          "over_limit": 0,
+          "max_rgb8": 3.7997961044311523e-06,
+          "worst": {
+            "index": 596,
+            "channel": "G",
+            "x_p_q": [
+              [
+                0.0784313753247261,
+                0.12156862765550613,
+                0.09803921729326248
+              ],
+              [
+                0.0687427818775177,
+                0.12822039425373077,
+                0.09858112037181854
+              ],
+              [
+                0.06928295642137527,
+                0.12767568230628967,
+                0.09274899959564209
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.1268618404865265,
+            "vulkan": 0.12686185538768768,
+            "raw": [
+              -0.0096893310546875,
+              0.00665283203125,
+              0.00054168701171875
+            ],
+            "past": [
+              -0.0096893310546875,
+              0.00665283203125,
+              0.00054168701171875
+            ],
+            "age": 0.0,
+            "change": -1.0,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 44,
+            "vulkan_ties": 43,
+            "changed": 2,
+            "changed_at_tie": 2,
+            "max_rgb8": 0.007781982421875,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": [],
+          "direction": {
+            "independent": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "converging": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "turning": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 2,
+              "fp16_tie": 2,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          },
+          "history": {
+            "neutral": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "open": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 1,
+              "fp16_tie": 1,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "partial": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 1,
+              "fp16_tie": 1,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "disabled": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          }
+        },
+        {
+          "pixels": 98304,
+          "channels": 294912,
+          "over_limit": 0,
+          "max_rgb8": 3.7997961044311523e-06,
+          "worst": {
+            "index": 142,
+            "channel": "B",
+            "x_p_q": [
+              [
+                0.0117647061124444,
+                0.027450980618596077,
+                0.1882352977991104
+              ],
+              [
+                0.011763016693294048,
+                0.02747104875743389,
+                0.18829315900802612
+              ],
+              [
+                0.0068658809177577496,
+                0.036651890724897385,
+                0.18280330300331116
+              ]
+            ],
+            "gap": 0.0,
+            "numpy": 0.18401113152503967,
+            "vulkan": 0.18401111662387848,
+            "raw": [
+              -0.0048980712890625,
+              0.00917816162109375,
+              -0.005489349365234375
+            ],
+            "past": [
+              -0.0037555694580078125,
+              0.0235443115234375,
+              -0.00452423095703125
+            ],
+            "age": 0.25,
+            "change": 0.0058823530562222,
+            "usable": true
+          },
+          "fp16": {
+            "numpy_ties": 48,
+            "vulkan_ties": 49,
+            "changed": 0,
+            "changed_at_tie": 0,
+            "max_rgb8": 0.0,
+            "rounded_rgb8_changed": 0,
+            "rounded_rgb8_max": 0
+          },
+          "failed_channels": [],
+          "direction": {
+            "independent": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "converging": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "turning": {
+              "channels": 98304,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          },
+          "history": {
+            "neutral": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "open": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "partial": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            },
+            "disabled": {
+              "channels": 73728,
+              "over_limit": 0,
+              "max_rgb8": 3.7997961044311523e-06,
+              "fp16_changed": 0,
+              "fp16_tie": 0,
+              "rgb8_changed": 0,
+              "rgb8_max": 0
+            }
+          }
+        }
+      ]
+    }
+  }
+}
