@@ -1,6 +1,10 @@
 # Odak • Sade V4 3,00
 
-## Güncel kayıt · 13 seri ve 51 aday
+## 14. seri sürüyor · Renk duyarlılığı
+
+[Bir kodluk değişimin renk ve parlaklık etkisini ayırdık](SENSITIVITY.md). 96 eğitim bölgesindeki 6.614.692 geçerli değişimden dört deneysel aday çıktı. Bunlar 13 tamamlanmış serideki 51 adaya dahil edilmedi. 3,00 onaysız. Üründe V3 korunuyor.
+
+## Son tamamlanan kayıt · 13 seri ve 51 aday
 
 **3,00 geçmedi. V3 korunuyor.** [Bant serisinde](BAND.md) Ellipse’in ortalama iz ve dalgalanma hataları koyu düz yüzeyde %48,54 ve %21,32, koyu dokuda %36,48 ve %16,43 azaldı. Aynı adayda 90 Hz koşulunda iz ikinci ve üçüncü karede büyüdü. Ani ışık hatası %10,75 yükseldi. 192 çizgi koşulunda 474 yeni renk adımı var. Ölçümler işlemci ve yazılımsal Vulkan sonuçlarıdır. [Tekrar ve veri kaynağı](BAND-REPLAY.md).
 
