@@ -88,3 +88,13 @@ Toplam 22 seri ve 44 işte tekrarlanan kontroller dahil 363.264 yazılımsal Vul
 ## Son denetimler
 
 Beş grupta 5 + 10 + 9 + 710 + 8 = 742 test geçti. Bu toplu sayı Çift geçiş, ilk beşli ışık deneyi, bölge ve kod aralığı incelemelerini kapsar. 23. seri için sonradan eklenen tanılar bu toplama dahil değil. Sekiz V3 dosyasının SHA-256 özetleri korundu. `--require-clean` ile 44 ölçüm dosyasına dokuzar bozuk girdi uygulandı ve 396 bozuk kayıt reddedildi. Ardından dört adayın tümü için ayrı görüntü kayıpları bulundu. Bu nedenle komut beklenen durum kodu 1 ile bitti.
+
+## Sonraki serinin ek tanıları
+
+[İki girişin uzamsal düzeni](EXPOSUREPAIR.md) 768 ek yerel Vulkan karesini içeriyor. [Aydınlanma ile örtülmenin ayırt edilemediği örnekler](PRELIGHT.md) CPU üzerinde 16.384 sentetik çifti kullanıyor. İki deney 22. seri ölçümlerine eklenmez. Kayıtların denetimi aşağıdaki komutlarla yapılır.
+
+~~~sh
+cd arastirma/sade-v4/odak
+python3 -B -m unittest test_exposurepair test_prelight
+python3 -B prelight.py
+~~~

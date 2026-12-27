@@ -12,6 +12,11 @@
 - [Ortak parlaklık](SHIFTBAND.md) ve [kesin erişim aralıkları](SHIFTREACH.md). İki uçta da en yakın renk farkı korunursa aynı kanalda ters hareket için 619 büyük RGB adımı zorunlu. Bu sınır yalnız incelenen model, kutu ve giriş kümesinde geçerli.
 - [İki eksenli renk](FORKEDAXIS.md) ve [96 bölgede en büyük kayıplar](REGIONTAIL.md). İki eksen ve ağırlık 1 ile her eğitim kontrolü geçildi. N3'te 62 bölge yine geriledi. [İki dönüşlü kamera sınavı](LOOPSHADE-SCENE.md) a35f932 ile ayrıldı. Bu veri henüz aday seçiminde ve ölçümünde kullanılmadı.
 
+### 23. seri · İlk iki bulgu
+
+- [Yerel yüzey düzeni](EXPOSUREPAIR.md) ile sınanan iki değişiklikte ilk ağın düz duvar dalgalanması giderilemedi. Birinci tanı aydınlanmadaki yararın büyük bölümünü tutarken dokudaki ek yararın çoğunu kaybediyor. Bu iki tanı V4 adayı olarak sayılmadı.
+- [Aynı geçmişle iki farklı olay](PRELIGHT.md) eski girişe bakarak hareketi ayırmanın sınırını gösteriyor. Üçüncü gözlem, tek yönlü ışık geçişinden sonra duvara dönüşü ayırırken bir parlamanın bitişini yanlış sınıflandırabiliyor. Geçmiş tamponu ve gecikme ayarları değişmedi.
+
 ## 21. seri · İlk kare
 
 [Özet ve karar](GLADE.md) · [Tekrarlama komutları](GLADE-REPLAY.md) · [Gerilemeler](evidence/glade_regressions.json) · [21. seri GitHub çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52064585406)
