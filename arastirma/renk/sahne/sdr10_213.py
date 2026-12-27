@@ -56,6 +56,7 @@ struct Config {
     Value<float> MochizukiRenoFastStrength{2.f};
     Value<float> LemmyLevelMatch, LemmyHudGuard, LemmyToneFidelity, LemmyColourFidelity;
     Value<bool> LemmyAdaptiveBlack, LemmyLightColour, LemmyDither, LemmyGuardTemporal, LemmyGuardHalo, MochizukiFrameReuse;
+    Value<unsigned> MochizukiRenoFastVariant;
     Value<bool> MochizukiRenoFastSade, MochizukiRenoFastUseExtrapolation;
     Value<unsigned> MochizukiRenoSourceEncoding, MochizukiFrameReuseMode, MochizukiRenoPassesMode, MochizukiRenoFastMethod;
 };
@@ -207,6 +208,13 @@ void Test() {
         const auto method = byProfile[passes][(m & 4) != 0];
         assert(s.sade == (!mayLag && (m & 1) && method == Method::Sade));
         ++checked;
+        for (unsigned variant : {1u, 2u, 3u, 4u}) {
+            c.MochizukiRenoFastVariant.v = variant;
+            Settings restored;
+            assert(Select(restored, f, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c, &warning, false, true, mayLag));
+            assert(restored.halo == s.halo && !restored.sade);
+            ++checked;
+        }
     }
     std::printf("PASS: %u SDR / Frame Reuse selection and delayed-warning cases\n", checked);
 }
