@@ -165,7 +165,15 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
 
     API Api() const override { return API::DX12; }
     bool IsWithDx12() override { return true; }
-    bool BridgeFailed() const override { return bridgeFailed; }
+    bool BridgeFailed() const override
+    {
+        // At switch/release, an active callback requires the same ownership
+        // protection as a timeout. It may still be touching our queue.
+        for (const auto& submission : deferredSubmit)
+            if (submission.running.load())
+                return true;
+        return bridgeFailed.load();
+    }
     bool BridgeRetired() const override;
     VkDevice GetDevice() const override { return VulkanDevice; }
 

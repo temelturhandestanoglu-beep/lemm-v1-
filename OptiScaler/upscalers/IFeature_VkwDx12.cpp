@@ -1016,9 +1016,13 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
     // Queue markers start at one. Zero is the fence's initial value, not evidence of work.
     const UINT64 target = _frameCount > 1 ? UINT64(_frameCount) : 0;
     const auto wait = BridgeWait221::Wait(Dx12Fence, Dx12FenceEvent, target);
-    if (wait != WAIT_OBJECT_0)
+    // A deferred submit may have signalled its private marker and still be
+    // publishing the shared result. Do not overwrite that slot's callback.
+    if (wait != WAIT_OBJECT_0 || bridgeFailed || deferredSubmit[frame].queued.load() ||
+        deferredSubmit[frame].running.load())
     {
-        LOG_ERROR("Vulkan bridge: previous frame {} unconfirmed ({:X}), switching to native FSR", target, (UINT) wait);
+        LOG_ERROR("Vulkan bridge: slot {} not retired (target {}, wait {:X}), switching to native FSR",
+                  frame, target, (UINT) wait);
         bridgeFailed = true;
         State::Instance().newBackend = Upscaler::FSR22;
         State::Instance().changeBackend[Handle()->Id] = true;

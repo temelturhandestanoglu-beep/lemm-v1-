@@ -19,6 +19,7 @@ assert 'BridgeFailed()' in (root / "inputs/NVNGX_DLSS_Vk.cpp").read_text()
 assert "RefreshDx11Context(dc)" in dx, "DX11 static copy context must follow the active feature"
 assert "BridgeWait221::AbortSubmitted" in vk, "unconfirmed frame must preserve its D3D12 marker"
 assert "deferred.running" in vk and "deferredSubmit[i].running" in vk
+assert "deferredSubmit[frame].running" in vk[:vk.index("Dx12CommandAllocator[frame]->Reset()")]
 assert "BridgeWait221::SubmitDeferred" in vk and "deferred.frameCount = UINT64(_frameCount) + 1;" in vk
 assert vk.index("BridgeWait221::AbortSubmitted") < vk.rindex("lastCopyBack[frame] = copyBackValue")
 def method(source, name):
@@ -227,6 +228,11 @@ int main(){
     counters[0]=4;assert(!ready());
     counters[1]=7;assert(!ready()); // one-based private fence
     s.done=3;assert(ready());
+    for(unsigned i:{0u,1u}){
+        --counters[i];assert(!ready());
+        bridge.deferredSubmit[i].aborted=true;assert(ready());
+        bridge.deferredSubmit[i].aborted=false;++counters[i];assert(ready());
+    }
     bridge.deferredSubmit[1].queued=true;assert(!ready());
     bridge.deferredSubmit[1].queued=false;found=false;assert(!ready());
     found=true;assert(ready() && !s.waits);
