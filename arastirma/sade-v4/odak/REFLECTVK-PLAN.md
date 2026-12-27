@@ -1,0 +1,5 @@
+# Yansıma katsayılarının derleme sınavı
+
+Yalnız [686189c](ORBITBAND.md) ile sabitlenmiş iki eğitim çözümünü derle. Sıfır renk katsayısı denetimi ve en az 1/32 çözümü. [Plum ile bit eşliği ölçülen](FASTPAIR.md) tek döngü gövdesinde 16 parlaklık ve 12 renk katsayısını değiştir. Aynı yansımayı iki parlaklık ve renk ağırlığıyla ekle. Tam kaynak SPIR-V komut sayıları iki derleme ayarında ve gösterim işlevinin ayrı Vulkan denemesi farklı sonuçlardır.
+
+Aynı 32.768 merkezde tam güvenli 3,00. P, Q ve karşıt hareket, RGB ve iki işaret, iki yuva. Geçmiş farkının ve açılmanın sıfır olduğu temiz durum. CPU çift hassasiyet ile yazılımsal Vulkan FP32 sonuçlarını karşılaştır. 0,0001 kod sınırı korunur. FP16 ve RGB8 ayrışmalarını ayrıca say. İlk konumun her yönde tekrarlanması ayrı örnek sayılmaz. İki yuva eşliğini bit düzeyinde denetle. V3 rengi ve RGB’si sabit alt kümelerde yalnız son saklamadaki ihlalleri yeniden say. Bu ölçüm gözlenen RGB8 olaylarının derlenmiş aritmetikte de var olup olmadığını sorar. Fiziksel cihaz ve tam sahne ölçümü sayılmaz.
