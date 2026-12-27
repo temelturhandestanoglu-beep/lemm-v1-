@@ -1,0 +1,92 @@
+name: 2.1.20 - 6 onayli gecici derleme dosyasi
+on:
+  push:
+    branches: [ana]
+    paths: ['.github/workflows/gecici-temizlik-220.yml']
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: gecici-temizlik-220
+  cancel-in-progress: false
+jobs:
+  temizle:
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/ana' &&
+      github.repository == 'temelturhandestanoglu-beep/lemm-v1-' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.event.before == '1c821159df9398d0d9112d14d81832573e793fff' &&
+      startsWith(github.event.head_commit.message, '2.1.20 icin onaylanan alti gecici derleme dosyasini dogrula ve temizle')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Onaylanan 2 koşunun 6 ara dosyasını doğrula, sil ve yeniden denetle
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import json, os, urllib.request, urllib.error
+          from functools import lru_cache
+          R = 'temelturhandestanoglu-beep/lemm-v1-'
+          def require(ok, reason):
+              if not ok:
+                  raise SystemExit(reason)
+          require(os.environ['GITHUB_REPOSITORY'] == R and os.environ['GITHUB_ACTOR'] == R.split('/')[0], 'Wrong repository or actor')
+          def read(path, method='GET'):
+              req = urllib.request.Request('https://api.github.com/repos/' + R + '/' + path, method=method, headers={
+                  'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json',
+                  'User-Agent': 'Lemmylevni-220-confirmed-cleanup'})
+              with urllib.request.urlopen(req, timeout=30) as f:
+                  require(f.status == (204 if method == 'DELETE' else 200), 'Unexpected status')
+                  return json.load(f) if method == 'GET' else None
+          # run, conclusion, commit, artifact ID, name, bytes, digest, later successful run, successor artifact ID
+          rows = [
+              [51974147947,"failure","b9d8179da9800725744c737fe66dbf7765e528f2",17922761232,"open-runtimes",8992878,"sha256:010ac5ee0abbba4dd1f176d95a6c70de984c8b416c8243d6629c2eec709a6196",51975464913,17924017944],
+              [51974147947,"failure","b9d8179da9800725744c737fe66dbf7765e528f2",17922687209,"lemmylevni-2-build",289655585,"sha256:0714f71acfa6b0ae34eca78aaf32c8a157f0e44a910a03e4784d55f29055c42f",51975464913,17925095181],
+              [51974147947,"failure","b9d8179da9800725744c737fe66dbf7765e528f2",17922522895,"lemmylevni-frame-reuse-runtime-development",1239497,"sha256:beb8b1dfb05e9a4b0946757759e336806a044c332919cdcd55e3cbe259f08e5b",51975464913,17923494463],
+              [51933914467,"failure","1563efd9994a7878f35918d6ad5e2055377e58e8",17907540612,"lemmylevni-frame-reuse-runtime-development",1237626,"sha256:be692fd3919c9ce75a76fd5e60c48c80804582e70b4d090d6eada38f61e0863d",51936862361,17908443872],
+              [51933914467,"failure","1563efd9994a7878f35918d6ad5e2055377e58e8",17906994210,"lemmylevni-2-build",289641522,"sha256:d552b52b64502307ce965af5c2710246e6eca2003bda49835f2550445a2954b6",51936862361,17908229787],
+              [51933914467,"failure","1563efd9994a7878f35918d6ad5e2055377e58e8",17905749139,"open-runtimes",8992878,"sha256:f959fd97198b17749b69f46bd0d8895de97abf75a0f94e1caba8f90175f4d63a",51936862361,17908860541],
+          ]
+          require(len(rows) == len({r[3] for r in rows}) == 6 and len({r[0] for r in rows}) == 2, 'Unexpected list')
+          require(sum(r[5] for r in rows) == 599759986, 'Unexpected size')
+          allowed = {'lemmylevni-frame-reuse-runtime-development','open-runtimes','lemmylevni-2-build'}
+          @lru_cache(None)
+          def run(rid):
+              j = read('actions/runs/' + str(rid))
+              require(j['id']==rid and j['status']=='completed' and j['path']=='.github/workflows/lemmylevni-2.yml'
+                      and j['head_repository']['id']==1448864848, 'Wrong run ' + str(rid))
+              return j
+          @lru_cache(None)
+          def arts(rid):
+              items = read('actions/runs/' + str(rid) + '/artifacts?per_page=100')
+              require(len(items['artifacts']) == items['total_count'], 'Incomplete result')
+              return {a['id']:a for a in items['artifacts']}
+          def verify(row, a):
+              rid, result, sha, aid, name, size, digest, later, lid = row
+              require(name in allowed and a['id'] == aid and a['name']==name and a['size_in_bytes']==size and
+                      a['digest']==digest and not a['expired'] and a['workflow_run']['id']==rid and
+                      a['workflow_run']['head_sha']==sha and a['workflow_run']['repository_id']==1448864848, 'Unexpected file ' + str(aid))
+          for row in rows:
+              rid, result, sha, aid, name, size, digest, later, lid = row
+              prior, new = run(rid), run(later)
+              require(prior['head_sha']==sha and prior['conclusion']==result and result=='failure' and prior['head_branch']==new['head_branch']=='work/lemmylevni-2.1.20', 'Not failed')
+              require(new['conclusion']=='success' and prior['created_at'] < new['created_at'], 'Successor required')
+              other = arts(later)[lid]
+              require(other['name']==name and not other['expired'] and other['id']!=aid, 'Missing successor')
+              verify(row, arts(rid)[aid])
+          require(read('git/ref/heads/ana')['object']['sha']==os.environ['GITHUB_SHA'], 'Changed branch')
+          print('All 6 verified. No releases, full installers, sources or run records targeted.', flush=True)
+          for row in rows:
+              path = 'actions/artifacts/' + str(row[3])
+              verify(row, read(path))
+              read(path, 'DELETE')
+              print('REMOVED',row[3],row[4],row[5],flush=True)
+          before = {r[0]:set(arts(r[0])) for r in rows}
+          kept = {r[7]:set(arts(r[7])) for r in rows}
+          arts.cache_clear()
+          for rid in kept:
+              require(set(arts(rid)) == kept[rid], 'Unexpected change to successful run')
+          for rid in before:
+              require(set(arts(rid)) == before[rid] - {r[3] for r in rows if r[0]==rid}, 'Unexpected final list')
+          print('VERIFIED 6 599759986')
