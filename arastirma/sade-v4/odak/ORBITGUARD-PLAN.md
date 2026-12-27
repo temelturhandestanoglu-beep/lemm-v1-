@@ -1,0 +1,7 @@
+# Eğitimin her adımına ayrı üst sınır
+
+[Orbitfit](ORBITFIT-PLAN.md) ağırlık 1 çözümlerinde ham ve saklanan görüntüdeki 105 denetimin bir bölümü geriledi. Dönüş için en büyük sapma 0,06675 kod kare, toplam Q, X, N1 ile üç stilde N3 sınırları birlikte etkileniyor. Önceki hedef fonksiyonu, sentetik hatada yeterince büyük kazanç karşılığı pozitif ihlal verebilir. Bu sefer sentetik karesel hatayı doğrudan küçülteceğiz. 15 karesel sınırın hiçbirine maliyetle takas edilebilen bir değişken eklenmeyecek.
+
+Üç model de aynı 24 katsayı, aynı eğitimde üretilmiş 16.384 renk dizisi ve 96 bölgede çalışır. Başlangıç noktaları kendi 0,25 ağırlıklı katsayıları. Önceki veri, eşik ve 1/8192 ızgara değişmeyecek. Her kısıt için daha önce gözlenen yedi hassasiyet aşamasının hamdan en büyük pozitif sapmasını tutacağız. Bu payı kısıttan çıkarıp ek olarak 0,002 kod kare iç pay bırakacağız. Bir turdan diğerine gözlenmiş pay düşmez. Çözücüden sonra yuvarlanan katsayılar, saklama dahil bütün aşamalarda tekrar ölçülecek. Çözümü geçersiz yapan sıfır veya pozitif sapma, olumlu ortalamayla örtülemeyecek. Başarısız çözümde en çok altı tur, tüm denetimleri geçen ilk çözümde o model için son. Sayısal çözücünün başarısızlığını olanaksızlık kanıtı saymayacağız.
+
+Bu tanı yalnız eğitim içindir. [İlk bağımsız denemede](PRISMFIELD.md) kullanılan girdiler ve saklanan sonuçlar bu çözücüye girmeyecek. Geçen yolların kendi ailelerinin 0,25 sonucuna kıyasla sentetik kazancı, yeni renk katsayısı, etki ve hedef hataları ayrı verilecek. Nihai aday seçimi yapılmayacak.
