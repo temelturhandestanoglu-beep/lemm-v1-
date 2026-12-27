@@ -69,3 +69,12 @@ taskset -c 0 nice -n 18 python3 -B seam.py --model small \
 ```
 
 Silver için ağ, rapor, özet ve çıktı birlikte değiştirilir. Bu işlem kayıtlı verileri okur, Vulkan veya ağ çalıştırmaz.
+
+## Silver için Chime tekrarı
+
+[Ölçümde](silver-chime.json) ilk karede 102.400 pikselin 63.580'inde V3'ten farklı en az bir kanal var. RGB RMS uzaklığı 0,7274 ve en yüksek fark altı kod. Bu fark tek değerlendirmeden ne kadar sapıldığını göstermiyor. Hareketli sınırın kaynak değişiminden arındırılmış RGB adım enerjisi 78.815'ten 173.513'e çıktı. 4.242 çiftin 3.168'inde daha yüksek, 996'sında düşük. Enerji oranı 2,20 kat. Sabit duvar RGB adımının RMS artışı ayrı ölçümde %68,13. Chime her iki modelde de kararlılık koşulunu kaçırdı.
+
+```bash
+r=../evidence/real/silver-1-v3-chime-event.json
+taskset -c 0 nice -n 18 python3 -B seam.py --model silver --report "$r" --pin "$(sha256sum "$r" | cut -d' ' -f1)" --out silver-chime.json
+```

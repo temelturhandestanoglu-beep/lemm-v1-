@@ -1,0 +1,43 @@
+{
+  "trial": "proofb",
+  "model": "small",
+  "checked": 5,
+  "compared": {
+    "altbare": {
+      "isolated": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/small-spar-twin",
+      "record_sha256": "a423be105dbab5ca88b19b219e9023b227f7702274965cd426ac3c68700cefff",
+      "same": true,
+      "changed_frames": [],
+      "changed_rows": []
+    },
+    "medium": {
+      "isolated": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/p2-small-v3-power",
+      "record_sha256": "4e237c408219c1181025245b16427aa6d5893718c109cf3b7aa17e11d5bac69b",
+      "same": true,
+      "changed_frames": [],
+      "changed_rows": []
+    },
+    "soft": {
+      "isolated": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/p1-small-v3-power",
+      "record_sha256": "e73a158b78ff55600c3a1305d2212e056d9475db5d89c4bf42e565dba67c79fd",
+      "same": true,
+      "changed_frames": [],
+      "changed_rows": []
+    },
+    "alt": {
+      "isolated": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/small-spar-event",
+      "record_sha256": "c71cf1bb38e4f08206d84a3d59760a387b5c3ebfc5f2f44906317fefbff0b7f6",
+      "same": true,
+      "changed_frames": [],
+      "changed_rows": []
+    },
+    "hard": {
+      "isolated": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/small-v3-c",
+      "record_sha256": "4ea30def00275f9b3923e2b4973fffd9d32ccb9c2212bd06944a10dba03dd22a",
+      "same": true,
+      "changed_frames": [],
+      "changed_rows": []
+    }
+  },
+  "unpaired": []
+}

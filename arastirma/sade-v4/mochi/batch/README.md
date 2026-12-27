@@ -55,3 +55,17 @@ TRAINED_BATCH_PASS blocks=3
 ```
 
 `$lab/batch/short01/` altında `launch.json`, `run.log`, `status`, her blok için `ETİKET.log`, `ETİKET.rgba` ve bütün blokların `record.json` özeti oluşur. Karşılaştırma çıktısı standart çıktıya yazılır. Eski yöntemin, gücün, sahnenin, adımların, tam kare SHA'larının ve doğrudan her RGBA baytının eşliği denetlenir. Fark varsa `changed_frames` ve `changed_rows` raporlanır, süreç başarısız olur. `unpaired` altında kalan bloklar için eşlik sınanmamıştır. V3 → aday → V3 sırası, ters sıra, olaysız eş, iki model ve farklı güçler ayrı kontrol edilmeden bu teknik ana ölçümlere taşınmamalı.
+
+## Farklı sıralama ve üç güç
+
+[Small beş blok kaydı](proofb.json) ve [ayrı süreçlerle karşılaştırması](proofb-verified.json) 40 karenin her birinde aynı RGBA8 baytlarıyla aynı sayaçları verdi. Spar 3,00 şeritsiz, V3 2,00, V3 1,00, Spar 3,00 şeritli ve V3 3,00 sırasıyla çalıştırıldı. Her blok geçmişi sıfırlıyor. Bir bloktan ötekine geçiş, oyuncunun güç ayarını değiştirdiği canlı geçişi temsil etmiyor. Silver 24 ve Small 40 karenin eşliği yeni görüntü kalitesi örnekleri olarak sayılmadı.
+
+```bash
+wd="$lab/large/wave-2eb220aef4dd605d"
+python3 -B batch/batch.py "$lab" small proofb \
+ --job spar 3 bare altbare --job v3 2 stripe medium --job v3 1 stripe soft \
+ --job spar 3 stripe alt --job v3 3 stripe hard \
+ --match altbare="$wd/small-spar-twin" --match medium="$wd/p2-small-v3-power" \
+ --match soft="$wd/p1-small-v3-power" --match alt="$wd/small-spar-event" \
+ --match hard="$wd/small-v3-c"
+```
