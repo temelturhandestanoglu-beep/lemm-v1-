@@ -6,21 +6,39 @@ on:
 permissions:
   contents: read
 jobs:
-  verify:
+  capture:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 60
     container: debian:13
+    defaults:
+      run:
+        shell: bash
+    env:
+      LAB: /tmp/ilkiki
+      TRIAL: arastirma/sade-v4/mochi/ilkiki
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check research source and pinned V3
-        shell: bash
+      - name: Verify V3 and install isolated driver dependencies
         run: |
-          set -euo pipefail
           sha256sum -c arastirma/sade-v4/v3.sha256
-          apt-get update -qq
-          apt-get install -y -qq --no-install-recommends ca-certificates curl
-          curl -fsSIL --retry 2 -o /dev/null https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.19/Lemmylevni-2.1.19-Tam-Kurulum.zip
-          curl -fsSIL --retry 2 -o /dev/null https://archive.mesa3d.org/mesa-25.2.8.tar.xz
-          echo 'V3 source and dependency availability only. No network inference yet.'
+          bash "$TRIAL/mesa_ci.sh" "$LAB" deps
+      - uses: actions/cache/restore@v4
+        id: mesa
+        with:
+          path: |
+            /tmp/ilkiki/large/out/src/gallium/targets/lavapipe/libvulkan_lvp.so
+            /tmp/ilkiki/large/source-pins.json
+            /tmp/ilkiki/checksums
+          key: wave32-trixie-v1-${{ hashFiles('arastirma/sade-v4/mochi/mesa32.py','arastirma/sade-v4/mochi/compute_limits.py','arastirma/sade-v4/mochi/ilkiki/mesa_ci.sh') }}
+      - name: Private Lavapipe and two range probes
+        run: bash "$TRIAL/mesa_ci.sh" "$LAB" driver
+      - uses: actions/cache/save@v4
+        if: steps.mesa.outputs.cache-hit != 'true'
+        with:
+          key: ${{ steps.mesa.outputs.cache-primary-key }}
+          path: |
+            /tmp/ilkiki/large/out/src/gallium/targets/lavapipe/libvulkan_lvp.so
+            /tmp/ilkiki/large/source-pins.json
+            /tmp/ilkiki/checksums
