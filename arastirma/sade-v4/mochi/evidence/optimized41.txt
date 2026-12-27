@@ -1,0 +1,5 @@
+llvmpipe (LLVM 20.1.2, 1024 bits) | Mesa 25.2.8 (LLVM 20.1.2) | type=4 vendor=10005
+VK_KHR_pipeline_binary=0
+VK_KHR_workgroup_memory_explicit_layout=1
+VK_KHR_cooperative_matrix=0
+VK_EXT_pipeline_robustness=1

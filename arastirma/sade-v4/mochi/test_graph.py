@@ -28,6 +28,34 @@ class TestGraph(unittest.TestCase):
         for arg in [(77,'small','stripe',4),(0,'silver','stripe',4),(0,'small','bare',4),(0,'small','stripe',5)]:
             with self.assertRaises(ValueError):g.validate_log(log(),*arg)
 
+    def test_independent_strengths(self):
+        for strength in ('1','2','3'):
+            data=log().replace('strength=3','strength='+strength)
+            g.validate_log(data,0,'small','stripe',4,strength)
+            with self.assertRaises(ValueError):
+                g.validate_log(data,0,'small','stripe',4,'2' if strength=='1' else '1')
+        for strength in ('1.25','switch','1.0','3.01','-1'):
+            with self.assertRaises(ValueError):g.strength_check(strength,'stripe')
+
+    def test_scenes_and_transitions(self):
+        start=log().split('Sade slot=')[0].replace('320x320','640x384')
+        pin=g.load(g.EVIDENCE/'scene_host41.json')['inputs']['S0']['sha256']
+        for strength in (*g.POWERS,'switch'):
+            tag='mode=transition' if strength=='switch' else 'strength='+strength
+            text=start+f'Sade slot=3 {tag}\nscene=S0 sha256={pin} frames=30 input=640x384\n'
+            for t in range(30):
+                rst=int(t%10==0)
+                if strength=='switch':text+=f'mode=transition frame={t} power={g.SWITCH[t%10]}\n'
+                text+=f'input_index={t} sequence={t//10} local={t%10} reset={rst}\n'
+                text+=f'frame={t} calls={1+rst} dispatches={77*(1+rst)} cumulative_history={t-t//10} changed=1 R=3..7\n'
+            text+='TRAINED_SMOKE_PASS\n'
+            g.validate_log(text,0,'small','S0',30,strength)
+            for bad in (text.replace('reset=1','reset=0'),text.replace(tag,'strength=0')):
+                with self.assertRaises(ValueError):g.validate_log(bad,0,'small','S0',30,strength)
+            if strength=='switch':
+                with self.assertRaises(ValueError):
+                    g.validate_log(text.replace('frame=3 power=2','frame=3 power=1'),0,'small','S0',30,strength)
+
     def test_raw(self):
         with TemporaryDirectory() as t:
             p=Path(t)/'file'

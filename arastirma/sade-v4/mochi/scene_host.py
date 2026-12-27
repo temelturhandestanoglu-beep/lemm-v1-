@@ -20,6 +20,13 @@ def sibling(name):
 b = sibling("build")
 s = sibling("scenes")
 LAB = Path("/workspace/scratch/mochi40")
+OUT = LAB / "scenehost41"
+FIXED = (1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3)
+TRANSITION = (1, 1, 1, 2, 3, 1, 3, 2, 1, 1)
+RAW = {
+    "S0": "d0f959c79259a3588a97052243283f396b9d15e98afe136e0be25e61cecfd338",
+    "S1": "122d76ed0b350f06a2fd511d65c501692400a16c697333dfa461cd5ead88559e",
+}
 OBJECTS = {
     "nr_runtime.o": "8599dfe4066f3aa0913ac560f3908cb1e2937bb4cdeb76bce72f6cfc459c33b7",
     "nr_native_plan.o": "ec6bfe11bb946567f732237d020fc630304d066d9bd73428179b9b6b0b74ceb7",
@@ -74,6 +81,7 @@ def fixture(folder, out, verify):
             s.validate(key, z["ad"], x, mv, s.read(s.REF / "karma.json"))
             buf = pack(x, mv)
         digest = sha256(buf).hexdigest()
+        b.check(digest == RAW[key], f"Unexpected packed values: {key}")
         if not verify:
             with target.open("xb") as f:
                 buf.tofile(f)
@@ -89,6 +97,42 @@ READER = r'''
 constexpr unsigned sceneW=640, sceneH=384, frameCount=30, rowBytes=4*sceneW;
 constexpr size_t planeBytes=size_t(sceneH)*rowBytes;
 static_assert(std::endian::native == std::endian::little);
+
+struct Strength {
+    bool transition;
+    float fixed;
+
+    explicit Strength(bool change): transition(change), fixed(3.f) {
+        const char* value=std::getenv("SADE_STRENGTH");
+        const char* preset=std::getenv("NR_IL_PRESET");
+        require(!preset || std::string(preset)=="2","Expected NR_IL_PRESET unset or 2");
+        if(transition){
+            require(!value,"Unset SADE_STRENGTH for --transition");
+            return;
+        }
+        if(!value) return;
+        const std::string text=value;
+        constexpr const char* allowed[]={@FIXED@};
+        for(unsigned i=0;i<9;++i){
+            if(text==allowed[i]){
+                fixed=float(i+4)/4.f;
+                return;
+            }
+        }
+        throw std::runtime_error("Unsupported SADE_STRENGTH");
+    }
+    float at(unsigned t) const {
+        constexpr float schedule[10]={@TRANSITION@};
+        return transition?schedule[t%10]:fixed;
+    }
+    void describe() const {
+        if(transition) std::puts("Sade slot=3 mode=transition");
+        else std::printf("Sade slot=3 strength=%g\n",double(fixed));
+    }
+    void trace(unsigned t) const {
+        std::printf("mode=transition frame=%u power=%g\n",t,double(at(t)));
+    }
+};
 
 struct Fixture {
     std::vector<uint8_t> bytes;
@@ -149,7 +193,8 @@ def derive(text, files):
         b.check(text.count(old) == count, f"Unexpected source anchor: {old}")
         text = text.replace(old, new)
 
-    reader = READER
+    reader = (READER.replace("@FIXED@", ",".join(f'"{x:g}"' for x in FIXED))
+              .replace("@TRANSITION@", ",".join(map(str, TRANSITION))))
     for group in s.SETS:
         pin = files[group]["sha256"]
         b.check(len(pin) == 64 and bytes.fromhex(pin).hex() == pin, "Bad scene SHA")
@@ -158,16 +203,24 @@ def derive(text, files):
     replace("constexpr unsigned side=320;", reader)
     replace("c.imageExtent={side,side,1};", "c.imageExtent={sceneW,sceneH,1};", 2)
     replace("out.width=out.height=side;", "out.width=sceneW; out.height=sceneH;")
-    replace("bool small,unsigned frames)", "bool small,const Fixture& input)")
+    replace("bool small,unsigned frames)", "bool small,const Fixture& input,const Strength& power)")
     replace("config.width=config.height=side;", "config.width=sceneW; config.height=sceneH;")
     replace("cfg.width=cfg.height=cfg.nr_width=cfg.nr_height=side;",
             "cfg.width=cfg.nr_width=sceneW; cfg.height=cfg.nr_height=sceneH;")
-    replace('require(strength=="1" || strength=="2" || strength=="3","SADE_STRENGTH must be 1, 2 or 3");',
-            'require(strength=="3","SADE_STRENGTH must be 3");')
+    replace(text[text.index("    const std::string strength="):text.index("    s.fast_sade=3;")],
+            "    s.fast_strength=power.at(0);\n    power.describe();\n")
     replace(text[text.index("    const bool bare ="):text.index("    std::ofstream raw;")],
             "    unsigned totalCalls=0,historyStart=0;\n")
     replace(text[text.index("    for(unsigned t=0;t<frames;"):text.index("        VK_OK(vkResetCommandBuffer")],
             '''    for(unsigned t=0;t<frameCount;++t){
+        if(power.transition){
+            const float next=power.at(t);
+            if(s.fast_strength!=next){
+                s.fast_strength=next;
+                stage.set(s);
+            }
+            power.trace(t);
+        }
         input.copy(t,colour.mapped,colour.pitch,motion.mapped,motion.pitch);
 ''')
     replace("f.reset=t%28==0;", '''f.reset=t%10==0;
@@ -191,14 +244,23 @@ def derive(text, files):
         input.checkInput();
         return 0;
     }
+    if(argc==2 && (std::string(argv[1])=="--check-strength" || std::string(argv[1])=="--check-transition")){
+        const Strength dry(std::string(argv[1])=="--check-transition");
+        dry.describe();
+        if(dry.transition) for(unsigned t=0;t<frameCount;++t) dry.trace(t);
+        return 0;
+    }
+    const bool transition=argc==6 && std::string(argv[5])=="--transition";
     require(probe ||''')
-    replace('small|silver FRAMES");', '''small|silver INPUT.raw");
+    replace("argc==5 &&", "(argc==5 || transition) &&")
+    replace('small|silver FRAMES");', '''small|silver INPUT.raw [--transition]");
+    const Strength power(transition);
     if(!probe){
         require(!std::getenv("MOCHI_BARE"),"No bare mode for these inputs");
         input.load(argv[4]);
     }''')
     replace(text[text.index("    const auto count=std::stoul"):text.index('    std::puts("TRAINED_SMOKE_PASS')],
-            '    run(gpu,argv[1],argv[2],std::string(argv[3])=="small",input);\n')
+            '    run(gpu,argv[1],argv[2],std::string(argv[3])=="small",input,power);\n')
     return text
 
 
@@ -211,8 +273,23 @@ def compile_host(base, out):
                    env=env, check=True)
 
 
+def check_strengths(binary):
+    """Exercise the actual CLI parser and frame schedule, returning before GPU construction."""
+    env = os.environ.copy()
+    for key in ("SADE_STRENGTH", "NR_IL_PRESET"):
+        env.pop(key, None)
+    for v in FIXED:
+        args = dict(env, SADE_STRENGTH=f"{v:g}")
+        line = subprocess.check_output([binary, "--check-strength"], text=True, env=args)
+        b.check(line == f"Sade slot=3 strength={v:g}\n", f"Incorrect power: {v}")
+    lines = subprocess.check_output([binary, "--check-transition"], text=True, env=env).splitlines()
+    b.check(lines == ["Sade slot=3 mode=transition"] +
+            [f"mode=transition frame={t} power={TRANSITION[t%10]}" for t in range(30)], "Bad schedule")
+
+
 def build(base, scenes, out, verify=False):
     b.check(not out.is_relative_to(b.REPO.resolve()), "Use a private directory outside checkout")
+    b.check(not out.resolve().is_relative_to(LAB / "scenehost"), "Preserve the 3-only build")
     if not verify:
         out.mkdir(parents=True, mode=0o700, exist_ok=True)
         b.check(not any(out.iterdir()), "New output directory required")
@@ -234,13 +311,15 @@ def build(base, scenes, out, verify=False):
     products = {name: s.sha(out / name) for name in ("trained.cpp", "scene.o", "trained")}
     log = {"cpu": CPU, "inputs": files, "scenes_sha256": MANIFEST,
            "host": products, "order": list(s.NAMES), "resets": [0, 10, 20],
-           "strength": 3, "shape": [3, 10, 2, 384, 640, 4],
+           "strengths": list(FIXED), "default": 3, "transition": list(TRANSITION),
+           "shape": [3, 10, 2, 384, 640, 4],
            "files": {name: s.sha(Path(__file__).with_name(name)) for name in
                      ("build.py", "scenes.py", "cpu_host.py", "scene_host.py")}}
     manifest = out / "scene_host.json"
     if verify:
         b.check(s.read(manifest) == log, "Host manifest mismatch")
     # Strictly the CPU-side loader. No code path here requests a device or weights.
+    check_strengths(out / "trained")
     for key in s.SETS:
         answer = subprocess.check_output([out/"trained", "--check-input", out/(key+".raw")], text=True)
         b.check(answer.splitlines() == [f"scene={key} sha256={files[key]['sha256']} frames=30 input=640x384",
@@ -254,7 +333,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--base", type=Path, default=LAB / "large/build")
     p.add_argument("--scenes", type=Path, default=LAB / "scenes")
-    p.add_argument("--out", type=Path, default=LAB / "scenehost")
+    p.add_argument("--out", type=Path, default=OUT)
     p.add_argument("--verify", action="store_true")
     args = p.parse_args()
     out = args.out.resolve()

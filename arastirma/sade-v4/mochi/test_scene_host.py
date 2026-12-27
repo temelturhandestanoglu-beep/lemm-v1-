@@ -1,5 +1,6 @@
 """Synthetic packing tests, plus optional CPU-only checks of the prepared reader."""
 import importlib.util
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -11,7 +12,7 @@ spec = importlib.util.spec_from_file_location("mochi_scene_host", Path(__file__)
 h = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(h)
 BASE = h.LAB / "large/build"
-PREP = h.LAB / "scenehost"
+PREP = h.LAB / "scenehost41"
 
 
 def sample():
@@ -66,13 +67,78 @@ class Packing(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Changed input"):
             h.checked(Path(__file__), h.MANIFEST)
 
+    def test_old_host_protected(self):
+        self.assertEqual(PREP, h.OUT)
+        for d in ("scenehost", "scenehost/test"):
+            with self.assertRaisesRegex(ValueError, "Preserve the 3-only build"):
+                h.build(BASE, h.LAB / "scenes", h.LAB / d)
+
+    def test_strength_plan(self):
+        self.assertEqual(h.FIXED, tuple(x / 4 for x in range(4, 13)))
+        self.assertEqual(len(h.TRANSITION), 10)
+        pairs = set(zip(h.TRANSITION[2:-2], h.TRANSITION[3:-1]))
+        self.assertEqual(pairs, {(a, b) for a in (1, 2, 3) for b in (1, 2, 3) if a != b})
+
+
+@unittest.skipUnless((PREP / "trained").is_file(), "Prepared 41 fixture reader absent")
+class Strengths(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.host = PREP / "trained"
+        cls.meta = h.s.read(PREP / "scene_host.json")
+        h.checked(cls.host, cls.meta["host"]["trained"])
+
+    def check_cli(self, strength=None, mode="--check-strength", preset=None, error=None):
+        env = dict(os.environ)
+        for key, value in (("SADE_STRENGTH", strength), ("NR_IL_PRESET", preset)):
+            if value is None:
+                env.pop(key, None)
+            else:
+                env[key] = value
+        run = subprocess.run([self.host, mode], env=env, capture_output=True, text=True)
+        self.assertNotIn("Vulkan", run.stdout)
+        if error:
+            self.assertEqual(run.returncode, 1)
+            self.assertIn(error, run.stderr)
+            self.assertFalse(run.stdout)
+        else:
+            self.assertEqual(run.returncode, 0, run.stderr)
+        return run.stdout.splitlines()
+
+    def test_fixed(self):
+        self.assertEqual(self.meta["strengths"], list(h.FIXED))
+        self.assertEqual(self.meta["default"], 3)
+        self.assertEqual(self.check_cli(), ["Sade slot=3 strength=3"])
+        for level in h.FIXED:
+            self.assertEqual(self.check_cli(f"{level:g}", preset="2"),
+                             [f"Sade slot=3 strength={level:g}"])
+
+    def test_wrong_strength(self):
+        for value in ("", "nan", "inf", "1x", "-1", "0", "3.25", "1.4", "2.125",
+                      "1e0", "1,25", "1.00", " 3", "2 "):
+            self.check_cli(value, error="Unsupported SADE_STRENGTH")
+        self.check_cli("2", preset="1", error="NR_IL_PRESET")
+
+    def test_transition_separate(self):
+        lines = self.check_cli(mode="--check-transition")
+        self.assertEqual(self.meta["transition"], list(h.TRANSITION))
+        self.assertEqual(lines, ["Sade slot=3 mode=transition"] +
+                         [f"mode=transition frame={i} power={v}" for i, v in enumerate(h.TRANSITION*3)])
+        self.check_cli("2", mode="--check-transition", error="Unset SADE_STRENGTH")
+
+    def test_input_pins(self):
+        self.assertEqual(self.meta["resets"], [0, 10, 20])
+        for group, pin in h.RAW.items():
+            self.assertEqual(pin, self.meta["inputs"][group]["sha256"])
+            h.checked(PREP / (group+".raw"), pin)
+
 
 @unittest.skipUnless((BASE / "trained.cpp").is_file(), "CPU host source not prepared")
 class Host(unittest.TestCase):
     def test_derived_contract(self):
         host = h.derive((BASE / "trained.cpp").read_text(),
                         {"S0": {"sha256": "01"*32}, "S1": {"sha256": "23"*32}})
-        for part in ('require(strength=="3"', 'config.width=sceneW; config.height=sceneH;',
+        for part in ('s.fast_strength=power.at(0);', 'config.width=sceneW; config.height=sceneH;',
                      'f.motion_scale_x=1.f/sceneW; f.motion_scale_y=1.f/sceneH;',
                      'e.motion_scale_y=nm.use?1.f:f.motion_scale_y;', 'raw.open(path',
                      'f.reset=t%10==0;', 'stage.sade_active()==3', 'calls==(f.reset?2u:1u)',
@@ -84,6 +150,9 @@ class Host(unittest.TestCase):
         self.assertNotIn("stripe=", host)
         self.assertNotIn("t%28", host)
         self.assertLess(host.index("input.checkInput();"), host.index("gpu.open(false)"))
+        self.assertLess(host.index("const Strength power(transition);"), host.index("gpu.open(false)"))
+        self.assertEqual(host.count("stage.set(s);"), 1)
+        self.assertLess(host.index("if(power.transition)"), host.index("stage.set(s);"))
         self.assertEqual([t for t in range(30) if t % 10 == 0], [0, 10, 20])
 
     @unittest.skipUnless((PREP / "trained").is_file(), "Prepared fixture reader absent")
