@@ -8,6 +8,7 @@ groups['grad'] = ('gradshader', 'grad track tangent firm')
 groups['mix'] = ('mixshader', 'arc bow span impulse')
 groups["echo"] = ("echoshader", "bridge chord slew lead")
 groups["residual"] = ("residualshader", "flux orient split equal")
+groups["recovery"] = ("recoveryshader", "reclaim settle hinge balance")
 def script(phase):
     gen = runpy.run_path(str(D.parent/'izlek/series.py'))
     gen['groups'].update(groups)
