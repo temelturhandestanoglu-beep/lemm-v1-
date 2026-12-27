@@ -1,0 +1,54 @@
+{
+  "archive": "a6137128610d755a4e1cf4bc10827eaf0eaf1ce1",
+  "excluded": [
+    "alien",
+    "waw_renk"
+  ],
+  "reference": {
+    "diziler.py": "449382d5c2e05fe5bab9dd267a439add6495154da128fc0790abb825a52a2dae",
+    "karma.json": "4142f49755d3bf466f3453f1b4b25b06154431ab1d8f2085e9c9cfe5d2c787cc",
+    "kaynaklar.json": "5903e6e3483165151463b209c32d7de2c0f311bc8f3d2eb2112970054e5c9531"
+  },
+  "series": {
+    "S0": {
+      "scenes": {
+        "kar": {
+          "mv": "8df5eb6951993a8d137015ad460e6f29f22106daa9d5d31709529e1e54981451",
+          "x": "a8ae9985156d8235a2459cf1d9e8ec0f00499621cca993afc341b76bb7d9f24d"
+        },
+        "satranc": {
+          "mv": "00444f83f611aaf59fc5c5b7afaa8b6e4e23a4b2d06b16ad6477126dec5574c8",
+          "x": "2fbe9beebee81c4ec94c2a2ddeeda09d2d777e41249e450de45e561284381410"
+        },
+        "witcher3": {
+          "mv": "54fb7ab9eb0f5b0aa2898ae8b8c24e8136b882f1be63374c549998e45d94e870",
+          "x": "2df42f8a4e06ef9ee9d029237cb8ffe7ec3b13e7b1e7e6b4f41a30924d7e28f9"
+        }
+      },
+      "sha256": "9441625da73f0e2d6ef643cfde29c386c54417d5ec93c6af2e0de130d848e157"
+    },
+    "S1": {
+      "scenes": {
+        "kar": {
+          "mv": "4ac7f1830296b5bac4762744f14da68a9dcb158c83163d9009c47e4c75e21628",
+          "x": "4106e783b1347c98642bdefeb184b0e9aa8a2b191ee099602bc147291e096fe6"
+        },
+        "satranc": {
+          "mv": "de15f2eb27fb3548d8ea3876da42653ac61ffdadc4f55e1e6d3770dd1bd313a5",
+          "x": "64002ba416996b57e28ac10966280c0431ebf86301618d0b70811819baa55e93"
+        },
+        "witcher3": {
+          "mv": "a71542045c803d1b1582d97b65ba06708915ed81eddf1e8f3e6848cb68e7e456",
+          "x": "542b5584e05bf78e1468e003374da1f520b92d7995127993b2ccade8a515903c"
+        }
+      },
+      "sha256": "8d786b07cd55b05ccf807dd420e2ffb80fe54ba5112e563e3dee0a4151948dd8"
+    }
+  },
+  "sources": {
+    "christmas.png": "eef40dbb2f96f5b8c886b279f2b6dae7ddab0df8701da2d44df4769d64d519d9",
+    "sssr-sample.jpg": "3f4dc2128f38709bb35ecbb73e5751d098309b085bcefdd60f9f770f896db81d",
+    "talos.png": "8b1afa3a311f875f65c9c61b4b07bf7f6bab7eb7f78e0c6f55496caddf828165",
+    "witcher3_1920x1080.png": "fa8868ed7fa078bb285560837a676f5b167479b78156f7c24d6322a34ee11100"
+  }
+}

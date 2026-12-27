@@ -1,0 +1,7 @@
+{
+ "witcher3": {"dosya": "witcher3_1920x1080.png", "sha256": "fa8868ed7fa078bb285560837a676f5b167479b78156f7c24d6322a34ee11100", "kirp": [0, 0, 1, 1], "yer": "mochizuki DLSSNR-AMD deposu, docs/ngx-verification/310.9.16/renodx-style-stack/input/witcher3_1920x1080.png"},
+ "satranc": {"dosya": "sssr-sample.jpg", "sha256": "3f4dc2128f38709bb35ecbb73e5751d098309b085bcefdd60f9f770f896db81d", "kirp": [0, 0, 1, 1], "yer": "GPUOpen FidelityFX-SDK, docs/techniques/media/stochastic-screen-space-reflections/sssr-sample.jpg (bu deponun alt modul kaydi c6efa6bf)"},
+ "kar": {"dosya": "talos.png", "sha256": "8b1afa3a311f875f65c9c61b4b07bf7f6bab7eb7f78e0c6f55496caddf828165", "kirp": [0, 0, 1, 1], "yer": "bu depo, 470134b9, images/talos.png"},
+ "alien": {"dosya": "christmas.png", "sha256": "eef40dbb2f96f5b8c886b279f2b6dae7ddab0df8701da2d44df4769d64d519d9", "kirp": [0, 0.05, 1, 1], "yer": "bu depo, 470134b9, images/christmas.png"},
+ "waw_renk": {"dosya": "renk-000.png", "sha256": "3c37fe1ca36a674cc763586cc24f35eea5caf11c8072d11a827c6dc30eb28d18", "kirp": [0, 0, 1, 1], "yer": "Mustafa'nin kendi World at War yakalamasi. Depoya konmadi, dosyayi ondan isteyin."}
+}

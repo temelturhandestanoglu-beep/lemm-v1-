@@ -1,0 +1,14 @@
+{
+  "commit": "a6137128610d755a4e1cf4bc10827eaf0eaf1ce1",
+  "sha256": {
+    "arastirma/claude-ogrenilmis-gecis/gercek-ag/surucu_yama.py": "f0a09745b202b08eecca90f2bcfaef407ba4f1975e2664a9db7218a866e62a5f",
+    "arastirma/claude-ogrenilmis-gecis/iz-olcumu/iz_sinav.py": "357b5c1276bc9f9aa3014a011b31627fd9c7f93f04a1e26b88e14e92a25efe9b",
+    "arastirma/claude-ogrenilmis-gecis/iz-olcumu/sinav5.py": "03931522ee606985b06c3790f3ec2d0d0318e8abebd554fa0dd51d51f4f1e7a5",
+    "arastirma/claude-ogrenilmis-gecis/sinav/diziler.py": "449382d5c2e05fe5bab9dd267a439add6495154da128fc0790abb825a52a2dae",
+    "arastirma/claude-ogrenilmis-gecis/sinav/karma.json": "4142f49755d3bf466f3453f1b4b25b06154431ab1d8f2085e9c9cfe5d2c787cc",
+    "arastirma/claude-ogrenilmis-gecis/sinav/kaynaklar.json": "5903e6e3483165151463b209c32d7de2c0f311bc8f3d2eb2112970054e5c9531",
+    "arastirma/claude-ogrenilmis-gecis/README.md": "e7c55f80fcbac7e160d16f3070a06da617fb7411a0bf83012fe2f86c08dbc895",
+    "arastirma/claude-ogrenilmis-gecis/gercek-ag/README.md": "4aa973b876cadfa4cfa2d30644e3c3da6ae45eec3db3f0ed0913baf438fc6089",
+    "arastirma/2.1.19/patlama/SONUC.md": "c6b0b00c354d3d1c7a6c708cd49d91a40af6b3765e024b839525c387cd47efdc"
+  }
+}
