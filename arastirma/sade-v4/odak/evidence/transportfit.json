@@ -1,0 +1,163 @@
+{
+ "phase": 0,
+ "tiles": 96,
+ "order": [
+  "N1",
+  "X",
+  "Q",
+  "N3"
+ ],
+ "requirements": [
+  7.46,
+  14.03,
+  1.94
+ ],
+ "inputs": {
+  "transportfit.py": "cb548718a3a7005cbdc7b04d0557903e537a94918ff6f26ffd9dd0495e5aa1c3",
+  "tonalfit.py": "7714f809c30e0d01f02718ed5388bcc46158067b20c2984451715404825b4a11",
+  "tonaltrain.py": "b5173defe77a725d1bc0e9ff93b96e095aa2a0460c3dbb2ed67eeb90aeeead4e",
+  "frontier.py": "6896e49923ab7de4daae4939e3ae246e68d2c0f13f6932e22b25731c7229e75d",
+  "echomodel.py": "ffa088f3aca04f97a8e6f420b47f2e0008b7558df284e886e2d3f46778124c7e",
+  "../omuz/still.py": "6033391b8a6346f03afe6d77394c00f275a60b4ebeb385a84109cd99d359ff2e",
+  "../koruma/settled.py": "eb891685ee37284f10b95271cbce3b72aa53bc684dc80c82cc5893ddc99ec3e3",
+  "../koruma/pins.json": "19c83b4264ec1e6b7647f04cfc72491a30d761da69ab0f7ec846fc4f35cbd49f"
+ },
+ "trials": {
+  "drift": {
+   "initial": [
+    {
+     "passed": false,
+     "levels": [
+      7.46,
+      14.03,
+      1.94
+     ],
+     "reason": "Alt s\u0131n\u0131r ile e\u015fle\u015fen uygun nokta bulunamad\u0131",
+     "N1floor": 5.432594741195236,
+     "XQceiling": [
+      13.945930864738832,
+      10.565406526701748
+     ]
+    }
+   ],
+   "reserve": [
+    {
+     "passed": false,
+     "levels": [
+      7.36,
+      14.03,
+      1.94
+     ],
+     "reason": "Alt s\u0131n\u0131r ile e\u015fle\u015fen uygun nokta bulunamad\u0131",
+     "N1floor": 5.432594741195236,
+     "XQceiling": [
+      13.824661584469924,
+      10.423367409608522
+     ]
+    }
+   ]
+  },
+  "transport": {
+   "initial": [
+    {
+     "passed": false,
+     "levels": [
+      7.46,
+      14.03,
+      1.94
+     ],
+     "reason": "Alt s\u0131n\u0131r ile e\u015fle\u015fen uygun nokta bulunamad\u0131",
+     "N1floor": 5.787522191992613,
+     "XQceiling": [
+      13.727639441229408,
+      10.308295336306196
+     ]
+    }
+   ],
+   "reserve": [
+    {
+     "passed": false,
+     "levels": [
+      7.36,
+      14.03,
+      1.94
+     ],
+     "reason": "Alt s\u0131n\u0131r ile e\u015fle\u015fen uygun nokta bulunamad\u0131",
+     "N1floor": 5.787522191992613,
+     "XQceiling": [
+      13.598250431345608,
+      10.156091689822754
+     ]
+    }
+   ]
+  },
+  "axial": {
+   "initial": [
+    {
+     "passed": false,
+     "levels": [
+      7.46,
+      14.03,
+      1.94
+     ],
+     "reason": "Alt s\u0131n\u0131r ile e\u015fle\u015fen uygun nokta bulunamad\u0131",
+     "N1floor": 5.431517982466656,
+     "XQceiling": [
+      13.90557617060833,
+      10.593307883657623
+     ]
+    }
+   ],
+   "reserve": [
+    {
+     "passed": false,
+     "levels": [
+      7.36,
+      14.03,
+      1.94
+     ],
+     "reason": "Alt s\u0131n\u0131r ile e\u015fle\u015fen uygun nokta bulunamad\u0131",
+     "N1floor": 5.431517982466656,
+     "XQceiling": [
+      13.783967614269583,
+      10.451664474946089
+     ]
+    }
+   ]
+  },
+  "coupled": {
+   "initial": [
+    {
+     "passed": false,
+     "levels": [
+      7.46,
+      14.03,
+      1.94
+     ],
+     "reason": "Alt s\u0131n\u0131r ile e\u015fle\u015fen uygun nokta bulunamad\u0131",
+     "N1floor": 5.543015207903157,
+     "XQceiling": [
+      13.876221097614218,
+      10.486456138704336
+     ]
+    }
+   ],
+   "reserve": [
+    {
+     "passed": false,
+     "levels": [
+      7.36,
+      14.03,
+      1.94
+     ],
+     "reason": "Alt s\u0131n\u0131r ile e\u015fle\u015fen uygun nokta bulunamad\u0131",
+     "N1floor": 5.543015207903157,
+     "XQceiling": [
+      13.752639824225666,
+      10.341538321836907
+     ]
+    }
+   ]
+  }
+ }
+}

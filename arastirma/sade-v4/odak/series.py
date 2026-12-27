@@ -13,6 +13,7 @@ groups["opening"] = ("openingshader", "joint radial collar rebuild")
 groups["invariant"] = ("invariantshader", "netgain potential bend combined")
 groups["jointfit"] = ("jointshader", "plane facet rivet relief")
 groups["tonal"] = ("tonalshader", "timbre ochre vellum agate")
+groups["flow"] = ("flowshader", "drift traverse axial margin")
 def script(phase):
     gen = runpy.run_path(str(D.parent/'izlek/series.py'))
     gen['groups'].update(groups)
