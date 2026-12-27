@@ -17,6 +17,7 @@ def main():
     series.add_argument('--akis',action='store_true')
     series.add_argument('--bant',action='store_true')
     series.add_argument('--duyarlilik',action='store_true')
+    series.add_argument('--katki',action='store_true')
     args=p.parse_args()
     dst=args.output.resolve()
     dst.mkdir(exist_ok=True,parents=True)
@@ -47,8 +48,10 @@ git switch --detach {commit}
 python3 -B arastirma/sade-v4/odak/audit.py
 python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
 """.encode()
-    if args.merkez or args.akis or args.bant or args.duyarlilik:
-        if args.duyarlilik:
+    if args.merkez or args.akis or args.bant or args.duyarlilik or args.katki:
+        if args.katki:
+            from gapreport import build
+        elif args.duyarlilik:
             from nullreport import build
         elif args.bant:
             from bandreport import build
@@ -57,7 +60,7 @@ python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
         else:
             from jointreport import build
         contents.pop(header)
-        header='Sade-V4-Duyarlilik.html' if args.duyarlilik else 'Sade-V4-Bant.html' if args.bant else 'Sade-V4-Akis.html' if args.akis else 'Sade-V4-Merkez.html'
+        header='Sade-V4-Tek-Katki.html' if args.katki else 'Sade-V4-Duyarlilik.html' if args.duyarlilik else 'Sade-V4-Bant.html' if args.bant else 'Sade-V4-Akis.html' if args.akis else 'Sade-V4-Merkez.html'
         contents[header]=build().encode()
         doc=contents['BASLA.txt'].decode().replace('Sade-V4-Odak.html',header).replace('Odak araştırması','Merkez ve renk tepkisi')
         doc=doc.replace('/report.py ','/jointreport.py ').replace('audit.py','tonalaudit.py')
@@ -68,6 +71,8 @@ python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
             doc=doc.replace('Merkez ve renk tepkisi','Bant araştırması').replace('jointreport.py','bandreport.py').replace('tonalaudit.py','bandaudit.py')
         if args.duyarlilik:
             doc=doc.replace('Merkez ve renk tepkisi','Renk duyarlılığı').replace('jointreport.py','nullreport.py').replace('tonalaudit.py','nullaudit.py')
+        if args.katki:
+            doc=doc.replace('Merkez ve renk tepkisi','Tek katkı').replace('jointreport.py','gapreport.py').replace('tonalaudit.py','gapaudit.py')
         contents['BASLA.txt']=doc.encode()
     contents['SHA256SUMS']=''.join(f'{digest(v)}  {k}\n'for k,v in sorted(contents.items())).encode()
     (dst/header).write_bytes(contents[header])

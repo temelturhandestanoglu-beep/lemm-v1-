@@ -1,12 +1,14 @@
 # Odak • Sade V4 3,00
 
-## 15. seri sürüyor · Tek katkı
+## Güncel kayıt · 15 seri ve 59 aday
 
-[2.160 yerel Vulkan karesinde](GAPTRACE.md) 18 ışık olayının ilk karesindeki tüm merkezlerde önceki katkı geçersizdi. Ölçülen katkıyı tekrar kullanma tanısı ilk kare hatasını 4,69’dan 1,36’ya indirdi. Altı kare boyunca iki koyu koşulda hâlâ V3 gerisinde. Bu yalıtılmış ölçüm yeni adaylar için başarı sayılmaz.
+**3,00 geçmedi. V3 kullanımda kalıyor.** [Tek katkı deneylerinde](GAP.md) Galena düz koyu yüzeyde ortalama izi %46,85 ve dalgalanmayı %24,19 azalttı. Ortalama ışık hatası V3’ten %1,20 düşük, fakat 18 koşulun beşinde kayıp var. 192 çizgi koşulunda 256 yeni renk adımı görüldü. Dört yeni yöntemin de son duruş ve N1 hatası yüksek. 2,00 ve 1,00 bağımsız değerlendirmeye açılmadı.
 
-[15. seri planı](GAP-PLAN.md), [katsayılar](GAPFIT.md) ve [yeni bağımsız sınav](GLINT-SCENE.md) sonuçlar ölçülmeden sabitlendi. Zircon, Opal, Galena ve Umber derlendi. [Beş sayısal grupta](evidence/parity_gap.json) 23.766.912 kanalda ham eşik ihlali yok. Zircon’da bir yuvarlanmış kanal farklı. [Statik komut sayıları](evidence/cost-gap.json) fiziksel performans ölçümü sağlamıyor. Açık deneyleri tamamlamadan bu dört adayı bitmiş 55 adayla birleştirme.
+[30 iş, 247.680 yazılımsal Vulkan karesi ve 152 test](GAP-REPLAY.md), [ışıkta ilk kare](GAPTRACE.md), [eğitim](GAPFIT.md), [deney planı](GAP-PLAN.md), [renk adımları](GAPPROBE.md), [214.990.848 sabit kanal karşılaştırması](GAPENERGY.md), [yeni saç ve ışık sahnesi](GLINT-SCENE.md), [32 koşulun ölçümleri](GLINT.md), [43.200 kare kamera](evidence/long_gap.json) ve [15. seri ret nedenleri](evidence/gap_regressions.json).
 
-## Son tamamlanan kayıt · 14 seri ve 55 aday
+Sonraki araştırmada aynı sabit tahmini kullanmaya devam etmek N1 sorununu koruyacak. Yalnız 96 eğitim bölgesinde her stil için ayrı renk ve etki kısıtlarını birlikte çöz. Sabit merkezin rengi ile geçmiş düzeltmesini son RGB sınırında birlikte incele. Birinci karede tek katkı ile ikinci ve üçüncü karede geçerli geçmiş ayrı sınanmalı. 90 Hz düz koyu yüzeyi koru. Glint artık bilinen bir karşı örnek. Yeni mimari için yeni bir bağımsız sınav sabitle.
+
+## Önceki kayıt · 14 seri ve 55 aday
 
 **V3 kullanımda kalıyor.** [Duyarlılık deneyinde](NULLSPACE.md) Helium 3,00 düz koyu yüzeyde ortalama izi %46,85 ve dalgalanmayı %24,19 düşürdü. Aynı yöntem ani ışıkta %27,87 daha yüksek hata verdi. Orta parlaklıkta iki karelik parlama sonrasında ilk kare hatası 5,76’dan 11,67 koda çıktı. İnce çizgilerde 470 yeni renk adımı var. N1 arttı, N3 toplu olarak azalsa da 288 bölgenin 204’ünde arttı. 3,00 geçmedi.
 
