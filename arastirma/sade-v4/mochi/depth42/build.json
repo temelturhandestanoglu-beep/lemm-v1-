@@ -1,0 +1,28 @@
+{
+  "base": {
+    "nr_native_plan.o": "ec6bfe11bb946567f732237d020fc630304d066d9bd73428179b9b6b0b74ceb7",
+    "nr_renodx.o": "8150931ada74e717f1d14452b3911d47dde642b51451485a0370696098061be3",
+    "nr_runtime.o": "8599dfe4066f3aa0913ac560f3908cb1e2937bb4cdeb76bce72f6cfc459c33b7",
+    "seq_scrub.h": "df79c3044858b8c6427800664e11a9c2bceadee4dbd7fdf53a63119f1de57d59",
+    "stage_stats.h": "eec1519fa32a6aa38a61afc5ee25fdabd026366c29aca00cd4051892cce970f5",
+    "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41",
+    "trained.cpp": "21fc350e2cdb120688de19739ba711467ced6d7b798f5c2cbfac7328fbccd548",
+    "wave32.h": "4027626e9590bcc8e2a12b2f7c8bf357e5969ac5a65d9bb02322070bb107c98c"
+  },
+  "builder": "e1a9826d281b8d1737d58515cfa772e8e069e816aea534a99ba38b2455270f87",
+  "core": "b24f8f127c4c74c215479768550bc0abc4d022d43527a56b15ca7e439d9d17d7",
+  "helper": "e1a7060d77bd066700fd3c81b555f98e649fc200bd093a8656951dd753049e12",
+  "products": {
+    "depth": "2cf95f461abf0c98c7b9c44c4bc0b0d273baeaa06a1d824c4d31bb39017e172b",
+    "depth.cpp": "9089f9a8b30a0de35e1ed5eabe023a6ca2fc00798e09923bc71b8d1bf52a2fde",
+    "depth.o": "e5fb33775893e93c623045a1ab247a71881b2e6f550a140a23518f24a550885b"
+  },
+  "source": {
+    "../../../OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": "edc82c3eeb16f3e59f26e5b4e6ca1380d86e60f98b2d016eb805e83105cf076b",
+    "../../../third_party/mochizuki/windows/shaders/renodx-fast/il.comp": "1862401e3660e04885a8fb3f4e128c10400061afbf084e990dfed2f65c074053",
+    "../../../third_party/mochizuki/windows/src/core/nr_renodx.cpp": "76901f318587b1c09249b25760cd054b3e9e83134543ac9a65974a5f477e8594",
+    "batch/build_batch.py": "2fdf949c9fc666b1f3ea19207685dfbb1894e8097c1e290a62df93dba31562ff",
+    "build.py": "bab8e62fe5260d91b8cf0c9cfc71fa657c83f102a4a33fe203b859139d8fc301"
+  },
+  "tools": "c8acb4427785807d7584122e5729b91f263c7a03dd82c236416e7d6fde68976a"
+}

@@ -1,0 +1,69 @@
+{
+  "upstream": "https://github.com/3zwr1/AMD-NR---OptiScaler",
+  "historical": "d8b9b537186c520f3eab340d8715b7989d053cc5",
+  "public_tree": "ebad44824d06bfd22fd45c4532cd96548f6827c7",
+  "windows_tag": "Alpha0.3.5.8.32",
+  "tag_commit": "c83e94f2e3a35272678a7a47f652e2025ebf4873",
+  "blobs": {
+    "main/AMDNR-source/optiscaler/dlssnr/amd/TemporalStability.h": {
+      "blob": "3379ce2633632a527300872e4648ca6c2eb6b95e",
+      "lines": "641-652,1148-1187,1578-1625,1698-1706,2263-2272",
+      "revision": "historical"
+    },
+    "main/AMDNR-source/optiscaler/dlssnr/amd/Interleave.h": {
+      "blob": "8badd1d2d0cc17fdfa792e8f23ab9edfa12914fb",
+      "lines": "53-73",
+      "revision": "historical"
+    },
+    "main/AMDNR-source/optiscaler/dlssnr/amd/AmdPreSr.cpp": {
+      "blob": "7e196ec2dbe943de0cf59af2f25643dd7f0c7067",
+      "lines": "154-199",
+      "revision": "historical"
+    },
+    "main/AMDNR-source/optiscaler/dlssnr/amd/AmdLookShader.h": {
+      "blob": "d5147c5eb4ad9b46d1168e0ca93a6cbbc48afac3",
+      "lines": "34-64",
+      "revision": "historical"
+    },
+    "main/AMDNR-source/optiscaler/dlssnr/lmxxf/LmxxfBackend.cpp": {
+      "blob": "5bb9f1aec3ea6b109de48ed746c0c0d9620015d0",
+      "lines": "301-310,457-466,2627,3188-3197,3229",
+      "revision": "historical"
+    },
+    "main/AMDNR-source/optiscaler/dlssnr/menu/NeuralLook.cpp": {
+      "blob": "c8c790578d845dacfed16b9b634969930eea2a6c",
+      "lines": "1011-1012",
+      "revision": "historical"
+    },
+    "main/AMDNR-source/Config.h": {
+      "blob": "8af37db7e34363acc954da67fcde6afd47b36c6e",
+      "lines": "770",
+      "revision": "historical"
+    },
+    "main/AMDNR-source/resource.h": {
+      "blob": "c8fa3ef5abc694842be86ebcb696a00f31f52f3a",
+      "lines": "38",
+      "revision": "historical"
+    },
+    "README.md": {
+      "blob": "c70267c58f472d07df00a7d09eaa491b3c55609e",
+      "lines": "3",
+      "revision": "historical"
+    },
+    "current/README.md": {
+      "blob": "a7927086a10b111f0f794ab0ce1dd73fca863009",
+      "lines": "31-34,66,138-143",
+      "revision": "public_tree"
+    },
+    "current/Licenses/AMDNR_NOTICE.txt": {
+      "blob": "6e3b2e84946e72ff7d073ed25c50ad7d0a1d45ef",
+      "lines": "148-150,365",
+      "revision": "public_tree"
+    },
+    "current/docs/FAQ.md": {
+      "blob": "3b77a3aa57fd0e6d39edef702b76f1f96c4ae917",
+      "lines": "32,34",
+      "revision": "public_tree"
+    }
+  }
+}

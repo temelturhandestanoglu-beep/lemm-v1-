@@ -74,3 +74,29 @@ p=../evidence/real/small-3-v3-spar-event.json
 t=../evidence/real/small-3-v3-spar-stripe.json
 python3 -B phase.py --model small --pin "$(sha256sum "$p" | cut -d' ' -f1)" --twins "$t" --twin-pin "$(sha256sum "$t" | cut -d' ' -f1)" --out small.json
 ```
+
+## Sabit bir tek ve çift kare farkı yeterli mi?
+
+[İzdüşüm deneyi](projection.py) her pikselde yedi ardışık RGB adımını, işareti her adımda değişen tek bir vektörle açıklamayı dener. Geleceği gören bu hesabın açıkladığı kareler toplamı oranı bir üst sınırdır. Gerçek bir düzeltme için yalnız 1 → 2 adımını ölçerek 3 → 4 ve 5 → 6 adımlarından çıkardık. Bu iki çift ilk çiftle kare paylaşmıyor. Aşağıda son iki adımın kalan hata enerjisinin eski enerjiye oranı da var. Birin üzeri gerileme.
+
+| Ağ ve güç | V3 açıklanan pay | Araştırma adayı | Aday açıklanan pay | Önden kestirim sonrası enerji oranı |
+|---|---:|---|---:|---:|
+| [Small 1](projection-small-1.json) | %4,0 | Chime | %30,6 | 1,84 |
+| [Silver 1](projection-silver-1.json) | %7,7 | Chime | %40,2 | 1,44 |
+| [Small 2](projection-small-2.json) | %11,0 | Aralık | %9,0 | 1,77 |
+| [Silver 2](projection-silver-2.json) | %13,5 | Aralık | %12,6 | 3,38 |
+| [Small 3](projection-small-3.json) | %8,3 | Spar / Pergel | %11,3 / %8,7 | 2,68 / 2,52 |
+| [Silver 3](projection-silver-3.json) | %11,7 | Spar / Pergel | %12,7 / %11,7 | 3,29 / 3,25 |
+
+Chime'da yuva sırasıyla güçlü bir ilişki var. Önceki farkın aynı kalacağını varsaymak, tüm adaylarda hatayı artırdı. Çıktıdan sabit bir renk çıkarmayı bıraktık. Bir sonraki kontrol doğrudan tek ağ değerlendirmesi ve iki yuva arasındaki gerçek girişleri inceliyor. Her yöntem için aynı modele ait iki ham dizinin baytları, günlükleri ve [grafik kayıtları](../GRAPH.md) yeniden okundu.
+
+```bash
+python3 -B -m unittest test_projection
+for m in small silver
+do
+  for p in 1 2 3
+  do
+    python3 -B projection.py "$lab" "$m" "$p"
+  done
+done
+```

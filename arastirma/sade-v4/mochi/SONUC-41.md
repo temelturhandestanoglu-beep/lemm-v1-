@@ -1,6 +1,6 @@
 # Sade V4 araştırması · Üç güçte ilk gerçek ağ sonuçları
 
-**V3 kullanımda kalıyor.** 3,00'da sabit kalan duvar ile hareketten sonra görünen duvar farklı sonuç veriyor. İlk adayın birindeki kazancı öbüründeki kaybı kapatmıyor. 1,00'da iki ağda da dalgalanma arttı. 2,00 için tekrarları doğrulanmış bir aday bekleniyor.
+**V3 kullanımda kalıyor.** 3,00'da sabit kalan duvar ile hareketten sonra görünen duvar farklı sonuç veriyor. İlk adayın birindeki kazancı öbüründeki kaybı kapatmıyor. 1,00'da iki ağda da dalgalanma arttı. 2,00 için yeni sonuçlar son bölümde.
 
 [Sayısal karşılaştırma ve kare kayıtları](TABLO-41.md) · [Yöntem ve kabul koşulları](MATRIX.md) · [Özel sürücü](README.md) · [Gösterim maliyeti](perf/README.md)
 
@@ -22,7 +22,7 @@ Small'daki %59,08 artış, küçük bir başlangıç değerinde 0,3495'ten 0,555
 
 Sabit duvarda Spar'ın girişten farkı Small'da %27,87 ve Silver'da %23,61 azaldı. Bu yüzden sabit duvarın daha sakin görünmesini tek başına başarı saymıyoruz. Renk ölçüsü bir kanaldaki ufak oynamayı büyütebilir. [Ayrı denetimde](phase/README.md) Small'da 4.413 olayın 4.239'unda, Silver'da 3.937 olayın 3.629'unda RGB kanallarının her biri en çok bir kod değişti. Yerel risk ölçüsü tek tek görülebilir kusur sayısı vermez. Yeni açılan duvarda Spar ortalama RGB kenar gücünü artırsa da V3'te olmayan 1.009 ve 1.623 yerel kenar kaybı üretti.
 
-**Pergel** ilk iki katkıdan üçüncüyü hesaplıyor. Silver'ın sabit yüzeyinde girişten fark V3'e göre %1,50 daha yüksek. Renk dalgalanması %2,91 azaldı. RGB dalgalanması %2,71 arttı. V3'ün sabit renk adımlarında Spar'ın 3.937 olayına karşı Pergel 5.087 olay üretti. Bu üç göstergeyi birleştirmek gerilemeyi gizlerdi. Pergel'in kendi ikizleri tamamlanmadan yönlü iz ve hale sonucu çıkarılamaz. Sonraki sınama aynı noktaları bir kare gecikmeyle açarak ölçüm sırasının etkisini araştırıyor.
+**Pergel** ilk iki katkıdan üçüncüyü hesaplıyor. Silver'ın sabit yüzeyinde girişten fark V3'e göre %1,50 daha yüksek. Renk dalgalanması %2,91 azaldı. RGB dalgalanması %2,71 arttı. V3'ün sabit renk adımlarında Spar'ın 3.937 olayına karşı Pergel 5.087 olay üretti. Bu üç göstergeyi birleştirmek gerilemeyi gizlerdi. İkizli sonuçlar son bölümde. Sonraki sınama aynı noktaları bir kare gecikmeyle açarak ölçüm sırasının etkisini araştırıyor.
 
 ## 2,00 · Beğenilen görüntünün korunması
 
@@ -38,3 +38,11 @@ Small ve Silver V3 girişleri iki tekrarda eşleşti. Silver için şeritsiz kay
 * Deney 320 × 320 yapay şerit ile sınırlı. Canlı oyunda koşan karakterin izi, gerçek yüz, saç, ışık ve tüm kamera koşulları hakkında buradan yüzde verilemez. [NVIDIA kayıtları](nvidia/README.md) farklı bir eşlenmiş deney. Üç yeni güç için güncel NVIDIA üstünlüğü henüz kanıtlanmadı. İlk yeni denemeler için aynı koşullarda kabul edilmiş daha eski V4 adayı bulunmuyor.
 * [SPIR-V sayımı](perf/README.md) normal karede bir gösterim adımının iki yuvasında seçili aritmetik işlem yerlerini 1,00 için V3 319/319 ve Chime 328/328, 2,00 için V3 321/321 ve Aralık 76/76, 3,00 için V3 354/354, Spar 763/798 ve Pergel 483/515 buldu. Statik sayı döngü tekrarını, kayıt baskısını ve gerçek yürütme maliyetini içermez. Hiçbir FPS veya gecikme sonucu çıkarılamaz.
 * Özel llvmpipe sürücüsüyle Wave32 ve doğrulama katmanı kullanıldı. OPTIMIZED modeller, RX 9070 XT, giriş gecikmesi, mikro takılma, uzun kullanım ve 30 kaynak FPS + 2× kare üretimi açık. Hiçbir aday için geçiş, paket veya sürüm kararı verilmedi.
+
+## Sonradan tamamlanan eşler
+
+[Karşılaştırma tablosu](TABLO-41.md) her iki modelde üç gücün aynı deney ve tekrarlarını içerir. Önceki ara kayıtların bekleyen satırlarını bu ölçümler tamamlıyor.
+
+* Aralık 2,00'ın ilk karesi iki modelde de V3 ile aynı. İlerleyen karelerde sabit duvarın RGB adımı Small'da %30,40, Silver'da %31,16 arttı. Renk adımı sırasıyla %26,88 ve %24,91 arttı. V3 ile en büyük fark Small'da 5. karede (71, 130) sekiz kod, Silver'da 3. karede (55, 23) on beş kod. Bunlar yeni açılan alanlardaydı. [Small 2,00 sahne kaydı](evidence/real/small-2-S0-v3.json) üç görüntü dizisindeki 30 V3 çıktısının tekrarıdır. Aralık'ın o dizilerdeki sonucunu göstermez.
+* Pergel 3,00'ın iki şeritsiz eşi de tamamlandı. Yönlü iz Small'da %118,12, Silver'da %41,58 arttı. Small'da iz 0,3495'ten 0,7623'e, Silver'da 2,6836'dan 3,7994'e çıktı. Yeni açılan yüzeyde dalgalanma %31,39 ve %39,99 arttı. Aynı bölgede V3'te olmayan yerel kenar kaybı sayıları 1.451 ve 1.823. Pergel iki ağda da Spar'ın üzerinde yönlü iz üretti.
+* Chime, Aralık ve Pergel her biri kendi gücünde elendi. Yeni çalışma [ağ aşamalarını ayırıyor](stages42/README.md), [derinlik yollarını sınıyor](depth42/README.md) ve [ayrı dolgu kurallarını](upstream42/README.md) araştırıyor.

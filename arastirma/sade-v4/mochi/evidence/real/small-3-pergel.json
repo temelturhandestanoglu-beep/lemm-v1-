@@ -1,0 +1,478 @@
+{
+  "event": {
+    "columns": [
+      "frame",
+      "calls",
+      "dispatches",
+      "cumulative_history",
+      "changed",
+      "minR",
+      "maxR"
+    ],
+    "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+    "env": {
+      "GALLIVM_PERF": "no_aos_sampling",
+      "LP_NATIVE_VECTOR_WIDTH": "1024",
+      "LP_NUM_THREADS": "2",
+      "NR_RDX_DIRECT_READBACK": "1"
+    },
+    "files": {
+      "dlssnr-small.bin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+      "renodx_il_sade.spv": "196fa2c84470ca99ccd4fd70a9dac18e4002078ef111a76c42ebe34be280caea",
+      "renodx_il_sade_ga.spv": "190aa2e2324e7a0104873f8866824e0b245a92221bc8ec7d7dbf3f0ea62c31e2",
+      "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+    },
+    "frame_sha256": [
+      "947671475a2902d83f5befb32a3964d0fa8bd1b7102a624d1fd16145488c3bc5",
+      "e30bded4fe17e8c00d22b69402dcf1d7bb0bcdc8779d57e6a864aae14d5c0c01",
+      "190271888827eccff6a10e826034de96e46f19217b6d23c1c2ec7c63dc71728f",
+      "7274864275fb090cfb7db3bef68e38503af7a5601dd48409f50c4807ed492d4b",
+      "52a359f91f8d0b537b2b91554d1f3690267ac85e8e39ae2f5e0a96185e830db6",
+      "0869f9b37ed1ac1bd68f571d285b957a4d530f22dc8f48659a9c1b3b4919e34c",
+      "4c352b2276e82c7a8808fcde15dea924ce8d91e11924fda8bbc7f1af002f7cec",
+      "eb245c76c4fc62962cca584b89893a19333a5474fd9c831ebfb230522047ceef"
+    ],
+    "frames": 8,
+    "log_sha256": "f5fb92536cf5834450e20070c4aca08204d7bb7a3f712e2934286e9af1a3fd51",
+    "measurements": [
+      [
+        0,
+        2,
+        154,
+        0,
+        101275,
+        30,
+        250
+      ],
+      [
+        1,
+        1,
+        77,
+        1,
+        102219,
+        28,
+        249
+      ],
+      [
+        2,
+        1,
+        77,
+        2,
+        102306,
+        27,
+        251
+      ],
+      [
+        3,
+        1,
+        77,
+        3,
+        102343,
+        27,
+        247
+      ],
+      [
+        4,
+        1,
+        77,
+        4,
+        101905,
+        28,
+        248
+      ],
+      [
+        5,
+        1,
+        77,
+        5,
+        101873,
+        29,
+        246
+      ],
+      [
+        6,
+        1,
+        77,
+        6,
+        102091,
+        29,
+        244
+      ],
+      [
+        7,
+        1,
+        77,
+        7,
+        102125,
+        28,
+        246
+      ]
+    ],
+    "method": "pergel",
+    "model": "small",
+    "rgba_sha256": "cc251febc7432efb1c8224ae487dfb49c008f3560777b61895bdad7e017f1d3b",
+    "scene": "stripe",
+    "size": [
+      320,
+      320
+    ],
+    "strength": 3
+  },
+  "repeat": {
+    "columns": [
+      "frame",
+      "calls",
+      "dispatches",
+      "cumulative_history",
+      "changed",
+      "minR",
+      "maxR"
+    ],
+    "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+    "env": {
+      "GALLIVM_PERF": "no_aos_sampling",
+      "LP_NATIVE_VECTOR_WIDTH": "1024",
+      "LP_NUM_THREADS": "2",
+      "NR_RDX_DIRECT_READBACK": "1"
+    },
+    "files": {
+      "dlssnr-small.bin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+      "renodx_il_sade.spv": "196fa2c84470ca99ccd4fd70a9dac18e4002078ef111a76c42ebe34be280caea",
+      "renodx_il_sade_ga.spv": "190aa2e2324e7a0104873f8866824e0b245a92221bc8ec7d7dbf3f0ea62c31e2",
+      "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+    },
+    "frame_sha256": [
+      "947671475a2902d83f5befb32a3964d0fa8bd1b7102a624d1fd16145488c3bc5",
+      "e30bded4fe17e8c00d22b69402dcf1d7bb0bcdc8779d57e6a864aae14d5c0c01",
+      "190271888827eccff6a10e826034de96e46f19217b6d23c1c2ec7c63dc71728f",
+      "7274864275fb090cfb7db3bef68e38503af7a5601dd48409f50c4807ed492d4b",
+      "52a359f91f8d0b537b2b91554d1f3690267ac85e8e39ae2f5e0a96185e830db6",
+      "0869f9b37ed1ac1bd68f571d285b957a4d530f22dc8f48659a9c1b3b4919e34c",
+      "4c352b2276e82c7a8808fcde15dea924ce8d91e11924fda8bbc7f1af002f7cec",
+      "eb245c76c4fc62962cca584b89893a19333a5474fd9c831ebfb230522047ceef"
+    ],
+    "frames": 8,
+    "log_sha256": "e72215c26d539d3cfcbadc1cea791cd7c223fd680fa1f79d414d87068753c45b",
+    "measurements": [
+      [
+        0,
+        2,
+        154,
+        0,
+        101275,
+        30,
+        250
+      ],
+      [
+        1,
+        1,
+        77,
+        1,
+        102219,
+        28,
+        249
+      ],
+      [
+        2,
+        1,
+        77,
+        2,
+        102306,
+        27,
+        251
+      ],
+      [
+        3,
+        1,
+        77,
+        3,
+        102343,
+        27,
+        247
+      ],
+      [
+        4,
+        1,
+        77,
+        4,
+        101905,
+        28,
+        248
+      ],
+      [
+        5,
+        1,
+        77,
+        5,
+        101873,
+        29,
+        246
+      ],
+      [
+        6,
+        1,
+        77,
+        6,
+        102091,
+        29,
+        244
+      ],
+      [
+        7,
+        1,
+        77,
+        7,
+        102125,
+        28,
+        246
+      ]
+    ],
+    "method": "pergel",
+    "model": "small",
+    "rgba_sha256": "cc251febc7432efb1c8224ae487dfb49c008f3560777b61895bdad7e017f1d3b",
+    "scene": "stripe",
+    "size": [
+      320,
+      320
+    ],
+    "strength": 3
+  },
+  "twin": {
+    "columns": [
+      "frame",
+      "calls",
+      "dispatches",
+      "cumulative_history",
+      "changed",
+      "minR",
+      "maxR"
+    ],
+    "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+    "env": {
+      "GALLIVM_PERF": "no_aos_sampling",
+      "LP_NATIVE_VECTOR_WIDTH": "1024",
+      "LP_NUM_THREADS": "2",
+      "NR_RDX_DIRECT_READBACK": "1"
+    },
+    "files": {
+      "dlssnr-small.bin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+      "renodx_il_sade.spv": "196fa2c84470ca99ccd4fd70a9dac18e4002078ef111a76c42ebe34be280caea",
+      "renodx_il_sade_ga.spv": "190aa2e2324e7a0104873f8866824e0b245a92221bc8ec7d7dbf3f0ea62c31e2",
+      "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+    },
+    "frame_sha256": [
+      "65d5152ca808dbeaf3261871f6555e04187cd73b23a46e1c09a57209005dab61",
+      "b98065ed4b4f9d848e9827305ab19310e7afc6429741691e19555840011d55b4",
+      "ca17d2717aff3e9c09667fa45c13fcbbe3c231a71c9bb1bb16ecf8b2d95c2bc6",
+      "a3ca89edc4f929bb4d28ec631bfe611ac61cfd096d559c2576fc6c3e7f76763a",
+      "0b4050cfb857ad47ba54fcebd7fd176527961bdb4e37c13f401963786fad2594",
+      "ed5b8e8c6af82d5ee488475da55ac743ce0a126796867ac38ed43ed6f23426a1",
+      "1dbc08b11d4b38eb73c30d80ec3ff8da8679776d9e484e09e9e1f0a6e29681ba",
+      "b6a08947f3c2582e273a93cc423e9cc51e8a2128e36713f2a7babfa7799f6ffb"
+    ],
+    "frames": 8,
+    "log_sha256": "f14fecc4a27f0856710f35b920c9635b56f9c91c9180b1f07f2fb260ddd3c86b",
+    "measurements": [
+      [
+        0,
+        2,
+        154,
+        0,
+        102400,
+        29,
+        69
+      ],
+      [
+        1,
+        1,
+        77,
+        1,
+        102400,
+        29,
+        68
+      ],
+      [
+        2,
+        1,
+        77,
+        2,
+        102399,
+        29,
+        68
+      ],
+      [
+        3,
+        1,
+        77,
+        3,
+        102399,
+        29,
+        68
+      ],
+      [
+        4,
+        1,
+        77,
+        4,
+        102400,
+        29,
+        68
+      ],
+      [
+        5,
+        1,
+        77,
+        5,
+        102400,
+        29,
+        68
+      ],
+      [
+        6,
+        1,
+        77,
+        6,
+        102400,
+        29,
+        67
+      ],
+      [
+        7,
+        1,
+        77,
+        7,
+        102400,
+        29,
+        67
+      ]
+    ],
+    "method": "pergel",
+    "model": "small",
+    "rgba_sha256": "0e3f217c94847cde60a4e6f8450f0992e6af0b4e7ad53d27efb7790b4731b2b2",
+    "scene": "bare",
+    "size": [
+      320,
+      320
+    ],
+    "strength": 3
+  },
+  "twin2": {
+    "columns": [
+      "frame",
+      "calls",
+      "dispatches",
+      "cumulative_history",
+      "changed",
+      "minR",
+      "maxR"
+    ],
+    "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+    "env": {
+      "GALLIVM_PERF": "no_aos_sampling",
+      "LP_NATIVE_VECTOR_WIDTH": "1024",
+      "LP_NUM_THREADS": "2",
+      "NR_RDX_DIRECT_READBACK": "1"
+    },
+    "files": {
+      "dlssnr-small.bin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+      "renodx_il_sade.spv": "196fa2c84470ca99ccd4fd70a9dac18e4002078ef111a76c42ebe34be280caea",
+      "renodx_il_sade_ga.spv": "190aa2e2324e7a0104873f8866824e0b245a92221bc8ec7d7dbf3f0ea62c31e2",
+      "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+    },
+    "frame_sha256": [
+      "65d5152ca808dbeaf3261871f6555e04187cd73b23a46e1c09a57209005dab61",
+      "b98065ed4b4f9d848e9827305ab19310e7afc6429741691e19555840011d55b4",
+      "ca17d2717aff3e9c09667fa45c13fcbbe3c231a71c9bb1bb16ecf8b2d95c2bc6",
+      "a3ca89edc4f929bb4d28ec631bfe611ac61cfd096d559c2576fc6c3e7f76763a",
+      "0b4050cfb857ad47ba54fcebd7fd176527961bdb4e37c13f401963786fad2594",
+      "ed5b8e8c6af82d5ee488475da55ac743ce0a126796867ac38ed43ed6f23426a1",
+      "1dbc08b11d4b38eb73c30d80ec3ff8da8679776d9e484e09e9e1f0a6e29681ba",
+      "b6a08947f3c2582e273a93cc423e9cc51e8a2128e36713f2a7babfa7799f6ffb"
+    ],
+    "frames": 8,
+    "log_sha256": "a78a4822499e3a3d25e5d71bf60cbed87c5563dcf3d6bc46835976e0d644b220",
+    "measurements": [
+      [
+        0,
+        2,
+        154,
+        0,
+        102400,
+        29,
+        69
+      ],
+      [
+        1,
+        1,
+        77,
+        1,
+        102400,
+        29,
+        68
+      ],
+      [
+        2,
+        1,
+        77,
+        2,
+        102399,
+        29,
+        68
+      ],
+      [
+        3,
+        1,
+        77,
+        3,
+        102399,
+        29,
+        68
+      ],
+      [
+        4,
+        1,
+        77,
+        4,
+        102400,
+        29,
+        68
+      ],
+      [
+        5,
+        1,
+        77,
+        5,
+        102400,
+        29,
+        68
+      ],
+      [
+        6,
+        1,
+        77,
+        6,
+        102400,
+        29,
+        67
+      ],
+      [
+        7,
+        1,
+        77,
+        7,
+        102400,
+        29,
+        67
+      ]
+    ],
+    "method": "pergel",
+    "model": "small",
+    "rgba_sha256": "0e3f217c94847cde60a4e6f8450f0992e6af0b4e7ad53d27efb7790b4731b2b2",
+    "scene": "bare",
+    "size": [
+      320,
+      320
+    ],
+    "strength": 3
+  }
+}

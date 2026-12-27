@@ -51,3 +51,15 @@ Doku için bütün yatay ve düşey komşu çiftlerindeki işaretli RGB farklar�
 ## Denetim
 
 13 birim testi geçti. Bunlar arasında bozuk girdi ve akışlar, sınır örneklemesi, hareketin işareti, sıfır destek, bir kod eşiği, nötr değişim, doku yönü ve geçmişin dizi sınırında kesilmesi bulunur. Ayrıca iki tam boy NPZ ile yapay RGBA akışları üzerinden komut satırı sınandı. Çıktı girdiye eşitken her iki kümede de RGB ve renk artıklarının TV ve RMS değerleri sıfır çıktı. Tek çekirdekli sürecin en yüksek yerleşik belleği 263.388 KiB oldu. Bu kontrollerde model çalıştırılmadı.
+
+## İki bağımsız koşuyla kayıt
+
+[scene_series.py](scene_series.py) aynı sahne dizisini, modeli, gücü ve gösterim ikilisini iki ayrı süreçte okur. `--execute` yalnız hiç açılmamış klasörleri başlatır. İçerik yarımsa tekrar yazmaz. Doğrulanmış V3 kaydı aday bulunmadığında da saklanır. Örnekteki ilk komut 2,00 V3 içindir. İkinci komut hem V3 hem Aralık için tam eşleşme gerektirir. İlk üç kareler klasik hareket hesabına katılmaz. Sıfırlama ve sonraki adımları tüm kayıtlarda denetliyoruz.
+
+```bash
+P="$lab/scenes/.venv/bin/python"
+"$P" -B scene_series.py "$lab" small 2 S0
+"$P" -B scene_series.py "$lab" small 2 S0 aralik
+```
+
+`switch` deneyi 1,00 / 2,00 / 3,00 sabit kayıtları ister. Her karenin o anki güçteki sabit karşılığından farkını raporlar. Bu fark geçmiş yoluna duyarlılığı içerir. Düşük fark yeterli görüntü kalitesi veya temiz üretilmiş kareler anlamına gelmez. Güç kısıtlı shader'lar canlı geçiş olarak çalıştırılamaz.

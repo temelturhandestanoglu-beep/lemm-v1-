@@ -1,0 +1,270 @@
+{
+ "project": "mochizuki0323/DLSSNR-AMD",
+ "project_id": 88319462,
+ "tags": {
+  "v0.1.0-hotfix": {
+   "commit": "c538883e79d0b13601f7ddd0d5e6e231bb619aa9",
+   "date": "2026-11-28T07:54:55.000+09:00",
+   "files": [
+    {
+     "path": "windows/shaders/renodx-fast/il.comp",
+     "blob": "9eedcd813830c0ba8f9d6cf353ee7de2f6dfa621",
+     "sha256": "679e23cf4563f5cef5363e96dbbe00828b082cdd900cd9617721945b341e9552",
+     "size": 45179
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il0.comp",
+     "blob": "1657571606ed75bf746efe074330623bb377d6d5",
+     "sha256": "91aa1f67fe788b772410f261f377e94406f4ff5375c6d1bec83c1836115d67d3",
+     "size": 30061
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_mv.comp",
+     "blob": "d873d6399ce1e73effc8e326a6ba4324acd7cef7",
+     "sha256": "8e67e545f7a04b00a4e4882d770444dcee26b6b49c6870ad3dbd8c0f196492a9",
+     "size": 2366
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_pp.comp",
+     "blob": "799c67b7c7645196c0cd41d48147462ae69ed421",
+     "sha256": "fff06c33f148ffc6aab676c4533b8cac0043e54aec7cbeeb895217a4f5791ee9",
+     "size": 3207
+    },
+    {
+     "path": "windows/src/core/nr_renodx.cpp",
+     "blob": "9ffbbec6d5fe6727e18c6dd93f3c70f95f219560",
+     "sha256": "619d9fd7928cc01446abacc96b7935625d44195b2e398670ac4c0e413c6beacd",
+     "size": 171915
+    },
+    {
+     "path": "windows/src/core/nr_renodx.hpp",
+     "blob": "c2c80a54a9d5c6c20bab84f14d69266c84ee04af",
+     "sha256": "27f4355c8afadf1d2271c88c97af784874950b7e2f398037f9ef27a592d1d8b2",
+     "size": 19844
+    },
+    {
+     "path": "windows/src/core/nr_renodx_keys.hpp",
+     "blob": "5d7c0481330380658d2bb02cea1c84c8444a0d1b",
+     "sha256": "2139811c0169ce93b0094ae7bb1c9509c03a9c1768a7e0927ee570f06a02eddb",
+     "size": 22094
+    }
+   ]
+  },
+  "v0.1.1-alpha": {
+   "commit": "ca359eeaa47533f7e1929a18b27b27d8efc358da",
+   "date": "2026-12-07T00:15:58.000+09:00",
+   "files": [
+    {
+     "path": "windows/shaders/renodx-fast/il.comp",
+     "blob": "3862a0a23ac07369e073a2331cc950a773957214",
+     "sha256": "1193c40f8d9af3af5f390dc0044d569d988c232b214d1b628054f26e649b4ae2",
+     "size": 48114
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il0.comp",
+     "blob": "e621244bc574ce75df07a3ad8add682d2acbb87b",
+     "sha256": "dac53380db54b3b7873871f54b0ec8ec77d80e339d15d0e491b6c6139b4b73bd",
+     "size": 32997
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_carry.comp",
+     "blob": "ffb1f0e85009ca6391454674cf9ebb13cf0584c8",
+     "sha256": "e5eb5001e2f836790852dc8251bf22135154b406a724ec8ec777ca574972182c",
+     "size": 1765
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_mv.comp",
+     "blob": "d873d6399ce1e73effc8e326a6ba4324acd7cef7",
+     "sha256": "8e67e545f7a04b00a4e4882d770444dcee26b6b49c6870ad3dbd8c0f196492a9",
+     "size": 2366
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_pp.comp",
+     "blob": "799c67b7c7645196c0cd41d48147462ae69ed421",
+     "sha256": "fff06c33f148ffc6aab676c4533b8cac0043e54aec7cbeeb895217a4f5791ee9",
+     "size": 3207
+    },
+    {
+     "path": "windows/src/core/nr_renodx.cpp",
+     "blob": "227b8e64a68c60057c4e822664622f0bc75c5e5e",
+     "sha256": "48c2ea1ea94657945d46c0f068930aba33352ddc7cf6b84743ecd3ffd3ad5b53",
+     "size": 194114
+    },
+    {
+     "path": "windows/src/core/nr_renodx.hpp",
+     "blob": "b21830fdad71192297260af4f9797380c6afe486",
+     "sha256": "85c198441acf22ae9486a754e566d9842856cb14238d05d9e990dd56e68e23d9",
+     "size": 26044
+    },
+    {
+     "path": "windows/src/core/nr_renodx_keys.hpp",
+     "blob": "9d14a481cfa6f3b5ad2cbb59aed7ace46411fb45",
+     "sha256": "d92dbbaa7a4db2b0f30fea0a6d224de8ca47833a3762505a3cdd287a9878eb44",
+     "size": 25841
+    }
+   ]
+  },
+  "v0.1.1-alpha-hotfix": {
+   "commit": "94190508acf079c8aa330c7bd2d778fdc0ca24b9",
+   "date": "2026-12-07T16:27:07.000+09:00",
+   "files": [
+    {
+     "path": "windows/shaders/renodx-fast/il.comp",
+     "blob": "3862a0a23ac07369e073a2331cc950a773957214",
+     "sha256": "1193c40f8d9af3af5f390dc0044d569d988c232b214d1b628054f26e649b4ae2",
+     "size": 48114
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il0.comp",
+     "blob": "e621244bc574ce75df07a3ad8add682d2acbb87b",
+     "sha256": "dac53380db54b3b7873871f54b0ec8ec77d80e339d15d0e491b6c6139b4b73bd",
+     "size": 32997
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_carry.comp",
+     "blob": "ffb1f0e85009ca6391454674cf9ebb13cf0584c8",
+     "sha256": "e5eb5001e2f836790852dc8251bf22135154b406a724ec8ec777ca574972182c",
+     "size": 1765
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_mv.comp",
+     "blob": "d873d6399ce1e73effc8e326a6ba4324acd7cef7",
+     "sha256": "8e67e545f7a04b00a4e4882d770444dcee26b6b49c6870ad3dbd8c0f196492a9",
+     "size": 2366
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_pp.comp",
+     "blob": "799c67b7c7645196c0cd41d48147462ae69ed421",
+     "sha256": "fff06c33f148ffc6aab676c4533b8cac0043e54aec7cbeeb895217a4f5791ee9",
+     "size": 3207
+    },
+    {
+     "path": "windows/src/core/nr_renodx.cpp",
+     "blob": "629bacd1a37d3e171cc3106422554f898a567ac1",
+     "sha256": "362d7a0733f48fd39e7484ccd44ef7947fc8c773c0aa9f07fa3d9589db72f515",
+     "size": 194358
+    },
+    {
+     "path": "windows/src/core/nr_renodx.hpp",
+     "blob": "b21830fdad71192297260af4f9797380c6afe486",
+     "sha256": "85c198441acf22ae9486a754e566d9842856cb14238d05d9e990dd56e68e23d9",
+     "size": 26044
+    },
+    {
+     "path": "windows/src/core/nr_renodx_keys.hpp",
+     "blob": "9d14a481cfa6f3b5ad2cbb59aed7ace46411fb45",
+     "sha256": "d92dbbaa7a4db2b0f30fea0a6d224de8ca47833a3762505a3cdd287a9878eb44",
+     "size": 25841
+    }
+   ]
+  },
+  "v0.1.2-alpha": {
+   "commit": "561258f55ab1e220933597a01c2b7dd179d35269",
+   "date": "2026-12-25T21:34:46.000+09:00",
+   "files": [
+    {
+     "path": "windows/shaders/renodx-fast/il.comp",
+     "blob": "3862a0a23ac07369e073a2331cc950a773957214",
+     "sha256": "1193c40f8d9af3af5f390dc0044d569d988c232b214d1b628054f26e649b4ae2",
+     "size": 48114
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il0.comp",
+     "blob": "e621244bc574ce75df07a3ad8add682d2acbb87b",
+     "sha256": "dac53380db54b3b7873871f54b0ec8ec77d80e339d15d0e491b6c6139b4b73bd",
+     "size": 32997
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_carry.comp",
+     "blob": "ffb1f0e85009ca6391454674cf9ebb13cf0584c8",
+     "sha256": "e5eb5001e2f836790852dc8251bf22135154b406a724ec8ec777ca574972182c",
+     "size": 1765
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_mv.comp",
+     "blob": "d873d6399ce1e73effc8e326a6ba4324acd7cef7",
+     "sha256": "8e67e545f7a04b00a4e4882d770444dcee26b6b49c6870ad3dbd8c0f196492a9",
+     "size": 2366
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_pp.comp",
+     "blob": "799c67b7c7645196c0cd41d48147462ae69ed421",
+     "sha256": "fff06c33f148ffc6aab676c4533b8cac0043e54aec7cbeeb895217a4f5791ee9",
+     "size": 3207
+    },
+    {
+     "path": "windows/src/core/nr_renodx.cpp",
+     "blob": "629bacd1a37d3e171cc3106422554f898a567ac1",
+     "sha256": "362d7a0733f48fd39e7484ccd44ef7947fc8c773c0aa9f07fa3d9589db72f515",
+     "size": 194358
+    },
+    {
+     "path": "windows/src/core/nr_renodx.hpp",
+     "blob": "b21830fdad71192297260af4f9797380c6afe486",
+     "sha256": "85c198441acf22ae9486a754e566d9842856cb14238d05d9e990dd56e68e23d9",
+     "size": 26044
+    },
+    {
+     "path": "windows/src/core/nr_renodx_keys.hpp",
+     "blob": "9d14a481cfa6f3b5ad2cbb59aed7ace46411fb45",
+     "sha256": "d92dbbaa7a4db2b0f30fea0a6d224de8ca47833a3762505a3cdd287a9878eb44",
+     "size": 25841
+    }
+   ]
+  },
+  "v0.1.2-alpha-hotfix": {
+   "commit": "abefa733b86ade1a494f1a1d333a01c81adf4720",
+   "date": "2026-12-26T12:54:13.000+09:00",
+   "files": [
+    {
+     "path": "windows/shaders/renodx-fast/il.comp",
+     "blob": "3862a0a23ac07369e073a2331cc950a773957214",
+     "sha256": "1193c40f8d9af3af5f390dc0044d569d988c232b214d1b628054f26e649b4ae2",
+     "size": 48114
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il0.comp",
+     "blob": "e621244bc574ce75df07a3ad8add682d2acbb87b",
+     "sha256": "dac53380db54b3b7873871f54b0ec8ec77d80e339d15d0e491b6c6139b4b73bd",
+     "size": 32997
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_carry.comp",
+     "blob": "ffb1f0e85009ca6391454674cf9ebb13cf0584c8",
+     "sha256": "e5eb5001e2f836790852dc8251bf22135154b406a724ec8ec777ca574972182c",
+     "size": 1765
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_mv.comp",
+     "blob": "d873d6399ce1e73effc8e326a6ba4324acd7cef7",
+     "sha256": "8e67e545f7a04b00a4e4882d770444dcee26b6b49c6870ad3dbd8c0f196492a9",
+     "size": 2366
+    },
+    {
+     "path": "windows/shaders/renodx-fast/il_pp.comp",
+     "blob": "799c67b7c7645196c0cd41d48147462ae69ed421",
+     "sha256": "fff06c33f148ffc6aab676c4533b8cac0043e54aec7cbeeb895217a4f5791ee9",
+     "size": 3207
+    },
+    {
+     "path": "windows/src/core/nr_renodx.cpp",
+     "blob": "629bacd1a37d3e171cc3106422554f898a567ac1",
+     "sha256": "362d7a0733f48fd39e7484ccd44ef7947fc8c773c0aa9f07fa3d9589db72f515",
+     "size": 194358
+    },
+    {
+     "path": "windows/src/core/nr_renodx.hpp",
+     "blob": "b21830fdad71192297260af4f9797380c6afe486",
+     "sha256": "85c198441acf22ae9486a754e566d9842856cb14238d05d9e990dd56e68e23d9",
+     "size": 26044
+    },
+    {
+     "path": "windows/src/core/nr_renodx_keys.hpp",
+     "blob": "9d14a481cfa6f3b5ad2cbb59aed7ace46411fb45",
+     "sha256": "d92dbbaa7a4db2b0f30fea0a6d224de8ca47833a3762505a3cdd287a9878eb44",
+     "size": 25841
+    }
+   ]
+  }
+ }
+}

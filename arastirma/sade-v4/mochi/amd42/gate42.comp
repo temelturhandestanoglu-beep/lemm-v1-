@@ -1,0 +1,68 @@
+#version 450
+// Standalone arithmetic probe. All RGB components use code units (white = 255).
+// No textures, reference outputs, trained weights or external shaders.
+#ifndef POLICY
+#define POLICY 5
+#endif
+#if POLICY < 0 || POLICY > 5
+#error Unknown policy
+#endif
+layout(local_size_x=64) in;
+struct Inputs {
+    vec4 fresh;   // w = initial confidence
+    vec4 now;     // w = positive linear depth
+    vec4 singleH; // w = 1 if single hop is available
+    vec4 singleX; // w = prior linear depth
+    vec4 doubleH; // w = 1 only when both hops are available
+    vec4 doubleX; // w = same, for composed lookup
+    vec4 move;    // xy = px/frame, z = first vector valid, w = age 1 or 2
+    vec4 prev;    // xy = preceding vector sampled after first hop, zw = patch acceleration
+    vec4 crossMV; // xy and zw are two axial neighbour velocities
+    vec4 crossMY;
+    vec4 light;   // xy = direct/composed local neutral-light change, z = depth edge strength
+    vec4 peer;    // rgb = local prediction of H-F, w = support
+};
+layout(set=0,binding=0,std430) readonly buffer Bank { Inputs entries[]; };
+layout(set=0,binding=1,std430) writeonly buffer Answer { vec4 pair[]; };
+float peak3(vec3 v) { return max(abs(v.r),max(abs(v.g),abs(v.b))); }
+bool good(vec4 v) { return !(any(isnan(v)) || any(isinf(v))); }
+float band(float d, float a, float b) { return 1. - smoothstep(a,b,d); }
+
+vec4 evaluate(Inputs s) {
+    vec3 base=2.*s.fresh.rgb;
+    bool two=s.move.w==2. && (POLICY==3 || POLICY==5);
+    vec4 h=two ? s.doubleH : s.singleH;
+    vec4 p=two ? s.doubleX : s.singleX;
+    if (!(s.move.z==1. && h.w==1. && (s.move.w==1. || s.move.w==2.)) ||
+        !good(s.move) || !good(h) || !good(s.fresh))
+        return vec4(base,0.);
+    float c=clamp(s.fresh.w,0.,1.);
+    if (POLICY==1 || POLICY==5) {
+        if (!good(s.now) || !good(p) || !good(s.light) || min(p.w,s.now.w)<=0.) return vec4(base,0.);
+        float delta=two ? s.light.y : s.light.x;
+        float photo=peak3(s.now.rgb-p.rgb-vec3(delta));
+        float depth=abs(s.now.w-p.w)/max(s.now.w,p.w);
+        c*=band(photo,2.,10.) * band(depth,0.01,0.05);
+    }
+    if (POLICY==2 || POLICY==5) {
+        if (!good(s.prev) || !good(s.crossMV) || !good(s.crossMY)) return vec4(base,0.);
+        vec2 d=s.move.xy;
+        float accel=length((d-s.prev.xy)-s.prev.zw);
+        float x=min(length(d-s.crossMV.xy),length(d-s.crossMV.zw));
+        float y=min(length(d-s.crossMY.xy),length(d-s.crossMY.zw));
+        c*=band(max(accel,max(x,y)),.5,2.);
+    }
+    vec3 edit=h.rgb-s.fresh.rgb;
+    if (POLICY==4 || POLICY==5) {
+        if (!good(s.peer) || !good(s.light)) return vec4(base,0.);
+        float budget=1. + peak3(s.peer.rgb);
+        float excess=max(peak3(edit)-budget,0.);
+        float edge=clamp(s.light.z*s.peer.w,0.,1.);
+        c*=budget/(budget+edge*excess);
+    }
+    return vec4(base+c*edit,c);
+}
+void main() {
+    uint i=gl_GlobalInvocationID.x;
+    if (i < entries.length()) pair[i]=evaluate(entries[i]);
+}

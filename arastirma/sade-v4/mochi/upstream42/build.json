@@ -1,0 +1,46 @@
+{
+  "base": "9c496366f1591ba1f6b13e0fbe47ac8db9ddce1ad6e28adb71a8b6c5af64a803",
+  "files": {
+    "build42.py": "f42b92f199077897b5dfa25db371cc4d9036ec0a1330287483b59081f7d69e36",
+    "gauss42.glsl": "f5eefb4c8325dbce32dfddca9b2fd3b855741ad2315c2ee2eec5114b4e973d19",
+    "grid42.glsl": "da305c3ceaa041149d8a72e3fc6a23588b5f6446ca885c47e1648bb8beb04884",
+    "probe.comp": "d0398da77ce0d1078edd2d13aa82a24cc65801c25024cf35ac8e2c415a92b616"
+  },
+  "methods": {
+    "expand42": {
+      "bindings": {
+        "renodx_il_sade.spv": "4e8626927f9eca76f0d701008832e1afe9aa44842200a45cdc350c9792536449",
+        "renodx_il_sade_ga.spv": "1abe804c442156f565798425d8856804161495760fa09936a0a23afa54dadac7"
+      },
+      "probe": "dcd3f0aaf6e83e3737bbb04177c01597b572f087e179836336854a239961cfc5",
+      "source": "62911ba333ce498a7e6d8201d3d3c556f105905ae4895adfb4fafde8ce5f3c6e"
+    },
+    "gauss42": {
+      "bindings": {
+        "renodx_il_sade.spv": "b86fddd4dd7f35995ccf1a2b778c6bf9d028aa8f94d443aae17d3e738f9f5074",
+        "renodx_il_sade_ga.spv": "8bb9b11fb76528734c7717dd05d582122dcb7c91856a64acbe5ac45dfb7b394a"
+      },
+      "probe": "d11ae69e592ee0cb4d6e5291e7e898b79bfb6f000012a0fd245da4ebbecede13",
+      "source": "3a1a65ca6077738b768b420b18e881d627ae876b593d9110dec251215de77a00"
+    },
+    "spar": {
+      "bindings": {
+        "renodx_il_sade.spv": "a1b40afbe40ccbbce083376870699ade47a960959443f8e96e1f339c5fce8e81",
+        "renodx_il_sade_ga.spv": "3d9b74f4a00295ec5f8eb2cb367756178ae3d7f498ec3d67ffd8664b2b595513"
+      },
+      "source": "9c496366f1591ba1f6b13e0fbe47ac8db9ddce1ad6e28adb71a8b6c5af64a803"
+    },
+    "spline42": {
+      "bindings": {
+        "renodx_il_sade.spv": "067c1261957b0dcdb29a92bd94a3c0b714e07c26ccc47d516effe31e65b2f08c",
+        "renodx_il_sade_ga.spv": "4a5ed18cd7b54d0ae90146354cfb10ce154b9de8c3f50907fb4763ed2dfa8c1b"
+      },
+      "probe": "e042941b53a9d7eff511ca6f41998d5e856cf73ea63dd195b9f2ce57ae413d57",
+      "source": "a162e1e9aae9940901e25a2e9fe37c8432c0fafe4b0b87482f404917f11d32a1"
+    }
+  },
+  "tools": {
+    "glslangValidator": "3a4fb1feabbe3f2a61a42f067d67c0d2ee6a982ea863fb02c66b7aa271f830eb",
+    "spirv-val": "f386e67676bc134802b6bfec6d96fff0f9437d0f60e4c97ee0afa59ab4f1c4ea"
+  }
+}

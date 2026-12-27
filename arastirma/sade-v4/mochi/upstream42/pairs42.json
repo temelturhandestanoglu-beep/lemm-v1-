@@ -1,0 +1,26 @@
+{
+  "expand42": {
+    "bindings": {
+      "renodx_il_sade.spv": "4e8626927f9eca76f0d701008832e1afe9aa44842200a45cdc350c9792536449",
+      "renodx_il_sade_ga.spv": "1abe804c442156f565798425d8856804161495760fa09936a0a23afa54dadac7"
+    },
+    "path": "upstream42/expand42",
+    "strength": "3"
+  },
+  "gauss42": {
+    "bindings": {
+      "renodx_il_sade.spv": "b86fddd4dd7f35995ccf1a2b778c6bf9d028aa8f94d443aae17d3e738f9f5074",
+      "renodx_il_sade_ga.spv": "8bb9b11fb76528734c7717dd05d582122dcb7c91856a64acbe5ac45dfb7b394a"
+    },
+    "path": "upstream42/gauss42",
+    "strength": "3"
+  },
+  "spline42": {
+    "bindings": {
+      "renodx_il_sade.spv": "067c1261957b0dcdb29a92bd94a3c0b714e07c26ccc47d516effe31e65b2f08c",
+      "renodx_il_sade_ga.spv": "4a5ed18cd7b54d0ae90146354cfb10ce154b9de8c3f50907fb4763ed2dfa8c1b"
+    },
+    "path": "upstream42/spline42",
+    "strength": "3"
+  }
+}
