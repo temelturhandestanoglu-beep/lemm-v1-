@@ -1,0 +1,7 @@
+# 23. seri ön deneyi · İki karede aynı beşli, iki farklı fiziksel olay
+
+Açılan düz duvar ile tek renkli aydınlanma, önceki ve güncel RGB değerleri dışında bilgi yoksa aynı giriş çiftini verebilir. B, D ve E tanılarını üç zaman noktasında bağımsız bir sentetik deneyle ayıracağız. Doku, sahne veya gerçek oyun başarısı iddiası yok. Duvar ve ışığın birbirinden ayrılma gücü ölçülecek. Gerçek kodda yeni geçmiş okuması bulunmuyor.
+
+Önceki u, güncel v ve daha önceki t girişleri. Uzak duvarla aynı kadraja dönüldüğünde t = v olabilir. Sadece ışık değiştiğinde t = u olabilir. Aynı u ve v çifti iki etikete de verilecek. Her çiftte yalnız t bilgisi farklı. Aynı t, u, v değerlerinin geçici parlamayla da üretilebileceği üçüncü olayı ayrı tutacağız.
+
+Ölçüm tohum 802271. Her biri 4.096 merkezli dört dağılım. Düz, ortak mikro doku, değişen kazanç, renkli ışık. X, Y ve Z yerine sırasıyla t, u, v görüntüleri kullanılacak. Ölçümler kod cinsinde. [B](LIGHTCOHERENCE-PLAN.md), [D ve E](EXPOSUREPAIR-PLAN.md) hesapları sabit. Yalnız CPU tanısında d = u−t, e = v−u, r = kırp(−2 d·e / (‖d‖²+‖e‖²+30·0,75²),0,1) ile yeni ağırlık B(1−r). İç çarpımlar beş noktadaki tüm kanallarda. t için ek hata ölçekleri 0, 1, 4 ve 16 kod, ayrıca uyumsuz başka bir merkezin geçmişi. Çiftin iki etiketinde istenen katsayılar aydınlanma için 1 ve açılma için 0. Karşılıklı mutlak hata ile karesel hata, geçici ışıkta yanlış bastırma ve en kötü örnekler ayrı. Bu tanım ek düzeltmenin gerçek görüntüye etkisini ölçmez. Kısıtlı girdilerle olayın tanınmasını ölçer.
