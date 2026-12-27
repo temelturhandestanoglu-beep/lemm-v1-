@@ -38,7 +38,7 @@ taskset -c 2 python3 -B test_loopshade.py -v
 
 `loopshade.py` kaydı yazar. `--check` yeni ölçümü kayıtla birebir karşılaştırır. Testte `--case` sonrasında verilen anahtarları ve o koşullardan gelen tepe adreslerini tekrar hesaplar.
 
-Ana ölçüm 182,4 saniye duvar saati, 143,9 saniye CPU süresi aldı. Aday çalıştırmadan önceki sentetik testte eski model adına bağlı karşılaştırma düzeltilerek son yöntem çifti kullanıldı. Yedi işlem ve altı kayıt testi geçti. Kayıt SHA-256 özeti `0ebce9f4b9fa473b658a41ac98814c436500a0d1e42241285a72a0edb803d7b0`.
+Ana ölçüm 182,4 saniye duvar saati, 143,9 saniye CPU süresi aldı. Aday çalıştırmadan önceki sentetik testte eski model adına bağlı karşılaştırma düzeltilerek son yöntem çifti kullanıldı. Yedi işlem ve altı kayıt testi geçti. En büyük bölge artışını ve ikinci dönüşteki en büyük RGB artışını içeren iki koşulun bağımsız tekrarı da birebir eşleşti. Kayıt SHA-256 özeti `0ebce9f4b9fa473b658a41ac98814c436500a0d1e42241285a72a0edb803d7b0`.
 
 ## Tablolar
 
