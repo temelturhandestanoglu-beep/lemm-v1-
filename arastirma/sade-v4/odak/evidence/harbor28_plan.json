@@ -1,0 +1,224 @@
+{
+  "fixture": "harbor28",
+  "size": [
+    432,
+    240
+  ],
+  "frames": 28,
+  "ages": 6,
+  "fps": [
+    24,
+    48
+  ],
+  "cases": [
+    "beam/fps24",
+    "beam/fps48",
+    "shade/fps24",
+    "shade/fps48"
+  ],
+  "camera": [
+    0,
+    0,
+    0,
+    3,
+    6,
+    9,
+    12,
+    15,
+    17,
+    18,
+    18,
+    18,
+    18,
+    18,
+    17,
+    15,
+    13,
+    11,
+    9,
+    7,
+    5,
+    3,
+    2
+  ],
+  "strength": 3.0,
+  "margin": 5,
+  "quiet": 1807110,
+  "controls": [
+    {
+      "name": "V3",
+      "directory": "/workspace/scratch/v3",
+      "source": "/workspace/sade/third_party/mochizuki/windows/shaders/renodx-fast/il.comp",
+      "source_sha256": "1862401e3660e04885a8fb3f4e128c10400061afbf084e990dfed2f65c074053",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+        "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71"
+      }
+    },
+    {
+      "name": "aspen",
+      "directory": "/workspace/scratch/orchardsurface/tmpil6ayty9/aspen",
+      "source": "/workspace/scratch/orchardsurface/tmpil6ayty9/aspen/v.comp",
+      "source_sha256": "d4f1b08d011709624b4141175b67ac2659c33c910d881639a93a250ed23c2f32",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "09000478c6baf80a0029228a1abb331a3fc0f8bab2e72bf5acd18c158a983a8e",
+        "renodx_il_sade_ga.spv": "23668494140c451b966f1d3ea3ec5f7dcc822a03296e87ac2a5a4a1bbca79f2a"
+      }
+    },
+    {
+      "name": "plum",
+      "directory": "/workspace/scratch/weight24/plum",
+      "source": "/workspace/scratch/weight24/plum/v.comp",
+      "source_sha256": "11c58efa1858bd64bcb57ae13e3bfe587e8c6df22f7616f98704f81cc047b2c5",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "85549a6c90c80aa0e0abba69456bc060d7ddedad85e162c7be697f1ed982713c",
+        "renodx_il_sade_ga.spv": "cdf53cb25256eb294bf02e95ffb943ffa2822a042a53c3987ca2a186f1f09fa4"
+      }
+    },
+    {
+      "name": "variance",
+      "directory": "/workspace/scratch/weight24/variance",
+      "source": "/workspace/scratch/weight24/variance/v.comp",
+      "source_sha256": "e36c1de6a84c4cc46febf37563804ec1a6fc24d1f871ccf262aaf0c83723cf09",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "ff4c3482a0e30f95935401fc7742ce5c6f260d5ae2132f25aceb4c5474686711",
+        "renodx_il_sade_ga.spv": "4d7ada7dc4b9ea23fc0e0528261a104c9fcfc66e8e37c96288704988385902d2"
+      }
+    },
+    {
+      "name": "bridge",
+      "directory": "/workspace/scratch/transfer25/bridge",
+      "source": "/workspace/scratch/transfer25/bridge/v.comp",
+      "source_sha256": "d12ee754ba3170be0730bc55b87fa29b08cf7d08804d6f2377d4531deaf5853b",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "56e65c70acc3c908470a58edbe9e6c8dd8bdf914e3580493cb0c7169bb8403ca",
+        "renodx_il_sade_ga.spv": "c6e227de349df37e334cf6b591d1a351a96ba2ca4318e77a62082af371707857"
+      }
+    },
+    {
+      "name": "witness",
+      "directory": "/workspace/scratch/reach25/witness",
+      "source": "/workspace/scratch/reach25/witness/v.comp",
+      "source_sha256": "040d26797fc094b7d776be1aa151d8f5d990d8fa8c22144489f71e6860585018",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "6f02fc557188659f0376510709df0fa7de21232897d5d381afa9deda5c519aac",
+        "renodx_il_sade_ga.spv": "ed9b59424c13d1306a0d60fe4a5e04ccf9d94ce7a286500495e25423f7817f3d"
+      }
+    },
+    {
+      "name": "echo",
+      "directory": "/workspace/scratch/local26/echo",
+      "source": "/workspace/scratch/local26/echo/v.comp",
+      "source_sha256": "f31dc53cc30dec8c40269897ca9ca0b2cf19e3bb385436bb3a6c20c6312aa3a8",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "42a1d9bd6558c4e6409418353e503188959c3ae932a846a00bdbc7ff7009da36",
+        "renodx_il_sade_ga.spv": "f2f0652db86360e88f0e496c5a264bb73278c62db78067f392e4d2d6fcbb5c63"
+      }
+    },
+    {
+      "name": "filament",
+      "directory": "/workspace/scratch/crest26/filament",
+      "source": "/workspace/scratch/crest26/filament/v.comp",
+      "source_sha256": "854c9b62ea17f963ebe8609ed8213bef6d28fc14e53d6b4eacdb8d493176b865",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "3c09521ef97192e9c57a101a61e56c96912f0636e252a24c0e2958a21a949e00",
+        "renodx_il_sade_ga.spv": "84ce9c4096d25802827aeb544f7595d51dc617a18fd2e616f0c0cbe26cea3330"
+      }
+    },
+    {
+      "name": "rivet",
+      "directory": "/workspace/scratch/rivet27/rivet",
+      "source": "/workspace/scratch/rivet27/rivet/v.comp",
+      "source_sha256": "efb71a91c5a697018f19b8f91ebf4d3bff9cbdd6666dc5d0958de5b88869c94b",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "9b6982104963afbf65a78050401b47f1527696d6551cf97e78ed002212d1a8cb",
+        "renodx_il_sade_ga.spv": "90c17268b917190344520d57789c50c0b84a7125c6bccefb9fa6d1676028c2cc"
+      }
+    },
+    {
+      "name": "tenon",
+      "directory": "/workspace/scratch/rivet27/tenon",
+      "source": "/workspace/scratch/rivet27/tenon/v.comp",
+      "source_sha256": "4d238dbd3353984a941c98aa0424ef5fba20ee548e166cb68bc6dd0cb5ad727c",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "29c0926a01fa01e8704c81c546399dda318bf4a35da1f209e94c5bc391d9e513",
+        "renodx_il_sade_ga.spv": "0d9f3299b389f7d6b64f4f8d578cbca90347243b4476ac9ac32b324d2366f2a8"
+      }
+    }
+  ],
+  "append": 1,
+  "sources": {
+    "evidence/surface_orchard.json": "3b10b2b959e3ed33f773cce8198dd10b5e0b4a0d4ab3d18e48913f6e90e6ab9c",
+    "evidence/weightstats.json": "975764538f3e89bee04993193f229eef961f69bdfc94749f42fc38efadf533f2",
+    "evidence/phaseveil_scene.json": "a0a2e19d909a5994bb2caddcb501b1c1b30bc7dd622064c4031f9fd76d5e447d",
+    "../v3.sha256": "216a48bdbcad78f89dcad4da1b2d7032efd2e791b229acbf45a3e1e48f3e4036",
+    "phaseveilrun.py": "26c5c3d321596afa904aae136cd69aa58b781cdde49c5945aa44c262bf231e88",
+    "test_phaseveilrun.py": "d1a41c183ede2eeffbe467134e187b483309943c50789f0298468be16a958ec5",
+    "phaseveil.py": "4174b1a961d51436df418ee826af37fc0c0757816d00125a16f6f46c7c2ec2b4",
+    "../isik/after.cpp": "6f49dd501494b56ead2fe0d7bacbbe7b0990333a9e887dd9f7ed8c35cfc1ccf1",
+    "../denge/reversal.inc": "f4cbce69460e1d682732d204c0d34e2d492ed46b5d343f388945ecb807d2dc7c",
+    "../../../tests/reno_gpu216_vk.cpp": "e1a7060d77bd066700fd3c81b555f98e649fc200bd093a8656951dd753049e12",
+    "../../../third_party/mochizuki/windows/src/core/nr_activation_lut.hpp": "cf289d3fed9bba211fa5b7b49e0699aa2eaf168c4c180f654acb8f4806def193",
+    "../../../third_party/mochizuki/windows/src/core/nr_arch.hpp": "0d25093178b701fe6747b8fb2c3d3ffd298f864ecbf05d8313e2c4c86bc732c3",
+    "../../../third_party/mochizuki/windows/src/core/nr_bridge_sets217.hpp": "ff0b3f0d14b9784223f3cc00567d79ab57eba2eed3b7370c6c6690bffe0f8e54",
+    "../../../third_party/mochizuki/windows/src/core/nr_build_cfg.hpp": "f31ea6837c43ae2dcb6f8b5f4e3fd9f8314d64529f4a4fb2cd2e7770f86a118c",
+    "../../../third_party/mochizuki/windows/src/core/nr_control_shared.hpp": "0901ccb3991b96ff1354a52bd486aab8643647c40be7beb3a1a07ed1c47fefc3",
+    "../../../third_party/mochizuki/windows/src/core/nr_device_features.hpp": "ccc6e64fc2d809c3e6a0044bf3447c02f9434b4866e1db4aa7f404ed6ce7e1d1",
+    "../../../third_party/mochizuki/windows/src/core/nr_driver_identity.hpp": "5658bd406a4ce61c869f9ed07324c2776b5f2344cd84de6b60fd706f3ed405fb",
+    "../../../third_party/mochizuki/windows/src/core/nr_fast_passes.hpp": "92da37a3a1a437777ccbbb4525fb7b95f24233dd51512974f367b58854e81749",
+    "../../../third_party/mochizuki/windows/src/core/nr_frame_chain.hpp": "c5d8d8f5ff6dc5c189b72735aa9846b3cc70d3b200e7c68bf515077ca180f3e2",
+    "../../../third_party/mochizuki/windows/src/core/nr_frame_pair.hpp": "dc36b39e7e6572e6089ee2e4a4d6dc332c341cb90b65cd5588a1a809b658c857",
+    "../../../third_party/mochizuki/windows/src/core/nr_frame_reuse.hpp": "01b9a1558eeab512f78a7c4d8892d16d4dcd3651768cf7e107c91df785ab8c6e",
+    "../../../third_party/mochizuki/windows/src/core/nr_frame_reuse_policy.hpp": "4fe492d33ca74a053654bd1706cda7efb096367f496eab20c288b937cce46cf4",
+    "../../../third_party/mochizuki/windows/src/core/nr_gpu_arch.hpp": "822be0705967800659d521acaf0bf0a2d7628ad7de828079833f79d97607fe52",
+    "../../../third_party/mochizuki/windows/src/core/nr_gpu_completion.hpp": "6747ce750ceb75347681e2d7828c13ecd18d252345bac0958b4102f4ba308191",
+    "../../../third_party/mochizuki/windows/src/core/nr_ini_int4.hpp": "e94409529986bf918225f05fb40255982f4daaffbad6d734938086583a75882d",
+    "../../../third_party/mochizuki/windows/src/core/nr_ini_network.hpp": "511143fb83491d4d3bf79fd811dfa97dcea71ce2743dd17aa83510c3a5fec374",
+    "../../../third_party/mochizuki/windows/src/core/nr_input_check.hpp": "3eba271f0562675dd6f8b1b273df5856e0d4b3a13933dd38099b145e981ed38c",
+    "../../../third_party/mochizuki/windows/src/core/nr_log.hpp": "735c33066eadbef9eadf064574f2d6adc9a16f097d5638465ac144377c4f279d",
+    "../../../third_party/mochizuki/windows/src/core/nr_native_plan.hpp": "5a79380874d4b6c48ae67b519e7dbf4beca34f58c159a359b7c27b6402c1edb5",
+    "../../../third_party/mochizuki/windows/src/core/nr_native_plan_data_cc_silver_aardwold.hpp": "e7327c0615a46ef94762e41ea4919c60c3f029f0b90e58b603e879ca8ce1f4ad",
+    "../../../third_party/mochizuki/windows/src/core/nr_native_plan_data_cc_small_fp8.hpp": "f253b13080dcfb6ec06472c2a0ecbae0a25d60e5db3ba79263daa6656fb0b612",
+    "../../../third_party/mochizuki/windows/src/core/nr_pal_binary.hpp": "d4e20f94e18826264dd30a612230a989a03f7dc225c4fa0c8fc1f82e4ae6d42f",
+    "../../../third_party/mochizuki/windows/src/core/nr_path_u8.hpp": "193518fdf330b6fb4e8b0120cfd5d4874308aeb7be0032f6c8e40e0905b6a7fb",
+    "../../../third_party/mochizuki/windows/src/core/nr_path_win.hpp": "c9bf3f526a77737cdb8d99093919df5b5aee80ddf2efe778f25431f8771acb2b",
+    "../../../third_party/mochizuki/windows/src/core/nr_pipeline_binary.hpp": "9a51e8c414812c9ebba4e106bac4d3a6ab2c66a381c9cc5e0eaca1523be83ad3",
+    "../../../third_party/mochizuki/windows/src/core/nr_renodx.cpp": "76901f318587b1c09249b25760cd054b3e9e83134543ac9a65974a5f477e8594",
+    "../../../third_party/mochizuki/windows/src/core/nr_renodx.hpp": "fad2c1ab5b05b7d56229c1117b60451cf1f8e1aa150e2cb392b9e2db4d00e29d",
+    "../../../third_party/mochizuki/windows/src/core/nr_renodx_cache217.hpp": "0fa32273fc14eda9a163bce09bd08d64269c3be3151be0ba027baa625b213faa",
+    "../../../third_party/mochizuki/windows/src/core/nr_renodx_keys.hpp": "2139811c0169ce93b0094ae7bb1c9509c03a9c1768a7e0927ee570f06a02eddb",
+    "../../../third_party/mochizuki/windows/src/core/nr_runtime.hpp": "6da22f2e43c0eeb4a8ab1f0361e98d23866deb68749a9f2135fc4b895dcf7fb2",
+    "../../../third_party/mochizuki/windows/src/core/nr_runtime_dispatch.hpp": "13f40b179dfc53811ba98c1136df16a63f2fdee127651d578514fde803d3612c",
+    "../../../third_party/mochizuki/windows/src/core/nr_shader_manifest.hpp": "5826fdeb557860fe78e0a4b4b7d6b97fdc692b02ccae2c296a6ff1b3c49c5f02",
+    "../../../third_party/mochizuki/windows/src/core/nr_vram_tag.hpp": "cf978760241e78b0377fa8865dad6bd3e1b4d3c89e06bb8f94482d0bad991b22",
+    "../../../third_party/mochizuki/windows/src/core/nrvk.hpp": "cef1a62db9c9988ddcf22ec7ebd0ea7119c5cd7dacca29cad35bea75b6c43211",
+    "../../../third_party/mochizuki/windows/src/core/renodx/codec_gain.hpp": "0fd86d5637086c77cef0215763c50c9171e23f6cbcc3c260bdfe9c3bcf82b4af",
+    "../../../third_party/mochizuki/windows/src/core/telemetry.hpp": "8f4e8247289cec5731bca899e6486e1f1db023a956eda924cecd9d3e813ea8ed",
+    "../../../third_party/mochizuki/windows/src/core/tinlayout.hpp": "f3e30cdca8b31ac13c982178dd0fdfa399c4cd3432df0a3a6be484ba68f6b8cc",
+    "phaseveilscore.py": "f22d2566185568c955fee3a0a063a4db499f96ce76aada1a1d76111a6b92a803",
+    "test_phaseveilscore.py": "6eafc295f80be997f06ac5e7f8809a493f28f27d289f3a87b07511dc152ffaab",
+    "centerstats.py": "e88481a450af51dc057b56ffd4d085df78ed61a132be35ec2c8d387c4c3b1d06",
+    "stillpair.py": "11c015d2a23956c3aad2e85d2cb5109fd038adff0558dcb37bcd99fdaeed7b7f",
+    "gladesurface.py": "c2075172b5d92e5c47134d390178b032185c7845334fa9670d59642014068564",
+    "wallcontrast.py": "24c1541babea5269c22b2971a35972318049ce1ca34362732358c43d3ec4f0ed",
+    "replayblind26.py": "dcc51d95fb25f882517a640ac6a4d5670659bca60c25e61b2543b8611a571c97",
+    "evidence/blind26_method.json": "b9baf236c1c36afa062e877d81bd48afe112b91d259bc05c5b4110319120cad4",
+    "blind26.py": "defb575fb1e146f2d2115db4a187dbf1774c877cca5d2384fc67198e02140096",
+    "evidence/lantern27_input.json": "071db0e8874ae64ba97d98783676c0b1f6be530647e6d79f646bc42989cd0aee",
+    "../../../tests/fast217.cpp": "a60b0b87e79df7132ae9adab0c02b0b2b20a5b1da137cd151f7c02683b58444d",
+    "lantern27.py": "05a548c0d3ad52fec610c0d4bc0c7eac2b50642f7cda8bb9d41286494ba181c1",
+    "test_lantern27.py": "4c066ef87244f9d786955e080e99d1bc29c374a5a26a1f5b03aa031e0840a684",
+    "lanternrun27.py": "6dfbf6874d7379194d574a611ceca75868b2f697ba4fb6f4cc18695b5e0fb90e",
+    "test_lanternrun27.py": "9d7313543fd0c381a5d5bab7744dc4d460461ab3c0a9f4fdf8affd12e1dd6fdd",
+    "evidence/lantern27_method.json": "a72a039c8d9bfa41018f2b9588936cb57d04a7c8d9f3b73beb096f6a90cd1f38",
+    "evidence/fener27b_score.json": "246b744302d278da191d0839bd6221823572265f2f1c05de021a43c3cbc3b0e7",
+    "evidence/fener27b_record.json": "ead43a01ba7778504490c70ca16b44b69a885affd119a13b0b41ed6565647c21",
+    "evidence/rivet27stats.json": "655ddd65b95e5f91919fcc639c426e9e649eaf23b3f8fe65370271db17d3f9a3",
+    "harbor28.py": "414b38be0aa8fdba868ca20757260cd97d3274953e4ddda976c9e7fd92cb01bb",
+    "harbor28run.py": "b7124f9b483888411db040e3c74ba6e654cc08f50e1f84e2dbe94bbcba88fe98",
+    "test_harbor28.py": "ba2375e01b579165b0ddd65bd5721d4028ebf54fdc43808f4c873c1cf8d6b7f9"
+  },
+  "host": "a68e91f9bd41c7714aa1e37fb5adbe14b5c1f3b6d0e07753cc81b932f3950578",
+  "cpu": "6f82199ace72813e2cef2775ac36e41f6761418ef36bca9910213907c4ec2a9f",
+  "fixture_include": "bceef48dba0013d65e72402adbaf3d733623702728deee6ddb45f5ccdf91be93"
+}
