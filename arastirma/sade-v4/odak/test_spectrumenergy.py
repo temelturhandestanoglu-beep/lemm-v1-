@@ -85,7 +85,13 @@ class SpectrumEnergy(unittest.TestCase):
         self.assertEqual(counts["N3"]["better"],1)
 
     def test_no_candidate(self):
-        self.assertNotIn("spectrummodel",sys.modules)
+        # Test import independence even if an earlier, unrelated test has
+        # already used the candidate in the parent process.
+        import subprocess
+        from pathlib import Path
+        code = ("import sys; assert 'spectrummodel' not in sys.modules; "
+                "import spectrumenergy; assert 'spectrummodel' not in sys.modules")
+        subprocess.run([sys.executable,"-B","-c",code],cwd=Path(__file__).resolve().parent,check=True)
 
 
 if __name__=="__main__":
