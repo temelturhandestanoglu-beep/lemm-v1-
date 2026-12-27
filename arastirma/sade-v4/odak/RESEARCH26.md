@@ -1,0 +1,10 @@
+# Örtülme, tek pikselde çoklu hareket ve geçmiş
+
+Bu serideki yeni kaynak incelemesi. Makalelerde yalnız erişilen özetler kullanıldı. Kaynaklar deney tasarımına yön veriyor. Lemmylevni sonuçları burada atıf yapılan çalışmaların ölçümleriyle karşılaştırılmıyor.
+
+- NVIDIA [NRD RELAX TemporalAccumulation](https://github.com/NVIDIA-RTX/NRD/blob/master/Shaders/RELAX_TemporalAccumulation.cs.hlsl#L113-L160). İncelenen Git nesnesi 83ecd1192761f82e53fb9c5666a6ffe6e5ddd78f. Düzlem uzaklığı ile materyal uygunluğunu komşular üzerinde ayrı denetliyor. Yeniden örnekleme desteği için daha geniş komşuluğu da değerlendiriyor. Bir kaynak renginin eşleşmesi o yüzeye ait olduğu anlamına gelmiyor. Bu nedenle Contour ve Orbit çevreyi ayrıca sınar. Renk çevresi gerçek materyal kimliğini sağlayamaz. NRD bir gürültü gidericidir. Kapalı NVIDIA işleme hattına ilişkin bir çıkarım yapmıyoruz.
+- [Real-Time Neural Hair G-Buffer Anti-Aliasing](https://arxiv.org/abs/2605.17557). Saçın kapladığı oran ve teğet doğrultusu ayrı nicelikler. İki saçak sınavında görünür alt örnekleri ayrı saydık. Örtücülerin biri baskın olduğu için seçilen hareket vektörü, ara renkli bir pikselin bütün bileşenlerini izleyemeyebilir.
+- [Low-latency Space-time Supersampling for Real-time Rendering](https://arxiv.org/abs/2312.10890). Görüntünün uzamsal olarak tamamlanması ve sonraki anın kestirimi ortak bilgi kullanabiliyor. Burada yalnız mevcut kareden erişilebilen işaretler incelendi. Yeni kare, kuyruk veya gecikme ayarı gerekmedi.
+- [Frozen History](https://arxiv.org/abs/2610.15752). Düşük zamansal hata, sabit içeriği yeniden kurmak yerine geçmişi kopyalamakla da elde edilebilir. Her yaşta temiz eşe olan uzaklığı ve renk hatasını adımlardan ayrı tutuyoruz. İki örtücülü sınavda son yaşları birlikte raporlamak, geçmişte kalan izleri ilk karelerin ortalamasında kaybetmemeyi sağlıyor.
+
+Taşıma için kullandığımız sonlu fark denklemleri [doğrudan V4'teki eğriden](FINITE26-PLAN.md) türetildi. Yukarıdaki çalışmalara ait bir uygulama veya yeniden üretim iddiası yok.
