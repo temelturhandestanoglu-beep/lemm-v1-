@@ -98,5 +98,30 @@ class TestAlici(unittest.TestCase):
         self.assertFalse(age[1].any())
 
 
+
+
+
+class TestDepthSwitch(unittest.TestCase):
+    def test_select_only_newly_visible_two_frames(self):
+        from select_depth import switch
+        for n in (-5, 3, 8):
+            raw, base, flow, z, truth, _ = scene(n)
+            result, age = switch(raw, base, base-1, flow, z)
+            np.testing.assert_array_equal(age,np.where(truth<=2,truth,0))
+            np.testing.assert_array_equal(result, base - (age!=0)[...,None])
+            for end in range(1,len(z)):
+                short,a = switch(raw[:end], base[:end], (base-1)[:end],flow[:end],z[:end])
+                np.testing.assert_array_equal(short,result[:end])
+                np.testing.assert_array_equal(a,age[:end])
+
+    def test_cut_depth_and_invalid(self):
+        from select_depth import switch
+        raw, v3, flow, z, _, _ = scene()
+        for bad, bad_z in ((flow*np.nan,z), (flow,z*np.nan), (flow,z*0), (flow,1-z)):
+            out, age = switch(raw, v3, v3+1, bad, bad_z)
+            self.assertFalse(age.any())
+            np.testing.assert_array_equal(out,v3)
+
+
 if __name__ == '__main__':
     unittest.main()

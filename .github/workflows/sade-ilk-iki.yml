@@ -2,7 +2,11 @@ name: Sade V3 - ilk iki kare
 on:
   push:
     branches: ['work/lemmylevni-2.1.19-sade-ilk-iki']
-    paths: ['arastirma/sade-v4/mochi/ilkiki/**', '.github/workflows/sade-ilk-iki.yml']
+    paths:
+      - 'arastirma/sade-v4/mochi/ilkiki/build_net.sh'
+      - 'arastirma/sade-v4/mochi/ilkiki/capture.sh'
+      - 'arastirma/sade-v4/mochi/ilkiki/mesa_ci.sh'
+      - '.github/workflows/sade-ilk-iki.yml'
 permissions:
   contents: read
 jobs:
