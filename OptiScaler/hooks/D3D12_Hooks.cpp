@@ -1,7 +1,9 @@
 #include "pch.h"
+#include <misc/FrameAudit221.h>
 #include "D3D12_Hooks.h"
 #include <dlssnr/Creation217.h>
 #include <psapi.h>
+#include <misc/IdentifyGpu.h>
 #include <dlssnr/DlssNr_ExposureScan.h>
 #include <dlssnr/amd/GraphicsTracker.h>
 #include <dlssnr/amd/GraphicsInvocation.h>
@@ -2734,10 +2736,23 @@ static HRESULT hkSetResidencyPriority(ID3D12Device1* This, UINT NumObjects, ID3D
         auto xefgModule = XeFGProxy::Module();
         auto xessModule = XeSSProxy::Module();
 
-        if (callerModule == xefgModule || callerModule == xessModule)
+        const bool direct = Fg221::DirectIntel(callerModule, xefgModule, xessModule);
+        if (direct && result == E_INVALIDARG)
         {
-            LOG_WARN("SetResidencyPriority failed, faking success for xess/xefg");
+            LOG_WARN("SetResidencyPriority: XeSS/XeFG optional priority refused (E_INVALIDARG)");
             result = S_OK;
+        }
+        else
+        {
+            // Distinguish a forwarded priority request from an allocation/device failure.
+            // ReShade can use the name dxgi.dll. Never infer ownership from a filename.
+            static std::atomic_flag reported = ATOMIC_FLAG_INIT;
+            if (!reported.test_and_set(std::memory_order_relaxed))
+            {
+                const bool reshade = callerModule && GetProcAddress(callerModule, "ReShadeRegisterAddon");
+                LOG_WARN("LemmyResidency221 AMD={} ReShadeCaller={} IntelCaller={} hr={:X} objects={}",
+                         IdentifyGpu::isAmdAdapter(This->GetAdapterLuid()), reshade, direct, (UINT) result, NumObjects);
+            }
         }
     }
 

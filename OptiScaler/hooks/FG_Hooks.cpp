@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <misc/FrameAudit221.h>
 #include "FG_Hooks.h"
 #include <Config.h>
 
@@ -1445,6 +1446,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     if (gameQueue != nullptr)
         InputCommon::fg_game_present(gameQueue, true, frameMultiplier);
 
+    int generated221 = -1;
     // How many frames XeFG sends to its presenter for the batch it marked in this present
     if (xefgContext != nullptr && XeFGProxy::GetLastPresentStatus() != nullptr)
     {
@@ -1454,7 +1456,17 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             XEFG_SWAPCHAIN_RESULT_SUCCESS)
         {
             InputCommon::xefg_present_status(xefgFrameId, status.framesPresented);
+            const auto marked = InputCommon::xefg_marked_frame_id();
+            if (marked && marked != xefgFrameId && status.framesPresented > 0 && !state.fgOnlyGenerated)
+                generated221 = static_cast<int>(status.framesPresented) - 1;
         }
+    }
+
+    // No target multiplier fallback: a stale status is an unknown sample.
+    if (willPresent)
+    {
+        static thread_local Fg221::Window samples;
+        samples.Record(result == S_OK ? xefgContext : nullptr, "XeFG", generated221);
     }
 
     if (result == S_OK)

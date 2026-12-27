@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <misc/FrameAudit221.h>
 #include "OpenFG_Pacer.h"
 
 #ifndef OPENFG_PACER_STANDALONE
@@ -600,19 +601,19 @@ class Pacer final : public IDXGISwapChain4
         const uint32_t n = std::clamp(std::max({ _gensN, PrepareGen, s_gameFrames.load(), s_dynamic.load() ? s_dynMax.load() : 0u }), 1u, MaxGen);
         _gensN = 0;
 
-        for (uint32_t i = 0; i < Sets; ++i)
-            for (uint32_t k = 0; k < n; ++k)
-                if (FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d,
-                                                           D3D12_RESOURCE_STATE_COMMON, nullptr,
-                                                           IID_PPV_ARGS(&_gens[i][k]))))
-                {
-                    if (!_gensFailed)
-                        LOG_ERROR("OpenFG pacer: can't create the generated frame textures (out of VRAM?), trying again every 2 s");
-                    _genFormat = DXGI_FORMAT_UNKNOWN;
-                    _gensFailed = true;
-                    _gensFailedAt = Clock::now();
-                    return false;
-                }
+        if (!Fg221::Allocate(_gens, 0, n, [&](ID3D12Resource** out) {
+                return SUCCEEDED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d,
+                                                               D3D12_RESOURCE_STATE_COMMON, nullptr,
+                                                               IID_PPV_ARGS(out)));
+            }))
+        {
+            if (!_gensFailed)
+                LOG_ERROR("OpenFG pacer: can't create the generated frame textures (out of VRAM?), trying again every 2 s");
+            _genFormat = DXGI_FORMAT_UNKNOWN;
+            _gensFailed = true;
+            _gensFailedAt = Clock::now();
+            return false;
+        }
 
         _genFormat = format;
         _gensW = _desc1.Width;
@@ -639,18 +640,18 @@ class Pacer final : public IDXGISwapChain4
         D3D12_HEAP_PROPERTIES heap { D3D12_HEAP_TYPE_DEFAULT };
         count = std::min(count, MaxGen);
 
-        for (uint32_t i = 0; i < Sets; ++i)
-            for (uint32_t k = _gensN; k < count; ++k)
-                if (_gens[i][k] == nullptr &&
-                    FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, D3D12_RESOURCE_STATE_COMMON,
-                                                           nullptr, IID_PPV_ARGS(&_gens[i][k]))))
-                {
-                    if (!_gensFailed)
-                        LOG_ERROR("OpenFG pacer: can't create the generated frame textures for {} frames (out of VRAM?), trying again every 2 s", count);
-                    _gensFailed = true;
-                    _gensFailedAt = Clock::now();
-                    return false;
-                }
+        if (!Fg221::Allocate(_gens, _gensN, count, [&](ID3D12Resource** out) {
+                return SUCCEEDED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d,
+                                                               D3D12_RESOURCE_STATE_COMMON, nullptr,
+                                                               IID_PPV_ARGS(out)));
+            }))
+        {
+            if (!_gensFailed)
+                LOG_ERROR("OpenFG pacer: can't create the generated frame textures for {} frames (out of VRAM?), trying again every 2 s", count);
+            _gensFailed = true;
+            _gensFailedAt = Clock::now();
+            return false;
+        }
 
         LOG_INFO("OpenFG pacer: generated frame textures {} -> {} per set ({:.1f} ms)", _gensN, count, Ms(Clock::now() - t0));
         _gensN = count;
@@ -823,6 +824,7 @@ class Pacer final : public IDXGISwapChain4
         _swallow = std::min(_swallow + (job.hasReal ? 1u : 0u), 4u);
         _jobs.push_back(job);
         ++_stats.real;
+        _measure221.Record(this, "OpenFG", static_cast<int>(job.generated));
         Trace("frame handed over by the FFX callback, set {} ({} frames), thread {}", job.set, job.generated,
               _readyThread);
         lock.unlock();
@@ -1144,6 +1146,7 @@ class Pacer final : public IDXGISwapChain4
             _waitingEarly = job.hasReal;
             _waitingSeq = job.seq;
             ++_stats.real;
+            _measure221.Record(this, "OpenFG", static_cast<int>(job.generated));
             Trace("generated present of Streamline dropped, set {} ({} frames), {:.2f} ms after Evaluate, thread {} "
                   "(Evaluate on {})",
                   job.set, job.generated, Ms(now - _readyTime), GetCurrentThreadId(), _readyThread);
@@ -2805,6 +2808,7 @@ class Pacer final : public IDXGISwapChain4
     std::vector<ID3D12Resource*> _real;    // the swapchain's own
     uint32_t _index = 0;
 
+    Fg221::Window _measure221; // serialized by _jobMutex
     ID3D12Resource* _gens[Sets][MaxGen] {};
     ID3D12Resource* _staging[Sets] {};
     DXGI_FORMAT _genFormat = DXGI_FORMAT_UNKNOWN;

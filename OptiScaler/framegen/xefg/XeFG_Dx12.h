@@ -33,6 +33,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     bool _infiniteDepth = false;
     std::optional<bool> _haveHudless = std::nullopt;
     bool _uiComposition = false;
+    bool _uiFailureReported = false;
 
     // XeFG continuity. Slots may receive late resources from different threads.
     // Only clear the old observations when the swapchain is new or FG has stopped.

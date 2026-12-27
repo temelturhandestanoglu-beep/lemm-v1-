@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <misc/FrameAudit221.h>
 #include "XeFG_Dx12.h"
 #include <dlssnr/FrameEvents213.h>
 
@@ -473,6 +474,7 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
 
         LOG_INFO("XeFG context created");
         DlssNr::Events213::NewContext();
+        _uiComposition = false;
         _hudlessFormats.Clear();
         _guideMisses = 0;
         result = XeFGProxy::SetLoggingCallback()(_swapChainContext, XEFG_SWAPCHAIN_LOGGING_LEVEL_DEBUG, xefgLogCallback,
@@ -1119,26 +1121,29 @@ bool XeFG_Dx12::Dispatch()
 
     auto& state = State::Instance();
 
-    if (XeFGProxy::SetUiCompositionState() != nullptr &&
-        Config::Instance()->FGXeFGUIComposition.value_or_default() != _uiComposition && IsUsingHudless(fIndex))
+    const bool wantUi = Config::Instance()->FGXeFGUIComposition.value_or_default();
+    if (auto setUi = XeFGProxy::SetUiCompositionState(); setUi && wantUi != _uiComposition)
     {
-        // To prevent XeLL issues
-        LOG_DEBUG("UI Composition state changed {}, skipping rendering for 10 frames", _uiComposition);
-        state.WAR_xefgRequestFGToggle = true;
-
-        _uiComposition = Config::Instance()->FGXeFGUIComposition.value_or_default();
-
-        auto uiState =
-            _uiComposition ? XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_ENABLED : XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_DISABLED;
-
+        const auto applyUi = [&](bool enabled)
+        {
 #ifndef DONT_USE_XMX
-        ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
-#endif // !DONT_USE_XMX
-
-        auto uiResult = XeFGProxy::SetUiCompositionState()(_swapChainContext, uiState);
-
-        if (uiResult != XEFG_SWAPCHAIN_RESULT_SUCCESS)
-            LOG_ERROR("SetUiCompositionState error: {} ({})", magic_enum::enum_name(uiResult), (UINT) uiResult);
+            ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+#endif
+            const auto result = setUi(_swapChainContext, enabled ? XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_ENABLED
+                                                                 : XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_DISABLED);
+            if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+            {
+                if (!_uiFailureReported)
+                    LOG_WARN("XeFG UI change rejected: {} ({})", magic_enum::enum_name(result), (UINT) result);
+                _uiFailureReported = true;
+                return false;
+            }
+            _uiFailureReported = false;
+            return true;
+        };
+        // Keep the existing XeLL pause only for a transition accepted by the SDK.
+        if (Fg221::Transition(_uiComposition, wantUi, !wantUi || IsUsingHudless(fIndex), applyUi))
+            state.WAR_xefgRequestFGToggle = true;
     }
 
     if (XeFGProxy::SetNumInterpolatedFrames() != nullptr)
