@@ -36,7 +36,10 @@ def inputs():
         assert sha(ROOT/filename)==digest
     # The historical record includes its own collector and the original 20-series registry.
     # Verify both versions. The live files have separate pins and the archive keeps its original hashes.
-    active=read('lava_sources_21')
+    original=read('lava_sources_21')
+    assert set(original)=={'lavastudy.py','series.py'}
+    for name,digest in original.items():assert sha(D/'history21'/name)==digest
+    active=read('lava_sources_22')
     assert set(active)=={'lavastudy.py','series.py'}
     for name,digest in active.items():assert sha(D/name)==digest
     return {str(p.relative_to(ROOT)):sha(D/'history20'/p.name if p in (D/'series.py',D/'lavastudy.py')else p)
