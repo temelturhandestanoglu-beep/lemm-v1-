@@ -2,7 +2,7 @@
 import argparse,json,subprocess
 from summary import D,E,ROOT,read,write,sha,summarize,defects,phases,groups,replay
 
-extras={'echo':'Yenileme','residual':'Kestirim'}
+extras={'echo':'Yenileme','residual':'Kestirim','recovery':'Uyum kontrolü'}
 def integrity():
     subprocess.run(['sha256sum','-c','arastirma/sade-v4/v3.sha256'],cwd=ROOT,check=True)
     for p,h in read('residualweights')['inputs'].items():assert sha(D.parent/p)==h
@@ -45,7 +45,7 @@ def record(special,bad):
     special['novel']={name:[novel['normal']['fp16_rgb8/'+k]['new_over1'][i]for k in ['hue','empty']]
                       for i,name in enumerate(novel['names'])}
     long=special['camera']={}
-    for source in ('longrun','longrun_residual'):
+    for source in ('longrun','longrun_residual','longrun_recovery'):
         data=read(source)
         assert data['frames']==43200 and len(data['cases'])==32
         for p,h in data['sha256'].items():assert sha(D/p.removeprefix('candidate/0/'))==h
@@ -58,18 +58,43 @@ def record(special,bad):
                     inc(name,'camera/'+key+'/'+col,stats['worse'][j])
             if name in long:assert long[name]==row
             long[name]=row
-    plants=read('foliage')
-    assert len(plants['cases'])==64 and plants['names']==['V3','shield','arc','bridge','flux','orient','split','equal']
-    for p,h in plants['sha256'].items():assert sha(D.parent/p)==h
-    special['foliage']={}
-    for j,name in enumerate(plants['names']):
-        row=special['foliage'][name]={}
-        for code,entries in plants['overall'].items():
-            for col,stats in entries.items():
-                if isinstance(stats,dict):
-                    inc(name,'foliage/'+code+'/'+col,stats['worse'][j])
-                    if code=='fp16_rgb8':row[col]={k:v[j]for k,v in stats.items()}
-                elif code=='fp16_rgb8':row[col]=stats[j]
+    plants=special['foliage']={}
+    for series in ['residual','recovery']:
+        data=read('foliage' if series=='residual' else 'foliage_recovery')
+        assert len(data['cases'])==64
+        assert data['names']==['V3','shield','arc','bridge',*groups[series][1].split()]
+        for p,h in data['sha256'].items():assert sha(D.parent/p)==h,p
+        for j,name in enumerate(data['names']):
+            row={}
+            for code,entries in data['overall'].items():
+                for col,stats in entries.items():
+                    if isinstance(stats,dict):
+                        inc(name,'foliage/'+code+'/'+col,stats['worse'][j])
+                        if code=='fp16_rgb8':row[col]={k:v[j]for k,v in stats.items()}
+                    elif code=='fp16_rgb8':row[col]=stats[j]
+            if name in plants:assert row==plants[name]
+            plants[name]=row
+    again=read('returning')
+    assert len(again['cases'])==again['summary']['n']==192
+    assert again['controls']=='bb3414143b902c9514edd5795326f82fcc6db52cf2e5107046bff6b46ecb4492'
+    assert again['sha256']['returning.py']=='8333cd48cfd0b3086c779d0373d4bfc81a5124c87884beebbc79c9bd578f6057'
+    for p,h in again['sha256'].items():assert sha(D/p)==h
+    special['returning']={}
+    for j,name in enumerate(again['names']):
+        row=special['returning'][name]={}
+        for code in ('raw','fp16_rgb8'):
+            for col,stats in again['summary'][code].items():
+                inc(name,'returning/'+code+'/'+col,stats['worse'][j])
+                if code=='fp16_rgb8':row[col]={k:v[j]for k,v in stats.items() if isinstance(v,list)}
+    ages=read('age')
+    assert ages['matches']==1728 and ages['names'][-1]=='reset'
+    for p,h in ages['sha256'].items():assert sha(D/p)==h
+    for p,h in read('scope')['inputs'].items():assert sha(D/p)==h
+    wall=read('blind_recovery')
+    for k,case in ages['cases'].items():
+        for code,values in case.items():
+            for key,nums in values.items():
+                assert abs(nums[-1]-wall['cases'][k][code][key][2])<1.e-10
 
 def run(only_echo=False):
     integrity()
@@ -96,8 +121,10 @@ def run(only_echo=False):
     if only_echo:return
     special={}
     record(special,bad)
-    for name in groups['residual'][1].split():
-        assert read('stills_residual')['test'][name]==read('stills_echo')['test']['bridge']
+    for phase in extras:
+        for name in groups[phase][1].split():
+            for part in ['fit','test']:
+                assert read('stills_'+phase)[part][name]==read('stills_echo')[part]['bridge']
     write('all',items)
     write('extended',special)
     write('all_regressions',bad)

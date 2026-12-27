@@ -1,0 +1,71 @@
+# 3,00 · Deneylerin tam tekrarı
+
+Tam depo ve Python 3.10+ kullanın. V3 ve eski deneylere göre eşleşme doğrulanmadan sonuç kabul edilemez. Hesapları değiştirmeden arşivden yeniden üretmek için depo kökünde aşağıdaki komutlar yeterli.
+
+```sh
+set -eu
+d=arastirma/sade-v4/odak
+sha256sum -c arastirma/sade-v4/v3.sha256
+python3 -B "$d/localcheck.py"
+python3 -B "$d/audit.py"
+python3 -B "$d/report.py" Sade-V4-Odak.html
+for t in timing reference izlek/donanim odak; do
+  (cd "arastirma/sade-v4/$t" && python3 -B -m unittest discover)
+done
+```
+
+`audit.py --require-clean` eksik fiziksel ölçümü reddeder. 14 Vulkan kaydının her birinde 691 satır, 9 kasıtlı bozuk kopya ve arşiv V3 kontrolleri var. Dört seri için daha önce alınan değerler eşit kalmalı. Tam CPU testini yeniden yapmak istiyorsanız önce [ilk dört seri ve kurulum](HOW.md) adımlarını ayrı bir kopyada uygulayın. O belgedeki eski sürüm yalnız ilk dört serinin tarihsel karşılaştırması için. Ek çalışmalar için bu dosyayı içeren son kaydı kullanın. `DATA` dokuz özgün JPEG dosyasının bulunduğu mutlak dizin.
+
+```sh
+set -eu
+cd arastirma/sade-v4/odak
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python3 -B residualtrain.py
+python3 -B age.py
+python3 -B scope.py
+for k in echo residual recovery; do
+  python3 -B stills.py "$DATA" --candidate "${k}model.py" --out "evidence/stills_$k.json"
+  python3 -B lines.py --candidate "${k}model.py" --out "evidence/lines_$k.json"
+  python3 -B blind.py --candidate "${k}model.py" --out "evidence/blind_$k.json"
+  python3 -B "${k}transfer.py"
+  python3 -B "${k}parity.py"
+done
+python3 -B echotransfer.py --novel
+python3 -B lines.py --candidate pairmodel.py --out evidence/lines_pairs.json
+python3 -B blind.py --candidate pairmodel.py --out evidence/blind_pairs.json
+python3 -B longrun.py --jobs 2 --candidate echomodel.py
+python3 -B longrun.py --jobs 2 --candidate residualmodel.py --out evidence/longrun_residual.json
+python3 -B longrun.py --jobs 2 --candidate recoverymodel.py --out evidence/longrun_recovery.json
+python3 -B foliage.py --candidate residualmodel.py
+```
+
+[İkinci yaprak koşusunu geçici dizinde yapın](RECOVERY-LONG.md). [İki nesneli dönüş sınavı](RETURNING.md) için kontrol özetini önce ayrı hesaplayın. Sonrasında [hareket özeti](LONG.md), [1.024 odak çifti](SCOPE.md) ve [48 açılmanın yaş ayrımı](RECOVERY.md) ayrı incelenebilir.
+
+Vulkan komutları için depo kökünde derleyici ve sürücü ortamını [ilk dört seri](HOW.md) ile aynı şekilde hazırlayın. V3 örnek SPIR-V dizinini `V3DIR` ile belirtin. Her çalışma ayrı geçici kayda yazılır. Aşağıdaki adımlar yalnız yeni üç seri içindir.
+
+```sh
+set -eu
+d=arastirma/sade-v4/odak
+out=$(mktemp -d)
+for k in echo residual recovery; do
+  python3 -B "$d/cost.py" "$k"
+  for net in base alt; do
+    EDIT="$net" OUT="$out" bash "$d/run.sh" "$V3DIR" "$k"
+    cmp "$out/$k-$net.txt" "$d/evidence/$k-$net.txt"
+  done
+done
+```
+
+## Kaynak ve üretim bilgileri
+
+| Seri | Sabit kod | GitHub Actions |
+|---|---|---|
+| Odak | 843c737 | [52026741288](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52026741288) |
+| Uyum | 3a8793e | [52026617075](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52026617075) |
+| Türev | fe0d0d0 | [52026983522](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52026983522) |
+| Birleşim | b06c126 | [52027510587](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52027510587) |
+| Yenileme | d3841fd | [52028997726](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52028997726) |
+| Kestirim | 269fd9e | [52029571440](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52029571440) |
+| Uyum kontrolü | fa6a504 | [52030227374](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52030227374) |
+
+İlk dört seri, dal adı belirtilmeden önce oluşturulan `arastirma/sade-v4-izlek-devam` dalında çalıştı. Kayıtları c8218a6 üzerine aktaran ilk çalışma kaydı 4d3c7c1. Sonraki üç seri yalnız istenen `work/lemmylevni-2.1.19-sade-v4` dalında çalıştı. İş akışı yalnız bu dalda `odak/replay-series.txt` değiştiğinde tetiklenir. GitHub içeriğini yalnız okur, ürün derlemesi ve yayımlama yapmaz.

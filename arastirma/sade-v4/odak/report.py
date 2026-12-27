@@ -4,16 +4,16 @@ import json
 import math
 from pathlib import Path
 
-SOURCE = Path(__file__).resolve().parent / "evidence/summary.json"
+SOURCE = Path(__file__).resolve().parent / "evidence/all.json"
 FIELDS = """n3 n1 darkColor horizontal darkChroma tilesWorse hueNew emptyNew hueWorse
 surfaceNew transferHue transferEmpty transferWorse flatTrail flatFluct flatWorse textureTrail textureFluct wallTrail wallFluct
 light blindTrail blindFluct blindWorse blindSteps math reads writes barriers rawMax roundedDiff""".split()
 
 
-def render(data):
+def render(data,extra=None):
     names = {row["name"].lower() for row in data}
-    if len(data) != 17 or len(names) != 17 or not {"v3", "shield"} <= names:
-        raise ValueError("V3, Shield ve 15 farklı aday gerekli")
+    if len(data) not in (17,25,29) or len(names) != len(data) or not {"v3", "shield"} <= names:
+        raise ValueError("V3, Shield ve eksiksiz aday grupları gerekli")
     for row in data:
         if not row["series"]:
             raise ValueError(row["name"])
@@ -25,7 +25,15 @@ def render(data):
             elif type(x) not in (int, float) or not math.isfinite(x) or x < 0:
                 raise ValueError((row["name"], key, x))
     blob = json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
-    return HTML.replace("__SUMMARY__", blob)
+    n=len(names)-2
+    count=(n+1)//4
+    html=HTML.replace("__SUMMARY__",blob)
+    if extra is not None:
+        import extended_report
+        html=html.replace('<section id="yontem">',extended_report.returning_section(extra)+extended_report.render(extra)+'<section id="yontem">')
+    return (html.replace('4 seri · 15 aday',f'{count} seri · {n} aday')
+            .replace('66.048',format(count*16512,',').replace(',','.'))
+            .replace('Dört seri iki vekil modelle sekiz CI işinde',f'{count} seri iki vekil modelle {2*count} GitHub Actions işinde'))
 
 
 HTML = r'''<!doctype html>
@@ -140,12 +148,12 @@ Sade V4 <small>Odak araştırması</small></div>
 <section class="hero">
 <div><div class="eyebrow">3,00 güç ayarı · 4 seri · 15 aday</div>
 <h1>V3 korunuyor.</h1>
-<p>Hiçbir aday bütün kabul koşullarını karşılamadı. Görüntü hatasındaki ortalama iyileşmeler bazı sahnelerdeki renk ve hareket kayıplarını gizleyebiliyor. Fiziksel ekran kartlarında oyun, kare süresi ve gecikme ölçümleri eksik.</p></div>
+<p>Hiçbir aday bütün kabul koşullarını karşılamadı. Settle, işlemcide tekrarlanan açılmalarda ortalama iz hatasını %69 azalttı. Yazılımsal Vulkan’da ise düz koyu duvar sekiz koşulun tamamında daha fazla dalgalandı. Fiziksel ekran kartlarında oyun, kare süresi ve gecikme ölçümleri eksik.</p></div>
 <div class="scope" aria-label="Deney kapsamı">
 <div><strong>288</strong><span>görüntü bölgesi</span></div>
 <div><strong>192 + 2.304</strong><span>çizgi koşulu</span></div>
 <div><strong>66.048</strong><span>yazılımsal Vulkan karesi</span></div>
-<div><strong>48</strong><span>yeni CPU koşulu</span></div>
+<div><strong>48</strong><span>çapraz açılma koşulu</span></div>
 </div>
 </section>
 <noscript>Karşılaştırma için tarayıcınızda JavaScript’i etkinleştirin. Hesaplar bu dosyada yerel olarak çalışır.</noscript>
@@ -180,13 +188,13 @@ Sade V4 <small>Odak araştırması</small></div>
 <p>Fiziksel RX 9070 XT üzerinde V3/V4/V3 karşılaştırması, gerçek NVIDIA kayıtları, FPS, en düşük %1 FPS, p95 ve p99 kare süreleri ile girişten görüntüye gecikme doğrulanmadan kabul verilemez.</p></details>
 <details><summary>Sabit görüntü ve ince çizgiler</summary>
 <p>Tek bir The Witcher 3 sahnesinin dokuz JPEG dosyası üç görsel stili kapsar. Her stilde 32 bölge katsayılar için ayrıldı, kalan 96 bölge ölçüldü. Toplam 288 bölge aynı sahneye aittir. N1 ve N3, NVIDIA tarafında birinci ve üçüncü değerlendirme çıktısına göre hatanın kareli ortalamasının kareköküdür.</p>
-<p>192 çizgi koşulunda iki farklı rengin eş parlaklıktaki etkileri ve boş yüzeyle farkları izlendi. Renk, R−G ve B−G bileşenleriyle ölçüldü. Çizgi ve eski görüntü örnekleri geliştirme sırasında kullanıldı. Yeni sınama, üç duvar üzerinde çapraz geçen nesnenin açığa çıkardığı yüzeyde yapıldı.</p></details>
+<p>192 çizgi koşulunda iki farklı rengin eş parlaklıktaki etkileri ve boş yüzeyle farkları izlendi. Renk, R−G ve B−G bileşenleriyle ölçüldü. Çizgi ve eski görüntü örnekleri geliştirme sırasında kullanıldı. Çapraz açılma sınaması ilk 15 aday için yeniydi. Sonraki serilerde bilinen bir gerileme testi olarak kullanıldı.</p></details>
 <details><summary>Vulkan tekrarları ve yeni duvar deneyi</summary>
 <p>Dört seri iki vekil modelle sekiz CI işinde çalıştırıldı. Her işte kontrollerle birlikte 8.256 kare sayıldı. Toplam 66.048 kare tekrarlanan kontrolleri de içerir. Hızlar 30, 45, 60 ve 90 Hz’dir. Bu değerler deneyin giriş hızlarıdır. Oyunda elde edilen FPS’yi göstermez.</p>
-<p>Yeni CPU deneyi üç zemin, iki vekil model, iki başlangıç fazı ve dört hızın 48 birleşimini kapsar. Nesneli ve boş akışlar karşılaştırıldı. İz, yüzey açıldıktan sonraki ilk üç karede mutlak RGB hatasının ortalamasıdır. Değişim, ardışık karelerde bu hatanın farkının mutlak ortalamasıdır. Hızlı sönme de değişimi yükseltebilir.</p></details>
+<p>Çapraz açılma deneyi üç zemin, iki vekil model, iki başlangıç fazı ve dört hızın 48 birleşimini kapsar. Nesneli ve boş akışlar karşılaştırıldı. İz, yüzey açıldıktan sonraki ilk üç karede mutlak RGB hatasının ortalamasıdır. Değişim, ardışık karelerde bu hatanın farkının mutlak ortalamasıdır. Hızlı sönme de değişimi yükseltebilir.</p></details>
 <details><summary>Gölgelendirici ve sayısal doğrulama</summary>
 <p>SPIR-V sayımları derleyicinin eniyilediği kodu tanımlar. İlk seride görüntü okuması 674 yerine 666 olduğundan mevcut denetim başarısız oldu. İşlem sayısından çalışma süresi veya donanım maliyeti çıkarılamaz.</p>
-<p>Merkez hesabı ayrıca yazılımsal Vulkan’da NumPy ile karşılaştırıldı. Her adayda iki yuva ve altı farklı güven değeri için 1.337.976 kanal sınandı. Eşik, yuvarlama öncesi en büyük mutlak fark için 0,0001 RGB8 kodudur. FP16 ve ardından RGB8 yuvarlaması tek kodluk fark oluşturabilir. Bu sınama grup dışı korumayı veya tam kare işleyişini kapsamaz.</p></details>
+<p>Merkez hesabı ayrıca yazılımsal Vulkan’da NumPy ile karşılaştırıldı. Her adayda iki faz ve altı güven grubu için 1.337.976 kanal sınandı. Eşik, yuvarlama öncesi en büyük mutlak fark için 0,0001 RGB8 kodudur. FP16 ve ardından RGB8 yuvarlaması tek kodluk fark oluşturabilir. Bu sınama grup dışı korumayı veya tam kare işleyişini kapsamaz.</p></details>
 </section>
 </main>
 <footer><span>Sade V4 · Odak · Çevrimdışı ölçüm raporu</span>
@@ -208,7 +216,7 @@ const labels={
  flatTrail:'Koyu düz iz',flatFluct:'Koyu düz değişim',flatWorse:'Düz kayıp / 8',
  textureTrail:'Koyu dokuda iz',textureFluct:'Dokuda değişim',wallTrail:'Renkli duvar izi',
  wallFluct:'Renkli değişim',light:'Işık sonrası iz',
- blindTrail:'Yeni duvar izi',blindFluct:'Yeni duvar değişimi',blindWorse:'Kayıp / 48',blindSteps:'Yeni RGB adımı',
+ blindTrail:'Açılma izi',blindFluct:'Açılma değişimi',blindWorse:'Kayıp / 48',blindSteps:'Yeni RGB adımı',
  math:'Aritmetik',reads:'Okuma',writes:'Yazma',barriers:'Bariyer',rawMax:'En büyük fark',roundedDiff:'Farklı RGB8'
 };
 const groups=[
@@ -222,8 +230,8 @@ const groups=[
   'İzlek’in 2.304 koşulunda FP16 ve ardından RGB8 ölçümü. V3 sabitken bir kodu aşan yeni adımlar, iki çizgi rengi arasında 221.184 ve çizgi ile boş yüzey arasında 442.368 geçişte sayıldı. Kayıp sayısı, renk adımlarının RMS değeri V3’ü aşan koşulları gösterir.'],
  ['Vulkan','flatTrail flatFluct flatWorse textureTrail textureFluct wallTrail wallFluct light',
   'Düz yüzeyler iki vekil ve dört hızda ölçüldü. Koyu dokuda ve 18 ışık koşulunda ilk altı karenin izi gösterilir. Kayıp sayısı koyu düz yüzeyin değişiminde V3’ü aşan koşulları verir.'],
- ['Yeni duvarlar','blindTrail blindFluct blindWorse blindSteps',
-  'FP16 ve ardından RGB8’e yuvarlanan 48 yeni CPU koşulu. Yeni adım, V3’ün RGB hatası sabitken en az bir kanalda bir kodu aşan değişimdir. Kayıp sayısı ortalama değişimi V3’ü aşan koşulları verir.'],
+ ['Çapraz açılma','blindTrail blindFluct blindWorse blindSteps',
+  'FP16 ve ardından RGB8’e yuvarlanan 48 çapraz açılma koşulu. Yeni adım, V3’ün RGB hatası sabitken en az bir kanalda bir kodu aşan değişimdir. Kayıp sayısı ortalama değişimi V3’ü aşan koşulları verir.'],
  ['SPIR-V','math reads writes barriers rawMax roundedDiff',
   'İlk dört sütun statik komut sayılarıdır. Son ikisi NumPy ile Vulkan arasındaki en büyük ham farkı ve FP16 sonrasında RGB8 değeri farklı olan kanal sayısını gösterir. Kontroller için bu iki ölçüm yoktur.']
 ];
@@ -236,7 +244,7 @@ function delta(v,r,k){
  const d=v[k]-r[k], rounded=Number(d.toFixed(digits[k]||0));
  return [(rounded>0?'+':'')+fmt(rounded,k),neutral.includes(k)||!rounded?'':(rounded>0?'up':'down')];
 }
-let active=candidates[0], base=controls[0], group=0, order='', direction=1;
+let active=candidates.find(r=>r.name==='settle')||candidates.find(r=>r.name==='arc'), base=controls[0], group=0, order='', direction=1;
 const option=(label,index)=>'<option value="'+index+'">'+esc(label)+'</option>';
 el('pick').innerHTML=candidates.map((r,i)=>option(name(r)+' · '+r.series,i)).join('');
 el('group').innerHTML=groups.map((g,i)=>option(g[0],i)).join('');
@@ -318,4 +326,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    args.output.write_text(render(json.loads(SOURCE.read_text(encoding="utf-8"))), encoding="utf-8")
+    data=json.loads(SOURCE.read_text())
+    if len(data)!=29:raise ValueError("Tüm serileri doğrulamak için önce audit.py çalıştırın")
+    extra=json.loads(SOURCE.with_name('extended.json').read_text())
+    args.output.write_text(render(data,extra),encoding="utf-8")

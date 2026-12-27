@@ -1,0 +1,59 @@
+"""Collect the current committed Odak experiments, without game data or binaries."""
+from pathlib import Path
+import argparse,hashlib,json,subprocess,zipfile
+from report import render
+D=Path(__file__).resolve().parent
+ROOT=D.parents[2]
+prefix='arastirma/sade-v4/odak/'
+workflow='.github/workflows/sade-v4-odak.yml'
+def git(*args):
+    return subprocess.check_output(['git',*args],cwd=ROOT)
+def digest(data):return hashlib.sha256(data).hexdigest()
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('output',type=Path)
+    dst=p.parse_args().output.resolve()
+    dst.mkdir(exist_ok=True,parents=True)
+    assert not git('status','--porcelain','--',prefix,workflow)
+    commit=git('rev-parse','HEAD').decode().strip()
+    contents={}
+    for path in git('ls-files','-z','--',prefix,workflow).decode().split(chr(0)):
+        if path:
+            assert path.startswith(prefix) or path==workflow
+            contents[path]=(ROOT/path).read_bytes()
+            assert git('show',commit+':'+path)==contents[path]
+    header='Sade-V4-Odak.html'
+    data=json.loads(contents[prefix+'evidence/all.json'])
+    extra=json.loads(contents[prefix+'evidence/extended.json'])
+    assert len(data)==29
+    contents[header]=render(data,extra).encode()
+    contents['BASLA.txt']=f"""Sade V4 3,00 • Odak araştırması
+Önce Sade-V4-Odak.html dosyasını açın. Çevrimdışı çalışır.
+Araştırma kaydı ve tekrar komutları arastirma/sade-v4/odak/README.md içinde.
+Bu arşiv araştırma betiklerini ve sonuçları içerir. Oyun görüntülerini ve bağımlılıkları içermez.
+Tam yeniden üretim için aşağıdaki depoda aynı kaydı açın. Sonuçları doğrulayan audit.py ve rapor
+oluşturucusu oyun dosyası veya GPU gerektirmez. --require-clean ile ret beklenir.
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/{commit}/arastirma/sade-v4/odak
+
+git clone --single-branch --branch work/lemmylevni-2.1.19-sade-v4 https://github.com/temelturhandestanoglu-beep/lemm-v1-.git sade-deney
+cd sade-deney
+git switch --detach {commit}
+python3 -B arastirma/sade-v4/odak/audit.py
+python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
+""".encode()
+    contents['SHA256SUMS']=''.join(f'{digest(v)}  {k}\n'for k,v in sorted(contents.items())).encode()
+    (dst/header).write_bytes(contents[header])
+    path=dst/'Sade-V4-Odak-Deneyleri.zip'
+    with zipfile.ZipFile(path,'w')as z:
+        for key,val in sorted(contents.items()):
+            z.writestr(zipfile.ZipInfo(key),val,compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
+    with zipfile.ZipFile(path)as z:
+        assert z.testzip() is None and sorted(z.namelist())==sorted(contents)
+        for row in z.read('SHA256SUMS').decode().splitlines():
+            sha,key=row.split('  ',1)
+            assert sha==digest(z.read(key))
+        assert z.read(header)==(dst/header).read_bytes()
+    print(commit,len(contents),path.stat().st_size,digest(path.read_bytes()))
+if __name__=='__main__':
+    if not __debug__:raise RuntimeError('Assertions required')
+    main()
