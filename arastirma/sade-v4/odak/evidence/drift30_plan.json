@@ -1,0 +1,69 @@
+{
+  "fixture": "drift30",
+  "size": [
+    448,
+    256
+  ],
+  "frames": 24,
+  "ages": 6,
+  "margin": 5,
+  "strength": 3.0,
+  "cases": [
+    "exact/early",
+    "exact/late",
+    "spill/early",
+    "spill/late",
+    "missing/early",
+    "missing/late"
+  ],
+  "twins": {
+    "spill": [
+      [
+        "exact/early",
+        "spill/early"
+      ],
+      [
+        "exact/late",
+        "spill/late"
+      ]
+    ],
+    "missing": [
+      [
+        "exact/early",
+        "missing/early"
+      ],
+      [
+        "exact/late",
+        "missing/late"
+      ]
+    ]
+  },
+  "last_moving": {
+    "early": 8,
+    "late": 14
+  },
+  "quiet": 1918062,
+  "quiet_start": 330,
+  "address": "world",
+  "frames_per_method": 288,
+  "append": 1,
+  "sources": {
+    "drift30.py": "6af05b169591b60339bda5b7e22e2c304102e0121e4554d28eec35edd4a64a3a",
+    "test_drift30.py": "8ab4a4b4639c5bdc6b1ba09a2b00520789f647ec828ec354e1140e37bf2d39a0",
+    "DRIFT30.md": "298a0398b95172d10085aa74ff2d698b4824d7a77d0e8ec77caf7c7c5ac64e73",
+    "harbor28.py": "414b38be0aa8fdba868ca20757260cd97d3274953e4ddda976c9e7fd92cb01bb",
+    "lantern27.py": "05a548c0d3ad52fec610c0d4bc0c7eac2b50642f7cda8bb9d41286494ba181c1",
+    "blind26.py": "defb575fb1e146f2d2115db4a187dbf1774c877cca5d2384fc67198e02140096",
+    "phaseveil.py": "4174b1a961d51436df418ee826af37fc0c0757816d00125a16f6f46c7c2ec2b4",
+    "phaseveilrun.py": "26c5c3d321596afa904aae136cd69aa58b781cdde49c5945aa44c262bf231e88",
+    "phaseveilscore.py": "f22d2566185568c955fee3a0a063a4db499f96ce76aada1a1d76111a6b92a803",
+    "../isik/after.cpp": "6f49dd501494b56ead2fe0d7bacbbe7b0990333a9e887dd9f7ed8c35cfc1ccf1",
+    "../denge/reversal.inc": "f4cbce69460e1d682732d204c0d34e2d492ed46b5d343f388945ecb807d2dc7c",
+    "../../../tests/fast217.cpp": "a60b0b87e79df7132ae9adab0c02b0b2b20a5b1da137cd151f7c02683b58444d",
+    "../../../tests/reno_gpu216_vk.cpp": "e1a7060d77bd066700fd3c81b555f98e649fc200bd093a8656951dd753049e12"
+  },
+  "host": "5881d3933e4bf5acff0cf1797be14ef490b3e1a2dba32fa01513a7ad52ee22eb",
+  "cpu": "ea397e233dca839a900399c70d06d8bad3c77c534149c85c3112ac791920edc2",
+  "scene": "77b48b8603ed08fa3d2745907a7eda475f68a7fa1a7c13a589db0de86705076b",
+  "fixture_include": "445d232e63bb54b2c1cf595648868f975b8861d330f7c56037e9c2037c39af3f"
+}
