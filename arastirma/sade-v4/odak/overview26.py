@@ -11,7 +11,7 @@ import zipfile
 
 D = Path(__file__).resolve().parent
 TITLE = "Sade-V4-Ozet-26"
-MATRICES = ("rb26b", "rb26c", "rb26d", "rb26e")
+MATRICES = ("rb26b", "rb26c", "rb26d", "rb26e", "rb27a")
 SETS = {"orchard": 8, "camera": 12, "fringe": 16}
 FIELDS = ("mae", "temporal", "chroma")
 PEAKS = ("worst", "worst_step", "worst_chroma")
@@ -98,7 +98,7 @@ def collect(files):
         doc = json.loads(raw)
         data = doc["results"]
         series = Path(path).stem.split("_")[0]
-        require(list(data)[:2]==["V3","echo"] and len(data)==(8 if series=="rb26b" else 5),"Yöntem sayısı")
+        require(list(data)[:2]==["V3","echo"] and len(data)==(8 if series=="rb26b" else 6 if series=="rb27a" else 5),"Yöntem sayısı")
         controls = {k:doc["sources"]["evidence/"+k+".json"] for k in ("fix26_old","fix26_camera","scoreblind26")}
         if provenance:
             require(controls == provenance, "Başvuru kaynakları değişti")
@@ -107,7 +107,7 @@ def collect(files):
             require(name=="V3" or re.fullmatch("[a-z][a-z0-9_]*",name), "Yöntem adı")
             row = compact(name, groups, data["V3"])
             if name in methods:
-                require(name in ("V3","echo") and methods[name]==row, "Yinelenen yöntem veya farklı kontrol")
+                require((name in ("V3","echo") or (series=="rb27a" and name=="filament" and doc["sources"]["evidence/rb26d_matrix.json"]==sha(files["evidence/rb26d_matrix.json"]))) and methods[name]==row, "Yinelenen yöntem veya farklı kontrol")
             else:
                 methods[name] = row
                 batches[name] = series if name not in ("V3","echo") else "kontrol"
@@ -160,7 +160,7 @@ summary{cursor:pointer;font-weight:650}details p{margin:9px 0}code{overflow-wrap
 @media(max-width:860px){.grid{display:block}.choose>div{margin-left:0}.grid section{margin:12px 0}}
 @media(max-width:580px){main,header>div{padding:15px}.cards{grid-template-columns:1fr;gap:6px}.card{padding:8px 12px}.card strong{font-size:16px}.card .bar{margin:5px 0;height:4px}section,details{padding:12px}td,th{padding:7px 3px;font-size:12px}td small{font-size:11px}button{font-size:12px;padding:8px}.choose{gap:7px}.choose>div{gap:4px}select{min-width:115px}nav{gap:12px}.flag{font-size:11px}}
 </style></head><body>
-<header><div><div class="row"><span class="brand">SADE V4　/　26. SERİ</span><span class="flag">V3 kullanımda · Güç 3,00</span></div>
+<header><div><div class="row"><span class="brand">SADE V4　/　26–27. SERİ</span><span class="flag">V3 kullanımda · Güç 3,00</span></div>
 <h1>36 koşulda görüntü hatası</h1>
 <p>__SUMMARY__</p>
 <nav><a href="#selection">Yöntem</a><a href="#cases">Koşullar</a><a href="#peaks">Uç değerler</a><a href="#steps">Adımlar</a><a href="#still">Sabit görüntü</a></nav></div></header>
@@ -236,6 +236,10 @@ def payload(files):
         require(all(max(v)<0 for group in g.values() for v in group["cases"].values()),"Filament ortalamaları")
         require(sum(group["new"]["scene_colour"]for group in g.values())==10500,"Renk adımı")
         note="Filament her koşulda üç ortalama hatayı da düşürdü. V3’te renk sabitken 10.500 yeni renk adımı görüldü. "+note
+    if "tenon" in data["methods"]:
+        u=data["methods"]["tenon"]
+        require(sum(group["new"]["scene_colour"]for group in u.values())==9494,"Tenon sayımı")
+        note="Filament ve Tenon 36 koşulun her birinde üç ortalama hatayı da düşürdü. V3’te renk sabitken Filament 10.500, Tenon 9.494 yeni renk adımı üretti. Son 16 koşul Echo için bağımsızdı. Bu 36 koşul artık geliştirme verisi."
     page = PAGE.replace("__SUMMARY__",note).replace("__DATA__",raw).replace("__STILL__",STILL_SHA)
     return {TITLE+".html":page.encode(), TITLE+".csv":spreadsheet(data), **files,
             **{k:(D/k).read_bytes() for k in ("overview26.py","test_overview26.py")}}

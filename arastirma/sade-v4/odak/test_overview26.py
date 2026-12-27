@@ -59,6 +59,16 @@ class Overview(unittest.TestCase):
             self.assertEqual(data["methods"]["echo"],self.first["echo"])
             self.assertEqual(data["series"][k+"orbit"],"rb26"+k)
 
+    def test_frozen_peer(self):
+        path="evidence/rb27a_matrix.json"
+        files=o.discover(o.D)
+        self.assertIn(path,files)
+        self.assertEqual(len(o.collect(files)["methods"]),20)
+        doc=json.loads(files[path])
+        doc["results"]["filament"]["camera"]["new"]["scene_step"]+=1
+        with self.assertRaises(ValueError):
+            o.collect({**files,path:json.dumps(doc).encode()})
+
     def test_reject_changes(self):
         for group in ("count","reference","control","peak","percent"):
             doc = json.loads(batch("c"))
