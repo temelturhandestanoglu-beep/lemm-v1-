@@ -51,7 +51,7 @@ def expose(raw,flow):
     return age
 
 
-def repair(raw,v3,flow):
+def repair(raw,v3,flow,boundary_filter=protect):
     age=expose(raw,flow)
     changed=np.zeros_like(age)
     out=v3.copy()
@@ -82,7 +82,7 @@ def repair(raw,v3,flow):
                 delta[y,x]=step
         if delta.any():
             # Use the motion class boundary in place of the depth boundary.
-            safe=protect(rgb,v3[t],delta,still.astype(np.int32),True)
+            safe=boundary_filter(rgb,v3[t],delta,still.astype(np.int32),True)
             out[t]=(v3[t].astype(np.int32)+safe).astype('u1')
             changed[t]=np.where(safe.any(-1),age[t],0)
     return out,changed
