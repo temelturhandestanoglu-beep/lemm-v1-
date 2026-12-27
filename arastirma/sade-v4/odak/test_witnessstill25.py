@@ -37,6 +37,9 @@ def verify(doc):
             assert kernels[name][k] == w.read("evidence/parity_orchard.json")["results"]["plum"][k]
     groups = doc["groups"]
     assert [(g["style"], g["phase"]) for g in groups] == [(s, p) for s in w.s.STYLES for p in (3, 2, 1)]
+    checks = [g["checks"]["witness_vs_cpu"] for g in groups]
+    assert [sum(z[k] for z in checks) for k in ("channels", "over", "half", "byte")] == [10077696, 0, 938, 19]
+    assert max(z["peak"] for z in checks) == 2.8313078446751128e-05
     for g in groups:
         prior = old["groups"][g["style"]][str(g["phase"])]
         assert g["ids"] == prior["ids"]
