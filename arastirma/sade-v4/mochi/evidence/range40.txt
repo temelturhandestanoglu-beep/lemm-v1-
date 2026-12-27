@@ -1,0 +1,27 @@
+icd=/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/icd.json library=/workspace/scratch/mochi40/large/out/src/gallium/targets/lavapipe/libvulkan_lvp.so
+device=llvmpipe (LLVM 20.1.2, 1024 bits) driver=Mesa 25.2.8 (LLVM 20.1.2) maxStorageBufferRange=307555232 maxComputeSharedMemorySize=65536 validation=KHRONOS sync=on
+sample bytes=307555232 byte=0 got=f6b2e904 expected=f6b2e904
+sample bytes=307555232 byte=65532 got=b6ee32b5 expected=b6ee32b5
+sample bytes=307555232 byte=65536 got=d426a904 expected=d426a904
+sample bytes=307555232 byte=134217724 got=b37a72b5 expected=b37a72b5
+sample bytes=307555232 byte=134217728 got=d0b2e904 expected=d0b2e904
+sample bytes=307555232 byte=134217732 got=f6ed67d7 expected=f6ed67d7
+sample bytes=307555232 byte=268435452 got=9d7a72b5 expected=9d7a72b5
+sample bytes=307555232 byte=268435456 got=b2b2e904 expected=b2b2e904
+sample bytes=307555232 byte=268435460 got=d0ed67d7 expected=d0ed67d7
+sample bytes=307555232 byte=307555228 got=c51cd0cd expected=c51cd0cd
+check bytes=307555232 range=VK_WHOLE_SIZE shared=0 groups=1024x587 words=76888808 mismatch=0 guard_bad=0
+sample bytes=233112480 byte=0 got=f6b2e904 expected=f6b2e904
+sample bytes=233112480 byte=65532 got=b6ee32b5 expected=b6ee32b5
+sample bytes=233112480 byte=65536 got=d426a904 expected=d426a904
+sample bytes=233112480 byte=134217724 got=b37a72b5 expected=b37a72b5
+sample bytes=233112480 byte=134217728 got=d0b2e904 expected=d0b2e904
+sample bytes=233112480 byte=134217732 got=f6ed67d7 expected=f6ed67d7
+sample bytes=233112480 byte=233112476 got=889efacd expected=889efacd
+check bytes=233112480 range=VK_WHOLE_SIZE shared=0 groups=1024x445 words=58278120 mismatch=0 guard_bad=0
+sample bytes=524288 byte=0 got=ac3d0553 expected=ac3d0553
+sample bytes=524288 byte=65532 got=cfe47a80 expected=cfe47a80
+sample bytes=524288 byte=65536 got=ca41c553 expected=ca41c553
+sample bytes=524288 byte=524284 got=a2f3ba80 expected=a2f3ba80
+check bytes=524288 range=VK_WHOLE_SIZE shared=65536 groups=8x1 words=131072 mismatch=0 guard_bad=0
+PASS range_probe validation_errors=0 validation_warnings=0

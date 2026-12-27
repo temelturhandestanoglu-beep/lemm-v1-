@@ -1,0 +1,5 @@
+UNSUPPORTED: 32-lane subgroup execution mismatch
+Vulkan 1.4 llvmpipe (LLVM 20.1.2, 1024 bits) type=4 maxPushConstantsSize=256
+maintenance4=1 storageExtendedFormats=1 storageReadWithoutFormat=1 storageWriteWithoutFormat=1
+subgroup=32..32 compute32=1 explicitLayout=1/1/1 FP16=1 storage8/16=1/1 BDA=1
+measured subgroup=32 subgroups=2 shuffle-mask=00000000

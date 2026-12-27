@@ -1,0 +1,80 @@
+{
+  "silver-v3-a": {
+    "accepted": false,
+    "errors": {
+      "VUID-vkDestroyDevice-device-05137": 1
+    },
+    "failed": [
+      "FAIL: no device-local, non-host-visible memory type"
+    ],
+    "files": {
+      "dlssnr.bin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd",
+      "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+      "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+      "trained": "f154150ffc325b8ef5d53829807575f63a3bc78c267f10d6effff0db8e24274b"
+    },
+    "log": "a2c12d534987701570f85a7b90691c623deb16c594b8636559b565d99d96c149",
+    "status": 1,
+    "stopped_for_validation": false
+  },
+  "silver-v3-b": {
+    "accepted": false,
+    "errors": {
+      "VUID-RuntimeSpirv-Workgroup-06530": 4,
+      "VUID-VkPipelineRobustnessCreateInfo-pipelineRobustness-06926": 10,
+      "VUID-VkPipelineRobustnessCreateInfo-pipelineRobustness-06927": 10,
+      "VUID-VkPipelineRobustnessCreateInfo-pipelineRobustness-06928": 10,
+      "VUID-VkPipelineRobustnessCreateInfo-pipelineRobustness-06929": 10,
+      "VUID-VkWriteDescriptorSet-descriptorType-00333": 10
+    },
+    "failed": [],
+    "files": {
+      "dlssnr.bin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd",
+      "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+      "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+      "trained": "6180edf01e04dbf8adf20ba6be75f982eefb64c91dd36f492bcc5554ea189d94"
+    },
+    "log": "aded41ecf9b6957892f11bbed3e7d5119bcb9c2928346464b4b51c8e0efe9762",
+    "status": 143,
+    "stopped_for_validation": true
+  },
+  "small-v3-a": {
+    "accepted": false,
+    "errors": {
+      "VUID-vkDestroyDevice-device-05137": 1
+    },
+    "failed": [
+      "FAIL: no device-local, non-host-visible memory type"
+    ],
+    "files": {
+      "dlssnr-small.bin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+      "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+      "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+      "trained": "f154150ffc325b8ef5d53829807575f63a3bc78c267f10d6effff0db8e24274b"
+    },
+    "log": "b52766166d6f3fa6bdde0ea94f2b215d4ed3207498ad7dce3d205626f2f4c184",
+    "status": 1,
+    "stopped_for_validation": false
+  },
+  "small-v3-b": {
+    "accepted": false,
+    "errors": {
+      "VUID-RuntimeSpirv-Workgroup-06530": 4,
+      "VUID-VkPipelineRobustnessCreateInfo-pipelineRobustness-06926": 10,
+      "VUID-VkPipelineRobustnessCreateInfo-pipelineRobustness-06927": 10,
+      "VUID-VkPipelineRobustnessCreateInfo-pipelineRobustness-06928": 10,
+      "VUID-VkPipelineRobustnessCreateInfo-pipelineRobustness-06929": 10,
+      "VUID-VkWriteDescriptorSet-descriptorType-00333": 10
+    },
+    "failed": [],
+    "files": {
+      "dlssnr-small.bin": "7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33",
+      "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+      "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+      "trained": "6180edf01e04dbf8adf20ba6be75f982eefb64c91dd36f492bcc5554ea189d94"
+    },
+    "log": "608eca2ac4120bfafed2d8f2984b9b646acc20a973e7e696c7fc924d68488039",
+    "status": 143,
+    "stopped_for_validation": true
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "embedded": {
+    "seq_scrub.h": "eaca6789da6bdfeb8b21dea38fa6f2ad3b4cf146ac267ff95aa80371bdc3414d",
+    "stage_stats.h": "9e9449a1ca1ff9d107f4b1b40c9c48afe2a6f948bcd568150017a9fb6636f732",
+    "wave32.h": "c97d15d0a09553a63e2c613919667c8abc5b971db5d6deda9266bd32207540e0"
+  },
+  "generated": {
+    "core/nrvk.hpp": "f9a7f5135a08cd3241d91d9f24c44a2e5608d459de81682277a4089382203168",
+    "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41",
+    "trained.cpp": "21fc350e2cdb120688de19739ba711467ced6d7b798f5c2cbfac7328fbccd548"
+  },
+  "inputs": {
+    "nrvk.hpp": "cef1a62db9c9988ddcf22ec7ebd0ea7119c5cd7dacca29cad35bea75b6c43211",
+    "trained.cpp": "3cdfa7193eca8f9b3d53e8d2593db829965fd4103b32a634732e2cf54a8a07c4"
+  }
+}

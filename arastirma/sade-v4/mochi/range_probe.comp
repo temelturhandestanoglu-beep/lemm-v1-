@@ -1,0 +1,26 @@
+#version 450
+
+layout(local_size_x = 128) in;
+layout(set = 0, binding = 0, std430) buffer Payload { uint word[]; };
+layout(push_constant) uniform Params { uint count; };
+
+#ifdef SHARED_PROBE
+shared uint tile[16384];  // 65536 bytes per workgroup
+#endif
+
+void main() {
+    // Uniform across the workgroup. A clipped descriptor cannot silently pass.
+    if (uint(word.length()) != count) return;
+#ifdef SHARED_PROBE
+    uint base = gl_WorkGroupID.x * 16384u;
+    for (uint i = gl_LocalInvocationIndex; i < 16384u; i += 128u)
+        tile[i] = word[base + i];
+    barrier();
+    // 129 = one row and one lane. Wrap at the end of the entire shared array.
+    for (uint i = gl_LocalInvocationIndex; i < 16384u; i += 128u)
+        word[base + i] = tile[(i + 129u) & 16383u] ^ 0xf13579bdu;
+#else
+    uint i = gl_GlobalInvocationID.x + gl_GlobalInvocationID.y * gl_NumWorkGroups.x * 128u;
+    if (i < count) word[i] ^= 0xd5a6c3b9u;
+#endif
+}

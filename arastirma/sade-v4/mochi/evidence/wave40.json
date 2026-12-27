@@ -1,0 +1,32 @@
+{
+  "driver_sha256": "c313e9f8d650bcf6fc012ed9604f6979b7cbc41e951c1aeec35be6e6a4617d53",
+  "env": {
+    "GALLIVM_PERF": "no_aos_sampling",
+    "LP_NATIVE_VECTOR_WIDTH": "1024",
+    "LP_NUM_THREADS": "2",
+    "NR_RDX_DIRECT_READBACK": "1"
+  },
+  "host_sha256": "f154150ffc325b8ef5d53829807575f63a3bc78c267f10d6effff0db8e24274b",
+  "icd_sha256": "c1982c1596174555814ce921108a24b95f4528f13d6c4270fbb4deebef0a9f87",
+  "llvm_sha256": "4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a",
+  "probe1": [
+    "Vulkan 1.4 llvmpipe (LLVM 20.1.2, 1024 bits) type=4 maxPushConstantsSize=256",
+    "maintenance4=1 storageExtendedFormats=1 storageReadWithoutFormat=1 storageWriteWithoutFormat=1",
+    "subgroup=32..32 compute32=1 explicitLayout=1/1/1 FP16=1 storage8/16=1/1 BDA=1",
+    "measured subgroup=32 subgroups=1 shuffle-mask=ffffffff"
+  ],
+  "probe2": [
+    "Vulkan 1.4 llvmpipe (LLVM 20.1.2, 1024 bits) type=4 maxPushConstantsSize=256",
+    "maintenance4=1 storageExtendedFormats=1 storageReadWithoutFormat=1 storageWriteWithoutFormat=1",
+    "subgroup=32..32 compute32=1 explicitLayout=1/1/1 FP16=1 storage8/16=1/1 BDA=1",
+    "measured subgroup=32 subgroups=1 shuffle-mask=ffffffff"
+  ],
+  "reference": "a6137128610d755a4e1cf4bc10827eaf0eaf1ce1",
+  "source": {
+    "src/gallium/auxiliary/gallivm/lp_bld_jit_types.c": "dc174e0d62d90a9e53b2604b893de81f56f20b26643d58fe37bbfd41c3ada20f",
+    "src/gallium/auxiliary/gallivm/lp_bld_sample_soa.c": "ccd808777c501250dc5dabf6fce5b92470c0ae86a1d4359f7659743a8fe15ce2",
+    "src/gallium/auxiliary/gallivm/lp_bld_type.h": "a2a790f732cf8973e5246299438316a99fa9ee1c90a2c19810756f6cddf5130d",
+    "src/gallium/drivers/llvmpipe/lp_state_cs.c": "80b368ecb04e1f0418e64d0bb45013cc7512c5dd7ceadabcd4c7462e45138a3f",
+    "src/gallium/drivers/llvmpipe/lp_texture_handle.c": "7f0ae0639e1ad9356a40e96da7237e658ce5d40f62e89a754db938abdd333b76"
+  }
+}
