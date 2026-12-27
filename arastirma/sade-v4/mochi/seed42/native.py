@@ -25,7 +25,7 @@ def report(model,first):
         c.verify(model)
         trials=g.load(c.D/(model+'-repeated.json'))['trials']
         check(trials[0]==record,'different first record')
-    direct=s.D.parent/'one/control'/(model+'.json')
+    direct=c.D.parent/'one/control'/(model+'.json')
     ident=g.load(direct)['identity']['direct']
     for trial in ('a','b'):
         f=c.LAB/'direct41'/(model+'-stripe-'+trial)

@@ -148,3 +148,37 @@ Yeni renk ve hale sayımları her zaman aynı V3 karşılığına göredir. Dolg
 | 3,00 | Spar | 0,7964 | 0,6312 | 0,5837 | −%26,71 | 4.019 |
 
 Spar 3,00 ile alıcı onarımı açılan yüzeyde mutlak hatayı 1,0986'dan 1,0476'ya düşürdü. Yönlü iz ise 0,5559'dan 0,7072'ye yükseldi. Derinliksiz V3 karşılığı 0,3495. Aynı adayın şeritsiz ikizi özgün Spar ile eşleşti. Hareketli nesnenin kendisinde özgün Spar'a göre 46.867 piksel-kare değişti. Bu sayım bir farkın varlığını gösterir, hata oranını belirlemez. Sabit yüzeydeki değişim tek başına kabul için yeterli değil.
+
+## 1,00 · Tek geçişle aynı çıktı hareket sorununu çözüyor mu?
+
+[Small ilk koşusu](seed42/small-first.json) iki farklı karşılaştırma gerektiriyor. Gerçek tek geçiş, aynı modelin ayrı başlatıcıda iki kez alınmış çıktısıdır. Hareket sınavı ise aynı sahnenin şeritli ve şeritsiz kayıtlarından her yöntemin kendi açılma hatasını ölçer. Doğal tek geçişin kendisi de iz bırakabilir.
+
+| Small 1,00 | Tek geçişten RGB RMSE | Eşleşen kare | Sabit duvar RMS | Açılma MAE | Yönlü iz | Açılma dalgalanması |
+|---|---:|---:|---:|---:|---:|---:|
+| V3 | 0,62746 | 1/8 | 0,42404 | 0,55291 | 0,17370 | 0,62263 |
+| Tek Akış, iki ağ durumu | 0,39508 | 2/8 | 0,59121 | 0,58267 | 0,28257 | 0,96025 |
+| Tek Akış, ortak ağ durumu | 0 | 8/8 | 0,59647 | 0,62123 | 0,28676 | 0,97298 |
+
+[Kalite ölçümü](seed42/small-first-quality.json) ortak durum kolunda 819.200 pikselin tamamında tek geçişle aynı RGB8 değerlerini, SSIM ve çok ölçekli SSIM için 1,00 değerini verdi. [Bağımsız hareket ölçümünde](seed42/small-first-motion.json) aynı aday V3'e göre sabit duvarda %40,66, yönlü izde %65,09 ve açılan yüzeyin dalgalanmasında %56,27 geride kaldı. **Geçiş yok.** Ağın doğal tek değerlendirmesi NVIDIA referansı veya kusursuz arka plan değildir.
+
+Sıfır tabanlı 2. karede iki kolun giriş ve geçmiş RGB16F değerleri aynıyken ağ yanıtında 102.388 piksel ayrıştı. [Gözlenen sayaçlar](seed42/README.md) ilk iki sıfırlamadan sonra iki ağ durumunda 1, 1, 2, 2, 3, 3, 4 ve ortak durumda 1, 2, 3, 4, 5, 6, 7 oldu. Ortak durum başka iç alanları da değiştirebilir. Salt sayaç etkisi henüz ayrılmadı. Her iki kolda ilk karede iki, her normal karede bir değerlendirme var. Tek çağrılı başlangıcın maliyeti bu deneyden çıkarılamaz.
+
+## Silver · Açılma ve hareket sınavları
+
+* **2,00** [Aralık, iki tekrar](evidence/real/silver-2-v3-aralik-stripe.json). V3'e göre açılma MAE %7,75, yönlü iz %4,48, ters iz %133,03 ve açılma dalgalanması %50,25 arttı. Ters izin ham değerleri 0,02153 ve 0,05018. En büyük mutlak gerileme 3. karede (55, 52) konumunda 27 koddu. 995 yeni renk olayı ve 2.941 yeni hale görüldü.
+* **3,00** [Spar, iki zamanlama](three/offset/silver-reopen.json). İlk açılışta yedi bölgenin yedisinde yönlü iz iki zamanlamada da arttı. V3'e göre ortalama ek iz ilk düzende 1,2594, bir kare geciktirince 1,3150 kod. İkinci düzende izleyen ardışık fark altı bölgenin altısında arttı.
+* **3,00** [Derinlik kısıtı, iki tekrar](depth42/silver-survey.json). Tek değişiklik tam derinlik kullanımını açmak. MAE 2,5921'den 2,5806'ya, dalgalanma 1,7440'tan 1,7339'a indi. Yönlü iz 2,6874'ten 2,8667'ye yükseldi. 574 yeni renk olayı ve 2.516 yeni hale var. Small'daki yönlü iz kazanımı Silver'a taşınmadı.
+
+[Silver alıcı onarımı ilk koşusu](treatment42/silver-first.json) için aşağıdaki değerler yalnız sabit duvar ölçümüdür.
+
+| Güç | V3 | Özgün V4 | Alıcı onarımı | V3'e göre | Yeni renk olayı |
+|---|---:|---:|---:|---:|---:|
+| 1,00 | 0,3736 | 0,6281 | 0,5681 | +%52,07 | 13.948 |
+| 2,00 | 0,5838 | 0,7657 | 0,7622 | +%30,56 | 17.415 |
+| 3,00 | 0,6813 | 0,6248 | 0,6389 | −%6,23 | 10.766 |
+
+Silver 3,00'da alıcı onarımı açılmada yönlü izi özgün Spar'a göre 2,9069'dan 2,8366'ya düşürdü. V3 değeri 2,6836. Yeni hale sayısı Spar'da 1.747, onarımla 3.003. Sabit duvarda özgün Spar daha kararlı.
+
+## Small 3,00 · Derinlik kısıtı açıkken dolgu tekrarı
+
+[İki bağımsız koşuda](depth42/small-fill.json) [Spar'dan ayrılan pikseller](depth42/small-fill-paired.json) ölçüldü. Gaussian ve genişleyen komşuluğun sonucu şeritli ve şeritsiz görüntülerde Spar ile aynı. B-spline şeritli görüntüde 377.851 piksel-kareyi değiştirdi. Şeritsiz görüntü aynı kaldı. Spar'a göre yönlü iz %8,74 azaldı, ters iz %9,14 arttı. B-spline'ın yönlü izi 0,5088 ve V3'ünki 0,3488. Tam derinlik ve derinliksiz sınamalar ayrı değerlendirilir.

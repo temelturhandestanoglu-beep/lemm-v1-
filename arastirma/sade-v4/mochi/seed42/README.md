@@ -15,3 +15,7 @@
 [Gözlemci](seed_log.hpp) hesaplama gönderimlerini değiştirmeden yalnız ağ çağrısı içindeki push sabitlerini inceler. Ön işleme komutunu ayırmak için 128 bayt uzunluğun yanında 80 × 80 karo, kayma ve 320 × 320 kaynak alanı aranır. Birden çok eşleşme veya eksik eşleşme geçersizdir. Sayaç, gürültü alanı adresi ve gönderim sırası kaydedilir. Sıfıra zorlayan tanı değişkeni kullanılmaz.
 
 [Okuyucu](clock_trial.py) her blok için dokuz gerçek değerlendirme, yedi geçmiş tüketimi ve iki bağımsız çalıştırma gerektirir. Kimlik değişimi sayacın yanı sıra diğer özellik durumlarını da etkileyebilir. Böyle bir karşılaştırmanın tek başına salt sayaç etkisini kanıtladığı varsayılamaz. Yalnız sabit 1,00 gözetilir.
+
+[Doğrudan karşılaştırma](native.py), [yapısal ve renk ölçüleri](quality.py) ve [hareket sınavı](motion.py) ayrı sonuç döndürür. Her biri önceki kayıtları tekrar doğrular. `python3 -B seed42/native.py small --first` komutundan sonra aynı argümanlarla diğer iki betiği çalıştırın. İki tekrar hazır olduğunda `--first` kaldırılır. Sayaç dizileri, ilk push konumu ve sıfırlama anındaki gürültü tablosu adresi denetlenir. PSNR alanında tam eşleşme için JSON'a sonsuz sayı yerine null yazılır. Renk hesabı sRGB ve D65 varsayımıyla okunmalıdır.
+
+Her iki yuvada ağ ayarları aynı ve güç sabit. Ortak özellik kimliğini farklı modeller, farklı ayarlar veya güç geçişleri için onaylayan bir kanıt yok. Sabit duvardaki adım ölçümü gerçek ardışık kare farkıdır. Kalite dosyasındaki statik adım hatası ise tek geçişe göre farkların değişimidir. İkisi birbirinin yerine kullanılamaz.

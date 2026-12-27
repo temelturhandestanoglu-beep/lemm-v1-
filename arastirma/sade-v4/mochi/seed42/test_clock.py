@@ -37,3 +37,24 @@ class Counter(TestCase):
         self.assertEqual(set(q[:2] for q in c.JOBS),{('tekakis','1')})
         self.assertEqual(txt.count('rt.record_engine('),1)
         self.assertEqual(txt.count('seed_begin();'),1)
+
+    def test_wrong_counter_or_table(self):
+        for i,raw in [(1,'index=0 seed=0 noise_off=0'),(5,'index=0 seed=2 noise_off=0'),
+                      (7,'index=0 seed=2 noise_off=0'),(43,'index=0 seed=1 noise_off=0'),
+                      (43,'index=1 seed=2 noise_off=0')]:
+            seq=list(lines())
+            seq[i]='SEED pushes=77 '+raw
+            with self.assertRaises(ValueError): c.observed(seq)
+
+    def test_existing_observations(self):
+        import json
+        for f in c.D.glob('*-first.json'):
+            rows=json.loads(f.read_text())['trials'][0]['rows']
+            obs=[]
+            seen=[]
+            for *_,tag in c.JOBS:
+                seen.append(rows[tag]['pushes'])
+                for z in seen[-1]:
+                    obs.extend(['CHAIN frame={frame} pass={slot} feature={feature}'.format(**z),
+                                'SEED pushes={pushes} index={index} seed={seed} noise_off={noise_off}'.format(**z)])
+            self.assertEqual(c.observed(obs),seen)
