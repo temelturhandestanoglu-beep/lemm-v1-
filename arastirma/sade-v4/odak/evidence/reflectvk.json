@@ -1,0 +1,2072 @@
+{
+ "sources": {
+  "ORBITBAND-PLAN.md": "79f8e3435d0c68638bb9265a45429ffff8be2c589323df52f7faeb155123f186",
+  "evidence/guardprobe.json": "49767d0b4a7bc87a6db858e6d2f23e726faffb7135d18552b9a3cba04b22cba5",
+  "gapprobe.py": "5cae48f1fee49e3092a4d60d7b156189c24560f83c84330b0303050b3611666b",
+  "gapmodel.py": "a9faa6e56435476e72c880fbf9b7fff336f617c7ec925b55c883fd82b8c71404",
+  "gapplan.py": "7354525db24986ea1b0d7d4e16505b5d88b621b965a02169cd798d0dfb0a2b77",
+  "gapfit.py": "05a487a5fe24852f0ae400cafeae617fc103bbc8da1f7d7235b7598d88a01414",
+  "evidence/gapfit.json": "77acf90b68cbeba698a9e6f31fc8c6ce6e22f2b4ab018362070169e7a774588f",
+  "nullprobe.py": "be8460dc347be63646f933bfb74893ab2495328ea08b84e960c807b46e8371ed",
+  "test_nullprobe.py": "dcc85bd31d6375191ccbcdafdca047adba1b3d7fb8bf1f620038033f9411071e",
+  "nullmodel.py": "f4ce22b80915c12733de5bef3ce6e01888bbed299894b25620b846986dfd78c9",
+  "nullplan.py": "a16454630d44a7a2a9df982601b00f886e1458527e2ca3a953d1d62e289c5cea",
+  "evidence/sensitivity.json": "c3a5f088fdbba4c5cc0d52968471cb3f29c90c1f75b43e78c26f356edb21cc59",
+  "bandmodel.py": "ab622f03e9f4cb5712a043373670f9a6085bb934fd7ae0faae618d468053bb96",
+  "bandplan.py": "9b2ea04948c1e94439787cab941cbd22c65071e8fafb036de0257741f5308f1d",
+  "bandbasis.py": "65bd020440e4d083f20b0949209f15932a2d72dbeb2c8074c09f65f9645d049d",
+  "evidence/bandfit.json": "3f7d15bf2a49464a1a0c46d6ef25015c0bbd968d9cb87041654369dd49dd0316",
+  "echomodel.py": "ffa088f3aca04f97a8e6f420b47f2e0008b7558df284e886e2d3f46778124c7e",
+  "../koruma/quiet/quiet.py": "93c50133ee15dbc25963fd0f97ed52e8e721f2095c2eb486167ad6e7569f3558",
+  "bandsteps.py": "bc400e4cfdd76fbdfd36fadfc1a22aa8509db4c239e75ee06ae9210f49d5a4c2",
+  "calibration.py": "deb6364dc332d7bd4953ccbadbbcc820206d83184607c01681af903030dd7858",
+  "evidence/nullprobe.json": "5da3a507d50e2c2e25eae6c1ffc086da6d69fd9b1269a7c77f677ed8a62e078d",
+  "evidence/gaptrace.json": "a054ba1c744e0b640b297536e3f466aafd643867233f584b437b76a02f2a553b",
+  "orchardprobe.py": "a66a52c4a5e68a7dd62a895818d3b846cc5b008283f2f9939b22c806ee279664",
+  "orchardmodel.py": "4735c2d770ff1f9e76e56cca601aa239cfcd665320ac1b50c2148b1f7ce971d9",
+  "orchardplan.py": "24a9a7acc8ead78b2d793e0455a71c306b7e2132602cd3da2b616bba41696393",
+  "evidence/regiontail.json": "3b62044a243ae06e759509b55b41d33a8f5340d15e3c4c23f21cd3cb170961c4",
+  "ORCHARD-PLAN.md": "c3349e97b21e6b75def09c674287ddbdeb5ccd1737478776b0288cf5ae0df4f4",
+  "supportmodel.py": "ccdf37b0e0d5bc81c5bbc82eb29cc3ffb17297f29d7b76c566f89c5234249fe6",
+  "supportplan.py": "d482ca71bf9f9d48b401654a12792aeb05661b281f981d6c402fd2df8002a0ce",
+  "evidence/supportfit.json": "a0e731b17d665cbab2928c61a099f525a8b61e7b7a63d3c4d36b7342bb002502",
+  "rgbprojection.py": "f11b8e2f9873ad43be8a37d021937b4bbd49c5af12bd292e295f513daae150cc",
+  "evidence/gapprobe.json": "06484c6936c83af9bd958dbbf65a138000c4a3676f6a0865c2a950cfb21d15af",
+  "orchardjac.py": "7d3eed009bf1c8f6328a8b13ac58f386f9447dc0211a715c85bdf0fcdf519b37",
+  "test_orchardjac.py": "f5ca7c6083d661a02aca093fa327415ae428e21ebe42f1c496074cdba7d684db",
+  "guardprobe.py": "30bf88a3eacda810e513d829bc0dc8c57380a0a2be92bee68a4781db82367740",
+  "test_guardprobe.py": "49cfdfe3fee346ea0bfd0c46a6155a11b4d5c5350a04fbd3ba57e8a95dc0f889",
+  "evidence/orchardjac.json": "332c82546875e9dceae9647a123cbb756666a6e1281846d2b9f67da9b453187a",
+  "orbitfit.py": "7d1d4a9107feaa081dc20bf56e4794973345fc8416a8847b3058380122a33256",
+  "orbitguard.py": "1bd636d6541e28e677d59f0c64c8e39b8c0e3040bf01c13ae04bf66cd48abd2e",
+  "evidence/orbitguard.json": "24320968d4b87184f276a9b655575d9abc7448468b8b514cb68b51bdf20a4aad",
+  "evidence/orbitfit.json": "55bf9c41d6565b432c423ab5a0b7e33e9f1216f965a414ec730e3d7e8e648882",
+  "regiontail.py": "be18c86a7feb01b0231d8038401b64343932f69b3daddbfc49461478318c8a3c",
+  "forkedaxis.py": "8ce1ead1167c3751aa8b2173748df05717150c196d0f3dbfdc7578c5e4bd2ae9",
+  "slopefamily.py": "1be12d33c3923c7307cc040260b48eec00a7cae36c21cde846f40021bae37f3b",
+  "sprigfit.py": "73ac257d1fea71fcab8d3f785440b7d596ac5db9b2cd5285c8aa670a071144d9",
+  "gladepair.py": "24fc362c8f1aae912a4c1372775c7b15d78f578e648763c7f5f4473df1938c75",
+  "orbitband.py": "a22558c8d218b22cbf4f7d2b8335cdff067c83e76ae3df1cf4040ca995aaa25c",
+  "test_orbitband.py": "c8be76708181c4fb124ca5408cade0bf7c700458b478d446cac6ab6004fb84da",
+  "evidence/orbitband.json": "933de7dfd6ef270664c31943d371a0ce7941700acce1b7da6adad5fe12edacbe",
+  "orbitbandprobe.py": "7097df16db14b0925f9a16328973aa9fdbb55495b6df87e7e4868c464e08997f",
+  "test_orbitbandprobe.py": "39e6f43240053d390a59b292a2de52753e252c0d3c15e301e533bc3f8cda15a9",
+  "FASTPAIR-PLAN.md": "24bb5c82abf8029c35350736d815d4a18fd2b9f0a57a6619a2a488cdfc1fcb61",
+  "fastpair.py": "fd2c70ed9e90c2e6327dc691fa1e347416977f2ebeb0fdf08f414c9a65c13ac6",
+  "test_fastpair.py": "2a5bb27bcd809a5a62bb1dd781681d0cac35973ca01e7ba146ab7f2c08136ed6",
+  "orchardparity.py": "43bcc9e3ddcb8e9e1c4eb97d1e805b4166c69033f60d9f7028cd07810bc7c2f6",
+  "boughparity.py": "40c593c499a958f0981e31969306c71c07204f61f35b06e7dc58bd3f1d9ec639",
+  "gladeparity.py": "957ec1d625dfc4e9c19a330b0f967c42ee6b99cd50ca3683dc4d07a304d10bb6",
+  "crownparity.py": "1f56af9d634d112cf6fade474ddf0e698b7ee9cd807de1f19187265e2bab2d7c",
+  "groveparity.py": "ab505969b9bf9bc3816af5740e4bb765f1d987c8b05df128b66b420d63ee723f",
+  "lockparity.py": "8e4d500da952682878e5a5a4a08a4d3769313680cb97e0dde13f2cd9a8bdccf5",
+  "supportparity.py": "599447fd71a7a651dd6dcd6c24fb8e58728468a25eedc2b86f0ee41a1877768d",
+  "spectrumparity.py": "796ca0ee793c7ecc33e1656d2d35f338b0065878083c60b4baaaec3cd7db31ab",
+  "bandparity.py": "a4f54ab3d67e7227f6da499f6de83151cbb7e92a143d1df539520378c546b14f",
+  "jointparity.py": "8a8a876d6d83b84e46425c09f3a4d55544445fb7716b3ea0fea1cec93b0a2a9d",
+  "echoparity.py": "883f3d639cbea7ba2ba66daece03bb633c9f97cf0a3424ae4a2c574c947c8a54",
+  "parity.py": "5c07778530b957a40357e252f271bbdd807f2d1f6eea930f26d167c6744c4123",
+  "parity.cpp": "e80fa8ba104feb664458a982504d97f319adecd7f29681a1f236ac42c1d11351",
+  "../koruma/shadercheck.py": "f4cf96718537d21a102377015fa1ae649985760378898c69e0403a2fd729f787",
+  "evidence/parity_orchard.json": "c5d8bae3b0c8fb2732150c64576b4c88fa31ab9d9b092e7c5968d9426642e1a8",
+  "evidence/cost-orchard.json": "8a3b53dbc5ba0c207b6c31a000d204476d3e6b2f91c8471dd787e2dc77b709c7",
+  "test_reflectvk.py": "5112995940a5294a6da025053ed9482df798b3fe4da3f48b8b2bb97183b6a8fb",
+  "reflectvk.py": "4f755936d741ea91ca0617a862b74045316afa137ec7cfc97d8163ab043e1096",
+  "REFLECTVK-PLAN.md": "29b0dd91d057c9784a21528367aceb7cc2b0392dbe0e0a1088d49fcf16250e32",
+  "evidence/orbitbandprobe.json": "64b161ee27fbf7e126bf81d53be856955620fbdf63efe5b0d2c1bf5958a7c24b",
+  "evidence/fastpair.json": "aa279718a60780435d113393220e86092d8019ab08c9bfaa18d2ebe4ec483b84"
+ },
+ "methods": {
+  "zero": {
+   "cost": {
+    "full": {
+     "original": {
+      "base": {
+       "sha256": "1fe564f59514da8141ba3a79f69138f05cea5ffa3a88e9e923f053e817e4326e",
+       "bytes": 369500,
+       "counts": {
+        "image_reads": 173,
+        "image_writes": 47,
+        "barriers": 18,
+        "math": 1955,
+        "branches": 472,
+        "loads": 4780,
+        "stores": 2355,
+        "function_calls": 303,
+        "total": 22867
+       },
+       "loops": 81,
+       "interface": "79ce1a74662aa9a790dfcbad3a2170c54f8f757a2d9843b10c0819406d5b5736",
+       "picture": {
+        "image_reads": 0,
+        "image_writes": 0,
+        "barriers": 0,
+        "math": 423,
+        "branches": 10,
+        "loads": 432,
+        "stores": 194,
+        "function_calls": 8,
+        "total": 1376
+       },
+       "layout": {
+        "bindings": [
+         [
+          0,
+          0
+         ],
+         [
+          0,
+          1
+         ],
+         [
+          0,
+          2
+         ],
+         [
+          0,
+          3
+         ],
+         [
+          0,
+          4
+         ],
+         [
+          0,
+          5
+         ],
+         [
+          0,
+          6
+         ],
+         [
+          0,
+          7
+         ],
+         [
+          0,
+          8
+         ],
+         [
+          0,
+          9
+         ],
+         [
+          0,
+          10
+         ],
+         [
+          0,
+          11
+         ],
+         [
+          0,
+          12
+         ],
+         [
+          0,
+          13
+         ],
+         [
+          0,
+          14
+         ],
+         [
+          0,
+          15
+         ],
+         [
+          0,
+          16
+         ],
+         [
+          0,
+          17
+         ],
+         [
+          0,
+          18
+         ],
+         [
+          0,
+          19
+         ],
+         [
+          0,
+          20
+         ],
+         [
+          0,
+          21
+         ],
+         [
+          0,
+          22
+         ],
+         [
+          0,
+          23
+         ],
+         [
+          0,
+          24
+         ],
+         [
+          0,
+          25
+         ],
+         [
+          0,
+          26
+         ],
+         [
+          0,
+          27
+         ],
+         [
+          0,
+          28
+         ],
+         [
+          0,
+          29
+         ],
+         [
+          0,
+          30
+         ],
+         [
+          0,
+          31
+         ],
+         [
+          0,
+          36
+         ],
+         [
+          0,
+          37
+         ],
+         [
+          0,
+          38
+         ],
+         [
+          0,
+          39
+         ],
+         [
+          0,
+          40
+         ],
+         [
+          0,
+          41
+         ],
+         [
+          0,
+          42
+         ],
+         [
+          0,
+          43
+         ],
+         [
+          0,
+          44
+         ],
+         [
+          0,
+          45
+         ],
+         [
+          0,
+          46
+         ],
+         [
+          0,
+          47
+         ]
+        ],
+        "push": [
+         [
+          0,
+          0
+         ],
+         [
+          1,
+          8
+         ],
+         [
+          2,
+          16
+         ],
+         [
+          3,
+          24
+         ],
+         [
+          4,
+          32
+         ],
+         [
+          5,
+          36
+         ],
+         [
+          6,
+          40
+         ],
+         [
+          7,
+          44
+         ],
+         [
+          8,
+          48
+         ],
+         [
+          9,
+          52
+         ],
+         [
+          10,
+          56
+         ],
+         [
+          11,
+          64
+         ],
+         [
+          12,
+          72
+         ],
+         [
+          13,
+          76
+         ],
+         [
+          14,
+          80
+         ]
+        ],
+        "spec": [
+         0,
+         1
+        ]
+       }
+      },
+      "perf": {
+       "sha256": "80a7bc845b243ec6434c3f62f31a37870a614f44d298e5ccebd1d626874df586",
+       "bytes": 766984,
+       "counts": {
+        "image_reads": 674,
+        "image_writes": 131,
+        "barriers": 15,
+        "math": 11161,
+        "branches": 1787,
+        "loads": 2220,
+        "stores": 524,
+        "function_calls": 0,
+        "total": 42045
+       },
+       "loops": 126,
+       "interface": "ac0e9238632017b7ad76232bc8a09d87870864e8a1b83be1cb730334c9f4c7e5",
+       "picture": null,
+       "layout": {
+        "bindings": [
+         [
+          0,
+          0
+         ],
+         [
+          0,
+          1
+         ],
+         [
+          0,
+          2
+         ],
+         [
+          0,
+          3
+         ],
+         [
+          0,
+          4
+         ],
+         [
+          0,
+          5
+         ],
+         [
+          0,
+          12
+         ],
+         [
+          0,
+          13
+         ],
+         [
+          0,
+          14
+         ],
+         [
+          0,
+          15
+         ],
+         [
+          0,
+          16
+         ],
+         [
+          0,
+          17
+         ],
+         [
+          0,
+          18
+         ],
+         [
+          0,
+          19
+         ],
+         [
+          0,
+          20
+         ],
+         [
+          0,
+          21
+         ],
+         [
+          0,
+          22
+         ],
+         [
+          0,
+          23
+         ],
+         [
+          0,
+          24
+         ],
+         [
+          0,
+          25
+         ],
+         [
+          0,
+          26
+         ],
+         [
+          0,
+          27
+         ],
+         [
+          0,
+          28
+         ],
+         [
+          0,
+          29
+         ],
+         [
+          0,
+          30
+         ],
+         [
+          0,
+          31
+         ],
+         [
+          0,
+          36
+         ],
+         [
+          0,
+          37
+         ],
+         [
+          0,
+          38
+         ],
+         [
+          0,
+          39
+         ],
+         [
+          0,
+          40
+         ],
+         [
+          0,
+          41
+         ],
+         [
+          0,
+          42
+         ],
+         [
+          0,
+          43
+         ],
+         [
+          0,
+          44
+         ],
+         [
+          0,
+          45
+         ],
+         [
+          0,
+          47
+         ]
+        ],
+        "push": [],
+        "spec": [
+         0,
+         1
+        ]
+       }
+      }
+     },
+     "shared": {
+      "base": {
+       "sha256": "41f74ee296bac901399ed543fa9a7255fa0dc6c1329ac7c5fcf86202a1e1038c",
+       "bytes": 363132,
+       "counts": {
+        "image_reads": 173,
+        "image_writes": 47,
+        "barriers": 18,
+        "math": 1820,
+        "branches": 476,
+        "loads": 4694,
+        "stores": 2313,
+        "function_calls": 303,
+        "total": 22495
+       },
+       "loops": 82,
+       "interface": "79ce1a74662aa9a790dfcbad3a2170c54f8f757a2d9843b10c0819406d5b5736",
+       "picture": {
+        "image_reads": 0,
+        "image_writes": 0,
+        "barriers": 0,
+        "math": 288,
+        "branches": 14,
+        "loads": 346,
+        "stores": 152,
+        "function_calls": 8,
+        "total": 1120
+       },
+       "layout": {
+        "bindings": [
+         [
+          0,
+          0
+         ],
+         [
+          0,
+          1
+         ],
+         [
+          0,
+          2
+         ],
+         [
+          0,
+          3
+         ],
+         [
+          0,
+          4
+         ],
+         [
+          0,
+          5
+         ],
+         [
+          0,
+          6
+         ],
+         [
+          0,
+          7
+         ],
+         [
+          0,
+          8
+         ],
+         [
+          0,
+          9
+         ],
+         [
+          0,
+          10
+         ],
+         [
+          0,
+          11
+         ],
+         [
+          0,
+          12
+         ],
+         [
+          0,
+          13
+         ],
+         [
+          0,
+          14
+         ],
+         [
+          0,
+          15
+         ],
+         [
+          0,
+          16
+         ],
+         [
+          0,
+          17
+         ],
+         [
+          0,
+          18
+         ],
+         [
+          0,
+          19
+         ],
+         [
+          0,
+          20
+         ],
+         [
+          0,
+          21
+         ],
+         [
+          0,
+          22
+         ],
+         [
+          0,
+          23
+         ],
+         [
+          0,
+          24
+         ],
+         [
+          0,
+          25
+         ],
+         [
+          0,
+          26
+         ],
+         [
+          0,
+          27
+         ],
+         [
+          0,
+          28
+         ],
+         [
+          0,
+          29
+         ],
+         [
+          0,
+          30
+         ],
+         [
+          0,
+          31
+         ],
+         [
+          0,
+          36
+         ],
+         [
+          0,
+          37
+         ],
+         [
+          0,
+          38
+         ],
+         [
+          0,
+          39
+         ],
+         [
+          0,
+          40
+         ],
+         [
+          0,
+          41
+         ],
+         [
+          0,
+          42
+         ],
+         [
+          0,
+          43
+         ],
+         [
+          0,
+          44
+         ],
+         [
+          0,
+          45
+         ],
+         [
+          0,
+          46
+         ],
+         [
+          0,
+          47
+         ]
+        ],
+        "push": [
+         [
+          0,
+          0
+         ],
+         [
+          1,
+          8
+         ],
+         [
+          2,
+          16
+         ],
+         [
+          3,
+          24
+         ],
+         [
+          4,
+          32
+         ],
+         [
+          5,
+          36
+         ],
+         [
+          6,
+          40
+         ],
+         [
+          7,
+          44
+         ],
+         [
+          8,
+          48
+         ],
+         [
+          9,
+          52
+         ],
+         [
+          10,
+          56
+         ],
+         [
+          11,
+          64
+         ],
+         [
+          12,
+          72
+         ],
+         [
+          13,
+          76
+         ],
+         [
+          14,
+          80
+         ]
+        ],
+        "spec": [
+         0,
+         1
+        ]
+       }
+      },
+      "perf": {
+       "sha256": "8c7e7bfbc4374be01b1e6c3dab385cbfe0a38730340532001efae1e5d65bb828",
+       "bytes": 764180,
+       "counts": {
+        "image_reads": 674,
+        "image_writes": 131,
+        "barriers": 15,
+        "math": 11054,
+        "branches": 1790,
+        "loads": 2220,
+        "stores": 524,
+        "function_calls": 0,
+        "total": 41884
+       },
+       "loops": 127,
+       "interface": "b4e2a9fad7b8b812e2a3ad43e23aa1f5145c00c0da4d96b7d84b497f956a40b0",
+       "picture": null,
+       "layout": {
+        "bindings": [
+         [
+          0,
+          0
+         ],
+         [
+          0,
+          1
+         ],
+         [
+          0,
+          2
+         ],
+         [
+          0,
+          3
+         ],
+         [
+          0,
+          4
+         ],
+         [
+          0,
+          5
+         ],
+         [
+          0,
+          12
+         ],
+         [
+          0,
+          13
+         ],
+         [
+          0,
+          14
+         ],
+         [
+          0,
+          15
+         ],
+         [
+          0,
+          16
+         ],
+         [
+          0,
+          17
+         ],
+         [
+          0,
+          18
+         ],
+         [
+          0,
+          19
+         ],
+         [
+          0,
+          20
+         ],
+         [
+          0,
+          21
+         ],
+         [
+          0,
+          22
+         ],
+         [
+          0,
+          23
+         ],
+         [
+          0,
+          24
+         ],
+         [
+          0,
+          25
+         ],
+         [
+          0,
+          26
+         ],
+         [
+          0,
+          27
+         ],
+         [
+          0,
+          28
+         ],
+         [
+          0,
+          29
+         ],
+         [
+          0,
+          30
+         ],
+         [
+          0,
+          31
+         ],
+         [
+          0,
+          36
+         ],
+         [
+          0,
+          37
+         ],
+         [
+          0,
+          38
+         ],
+         [
+          0,
+          39
+         ],
+         [
+          0,
+          40
+         ],
+         [
+          0,
+          41
+         ],
+         [
+          0,
+          42
+         ],
+         [
+          0,
+          43
+         ],
+         [
+          0,
+          44
+         ],
+         [
+          0,
+          45
+         ],
+         [
+          0,
+          47
+         ]
+        ],
+        "push": [],
+        "spec": [
+         0,
+         1
+        ]
+       }
+      }
+     }
+    },
+    "includes": {
+     "rdna4/include/nr_style_grade_closed.glsl": "3cc2167dded01a71c503d56160ab52d001bf3923571510926e31da6c91742aef",
+     "rdna4/include/nr_style_grade.glsl": "0cd4f7ea620cfa96896f07b7fba817bfb6456d3bbfa1cef2586f6f21f93d9115",
+     "renodx-fast/pair_boost.glsl": "05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6"
+    }
+   },
+   "source": "24ed4b09bb700665df4bf0e9289befeeeff74bc35ba31f91b72c85808cfde500",
+   "kernel": "2ac818d2d41f3dfbff8467d9012803e92980e726e66cd132e35f78a89ccedc22",
+   "spv": "d6102e101f728af82b19c5a0af4747d1d66a59ac93b04a8209bd7b2be3902d00"
+  },
+  "low": {
+   "cost": {
+    "full": {
+     "original": {
+      "base": {
+       "sha256": "1fe564f59514da8141ba3a79f69138f05cea5ffa3a88e9e923f053e817e4326e",
+       "bytes": 369500,
+       "counts": {
+        "image_reads": 173,
+        "image_writes": 47,
+        "barriers": 18,
+        "math": 1955,
+        "branches": 472,
+        "loads": 4780,
+        "stores": 2355,
+        "function_calls": 303,
+        "total": 22867
+       },
+       "loops": 81,
+       "interface": "79ce1a74662aa9a790dfcbad3a2170c54f8f757a2d9843b10c0819406d5b5736",
+       "picture": {
+        "image_reads": 0,
+        "image_writes": 0,
+        "barriers": 0,
+        "math": 423,
+        "branches": 10,
+        "loads": 432,
+        "stores": 194,
+        "function_calls": 8,
+        "total": 1376
+       },
+       "layout": {
+        "bindings": [
+         [
+          0,
+          0
+         ],
+         [
+          0,
+          1
+         ],
+         [
+          0,
+          2
+         ],
+         [
+          0,
+          3
+         ],
+         [
+          0,
+          4
+         ],
+         [
+          0,
+          5
+         ],
+         [
+          0,
+          6
+         ],
+         [
+          0,
+          7
+         ],
+         [
+          0,
+          8
+         ],
+         [
+          0,
+          9
+         ],
+         [
+          0,
+          10
+         ],
+         [
+          0,
+          11
+         ],
+         [
+          0,
+          12
+         ],
+         [
+          0,
+          13
+         ],
+         [
+          0,
+          14
+         ],
+         [
+          0,
+          15
+         ],
+         [
+          0,
+          16
+         ],
+         [
+          0,
+          17
+         ],
+         [
+          0,
+          18
+         ],
+         [
+          0,
+          19
+         ],
+         [
+          0,
+          20
+         ],
+         [
+          0,
+          21
+         ],
+         [
+          0,
+          22
+         ],
+         [
+          0,
+          23
+         ],
+         [
+          0,
+          24
+         ],
+         [
+          0,
+          25
+         ],
+         [
+          0,
+          26
+         ],
+         [
+          0,
+          27
+         ],
+         [
+          0,
+          28
+         ],
+         [
+          0,
+          29
+         ],
+         [
+          0,
+          30
+         ],
+         [
+          0,
+          31
+         ],
+         [
+          0,
+          36
+         ],
+         [
+          0,
+          37
+         ],
+         [
+          0,
+          38
+         ],
+         [
+          0,
+          39
+         ],
+         [
+          0,
+          40
+         ],
+         [
+          0,
+          41
+         ],
+         [
+          0,
+          42
+         ],
+         [
+          0,
+          43
+         ],
+         [
+          0,
+          44
+         ],
+         [
+          0,
+          45
+         ],
+         [
+          0,
+          46
+         ],
+         [
+          0,
+          47
+         ]
+        ],
+        "push": [
+         [
+          0,
+          0
+         ],
+         [
+          1,
+          8
+         ],
+         [
+          2,
+          16
+         ],
+         [
+          3,
+          24
+         ],
+         [
+          4,
+          32
+         ],
+         [
+          5,
+          36
+         ],
+         [
+          6,
+          40
+         ],
+         [
+          7,
+          44
+         ],
+         [
+          8,
+          48
+         ],
+         [
+          9,
+          52
+         ],
+         [
+          10,
+          56
+         ],
+         [
+          11,
+          64
+         ],
+         [
+          12,
+          72
+         ],
+         [
+          13,
+          76
+         ],
+         [
+          14,
+          80
+         ]
+        ],
+        "spec": [
+         0,
+         1
+        ]
+       }
+      },
+      "perf": {
+       "sha256": "80a7bc845b243ec6434c3f62f31a37870a614f44d298e5ccebd1d626874df586",
+       "bytes": 766984,
+       "counts": {
+        "image_reads": 674,
+        "image_writes": 131,
+        "barriers": 15,
+        "math": 11161,
+        "branches": 1787,
+        "loads": 2220,
+        "stores": 524,
+        "function_calls": 0,
+        "total": 42045
+       },
+       "loops": 126,
+       "interface": "ac0e9238632017b7ad76232bc8a09d87870864e8a1b83be1cb730334c9f4c7e5",
+       "picture": null,
+       "layout": {
+        "bindings": [
+         [
+          0,
+          0
+         ],
+         [
+          0,
+          1
+         ],
+         [
+          0,
+          2
+         ],
+         [
+          0,
+          3
+         ],
+         [
+          0,
+          4
+         ],
+         [
+          0,
+          5
+         ],
+         [
+          0,
+          12
+         ],
+         [
+          0,
+          13
+         ],
+         [
+          0,
+          14
+         ],
+         [
+          0,
+          15
+         ],
+         [
+          0,
+          16
+         ],
+         [
+          0,
+          17
+         ],
+         [
+          0,
+          18
+         ],
+         [
+          0,
+          19
+         ],
+         [
+          0,
+          20
+         ],
+         [
+          0,
+          21
+         ],
+         [
+          0,
+          22
+         ],
+         [
+          0,
+          23
+         ],
+         [
+          0,
+          24
+         ],
+         [
+          0,
+          25
+         ],
+         [
+          0,
+          26
+         ],
+         [
+          0,
+          27
+         ],
+         [
+          0,
+          28
+         ],
+         [
+          0,
+          29
+         ],
+         [
+          0,
+          30
+         ],
+         [
+          0,
+          31
+         ],
+         [
+          0,
+          36
+         ],
+         [
+          0,
+          37
+         ],
+         [
+          0,
+          38
+         ],
+         [
+          0,
+          39
+         ],
+         [
+          0,
+          40
+         ],
+         [
+          0,
+          41
+         ],
+         [
+          0,
+          42
+         ],
+         [
+          0,
+          43
+         ],
+         [
+          0,
+          44
+         ],
+         [
+          0,
+          45
+         ],
+         [
+          0,
+          47
+         ]
+        ],
+        "push": [],
+        "spec": [
+         0,
+         1
+        ]
+       }
+      }
+     },
+     "shared": {
+      "base": {
+       "sha256": "3d515e5978db7e1bcd0bd027ef108e791805f9ebdf2730479893570ffde260e4",
+       "bytes": 363164,
+       "counts": {
+        "image_reads": 173,
+        "image_writes": 47,
+        "barriers": 18,
+        "math": 1820,
+        "branches": 476,
+        "loads": 4694,
+        "stores": 2313,
+        "function_calls": 303,
+        "total": 22497
+       },
+       "loops": 82,
+       "interface": "79ce1a74662aa9a790dfcbad3a2170c54f8f757a2d9843b10c0819406d5b5736",
+       "picture": {
+        "image_reads": 0,
+        "image_writes": 0,
+        "barriers": 0,
+        "math": 288,
+        "branches": 14,
+        "loads": 346,
+        "stores": 152,
+        "function_calls": 8,
+        "total": 1120
+       },
+       "layout": {
+        "bindings": [
+         [
+          0,
+          0
+         ],
+         [
+          0,
+          1
+         ],
+         [
+          0,
+          2
+         ],
+         [
+          0,
+          3
+         ],
+         [
+          0,
+          4
+         ],
+         [
+          0,
+          5
+         ],
+         [
+          0,
+          6
+         ],
+         [
+          0,
+          7
+         ],
+         [
+          0,
+          8
+         ],
+         [
+          0,
+          9
+         ],
+         [
+          0,
+          10
+         ],
+         [
+          0,
+          11
+         ],
+         [
+          0,
+          12
+         ],
+         [
+          0,
+          13
+         ],
+         [
+          0,
+          14
+         ],
+         [
+          0,
+          15
+         ],
+         [
+          0,
+          16
+         ],
+         [
+          0,
+          17
+         ],
+         [
+          0,
+          18
+         ],
+         [
+          0,
+          19
+         ],
+         [
+          0,
+          20
+         ],
+         [
+          0,
+          21
+         ],
+         [
+          0,
+          22
+         ],
+         [
+          0,
+          23
+         ],
+         [
+          0,
+          24
+         ],
+         [
+          0,
+          25
+         ],
+         [
+          0,
+          26
+         ],
+         [
+          0,
+          27
+         ],
+         [
+          0,
+          28
+         ],
+         [
+          0,
+          29
+         ],
+         [
+          0,
+          30
+         ],
+         [
+          0,
+          31
+         ],
+         [
+          0,
+          36
+         ],
+         [
+          0,
+          37
+         ],
+         [
+          0,
+          38
+         ],
+         [
+          0,
+          39
+         ],
+         [
+          0,
+          40
+         ],
+         [
+          0,
+          41
+         ],
+         [
+          0,
+          42
+         ],
+         [
+          0,
+          43
+         ],
+         [
+          0,
+          44
+         ],
+         [
+          0,
+          45
+         ],
+         [
+          0,
+          46
+         ],
+         [
+          0,
+          47
+         ]
+        ],
+        "push": [
+         [
+          0,
+          0
+         ],
+         [
+          1,
+          8
+         ],
+         [
+          2,
+          16
+         ],
+         [
+          3,
+          24
+         ],
+         [
+          4,
+          32
+         ],
+         [
+          5,
+          36
+         ],
+         [
+          6,
+          40
+         ],
+         [
+          7,
+          44
+         ],
+         [
+          8,
+          48
+         ],
+         [
+          9,
+          52
+         ],
+         [
+          10,
+          56
+         ],
+         [
+          11,
+          64
+         ],
+         [
+          12,
+          72
+         ],
+         [
+          13,
+          76
+         ],
+         [
+          14,
+          80
+         ]
+        ],
+        "spec": [
+         0,
+         1
+        ]
+       }
+      },
+      "perf": {
+       "sha256": "ef6dd7c3a871e82ecc174b1e6f512ac57a7690ffd1f6d09ae4ca50b864461016",
+       "bytes": 764212,
+       "counts": {
+        "image_reads": 674,
+        "image_writes": 131,
+        "barriers": 15,
+        "math": 11054,
+        "branches": 1790,
+        "loads": 2220,
+        "stores": 524,
+        "function_calls": 0,
+        "total": 41886
+       },
+       "loops": 127,
+       "interface": "9625788ded1aedf34b42fb26441ce284f8a0636cfad4bcc94b89f682fdfa1ae6",
+       "picture": null,
+       "layout": {
+        "bindings": [
+         [
+          0,
+          0
+         ],
+         [
+          0,
+          1
+         ],
+         [
+          0,
+          2
+         ],
+         [
+          0,
+          3
+         ],
+         [
+          0,
+          4
+         ],
+         [
+          0,
+          5
+         ],
+         [
+          0,
+          12
+         ],
+         [
+          0,
+          13
+         ],
+         [
+          0,
+          14
+         ],
+         [
+          0,
+          15
+         ],
+         [
+          0,
+          16
+         ],
+         [
+          0,
+          17
+         ],
+         [
+          0,
+          18
+         ],
+         [
+          0,
+          19
+         ],
+         [
+          0,
+          20
+         ],
+         [
+          0,
+          21
+         ],
+         [
+          0,
+          22
+         ],
+         [
+          0,
+          23
+         ],
+         [
+          0,
+          24
+         ],
+         [
+          0,
+          25
+         ],
+         [
+          0,
+          26
+         ],
+         [
+          0,
+          27
+         ],
+         [
+          0,
+          28
+         ],
+         [
+          0,
+          29
+         ],
+         [
+          0,
+          30
+         ],
+         [
+          0,
+          31
+         ],
+         [
+          0,
+          36
+         ],
+         [
+          0,
+          37
+         ],
+         [
+          0,
+          38
+         ],
+         [
+          0,
+          39
+         ],
+         [
+          0,
+          40
+         ],
+         [
+          0,
+          41
+         ],
+         [
+          0,
+          42
+         ],
+         [
+          0,
+          43
+         ],
+         [
+          0,
+          44
+         ],
+         [
+          0,
+          45
+         ],
+         [
+          0,
+          47
+         ]
+        ],
+        "push": [],
+        "spec": [
+         0,
+         1
+        ]
+       }
+      }
+     }
+    },
+    "includes": {
+     "rdna4/include/nr_style_grade_closed.glsl": "3cc2167dded01a71c503d56160ab52d001bf3923571510926e31da6c91742aef",
+     "rdna4/include/nr_style_grade.glsl": "0cd4f7ea620cfa96896f07b7fba817bfb6456d3bbfa1cef2586f6f21f93d9115",
+     "renodx-fast/pair_boost.glsl": "05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6"
+    }
+   },
+   "source": "e3f473857466aa8e005977892832005c11a7c4973ccbcb8cd72713a96e3bc887",
+   "kernel": "f989b6e6464c0b74434d7d20e0ccaf5087baade1e02aeeaa27859f153f1645c8",
+   "spv": "4f91ceef9de5e40c617048a91182b503748a40104a2bf55f9cedc89ebf576c8c"
+  }
+ },
+ "driver": "llvmpipe (LLVM 20.1.2, 256 bits)",
+ "slots": 2,
+ "strength": 3.0,
+ "limit": 0.0001,
+ "logs": {
+  "P": {
+   "input": "d36d5e2abf24f57dccf6774fe9806dc825fcb5acba639f5cdfe66229597bde29",
+   "reports": {
+    "zero": {
+     "slots_equal": true,
+     "output": "090ca154db6753f21613616be32f26798fcc52d277762e30caf008b2581c57f7",
+     "cpu": {
+      "colour": 1165,
+      "rgb": 35
+     },
+     "gpu": {
+      "colour": 1165,
+      "rgb": 35
+     },
+     "channels": 1376256,
+     "over": 0,
+     "peak": 2.3808183927664928e-05,
+     "at": [
+      223921,
+      0
+     ],
+     "cpu_value": 0.8799246291167699,
+     "gpu_value": 0.8799245357513428,
+     "half": 104,
+     "byte": 0
+    },
+    "low": {
+     "slots_equal": true,
+     "output": "dcbd1f7bd28949a457f677e559ae40dfe8e103295bc94952d1d6b38dd8face34",
+     "cpu": {
+      "colour": 1707,
+      "rgb": 59
+     },
+     "gpu": {
+      "colour": 1709,
+      "rgb": 59
+     },
+     "channels": 1376256,
+     "over": 0,
+     "peak": 2.526827559690137e-05,
+     "at": [
+      151213,
+      1
+     ],
+     "cpu_value": 0.8886050187065747,
+     "gpu_value": 0.8886051177978516,
+     "half": 130,
+     "byte": 4
+    }
+   }
+  },
+  "Q": {
+   "input": "7bf052a40e0f4029879c4a289ad8d5b4d28f879765e70277cef0513118e65b9f",
+   "reports": {
+    "zero": {
+     "slots_equal": true,
+     "output": "0e2fa9decbdb688e6e1b67fc7b40f83c691ee5e46cf5b54a9764339bf65b5a60",
+     "cpu": {
+      "colour": 203,
+      "rgb": 224
+     },
+     "gpu": {
+      "colour": 203,
+      "rgb": 224
+     },
+     "channels": 1179648,
+     "over": 0,
+     "peak": 2.533388977599138e-05,
+     "at": [
+      57492,
+      0
+     ],
+     "cpu_value": 0.5900637109999234,
+     "gpu_value": 0.5900638103485107,
+     "half": 114,
+     "byte": 2
+    },
+    "low": {
+     "slots_equal": true,
+     "output": "6caad16537f51a5f7c5d6146dee7dae6d6168fdc1ba254a29f5d7d305ab2c1db",
+     "cpu": {
+      "colour": 192,
+      "rgb": 217
+     },
+     "gpu": {
+      "colour": 192,
+      "rgb": 217
+     },
+     "channels": 1179648,
+     "over": 0,
+     "peak": 2.464400906343478e-05,
+     "at": [
+      129255,
+      1
+     ],
+     "cpu_value": 0.795729435765945,
+     "gpu_value": 0.7957293391227722,
+     "half": 106,
+     "byte": 0
+    }
+   }
+  },
+  "opposite": {
+   "input": "3d345d4dc96076eb4a703fd36b6b83118e90198f991b64973399e7936c9e4455",
+   "reports": {
+    "zero": {
+     "slots_equal": true,
+     "output": "4a9ad2293487af3e8aa09d2d40523891f5babbdeabe7ce06357e85eff87986c2",
+     "cpu": {
+      "colour": 209,
+      "rgb": 328
+     },
+     "gpu": {
+      "colour": 209,
+      "rgb": 328
+     },
+     "channels": 1179648,
+     "over": 0,
+     "peak": 2.5600070734932423e-05,
+     "at": [
+      162023,
+      1
+     ],
+     "cpu_value": 0.7956086209002468,
+     "gpu_value": 0.7956085205078125,
+     "half": 92,
+     "byte": 0
+    },
+    "low": {
+     "slots_equal": true,
+     "output": "36b80121e8dae7714219982a0806b066f3a52e4d45110697002c188df502d5d1",
+     "cpu": {
+      "colour": 159,
+      "rgb": 292
+     },
+     "gpu": {
+      "colour": 159,
+      "rgb": 292
+     },
+     "channels": 1179648,
+     "over": 0,
+     "peak": 2.6713371689690568e-05,
+     "at": [
+      127962,
+      0
+     ],
+     "cpu_value": 0.5244042421845813,
+     "gpu_value": 0.5244043469429016,
+     "half": 76,
+     "byte": 0
+    }
+   }
+  }
+ }
+}
