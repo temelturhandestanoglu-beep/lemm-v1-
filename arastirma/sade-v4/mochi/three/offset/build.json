@@ -1,0 +1,26 @@
+{
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "core": "b24f8f127c4c74c215479768550bc0abc4d022d43527a56b15ca7e439d9d17d7",
+  "helper": "e1a7060d77bd066700fd3c81b555f98e649fc200bd093a8656951dd753049e12",
+  "inputs": {
+    "nr_native_plan.o": "ec6bfe11bb946567f732237d020fc630304d066d9bd73428179b9b6b0b74ceb7",
+    "nr_renodx.o": "8150931ada74e717f1d14452b3911d47dde642b51451485a0370696098061be3",
+    "nr_runtime.o": "8599dfe4066f3aa0913ac560f3908cb1e2937bb4cdeb76bce72f6cfc459c33b7",
+    "seq_scrub.h": "df79c3044858b8c6427800664e11a9c2bceadee4dbd7fdf53a63119f1de57d59",
+    "stage_stats.h": "eec1519fa32a6aa38a61afc5ee25fdabd026366c29aca00cd4051892cce970f5",
+    "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41",
+    "trained.cpp": "21fc350e2cdb120688de19739ba711467ced6d7b798f5c2cbfac7328fbccd548",
+    "wave32.h": "4027626e9590bcc8e2a12b2f7c8bf357e5969ac5a65d9bb02322070bb107c98c"
+  },
+  "products": {
+    "check_inputs": "0a01dde1a88ca046009173f8584865f1d2e9117d38201d5ddfca27b3aacee10c",
+    "check_inputs.cpp": "8dfedac45889b13b5a0234eee0af29ee4fda992adbf8bdae1a6fea54c351027b",
+    "trained_offset": "3c59e13011351a4aee49c5d5009e50ef53ebc2c9d8dab0d3b154b08fc10a998d",
+    "trained_offset.cpp": "2a9035d93cdd4fe5300a9b9d4ff1fd21a9da2bbca28f24d1b6e8ae5aa56f7f12",
+    "trained_offset.o": "4b8a2cf39accdbbe56419e37c9abd2a2ff9fdfadc923ea813a5f0b3cf079677c"
+  },
+  "program": "830d051f450ab11561693a901040542ea0b06099e61429ae7ba0f5260a974400",
+  "proof": "2fdf949c9fc666b1f3ea19207685dfbb1894e8097c1e290a62df93dba31562ff",
+  "source": "4c32a8f38617e563741327279e5a333567b1511972aede1cecbb3e179eaf8dea",
+  "tools": "c8acb4427785807d7584122e5729b91f263c7a03dd82c236416e7d6fde68976a"
+}
