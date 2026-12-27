@@ -856,13 +856,15 @@ REVIEW_220_FAST = {
     'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('f265976a61d0a6f2d2d1a522aa829c2526dcf23f', '24d101cb73f321d532efba89150ec6c1fe64dec7', (
         (171, 175, b''),
     )),
-    'OptiScaler/menu/i18n/keys.inl': ('54f91026c6c50ccbc0deed2220740a462d47853f', 'f5e9d56ab9c6bc5f25570a0ee18cdb6d580c43f5', (
-        (210, 211, b'"Both fast modes pause Frame Reuse and keep its settings.",\n'),
-        (624, 626, b''),
-        (778, 779, b''),
-        (818, 819, b''),
-        (850, 851, b''),
-        (853, 854, b''),
+    'OptiScaler/menu/i18n/keys.inl': ('54f91026c6c50ccbc0deed2220740a462d47853f', '77ef8c06b562280a9232c0c5a0066fa28df87edb', (
+        (210, 210, b'"Both fast modes pause Frame Reuse and keep its settings.",\n'),
+        (476, 477, b''),
+        (622, 623, b''),
+        (625, 627, b''),
+        (779, 780, b''),
+        (819, 820, b''),
+        (851, 852, b''),
+        (854, 855, b''),
     )),
     'OptiScaler/menu/i18n/tr.inl': ('cfdbfc02104ab7ca121b9ce148681077172e96b6', '903c59847f10876f1a2d9a4920ad98f083658135', (
         (209, 210, b'{ "Both fast modes pause Frame Reuse and keep its settings.", "H\xc4\xb1zl\xc4\xb1 y\xc3\xb6ntemler s\xc4\xb1ras\xc4\xb1nda kare yeniden kullan\xc4\xb1m\xc4\xb1 durur. Ayarlar\xc4\xb1 korunur." },\n'),
