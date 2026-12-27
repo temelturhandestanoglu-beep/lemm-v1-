@@ -1,0 +1,317 @@
+{
+ "inputs": {
+  "limiter.py": "d172a671915def26e5bc3f04c3e26f58a6066abcc80c3449d53e9f15b1103254",
+  "splitprobe.py": "b0364cfdc75be3e66ca659a3f67e0ebc3810ab598e39a167b0993d941d22239d",
+  "invariantmodel.py": "81df913094d0be99ccc5cbf1b0c622090c49ff644d5ab3bdbac353dca601e698",
+  "invarianttrain.py": "1fb7351c1ce453903a2067d43cf8e822eb84262e808c2f2ccd551273db29939d",
+  "evidence/invariantweights.json": "91b5f9b5708182833d9e65880a2d06cb581e821f6b558f62f555bb9ade162f96",
+  "evidence/splitprobe.json": "ebd4ae16185d72be965470a254dabeb5348d0ec7de49aa786b71551376d11e07",
+  "echomodel.py": "ffa088f3aca04f97a8e6f420b47f2e0008b7558df284e886e2d3f46778124c7e"
+ },
+ "cases": {
+  "netgain": {
+   "all": {
+    "n": 65536,
+    "clamped": 694,
+    "without": 5819,
+    "with_reach": 5863,
+    "added": 52,
+    "removed": 8,
+    "remaining_without_clamp": 5738,
+    "peak_before": 3,
+    "peak_after": 3
+   },
+   "low": {
+    "n": 32768,
+    "clamped": 629,
+    "without": 2446,
+    "with_reach": 2488,
+    "added": 49,
+    "removed": 7,
+    "remaining_without_clamp": 2374,
+    "peak_before": 2,
+    "peak_after": 3
+   },
+   "gpu_count": 5863,
+   "example": {
+    "index": 2330,
+    "q": [
+     [
+      1.3428246974945068,
+      33.71869659423828,
+      19.864309310913086
+     ],
+     [
+      0.6314128041267395,
+      34.05146789550781,
+      20.2104434967041
+     ]
+    ],
+    "raw_extra": [
+     [
+      1.242753028869629,
+      3.5417306423187256,
+      2.879258155822754
+     ],
+     [
+      1.118870735168457,
+      3.5973172187805176,
+      2.9371414184570312
+     ]
+    ],
+    "direct": [
+     [
+      3,
+      37,
+      23
+     ],
+     [
+      2,
+      38,
+      23
+     ]
+    ],
+    "limited": [
+     [
+      3,
+      37,
+      23
+     ],
+     [
+      1,
+      38,
+      23
+     ]
+    ]
+   }
+  },
+  "potential": {
+   "all": {
+    "n": 65536,
+    "clamped": 952,
+    "without": 5614,
+    "with_reach": 5684,
+    "added": 86,
+    "removed": 16,
+    "remaining_without_clamp": 5506,
+    "peak_before": 3,
+    "peak_after": 3
+   },
+   "low": {
+    "n": 32768,
+    "clamped": 384,
+    "without": 2536,
+    "with_reach": 2561,
+    "added": 29,
+    "removed": 4,
+    "remaining_without_clamp": 2495,
+    "peak_before": 2,
+    "peak_after": 3
+   },
+   "gpu_count": 5684,
+   "example": {
+    "index": 9468,
+    "q": [
+     [
+      1.416808843612671,
+      56.74966812133789,
+      14.931509971618652
+     ],
+     [
+      0.7321388125419617,
+      56.935482025146484,
+      15.312101364135742
+     ]
+    ],
+    "raw_extra": [
+     [
+      1.428052544593811,
+      3.6154747009277344,
+      3.153120756149292
+     ],
+     [
+      1.3240015506744385,
+      3.654237747192383,
+      3.223839044570923
+     ]
+    ],
+    "direct": [
+     [
+      3,
+      60,
+      18
+     ],
+     [
+      2,
+      61,
+      19
+     ]
+    ],
+    "limited": [
+     [
+      3,
+      60,
+      18
+     ],
+     [
+      1,
+      61,
+      19
+     ]
+    ]
+   }
+  },
+  "bend": {
+   "all": {
+    "n": 65536,
+    "clamped": 927,
+    "without": 5996,
+    "with_reach": 6079,
+    "added": 89,
+    "removed": 6,
+    "remaining_without_clamp": 5894,
+    "peak_before": 3,
+    "peak_after": 3
+   },
+   "low": {
+    "n": 32768,
+    "clamped": 852,
+    "without": 2697,
+    "with_reach": 2777,
+    "added": 86,
+    "removed": 6,
+    "remaining_without_clamp": 2605,
+    "peak_before": 2,
+    "peak_after": 3
+   },
+   "gpu_count": 6079,
+   "example": {
+    "index": 2330,
+    "q": [
+     [
+      1.3428246974945068,
+      33.71869659423828,
+      19.864309310913086
+     ],
+     [
+      0.6314128041267395,
+      34.05146789550781,
+      20.2104434967041
+     ]
+    ],
+    "raw_extra": [
+     [
+      1.366193175315857,
+      4.357461929321289,
+      3.499258518218994
+     ],
+     [
+      1.2499258518218994,
+      4.442856788635254,
+      3.587629556655884
+     ]
+    ],
+    "direct": [
+     [
+      3,
+      38,
+      23
+     ],
+     [
+      2,
+      39,
+      24
+     ]
+    ],
+    "limited": [
+     [
+      3,
+      38,
+      23
+     ],
+     [
+      1,
+      39,
+      24
+     ]
+    ]
+   }
+  },
+  "combined": {
+   "all": {
+    "n": 65536,
+    "clamped": 1136,
+    "without": 5801,
+    "with_reach": 5892,
+    "added": 103,
+    "removed": 12,
+    "remaining_without_clamp": 5680,
+    "peak_before": 3,
+    "peak_after": 3
+   },
+   "low": {
+    "n": 32768,
+    "clamped": 461,
+    "without": 2689,
+    "with_reach": 2725,
+    "added": 39,
+    "removed": 3,
+    "remaining_without_clamp": 2638,
+    "peak_before": 2,
+    "peak_after": 3
+   },
+   "gpu_count": 5892,
+   "example": {
+    "index": 10216,
+    "q": [
+     [
+      27.699399948120117,
+      36.65958786010742,
+      1.421345829963684
+     ],
+     [
+      27.9511775970459,
+      37.244075775146484,
+      0.5877276659011841
+     ]
+    ],
+    "raw_extra": [
+     [
+      5.84539270401001,
+      5.352982521057129,
+      1.212511420249939
+     ],
+     [
+      5.9753899574279785,
+      5.561712265014648,
+      1.1716594696044922
+     ]
+    ],
+    "direct": [
+     [
+      34,
+      42,
+      3
+     ],
+     [
+      34,
+      43,
+      2
+     ]
+    ],
+    "limited": [
+     [
+      34,
+      42,
+      3
+     ],
+     [
+      34,
+      43,
+      1
+     ]
+    ]
+   }
+  }
+ }
+}
