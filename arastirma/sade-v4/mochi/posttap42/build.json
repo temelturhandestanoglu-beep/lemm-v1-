@@ -1,0 +1,47 @@
+{
+  "archive": "b9b1f96acb898a62251b171f7695efcecfc206a530299054071919b06820f657",
+  "builder": "b7c4165e8af604692e65395b2676582792ea54bdac35ab3fd46c7a5efa76f2cc",
+  "compiler": "6f7b6b2a89822998094393c3561f3f60add01311885cd72b53b500a625de9f24",
+  "posttap": {
+    "temporal_post_fp32h16.spv": "738d79b4c6beaa2429f8e79d74be13520ec281af0645d3194432a8f85a76776c",
+    "temporal_pre_fp32.spv": "5f114789332b5b9aa49a4614cde5c342adc2b2738d96b973bbf62455ab58667a",
+    "temporal_pre_fp32nh.spv": "18199523ebe2b4fce87f1da2e23462670b4bc1abd8994d2d7e1bb92ea63b2f0b"
+  },
+  "rule": "35a41c9245beddc87d72ba106b1bfa73f06aedcafc712a4b9512ab3c732729b8",
+  "sources": {
+    "LICENSE": "729c77c3b5ca38587835df4c18803dcfa1dff7ab5c207e22d88aa333a5703592",
+    "LICENSE-rdna3": "729c77c3b5ca38587835df4c18803dcfa1dff7ab5c207e22d88aa333a5703592",
+    "linux/shaders/rdna2/fswin_t.comp": "63a6a9b9bad524941ab3e65eb6473bb55efcb6a98f0538742996ff57a03f79a1",
+    "linux/shaders/rdna2/include/attn_native.glsl": "84901e1cd68232091c9d56accf606453b2db0011e192064af43b8aad0b4e6159",
+    "linux/shaders/rdna2/include/attn_qkv_epi.glsl": "4d6dc44beb2102eb7c516f93b5ef24241430171d8d62108e39a8dd057601e542",
+    "linux/shaders/rdna2/include/coherent_act.glsl": "2c20818d305450341004cb9e24c191bf290aaba8fa462137df4f880f785c6bdb",
+    "linux/shaders/rdna2/include/coopmm.glsl": "1c51b3566f711f2a80519ea5b006659161bd7c4683d035c1e410b82d435bf158",
+    "linux/shaders/rdna2/include/e4m3_emul.glsl": "5c467dac8dfe5f08171791d4ad84a07c24595fc648b656aac0e711003f544888",
+    "linux/shaders/rdna2/include/ffwd_native.glsl": "9622ada8153f473b708f01722b5c83b2434adb60f5c47b0ece2a3f1491c563da",
+    "linux/shaders/rdna2/include/fswin_body.glsl": "0c0151426ff51db77e53afc0722a9191dcbacc402697b1ae4ad0899701be4326",
+    "linux/shaders/rdna2/include/fswin_hw_attn.glsl": "b4b05623c4d8e3738aca597c7caa61d0a3465cb6c2f44f2964a789d55a222643",
+    "linux/shaders/rdna2/include/fswin_imgout.glsl": "ee3f5e9bdb2bc5d94fc9e1f196e008cf14a315e2cae7d32ef6326a4a1f1657d5",
+    "linux/shaders/rdna2/include/fswin_native.glsl": "edbbebd4d7bb42d587bf8d8550a981d7469df9388333578f136c88a37fbb6045",
+    "linux/shaders/rdna2/include/gemm_native.glsl": "ffbbbf13ce3c81afbada64928a2ef4b06fc6ad88ab8f37d7960ac59f027aab12",
+    "linux/shaders/rdna2/include/i8.glsl": "bd3b7b175cd1ebd151fe2309fd5caddd288ff9faaece7273c368caf7f9a2f4a6",
+    "linux/shaders/rdna2/include/image_input.glsl": "2547393867a876ddda7681940dcb4e6f82ad66529489928517ff49dad7e7923b",
+    "linux/shaders/rdna2/include/image_noise.glsl": "29e308e0f9ae7a6fe228b933814fada1167f2706af065e6e403da8add33b05c1",
+    "linux/shaders/rdna2/include/nr_chain.glsl": "dd2aea4d0b1976ec7200e5a4a84a0f29b1a7f2495cd3c8bdd87118bc26b8fd33",
+    "linux/shaders/rdna2/include/nr_prof.glsl": "f8f3275deb205773d60ab1ea5996f824f8b0b9dd40cc243331b4019ce74aef5d",
+    "linux/shaders/rdna2/include/nr_style_grade.glsl": "0cd4f7ea620cfa96896f07b7fba817bfb6456d3bbfa1cef2586f6f21f93d9115",
+    "linux/shaders/rdna2/include/occ_pad.glsl": "81878d2f80bd6459cc6b0268836a5cc5889646e0a15bc5d407c39be9905fccb5",
+    "linux/shaders/rdna2/include/swin_math.glsl": "3b6f86a4d6e8836c6bce8c6e62b8359210c1ae7ebb91fe8053fea88957958495",
+    "linux/shaders/rdna2/include/temporal_history.glsl": "c467ff5fe489bfc0b6fa9b1bca742a8216f57606a048a370f9edbc7251eff3fe",
+    "linux/shaders/rdna2/include/vit_attn_vt_chunk.glsl": "4f01811a418e6119316efa54b5efdb58db6d544a32c5ab60d3e9201f23c77ea1",
+    "linux/shaders/rdna2/include/vit_native.glsl": "17f2cb6c4e49fd15785284025efb782f850b3339e27e1d1364339a93022a32ed",
+    "linux/shaders/rdna2/pipelines.json": "800278add6250d212660a3b2c31656ee7565e3f158c0b024925554f6935869b4",
+    "windows/build/build_network.py": "a6c81beabf979d47334baccb78f2f662e98f39b1e4fd093ce1a0c0c6b55edbba",
+    "windows/build/unroll_glsl.py": "0776514aa94ba19f9679018603170b389b83f4fe1ad7463f5188e8cd4d551142"
+  },
+  "stock": {
+    "temporal_post_fp32h16.spv": "628f6791f1a92557bfdbd6ed331c6f6168bf1ceac0a534a3cb6e6e131c6dd39f",
+    "temporal_pre_fp32.spv": "6e214dfa047246eb169c9751739f964581b70198a98daa53d673529ae5f91cb4",
+    "temporal_pre_fp32nh.spv": "982baa630740d2e06d8dd4fe577b3ed7866f040f4046c932dad1671f3ccbe2f0"
+  },
+  "validator": "f386e67676bc134802b6bfec6d96fff0f9437d0f60e4c97ee0afa59ab4f1c4ea"
+}
