@@ -47,11 +47,15 @@ python3 -B pathlimit.py "$OLD" "$LATE" "$EARLY"
 
 ## Erken ve geç durum için tek denklem
 
-[Üç ortak çözüm](CENTERLINE-PLAN.md) ayrıca 768 yerel yazılımsal Vulkan karesinde çalıştırıldı. [Doku ve hareket karşılaştırması](CENTERSTATS.md) ile [denetlenebilir RGB8 arşivi](WALLREADER.md) önceki iki tanıdan ayrı tutuldu. Tam depoda CENTER yeni oluşturulacak dizin olmak üzere aynı kurulumda şu komutlar çalışır.
+[Üç ortak çözüm](CENTERLINE-PLAN.md) ayrıca 768 yerel yazılımsal Vulkan karesinde çalıştırıldı. [Doku ve hareket karşılaştırması](CENTERSTATS.md) ile [denetlenebilir RGB8 arşivi](WALLREADER.md) önceki iki tanıdan ayrı tutuldu. Tam depoda CENTER ve WEIGHTED yeni oluşturulacak dizinler olmak üzere aynı kurulumda şu komutlar çalışır.
 
 ~~~sh
 python3 -B centerline.py "$OLD" "$CENTER"
 python3 -B centerstats.py "$OLD" "$CENTER"
 python3 -B -m unittest test_centerline test_centerstats test_wallreader
-python3 -B wallpack.py Sade-V4-Duvar-24.zip "$OLD" "$LATE" "$EARLY" "$CENTER"
+python3 -B pairweight.py "$OLD" "$WEIGHTED"
+python3 -B weightstats.py "$OLD" "$WEIGHTED"
+python3 -B -m unittest test_pairweight test_weightstats
+python3 -B responsecost.py "$INIT/plum_clean.comp"
+python3 -B wallpack.py Sade-V4-Duvar-24.zip "$OLD" "$LATE" "$EARLY" "$CENTER" "$WEIGHTED"
 ~~~

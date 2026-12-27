@@ -1,6 +1,12 @@
 # Odak • Sade V4 3,00
 
-## En son · İki katkıyı birlikte çözme
+## En son · İlk iki açık kare ve gözlem güveni
+
+[Son deney](WEIGHTSTATS.md) · [Ön kayıt](PAIRWEIGHT-PLAN.md) · [Ölçüm öncesi düzeltme](PAIRWEIGHT-ERRATUM.md) · [Yerel ölçümler](evidence/weightstats.json) · [Derleme maliyeti](evidence/responsecost.json)
+
+**V3 kullanımda.** Variance, iki vekil ağda da koyu dokudaki iz ve dalgalanmayı azalttı. Düz 60 koşulunda dalgalanma %95,43 ve %46,08 arttı. İkinci ağda altı açık yaşın mutlak hatasının %99,97’si ilk ikisinde. Bu yöntemin NVIDIA veya RX 9070 XT doğrulaması yok. Öncelik ilk açık karedeki eksik gözlemin hangi verilerle ayırt edilebildiğini sınamak.
+
+## İki katkıyı birlikte çözme
 
 [Ön kayıt ve denklemler](CENTERLINE-PLAN.md) · [Sonuçlar ve kayıplar](CENTERSTATS.md) · [Ölçüm kaydı](evidence/centerstats.json) · [Ham RGB8 doğrulaması](WALLREADER.md)
 

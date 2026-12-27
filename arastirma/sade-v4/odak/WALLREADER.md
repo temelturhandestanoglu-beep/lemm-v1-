@@ -1,6 +1,6 @@
 # Duvar ölçümlerini ham baytlardan doğrulama
 
-`sonuçlar.csv` içinde 15 yöntem, iki vekil ağ ve dört koşul için 120 ölçüm var. `base` birinci, `alt` ikinci ağı gösterir. Düz zeminde 30 ve 60 kare/sn, koyu dokulu zeminde 30 kare/sn ve ani aydınlanma ayrı tutuldu. RGB8 kodu cinsinden dört hata sütununda daha düşük değer iyi. Kontrol Plum’ın tekrarları tabloya bir kez alındı.
+`sonuçlar.csv` içinde 18 yöntem, iki vekil ağ ve dört koşul için 144 ölçüm var. `base` birinci, `alt` ikinci ağı gösterir. Düz zeminde 30 ve 60 kare/sn, koyu dokulu zeminde 30 kare/sn ve ani aydınlanma ayrı tutuldu. RGB8 kodu cinsinden dört hata sütununda daha düşük değer iyi. Kontrol Plum’ın tekrarları tabloya bir kez alındı.
 
 - `trail` olaylı ve olaysız karelerin mutlak kanal farkının altı yaştaki ortalamasıdır.
 - `temporal_rms` aynı adresteki işaretli farkın beş değişiminin kareli ortalama köküdür. Hızlı sönme de bu değeri yükseltebilir.
@@ -16,7 +16,7 @@ python3 -B test_wallreader.py
 python3 -B wallreader.py > tekrar.csv
 ~~~
 
-Okuyucu sekiz ham dosyanın ve her yöntemin örneklerinin SHA-256 özetini denetler. İşaretli farkları 64 bit tamsayıyla hesaplar. Her yaşın mutlak, kareli ve renk hata toplamlarını, ardışık yaşların kareli hareket toplamlarını deney kaydından bağımsız yeniden hesaplar ve kayıtla karşılaştırır. Hatalı bayt, farklı kontrol tekrarı veya olaysız eş değişimi işlemi durdurur. Arşivdeki `SHA256SUMS` ayrıca dosya bütünlüğünü denetlemek içindir. Araştırma kaynaklarının tam tekrarı için BASLA.txt içindeki depo kaydı gereklidir.
+Okuyucu on ham dosyanın ve her yöntemin örneklerinin SHA-256 özetini denetler. İşaretli farkları 64 bit tamsayıyla hesaplar. Her yaşın mutlak, kareli ve renk hata toplamlarını, ardışık yaşların kareli hareket toplamlarını deney kaydından bağımsız yeniden hesaplar ve kayıtla karşılaştırır. Hatalı bayt, farklı kontrol tekrarı veya olaysız eş değişimi işlemi durdurur. Arşivdeki `SHA256SUMS` ayrıca dosya bütünlüğünü denetlemek içindir. Araştırma kaynaklarının tam tekrarı için BASLA.txt içindeki depo kaydı gereklidir.
 
 ## Ham biçim
 

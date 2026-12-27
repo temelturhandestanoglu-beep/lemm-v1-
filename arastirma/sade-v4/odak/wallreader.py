@@ -11,7 +11,8 @@ ARMS={
     'surface_orchard':('V3','aspen','olive','cherry','plum','quince','flag'),
     'wallcontrast':('plum','plain','full','phase'),
     'earlycontrast':('plum','fresh','other','whole'),
-    'centerstats':('plum','sum','balance','coupled')
+    'centerstats':('plum','sum','balance','coupled'),
+    'weightstats':('plum','constant','residual','variance')
 }
 NETS=('base','alt')
 
@@ -75,7 +76,7 @@ def collect(root):
                         raise ValueError('Olaysız eş farklı')
                     if key in rows and rows[key]!=values:raise ValueError('Kontrol özeti farklı')
                     rows[key]=values
-    if len(rows)!=120:raise ValueError('Koşul sayısı farklı')
+    if len(rows)!=144:raise ValueError('Koşul sayısı farklı')
     return rows
 
 
