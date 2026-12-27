@@ -31869,5 +31869,1976 @@
     "where": "30/SLS/low/wide/0/east"
    }
   }
+ },
+ "disabled": {
+  "joint": {
+   "maximum": 5.1497413112167045e-05,
+   "count": 5
+  },
+  "radial": {
+   "maximum": 5.1497413112167045e-05,
+   "count": 3
+  },
+  "collar": {
+   "maximum": 4.150533436983461e-05,
+   "count": 3
+  },
+  "rebuild": {
+   "maximum": 2.604081414503412e-05,
+   "count": 5
+  }
+ },
+ "diagonal": {
+  "V3": {
+   "first": {
+    "value": 1.289884638385709,
+    "losses": []
+   },
+   "first_peak": {
+    "value": 41,
+    "losses": []
+   },
+   "first_over2": {
+    "value": 63185,
+    "losses": []
+   },
+   "second": {
+    "value": 1.010263110872867,
+    "losses": []
+   },
+   "second_peak": {
+    "value": 26,
+    "losses": []
+   },
+   "second_over2": {
+    "value": 39541,
+    "losses": []
+   },
+   "third": {
+    "value": 0.9964542470891615,
+    "losses": []
+   },
+   "third_peak": {
+    "value": 26,
+    "losses": []
+   },
+   "third_over2": {
+    "value": 32639,
+    "losses": []
+   },
+   "uncovered": {
+    "value": 0.051389956976285,
+    "losses": []
+   },
+   "uncovered_peak": {
+    "value": 37,
+    "losses": []
+   },
+   "uncovered_over2": {
+    "value": 70333,
+    "losses": []
+   },
+   "fluctuation": {
+    "value": 0.45176490747087045,
+    "losses": []
+   },
+   "fluctuation_peak": {
+    "value": 31,
+    "losses": []
+   },
+   "fluctuation_over2": {
+    "value": 21868,
+    "losses": []
+   },
+   "v3_stable": {
+    "value": 0.0,
+    "losses": []
+   },
+   "v3_stable_peak": {
+    "value": 0,
+    "losses": []
+   },
+   "v3_stable_over2": {
+    "value": 0,
+    "losses": []
+   },
+   "stopped": {
+    "value": 0.07389290169409682,
+    "losses": []
+   },
+   "stopped_peak": {
+    "value": 20,
+    "losses": []
+   },
+   "stopped_over2": {
+    "value": 14320,
+    "losses": []
+   },
+   "new": {
+    "value": 0,
+    "losses": []
+   },
+   "trail": {
+    "value": 1.1137046296296296,
+    "losses": []
+   }
+  },
+  "shield": {
+   "first": {
+    "value": 1.228058626077898,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/2"
+    ]
+   },
+   "first_peak": {
+    "value": 44,
+    "losses": [
+     "base/1",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "first_over2": {
+    "value": 59623,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/2"
+    ]
+   },
+   "second": {
+    "value": 0.9385776824801215,
+    "losses": [
+     "base/0",
+     "base/2"
+    ]
+   },
+   "second_peak": {
+    "value": 26,
+    "losses": [
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second_over2": {
+    "value": 37155,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third": {
+    "value": 0.9410604047823709,
+    "losses": [
+     "base/0",
+     "base/2"
+    ]
+   },
+   "third_peak": {
+    "value": 26,
+    "losses": [
+     "alt/1",
+     "alt/3"
+    ]
+   },
+   "third_over2": {
+    "value": 31028,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "uncovered": {
+    "value": 0.04201440128216675,
+    "losses": []
+   },
+   "uncovered_peak": {
+    "value": 41,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/3"
+    ]
+   },
+   "uncovered_over2": {
+    "value": 63821,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/2"
+    ]
+   },
+   "fluctuation": {
+    "value": 0.47901109868571357,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/3",
+     "alt/1",
+     "alt/3"
+    ]
+   },
+   "fluctuation_peak": {
+    "value": 33,
+    "losses": [
+     "base/1",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation_over2": {
+    "value": 23710,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable": {
+    "value": 0.02440876775605779,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_peak": {
+    "value": 8,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_over2": {
+    "value": 7038,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "stopped": {
+    "value": 0.06492193473099674,
+    "losses": []
+   },
+   "stopped_peak": {
+    "value": 22,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "alt/1",
+     "alt/3"
+    ]
+   },
+   "stopped_over2": {
+    "value": 14258,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/2"
+    ]
+   },
+   "new": {
+    "value": 8832,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "trail": {
+    "value": 1.050437962962963,
+    "losses": [
+     "base/0",
+     "base/2"
+    ]
+   }
+  },
+  "track": {
+   "first": {
+    "value": 1.2996122460790556,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/2"
+    ]
+   },
+   "first_peak": {
+    "value": 51,
+    "losses": [
+     "base/1",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "first_over2": {
+    "value": 63421,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second": {
+    "value": 0.964877602072724,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/2"
+    ]
+   },
+   "second_peak": {
+    "value": 28,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second_over2": {
+    "value": 39198,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third": {
+    "value": 0.9458010992159621,
+    "losses": [
+     "base/0",
+     "base/2"
+    ]
+   },
+   "third_peak": {
+    "value": 28,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third_over2": {
+    "value": 31645,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "uncovered": {
+    "value": 0.04210671867386269,
+    "losses": []
+   },
+   "uncovered_peak": {
+    "value": 47,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/1",
+     "alt/3"
+    ]
+   },
+   "uncovered_over2": {
+    "value": 63580,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/2"
+    ]
+   },
+   "fluctuation": {
+    "value": 0.5269455767588952,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation_peak": {
+    "value": 38,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation_over2": {
+    "value": 27374,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable": {
+    "value": 0.038365172680247125,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_peak": {
+    "value": 22,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_over2": {
+    "value": 7868,
+    "losses": [
+     "base/1",
+     "base/3",
+     "alt/1",
+     "alt/3"
+    ]
+   },
+   "stopped": {
+    "value": 0.0673676221390599,
+    "losses": []
+   },
+   "stopped_peak": {
+    "value": 27,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/1",
+     "alt/3"
+    ]
+   },
+   "stopped_over2": {
+    "value": 15660,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "new": {
+    "value": 9537,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "trail": {
+    "value": 1.0879833333333333,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/2"
+    ]
+   }
+  },
+  "settle": {
+   "first": {
+    "value": 1.3589834481162104,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "first_peak": {
+    "value": 52,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "first_over2": {
+    "value": 66276,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second": {
+    "value": 1.0069016349504154,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second_peak": {
+    "value": 30,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second_over2": {
+    "value": 41507,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third": {
+    "value": 0.9811804850095075,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/2"
+    ]
+   },
+   "third_peak": {
+    "value": 30,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third_over2": {
+    "value": 32891,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "uncovered": {
+    "value": 0.04385110746229363,
+    "losses": []
+   },
+   "uncovered_peak": {
+    "value": 48,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/3"
+    ]
+   },
+   "uncovered_over2": {
+    "value": 65243,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/2"
+    ]
+   },
+   "fluctuation": {
+    "value": 0.5471799357887522,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation_peak": {
+    "value": 38,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation_over2": {
+    "value": 30669,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable": {
+    "value": 0.03723594239576879,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_peak": {
+    "value": 14,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_over2": {
+    "value": 11026,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "stopped": {
+    "value": 0.07174118859513813,
+    "losses": [
+     "base/1",
+     "base/3"
+    ]
+   },
+   "stopped_peak": {
+    "value": 29,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/1",
+     "alt/3"
+    ]
+   },
+   "stopped_over2": {
+    "value": 17247,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "new": {
+    "value": 17893,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "trail": {
+    "value": 1.1347787037037038,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   }
+  },
+  "joint": {
+   "first": {
+    "value": 1.471651523043386,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "first_peak": {
+    "value": 51,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "first_over2": {
+    "value": 71593,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second": {
+    "value": 1.1282414232109355,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second_peak": {
+    "value": 31,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second_over2": {
+    "value": 44594,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third": {
+    "value": 1.151471047901852,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third_peak": {
+    "value": 29,
+    "losses": [
+     "base/1",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third_over2": {
+    "value": 38097,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "uncovered": {
+    "value": 0.053182323095859976,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "uncovered_peak": {
+    "value": 46,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "uncovered_over2": {
+    "value": 73957,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation": {
+    "value": 1.2077200798431995,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation_peak": {
+    "value": 41,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation_over2": {
+    "value": 78155,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable": {
+    "value": 0.09876217644499959,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_peak": {
+    "value": 22,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_over2": {
+    "value": 39263,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "stopped": {
+    "value": 0.16843414528366843,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "stopped_peak": {
+    "value": 24,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/1",
+     "alt/3"
+    ]
+   },
+   "stopped_over2": {
+    "value": 48010,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "new": {
+    "value": 86483,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "trail": {
+    "value": 1.2667092592592593,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   }
+  },
+  "radial": {
+   "first": {
+    "value": 1.403432876130949,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "first_peak": {
+    "value": 50,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "first_over2": {
+    "value": 68630,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second": {
+    "value": 1.0389920039310283,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second_peak": {
+    "value": 32,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second_over2": {
+    "value": 42147,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third": {
+    "value": 1.0227397046182698,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third_peak": {
+    "value": 28,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third_over2": {
+    "value": 33445,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "uncovered": {
+    "value": 0.04695583545218779,
+    "losses": [
+     "base/0",
+     "base/2"
+    ]
+   },
+   "uncovered_peak": {
+    "value": 45,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "uncovered_over2": {
+    "value": 68191,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/2"
+    ]
+   },
+   "fluctuation": {
+    "value": 0.8152829383259382,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation_peak": {
+    "value": 40,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation_over2": {
+    "value": 51075,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable": {
+    "value": 0.06236083052075532,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_peak": {
+    "value": 15,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_over2": {
+    "value": 19253,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "stopped": {
+    "value": 0.10622448683039806,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "stopped_peak": {
+    "value": 24,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/1",
+     "alt/3"
+    ]
+   },
+   "stopped_over2": {
+    "value": 27838,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "new": {
+    "value": 46002,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "trail": {
+    "value": 1.1743074074074074,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   }
+  },
+  "collar": {
+   "first": {
+    "value": 1.4795271717113259,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "first_peak": {
+    "value": 51,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "first_over2": {
+    "value": 71611,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second": {
+    "value": 1.1314325917984454,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second_peak": {
+    "value": 31,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second_over2": {
+    "value": 44823,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third": {
+    "value": 1.1484071787658565,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third_peak": {
+    "value": 29,
+    "losses": [
+     "base/1",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third_over2": {
+    "value": 37755,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "uncovered": {
+    "value": 0.05244482318246166,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/2"
+    ]
+   },
+   "uncovered_peak": {
+    "value": 46,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "uncovered_over2": {
+    "value": 73037,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation": {
+    "value": 1.1895554513425441,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation_peak": {
+    "value": 41,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation_over2": {
+    "value": 77350,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable": {
+    "value": 0.09669797536322643,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_peak": {
+    "value": 20,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_over2": {
+    "value": 38366,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "stopped": {
+    "value": 0.16537731546684908,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "stopped_peak": {
+    "value": 24,
+    "losses": [
+     "base/0",
+     "base/2",
+     "base/3",
+     "alt/1",
+     "alt/3"
+    ]
+   },
+   "stopped_over2": {
+    "value": 46874,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "new": {
+    "value": 84554,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "trail": {
+    "value": 1.2699203703703703,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   }
+  },
+  "rebuild": {
+   "first": {
+    "value": 1.4551840384281498,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "first_peak": {
+    "value": 51,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "first_over2": {
+    "value": 70108,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second": {
+    "value": 1.1132376261949433,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second_peak": {
+    "value": 31,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "second_over2": {
+    "value": 42298,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third": {
+    "value": 1.132765491912167,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third_peak": {
+    "value": 28,
+    "losses": [
+     "base/1",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "third_over2": {
+    "value": 37034,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "uncovered": {
+    "value": 0.052625301085176796,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/2"
+    ]
+   },
+   "uncovered_peak": {
+    "value": 46,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "uncovered_over2": {
+    "value": 72852,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation": {
+    "value": 1.133941776992172,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation_peak": {
+    "value": 41,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "fluctuation_over2": {
+    "value": 71825,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable": {
+    "value": 0.09274521077105338,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_peak": {
+    "value": 21,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "v3_stable_over2": {
+    "value": 34349,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "stopped": {
+    "value": 0.15834959693104234,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "stopped_peak": {
+    "value": 24,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/1",
+     "alt/3"
+    ]
+   },
+   "stopped_over2": {
+    "value": 43993,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "new": {
+    "value": 76103,
+    "losses": [
+     "base/0",
+     "base/1",
+     "base/2",
+     "base/3",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   },
+   "trail": {
+    "value": 1.2500907407407407,
+    "losses": [
+     "base/0",
+     "base/2",
+     "alt/0",
+     "alt/1",
+     "alt/2",
+     "alt/3"
+    ]
+   }
+  }
  }
 }

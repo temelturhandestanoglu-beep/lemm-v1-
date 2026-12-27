@@ -115,7 +115,7 @@ Duruş sütunu yalnız durduktan sonraki değişimi, kayıp sütunu bu değerin 
 Kusurlu vektörlerle V3’ün en yüksek değeri {number(data['camera']['V3']['degraded/stop']['temporal_patch']['max'], 2)} koddu.
 Diğer yöntemler arasında en yüksek değer {peak.capitalize()} için {number(patch['max'], 2)} koddu
 (<code>{escape(case)}</code>, çözünürlük / Hz / vekil / faz).
-Yeni adım, duruşta giriş aynı ve V3’ün rengi sabitken FP16 → RGB8 sonrası R−G veya B−G’de bir kodu aşan değişimlerin toplamıdır.
+Yeni adım, duruşta giriş aynı ve V3’te R−G ve B−G sabitken FP16 → RGB8 sonrası R−G veya B−G’de bir kodu aşan değişimlerin toplamıdır.
 Her geçişin ilk 0,2 saniyesi ile sahne kesimindeki zaman farkı ölçüm dışıdır.</p>
 </details>
 <details>
@@ -141,7 +141,7 @@ def returning_section(data):
             pair=[metric(data,'returning',m,k,field,count=field!='avg')for m in [method,'V3']]
             if field=='worse' and (pair[1]!=0 or pair[0]>192):raise ValueError(k)
             yield comparison(*pair,4 if field=='avg' else 0)
-    block=table('Aynı duvarın yeniden açılması',('İz','Değişim','Tepe','2. kare kaybı / 192',
+    block=table('Aynı duvarın yeniden açılması',('İz','Değişim','Ortalama tepe','2. kare kaybı / 192',
                 '3–6. kare kaybı / 192','Yeni adım','Yeni alan'),methods,cells)
     return f"""
 <section id="donus" style="margin:36px 0">
@@ -149,10 +149,43 @@ def returning_section(data):
 <h2 style="margin:10px 0 12px">İz azalıyor, üçüncü karede kalıntı var.</h2>
 <p>İki opak nesne aynı duvarı üç kez kapatıp açtı. İlk nesne son geçişte ters yönde hareket etti.
 Her konum 1/15 veya 6/15 saniye kapalı kaldı. Settle, V3’e göre ilk üç karedeki ortalama izi
-192 açılmanın hiçbirinde artırmadı. Yine de 130 açılmada üçüncü kareden itibaren daha fazla kalıntı bıraktı.</p>
+192 açılmanın hiçbirinde artırmadı. Yine de 130 açılmada üçüncü karede iz bıraktı. Dördüncü, beşinci ve altıncı karelerde fark sıfırdı.</p>
 {block}
 <p class="small">Bu bölümde karşılaştırma hep V3 ile yapılır. İlk üç sütun RGB8 hatalarının açılma başına
 ortalamalarıdır. Kayıp sütunları V3’ten daha yüksek hata olan açılmaları sayar. Yeni adım için ardışık iki
 karede V3 hatası aynı kalırken adayın değişimi bir kodu geçmelidir. Yeni alan, V3 iki kodu aşmazken adayın aştığı
 gözlemleri sayar. Aynı yüzey üzerindeki tekrarlar ayrı oyun kayıtları sayılmaz.</p>
+</section>"""
+
+def opening_section(data):
+    candidates=('joint','radial','collar','rebuild')
+    alt=data['disabled']
+    if tuple(alt)!=candidates:raise ValueError('Eksik geçmiş kontrolü')
+    methods=('V3','shield','track','settle',*candidates)
+    def cells(name):
+        for k in ('trail','first','fluctuation','stopped','uncovered','new','v3_stable_peak'):
+            entry=data['diagonal'][name][k]
+            n=entry['value']
+            ref=data['diagonal']['V3'][k]['value']
+            if n<0 or not math.isfinite(n) or len(entry['losses'])>8:raise ValueError(k)
+            yield comparison(n,ref,0 if k in ('new','v3_stable_peak') else 5)
+    block=table('Eğik nesne, iki vekil ve dört koşul',
+                ('İz','İlk kare','Dalgalanma','Duruş','Henüz örtülmedi','Yeni adım','En büyük adım'),methods,cells)
+    detail=', '.join(f'{n.capitalize()} {alt[n]["count"]}'for n in candidates)
+    return f"""
+<section id="egik" style="margin:36px 0">
+<div class="eyebrow">Yerel yazılımsal Vulkan · 8 koşul · 1.536 ek kare</div>
+<h2 style="margin:10px 0 12px">Geçmişi olmayan yüzeyde ne oluyor?</h2>
+<p>İlk denetimde düz koyu duvarın yeniden göründüğü 93.170 piksel örneğinin hiçbirinde
+Settle’ın geçmiş koşulu sağlanmadı. Dört yeni aday bu durumda iki güncel artıştan eksik katkıyı tahmin ediyor.
+CPU’daki çizgi ve 48 açılma deneyinde yeni yüzey işareti sıfır kaldığı için bu terim çalışmıyor.</p>
+<p>Burada ince yarıkları olan eğik bir nesne çapraz ilerliyor, duruyor ve geri dönüyor.
+İki dokuda hem doğru hem kısmen eksik hareket vektörleri ile aynı sahnenin nesnesiz hali karşılaştırıldı.</p>
+{block}
+<p class="small">İlk beş sütun kanal başına 8 bit kod cinsinden koşul ortalamalarıdır. İz, açılan yüzeyin ilk üç karesini kapsar.
+Duruşta ve hareket sırasında dalgalanma, nesneli ve nesnesiz çıktı farkının zamandaki değişimidir.
+V3’te R−G ve B−G sabitken bir kodu aşan olaylar toplanır. Son sütun aynı maskede görülen en büyük adımdır.
+Bu yerel deney GitHub Actions toplamının dışında. Her satır V3 ile karşılaştırılıyor.</p>
+<p class="small">Ayrı sayısal kontrolde geçmiş devre dışıyken aday başına 1.337.976 ek kanal sınandı.
+FP16 sonrası RGB8 fark sayıları sırasıyla {detail}. Bu sayılar ana tablodaki geçerli geçmiş denetimine eklenmedi.</p>
 </section>"""

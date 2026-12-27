@@ -1,6 +1,6 @@
 # Odak • Sade V4 3,00
 
-**V3 kullanımda kalıyor.** İlk yedi serinin 27 adayının her birinde [ölçülmüş bir gerileme](evidence/all_regressions.json) var. 1,00 ve 2,00 yalnız kilit kontrolü olarak çalıştı. Bağımsız değerlendirmeleri 3,00 geçişinden sonra yapılacak. Üründe veya ayarlarda değişiklik yok.
+**V3 kullanımda kalıyor.** Sekiz serideki 31 adayın her birinde [ölçülmüş bir gerileme](evidence/all_regressions.json) var. 1,00 ve 2,00 yalnız kilit kontrolü olarak çalıştı. Bağımsız değerlendirmeleri 3,00 geçişinden sonra yapılacak. Üründe veya ayarlarda değişiklik yok.
 
 ## Settle örneğinde açılmanın ilk üç karesi
 
@@ -21,7 +21,7 @@ Tek bir adayın aynı testlerdeki sonuçları aşağıda. Küçük değer daha i
 
 ## Hangi sonuç neyi gösteriyor?
 
-- [Tekrar adımları ve kaynak kayıtları](REPLAY.md). Yedi seri, iki vekil, 14 kabul edilmiş GitHub Actions kaydı ve yinelenen kontroller dahil 115.584 yazılımsal Vulkan karesi. [Yerel iki kaydın](LOCAL.md) V3 sonuçları arşivle birebir uyuşmadığı için puana katılmadı.
+- [Tekrar adımları ve kaynak kayıtları](REPLAY.md). Sekiz seri, iki vekil, 16 kabul edilmiş GitHub Actions kaydı ve yinelenen kontroller dahil 132.096 yazılımsal Vulkan karesi. [Yerel iki kaydın](LOCAL.md) V3 sonuçları arşivle birebir uyuşmadığı için puana katılmadı.
 - [Sabit görüntü](STILLS.md), [renk bulaşması](TRANSFER.md), [yuvarlama](QUANT.md) ve [geçici değişimler](GRAD.md). 192 çizgi koşulunda sıfır yeni adım ölçülen Arc, genişletilmiş 2.304 koşulda renk karşılaştırmasında 72, boş yüzey karşılaştırmasında 126 yeni adım üretti.
 - [Tarihsel değişim](INNOVATION.md), [eksik katkı](RESIDUAL.md), [ilk üç kare](RECOVERY.md), [iki nesneli bağımsız sınav](RETURNING.md), [uzun hareket](LONG.md). 43.200 karelik kamera dizileri üç seri için aynı. Tekrarlar bağımsız örnek sayısını artırmaz.
 - [Gözlemin sınırı](SCOPE.md). Merkez bilgileri çakışan 1.024 çiftin 656’sında üç geçişli vekilin RGB8 cevabı farklıydı. Bu gözlem yalnız bu vekillere ve bu girdilere ait. Geçmişin kullanılabilirliğini ve aynı karedeki ölçümün güvenilirliğini ayrı sınamak gerekiyor.
@@ -32,3 +32,5 @@ Gerçek NVIDIA görüntü eşlemesi ve RX 9070 XT oyun deneyi eksik. Ortalama ve
 ## Açılma sonrası inceleme
 
 [Karşılıklı komşu desteği](PAIRS.md) dört ek CPU adayında renk ve tepe hatalarını birlikte çözemedi. [İkili Vulkan işaretçileri](GATE.md), düz koyu yüzeyde ilk açık karede Settle için gereken geçmişin hiçbir örnekte geçerli olmadığını gösterdi. Bu ayrım bir sonraki hesapta geçerli geçmiş gerektirmeyen ayrı bir açılma terimini sınamayı mümkün kılıyor.
+
+[Açılma serisi](OPENING.md) geçmişi geçersiz olan yüzeylerde aynı karedeki artışlardan eksik olanı kestirdi. Dört adayın tamamında düz koyu zeminin dalgalanması 8/8 koşulda arttı. [Eğik yarıklarla eklenen yerel sınavda](DIAGONAL.md) yine 8/8 kayıp var. Bu sınavdaki 1.536 kare CI toplamına dahil edilmedi. [En kötü konumlar](WORST.md) kamera, yaprak ve iki nesneli açılma deneylerinde ayrı incelendi. Örneğin Settle’ın 42.480 karede RGB hatası azalsa da kamera duruşunda V3’ün renk farkı sabitken bir pikselde 20 kodluk renk sıçraması oluştu.

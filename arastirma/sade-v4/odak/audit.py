@@ -1,14 +1,58 @@
 """Do not promote any candidate. Store paired failures alongside all raw evidence."""
-import argparse,json,subprocess
+import argparse,json,subprocess,hashlib
 from summary import D,E,ROOT,read,write,sha,summarize,defects,phases,groups,replay
 
-extras={'echo':'Yenileme','residual':'Kestirim','recovery':'Uyum kontrolü'}
+extras={'echo':'Yenileme','residual':'Kestirim','recovery':'Uyum kontrolü','opening':'Açılma'}
 def integrity():
     subprocess.run(['sha256sum','-c','arastirma/sade-v4/v3.sha256'],cwd=ROOT,check=True)
     for p,h in read('residualweights')['inputs'].items():assert sha(D.parent/p)==h
     assert read('residualweights')['counts']==[122880,122880]
     assert sha(D/'longrun.py')=='fa6bde5a6c830e8e10f9363066f24e3ba16cae71c9895a77fbeb765b245230e4'
     assert sha(D/'foliage.py')=='1a44dc131889b10db20be0886b3fd844bdccc79f16a7bebc976ec9f0607b6a7f'
+    mask=read('gate')
+    assert mask['source']==read('cost-recovery')['settle']['source']
+    for p,h in mask['inputs'].items():assert sha(D/p)==h
+    for net in ('base','alt'):
+        for age in range(4):
+            for hz in (30,45,60,90):
+                key=f'{hz}/{age}'
+                n,g,b,h=mask['samples'][net][key]
+                n2,c,r,both=mask['split'][net][key]
+                n3,new,full,gap=mask['opening'][net][key]
+                assert n==n2==n3==g and g>=c>=both==b>=h>=0
+                assert n>=r>=both and n>=new>=full>=0 and gap==0
+                if age==1:assert new==n and c==r==0
+
+def verify_new(items,bad,special,motion):
+    # Independently lock all aggregate measurements from the first seven runs.
+    def digest(obj,compact=False):
+        opts=dict(separators=(',',':')) if compact else dict(indent=1,ensure_ascii=False)
+        return hashlib.sha256((json.dumps(obj,allow_nan=False,**opts)+'\n').encode()).hexdigest()
+    prior=items[:29]
+    assert digest(prior)=='4b80bec79e4391bee7b507588fef1acc027b52ca34c248c231fc7bee995ea2d5'
+    older={i['name']:bad[i['name']]for i in prior[2:]}
+    assert digest(older)=='a32517941d912394937383a3ad8a6249d09f13e69a93186f4d1214b3db775741'
+    assert digest(special)=='aa0e5848b4bc32064a4f71e7a55e47a2d8126534310e0fae4c62c5d0c73cdbe6'
+    names=groups['opening'][1].split()
+    base=dict(files={k:v for k,v in motion['files'].items() if not k.startswith('opening-')})
+    for k in ('scores','steps'):
+        base[k]={f:{n:v for n,v in rows.items() if n not in names}for f,rows in motion[k].items()}
+    assert digest(base,True)=='c6d7fbf16548e26de33d94232ba7d0dd76bae9853cb6221014909aef8fe38ab8'
+    p=read('parity_opening')
+    assert p['sha256']['samples']==read('parity_recovery')['sha256']['samples']
+    settled=next(r for r in prior if r['name']=='settle')
+    check=special['disabled']={}
+    for a,name in zip(items[29:],names,strict=True):
+        assert a['name']==name
+        for key in ('blindTrail','blindFluct','blindSteps','hueNew','emptyNew','transferHue','transferEmpty'):
+            assert a[key]==settled[key]
+        rows=p['results'][name]['disabled']
+        assert len(rows)==2 and sum(s['channels']for s in rows)==1337976
+        assert all(s['over_limit']==0 and s['max_rgb8']<=.0001 for s in rows)
+        count=sum(s['fp16']['rounded_rgb8_changed']for s in rows)
+        check[name]=dict(maximum=max(s['max_rgb8']for s in rows),count=count)
+        if count:bad[name]['parity/disabled/rounding']=count
+
 def detail(phase,motion):
     current=read('blind_'+phase)
     assert current['controls_sha256']==sha(E/'blind-controls.json') and len(current['cases'])==48
@@ -125,6 +169,13 @@ def run(only_echo=False):
         for name in groups[phase][1].split():
             for part in ['fit','test']:
                 assert read('stills_'+phase)[part][name]==read('stills_echo')[part]['bridge']
+    verify_new(items,bad,special,motion)
+    import diacheck
+    special['diagonal']=diacheck.check()
+    for name,data in special['diagonal'].items():
+        if name not in bad:continue
+        for key,stat in data.items():
+            if stat['losses']:bad[name]['local_diagonal/'+key]=len(stat['losses'])
     write('all',items)
     write('extended',special)
     write('all_regressions',bad)
