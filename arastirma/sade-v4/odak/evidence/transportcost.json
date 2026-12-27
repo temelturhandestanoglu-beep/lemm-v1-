@@ -1,0 +1,167 @@
+{
+ "inputs": {
+  "../../../third_party/mochizuki/windows/shaders/renodx-fast/il.comp": "1862401e3660e04885a8fb3f4e128c10400061afbf084e990dfed2f65c074053",
+  "../../../third_party/mochizuki/windows/src/core/nr_renodx.cpp": "76901f318587b1c09249b25760cd054b3e9e83134543ac9a65974a5f477e8594",
+  "../bagimsiz/make.py": "4c82c4bad4776b7675518426dfe0585a4f358aa949297d3ff5e374bb2b1538c1",
+  "jointshader.py": "e675eddc3477906e95d6f1404ffaf5cd0319284807835837a6a0e25378880fc3",
+  "transportcost.py": "22c3b14dc0d95b77c5c824b3b1c16a3032e9a6f73eeb09df8057f79c715d543e",
+  "test_transportcost.py": "dc7f847730d9edf3be8ffd9ab4c0448718d1bdb85a99fb72f29e532ab21aa257"
+ },
+ "access": {
+  "text_load_lines": [
+   368,
+   506,
+   676,
+   676,
+   676,
+   680,
+   722,
+   881,
+   1363,
+   1663,
+   1998,
+   2010,
+   2118
+  ],
+  "text_store_lines": [
+   1907
+  ]
+ },
+ "flat": [
+  {
+   "x": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "pq": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "speed": 4.0,
+   "max_codes": 0.0,
+   "mean_luma_error": 0.0,
+   "stay": 0.0,
+   "non_depth_trust": 1.0
+  },
+  {
+   "x": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "pq": [
+    0.515625,
+    0.5,
+    0.5
+   ],
+   "speed": 4.0,
+   "max_codes": 3.984375,
+   "mean_luma_error": 0.003321874886751175,
+   "stay": 0.0,
+   "non_depth_trust": 1.0
+  }
+ ],
+ "depth": {
+  "current": 0.5,
+  "previous_min": 0.5,
+  "previous_max": 0.625,
+  "step": 9.5367431640625e-07,
+  "points": 131073,
+  "nearest": 11031,
+  "cut": 11031,
+  "agreed_codes": 9436,
+  "agreed_positive_normal": 9116,
+  "agreed_subnormal": 319,
+  "witnesses": {
+   "0000": {
+    "previous": 0.6124973297119141,
+    "computed": 0.0,
+    "stored": 0.0
+   },
+   "0001": {
+    "previous": 0.5999898910522461,
+    "computed": 5.960464477539063e-08,
+    "stored": 5.960464477539063e-08
+   },
+   "37ff": {
+    "previous": 0.5625095367431641,
+    "computed": 0.49980926513671875,
+    "stored": 0.499755859375
+   },
+   "3800": {
+    "previous": 0.5625,
+    "computed": 0.5,
+    "stored": 0.5
+   },
+   "3801": {
+    "previous": 0.562469482421875,
+    "computed": 0.5006103515625,
+    "stored": 0.50048828125
+   },
+   "3bff": {
+    "previous": 0.5258207321166992,
+    "computed": 0.9996433854103088,
+    "stored": 0.99951171875
+   },
+   "3c00": {
+    "previous": 0.5125036239624023,
+    "computed": 1.0,
+    "stored": 1.0
+   }
+  }
+ },
+ "binary16": {
+  "interval_codes": 15362,
+  "numeric_values": 15361,
+  "single_encoding_positive": 15360,
+  "positive_subnormal": 1023,
+  "normal_signed": 61440,
+  "zero_words": [
+   "0000",
+   "8000"
+  ],
+  "negative_zero_less_than_zero": false,
+  "two_states_needed": 30722
+ },
+ "direct": [
+  {
+   "word": "3800",
+   "weight": 0.5,
+   "clamped": 0.5,
+   "skip_fill": false,
+   "mix": 0.0625
+  },
+  {
+   "word": "b800",
+   "weight": -0.5,
+   "clamped": 0.0,
+   "skip_fill": false,
+   "mix": -0.0625
+  },
+  {
+   "word": "3801",
+   "weight": 0.50048828125,
+   "clamped": 0.50048828125,
+   "skip_fill": false,
+   "mix": 0.06256103515625
+  },
+  {
+   "word": "3c00",
+   "weight": 1.0,
+   "clamped": 1.0,
+   "skip_fill": true,
+   "mix": null
+  },
+  {
+   "word": "bc00",
+   "weight": -1.0,
+   "clamped": 0.0,
+   "skip_fill": false,
+   "mix": -0.125
+  }
+ ],
+ "normal_pairs": 18232,
+ "shortage": 2870
+}
