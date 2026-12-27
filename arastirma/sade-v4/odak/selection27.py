@@ -46,7 +46,7 @@ def choose():
     m.require(actual==items)
     target=D/'evidence/lantern27_method.json'
     if target.exists():m.require(h.read(target)==actual)
-    else:h.R.write(target,actual)
+    else:save(target,actual)
     return dict(sources=files,rank=ranks,name=winner,manifest=sha(target))
 
 
