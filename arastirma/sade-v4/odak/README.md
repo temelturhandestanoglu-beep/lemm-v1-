@@ -1,5 +1,21 @@
 # Odak • Sade V4 3,00
 
+## 20. seri tamamlandı · 3,00 geçişi reddedildi
+
+[İlk bakış ve sayılar](CROWN.md) · [Tekrarlama komutları](CROWN-REPLAY.md) · [Tüm gerilemeler](evidence/crown_regressions.json) · [20. seri GitHub çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52060236856)
+
+**V3 kullanımda.** Elm koyu dokuda hem iz hem dalgalanmayı azalttı. Düz duvarda dalgalanma %16,79 arttı. Tek bir V4 yöntemi bütün ölçütleri birlikte karşılamadı. [NVIDIA sabit görüntüleri](CROWNENERGY.md), [Canopy hareket sınavı](CANOPY.md), [sayısal eşlik](CROWNPARITY.md) ve [çizgi adımları](ROUNDPATHS.md) ayrı değerlendirildi. 79 V4 adayı, 40 CI işi, tekrarlar dahil 330.240 yazılımsal Vulkan karesi. Donanım onayı, 2,00 ve 1,00 denemeleri bekliyor. Sürüm yayımlanmadı.
+
+Önceki yerel kontrol farkı [sürücü deneyiyle](LAVASTUDY.md) ayrıldı. [Yeni 5.280 karelik tekrar](FITMATCHED.md) eski ret kaydını koruyor. [Fiziksel ölçüm denetimi](CAMPAIGN.md) birden fazla koşulda aynı adayı, farklı yakalamaları ve eksiksiz planı sınar.
+
+## 21. seri öncesi · İlk karenin iki farklı nedeni
+
+- [Yeni yüzey ve güven](FRESHTRACE.md) ile [araştırma notunun](SURFACE-RESEARCH.md) ardından [iki müdahale](FRESHGATE.md) denendi. Geçmişin geri geldiği anda düzeltmeyi durdurmak kaybı azalttı. İlk karede aynı düzeltme açılan duvara zarar verdi, koyu yüzeyde aydınlanmayı iyileştirdi. İlk kararı ayıracak bağımsız gözlem gerekli.
+- [Renk yönünü koruyan üç eğitim](WEDGEFIT.md) iki bütçede de kayıt sonrası X alt sınırını karşılayamadı. [Yuvarlama tanısı](ROUNDPATHS.md) Elm’de FP16 adımını atlayınca renk sıçramalarının kaybolmadığını gösterdi.
+- Sıradaki çalışma ilk karede iki katkının ortak parlaklık değişimi ve renk uyuşmazlığıyla açıklanan parçalarını ayıracak. 3,00 için yeni tam aday seçilmeden önce bağımsız hareket sahnesi sabitlenecek. Önceki kayıpları ve ölçüm sınırlarını koru.
+
+## Önceki kayıtlar · 19. seri
+
 ## Son tamamlanan kayıt · 19 seri ve 75 aday
 
 **Dört aday 3,00 düzeyinde elendi. V3 korunuyor.** [Taşınan renk](GROVE.md) serisinde Willow, yeni [Ridge sınavında](RIDGE.md) 32 koşulun tamamında genel RGB ve zamansal hatayı düşürdü. Düz koyu yüzeydeki sekiz Vulkan koşulunun tamamında dalgalanma arttı. Jasper’ın 74 yeni çizgi sıçramasından 60’ı kalktı, 48 yeni konum bozuldu. [NVIDIA 3,00](GROVEENERGY.md) hatası da arttı. [Sayısal ölçümde](GROVEPARITY.md) Larch’ta tek FP16 farkı bulundu. RX 9070 XT üzerinde gerçek oyun ölçümleri eksik. 2,00 ve 1,00 açılmadı.
