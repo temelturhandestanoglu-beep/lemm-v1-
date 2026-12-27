@@ -1,6 +1,12 @@
 # Odak • Sade V4 3,00
 
+## 36. tur · Artım yönü
+
+[Spar, Yard, Jib](SPAR36-PLAN.md) aynı ölçümün bir renk sınırından uzaklaşırken nasıl taşınacağını sınar. [Minimaks tanısı](MODEL36.md) ayrı bir CPU hesabıdır.
+
 ## 35. tur · Açılan çizgi ve sahne geçişi
+
+[Mast, Davit, Cleat sonuçları](MAST35.md) · [Cut bağımsız sonucu](CUT35.md) · [Rapor üreticisi](durum35.py). Güç 3,00 için 52 koşul, 12 ayrı Drift koşulu ve iki ağdaki sahne kesimi farklı tablolarda. `python3 -B durum35.py /workspace` ile HTML ve CSV oluşturulur.
 
 **V3 kullanımda.** [İlk Drift sonucu](DRIFT34.md) Pinion için 12 koşulun 3'ünde dalgalanmanın arttığını gösterdi. [405 çizgi merkezi](DRIFTLOSS35.md) ve [ilk görünür kare](WIRETRACE35.md) kaybın yerini açıklıyor. [Mast deneyi](MAST35-PLAN.md), [Drift tekrarı](DRIFTRERUN35.md) ve yalnız Pawl'ın aday olduğu [Cut](CUT33-PLAN.md) ayrı çalışmalardır. [İlk Cut günlük hatası](CUTFIX35.md) ayrı kaydedildi.
 
