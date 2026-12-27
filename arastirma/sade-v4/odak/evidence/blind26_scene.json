@@ -1,0 +1,344 @@
+{
+  "fixture": "blind26",
+  "size": [
+    384,
+    216
+  ],
+  "frames": 12,
+  "paired_ages": 6,
+  "margin": 5,
+  "cases": {
+    "warm_near/clear": {
+      "n": 8486,
+      "starts": [
+        1388,
+        722,
+        665,
+        1846,
+        2470,
+        1395
+      ],
+      "groups": {
+        "near": 4408,
+        "far": 4078,
+        "mixed": 209,
+        "occluded": 134,
+        "thin": 1525,
+        "partial": 3391,
+        "solid": 3570,
+        "flat": 2068,
+        "gaps": 3400,
+        "wire": 1084,
+        "blue": 965,
+        "red": 969,
+        "would_swap": 1070,
+        "would_bias": 2434,
+        "even": 3963,
+        "odd": 4523,
+        "group_change": 5120
+      },
+      "address_sha256": "9092e25fdc5b97b531a80b9da649d81843b662592f916d98205ab4f54d066079",
+      "layers_sha256": "1fd25a7a00d9de6677c33dcc906293b0f4222a6b53ef5f7845633adc58014323",
+      "masks_sha256": "f563a86b14a77f66bac4c3955e58afe8393e03aea1d01f37a7dccd49eb12fac9",
+      "frames_sha256": {
+        "event": "5ebce2828dbfe79b93ea0a664b0e15661be53390f54942d85a3a0b3550cd4fed",
+        "control": "2af4d94627c31bc5624bf9acd4ca96a766426ae9a49390789e602e6fa1e182df"
+      },
+      "sentinels_sha256": "6fe81d0367cb7cd963d97901e658e3e5e6f5c9fa7b853f61132e797c7388725f"
+    },
+    "warm_near/offset": {
+      "n": 8486,
+      "starts": [
+        1388,
+        722,
+        665,
+        1846,
+        2470,
+        1395
+      ],
+      "groups": {
+        "near": 4408,
+        "far": 4078,
+        "mixed": 209,
+        "occluded": 134,
+        "thin": 1525,
+        "partial": 3391,
+        "solid": 3570,
+        "flat": 2068,
+        "gaps": 3400,
+        "wire": 1084,
+        "blue": 965,
+        "red": 969,
+        "would_swap": 1070,
+        "would_bias": 2434,
+        "even": 3963,
+        "odd": 4523,
+        "group_change": 5120
+      },
+      "address_sha256": "b70cf56a349c6c652752a928d670c04679ccc7584ed8767afb1f0821376bbcd7",
+      "layers_sha256": "829070c47008c172247fcfb7ab4d43d3788e300bb772995e3aab92b5e9707c9d",
+      "masks_sha256": "f563a86b14a77f66bac4c3955e58afe8393e03aea1d01f37a7dccd49eb12fac9",
+      "frames_sha256": {
+        "event": "86661f67211a90acaebc84ba12c0647a61e34c0b426188170853655f436440e8",
+        "control": "cd47f32d57d33479e503bc5677b3f19efc6f8709465676c894b17f9ffaa07aa4"
+      },
+      "sentinels_sha256": "b478b7881e5a4a8307744b53b634e6ab4e9786d76ce15dfedef3753789ff0d53"
+    },
+    "warm_near/jitter": {
+      "n": 8486,
+      "starts": [
+        1388,
+        722,
+        665,
+        1846,
+        2470,
+        1395
+      ],
+      "groups": {
+        "near": 4408,
+        "far": 4078,
+        "mixed": 209,
+        "occluded": 134,
+        "thin": 1525,
+        "partial": 3391,
+        "solid": 3570,
+        "flat": 2068,
+        "gaps": 3400,
+        "wire": 1084,
+        "blue": 965,
+        "red": 969,
+        "would_swap": 1070,
+        "would_bias": 2434,
+        "even": 3963,
+        "odd": 4523,
+        "group_change": 5120
+      },
+      "address_sha256": "9092e25fdc5b97b531a80b9da649d81843b662592f916d98205ab4f54d066079",
+      "layers_sha256": "1fd25a7a00d9de6677c33dcc906293b0f4222a6b53ef5f7845633adc58014323",
+      "masks_sha256": "f563a86b14a77f66bac4c3955e58afe8393e03aea1d01f37a7dccd49eb12fac9",
+      "frames_sha256": {
+        "event": "6ff129e60f1f800c8d7c3895bd5246fd32eb0ca4e4b61c2f28d752377148d07d",
+        "control": "2af4d94627c31bc5624bf9acd4ca96a766426ae9a49390789e602e6fa1e182df"
+      },
+      "sentinels_sha256": "6fe81d0367cb7cd963d97901e658e3e5e6f5c9fa7b853f61132e797c7388725f"
+    },
+    "warm_near/jitter_offset": {
+      "n": 8486,
+      "starts": [
+        1388,
+        722,
+        665,
+        1846,
+        2470,
+        1395
+      ],
+      "groups": {
+        "near": 4408,
+        "far": 4078,
+        "mixed": 209,
+        "occluded": 134,
+        "thin": 1525,
+        "partial": 3391,
+        "solid": 3570,
+        "flat": 2068,
+        "gaps": 3400,
+        "wire": 1084,
+        "blue": 965,
+        "red": 969,
+        "would_swap": 1070,
+        "would_bias": 2434,
+        "even": 3963,
+        "odd": 4523,
+        "group_change": 5120
+      },
+      "address_sha256": "b70cf56a349c6c652752a928d670c04679ccc7584ed8767afb1f0821376bbcd7",
+      "layers_sha256": "829070c47008c172247fcfb7ab4d43d3788e300bb772995e3aab92b5e9707c9d",
+      "masks_sha256": "f563a86b14a77f66bac4c3955e58afe8393e03aea1d01f37a7dccd49eb12fac9",
+      "frames_sha256": {
+        "event": "5c60c4d8453a9ef9653a22149fbad91e14fe2c024fcd32d39d5de606de444480",
+        "control": "cd47f32d57d33479e503bc5677b3f19efc6f8709465676c894b17f9ffaa07aa4"
+      },
+      "sentinels_sha256": "b478b7881e5a4a8307744b53b634e6ab4e9786d76ce15dfedef3753789ff0d53"
+    },
+    "cool_near/clear": {
+      "n": 8486,
+      "starts": [
+        1388,
+        722,
+        665,
+        1846,
+        2470,
+        1395
+      ],
+      "groups": {
+        "near": 4408,
+        "far": 4078,
+        "mixed": 209,
+        "occluded": 134,
+        "thin": 1525,
+        "partial": 3391,
+        "solid": 3570,
+        "flat": 2068,
+        "gaps": 3400,
+        "wire": 1084,
+        "blue": 965,
+        "red": 969,
+        "would_swap": 1070,
+        "would_bias": 2434,
+        "even": 3963,
+        "odd": 4523,
+        "group_change": 5120
+      },
+      "address_sha256": "9092e25fdc5b97b531a80b9da649d81843b662592f916d98205ab4f54d066079",
+      "layers_sha256": "1fd25a7a00d9de6677c33dcc906293b0f4222a6b53ef5f7845633adc58014323",
+      "masks_sha256": "f563a86b14a77f66bac4c3955e58afe8393e03aea1d01f37a7dccd49eb12fac9",
+      "frames_sha256": {
+        "event": "968bbdce819ffdb01cdab95ade868a838a5a1a854a94cb24fdd532fc84c7c017",
+        "control": "2af4d94627c31bc5624bf9acd4ca96a766426ae9a49390789e602e6fa1e182df"
+      },
+      "sentinels_sha256": "6fe81d0367cb7cd963d97901e658e3e5e6f5c9fa7b853f61132e797c7388725f"
+    },
+    "cool_near/offset": {
+      "n": 8486,
+      "starts": [
+        1388,
+        722,
+        665,
+        1846,
+        2470,
+        1395
+      ],
+      "groups": {
+        "near": 4408,
+        "far": 4078,
+        "mixed": 209,
+        "occluded": 134,
+        "thin": 1525,
+        "partial": 3391,
+        "solid": 3570,
+        "flat": 2068,
+        "gaps": 3400,
+        "wire": 1084,
+        "blue": 965,
+        "red": 969,
+        "would_swap": 1070,
+        "would_bias": 2434,
+        "even": 3963,
+        "odd": 4523,
+        "group_change": 5120
+      },
+      "address_sha256": "b70cf56a349c6c652752a928d670c04679ccc7584ed8767afb1f0821376bbcd7",
+      "layers_sha256": "829070c47008c172247fcfb7ab4d43d3788e300bb772995e3aab92b5e9707c9d",
+      "masks_sha256": "f563a86b14a77f66bac4c3955e58afe8393e03aea1d01f37a7dccd49eb12fac9",
+      "frames_sha256": {
+        "event": "4071818604cf783e7d97a39ee061743e32c366a17b2d048c679ec0f4759f38e2",
+        "control": "cd47f32d57d33479e503bc5677b3f19efc6f8709465676c894b17f9ffaa07aa4"
+      },
+      "sentinels_sha256": "b478b7881e5a4a8307744b53b634e6ab4e9786d76ce15dfedef3753789ff0d53"
+    },
+    "cool_near/jitter": {
+      "n": 8486,
+      "starts": [
+        1388,
+        722,
+        665,
+        1846,
+        2470,
+        1395
+      ],
+      "groups": {
+        "near": 4408,
+        "far": 4078,
+        "mixed": 209,
+        "occluded": 134,
+        "thin": 1525,
+        "partial": 3391,
+        "solid": 3570,
+        "flat": 2068,
+        "gaps": 3400,
+        "wire": 1084,
+        "blue": 965,
+        "red": 969,
+        "would_swap": 1070,
+        "would_bias": 2434,
+        "even": 3963,
+        "odd": 4523,
+        "group_change": 5120
+      },
+      "address_sha256": "9092e25fdc5b97b531a80b9da649d81843b662592f916d98205ab4f54d066079",
+      "layers_sha256": "1fd25a7a00d9de6677c33dcc906293b0f4222a6b53ef5f7845633adc58014323",
+      "masks_sha256": "f563a86b14a77f66bac4c3955e58afe8393e03aea1d01f37a7dccd49eb12fac9",
+      "frames_sha256": {
+        "event": "d417f28381814b464bf6f6f7e863b255f93f1a6da03a5bac70da57554b8fa237",
+        "control": "2af4d94627c31bc5624bf9acd4ca96a766426ae9a49390789e602e6fa1e182df"
+      },
+      "sentinels_sha256": "6fe81d0367cb7cd963d97901e658e3e5e6f5c9fa7b853f61132e797c7388725f"
+    },
+    "cool_near/jitter_offset": {
+      "n": 8486,
+      "starts": [
+        1388,
+        722,
+        665,
+        1846,
+        2470,
+        1395
+      ],
+      "groups": {
+        "near": 4408,
+        "far": 4078,
+        "mixed": 209,
+        "occluded": 134,
+        "thin": 1525,
+        "partial": 3391,
+        "solid": 3570,
+        "flat": 2068,
+        "gaps": 3400,
+        "wire": 1084,
+        "blue": 965,
+        "red": 969,
+        "would_swap": 1070,
+        "would_bias": 2434,
+        "even": 3963,
+        "odd": 4523,
+        "group_change": 5120
+      },
+      "address_sha256": "b70cf56a349c6c652752a928d670c04679ccc7584ed8767afb1f0821376bbcd7",
+      "layers_sha256": "829070c47008c172247fcfb7ab4d43d3788e300bb772995e3aab92b5e9707c9d",
+      "masks_sha256": "f563a86b14a77f66bac4c3955e58afe8393e03aea1d01f37a7dccd49eb12fac9",
+      "frames_sha256": {
+        "event": "82bb15fd09ed800b27299e2efbaa5d24d0c203db389ee83bb413c883d129a8d8",
+        "control": "cd47f32d57d33479e503bc5677b3f19efc6f8709465676c894b17f9ffaa07aa4"
+      },
+      "sentinels_sha256": "b478b7881e5a4a8307744b53b634e6ab4e9786d76ce15dfedef3753789ff0d53"
+    }
+  },
+  "order": [
+    "warm_near/clear",
+    "warm_near/offset",
+    "warm_near/jitter",
+    "warm_near/jitter_offset",
+    "cool_near/clear",
+    "cool_near/offset",
+    "cool_near/jitter",
+    "cool_near/jitter_offset"
+  ],
+  "centers": 67888,
+  "paired_observations": 407328,
+  "bytes_per_method": 2443968,
+  "frames_per_method": 192,
+  "sha256": {
+    "scene": "f792ef557e845ff16e7eb82c49cd05a17ad670609bf06813ccee4850e8fc881e",
+    "cpu": "eb4340c69ad68f22310abdd6797dd04b76dfb56d5f41cf860b122b002e0dcd3b",
+    "host": "ee82729ecdedd2639e3d8af494cb032dbfd637b7e59b22011c1ecd709d480093",
+    "reversal": "f4cbce69460e1d682732d204c0d34e2d492ed46b5d343f388945ecb807d2dc7c",
+    "generator": "defb575fb1e146f2d2115db4a187dbf1774c877cca5d2384fc67198e02140096",
+    "template": "4174b1a961d51436df418ee826af37fc0c0757816d00125a16f6f46c7c2ec2b4"
+  },
+  "shift": [
+    7,
+    5
+  ],
+  "unique_centers": 8486,
+  "controls": "single background, no foreground"
+}
