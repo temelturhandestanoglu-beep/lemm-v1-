@@ -1,0 +1,3018 @@
+{
+ "kernels": {
+  "original": {
+   "clean": "11c58efa1858bd64bcb57ae13e3bfe587e8c6df22f7616f98704f81cc047b2c5",
+   "kernel": "6a866a67dc5ebe0e30e70a8cd849ccfed64f9ffa17ebaf3be759851c8823d043",
+   "spirv": "1fdd3eab455e80ba057fe8e589702a9676c756bd0b7a4aba6b8dd82ae59eb891",
+   "counts": {
+    "image_reads": 0,
+    "image_writes": 0,
+    "barriers": 0,
+    "math": 426,
+    "branches": 11,
+    "loads": 466,
+    "stores": 210,
+    "function_calls": 9,
+    "total": 2134
+   },
+   "loops": 0
+  },
+  "shared": {
+   "clean": "a30a6cf2a7da340e113af85e406ed31b6f7a2252573b825f16b408eeed0a78cc",
+   "kernel": "dcbe6222b01ae387b54b80380b8273c41ca76ac74630562c95fc5549cdc819cf",
+   "spirv": "d3704b8ab716fe0ae90bf5242c55b18a97235061cb9248cbde5d67d58f0277a8",
+   "counts": {
+    "image_reads": 0,
+    "image_writes": 0,
+    "barriers": 0,
+    "math": 273,
+    "branches": 15,
+    "loads": 363,
+    "stores": 164,
+    "function_calls": 9,
+    "total": 1706
+   },
+   "loops": 1
+  },
+  "trace_old": {
+   "clean": "943119ba20be3cdc8c397395cef1066cad7065940b4d8b0dd605daf36bb9ca4a",
+   "kernel": "10240c3aed86091c78ccd4c9a4ff2cbba39f68f15542391461cd0ac629ae604b",
+   "spirv": "3277609172f3c17abe76a1c0d263ac1e84f27b136cae2de0355340884c40b0d5",
+   "counts": {
+    "image_reads": 0,
+    "image_writes": 0,
+    "barriers": 0,
+    "math": 425,
+    "branches": 12,
+    "loads": 472,
+    "stores": 218,
+    "function_calls": 9,
+    "total": 2177
+   },
+   "loops": 0
+  },
+  "trace_new": {
+   "clean": "bd14576ca50d849b1118c5e90de884ec2d7a8a1ba3ac23ed5316491a516c6217",
+   "kernel": "eb6f7679a0c50cfdf72f54d9c93aa7bcd8f70d75cd7f85d9c84b64c2a091bb36",
+   "spirv": "b226fa86252755798f3aaea231ea840d52809ce74a9708a65ba765050d52090f",
+   "counts": {
+    "image_reads": 0,
+    "image_writes": 0,
+    "barriers": 0,
+    "math": 271,
+    "branches": 15,
+    "loads": 365,
+    "stores": 170,
+    "function_calls": 9,
+    "total": 1724
+   },
+   "loops": 1
+  }
+ },
+ "records": {
+  "slots": {
+   "input_sha256": "e9c813b2f94494bd8743c7314af5ac66f234edd0a27204cef6b584007b97472d",
+   "phases": [
+    {
+     "channels": 668988,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 222996,
+       "zero": 37166,
+       "full": 37166,
+       "same": 2932,
+       "partial": 145732,
+       "history": 185830,
+       "original": 408826,
+       "shared": 368728,
+       "moved_only": 37166
+      },
+      "age0": {
+       "centres": 111656,
+       "zero": 18498,
+       "full": 18703,
+       "same": 1490,
+       "partial": 72965,
+       "history": 92953,
+       "original": 204814,
+       "shared": 184621,
+       "moved_only": 18703
+      },
+      "older": {
+       "centres": 111340,
+       "zero": 18668,
+       "full": 18463,
+       "same": 1442,
+       "partial": 72767,
+       "history": 92877,
+       "original": 204012,
+       "shared": 184107,
+       "moved_only": 18463
+      }
+     },
+     "sha256": {
+      "original": "cf2da4a8b7aec80617d723afe0f3bfa1e6f1066ad3e2492c68b2b5a1e530f1ab",
+      "shared": "cf2da4a8b7aec80617d723afe0f3bfa1e6f1066ad3e2492c68b2b5a1e530f1ab",
+      "trace_old": "f4e4de031b8a58fd7416163066bfd18e1afeccf24ba7525c0c452398f29b1a5e",
+      "trace_new": "4dba28a96a51528998f8bf91605958a72d33c91ffcfb5f2aea89b57faf9647de"
+     }
+    },
+    {
+     "channels": 668988,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 222996,
+       "zero": 37166,
+       "full": 37166,
+       "same": 4285,
+       "partial": 144379,
+       "history": 185830,
+       "original": 408826,
+       "shared": 367375,
+       "moved_only": 37166
+      },
+      "age0": {
+       "centres": 111721,
+       "zero": 18607,
+       "full": 18665,
+       "same": 2145,
+       "partial": 72304,
+       "history": 93056,
+       "original": 204835,
+       "shared": 184025,
+       "moved_only": 18665
+      },
+      "older": {
+       "centres": 111275,
+       "zero": 18559,
+       "full": 18501,
+       "same": 2140,
+       "partial": 72075,
+       "history": 92774,
+       "original": 203991,
+       "shared": 183350,
+       "moved_only": 18501
+      }
+     },
+     "sha256": {
+      "original": "9b41b84b12f207d5e8bfbb2958a983dab08aa78ec2ea8a603810c6f2c0128597",
+      "shared": "9b41b84b12f207d5e8bfbb2958a983dab08aa78ec2ea8a603810c6f2c0128597",
+      "trace_old": "a02c6737af840b3f4806c9db15cd297758b6ee920162b98dddb4ac89a6c21eed",
+      "trace_new": "622d5a22245f8d7be4fd1dbf8e1f952b08dc9e228983ea40ea26a1d488e796f2"
+     }
+    }
+   ],
+   "total": {
+    "channels": 1337976,
+    "different": 0,
+    "numeric": 0,
+    "over": 0,
+    "fp16": 0,
+    "rgb8": 0,
+    "peak": 0.0,
+    "paths": {
+     "all": {
+      "centres": 445992,
+      "zero": 74332,
+      "full": 74332,
+      "same": 7217,
+      "partial": 290111,
+      "history": 371660,
+      "original": 817652,
+      "shared": 736103,
+      "moved_only": 74332
+     },
+     "age0": {
+      "centres": 223377,
+      "zero": 37105,
+      "full": 37368,
+      "same": 3635,
+      "partial": 145269,
+      "history": 186009,
+      "original": 409649,
+      "shared": 368646,
+      "moved_only": 37368
+     },
+     "older": {
+      "centres": 222615,
+      "zero": 37227,
+      "full": 36964,
+      "same": 3582,
+      "partial": 144842,
+      "history": 185651,
+      "original": 408003,
+      "shared": 367457,
+      "moved_only": 36964
+     }
+    }
+   }
+  },
+  "measured": {
+   "input_sha256": "4df8547be7e1883f7cebfa457cf7c9523130486ab4b08c7efb1c3030ed561fa1",
+   "phases": [
+    {
+     "channels": 668988,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 222996,
+       "zero": 37166,
+       "full": 37166,
+       "same": 2932,
+       "partial": 145732,
+       "history": 185830,
+       "original": 408826,
+       "shared": 368728,
+       "moved_only": 37166
+      },
+      "age0": {
+       "centres": 111656,
+       "zero": 18498,
+       "full": 18703,
+       "same": 1490,
+       "partial": 72965,
+       "history": 92953,
+       "original": 204814,
+       "shared": 184621,
+       "moved_only": 18703
+      },
+      "older": {
+       "centres": 111340,
+       "zero": 18668,
+       "full": 18463,
+       "same": 1442,
+       "partial": 72767,
+       "history": 92877,
+       "original": 204012,
+       "shared": 184107,
+       "moved_only": 18463
+      }
+     },
+     "sha256": {
+      "original": "ca202288a911ddfa5ee9766f4dc3c0a8da47bc0f5e60e2a66e51a0103041ca5a",
+      "shared": "ca202288a911ddfa5ee9766f4dc3c0a8da47bc0f5e60e2a66e51a0103041ca5a",
+      "trace_old": "f4e4de031b8a58fd7416163066bfd18e1afeccf24ba7525c0c452398f29b1a5e",
+      "trace_new": "4dba28a96a51528998f8bf91605958a72d33c91ffcfb5f2aea89b57faf9647de"
+     }
+    },
+    {
+     "channels": 668988,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 222996,
+       "zero": 37166,
+       "full": 37166,
+       "same": 4285,
+       "partial": 144379,
+       "history": 185830,
+       "original": 408826,
+       "shared": 367375,
+       "moved_only": 37166
+      },
+      "age0": {
+       "centres": 111721,
+       "zero": 18607,
+       "full": 18665,
+       "same": 2145,
+       "partial": 72304,
+       "history": 93056,
+       "original": 204835,
+       "shared": 184025,
+       "moved_only": 18665
+      },
+      "older": {
+       "centres": 111275,
+       "zero": 18559,
+       "full": 18501,
+       "same": 2140,
+       "partial": 72075,
+       "history": 92774,
+       "original": 203991,
+       "shared": 183350,
+       "moved_only": 18501
+      }
+     },
+     "sha256": {
+      "original": "d0f0d23c5cf46ed46e9c633000cff2c2671d3b379f65b11af81387aa4db099a5",
+      "shared": "d0f0d23c5cf46ed46e9c633000cff2c2671d3b379f65b11af81387aa4db099a5",
+      "trace_old": "a02c6737af840b3f4806c9db15cd297758b6ee920162b98dddb4ac89a6c21eed",
+      "trace_new": "622d5a22245f8d7be4fd1dbf8e1f952b08dc9e228983ea40ea26a1d488e796f2"
+     }
+    }
+   ],
+   "total": {
+    "channels": 1337976,
+    "different": 0,
+    "numeric": 0,
+    "over": 0,
+    "fp16": 0,
+    "rgb8": 0,
+    "peak": 0.0,
+    "paths": {
+     "all": {
+      "centres": 445992,
+      "zero": 74332,
+      "full": 74332,
+      "same": 7217,
+      "partial": 290111,
+      "history": 371660,
+      "original": 817652,
+      "shared": 736103,
+      "moved_only": 74332
+     },
+     "age0": {
+      "centres": 223377,
+      "zero": 37105,
+      "full": 37368,
+      "same": 3635,
+      "partial": 145269,
+      "history": 186009,
+      "original": 409649,
+      "shared": 368646,
+      "moved_only": 37368
+     },
+     "older": {
+      "centres": 222615,
+      "zero": 37227,
+      "full": 36964,
+      "same": 3582,
+      "partial": 144842,
+      "history": 185651,
+      "original": 408003,
+      "shared": 367457,
+      "moved_only": 36964
+     }
+    }
+   }
+  },
+  "independent_raw": {
+   "input_sha256": "a425065220c90ae2ed8b11ffe1ebd1425b2563d5470ecf395eed4ad311e330c3",
+   "phases": [
+    {
+     "channels": 668988,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 222996,
+       "zero": 37166,
+       "full": 37166,
+       "same": 2932,
+       "partial": 145732,
+       "history": 185830,
+       "original": 408826,
+       "shared": 368728,
+       "moved_only": 37166
+      },
+      "age0": {
+       "centres": 111656,
+       "zero": 18498,
+       "full": 18703,
+       "same": 1490,
+       "partial": 72965,
+       "history": 92953,
+       "original": 204814,
+       "shared": 184621,
+       "moved_only": 18703
+      },
+      "older": {
+       "centres": 111340,
+       "zero": 18668,
+       "full": 18463,
+       "same": 1442,
+       "partial": 72767,
+       "history": 92877,
+       "original": 204012,
+       "shared": 184107,
+       "moved_only": 18463
+      }
+     },
+     "sha256": {
+      "original": "0a034360e027964e72f21886f46a076faca3d8d0adfc62be8af99e5ef491d662",
+      "shared": "0a034360e027964e72f21886f46a076faca3d8d0adfc62be8af99e5ef491d662",
+      "trace_old": "f4e4de031b8a58fd7416163066bfd18e1afeccf24ba7525c0c452398f29b1a5e",
+      "trace_new": "4dba28a96a51528998f8bf91605958a72d33c91ffcfb5f2aea89b57faf9647de"
+     }
+    },
+    {
+     "channels": 668988,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 222996,
+       "zero": 37166,
+       "full": 37166,
+       "same": 4285,
+       "partial": 144379,
+       "history": 185830,
+       "original": 408826,
+       "shared": 367375,
+       "moved_only": 37166
+      },
+      "age0": {
+       "centres": 111721,
+       "zero": 18607,
+       "full": 18665,
+       "same": 2145,
+       "partial": 72304,
+       "history": 93056,
+       "original": 204835,
+       "shared": 184025,
+       "moved_only": 18665
+      },
+      "older": {
+       "centres": 111275,
+       "zero": 18559,
+       "full": 18501,
+       "same": 2140,
+       "partial": 72075,
+       "history": 92774,
+       "original": 203991,
+       "shared": 183350,
+       "moved_only": 18501
+      }
+     },
+     "sha256": {
+      "original": "05f01fd739c95626bec59dff1c8cee04dc09ef347872b831b661f5e9e21ed3e6",
+      "shared": "05f01fd739c95626bec59dff1c8cee04dc09ef347872b831b661f5e9e21ed3e6",
+      "trace_old": "a02c6737af840b3f4806c9db15cd297758b6ee920162b98dddb4ac89a6c21eed",
+      "trace_new": "622d5a22245f8d7be4fd1dbf8e1f952b08dc9e228983ea40ea26a1d488e796f2"
+     }
+    }
+   ],
+   "total": {
+    "channels": 1337976,
+    "different": 0,
+    "numeric": 0,
+    "over": 0,
+    "fp16": 0,
+    "rgb8": 0,
+    "peak": 0.0,
+    "paths": {
+     "all": {
+      "centres": 445992,
+      "zero": 74332,
+      "full": 74332,
+      "same": 7217,
+      "partial": 290111,
+      "history": 371660,
+      "original": 817652,
+      "shared": 736103,
+      "moved_only": 74332
+     },
+     "age0": {
+      "centres": 223377,
+      "zero": 37105,
+      "full": 37368,
+      "same": 3635,
+      "partial": 145269,
+      "history": 186009,
+      "original": 409649,
+      "shared": 368646,
+      "moved_only": 37368
+     },
+     "older": {
+      "centres": 222615,
+      "zero": 37227,
+      "full": 36964,
+      "same": 3582,
+      "partial": 144842,
+      "history": 185651,
+      "original": 408003,
+      "shared": 367457,
+      "moved_only": 36964
+     }
+    }
+   }
+  },
+  "disabled": {
+   "input_sha256": "06c37596da6c3475b9b4bcd4734dbce14bd6125e68c3b1a0d272d1d4077f55e1",
+   "phases": [
+    {
+     "channels": 668988,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 222996,
+       "zero": 37166,
+       "full": 37166,
+       "same": 2932,
+       "partial": 145732,
+       "history": 0,
+       "original": 408826,
+       "shared": 368728,
+       "moved_only": 37166
+      },
+      "age0": {
+       "centres": 111656,
+       "zero": 18498,
+       "full": 18703,
+       "same": 1490,
+       "partial": 72965,
+       "history": 0,
+       "original": 204814,
+       "shared": 184621,
+       "moved_only": 18703
+      },
+      "older": {
+       "centres": 111340,
+       "zero": 18668,
+       "full": 18463,
+       "same": 1442,
+       "partial": 72767,
+       "history": 0,
+       "original": 204012,
+       "shared": 184107,
+       "moved_only": 18463
+      }
+     },
+     "sha256": {
+      "original": "793ee72c42f0419f00928877101118d57f1dadd368e2f83be14fd12f97c21d26",
+      "shared": "793ee72c42f0419f00928877101118d57f1dadd368e2f83be14fd12f97c21d26",
+      "trace_old": "af48b6a554e56dd1e5e0e3030fd1caa2b483f416c1893bd66eaa2ccc5bed6d44",
+      "trace_new": "20c157843058d70539a6f019642d85dc6707e83e46ae5a27adda9ca2a7a7e82a"
+     }
+    },
+    {
+     "channels": 668988,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 222996,
+       "zero": 37166,
+       "full": 37166,
+       "same": 4285,
+       "partial": 144379,
+       "history": 0,
+       "original": 408826,
+       "shared": 367375,
+       "moved_only": 37166
+      },
+      "age0": {
+       "centres": 111721,
+       "zero": 18607,
+       "full": 18665,
+       "same": 2145,
+       "partial": 72304,
+       "history": 0,
+       "original": 204835,
+       "shared": 184025,
+       "moved_only": 18665
+      },
+      "older": {
+       "centres": 111275,
+       "zero": 18559,
+       "full": 18501,
+       "same": 2140,
+       "partial": 72075,
+       "history": 0,
+       "original": 203991,
+       "shared": 183350,
+       "moved_only": 18501
+      }
+     },
+     "sha256": {
+      "original": "22b703436b256435e348c6d69f8cdc4ad2efdb71b5e5e5f9c2d0f15c7a7b7cf2",
+      "shared": "22b703436b256435e348c6d69f8cdc4ad2efdb71b5e5e5f9c2d0f15c7a7b7cf2",
+      "trace_old": "88802b36ad57990b72530066221e52d5a20d1d82cfad6f81efae31e889a64e29",
+      "trace_new": "aeca2cf6eea7a7f1ae2a72bd2bec5670c11906efc7e9f7606db45ea301088462"
+     }
+    }
+   ],
+   "total": {
+    "channels": 1337976,
+    "different": 0,
+    "numeric": 0,
+    "over": 0,
+    "fp16": 0,
+    "rgb8": 0,
+    "peak": 0.0,
+    "paths": {
+     "all": {
+      "centres": 445992,
+      "zero": 74332,
+      "full": 74332,
+      "same": 7217,
+      "partial": 290111,
+      "history": 0,
+      "original": 817652,
+      "shared": 736103,
+      "moved_only": 74332
+     },
+     "age0": {
+      "centres": 223377,
+      "zero": 37105,
+      "full": 37368,
+      "same": 3635,
+      "partial": 145269,
+      "history": 0,
+      "original": 409649,
+      "shared": 368646,
+      "moved_only": 37368
+     },
+     "older": {
+      "centres": 222615,
+      "zero": 37227,
+      "full": 36964,
+      "same": 3582,
+      "partial": 144842,
+      "history": 0,
+      "original": 408003,
+      "shared": 367457,
+      "moved_only": 36964
+     }
+    }
+   }
+  },
+  "dark_motion": {
+   "input_sha256": "4233c09b5c5fb82dc6d2e9512291a9b4fe333f8530b67d4b1a2b7ea873ea2c63",
+   "phases": [
+    {
+     "channels": 294912,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 98304,
+       "zero": 79872,
+       "full": 6144,
+       "same": 0,
+       "partial": 12288,
+       "history": 73728,
+       "original": 116736,
+       "shared": 110592,
+       "moved_only": 6144
+      },
+      "age0": {
+       "centres": 73728,
+       "zero": 55296,
+       "full": 6144,
+       "same": 0,
+       "partial": 12288,
+       "history": 49152,
+       "original": 92160,
+       "shared": 86016,
+       "moved_only": 6144
+      },
+      "older": {
+       "centres": 24576,
+       "zero": 24576,
+       "full": 0,
+       "same": 0,
+       "partial": 0,
+       "history": 24576,
+       "original": 24576,
+       "shared": 24576,
+       "moved_only": 0
+      }
+     },
+     "sha256": {
+      "original": "99c2c1afda94c479ecfaf4d3d899f27c78ad414232a9077cf7a9ddbf3a7c7a17",
+      "shared": "99c2c1afda94c479ecfaf4d3d899f27c78ad414232a9077cf7a9ddbf3a7c7a17",
+      "trace_old": "c11f422d1a5de7ded23dc4f4e9a435bc77dcef442ad33d0e7cc4d1e420236d16",
+      "trace_new": "ce7b7ad24628c417bf9fc4471dc5f2f0c9285214284db5935638a40aad09ded1"
+     }
+    },
+    {
+     "channels": 294912,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 98304,
+       "zero": 79872,
+       "full": 6144,
+       "same": 0,
+       "partial": 12288,
+       "history": 73728,
+       "original": 116736,
+       "shared": 110592,
+       "moved_only": 6144
+      },
+      "age0": {
+       "centres": 73728,
+       "zero": 55296,
+       "full": 6144,
+       "same": 0,
+       "partial": 12288,
+       "history": 49152,
+       "original": 92160,
+       "shared": 86016,
+       "moved_only": 6144
+      },
+      "older": {
+       "centres": 24576,
+       "zero": 24576,
+       "full": 0,
+       "same": 0,
+       "partial": 0,
+       "history": 24576,
+       "original": 24576,
+       "shared": 24576,
+       "moved_only": 0
+      }
+     },
+     "sha256": {
+      "original": "e1db9b4acab8e38fd40c2fda297c082945097334a5f99e1ab39d7bb87b811208",
+      "shared": "e1db9b4acab8e38fd40c2fda297c082945097334a5f99e1ab39d7bb87b811208",
+      "trace_old": "c11f422d1a5de7ded23dc4f4e9a435bc77dcef442ad33d0e7cc4d1e420236d16",
+      "trace_new": "ce7b7ad24628c417bf9fc4471dc5f2f0c9285214284db5935638a40aad09ded1"
+     }
+    }
+   ],
+   "total": {
+    "channels": 589824,
+    "different": 0,
+    "numeric": 0,
+    "over": 0,
+    "fp16": 0,
+    "rgb8": 0,
+    "peak": 0.0,
+    "paths": {
+     "all": {
+      "centres": 196608,
+      "zero": 159744,
+      "full": 12288,
+      "same": 0,
+      "partial": 24576,
+      "history": 147456,
+      "original": 233472,
+      "shared": 221184,
+      "moved_only": 12288
+     },
+     "age0": {
+      "centres": 147456,
+      "zero": 110592,
+      "full": 12288,
+      "same": 0,
+      "partial": 24576,
+      "history": 98304,
+      "original": 184320,
+      "shared": 172032,
+      "moved_only": 12288
+     },
+     "older": {
+      "centres": 49152,
+      "zero": 49152,
+      "full": 0,
+      "same": 0,
+      "partial": 0,
+      "history": 49152,
+      "original": 49152,
+      "shared": 49152,
+      "moved_only": 0
+     }
+    }
+   }
+  },
+  "edge_gap": {
+   "input_sha256": "2cc6cfee4dbf4be5476926e42b841c61fdaa18336c15c56a0a8d5f7a43504179",
+   "phases": [
+    {
+     "channels": 393216,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 131072,
+       "zero": 16384,
+       "full": 16384,
+       "same": 6,
+       "partial": 98298,
+       "history": 57344,
+       "original": 245760,
+       "shared": 229370,
+       "moved_only": 16384
+      },
+      "age0": {
+       "centres": 44448,
+       "zero": 5556,
+       "full": 5556,
+       "same": 4,
+       "partial": 33332,
+       "history": 19446,
+       "original": 83340,
+       "shared": 77780,
+       "moved_only": 5556
+      },
+      "older": {
+       "centres": 86624,
+       "zero": 10828,
+       "full": 10828,
+       "same": 2,
+       "partial": 64966,
+       "history": 37898,
+       "original": 162420,
+       "shared": 151590,
+       "moved_only": 10828
+      }
+     },
+     "sha256": {
+      "original": "a6b517c8e6a674d801156377a5e9e608513c04ed85f89ee95806f2550798c755",
+      "shared": "a6b517c8e6a674d801156377a5e9e608513c04ed85f89ee95806f2550798c755",
+      "trace_old": "91a42dd3cd1e145b9696c1d997a44feb7e34ce77d3ba39c0fc05af413f1081cb",
+      "trace_new": "92e0ffb634c4553b634bb1a45eebf1daec1f6724568dc5337c6a91d71508e12f"
+     }
+    },
+    {
+     "channels": 393216,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 131072,
+       "zero": 16384,
+       "full": 16384,
+       "same": 0,
+       "partial": 98304,
+       "history": 57344,
+       "original": 245760,
+       "shared": 229376,
+       "moved_only": 16384
+      },
+      "age0": {
+       "centres": 44448,
+       "zero": 5556,
+       "full": 5556,
+       "same": 0,
+       "partial": 33336,
+       "history": 19446,
+       "original": 83340,
+       "shared": 77784,
+       "moved_only": 5556
+      },
+      "older": {
+       "centres": 86624,
+       "zero": 10828,
+       "full": 10828,
+       "same": 0,
+       "partial": 64968,
+       "history": 37898,
+       "original": 162420,
+       "shared": 151592,
+       "moved_only": 10828
+      }
+     },
+     "sha256": {
+      "original": "9e594bef5d1d51c25e4385397ee041d25b030a08c36e25452bee1fff59adba29",
+      "shared": "9e594bef5d1d51c25e4385397ee041d25b030a08c36e25452bee1fff59adba29",
+      "trace_old": "0d0d70b203f9b400012b3d6bb2d57cca6d9d2dde56aef606a6201895804df2d6",
+      "trace_new": "964ce91a43d1d5356d898c67c88b19abff02eba002219dab89ab01a207bc476e"
+     }
+    }
+   ],
+   "total": {
+    "channels": 786432,
+    "different": 0,
+    "numeric": 0,
+    "over": 0,
+    "fp16": 0,
+    "rgb8": 0,
+    "peak": 0.0,
+    "paths": {
+     "all": {
+      "centres": 262144,
+      "zero": 32768,
+      "full": 32768,
+      "same": 6,
+      "partial": 196602,
+      "history": 114688,
+      "original": 491520,
+      "shared": 458746,
+      "moved_only": 32768
+     },
+     "age0": {
+      "centres": 88896,
+      "zero": 11112,
+      "full": 11112,
+      "same": 4,
+      "partial": 66668,
+      "history": 38892,
+      "original": 166680,
+      "shared": 155564,
+      "moved_only": 11112
+     },
+     "older": {
+      "centres": 173248,
+      "zero": 21656,
+      "full": 21656,
+      "same": 2,
+      "partial": 129934,
+      "history": 75796,
+      "original": 324840,
+      "shared": 303182,
+      "moved_only": 21656
+     }
+    }
+   }
+  },
+  "micro_gap": {
+   "input_sha256": "bf3db37d6d348f4e59d4a322d219d36cd6fdea21eedc14cb9bed415fe7131d78",
+   "phases": [
+    {
+     "channels": 393216,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 131072,
+       "zero": 0,
+       "full": 0,
+       "same": 14366,
+       "partial": 116706,
+       "history": 65536,
+       "original": 262144,
+       "shared": 247778,
+       "moved_only": 0
+      },
+      "age0": {
+       "centres": 43904,
+       "zero": 0,
+       "full": 0,
+       "same": 4466,
+       "partial": 39438,
+       "history": 21952,
+       "original": 87808,
+       "shared": 83342,
+       "moved_only": 0
+      },
+      "older": {
+       "centres": 87168,
+       "zero": 0,
+       "full": 0,
+       "same": 9900,
+       "partial": 77268,
+       "history": 43584,
+       "original": 174336,
+       "shared": 164436,
+       "moved_only": 0
+      }
+     },
+     "sha256": {
+      "original": "6b39c76ac30fc6ed31e806dab122ace920d2fa8ee75eb659a3671c393006f638",
+      "shared": "6b39c76ac30fc6ed31e806dab122ace920d2fa8ee75eb659a3671c393006f638",
+      "trace_old": "7161c98fb6ff86fa8b14fad5126644c753c004619a18583a6ff70780944b2b01",
+      "trace_new": "3edf3e4995f6f626b203218c7403085b238cad8ebca39dfd106e77d0b111fc57"
+     }
+    },
+    {
+     "channels": 393216,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 131072,
+       "zero": 0,
+       "full": 0,
+       "same": 14816,
+       "partial": 116256,
+       "history": 65536,
+       "original": 262144,
+       "shared": 247328,
+       "moved_only": 0
+      },
+      "age0": {
+       "centres": 43904,
+       "zero": 0,
+       "full": 0,
+       "same": 4574,
+       "partial": 39330,
+       "history": 21952,
+       "original": 87808,
+       "shared": 83234,
+       "moved_only": 0
+      },
+      "older": {
+       "centres": 87168,
+       "zero": 0,
+       "full": 0,
+       "same": 10242,
+       "partial": 76926,
+       "history": 43584,
+       "original": 174336,
+       "shared": 164094,
+       "moved_only": 0
+      }
+     },
+     "sha256": {
+      "original": "d32a97889828b18e4574ec9ae8d22060557dda4ff8af036c7591c03516c2b177",
+      "shared": "d32a97889828b18e4574ec9ae8d22060557dda4ff8af036c7591c03516c2b177",
+      "trace_old": "b948bcd031cf15cc3aef75355fc465cc41a25a228f929b66fcc1bdb5b79d25a8",
+      "trace_new": "5f9308af54a7aa1e26d12ef8be5b750622f705fffbf518382e10de672540662a"
+     }
+    }
+   ],
+   "total": {
+    "channels": 786432,
+    "different": 0,
+    "numeric": 0,
+    "over": 0,
+    "fp16": 0,
+    "rgb8": 0,
+    "peak": 0.0,
+    "paths": {
+     "all": {
+      "centres": 262144,
+      "zero": 0,
+      "full": 0,
+      "same": 29182,
+      "partial": 232962,
+      "history": 131072,
+      "original": 524288,
+      "shared": 495106,
+      "moved_only": 0
+     },
+     "age0": {
+      "centres": 87808,
+      "zero": 0,
+      "full": 0,
+      "same": 9040,
+      "partial": 78768,
+      "history": 43904,
+      "original": 175616,
+      "shared": 166576,
+      "moved_only": 0
+     },
+     "older": {
+      "centres": 174336,
+      "zero": 0,
+      "full": 0,
+      "same": 20142,
+      "partial": 154194,
+      "history": 87168,
+      "original": 348672,
+      "shared": 328530,
+      "moved_only": 0
+     }
+    }
+   }
+  },
+  "lock_box": {
+   "input_sha256": "1256278ac662042271adcffb705a6530de5bb2ea46c038a30df02c36bfe2f79b",
+   "phases": [
+    {
+     "channels": 393216,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 131072,
+       "zero": 8192,
+       "full": 8192,
+       "same": 19488,
+       "partial": 95200,
+       "history": 61440,
+       "original": 253952,
+       "shared": 226272,
+       "moved_only": 8192
+      },
+      "age0": {
+       "centres": 65632,
+       "zero": 4102,
+       "full": 4102,
+       "same": 9564,
+       "partial": 47864,
+       "history": 30765,
+       "original": 127162,
+       "shared": 113496,
+       "moved_only": 4102
+      },
+      "older": {
+       "centres": 65440,
+       "zero": 4090,
+       "full": 4090,
+       "same": 9924,
+       "partial": 47336,
+       "history": 30675,
+       "original": 126790,
+       "shared": 112776,
+       "moved_only": 4090
+      }
+     },
+     "sha256": {
+      "original": "8d8c13882da0660dacb0468902f26babdc602bdd9cf9e92f1a20e31ea9cbd8b6",
+      "shared": "8d8c13882da0660dacb0468902f26babdc602bdd9cf9e92f1a20e31ea9cbd8b6",
+      "trace_old": "4884ebadcc56755f3904b48aac0b617787f859fee5288b6ac282d8d073d7fe32",
+      "trace_new": "fbe1fdcaf8095029458ef943f4e502206a8ebd015f5f1f2c350e49b4fd599871"
+     }
+    },
+    {
+     "channels": 393216,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 131072,
+       "zero": 8192,
+       "full": 8192,
+       "same": 19730,
+       "partial": 94958,
+       "history": 61440,
+       "original": 253952,
+       "shared": 226030,
+       "moved_only": 8192
+      },
+      "age0": {
+       "centres": 65632,
+       "zero": 4102,
+       "full": 4102,
+       "same": 9654,
+       "partial": 47774,
+       "history": 30765,
+       "original": 127162,
+       "shared": 113406,
+       "moved_only": 4102
+      },
+      "older": {
+       "centres": 65440,
+       "zero": 4090,
+       "full": 4090,
+       "same": 10076,
+       "partial": 47184,
+       "history": 30675,
+       "original": 126790,
+       "shared": 112624,
+       "moved_only": 4090
+      }
+     },
+     "sha256": {
+      "original": "bafb51294c96febe2ce37fd957800846bcb74424ee227ee56bc8a87e334348be",
+      "shared": "bafb51294c96febe2ce37fd957800846bcb74424ee227ee56bc8a87e334348be",
+      "trace_old": "17647ec8b6a10321b64228549b42ca0d023e4b83029bb34a0165dab89807e6b5",
+      "trace_new": "c59477184b02a5880288ef0fd424095c6ee3554c23b99a9e855d90c0f9af2221"
+     }
+    }
+   ],
+   "total": {
+    "channels": 786432,
+    "different": 0,
+    "numeric": 0,
+    "over": 0,
+    "fp16": 0,
+    "rgb8": 0,
+    "peak": 0.0,
+    "paths": {
+     "all": {
+      "centres": 262144,
+      "zero": 16384,
+      "full": 16384,
+      "same": 39218,
+      "partial": 190158,
+      "history": 122880,
+      "original": 507904,
+      "shared": 452302,
+      "moved_only": 16384
+     },
+     "age0": {
+      "centres": 131264,
+      "zero": 8204,
+      "full": 8204,
+      "same": 19218,
+      "partial": 95638,
+      "history": 61530,
+      "original": 254324,
+      "shared": 226902,
+      "moved_only": 8204
+     },
+     "older": {
+      "centres": 130880,
+      "zero": 8180,
+      "full": 8180,
+      "same": 20000,
+      "partial": 94520,
+      "history": 61350,
+      "original": 253580,
+      "shared": 225400,
+      "moved_only": 8180
+     }
+    }
+   }
+  },
+  "grove": {
+   "input_sha256": "dc7fec3b9d6acca52cd1d43165b64b67d8bd0fcf0bd739baf037e1f7a0f8ee6e",
+   "phases": [
+    {
+     "channels": 491520,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 163840,
+       "zero": 10240,
+       "full": 10240,
+       "same": 14652,
+       "partial": 128708,
+       "history": 76800,
+       "original": 317440,
+       "shared": 292548,
+       "moved_only": 10240
+      },
+      "age0": {
+       "centres": 82752,
+       "zero": 5172,
+       "full": 5172,
+       "same": 7016,
+       "partial": 65392,
+       "history": 38790,
+       "original": 160332,
+       "shared": 148144,
+       "moved_only": 5172
+      },
+      "older": {
+       "centres": 81088,
+       "zero": 5068,
+       "full": 5068,
+       "same": 7636,
+       "partial": 63316,
+       "history": 38010,
+       "original": 157108,
+       "shared": 144404,
+       "moved_only": 5068
+      }
+     },
+     "sha256": {
+      "original": "c9a17088b874208551377c9cbe795df6493c6d5f9af65c2da58842480a4a2f2c",
+      "shared": "c9a17088b874208551377c9cbe795df6493c6d5f9af65c2da58842480a4a2f2c",
+      "trace_old": "3fe900efadf5f424672407e02a9979b38840f03b8c23adfca20087946a8f901d",
+      "trace_new": "aed0d5ce10bd97945d865c9d5a53259725102062f015e5df64fbf4f33cc01734"
+     }
+    },
+    {
+     "channels": 491520,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 163840,
+       "zero": 10240,
+       "full": 10240,
+       "same": 43562,
+       "partial": 99798,
+       "history": 76800,
+       "original": 317440,
+       "shared": 263638,
+       "moved_only": 10240
+      },
+      "age0": {
+       "centres": 82752,
+       "zero": 5172,
+       "full": 5172,
+       "same": 21982,
+       "partial": 50426,
+       "history": 38790,
+       "original": 160332,
+       "shared": 133178,
+       "moved_only": 5172
+      },
+      "older": {
+       "centres": 81088,
+       "zero": 5068,
+       "full": 5068,
+       "same": 21580,
+       "partial": 49372,
+       "history": 38010,
+       "original": 157108,
+       "shared": 130460,
+       "moved_only": 5068
+      }
+     },
+     "sha256": {
+      "original": "72466ad63c3125c4b128be2b073a2b704ed75f99c5b830d5b437c53e07f87cd0",
+      "shared": "72466ad63c3125c4b128be2b073a2b704ed75f99c5b830d5b437c53e07f87cd0",
+      "trace_old": "0ad876389f3c8c395b583a9832dc30827c9d877075a6de1cb28d21ddab55db7d",
+      "trace_new": "840bc913b29046bf878771ce38a63e8ac65b1a58e854fe8875d538a5dfe56ec6"
+     }
+    }
+   ],
+   "total": {
+    "channels": 983040,
+    "different": 0,
+    "numeric": 0,
+    "over": 0,
+    "fp16": 0,
+    "rgb8": 0,
+    "peak": 0.0,
+    "paths": {
+     "all": {
+      "centres": 327680,
+      "zero": 20480,
+      "full": 20480,
+      "same": 58214,
+      "partial": 228506,
+      "history": 153600,
+      "original": 634880,
+      "shared": 556186,
+      "moved_only": 20480
+     },
+     "age0": {
+      "centres": 165504,
+      "zero": 10344,
+      "full": 10344,
+      "same": 28998,
+      "partial": 115818,
+      "history": 77580,
+      "original": 320664,
+      "shared": 281322,
+      "moved_only": 10344
+     },
+     "older": {
+      "centres": 162176,
+      "zero": 10136,
+      "full": 10136,
+      "same": 29216,
+      "partial": 112688,
+      "history": 76020,
+      "original": 314216,
+      "shared": 274864,
+      "moved_only": 10136
+     }
+    }
+   }
+  },
+  "crown": {
+   "input_sha256": "8ef31b2677e62ebcef56b834ead75daf4ce88a707ec571ae6b57857ca6194863",
+   "phases": [
+    {
+     "channels": 497664,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 165888,
+       "zero": 165888,
+       "full": 0,
+       "same": 0,
+       "partial": 0,
+       "history": 82944,
+       "original": 165888,
+       "shared": 165888,
+       "moved_only": 0
+      },
+      "age0": {
+       "centres": 55296,
+       "zero": 55296,
+       "full": 0,
+       "same": 0,
+       "partial": 0,
+       "history": 27648,
+       "original": 55296,
+       "shared": 55296,
+       "moved_only": 0
+      },
+      "older": {
+       "centres": 110592,
+       "zero": 110592,
+       "full": 0,
+       "same": 0,
+       "partial": 0,
+       "history": 55296,
+       "original": 110592,
+       "shared": 110592,
+       "moved_only": 0
+      }
+     },
+     "sha256": {
+      "original": "89296319756f06811560f8e81e909e5fa4fc15e00bd91863cacce1da46b2dc33",
+      "shared": "89296319756f06811560f8e81e909e5fa4fc15e00bd91863cacce1da46b2dc33",
+      "trace_old": "b17234931301358c03aab7d6ee7aedbefaa6174ddf15593e3e532688acd874c5",
+      "trace_new": "b17234931301358c03aab7d6ee7aedbefaa6174ddf15593e3e532688acd874c5"
+     }
+    },
+    {
+     "channels": 497664,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 165888,
+       "zero": 165888,
+       "full": 0,
+       "same": 0,
+       "partial": 0,
+       "history": 82944,
+       "original": 165888,
+       "shared": 165888,
+       "moved_only": 0
+      },
+      "age0": {
+       "centres": 55296,
+       "zero": 55296,
+       "full": 0,
+       "same": 0,
+       "partial": 0,
+       "history": 27648,
+       "original": 55296,
+       "shared": 55296,
+       "moved_only": 0
+      },
+      "older": {
+       "centres": 110592,
+       "zero": 110592,
+       "full": 0,
+       "same": 0,
+       "partial": 0,
+       "history": 55296,
+       "original": 110592,
+       "shared": 110592,
+       "moved_only": 0
+      }
+     },
+     "sha256": {
+      "original": "05277949ab50ef6ee5dddbedcce28c4b36e6d01e938df47954537e47ac4a2fa4",
+      "shared": "05277949ab50ef6ee5dddbedcce28c4b36e6d01e938df47954537e47ac4a2fa4",
+      "trace_old": "b17234931301358c03aab7d6ee7aedbefaa6174ddf15593e3e532688acd874c5",
+      "trace_new": "b17234931301358c03aab7d6ee7aedbefaa6174ddf15593e3e532688acd874c5"
+     }
+    }
+   ],
+   "total": {
+    "channels": 995328,
+    "different": 0,
+    "numeric": 0,
+    "over": 0,
+    "fp16": 0,
+    "rgb8": 0,
+    "peak": 0.0,
+    "paths": {
+     "all": {
+      "centres": 331776,
+      "zero": 331776,
+      "full": 0,
+      "same": 0,
+      "partial": 0,
+      "history": 165888,
+      "original": 331776,
+      "shared": 331776,
+      "moved_only": 0
+     },
+     "age0": {
+      "centres": 110592,
+      "zero": 110592,
+      "full": 0,
+      "same": 0,
+      "partial": 0,
+      "history": 55296,
+      "original": 110592,
+      "shared": 110592,
+      "moved_only": 0
+     },
+     "older": {
+      "centres": 221184,
+      "zero": 221184,
+      "full": 0,
+      "same": 0,
+      "partial": 0,
+      "history": 110592,
+      "original": 221184,
+      "shared": 221184,
+      "moved_only": 0
+     }
+    }
+   }
+  },
+  "glade": {
+   "input_sha256": "455a4930bf84910850cb7d77c67dab1e6966ad4be98ba33b8f62866a893356d8",
+   "phases": [
+    {
+     "channels": 497664,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 165888,
+       "zero": 55296,
+       "full": 55296,
+       "same": 0,
+       "partial": 55296,
+       "history": 55296,
+       "original": 276480,
+       "shared": 221184,
+       "moved_only": 55296
+      },
+      "age0": {
+       "centres": 55296,
+       "zero": 18432,
+       "full": 18432,
+       "same": 0,
+       "partial": 18432,
+       "history": 18432,
+       "original": 92160,
+       "shared": 73728,
+       "moved_only": 18432
+      },
+      "older": {
+       "centres": 110592,
+       "zero": 36864,
+       "full": 36864,
+       "same": 0,
+       "partial": 36864,
+       "history": 36864,
+       "original": 184320,
+       "shared": 147456,
+       "moved_only": 36864
+      }
+     },
+     "sha256": {
+      "original": "938ae8e4e5e09fb2722372598c0468848a0bd491c77561879c03c32f38647b23",
+      "shared": "938ae8e4e5e09fb2722372598c0468848a0bd491c77561879c03c32f38647b23",
+      "trace_old": "c57cd2eb24cb9429f972c1ca4099ed83ce3792463f0c2cd2cffd1cba4b144efd",
+      "trace_new": "1b26e3ceea44d9d3235b934bd3920395aaa58a5bd19767d7e1beae42a15c4d10"
+     }
+    },
+    {
+     "channels": 497664,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 165888,
+       "zero": 55296,
+       "full": 55296,
+       "same": 0,
+       "partial": 55296,
+       "history": 55296,
+       "original": 276480,
+       "shared": 221184,
+       "moved_only": 55296
+      },
+      "age0": {
+       "centres": 55296,
+       "zero": 18432,
+       "full": 18432,
+       "same": 0,
+       "partial": 18432,
+       "history": 18432,
+       "original": 92160,
+       "shared": 73728,
+       "moved_only": 18432
+      },
+      "older": {
+       "centres": 110592,
+       "zero": 36864,
+       "full": 36864,
+       "same": 0,
+       "partial": 36864,
+       "history": 36864,
+       "original": 184320,
+       "shared": 147456,
+       "moved_only": 36864
+      }
+     },
+     "sha256": {
+      "original": "0faa45587a5adf26b4ca3626f8c48d45f607fd1954b07102d74d2262beb1efc2",
+      "shared": "0faa45587a5adf26b4ca3626f8c48d45f607fd1954b07102d74d2262beb1efc2",
+      "trace_old": "c57cd2eb24cb9429f972c1ca4099ed83ce3792463f0c2cd2cffd1cba4b144efd",
+      "trace_new": "1b26e3ceea44d9d3235b934bd3920395aaa58a5bd19767d7e1beae42a15c4d10"
+     }
+    }
+   ],
+   "total": {
+    "channels": 995328,
+    "different": 0,
+    "numeric": 0,
+    "over": 0,
+    "fp16": 0,
+    "rgb8": 0,
+    "peak": 0.0,
+    "paths": {
+     "all": {
+      "centres": 331776,
+      "zero": 110592,
+      "full": 110592,
+      "same": 0,
+      "partial": 110592,
+      "history": 110592,
+      "original": 552960,
+      "shared": 442368,
+      "moved_only": 110592
+     },
+     "age0": {
+      "centres": 110592,
+      "zero": 36864,
+      "full": 36864,
+      "same": 0,
+      "partial": 36864,
+      "history": 36864,
+      "original": 184320,
+      "shared": 147456,
+      "moved_only": 36864
+     },
+     "older": {
+      "centres": 221184,
+      "zero": 73728,
+      "full": 73728,
+      "same": 0,
+      "partial": 73728,
+      "history": 73728,
+      "original": 368640,
+      "shared": 294912,
+      "moved_only": 73728
+     }
+    }
+   }
+  },
+  "bough": {
+   "input_sha256": "4c19fce6e49b89c02c39e7df7d7ed2c7f0d21f424d9c91a2265140bf6ddb46d0",
+   "phases": [
+    {
+     "channels": 476280,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 158760,
+       "zero": 22680,
+       "full": 22680,
+       "same": 0,
+       "partial": 113400,
+       "history": 68040,
+       "original": 294840,
+       "shared": 272160,
+       "moved_only": 22680
+      },
+      "age0": {
+       "centres": 52920,
+       "zero": 7560,
+       "full": 7560,
+       "same": 0,
+       "partial": 37800,
+       "history": 22680,
+       "original": 98280,
+       "shared": 90720,
+       "moved_only": 7560
+      },
+      "older": {
+       "centres": 105840,
+       "zero": 15120,
+       "full": 15120,
+       "same": 0,
+       "partial": 75600,
+       "history": 45360,
+       "original": 196560,
+       "shared": 181440,
+       "moved_only": 15120
+      }
+     },
+     "sha256": {
+      "original": "c7cd47905671f99c37e394f36b4013397da77e3dee5d79a4f132882f8fb9b5e1",
+      "shared": "c7cd47905671f99c37e394f36b4013397da77e3dee5d79a4f132882f8fb9b5e1",
+      "trace_old": "130f9381ba7aca609a731382030652b312bd0a573095dcd72c79a77367547d65",
+      "trace_new": "1610384a86c632fff7331258bf588131cb8fbb3e8c855b22c6a200e07d80d74c"
+     }
+    },
+    {
+     "channels": 476280,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 158760,
+       "zero": 22680,
+       "full": 22680,
+       "same": 0,
+       "partial": 113400,
+       "history": 68040,
+       "original": 294840,
+       "shared": 272160,
+       "moved_only": 22680
+      },
+      "age0": {
+       "centres": 52920,
+       "zero": 7560,
+       "full": 7560,
+       "same": 0,
+       "partial": 37800,
+       "history": 22680,
+       "original": 98280,
+       "shared": 90720,
+       "moved_only": 7560
+      },
+      "older": {
+       "centres": 105840,
+       "zero": 15120,
+       "full": 15120,
+       "same": 0,
+       "partial": 75600,
+       "history": 45360,
+       "original": 196560,
+       "shared": 181440,
+       "moved_only": 15120
+      }
+     },
+     "sha256": {
+      "original": "0865d3a201825b255549a9af697d73d3835a76274a4944d937cc64b52a9d2c67",
+      "shared": "0865d3a201825b255549a9af697d73d3835a76274a4944d937cc64b52a9d2c67",
+      "trace_old": "130f9381ba7aca609a731382030652b312bd0a573095dcd72c79a77367547d65",
+      "trace_new": "1610384a86c632fff7331258bf588131cb8fbb3e8c855b22c6a200e07d80d74c"
+     }
+    }
+   ],
+   "total": {
+    "channels": 952560,
+    "different": 0,
+    "numeric": 0,
+    "over": 0,
+    "fp16": 0,
+    "rgb8": 0,
+    "peak": 0.0,
+    "paths": {
+     "all": {
+      "centres": 317520,
+      "zero": 45360,
+      "full": 45360,
+      "same": 0,
+      "partial": 226800,
+      "history": 136080,
+      "original": 589680,
+      "shared": 544320,
+      "moved_only": 45360
+     },
+     "age0": {
+      "centres": 105840,
+      "zero": 15120,
+      "full": 15120,
+      "same": 0,
+      "partial": 75600,
+      "history": 45360,
+      "original": 196560,
+      "shared": 181440,
+      "moved_only": 15120
+     },
+     "older": {
+      "centres": 211680,
+      "zero": 30240,
+      "full": 30240,
+      "same": 0,
+      "partial": 151200,
+      "history": 90720,
+      "original": 393120,
+      "shared": 362880,
+      "moved_only": 30240
+     }
+    }
+   }
+  },
+  "orchard": {
+   "input_sha256": "dd31db4ef7873f8533c889f56c70466606cf1b300b82199d611b44629fcd33d2",
+   "phases": [
+    {
+     "channels": 518400,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 172800,
+       "zero": 86400,
+       "full": 21600,
+       "same": 0,
+       "partial": 64800,
+       "history": 43200,
+       "original": 259200,
+       "shared": 237600,
+       "moved_only": 21600
+      },
+      "age0": {
+       "centres": 21600,
+       "zero": 21600,
+       "full": 0,
+       "same": 0,
+       "partial": 0,
+       "history": 0,
+       "original": 21600,
+       "shared": 21600,
+       "moved_only": 0
+      },
+      "older": {
+       "centres": 151200,
+       "zero": 64800,
+       "full": 21600,
+       "same": 0,
+       "partial": 64800,
+       "history": 43200,
+       "original": 237600,
+       "shared": 216000,
+       "moved_only": 21600
+      }
+     },
+     "sha256": {
+      "original": "a77067e794a2fb300ca4d05e3742b731a601158b5c76bf27e10fdcff2ed01d9e",
+      "shared": "a77067e794a2fb300ca4d05e3742b731a601158b5c76bf27e10fdcff2ed01d9e",
+      "trace_old": "45586a9e27c339e456b3d6c9e9c51389970df438997cfc7c4ef1cdc56c9ef553",
+      "trace_new": "2e4e9b285d11c15ef30100a9a1b8870aae710d6d2d43896e73072498b9b20b0e"
+     }
+    },
+    {
+     "channels": 518400,
+     "different": 0,
+     "numeric": 0,
+     "peak": 0.0,
+     "over": 0,
+     "fp16": 0,
+     "rgb8": 0,
+     "first": null,
+     "paths": {
+      "all": {
+       "centres": 172800,
+       "zero": 86400,
+       "full": 21600,
+       "same": 0,
+       "partial": 64800,
+       "history": 43200,
+       "original": 259200,
+       "shared": 237600,
+       "moved_only": 21600
+      },
+      "age0": {
+       "centres": 21600,
+       "zero": 21600,
+       "full": 0,
+       "same": 0,
+       "partial": 0,
+       "history": 0,
+       "original": 21600,
+       "shared": 21600,
+       "moved_only": 0
+      },
+      "older": {
+       "centres": 151200,
+       "zero": 64800,
+       "full": 21600,
+       "same": 0,
+       "partial": 64800,
+       "history": 43200,
+       "original": 237600,
+       "shared": 216000,
+       "moved_only": 21600
+      }
+     },
+     "sha256": {
+      "original": "1849022587680c305ef40e5b609e52d9cc65221dabff998bddb2494ba7f0d37e",
+      "shared": "1849022587680c305ef40e5b609e52d9cc65221dabff998bddb2494ba7f0d37e",
+      "trace_old": "45586a9e27c339e456b3d6c9e9c51389970df438997cfc7c4ef1cdc56c9ef553",
+      "trace_new": "2e4e9b285d11c15ef30100a9a1b8870aae710d6d2d43896e73072498b9b20b0e"
+     }
+    }
+   ],
+   "total": {
+    "channels": 1036800,
+    "different": 0,
+    "numeric": 0,
+    "over": 0,
+    "fp16": 0,
+    "rgb8": 0,
+    "peak": 0.0,
+    "paths": {
+     "all": {
+      "centres": 345600,
+      "zero": 172800,
+      "full": 43200,
+      "same": 0,
+      "partial": 129600,
+      "history": 86400,
+      "original": 518400,
+      "shared": 475200,
+      "moved_only": 43200
+     },
+     "age0": {
+      "centres": 43200,
+      "zero": 43200,
+      "full": 0,
+      "same": 0,
+      "partial": 0,
+      "history": 0,
+      "original": 43200,
+      "shared": 43200,
+      "moved_only": 0
+     },
+     "older": {
+      "centres": 302400,
+      "zero": 129600,
+      "full": 43200,
+      "same": 0,
+      "partial": 129600,
+      "history": 86400,
+      "original": 475200,
+      "shared": 432000,
+      "moved_only": 43200
+     }
+    }
+   }
+  }
+ },
+ "summary": {
+  "channels": 13264080,
+  "different": 0,
+  "numeric": 0,
+  "over": 0,
+  "fp16": 0,
+  "rgb8": 0,
+  "peak": 0.0,
+  "paths": {
+   "all": {
+    "centres": 4421360,
+    "zero": 1187232,
+    "full": 578400,
+    "same": 155488,
+    "partial": 2500240,
+    "history": 2283636,
+    "original": 7655488,
+    "shared": 6921600,
+    "moved_only": 578400
+   },
+   "age0": {
+    "centres": 1884660,
+    "zero": 494448,
+    "full": 243404,
+    "same": 71800,
+    "partial": 1075008,
+    "history": 1015757,
+    "original": 3274872,
+    "shared": 2959668,
+    "moved_only": 243404
+   },
+   "older": {
+    "centres": 2536700,
+    "zero": 692784,
+    "full": 334996,
+    "same": 83688,
+    "partial": 1425232,
+    "history": 1267879,
+    "original": 4380616,
+    "shared": 3961932,
+    "moved_only": 334996
+   }
+  }
+ },
+ "sources": {
+  "FASTPAIR-PLAN.md": "24bb5c82abf8029c35350736d815d4a18fd2b9f0a57a6619a2a488cdfc1fcb61",
+  "fastpair.py": "354d5b940480fbe80ca00ffe2e1ec812dda7ae7efb88f15b69db4354254ee609",
+  "test_fastpair.py": "2a5bb27bcd809a5a62bb1dd781681d0cac35973ca01e7ba146ab7f2c08136ed6",
+  "orchardparity.py": "43bcc9e3ddcb8e9e1c4eb97d1e805b4166c69033f60d9f7028cd07810bc7c2f6",
+  "boughparity.py": "40c593c499a958f0981e31969306c71c07204f61f35b06e7dc58bd3f1d9ec639",
+  "gladeparity.py": "957ec1d625dfc4e9c19a330b0f967c42ee6b99cd50ca3683dc4d07a304d10bb6",
+  "crownparity.py": "1f56af9d634d112cf6fade474ddf0e698b7ee9cd807de1f19187265e2bab2d7c",
+  "groveparity.py": "ab505969b9bf9bc3816af5740e4bb765f1d987c8b05df128b66b420d63ee723f",
+  "lockparity.py": "8e4d500da952682878e5a5a4a08a4d3769313680cb97e0dde13f2cd9a8bdccf5",
+  "supportparity.py": "599447fd71a7a651dd6dcd6c24fb8e58728468a25eedc2b86f0ee41a1877768d",
+  "spectrumparity.py": "796ca0ee793c7ecc33e1656d2d35f338b0065878083c60b4baaaec3cd7db31ab",
+  "bandparity.py": "a4f54ab3d67e7227f6da499f6de83151cbb7e92a143d1df539520378c546b14f",
+  "jointparity.py": "8a8a876d6d83b84e46425c09f3a4d55544445fb7716b3ea0fea1cec93b0a2a9d",
+  "echoparity.py": "883f3d639cbea7ba2ba66daece03bb633c9f97cf0a3424ae4a2c574c947c8a54",
+  "parity.py": "5c07778530b957a40357e252f271bbdd807f2d1f6eea930f26d167c6744c4123",
+  "parity.cpp": "e80fa8ba104feb664458a982504d97f319adecd7f29681a1f236ac42c1d11351",
+  "../koruma/shadercheck.py": "f4cf96718537d21a102377015fa1ae649985760378898c69e0403a2fd729f787",
+  "evidence/parity_orchard.json": "c5d8bae3b0c8fb2732150c64576b4c88fa31ab9d9b092e7c5968d9426642e1a8",
+  "evidence/cost-orchard.json": "8a3b53dbc5ba0c207b6c31a000d204476d3e6b2f91c8471dd787e2dc77b709c7"
+ },
+ "strength": 3.0,
+ "driver": "llvmpipe (LLVM 20.1.2, 256 bits)",
+ "limit": 0.0001,
+ "numpy": "2.3.5",
+ "compiler": "Glslang Version: 11:15.2.0",
+ "costs": {
+  "full": {
+   "original": {
+    "base": {
+     "sha256": "1fe564f59514da8141ba3a79f69138f05cea5ffa3a88e9e923f053e817e4326e",
+     "bytes": 369500,
+     "counts": {
+      "image_reads": 173,
+      "image_writes": 47,
+      "barriers": 18,
+      "math": 1955,
+      "branches": 472,
+      "loads": 4780,
+      "stores": 2355,
+      "function_calls": 303,
+      "total": 22867
+     },
+     "loops": 81,
+     "interface": "79ce1a74662aa9a790dfcbad3a2170c54f8f757a2d9843b10c0819406d5b5736",
+     "picture": {
+      "image_reads": 0,
+      "image_writes": 0,
+      "barriers": 0,
+      "math": 423,
+      "branches": 10,
+      "loads": 432,
+      "stores": 194,
+      "function_calls": 8,
+      "total": 1376
+     },
+     "layout": {
+      "bindings": [
+       [
+        0,
+        0
+       ],
+       [
+        0,
+        1
+       ],
+       [
+        0,
+        2
+       ],
+       [
+        0,
+        3
+       ],
+       [
+        0,
+        4
+       ],
+       [
+        0,
+        5
+       ],
+       [
+        0,
+        6
+       ],
+       [
+        0,
+        7
+       ],
+       [
+        0,
+        8
+       ],
+       [
+        0,
+        9
+       ],
+       [
+        0,
+        10
+       ],
+       [
+        0,
+        11
+       ],
+       [
+        0,
+        12
+       ],
+       [
+        0,
+        13
+       ],
+       [
+        0,
+        14
+       ],
+       [
+        0,
+        15
+       ],
+       [
+        0,
+        16
+       ],
+       [
+        0,
+        17
+       ],
+       [
+        0,
+        18
+       ],
+       [
+        0,
+        19
+       ],
+       [
+        0,
+        20
+       ],
+       [
+        0,
+        21
+       ],
+       [
+        0,
+        22
+       ],
+       [
+        0,
+        23
+       ],
+       [
+        0,
+        24
+       ],
+       [
+        0,
+        25
+       ],
+       [
+        0,
+        26
+       ],
+       [
+        0,
+        27
+       ],
+       [
+        0,
+        28
+       ],
+       [
+        0,
+        29
+       ],
+       [
+        0,
+        30
+       ],
+       [
+        0,
+        31
+       ],
+       [
+        0,
+        36
+       ],
+       [
+        0,
+        37
+       ],
+       [
+        0,
+        38
+       ],
+       [
+        0,
+        39
+       ],
+       [
+        0,
+        40
+       ],
+       [
+        0,
+        41
+       ],
+       [
+        0,
+        42
+       ],
+       [
+        0,
+        43
+       ],
+       [
+        0,
+        44
+       ],
+       [
+        0,
+        45
+       ],
+       [
+        0,
+        46
+       ],
+       [
+        0,
+        47
+       ]
+      ],
+      "push": [
+       [
+        0,
+        0
+       ],
+       [
+        1,
+        8
+       ],
+       [
+        2,
+        16
+       ],
+       [
+        3,
+        24
+       ],
+       [
+        4,
+        32
+       ],
+       [
+        5,
+        36
+       ],
+       [
+        6,
+        40
+       ],
+       [
+        7,
+        44
+       ],
+       [
+        8,
+        48
+       ],
+       [
+        9,
+        52
+       ],
+       [
+        10,
+        56
+       ],
+       [
+        11,
+        64
+       ],
+       [
+        12,
+        72
+       ],
+       [
+        13,
+        76
+       ],
+       [
+        14,
+        80
+       ]
+      ],
+      "spec": [
+       0,
+       1
+      ]
+     }
+    },
+    "perf": {
+     "sha256": "80a7bc845b243ec6434c3f62f31a37870a614f44d298e5ccebd1d626874df586",
+     "bytes": 766984,
+     "counts": {
+      "image_reads": 674,
+      "image_writes": 131,
+      "barriers": 15,
+      "math": 11161,
+      "branches": 1787,
+      "loads": 2220,
+      "stores": 524,
+      "function_calls": 0,
+      "total": 42045
+     },
+     "loops": 126,
+     "interface": "ac0e9238632017b7ad76232bc8a09d87870864e8a1b83be1cb730334c9f4c7e5",
+     "picture": null,
+     "layout": {
+      "bindings": [
+       [
+        0,
+        0
+       ],
+       [
+        0,
+        1
+       ],
+       [
+        0,
+        2
+       ],
+       [
+        0,
+        3
+       ],
+       [
+        0,
+        4
+       ],
+       [
+        0,
+        5
+       ],
+       [
+        0,
+        12
+       ],
+       [
+        0,
+        13
+       ],
+       [
+        0,
+        14
+       ],
+       [
+        0,
+        15
+       ],
+       [
+        0,
+        16
+       ],
+       [
+        0,
+        17
+       ],
+       [
+        0,
+        18
+       ],
+       [
+        0,
+        19
+       ],
+       [
+        0,
+        20
+       ],
+       [
+        0,
+        21
+       ],
+       [
+        0,
+        22
+       ],
+       [
+        0,
+        23
+       ],
+       [
+        0,
+        24
+       ],
+       [
+        0,
+        25
+       ],
+       [
+        0,
+        26
+       ],
+       [
+        0,
+        27
+       ],
+       [
+        0,
+        28
+       ],
+       [
+        0,
+        29
+       ],
+       [
+        0,
+        30
+       ],
+       [
+        0,
+        31
+       ],
+       [
+        0,
+        36
+       ],
+       [
+        0,
+        37
+       ],
+       [
+        0,
+        38
+       ],
+       [
+        0,
+        39
+       ],
+       [
+        0,
+        40
+       ],
+       [
+        0,
+        41
+       ],
+       [
+        0,
+        42
+       ],
+       [
+        0,
+        43
+       ],
+       [
+        0,
+        44
+       ],
+       [
+        0,
+        45
+       ],
+       [
+        0,
+        47
+       ]
+      ],
+      "push": [],
+      "spec": [
+       0,
+       1
+      ]
+     }
+    }
+   },
+   "shared": {
+    "base": {
+     "sha256": "1788203e2c9ba34b777b866caefda8ca889a0623222ec54d5381fcd05a44fe2c",
+     "bytes": 362180,
+     "counts": {
+      "image_reads": 173,
+      "image_writes": 47,
+      "barriers": 18,
+      "math": 1802,
+      "branches": 476,
+      "loads": 4677,
+      "stores": 2309,
+      "function_calls": 303,
+      "total": 22437
+     },
+     "loops": 82,
+     "interface": "79ce1a74662aa9a790dfcbad3a2170c54f8f757a2d9843b10c0819406d5b5736",
+     "picture": {
+      "image_reads": 0,
+      "image_writes": 0,
+      "barriers": 0,
+      "math": 270,
+      "branches": 14,
+      "loads": 329,
+      "stores": 148,
+      "function_calls": 8,
+      "total": 1075
+     },
+     "layout": {
+      "bindings": [
+       [
+        0,
+        0
+       ],
+       [
+        0,
+        1
+       ],
+       [
+        0,
+        2
+       ],
+       [
+        0,
+        3
+       ],
+       [
+        0,
+        4
+       ],
+       [
+        0,
+        5
+       ],
+       [
+        0,
+        6
+       ],
+       [
+        0,
+        7
+       ],
+       [
+        0,
+        8
+       ],
+       [
+        0,
+        9
+       ],
+       [
+        0,
+        10
+       ],
+       [
+        0,
+        11
+       ],
+       [
+        0,
+        12
+       ],
+       [
+        0,
+        13
+       ],
+       [
+        0,
+        14
+       ],
+       [
+        0,
+        15
+       ],
+       [
+        0,
+        16
+       ],
+       [
+        0,
+        17
+       ],
+       [
+        0,
+        18
+       ],
+       [
+        0,
+        19
+       ],
+       [
+        0,
+        20
+       ],
+       [
+        0,
+        21
+       ],
+       [
+        0,
+        22
+       ],
+       [
+        0,
+        23
+       ],
+       [
+        0,
+        24
+       ],
+       [
+        0,
+        25
+       ],
+       [
+        0,
+        26
+       ],
+       [
+        0,
+        27
+       ],
+       [
+        0,
+        28
+       ],
+       [
+        0,
+        29
+       ],
+       [
+        0,
+        30
+       ],
+       [
+        0,
+        31
+       ],
+       [
+        0,
+        36
+       ],
+       [
+        0,
+        37
+       ],
+       [
+        0,
+        38
+       ],
+       [
+        0,
+        39
+       ],
+       [
+        0,
+        40
+       ],
+       [
+        0,
+        41
+       ],
+       [
+        0,
+        42
+       ],
+       [
+        0,
+        43
+       ],
+       [
+        0,
+        44
+       ],
+       [
+        0,
+        45
+       ],
+       [
+        0,
+        46
+       ],
+       [
+        0,
+        47
+       ]
+      ],
+      "push": [
+       [
+        0,
+        0
+       ],
+       [
+        1,
+        8
+       ],
+       [
+        2,
+        16
+       ],
+       [
+        3,
+        24
+       ],
+       [
+        4,
+        32
+       ],
+       [
+        5,
+        36
+       ],
+       [
+        6,
+        40
+       ],
+       [
+        7,
+        44
+       ],
+       [
+        8,
+        48
+       ],
+       [
+        9,
+        52
+       ],
+       [
+        10,
+        56
+       ],
+       [
+        11,
+        64
+       ],
+       [
+        12,
+        72
+       ],
+       [
+        13,
+        76
+       ],
+       [
+        14,
+        80
+       ]
+      ],
+      "spec": [
+       0,
+       1
+      ]
+     }
+    },
+    "perf": {
+     "sha256": "5d3dcc3c2232b4512f72c7603236576643c4319d4f9fddab21878c43931900c2",
+     "bytes": 763636,
+     "counts": {
+      "image_reads": 674,
+      "image_writes": 131,
+      "barriers": 15,
+      "math": 11037,
+      "branches": 1790,
+      "loads": 2220,
+      "stores": 524,
+      "function_calls": 0,
+      "total": 41852
+     },
+     "loops": 127,
+     "interface": "1a826cb0c20ce3c35ad576f1e2ed74fbe677013229ed6eedc1d42c083c66ac3c",
+     "picture": null,
+     "layout": {
+      "bindings": [
+       [
+        0,
+        0
+       ],
+       [
+        0,
+        1
+       ],
+       [
+        0,
+        2
+       ],
+       [
+        0,
+        3
+       ],
+       [
+        0,
+        4
+       ],
+       [
+        0,
+        5
+       ],
+       [
+        0,
+        12
+       ],
+       [
+        0,
+        13
+       ],
+       [
+        0,
+        14
+       ],
+       [
+        0,
+        15
+       ],
+       [
+        0,
+        16
+       ],
+       [
+        0,
+        17
+       ],
+       [
+        0,
+        18
+       ],
+       [
+        0,
+        19
+       ],
+       [
+        0,
+        20
+       ],
+       [
+        0,
+        21
+       ],
+       [
+        0,
+        22
+       ],
+       [
+        0,
+        23
+       ],
+       [
+        0,
+        24
+       ],
+       [
+        0,
+        25
+       ],
+       [
+        0,
+        26
+       ],
+       [
+        0,
+        27
+       ],
+       [
+        0,
+        28
+       ],
+       [
+        0,
+        29
+       ],
+       [
+        0,
+        30
+       ],
+       [
+        0,
+        31
+       ],
+       [
+        0,
+        36
+       ],
+       [
+        0,
+        37
+       ],
+       [
+        0,
+        38
+       ],
+       [
+        0,
+        39
+       ],
+       [
+        0,
+        40
+       ],
+       [
+        0,
+        41
+       ],
+       [
+        0,
+        42
+       ],
+       [
+        0,
+        43
+       ],
+       [
+        0,
+        44
+       ],
+       [
+        0,
+        45
+       ],
+       [
+        0,
+        47
+       ]
+      ],
+      "push": [],
+      "spec": [
+       0,
+       1
+      ]
+     }
+    }
+   }
+  },
+  "includes": {
+   "rdna4/include/nr_style_grade_closed.glsl": "3cc2167dded01a71c503d56160ab52d001bf3923571510926e31da6c91742aef",
+   "rdna4/include/nr_style_grade.glsl": "0cd4f7ea620cfa96896f07b7fba817bfb6456d3bbfa1cef2586f6f21f93d9115",
+   "renodx-fast/pair_boost.glsl": "05b8f7776b77489f50fffd9c33ed27c3350a2e440dd63d8a8a3c3585924ef7f6"
+  }
+ }
+}
