@@ -8,6 +8,8 @@ import argparse
 import sys
 import numpy as np
 import alici
+import region
+import donors
 import select_depth
 import last_seen
 HERE = Path(__file__).resolve().parent
@@ -74,6 +76,10 @@ def method(name,planes,base,full):
     raw,flow,z=planes
     if name=='V3':
         return base,np.zeros(z.shape,np.uint8)
+    if name=='donors':
+        return donors.repair(raw,base,flow,z)
+    if name in ('region','region_pair'):
+        return region.repair(raw,base,flow,z,paired=(name=='region_pair'))
     if name=='same_surface':
         return last_seen.repair(raw,base,flow,z)
     if name=='depth2':
@@ -81,6 +87,32 @@ def method(name,planes,base,full):
     if name in ('local2','local2_noz'):
         return alici.repair(raw,base,flow,None if name.endswith('_noz') else z)
     raise ValueError(name)
+
+
+def boundaries(pair,control,planes):
+    """Cross-age gradients on the visible wall, absent from stripe.detail."""
+    z=planes[0][2]
+    age=np.zeros_like(z,np.uint8)
+    age[1:][z[1:]>z[:-1]]=1
+    age[1:][(z[1:]==z[:-1])&(age[:-1]==1)]=2
+    rows={}
+    for axis in (1,2):
+        a,b=(slice(None),)*axis+(slice(None,-1),),(slice(None),)*axis+(slice(1,None),)
+        keep=(age[a]!=age[b]) & (z[a]>.5) & (z[b]>.5)
+        def g(frame):
+            return frame[a][keep].astype('i4')-frame[b][keep]
+        v,u,v0,u0=map(g,(*pair,*control))
+        for label,f in [('rgb',lambda x:x),('colour',scoring.opponent)]:
+            x,y,ref,bare=map(f,(v,u,v0,u0))
+            row=rows.setdefault(label,{})
+            old=scoring.edges(ref,bare)
+            scoring.add(row,n=len(x),mae_sum=scoring.total(abs(x-y)),
+                        higher=scoring.total(np.abs(x-y).sum(-1)>np.abs(ref-bare).sum(-1)),
+                        lower=scoring.total(np.abs(x-y).sum(-1)<np.abs(ref-bare).sum(-1)))
+            for key,found in scoring.edges(x,y).items():
+                scoring.add(row,**{key:scoring.total(found),'added_'+key:scoring.total(found&~old[key])})
+    return rows
+
 
 
 def measure(name,planes,control,full):
@@ -100,6 +132,8 @@ def measure(name,planes,control,full):
         require(not i or not hits.any(), 'bare twin changed')
         if name.startswith('local'):
             require(np.abs(diff).max()<=1 and not np.any(np.diff(diff,axis=-1)),'RGB invariant')
+        if name!='depth2':
+            require(np.abs(diff).max()<=1,'step limit')
         pairs.append(out)
         audit.append(dict(total=int(hits.sum()),first=int(hits[reveal==1].sum()),second=int(hits[reveal==2].sum()),
                           outside=int(hits[reveal==0].sum()),peak=int(np.max(np.abs(diff))),
@@ -110,7 +144,7 @@ def measure(name,planes,control,full):
     for k in ('trail','reverse'):
         first[k]/=first['n']
     first['mae']=first.pop('absolute')/(3*first['n'])
-    data.update(changes=audit,first_two=first)
+    data.update(changes=audit,first_two=first,boundaries=boundaries(pairs,control,planes))
     return data
 
 
@@ -130,7 +164,7 @@ def analyse(root):
         full=pair('f')
         no_z=pair('n') if p=='3' else gain
         table=result['results'][p]={}
-        for name in ('V3','depth2','local2','same_surface','V3_noz','local2_noz'):
+        for name in ('V3','depth2','local2','same_surface','V3_noz','local2_noz','donors','region','region_pair'):
             base=no_z if name.endswith('_noz') else gain
             data=measure('V3' if name=='V3_noz' else name,planes,base,full)
             table[name]=data
