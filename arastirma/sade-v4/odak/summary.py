@@ -30,7 +30,7 @@ def summarize(motion,blind,phases=phases,labels=labels,transfer=None):
     assert transfer['transitions_per_mode']==dict(hue=221184,empty=442368)
     for phase,label in zip(phases,labels,strict=True):
         post='' if phase=='centre' else '_'+phase
-        model=phase if post else ''
+        model='joint' if phase=='jointfit' else phase if post else ''
         lines=read('lines'+post)
         stills=read('stills'+post)
         parity=read('parity'+post)
@@ -41,7 +41,7 @@ def summarize(motion,blind,phases=phases,labels=labels,transfer=None):
         assert lines['names']==controls+candidates
         assert parity['sha256']['candidate']==lines['sha256']['candidate']==sha(D/(model+'model.py'))
         assert parity['sha256']['shader']==sha(D/(model+'shader.py'))
-        specific=phase if phase in ('echo','residual','recovery','opening','invariant') else ''
+        specific='joint' if phase=='jointfit' else phase if phase in ('echo','residual','recovery','opening','invariant') else ''
         for k,p in [('test',specific+'parity.py'),('runner','parity.cpp')]:
             assert parity['sha256'][k]==sha(D/p)
         assert lines['groups']['normal']['n']==lines['groups']['isolated']['n']==192
