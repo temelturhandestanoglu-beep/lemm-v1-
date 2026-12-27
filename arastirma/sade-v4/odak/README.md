@@ -1,6 +1,12 @@
 # Odak • Sade V4 3,00
 
-## Güncel kayıt · 14 seri ve 55 aday
+## 15. seri sürüyor · Tek katkı
+
+[2.160 yerel Vulkan karesinde](GAPTRACE.md) 18 ışık olayının ilk karesindeki tüm merkezlerde önceki katkı geçersizdi. Ölçülen katkıyı tekrar kullanma tanısı ilk kare hatasını 4,69’dan 1,36’ya indirdi. Altı kare boyunca iki koyu koşulda hâlâ V3 gerisinde. Bu yalıtılmış ölçüm yeni adaylar için başarı sayılmaz.
+
+[15. seri planı](GAP-PLAN.md), [katsayılar](GAPFIT.md) ve [yeni bağımsız sınav](GLINT-SCENE.md) sonuçlar ölçülmeden sabitlendi. Zircon, Opal, Galena ve Umber derlendi. [Beş sayısal grupta](evidence/parity_gap.json) 23.766.912 kanalda ham eşik ihlali yok. Zircon’da bir yuvarlanmış kanal farklı. [Statik komut sayıları](evidence/cost-gap.json) fiziksel performans ölçümü sağlamıyor. Açık deneyleri tamamlamadan bu dört adayı bitmiş 55 adayla birleştirme.
+
+## Son tamamlanan kayıt · 14 seri ve 55 aday
 
 **V3 kullanımda kalıyor.** [Duyarlılık deneyinde](NULLSPACE.md) Helium 3,00 düz koyu yüzeyde ortalama izi %46,85 ve dalgalanmayı %24,19 düşürdü. Aynı yöntem ani ışıkta %27,87 daha yüksek hata verdi. Orta parlaklıkta iki karelik parlama sonrasında ilk kare hatası 5,76’dan 11,67 koda çıktı. İnce çizgilerde 470 yeni renk adımı var. N1 arttı, N3 toplu olarak azalsa da 288 bölgenin 204’ünde arttı. 3,00 geçmedi.
 
