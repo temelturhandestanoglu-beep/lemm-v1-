@@ -1,5 +1,16 @@
 # Odak • Sade V4 3,00
 
+## 21. seri · İlk kare
+
+[Özet ve karar](GLADE.md) · [Tekrarlama komutları](GLADE-REPLAY.md) · [Gerilemeler](evidence/glade_regressions.json) · [21. seri GitHub çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52064585406)
+
+**V3 kullanımda.** 83 V4 adayı incelendi. 42 CI işinde denetimler dahil 346.752 yazılımsal Vulkan karesi ölçüldü. Beech koyu düz duvarda izi %30,58 azalttı, dalgalanmayı %0,65 artırdı. [Prism](PRISM.md) karakter ve ışığı ayırdı. [NVIDIA sabit kareleri](GLADEENERGY.md) hiçbir stilde iki hedefin birlikte iyileşmediğini gösterdi. 3,00 geçişi reddedildi. Gerçek oyun ve RX 9070 XT ölçümleri eksik. 2,00 ve 1,00 bekliyor. Sürüm yayımlanmadı.
+
+## 22. seri öncesi · Parlaklık ve geçerli geçmiş
+
+- [İlk kare düzeltmesi](GLADESURFACE.md) kapanırken duvarda ek hata oluşuyor. [İki farklı eğri](ENERGYCURVE.md) bu hatayı düşürdü, ışık kazancını da azalttı. Base ağın düz duvarında düzeltme zaten sıfır. Geçerli geçmişteki dalgalanma ayrı inceleniyor.
+- [Ortak renk kodu](SPRIGJOINT.md) eğitimde üç stildeki sınırları korudu. P bir kod oynadığında saklanan renk sıçraması sıfıra indi, mutlak RGB sıçraması 388’e yükseldi. [Yeni yürüyüş ve duruş sahnesi](LATTICEWALL-SCENE.md) seçimden önce donduruldu. Eğitim bu girdiyi kullanmıyor.
+
 ## 20. seri tamamlandı · 3,00 geçişi reddedildi
 
 [İlk bakış ve sayılar](CROWN.md) · [Tekrarlama komutları](CROWN-REPLAY.md) · [Tüm gerilemeler](evidence/crown_regressions.json) · [20. seri GitHub çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52060236856)

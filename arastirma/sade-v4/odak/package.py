@@ -20,6 +20,7 @@ def main():
     series.add_argument('--katki',action='store_true')
     series.add_argument('--kontrast',action='store_true')
     series.add_argument('--yon',action='store_true')
+    series.add_argument('--ilk-kare',action='store_true')
     series.add_argument('--yuzey',action='store_true')
     series.add_argument('--tasima',action='store_true')
     series.add_argument('--destek',action='store_true')
@@ -53,8 +54,10 @@ git switch --detach {commit}
 python3 -B arastirma/sade-v4/odak/audit.py
 python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
 """.encode()
-    if args.merkez or args.akis or args.bant or args.duyarlilik or args.katki or args.kontrast or args.destek or args.yon or args.tasima or args.yuzey:
-        if args.yuzey:
+    if args.merkez or args.akis or args.bant or args.duyarlilik or args.katki or args.kontrast or args.destek or args.yon or args.tasima or args.yuzey or args.ilk_kare:
+        if args.ilk_kare:
+            from gladereport import build
+        elif args.yuzey:
             from crownreport import build
         elif args.tasima:
             from grovereport import build
@@ -78,7 +81,8 @@ python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
         header='Sade-V4-Tek-Katki.html' if args.katki else 'Sade-V4-Duyarlilik.html' if args.duyarlilik else 'Sade-V4-Bant.html' if args.bant else 'Sade-V4-Akis.html' if args.akis else 'Sade-V4-Merkez.html'
         if args.kontrast:header='Sade-V4-Kanal-Kontrasti.html'
         if args.destek:header='Sade-V4-Karsi-Katki.html'
-        if args.yuzey:header='Sade-V4-Yeni-Yuzey.html'
+        if args.ilk_kare:header='Sade-V4-Ilk-Kare.html'
+        elif args.yuzey:header='Sade-V4-Yeni-Yuzey.html'
         if args.tasima:header='Sade-V4-Tasinan-Renk.html'
         if args.yon:header='Sade-V4-Renk-Yonu.html'
         contents[header]=build().encode()
@@ -107,6 +111,9 @@ python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
         if args.yuzey:
             doc=doc.replace('Merkez ve renk tepkisi','Yeni yüzey').replace('jointreport.py','crownreport.py').replace('tonalaudit.py','crownaudit.py')
             doc=doc.replace('odak/README.md','odak/CROWN-REPLAY.md')
+        if args.ilk_kare:
+            doc=doc.replace('Merkez ve renk tepkisi','İlk kare').replace('jointreport.py','gladereport.py').replace('tonalaudit.py','gladeaudit.py')
+            doc=doc.replace('odak/README.md','odak/GLADE-REPLAY.md')
         contents['BASLA.txt']=doc.encode()
     contents['SHA256SUMS']=''.join(f'{digest(v)}  {k}\n'for k,v in sorted(contents.items())).encode()
     (dst/header).write_bytes(contents[header])
