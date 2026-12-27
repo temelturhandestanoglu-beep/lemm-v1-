@@ -12,7 +12,9 @@ def digest(data):return hashlib.sha256(data).hexdigest()
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('output',type=Path)
-    dst=p.parse_args().output.resolve()
+    p.add_argument('--merkez',action='store_true')
+    args=p.parse_args()
+    dst=args.output.resolve()
     dst.mkdir(exist_ok=True,parents=True)
     assert not git('status','--porcelain','--',prefix,workflow)
     commit=git('rev-parse','HEAD').decode().strip()
@@ -41,9 +43,18 @@ git switch --detach {commit}
 python3 -B arastirma/sade-v4/odak/audit.py
 python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
 """.encode()
+    if args.merkez:
+        from jointreport import build
+        contents.pop(header)
+        header='Sade-V4-Merkez.html'
+        contents[header]=build().encode()
+        doc=contents['BASLA.txt'].decode().replace('Sade-V4-Odak.html',header).replace('Odak araştırması','Merkez ve renk tepkisi')
+        doc=doc.replace('/report.py ','/jointreport.py ').replace('audit.py','tonalaudit.py')
+        doc=doc.replace('oluşturucusu oyun dosyası veya GPU gerektirmez.', 'oluşturucusu için Python, NumPy, SciPy, Pillow ve tam kaynak ağacı gerekir.')
+        contents['BASLA.txt']=doc.encode()
     contents['SHA256SUMS']=''.join(f'{digest(v)}  {k}\n'for k,v in sorted(contents.items())).encode()
     (dst/header).write_bytes(contents[header])
-    path=dst/'Sade-V4-Odak-Deneyleri.zip'
+    path=dst/(Path(header).stem+'-Deneyleri.zip')
     with zipfile.ZipFile(path,'w')as z:
         for key,val in sorted(contents.items()):
             z.writestr(zipfile.ZipInfo(key),val,compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)

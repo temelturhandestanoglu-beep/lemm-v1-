@@ -26,7 +26,7 @@ def inputs():
                  prior=HERE/"evidence/parity_jointfit.json")
     for k in ("jointmodel","jointfit","jointshader","jointparity","residualshader","echoshader",
               "fitshader","shader","residualmodel","tonalfit","tonalanchor","tonalbound","frontier"):
-        files[k]=HERE/(k+".py")
+        files["shader_parent" if k=="shader" else k]=HERE/(k+".py")
     for k in ("weights","gradweights","jointweights","residualweights","tonalfit","tonalanchor","tonalmoments"):
         files["evidence/"+k+".json"]=HERE/"evidence"/(k+".json")
     return {k:sha(p) for k,p in files.items()}

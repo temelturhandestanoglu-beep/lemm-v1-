@@ -14,7 +14,7 @@ import tonalparity as test
 from parity import HERE,ROOT,LIMIT,SEED,F32,sha
 
 BASE=HERE/"evidence/parity_tonal.json"
-ORIGINAL="7c173908c0dd74d8b6e9971b98176290dfc57c0d6c5f66cadc6568ca693dbb1a"
+ORIGINAL="ed0156e8c2f41c0c9811d0d981fe45464cc05ae5fad9daad3542292b4cc8cc44"
 CASES=("original","mean_v","mean_v_relief")
 
 

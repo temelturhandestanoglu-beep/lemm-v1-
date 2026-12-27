@@ -12,6 +12,14 @@ NEW = groups['jointfit'][1].split()
 SERIES = phases+list(audit.extras)+['jointfit']
 
 
+def keep_extrema(motion,bad):
+    for scene,methods in motion['scores'].items():
+        for name,losses in bad.items():
+            for key,metric in methods[name].items():
+                if 'V3' in metric and metric['V3']['worse']:
+                    losses[scene+'/'+key]=metric['V3']['worse']
+
+
 def main_scores():
     raw = json.loads(json.dumps(replay(SERIES),allow_nan=False))
     assert len(raw['files'])==20 and all(f['negative']==9 for f in raw['files'].values())
@@ -22,6 +30,7 @@ def main_scores():
     finally:
         del audit.extras['jointfit']
     assert rows[:2]==read('all')[:2] and list(bad)==NEW
+    keep_extrema(raw,bad)
     write('joint_summary',rows)
     (E/'joint_motion.json').write_text(json.dumps(raw,separators=(',',':'),allow_nan=False)+'\n')
     return rows,bad

@@ -1,8 +1,16 @@
 # Odak • Sade V4 3,00
 
+## Güncel kayıt · 11 seri ve 43 aday
+
+**V3 kullanımda kalıyor.** [Merkez ve renk tepkisi](MERKEZ.md) en yeni karşılaştırmayı, [tekrar adımları](MERKEZ-REPLAY.md) tüm doğrulamayı içerir. Ürün değişmedi, sürüm yayımlanmadı. İki araştırma serisi, 22 GitHub Actions işinin toplam 181.632 yazılımsal Vulkan karesine dahil. 3,00 henüz geçmedi. Diğer iki güç düzeyi bağımsız değerlendirmeye açılmadı.
+
+Ochre yedi hareket ve ışık ortalamasında V3’ü geçti. Buna karşılık koyu düz duvarda sekiz koşulun beşinde dalgalanma arttı. N1 görüntü hatası ve yeni renk adımları da arttı. [120 yeni akışta](UNSEEN.md) ve [iki katkı da güncelken](SYNCED.md) sınadık. Yeni mimaride öncelik koyu yüzeyin tam güncel renk cevabını düzeltmek. Önceki iki seriyle [bölgesel etki](TONALENERGY.md), [sayıların tutarlılığı](TONALPARITY.md), [açılma ve gölge](CONTACT.md), [işaretin çıkarılması](JOINTDIAG.md), [43.200 kare uzun hareket](JOINTLONG.md) ve [176 akış](SURFACE-CPU.md) karşılaştırmalarını koru.
+
+## Önceki kayıt · İlk dokuz seri
+
 **V3 kullanımda kalıyor.** Dokuz serideki 35 adayın her birinde [ölçülmüş bir gerileme](evidence/all_regressions.json) var. 1,00 ve 2,00 yalnız kilit kontrolü olarak çalıştı. Bağımsız değerlendirmeleri 3,00 geçişinden sonra yapılacak. Üründe veya ayarlarda değişiklik yok.
 
-## Son sonuç
+## Dokuzuncu serinin sonucu
 
 Dokuzuncu seride Combined, düz koyu yüzeydeki ortalama izi %3,87 ve koyu dokudaki ortalama izi %17,52 azalttı. Aynı yüzeylerdeki dalgalanma sırasıyla %3,07 ve %6,31 arttı. Düz yüzeyde sekiz koşulun dördünde iz de arttı. Tek Witcher 3 sahnesinde N3 hatası %16,61 azaldı, N1 hatası %23,49 arttı. [Ölçümler ve uç değerler](INVARIANCE.md). Bu bulgulardan sonra [ayrı yüzey sınavının](SURFACE.md) kapsamı belirlendi.
 
@@ -39,7 +47,7 @@ Gerçek NVIDIA görüntü eşlemesi ve RX 9070 XT oyun deneyi eksik. Ortalama ve
 
 [Açılma serisi](OPENING.md) geçmişi geçersiz olan yüzeylerde aynı karedeki artışlardan eksik olanı kestirdi. Dört adayın tamamında düz koyu zeminin dalgalanması 8/8 koşulda arttı. [Eğik yarıklarla eklenen yerel sınavda](DIAGONAL.md) yine 8/8 kayıp var. Bu sınavdaki 1.536 kare CI toplamına dahil edilmedi. [En kötü konumlar](WORST.md) kamera, yaprak ve iki nesneli açılma deneylerinde ayrı incelendi. Örneğin Settle’ın 42.480 karede RGB hatası azalsa da kamera duruşunda V3’ün renk farkı sabitken bir pikselde 20 kodluk renk sıçraması oluştu.
 
-## Sonraki araştırma için bulgular
+## Dokuzuncu serideki bulgular
 
 [5.983.618 eşlenmiş piksel geçişinde](ATTRIBUTION.md) son artışa girmeden önceki ve sonraki renk farklarını ayırdık. Radial için 46.002 olayın 45.389'unda girişteki adım bir kodu aşmıyordu. [Toplam serisi](INVARIANCE.md), aynı ham toplamın iki faz arasında nasıl bölündüğünden bağımsız bir yanıt üretti. Buna karşılık 65.536 çiftte aynı RGB8 değerinin farklı kesirleri dört yöntemde de iki veya üç kodluk yeni renk adımlarına yol açtı. Simetrik sınırı etkinleştirmeyen örnekler bile her adayın olaylarının %96'dan fazlasını açıklıyor. Çözüm için yalnızca sınırı değiştirmek yeterli görünmüyor.
 

@@ -59,7 +59,7 @@ def verify_new(items,bad,special,motion):
         check[name]=dict(maximum=max(s['max_rgb8']for s in rows),count=count)
         if count:bad[name]['parity/disabled/rounding']=count
 
-def detail(phase,motion):
+def detail(phase,motion,*,collect_rejected=False):
     current=read('blind_'+phase)
     assert current['controls_sha256']==sha(E/'blind-controls.json') and len(current['cases'])==48
     for p,h in current['candidates'].items():assert sha(D/p)==h
@@ -73,8 +73,9 @@ def detail(phase,motion):
                 a=case[code][k]
                 assert v==(a[:2] if isinstance(v,list) else a)
     wire=read('transfer_'+phase)
-    items=summarize(motion,current,[phase],[extras[phase]],wire)
     failures=defects(motion,current,[phase],wire)
+    items=summarize(motion,current,[phase],[extras[phase]],wire,
+                    rejections=failures if collect_rejected else None)
     for row in items[2:]:
         if row['roundedDiff']:failures[row['name']]['parity/rounding']=row['roundedDiff']
     return items,failures

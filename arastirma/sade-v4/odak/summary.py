@@ -14,7 +14,7 @@ def read(name):return json.loads((E/(name+'.json')).read_text())
 def write(name,data):
     (E/(name+'.json')).write_text(json.dumps(data,indent=1,ensure_ascii=False,allow_nan=False)+'\n')
 
-def summarize(motion,blind,phases=phases,labels=labels,transfer=None):
+def summarize(motion,blind,phases=phases,labels=labels,transfer=None,*,rejections=None):
     summary=[]
     archive={}
     if transfer is None:
@@ -41,7 +41,7 @@ def summarize(motion,blind,phases=phases,labels=labels,transfer=None):
         assert lines['names']==controls+candidates
         assert parity['sha256']['candidate']==lines['sha256']['candidate']==sha(D/(model+'model.py'))
         assert parity['sha256']['shader']==sha(D/(model+'shader.py'))
-        specific='joint' if phase=='jointfit' else phase if phase in ('echo','residual','recovery','opening','invariant') else ''
+        specific='joint' if phase=='jointfit' else 'tonal' if phase=='tonal' else phase if phase in ('echo','residual','recovery','opening','invariant') else ''
         for k,p in [('test',specific+'parity.py'),('runner','parity.cpp')]:
             assert parity['sha256'][k]==sha(D/p)
         assert lines['groups']['normal']['n']==lines['groups']['isolated']['n']==192
@@ -80,7 +80,12 @@ def summarize(motion,blind,phases=phases,labels=labels,transfer=None):
                 assert len(slots)==2 and sum(z['channels'] for z in slots)==1337976
                 raw=max(z['max_rgb8'] for z in slots)
                 diff=sum(z['fp16']['rounded_rgb8_changed'] for z in slots)
-                assert raw<=parity['limit_rgb8']==.0001
+                assert parity['limit_rgb8']==.0001
+                violations=sum(s['over_limit'] for s in slots)
+                assert (raw>.0001)==(violations>0)
+                if raw>.0001:
+                    if rejections is None:raise AssertionError(f'{name} CPU/Vulkan parity rejected')
+                    rejections[name]['parity/slots/over_limit']=violations
             summary.append(dict(name=name,series=label if name in candidates else ('Eksen' if name=='shield' else 'V3'),
               n3=s['N3'],n1=s['N1'],darkColor=s['color'],horizontal=s['horizontal'],darkChroma=s['dark_chroma'],
               tilesWorse=s['worse'],hueNew=wire['hue']['new_over1'][i],emptyNew=wire['empty']['new_over1'][i],
