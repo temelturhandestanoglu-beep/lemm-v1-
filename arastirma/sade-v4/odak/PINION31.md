@@ -1,6 +1,6 @@
 # Sade V4 · 31. tur · 3,00
 
-**Pinion gölgedeki en yüksek adım hatasını 1.522'den 2 kod² düzeyine indirdi.** Shuttle'a göre 613.080 açılma merkezinde yalnız 15 merkez ve yaş çiftinin RGB değeri değişti. Bunların etkilediği 16 zaman aralığının tamamında hareket hatası azaldı. Örtücüsüz eşin tamamı korundu. V3'ün rengi sabitken görülen 17.346 sıçramanın tamamı hâlâ var. V3 kullanımda kalıyor.
+**Shuttle'ın gölgede en kötü olduğu pikselde, 7 → 8. kare geçişinin hatası 1.522'den 2 kod² değerine indi.** Shuttle'a göre 613.080 açılma merkezinde yalnız 15 merkez ve yaş çiftinin RGB değeri değişti. Bunların etkilediği 16 zaman aralığının tamamında hareket hatası azaldı. Örtücüsüz eşin tamamı korundu. V3'ün rengi sabitken görülen 17.346 sıçramanın tamamı hâlâ var. V3 kullanımda kalıyor.
 
 ## Önceki değer, yeni değer ve kalan en büyük hata
 
@@ -13,9 +13,9 @@
 | Işık grubunda yöntem başına en yüksek piksel | 677 | 1.522 | 650 |
 | 52 koşulda yöntem başına en yüksek piksel | 2.225 | 1.522 | 1.445 |
 
-Farklı konumlardaki maksimumlar, aynı konumdaki V3 hatasından ayrı değerlendirilir. Yeni en ağır nokta, soğuk saçaklı ikinci ağda kaydırılmış düzende (200,117), 6. kare, ikinci açık yaş. Pinion'da **1.445**, aynı konumda V3'te **30** kod². En kötü 5×5 yama parlama 30 Hz'de (224,121) merkezli 7. karede 6.292, V3'te 5.196. Merkez başına ortalaması en yüksek kare, karşıt yönde iki levhanın hareket ettiği renkli kakma sahnesinde 5. kare. 2.043 merkezde toplam 54.562, V3'te 53.934.
+Dört gölge koşulunda Pinion'un yeni tepe değeri (232,132) noktasında, ikinci ağ, 30 Hz ve 7. karede 328 kod². V3 aynı noktada 8. Farklı konumlardaki maksimumlar, aynı konumdaki V3 hatasından ayrı değerlendirilir. Yeni en ağır nokta, soğuk saçaklı ikinci ağda kaydırılmış düzende (200,117), 6. kare, ikinci açık yaş. Pinion'da **1.445**, aynı konumda V3'te **30** kod². En kötü 5×5 yama parlama 30 Hz'de (224,121) merkezli 7. karede 6.292, V3'te 5.196. Merkez başına ortalaması en yüksek kare, karşıt yönde iki levhanın hareket ettiği renkli kakma sahnesinde 5. kare. 2.043 merkezde toplam 54.562, V3'te 53.934.
 
-**Aynı konumdaki kayıplar.** 52 koşulun tamamında Pinion'un V3'ü aştığı en az bir hatalı piksel ve en az bir 5×5 bölge var. 40 koşulda en az bir karede merkez başına hareket hatası da V3'ten büyük. Burada karşılaştırılan, örtücülü görüntü ile örtücüsüz eş arasındaki RGB farkının ardışık iki karedeki değişim enerjisi.
+**Aynı konumdaki kayıplar.** V3'e göre 3.065.400 geçişte 1.320.160 daha düşük, 1.468.054 eşit ve 277.186 daha yüksek hata ölçüldü. Hata artışının payı %9,04. 52 koşulun tamamında Pinion'un V3'ü aştığı en az bir hatalı piksel ve en az bir 5×5 bölge var. 40 koşulda en az bir karede merkez başına hareket hatası da V3'ten büyük. Burada karşılaştırılan, örtücülü görüntü ile örtücüsüz eş arasındaki RGB farkının ardışık iki karedeki değişim enerjisi.
 
 | En büyük eş konumlu artış | Koşul ve konum | V3 | Pinion | Artış |
 |---|---|---:|---:|---:|
@@ -34,7 +34,7 @@ Kare ortalamaları ve farkı tam sayılardan ayrı ayrı yuvarlandı. Aynı piks
 | Spindle | %70,823 | %30,910 | %43,041 | 0 | 17.346 | 5.723 |
 | Capstan | %70,169 | %29,396 | %41,131 | 1 | 18.752 | 5.754 |
 
-Yüzdeler her yöntemin kendi örtücüsüz eşine göre iz MAE, geçiş RMS ve karşıt renk RMS hatalarının V3'e kıyasla azalması. Altı görünür yaş ve beş geçiş. Merkez sayısıyla ağırlıklandırıldı. En az bir hata ortalamasının V3'ten yüksek olduğu koşullar kayıp sayıldı. Güç 3,00. 52 koşulda her üç hata için kayıp koşul sayısının sıfır olması yerel kayıpları çözmüyor.
+Yüzdeler her yöntemin kendi örtücüsüz eşine göre iz MAE, geçiş RMS ve karşıt renk RMS hatalarının V3'e kıyasla azalması. Altı görünür yaş ve beş geçiş. Merkez sayısıyla ağırlıklandırıldı. Yeni renk adımı, V3 olaylı görüntüsünde R−G ve B−G birlikte sabitken adayın en az bir bileşende bir kodu aşmasıdır. En az bir hata ortalamasının V3'ten yüksek olduğu koşullar kayıp sayıldı. Güç 3,00. 52 koşulda her üç hata için kayıp koşul sayısının sıfır olması yerel kayıpları çözmüyor.
 
 [İlk 44 koşul](evidence/pinion31_44.json) ayrı tutuldu. Pinion'da V3'e göre %74,04 iz, %34,46 dalga ve %46,50 renk hatası azalması var. Önceden açılmış [sekiz Harbor koşulunu](HARBOR30.md) eklemek, testlerin ağırlığını değiştirdi. %74,04 ile %70,82 farklı kapsamlarda ölçüldü.
 
@@ -46,7 +46,7 @@ Yüzdeler her yöntemin kendi örtücüsüz eşine göre iz MAE, geçiş RMS ve 
 | [Parlama ve gölge](evidence/fener31a_score.json) | 65.492 | 1 | 2 | 0 | 1.944 |
 | [Kamera hareketi](evidence/harbor31a_score.json) | 125.412 | 11 | 11 | 0 | 6.043 |
 
-Pinion ve Spindle dört seçim ölçüsünde eşit. [Önceden belirlenen sıra](SELECT31.md) Pinion'u seçti. Spindle, Shuttle'a göre ayrıca 57 geçişi kötüleştirdi ve altı temiz örneği değiştirdi. Capstan, en yüksek piksel hatasını 747'ye indirdi ancak ikinci ağın basamak sahnesinde karşıt yöndeki levhalarda ortalama kayba ve toplam 1.406 ek sıçramaya yol açtı.
+Pinion ve Spindle dört seçim ölçüsünde eşit. [Önceden belirlenen sıra](SELECT31.md) Pinion'u seçti. Spindle, Shuttle'a göre 74 geçişi iyileştirdi, 57 geçişi kötüleştirdi ve altı temiz örneği değiştirdi. Capstan, en yüksek piksel hatasını 747'ye indirdi ancak ikinci ağın basamak sahnesinde karşıt yöndeki levhalarda ortalama kayba ve toplam 1.406 ek sıçramaya yol açtı.
 
 ## Doğrulama ve bir sonraki sınav
 
