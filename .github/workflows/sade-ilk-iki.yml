@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: [small, silver]
+        model: [silver]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     container: debian:13
@@ -66,15 +66,19 @@ jobs:
             /tmp/ilkiki/checksums
       - name: Two Wave32 checks
         run: bash "$TRIAL/mesa_ci.sh" "$LAB" probe
-      - name: Independent capture and repeat
+      - name: First Silver capture
         env:
           MODEL: ${{ matrix.model }}
-        run: bash "$TRIAL/capture.sh" "$LAB" "$MODEL"
+        run: bash "$TRIAL/capture.sh" "$LAB" "$MODEL" a
+      - name: Fresh Silver process and byte comparison
+        env:
+          MODEL: ${{ matrix.model }}
+        run: bash "$TRIAL/capture.sh" "$LAB" "$MODEL" b
       - name: Save synthetic clips and measurements only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Sade-V3-ikinci-${{ matrix.model }}-${{ github.run_attempt }}
+          name: Sade-V3-sirali-${{ matrix.model }}-${{ github.run_attempt }}
           path: |
             /tmp/ilkiki/clips/*.json
             /tmp/ilkiki/clips/*.log

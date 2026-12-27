@@ -27,17 +27,29 @@ for policy in full gain none; do
         done
     done
 done
-python3 -B "$lab/run_depth.py" "$model" "$out/a" "${jobs[@]}" &
-first=$!
-python3 -B "$lab/run_depth.py" "$model" "$out/b" "${jobs[@]}" &
-second=$!
-rc=0
-wait "$first" || rc=1
-wait "$second" || rc=1
-if ((rc)); then
-    for f in "$out"/{a,b}/run.log; do tail -n 22 "$f" || true; done
-    exit 1
-fi
+# Separate processes may be split across Actions steps to reduce peak memory.
+case "${3:-both}" in
+    a)
+        python3 -B "$lab/run_depth.py" "$model" "$out/a" "${jobs[@]}"
+        exit 0 ;;
+    b)
+        test -s "$out/a/record.json"
+        python3 -B "$lab/run_depth.py" "$model" "$out/b" "${jobs[@]}" ;;
+    both)
+        python3 -B "$lab/run_depth.py" "$model" "$out/a" "${jobs[@]}" &
+        first=$!
+        python3 -B "$lab/run_depth.py" "$model" "$out/b" "${jobs[@]}" &
+        second=$!
+        rc=0
+        wait "$first" || rc=1
+        wait "$second" || rc=1
+        if ((rc)); then
+            for f in "$out"/{a,b}/run.log; do tail -n 22 "$f" || true; done
+            exit 1
+        fi
+        ;;
+    *) exit 2 ;;
+esac
 python3 -B - "$out" "$count" <<'PY'
 from pathlib import Path
 import json,sys
