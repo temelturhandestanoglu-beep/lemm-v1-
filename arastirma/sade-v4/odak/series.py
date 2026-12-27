@@ -22,6 +22,7 @@ groups["support"] = ("supportshader", "cairn talus mica shale")
 groups["lock"] = ("lockshader", "flint slate jasper chert")
 groups["grove"] = ("groveshader", "reed willow larch alder")
 groups["crown"] = ("crownshader", "elm cedar pine spruce")
+groups["glade"] = ("gladeshader", "ash birch beech maple")
 def script(phase):
     gen = runpy.run_path(str(D.parent/'izlek/series.py'))
     gen['groups'].update(groups)
