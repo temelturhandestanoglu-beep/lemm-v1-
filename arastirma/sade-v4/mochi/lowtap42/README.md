@@ -51,3 +51,20 @@ taskset -c 0 nice -n 16 python3 -B -m unittest -v test_lowtap
 [Özel derleme](build_low.py) [önceki doğrulanmış derleyiciyi](../posttap42/build_tap.py) yalnız kaynak üretimi ve derleme hizmeti olarak kullanır. Eski deney işlevi çağrılmaz. İlk denemede post kaynağı `GL_EXT_control_flow_attributes` bildirimini gerekli noktadan önce görmedi. Yeni özel kaynak üreticisi bu bildirimi başa aldı. Çıktılar yalnız /workspace/scratch/mochi40/lowtap42 altında tutulur. Boş bir derleme dizininde `taskset -c 0 nice -n 16 python3 -B build_low.py` kullanılabilir. Ürün ve lisanslı özgün kaynaklar korunur.
 
 [Derleme kaydı](build.json) üç modülün SHA-256 değerlerini içerir. Üçü de derleyici ve SPIR-V doğrulamasından geçti. Alt süreçlerde ölçülen en yüksek yerleşik bellek 110.212 KiB oldu.
+
+## Özel gerçek ağ başlatıcısı
+
+[Alt grup denetimi](probe42/README.md) gereken BASIC, BALLOT ve SHUFFLE işlemlerini özel lavapipe ile iki kere sınadı. İki grubun her biri 32 şeritli. Birbirinden ayrı oy ve etkinlik maskeleri denetlendi. Bu sonuç ağ görüntü testi değildir.
+
+[Başlatıcı](network.py) özel laboratuvarda her iki model için Chime 1,00, Aralık 2,00 ve Spar 3,00'ın kimliği sabitlenmiş iki ekran modülünü yeniden denetler. Önceki alıcı deneyinden yalnız doğrulanmış orijinal malzemeleri ve shader dizinlerini salt okunur alır. Eski değiştirilmiş ön ve son işlem modüllerini yüklemez. Geçici ağaçta özgün modelin yalnız üç dosyası Lowtap dosyalarıyla değişir. Kayıttan önce ve sonra dosya kimlikleri doğrulanır. Her denemede ayrı geçici kurulum kullanılır. Modelin bu geçici kopyası işlem sonunda kapanır. Modelin kaynağı, çalıştırma komutu, çağrı ve dosya açma kaydı, gerçek ham görüntüler ve bunların kimlikleri korunur.
+
+Koşular özel ortamda mochi dizininden başlatılır. Aynı isimli önceki bir denemenin üzerine yazılmaz. Ayrı süreçler tamamlandığında aynı modelin tüm çıktı baytları ve sayaçları denetlenir. Güç başına ayrıca V3 ve özgün V4 için hem hareketli hem şeritsiz ikizlerin bağımsız tekrarları zorunludur.
+
+```bash
+python3 -B lowtap42/network.py small a --execute
+python3 -B lowtap42/network.py small b --execute
+python3 -B lowtap42/network.py small verify
+python3 -B lowtap42/network.py small 3
+```
+
+Ayrı Silver koşusu ve her modelin diğer iki gücü için aynı sırayla değerlendirme yapılır. Test işlemlerinin CPU saatleri ve en fazla sekiz ek örnek sınırı, donanım üzerinde FPS kanıtı vermez.

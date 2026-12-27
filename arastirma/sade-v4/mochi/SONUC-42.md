@@ -217,3 +217,21 @@ Gaussian'ın ilk açılışta en büyük ek izi 5. karede ortalama 2,2726 koddu.
 İki kez doğrulanan alıcı onarımı Chime'a göre toplam hale sayısını düşürdü, ancak yönlü izi artırdı. V3'te yalnız üç hale olduğu için yüzdeler yerine sayılar verilmiştir. Üç yöntem de kendi şeritsiz ikizine göre ölçüldü.
 
 **2,00**. [Small derinlik kısıtı deneyi](depth42/small-mid.json) iki kez doğrulandı. V3'ün görüntü hesabıyla yalnız derinlik politikasını değiştiren tanı koşuludur. Sabit duvardaki dalgalanma 0,66213'ten 0,63252'ye, yönlü iz 0,35107'den 0,30739'a, renk bileşenlerinin RMS hatası 1,66118'den 1,58077'ye düştü. Açılan yüzeyde ters iz %16,86, ardışık fark %3,01 ve MAE %0,76 arttı. Toplam hale 408'den 378'e indi fakat daha önce bulunmayan 224 konumda hale görüldü. 412 yeni renk olayı, 220 yeni kayıp kenar çifti ve 16 yeni yön değişimi sayıldı. En büyük ek mutlak RGB hatası ilk açılışta 1. karede (38, 154) konumunda 4 koddu. Kısıtı genel olarak kaldırmak elendi. Hareket, karşılaştırma ve onarım kararlarını ayrı incelemek gerekiyor.
+
+## Silver · İki tekrar ve dolgu ön sonucu
+
+[İki süreçte aynı sonuç](treatment42/silver-pilot.json) alınan üç güçteki alıcı onarımında, her süreçte altı blok ve 54 değerlendirme, her blokta yedi geçmiş tüketimi doğrulandı. Bütün hareketli görüntülerin eşleştirilmesi için 1,00'ın özgün şeritsiz kontrolleri ayrıca gerekiyor.
+
+**2,00**. [Açılma sınavında](treatment42/silver-2-score.json) Aralık'a alıcıda geçmiş düzeltmesi eklemek ortalama hatayı 2,5144'ten 2,4934'e indirdi. Yönlü iz 2,7484'ten 2,8784'e çıktı. V3'e göre ortalama hata %6,85, yönlü iz %9,42, ters iz %43,78 ve dalgalanma %43,65 daha yüksek. Yeni hale sayısı 3.531, yeni renk olayı 1.019. En büyük ek mutlak hata 3. karede (55, 81) konumunda 26 kod. Etki RMS değeri 5,1834, V3'te 4,9438. Güçlü etki, hatalı yön ve zamanlamayı telafi etmiyor.
+
+**3,00**. [Açılma sınavı](treatment42/silver-3-score.json) ilk koşudaki 2,8366 yönlü iz ve 3.003 yeni haleyi doğruladı. [Derinlik kısıtı açıkken dolgu ilk koşusunda](depth42/silver-fill-first.json) Spar'a göre Gaussian ve genişleyen komşulukta fark bulunmadı. B-spline ile hareketli 428.953 piksel-kare değişti. Yönlü iz 2,9107'den 2,8835'e indi. V3 karşılığı 2,6874. Yeni renk olayları Spar'da 484, B-spline'da 757. Bu ayrı bir deneydir, tekrarı bekleniyor.
+
+**Maliyet**. [Daha az örnekli onarımın](lowtap42/README.md) gerekli alt grup işlemleri [özel sürücüde ölçüldü](lowtap42/probe42/result.json). 260 adet 64 çağrılı iş grubunda 520 adet 32 şeritli alt grup, toplam 16.640 şerit ve 8.397 etkin şerit iki bağımsız süreçte doğrulandı. Bu kontrol yeni onarımın görüntü veya performans sınavını karşılamaz. Sürücü özel kopya, fiziksel RX 9070 XT ölçümü yok.
+
+## Üç güç · Kalıcı etki mi azaldı, değişkenlik mi?
+
+[Small](treatment42/small-paired-event.json) ve [Silver](treatment42/silver-paired-event.json) için her güçte iki işlemde de aynı ağ ve sahne çıktıları doğrulandı. [Yeni ölçüm](contrast42/README.md) hiç örtülmeyen 80.080 pikselin her birinde görüntü ile giriş arasındaki farkı, sekiz karelik ortalama ve o ortalama etrafındaki değişim olarak ayırıyor. Ardışık kare farkı özgün sınavda ayrıca korunuyor.
+
+**3,00'da sabit etki de zayıfladı.** Spar'ın sabit bileşeni V3'e göre Small'da %28,60, Silver'da %24,04 küçük. Alıcı onarımı ile toplam düşüş sırasıyla %31,62 ve %26,72. Aynı bölgede onarımlı 3,00'ın sabit bileşeni onarımlı 2,00'ın bile altına indi. Bu dar sahnede daha az titreşimi tek başına kazanım saymıyoruz. Renk ve parlaklık etkisi iki modelde aynı oranda değişmediği için genel bir güç çarpanı uygulamadık.
+
+[Silver iki durumlu Tek Akış](stream42/silver-stream.json) için ayrı kayıt başlatıcısı da ikinci kez aynı çıktıyı ve aynı ağ girişlerini üretti. Bu, sayaç müdahalesi veya tek ortak durum deneyiyle karıştırılmamalıdır.

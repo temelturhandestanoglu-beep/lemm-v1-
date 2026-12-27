@@ -1,0 +1,1396 @@
+{
+  "first": {
+    "blocks": {
+      "aralik_bare": {
+        "frame_sha256": [
+          "068ca4eda9e5d5d99411d9c495169edf2ec0c5f5c7b2f78cc368c5f16822c349",
+          "74bf0257134033177e0fd0fb3c46dfe1cd21ab9437e99e0d92aa7bce89e9e50a",
+          "6ef3ad117a39b068d3e387bc9dd9213b0f145e68f79f0ff27591c1707f24483c",
+          "914b20c0b1e8f87d917ab7d1bec9c8aae8c99d4a77ca72bf9e470345167461c5",
+          "d97f771ca1af21c5b7cb2b340466cc7431e21f636846086fc662225d704725fa",
+          "7af86a6a93daa60c3fedc4702d5fbe62b865a191d4d9bee1e470cdf1dff3bfe9",
+          "1ec59937e45646079acb8a13fc1543632c437ccc670633b0611d3f0d1f73c417",
+          "1bdf4d7e7f8b111870eb7b371614c7c6afc80bec0e2801e91f8414dbd33f1c96"
+        ],
+        "measurements": [
+          [
+            0,
+            2,
+            306,
+            0,
+            101361,
+            30,
+            63
+          ],
+          [
+            1,
+            1,
+            153,
+            1,
+            101350,
+            30,
+            63
+          ],
+          [
+            2,
+            1,
+            153,
+            2,
+            101334,
+            30,
+            64
+          ],
+          [
+            3,
+            1,
+            153,
+            3,
+            101244,
+            30,
+            63
+          ],
+          [
+            4,
+            1,
+            153,
+            4,
+            101292,
+            30,
+            63
+          ],
+          [
+            5,
+            1,
+            153,
+            5,
+            101378,
+            30,
+            63
+          ],
+          [
+            6,
+            1,
+            153,
+            6,
+            101280,
+            29,
+            63
+          ],
+          [
+            7,
+            1,
+            153,
+            7,
+            101310,
+            30,
+            63
+          ]
+        ],
+        "method": "aralik",
+        "power": "2",
+        "rgba_sha256": "69814c2a88f3268828df0bc6e4b1287f38b855f55ecc3330821b87dc38e2a1c3",
+        "scene": "bare"
+      },
+      "aralik_stripe": {
+        "frame_sha256": [
+          "5edd448364ccd4a28c79a8089d4c2a42a5bb7481c65668bd24d0be92822bc2fb",
+          "7750d28906a4c3ce3a2565d058d143cf91f28eb726971e02645b6f61ec0f662c",
+          "af4a5444eca6320118bb766bd1763be696e88c6152c0530d9e97251a1102c510",
+          "aa09d0117577e27d6169418b617525b7522cd2c1675e69ea13b7377659607e02",
+          "03ab74573328665efe51bc599f9bc2e7413702ab31db5505512c3bf042c934da",
+          "3a34a505d179048d6024c7de249e1906a219a1b1e2fe1108ba1aa26019135e40",
+          "54a50daec517f003ee75cf11271a305d3b50fe324988ca234d21266715332c68",
+          "5405db27b2f8de03b63ffd79abd7aabdea2bbbe698ea4d258391ccf08c9cdcb9"
+        ],
+        "measurements": [
+          [
+            0,
+            2,
+            306,
+            0,
+            102385,
+            26,
+            238
+          ],
+          [
+            1,
+            1,
+            153,
+            1,
+            102400,
+            27,
+            237
+          ],
+          [
+            2,
+            1,
+            153,
+            2,
+            102400,
+            26,
+            238
+          ],
+          [
+            3,
+            1,
+            153,
+            3,
+            102381,
+            24,
+            234
+          ],
+          [
+            4,
+            1,
+            153,
+            4,
+            102387,
+            25,
+            233
+          ],
+          [
+            5,
+            1,
+            153,
+            5,
+            102400,
+            26,
+            233
+          ],
+          [
+            6,
+            1,
+            153,
+            6,
+            102399,
+            26,
+            236
+          ],
+          [
+            7,
+            1,
+            153,
+            7,
+            102400,
+            26,
+            236
+          ]
+        ],
+        "method": "aralik",
+        "power": "2",
+        "rgba_sha256": "031421c589f0fb19646333e3dd300a54ab3066e2c3fd384833fea28c30fa9c01",
+        "scene": "stripe"
+      },
+      "chime_bare": {
+        "frame_sha256": [
+          "47bb2a3c40371873f47b38c7c4357e4b095ce53f5723ca6a701749a4ae79b8c7",
+          "6dd94279cb72b82b9adcb766216dd2c0887e9c3f56b505eb3252fe2dfd45c37f",
+          "92d14d8aebcead9aa381d0452b09d25c0884ceb03b504e357862eeba610bbc4a",
+          "1828fa11a0643c5bff1d05d4c3cad087883adc47963d69314104715433ba562e",
+          "ade67f9f8703799f13a7ef1bb0c2578fecd427ba8ba253fe38df45b7e6c2c13d",
+          "ee9b7059f0e82d0a21f77e4fad7f775a9192a0dfb4bcf67f7395afbf7cef2ecc",
+          "1131cc81554177b8467b57d42bcd9284f1cb5cc69b2a2e626bc9dc94eaafbbfc",
+          "3412198282f0ce07bf103817c99980f09ec49880db207f9e111e2595a9f3c1f7"
+        ],
+        "measurements": [
+          [
+            0,
+            2,
+            306,
+            0,
+            94857,
+            31,
+            63
+          ],
+          [
+            1,
+            1,
+            153,
+            1,
+            94968,
+            31,
+            63
+          ],
+          [
+            2,
+            1,
+            153,
+            2,
+            96260,
+            31,
+            63
+          ],
+          [
+            3,
+            1,
+            153,
+            3,
+            94869,
+            31,
+            63
+          ],
+          [
+            4,
+            1,
+            153,
+            4,
+            96227,
+            31,
+            63
+          ],
+          [
+            5,
+            1,
+            153,
+            5,
+            95708,
+            31,
+            63
+          ],
+          [
+            6,
+            1,
+            153,
+            6,
+            95378,
+            31,
+            63
+          ],
+          [
+            7,
+            1,
+            153,
+            7,
+            95347,
+            31,
+            63
+          ]
+        ],
+        "method": "chime",
+        "power": "1",
+        "rgba_sha256": "4b305bc45d8e6374777527c39fcd76d10ea496ee3557e44ff5d4f0342384e156",
+        "scene": "bare"
+      },
+      "chime_stripe": {
+        "frame_sha256": [
+          "c4c2f3a76301f51a214c1c856177f0266656779f0ef9dcf4ed505fd39f302765",
+          "2a64ca7abab301c1976034606a4afbb1c440dd053838fda192bd31fa1bd49d90",
+          "84e3dece50922a5fb949570e0528768650b0c362cfd9add997ce04cb52c8257d",
+          "a0b627858d5e7eaf5cc7489f4010be3ee2a8c499df3e27704364a783cb6d111f",
+          "3fba44182cd833f92efdd06efb8542c65a77b8c7f210f2d2736f954d8d0f8efc",
+          "85407e916daa6aa37092c8ec9ad900f174931ccc133b0fc1c7c1e1c7be01d9a6",
+          "92e7cbdb6035ddfbf74dcf7dcb9b7cc85021afcc582b008f387081576e5bdf99",
+          "1bdba2a4c13cd09cfd61c124b7b0eee4823f81a6f49698d6335286d5152a50a0"
+        ],
+        "measurements": [
+          [
+            0,
+            2,
+            306,
+            0,
+            101316,
+            29,
+            239
+          ],
+          [
+            1,
+            1,
+            153,
+            1,
+            102371,
+            29,
+            239
+          ],
+          [
+            2,
+            1,
+            153,
+            2,
+            102295,
+            29,
+            240
+          ],
+          [
+            3,
+            1,
+            153,
+            3,
+            101938,
+            28,
+            237
+          ],
+          [
+            4,
+            1,
+            153,
+            4,
+            102266,
+            29,
+            237
+          ],
+          [
+            5,
+            1,
+            153,
+            5,
+            102367,
+            29,
+            236
+          ],
+          [
+            6,
+            1,
+            153,
+            6,
+            102320,
+            29,
+            238
+          ],
+          [
+            7,
+            1,
+            153,
+            7,
+            102227,
+            29,
+            237
+          ]
+        ],
+        "method": "chime",
+        "power": "1",
+        "rgba_sha256": "d024ec98ba4d515458cae0a274a5a3c82cee41d42247464ac73d4cfa1c8db2c7",
+        "scene": "stripe"
+      },
+      "spar_bare": {
+        "frame_sha256": [
+          "e4210ec436ffe2bffefa3754efa8247cdb58f0a497e285ed1dd9037ec8c0ec4b",
+          "eae01a157f17a7004d103d3dc03bd662b646358f60ade2756c2a17b6746bd1d1",
+          "886339db9c32f7632fc7096ef1a95e39093bb9f2b3349660bf17e18ed9ba77b6",
+          "35d8cf57d9634d6dba53070e607fed3fc18f00b4e7d79c6abba3abee58b5de82",
+          "233e1e44dfad89bfac64e38318755f947f5f49739b49a9e526b3df4955c59a7d",
+          "a76595c4a63f5dfc9ea8b969e1d41f9c0fb82a58138ef434c0d734bed63bfe0e",
+          "90a807d262cde602177c5b79de6f68454e2739fb2db89f90c8ab8c4922219b4a",
+          "f5a4064fcbb9669e98c070884f747549993d23cc569225a81586b7dd7c58603a"
+        ],
+        "measurements": [
+          [
+            0,
+            2,
+            306,
+            0,
+            101183,
+            29,
+            63
+          ],
+          [
+            1,
+            1,
+            153,
+            1,
+            101156,
+            30,
+            63
+          ],
+          [
+            2,
+            1,
+            153,
+            2,
+            101174,
+            30,
+            63
+          ],
+          [
+            3,
+            1,
+            153,
+            3,
+            101087,
+            29,
+            63
+          ],
+          [
+            4,
+            1,
+            153,
+            4,
+            101085,
+            29,
+            64
+          ],
+          [
+            5,
+            1,
+            153,
+            5,
+            101108,
+            30,
+            63
+          ],
+          [
+            6,
+            1,
+            153,
+            6,
+            101029,
+            29,
+            64
+          ],
+          [
+            7,
+            1,
+            153,
+            7,
+            101035,
+            29,
+            63
+          ]
+        ],
+        "method": "spar",
+        "power": "3",
+        "rgba_sha256": "cefdbee27300041724988e98e866258f1376eea53eef537e1be680faebc6c74f",
+        "scene": "bare"
+      },
+      "spar_stripe": {
+        "frame_sha256": [
+          "9538a6920db260423bcb8027cd5a9866d5eb97b03a7fcc097f0f530fc9106b1d",
+          "d581ad83a69a6eda12d7e3b931ba0d2e084710cab7e177e4196f6f2f987346a9",
+          "ab7c5ee51177a1eb79c4406cd3fed17479151a640a73ae52ad2efe73ed485127",
+          "5e86c9d46abc8d1d35400a505d671f779e87f36a7fca7e56cb53ce911f787936",
+          "3e97e7dea2ebf7fd3e1493d753b66a0e22da220a2ac7fd4a6b34ee7600ae9b86",
+          "0e601ba269338f276bd03832aef4db4372c4f4232eb878c75143792afc8b498e",
+          "881adc6ff10dda803d44e08154b7ccd233be0a5f80c342dd3cc5f91d6e61bb29",
+          "c7777a47bcd3cf3fa8ba63b717e620e15057ad708436917eaccbaf37e953e36e"
+        ],
+        "measurements": [
+          [
+            0,
+            2,
+            306,
+            0,
+            102369,
+            25,
+            237
+          ],
+          [
+            1,
+            1,
+            153,
+            1,
+            102397,
+            26,
+            236
+          ],
+          [
+            2,
+            1,
+            153,
+            2,
+            102398,
+            26,
+            237
+          ],
+          [
+            3,
+            1,
+            153,
+            3,
+            102388,
+            25,
+            234
+          ],
+          [
+            4,
+            1,
+            153,
+            4,
+            102378,
+            24,
+            230
+          ],
+          [
+            5,
+            1,
+            153,
+            5,
+            102397,
+            25,
+            229
+          ],
+          [
+            6,
+            1,
+            153,
+            6,
+            102398,
+            26,
+            233
+          ],
+          [
+            7,
+            1,
+            153,
+            7,
+            102396,
+            26,
+            234
+          ]
+        ],
+        "method": "spar",
+        "power": "3",
+        "rgba_sha256": "9fc4c9b54c1fc42818ba094a23b793041d70434d933bc48a686c4a521c2ddc7d",
+        "scene": "stripe"
+      }
+    },
+    "launch": {
+      "argv": [
+        "/workspace/scratch/mochi40/batch/trained_batch",
+        "/workspace/scratch/mochi40/posttap42/recipient42_silvera/assets",
+        "silver",
+        "/workspace/scratch/mochi40/batch/recipient42_silvera/shaders/spar",
+        "3",
+        "stripe",
+        "/workspace/scratch/mochi40/batch/recipient42_silvera/spar_stripe.rgba",
+        "/workspace/scratch/mochi40/batch/recipient42_silvera/shaders/spar",
+        "3",
+        "bare",
+        "/workspace/scratch/mochi40/batch/recipient42_silvera/spar_bare.rgba",
+        "/workspace/scratch/mochi40/batch/recipient42_silvera/shaders/aralik",
+        "2",
+        "stripe",
+        "/workspace/scratch/mochi40/batch/recipient42_silvera/aralik_stripe.rgba",
+        "/workspace/scratch/mochi40/batch/recipient42_silvera/shaders/aralik",
+        "2",
+        "bare",
+        "/workspace/scratch/mochi40/batch/recipient42_silvera/aralik_bare.rgba",
+        "/workspace/scratch/mochi40/batch/recipient42_silvera/shaders/chime",
+        "1",
+        "stripe",
+        "/workspace/scratch/mochi40/batch/recipient42_silvera/chime_stripe.rgba",
+        "/workspace/scratch/mochi40/batch/recipient42_silvera/shaders/chime",
+        "1",
+        "bare",
+        "/workspace/scratch/mochi40/batch/recipient42_silvera/chime_bare.rgba"
+      ],
+      "binary": "9ab7fc756fe1f1f0a86ff99a2bc0d22f32ec6c96f53fb29282dbfa370ae52693",
+      "cache": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/cache",
+      "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+      "env": {
+        "GALLIVM_PERF": "no_aos_sampling",
+        "LP_NATIVE_VECTOR_WIDTH": "1024",
+        "LP_NUM_THREADS": "2",
+        "NR_RDX_DIRECT_READBACK": "1"
+      },
+      "jobs": [
+        [
+          "spar",
+          "3",
+          "stripe",
+          "spar_stripe"
+        ],
+        [
+          "spar",
+          "3",
+          "bare",
+          "spar_bare"
+        ],
+        [
+          "aralik",
+          "2",
+          "stripe",
+          "aralik_stripe"
+        ],
+        [
+          "aralik",
+          "2",
+          "bare",
+          "aralik_bare"
+        ],
+        [
+          "chime",
+          "1",
+          "stripe",
+          "chime_stripe"
+        ],
+        [
+          "chime",
+          "1",
+          "bare",
+          "chime_bare"
+        ]
+      ],
+      "model": "silver",
+      "overlay": {
+        "build_sha256": "c930e20c3efcb8684c4d8c1435efa638a9aab16bdf55d7e73f1c722fc478ad5c",
+        "changes": {
+          "dlssnr-amd/shaders-rdna2/temporal/temporal_post_fp32h16.spv": "738d79b4c6beaa2429f8e79d74be13520ec281af0645d3194432a8f85a76776c",
+          "dlssnr-amd/shaders-rdna2/temporal/temporal_pre_fp32.spv": "5f114789332b5b9aa49a4614cde5c342adc2b2738d96b973bbf62455ab58667a",
+          "dlssnr-amd/shaders-rdna2/temporal/temporal_pre_fp32nh.spv": "18199523ebe2b4fce87f1da2e23462670b4bc1abd8994d2d7e1bb92ea63b2f0b"
+        },
+        "model": "silver",
+        "network": "CC_SILVER_AARDWOLD",
+        "overlay_sha256": "72cbdc54e51f598cfc0b39be2a5db45b690e3cff2947f674905a8b7eef6fc2f0",
+        "stock_common": "09ae6796d5cc1e14b469df611ec99dfc01c5bc5d6289ca8a7d65f5cb6c93cdac",
+        "weight_name": "dlssnr.bin",
+        "weight_sha256": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"
+      },
+      "pairs": {
+        "aralik": {
+          "renodx_il_sade.spv": "e8c6cf425dc7e2d7cad862ab893780fb9486640cc1af5127fee9500a6c3baa63",
+          "renodx_il_sade_ga.spv": "0c74c00ff65e810bd164e688f5871e82e51170d5cec6a7f9777bf2f9b619046e"
+        },
+        "chime": {
+          "renodx_il_sade.spv": "0d8b0c9b801c86fea842e2d90958e7f61ed048df025352f75a02cdd269bcfba2",
+          "renodx_il_sade_ga.spv": "c4245e8b4a1ff4940af78b1db8eacf386a7703168d03cdae4f9246e46b41ba53"
+        },
+        "spar": {
+          "renodx_il_sade.spv": "a1b40afbe40ccbbce083376870699ade47a960959443f8e96e1f339c5fce8e81",
+          "renodx_il_sade_ga.spv": "3d9b74f4a00295ec5f8eb2cb367756178ae3d7f498ec3d67ffd8664b2b595513"
+        }
+      },
+      "stock_root": "/workspace/scratch/mochi40/batch/recipient42_silvera/assets",
+      "weight": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"
+    },
+    "log_sha256": "8e04d48bdebbb95cfe1057bf0879995e9d696fafc4156e102cb7f03467576c2f",
+    "model": "silver",
+    "opened": [
+      "dlssnr.bin",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "temporal_pre_fp32nh.spv",
+      "temporal_post_fp32h16.spv",
+      "temporal_post_fp32h16_grade.spv",
+      "temporal_pre_fp32nh.spv",
+      "temporal_post_fp32h16.spv",
+      "temporal_post_fp32h16_grade.spv"
+    ],
+    "selection": {
+      "grade_file_opened": true,
+      "model": "silver",
+      "opens": {
+        "dlssnr.bin": 1,
+        "motion_estimate.spv": 8,
+        "motion_luma.spv": 8,
+        "temporal_post_fp32h16.spv": 2,
+        "temporal_post_fp32h16_grade.spv": 2,
+        "temporal_pre_fp32nh.spv": 2
+      },
+      "post": "temporal_post_fp32h16.spv",
+      "post_sha256": "738d79b4c6beaa2429f8e79d74be13520ec281af0645d3194432a8f85a76776c",
+      "pre": "temporal_pre_fp32nh.spv",
+      "pre_sha256": "18199523ebe2b4fce87f1da2e23462670b4bc1abd8994d2d7e1bb92ea63b2f0b"
+    },
+    "trial": "a"
+  },
+  "second": {
+    "blocks": {
+      "aralik_bare": {
+        "frame_sha256": [
+          "068ca4eda9e5d5d99411d9c495169edf2ec0c5f5c7b2f78cc368c5f16822c349",
+          "74bf0257134033177e0fd0fb3c46dfe1cd21ab9437e99e0d92aa7bce89e9e50a",
+          "6ef3ad117a39b068d3e387bc9dd9213b0f145e68f79f0ff27591c1707f24483c",
+          "914b20c0b1e8f87d917ab7d1bec9c8aae8c99d4a77ca72bf9e470345167461c5",
+          "d97f771ca1af21c5b7cb2b340466cc7431e21f636846086fc662225d704725fa",
+          "7af86a6a93daa60c3fedc4702d5fbe62b865a191d4d9bee1e470cdf1dff3bfe9",
+          "1ec59937e45646079acb8a13fc1543632c437ccc670633b0611d3f0d1f73c417",
+          "1bdf4d7e7f8b111870eb7b371614c7c6afc80bec0e2801e91f8414dbd33f1c96"
+        ],
+        "measurements": [
+          [
+            0,
+            2,
+            306,
+            0,
+            101361,
+            30,
+            63
+          ],
+          [
+            1,
+            1,
+            153,
+            1,
+            101350,
+            30,
+            63
+          ],
+          [
+            2,
+            1,
+            153,
+            2,
+            101334,
+            30,
+            64
+          ],
+          [
+            3,
+            1,
+            153,
+            3,
+            101244,
+            30,
+            63
+          ],
+          [
+            4,
+            1,
+            153,
+            4,
+            101292,
+            30,
+            63
+          ],
+          [
+            5,
+            1,
+            153,
+            5,
+            101378,
+            30,
+            63
+          ],
+          [
+            6,
+            1,
+            153,
+            6,
+            101280,
+            29,
+            63
+          ],
+          [
+            7,
+            1,
+            153,
+            7,
+            101310,
+            30,
+            63
+          ]
+        ],
+        "method": "aralik",
+        "power": "2",
+        "rgba_sha256": "69814c2a88f3268828df0bc6e4b1287f38b855f55ecc3330821b87dc38e2a1c3",
+        "scene": "bare"
+      },
+      "aralik_stripe": {
+        "frame_sha256": [
+          "5edd448364ccd4a28c79a8089d4c2a42a5bb7481c65668bd24d0be92822bc2fb",
+          "7750d28906a4c3ce3a2565d058d143cf91f28eb726971e02645b6f61ec0f662c",
+          "af4a5444eca6320118bb766bd1763be696e88c6152c0530d9e97251a1102c510",
+          "aa09d0117577e27d6169418b617525b7522cd2c1675e69ea13b7377659607e02",
+          "03ab74573328665efe51bc599f9bc2e7413702ab31db5505512c3bf042c934da",
+          "3a34a505d179048d6024c7de249e1906a219a1b1e2fe1108ba1aa26019135e40",
+          "54a50daec517f003ee75cf11271a305d3b50fe324988ca234d21266715332c68",
+          "5405db27b2f8de03b63ffd79abd7aabdea2bbbe698ea4d258391ccf08c9cdcb9"
+        ],
+        "measurements": [
+          [
+            0,
+            2,
+            306,
+            0,
+            102385,
+            26,
+            238
+          ],
+          [
+            1,
+            1,
+            153,
+            1,
+            102400,
+            27,
+            237
+          ],
+          [
+            2,
+            1,
+            153,
+            2,
+            102400,
+            26,
+            238
+          ],
+          [
+            3,
+            1,
+            153,
+            3,
+            102381,
+            24,
+            234
+          ],
+          [
+            4,
+            1,
+            153,
+            4,
+            102387,
+            25,
+            233
+          ],
+          [
+            5,
+            1,
+            153,
+            5,
+            102400,
+            26,
+            233
+          ],
+          [
+            6,
+            1,
+            153,
+            6,
+            102399,
+            26,
+            236
+          ],
+          [
+            7,
+            1,
+            153,
+            7,
+            102400,
+            26,
+            236
+          ]
+        ],
+        "method": "aralik",
+        "power": "2",
+        "rgba_sha256": "031421c589f0fb19646333e3dd300a54ab3066e2c3fd384833fea28c30fa9c01",
+        "scene": "stripe"
+      },
+      "chime_bare": {
+        "frame_sha256": [
+          "47bb2a3c40371873f47b38c7c4357e4b095ce53f5723ca6a701749a4ae79b8c7",
+          "6dd94279cb72b82b9adcb766216dd2c0887e9c3f56b505eb3252fe2dfd45c37f",
+          "92d14d8aebcead9aa381d0452b09d25c0884ceb03b504e357862eeba610bbc4a",
+          "1828fa11a0643c5bff1d05d4c3cad087883adc47963d69314104715433ba562e",
+          "ade67f9f8703799f13a7ef1bb0c2578fecd427ba8ba253fe38df45b7e6c2c13d",
+          "ee9b7059f0e82d0a21f77e4fad7f775a9192a0dfb4bcf67f7395afbf7cef2ecc",
+          "1131cc81554177b8467b57d42bcd9284f1cb5cc69b2a2e626bc9dc94eaafbbfc",
+          "3412198282f0ce07bf103817c99980f09ec49880db207f9e111e2595a9f3c1f7"
+        ],
+        "measurements": [
+          [
+            0,
+            2,
+            306,
+            0,
+            94857,
+            31,
+            63
+          ],
+          [
+            1,
+            1,
+            153,
+            1,
+            94968,
+            31,
+            63
+          ],
+          [
+            2,
+            1,
+            153,
+            2,
+            96260,
+            31,
+            63
+          ],
+          [
+            3,
+            1,
+            153,
+            3,
+            94869,
+            31,
+            63
+          ],
+          [
+            4,
+            1,
+            153,
+            4,
+            96227,
+            31,
+            63
+          ],
+          [
+            5,
+            1,
+            153,
+            5,
+            95708,
+            31,
+            63
+          ],
+          [
+            6,
+            1,
+            153,
+            6,
+            95378,
+            31,
+            63
+          ],
+          [
+            7,
+            1,
+            153,
+            7,
+            95347,
+            31,
+            63
+          ]
+        ],
+        "method": "chime",
+        "power": "1",
+        "rgba_sha256": "4b305bc45d8e6374777527c39fcd76d10ea496ee3557e44ff5d4f0342384e156",
+        "scene": "bare"
+      },
+      "chime_stripe": {
+        "frame_sha256": [
+          "c4c2f3a76301f51a214c1c856177f0266656779f0ef9dcf4ed505fd39f302765",
+          "2a64ca7abab301c1976034606a4afbb1c440dd053838fda192bd31fa1bd49d90",
+          "84e3dece50922a5fb949570e0528768650b0c362cfd9add997ce04cb52c8257d",
+          "a0b627858d5e7eaf5cc7489f4010be3ee2a8c499df3e27704364a783cb6d111f",
+          "3fba44182cd833f92efdd06efb8542c65a77b8c7f210f2d2736f954d8d0f8efc",
+          "85407e916daa6aa37092c8ec9ad900f174931ccc133b0fc1c7c1e1c7be01d9a6",
+          "92e7cbdb6035ddfbf74dcf7dcb9b7cc85021afcc582b008f387081576e5bdf99",
+          "1bdba2a4c13cd09cfd61c124b7b0eee4823f81a6f49698d6335286d5152a50a0"
+        ],
+        "measurements": [
+          [
+            0,
+            2,
+            306,
+            0,
+            101316,
+            29,
+            239
+          ],
+          [
+            1,
+            1,
+            153,
+            1,
+            102371,
+            29,
+            239
+          ],
+          [
+            2,
+            1,
+            153,
+            2,
+            102295,
+            29,
+            240
+          ],
+          [
+            3,
+            1,
+            153,
+            3,
+            101938,
+            28,
+            237
+          ],
+          [
+            4,
+            1,
+            153,
+            4,
+            102266,
+            29,
+            237
+          ],
+          [
+            5,
+            1,
+            153,
+            5,
+            102367,
+            29,
+            236
+          ],
+          [
+            6,
+            1,
+            153,
+            6,
+            102320,
+            29,
+            238
+          ],
+          [
+            7,
+            1,
+            153,
+            7,
+            102227,
+            29,
+            237
+          ]
+        ],
+        "method": "chime",
+        "power": "1",
+        "rgba_sha256": "d024ec98ba4d515458cae0a274a5a3c82cee41d42247464ac73d4cfa1c8db2c7",
+        "scene": "stripe"
+      },
+      "spar_bare": {
+        "frame_sha256": [
+          "e4210ec436ffe2bffefa3754efa8247cdb58f0a497e285ed1dd9037ec8c0ec4b",
+          "eae01a157f17a7004d103d3dc03bd662b646358f60ade2756c2a17b6746bd1d1",
+          "886339db9c32f7632fc7096ef1a95e39093bb9f2b3349660bf17e18ed9ba77b6",
+          "35d8cf57d9634d6dba53070e607fed3fc18f00b4e7d79c6abba3abee58b5de82",
+          "233e1e44dfad89bfac64e38318755f947f5f49739b49a9e526b3df4955c59a7d",
+          "a76595c4a63f5dfc9ea8b969e1d41f9c0fb82a58138ef434c0d734bed63bfe0e",
+          "90a807d262cde602177c5b79de6f68454e2739fb2db89f90c8ab8c4922219b4a",
+          "f5a4064fcbb9669e98c070884f747549993d23cc569225a81586b7dd7c58603a"
+        ],
+        "measurements": [
+          [
+            0,
+            2,
+            306,
+            0,
+            101183,
+            29,
+            63
+          ],
+          [
+            1,
+            1,
+            153,
+            1,
+            101156,
+            30,
+            63
+          ],
+          [
+            2,
+            1,
+            153,
+            2,
+            101174,
+            30,
+            63
+          ],
+          [
+            3,
+            1,
+            153,
+            3,
+            101087,
+            29,
+            63
+          ],
+          [
+            4,
+            1,
+            153,
+            4,
+            101085,
+            29,
+            64
+          ],
+          [
+            5,
+            1,
+            153,
+            5,
+            101108,
+            30,
+            63
+          ],
+          [
+            6,
+            1,
+            153,
+            6,
+            101029,
+            29,
+            64
+          ],
+          [
+            7,
+            1,
+            153,
+            7,
+            101035,
+            29,
+            63
+          ]
+        ],
+        "method": "spar",
+        "power": "3",
+        "rgba_sha256": "cefdbee27300041724988e98e866258f1376eea53eef537e1be680faebc6c74f",
+        "scene": "bare"
+      },
+      "spar_stripe": {
+        "frame_sha256": [
+          "9538a6920db260423bcb8027cd5a9866d5eb97b03a7fcc097f0f530fc9106b1d",
+          "d581ad83a69a6eda12d7e3b931ba0d2e084710cab7e177e4196f6f2f987346a9",
+          "ab7c5ee51177a1eb79c4406cd3fed17479151a640a73ae52ad2efe73ed485127",
+          "5e86c9d46abc8d1d35400a505d671f779e87f36a7fca7e56cb53ce911f787936",
+          "3e97e7dea2ebf7fd3e1493d753b66a0e22da220a2ac7fd4a6b34ee7600ae9b86",
+          "0e601ba269338f276bd03832aef4db4372c4f4232eb878c75143792afc8b498e",
+          "881adc6ff10dda803d44e08154b7ccd233be0a5f80c342dd3cc5f91d6e61bb29",
+          "c7777a47bcd3cf3fa8ba63b717e620e15057ad708436917eaccbaf37e953e36e"
+        ],
+        "measurements": [
+          [
+            0,
+            2,
+            306,
+            0,
+            102369,
+            25,
+            237
+          ],
+          [
+            1,
+            1,
+            153,
+            1,
+            102397,
+            26,
+            236
+          ],
+          [
+            2,
+            1,
+            153,
+            2,
+            102398,
+            26,
+            237
+          ],
+          [
+            3,
+            1,
+            153,
+            3,
+            102388,
+            25,
+            234
+          ],
+          [
+            4,
+            1,
+            153,
+            4,
+            102378,
+            24,
+            230
+          ],
+          [
+            5,
+            1,
+            153,
+            5,
+            102397,
+            25,
+            229
+          ],
+          [
+            6,
+            1,
+            153,
+            6,
+            102398,
+            26,
+            233
+          ],
+          [
+            7,
+            1,
+            153,
+            7,
+            102396,
+            26,
+            234
+          ]
+        ],
+        "method": "spar",
+        "power": "3",
+        "rgba_sha256": "9fc4c9b54c1fc42818ba094a23b793041d70434d933bc48a686c4a521c2ddc7d",
+        "scene": "stripe"
+      }
+    },
+    "launch": {
+      "argv": [
+        "/workspace/scratch/mochi40/batch/trained_batch",
+        "/workspace/scratch/mochi40/posttap42/recipient42_silverb/assets",
+        "silver",
+        "/workspace/scratch/mochi40/batch/recipient42_silverb/shaders/spar",
+        "3",
+        "stripe",
+        "/workspace/scratch/mochi40/batch/recipient42_silverb/spar_stripe.rgba",
+        "/workspace/scratch/mochi40/batch/recipient42_silverb/shaders/spar",
+        "3",
+        "bare",
+        "/workspace/scratch/mochi40/batch/recipient42_silverb/spar_bare.rgba",
+        "/workspace/scratch/mochi40/batch/recipient42_silverb/shaders/aralik",
+        "2",
+        "stripe",
+        "/workspace/scratch/mochi40/batch/recipient42_silverb/aralik_stripe.rgba",
+        "/workspace/scratch/mochi40/batch/recipient42_silverb/shaders/aralik",
+        "2",
+        "bare",
+        "/workspace/scratch/mochi40/batch/recipient42_silverb/aralik_bare.rgba",
+        "/workspace/scratch/mochi40/batch/recipient42_silverb/shaders/chime",
+        "1",
+        "stripe",
+        "/workspace/scratch/mochi40/batch/recipient42_silverb/chime_stripe.rgba",
+        "/workspace/scratch/mochi40/batch/recipient42_silverb/shaders/chime",
+        "1",
+        "bare",
+        "/workspace/scratch/mochi40/batch/recipient42_silverb/chime_bare.rgba"
+      ],
+      "binary": "9ab7fc756fe1f1f0a86ff99a2bc0d22f32ec6c96f53fb29282dbfa370ae52693",
+      "cache": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/cache",
+      "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+      "env": {
+        "GALLIVM_PERF": "no_aos_sampling",
+        "LP_NATIVE_VECTOR_WIDTH": "1024",
+        "LP_NUM_THREADS": "2",
+        "NR_RDX_DIRECT_READBACK": "1"
+      },
+      "jobs": [
+        [
+          "spar",
+          "3",
+          "stripe",
+          "spar_stripe"
+        ],
+        [
+          "spar",
+          "3",
+          "bare",
+          "spar_bare"
+        ],
+        [
+          "aralik",
+          "2",
+          "stripe",
+          "aralik_stripe"
+        ],
+        [
+          "aralik",
+          "2",
+          "bare",
+          "aralik_bare"
+        ],
+        [
+          "chime",
+          "1",
+          "stripe",
+          "chime_stripe"
+        ],
+        [
+          "chime",
+          "1",
+          "bare",
+          "chime_bare"
+        ]
+      ],
+      "model": "silver",
+      "overlay": {
+        "build_sha256": "c930e20c3efcb8684c4d8c1435efa638a9aab16bdf55d7e73f1c722fc478ad5c",
+        "changes": {
+          "dlssnr-amd/shaders-rdna2/temporal/temporal_post_fp32h16.spv": "738d79b4c6beaa2429f8e79d74be13520ec281af0645d3194432a8f85a76776c",
+          "dlssnr-amd/shaders-rdna2/temporal/temporal_pre_fp32.spv": "5f114789332b5b9aa49a4614cde5c342adc2b2738d96b973bbf62455ab58667a",
+          "dlssnr-amd/shaders-rdna2/temporal/temporal_pre_fp32nh.spv": "18199523ebe2b4fce87f1da2e23462670b4bc1abd8994d2d7e1bb92ea63b2f0b"
+        },
+        "model": "silver",
+        "network": "CC_SILVER_AARDWOLD",
+        "overlay_sha256": "72cbdc54e51f598cfc0b39be2a5db45b690e3cff2947f674905a8b7eef6fc2f0",
+        "stock_common": "09ae6796d5cc1e14b469df611ec99dfc01c5bc5d6289ca8a7d65f5cb6c93cdac",
+        "weight_name": "dlssnr.bin",
+        "weight_sha256": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"
+      },
+      "pairs": {
+        "aralik": {
+          "renodx_il_sade.spv": "e8c6cf425dc7e2d7cad862ab893780fb9486640cc1af5127fee9500a6c3baa63",
+          "renodx_il_sade_ga.spv": "0c74c00ff65e810bd164e688f5871e82e51170d5cec6a7f9777bf2f9b619046e"
+        },
+        "chime": {
+          "renodx_il_sade.spv": "0d8b0c9b801c86fea842e2d90958e7f61ed048df025352f75a02cdd269bcfba2",
+          "renodx_il_sade_ga.spv": "c4245e8b4a1ff4940af78b1db8eacf386a7703168d03cdae4f9246e46b41ba53"
+        },
+        "spar": {
+          "renodx_il_sade.spv": "a1b40afbe40ccbbce083376870699ade47a960959443f8e96e1f339c5fce8e81",
+          "renodx_il_sade_ga.spv": "3d9b74f4a00295ec5f8eb2cb367756178ae3d7f498ec3d67ffd8664b2b595513"
+        }
+      },
+      "stock_root": "/workspace/scratch/mochi40/batch/recipient42_silverb/assets",
+      "weight": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"
+    },
+    "log_sha256": "b205abeff7da7202985756897136290b07f38e634c3548da574d6c8723862b24",
+    "model": "silver",
+    "opened": [
+      "dlssnr.bin",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "motion_luma.spv",
+      "motion_estimate.spv",
+      "temporal_pre_fp32nh.spv",
+      "temporal_post_fp32h16.spv",
+      "temporal_post_fp32h16_grade.spv",
+      "temporal_pre_fp32nh.spv",
+      "temporal_post_fp32h16.spv",
+      "temporal_post_fp32h16_grade.spv"
+    ],
+    "selection": {
+      "grade_file_opened": true,
+      "model": "silver",
+      "opens": {
+        "dlssnr.bin": 1,
+        "motion_estimate.spv": 8,
+        "motion_luma.spv": 8,
+        "temporal_post_fp32h16.spv": 2,
+        "temporal_post_fp32h16_grade.spv": 2,
+        "temporal_pre_fp32nh.spv": 2
+      },
+      "post": "temporal_post_fp32h16.spv",
+      "post_sha256": "738d79b4c6beaa2429f8e79d74be13520ec281af0645d3194432a8f85a76776c",
+      "pre": "temporal_pre_fp32nh.spv",
+      "pre_sha256": "18199523ebe2b4fce87f1da2e23462670b4bc1abd8994d2d7e1bb92ea63b2f0b"
+    },
+    "trial": "b"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "frames": 8,
+  "model": "small",
+  "pins": {
+    "matched.py": "b346c51396e693b9f98f34db5a7350de73e959648858bf38d74596364a5c555d",
+    "small-3-v3-spar-event.json": "3cb97ed08daacf0a2f7b05947da6e1ddc4cf46d61e257b0aa6d1426eb60be565",
+    "small-first.json": "9b4737c054ad808bfc72b0e359a31526eda69aa07c40c456b505325dabaf8a90",
+    "small-pilot.json": "94638f23a2be1953ed2966cac11d967fcef3c84d8e0a0d5cf9a9f5a2b819d5cd",
+    "static.py": "44ab46f7d783b1a4b0078e47423629cdb8e4913d70ce0be8053de49185974856"
+  },
+  "power": 3,
+  "results": {
+    "recipient": {
+      "constant_chroma_rms": 2.0315070103676915,
+      "constant_luma_rms": 1.1495185796444298,
+      "constant_rms": 1.3176195583606163,
+      "fewer_than_half_length": 4778,
+      "lost": 10,
+      "more_than_twice_length": 84,
+      "nonzero_v3": 80079,
+      "points": 80080,
+      "signed_projection_on_v3": 0.5977898503565863,
+      "stable_opposite": 1032,
+      "temporal_rms": 0.48702238550982335,
+      "total_rms": 1.4047462776466448
+    },
+    "spar": {
+      "constant_chroma_rms": 1.9364783729778623,
+      "constant_luma_rms": 1.0733369290210828,
+      "constant_rms": 1.3758330053249408,
+      "fewer_than_half_length": 820,
+      "lost": 3,
+      "more_than_twice_length": 2,
+      "nonzero_v3": 80079,
+      "points": 80080,
+      "signed_projection_on_v3": 0.6809779629695484,
+      "stable_opposite": 5,
+      "temporal_rms": 0.528110089280887,
+      "total_rms": 1.4737084938826013
+    },
+    "v3": {
+      "constant_chroma_rms": 2.6782152870547367,
+      "constant_luma_rms": 1.1363479104058332,
+      "constant_rms": 1.9268413585245532,
+      "fewer_than_half_length": 0,
+      "lost": 0,
+      "more_than_twice_length": 0,
+      "nonzero_v3": 80079,
+      "points": 80080,
+      "signed_projection_on_v3": 1.0,
+      "stable_opposite": 0,
+      "temporal_rms": 0.6791255958093834,
+      "total_rms": 2.0430196268768923
+    }
+  }
+}

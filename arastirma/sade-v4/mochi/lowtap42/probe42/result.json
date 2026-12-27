@@ -1,0 +1,81 @@
+{
+  "active": 8397,
+  "device": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+  "features": [
+    "device=llvmpipe (LLVM 20.1.2, 1024 bits) size=32..32 native=32 operations=0x6ff need=0x19 stages=0xf0 required_stages=0x30",
+    "subgroupSizeControl=1 explicitLayout=1/1/1 BDA=1 FP16=1 Int16=1 storage8/16=1/1 RTE16=1",
+    "maintenance4=1 storageExtended=1 unformattedRead=1 unformattedWrite=1 shared=65536 range=307555232"
+  ],
+  "groups": 260,
+  "icd": "335e1b8b18ab6ad5ff0c215cac8dbababe6df80663d0d53248401f6bc4b29d2e",
+  "input_sha256": "0c3a58b1e31c4b24da100d7269cae21f1bdce1e7d030b626332a22110eaeb966",
+  "known_nonempty": [
+    [
+      "ffffffff",
+      "84218421",
+      "ffffffff",
+      "84218421"
+    ],
+    [
+      "fffffffe",
+      "aaaaaaaa",
+      "fffffffe",
+      "aaaaaaaa"
+    ],
+    [
+      "ffffffff",
+      "80000001",
+      "ffffffff",
+      "80000001"
+    ],
+    [
+      "55555555",
+      "ffffffff",
+      "55555555",
+      "55555555"
+    ],
+    [
+      "ffffffff",
+      "ffffffff",
+      "ffffffff",
+      "ffffffff"
+    ],
+    [
+      "7fffffff",
+      "80000000",
+      "7fffffff",
+      "00000000"
+    ],
+    [
+      "fff7ffff",
+      "55555555",
+      "fff7ffff",
+      "55555555"
+    ]
+  ],
+  "lanes": 16640,
+  "llvm": "4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a",
+  "mask_spv": "092df9f43bcefa1ed3e223deafccfbf02ac727ecfe012d1fc4b6187c1904d216",
+  "modules": {
+    "temporal_post_fp32h16.spv": "68a27d0934b6a1766813de5838b943f16bc7b8835af95a1e61582ecbe101c2f0",
+    "temporal_pre_fp32.spv": "18908824e7695ede57804f4a1e6f0548878a6adbf9c26a8fb8c45e7e1115293c",
+    "temporal_pre_fp32nh.spv": "094ee6c97f5c489d13f9c4a00abdd873e710a22a0f1f2f0b36bbd672f4ff49ec"
+  },
+  "original_probe": "measured subgroup=32 subgroups=1 shuffle-mask=ffffffff",
+  "output_sha256": "edeb1d82d0fff23745683b5ef3702e22a352490bb454d0fd7767f4f4810a8161",
+  "record_pins": {
+    "../real/trained.cpp": "3cdfa7193eca8f9b3d53e8d2593db829965fd4103b32a634732e2cf54a8a07c4",
+    "../real/wave32.comp": "33b9eb9b8aa7b37c0428459435c60811c4f5abbb7060cb425de61d43b3d6493c",
+    "evidence/range40.txt": "772b3eafd6a98ef357662532c433755f97654fd9c44c298cf6c6b1e6dcded6f1",
+    "evidence/wave40b.json": "8bc2690533e56afa4b74ac38e1c00f341a8cab7e1bc65d267444f4eed8c734c0",
+    "lowtap42/build.json": "52af83fe04ece40a205a7cfa3d48fe1b72c528279f10fdfb910cff282da7c843",
+    "lowtap42/lowtap.py": "f3d83996f6f4b68f55beb5f4e9100fd42b65e9d0214f9a151c33d4e0d31d7ab2"
+  },
+  "runs": 2,
+  "source": {
+    "mask.c": "853db9e30f5fe273e2916251d6abcb47b03d36986385d34228f062950d11c209",
+    "mask.comp": "0dad825e21d8a23e4ecbe182ee22410a5359c32daca6ac8498ee6e42a860ed09",
+    "probe.py": "2cb0608c2e5ed65b6ea493d4d9219d624748cb518a1e0036c02307a7fa0a4eff"
+  },
+  "waves": 520
+}

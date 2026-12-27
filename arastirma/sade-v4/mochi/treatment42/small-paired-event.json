@@ -1,0 +1,846 @@
+{
+  "condition": "stripe_only",
+  "frames": 8,
+  "model": "small",
+  "pins": {
+    "matched.py": "b346c51396e693b9f98f34db5a7350de73e959648858bf38d74596364a5c555d",
+    "paired_event.py": "7f3b8c04c2d8d8adb271e3a6a3f3b31098cb7417a493fe21250ca0157d586cd3",
+    "pilot.py": "9c412281204b952cfecaa3e7d16f5c83ec78e52d708b326e101b252198e20ca4",
+    "small-first.json": "9b4737c054ad808bfc72b0e359a31526eda69aa07c40c456b505325dabaf8a90",
+    "small-pilot.json": "94638f23a2be1953ed2966cac11d967fcef3c84d8e0a0d5cf9a9f5a2b819d5cd"
+  },
+  "repeats": 2,
+  "results": {
+    "1": {
+      "comparison": {
+        "changed_vs_v3": 520802,
+        "colour": {
+          "better": 79453,
+          "new": 8627,
+          "new_peak": {
+            "code": 3,
+            "t": 1,
+            "x": 29,
+            "y": 153
+          },
+          "per_step_new": [
+            2540,
+            338,
+            1503,
+            471,
+            2013,
+            302,
+            1460
+          ],
+          "stable": 370340,
+          "wall_peak": {
+            "code": 4,
+            "t": 3,
+            "x": 74,
+            "y": 20
+          },
+          "wall_rms_step": 0.66047901,
+          "worse": 220048
+        },
+        "first_rgb_rms_vs_v3": 0.61791294,
+        "frame_effect": [
+          1.51033549,
+          1.84214266,
+          1.74529035,
+          1.5501029,
+          1.3819427,
+          1.50232567,
+          1.43333636,
+          1.14363473
+        ],
+        "frame_rms_vs_v3": [
+          0.61791294,
+          0.79364337,
+          0.64658055,
+          0.64614996,
+          0.63418511,
+          0.80666172,
+          0.63803082,
+          0.71613201
+        ],
+        "max_vs_v3": {
+          "code": 21,
+          "t": 6,
+          "x": 77,
+          "y": 22
+        },
+        "reveal_difference_vs_v3": 0.90327343,
+        "reveal_n": 15624,
+        "reveal_peak_vs_v3": {
+          "code": 21,
+          "t": 6,
+          "x": 77,
+          "y": 22
+        },
+        "rgb": {
+          "better": 66744,
+          "new": 958,
+          "new_peak": {
+            "code": 4,
+            "t": 3,
+            "x": 68,
+            "y": 20
+          },
+          "per_step_new": [
+            516,
+            8,
+            248,
+            1,
+            14,
+            26,
+            145
+          ],
+          "stable": 369828,
+          "wall_peak": {
+            "code": 5,
+            "t": 2,
+            "x": 63,
+            "y": 20
+          },
+          "wall_rms_step": 0.52839826,
+          "worse": 219304
+        },
+        "source_chroma_rms": 1.21266033,
+        "source_rgb_rms": 1.52694801,
+        "wall_edges": {
+          "x_boundary": {
+            "delta_vs_source": 0.58518393,
+            "delta_vs_v3": 0.59750579,
+            "edge_rms": 16.00564087,
+            "n": 35248,
+            "reversals": 0
+          },
+          "x_interior": {
+            "delta_vs_source": 0.36083825,
+            "delta_vs_v3": 0.47968614,
+            "edge_rms": 1.94321227,
+            "n": 600600,
+            "reversals": 3
+          },
+          "y_boundary": {
+            "delta_vs_source": 0.69406534,
+            "delta_vs_v3": 0.53633842,
+            "edge_rms": 15.65280972,
+            "n": 37760,
+            "reversals": 0
+          },
+          "y_interior": {
+            "delta_vs_source": 0.37238505,
+            "delta_vs_v3": 0.4853665,
+            "edge_rms": 1.9386817,
+            "n": 599680,
+            "reversals": 0
+          }
+        },
+        "wall_n": 640640,
+        "wall_rgb_rms": 0.79670882
+      },
+      "method": "chime",
+      "raw": "de017b8599f0b80dfc5adc95b0f850b2aa05efcddb79e427589897b57ce186c5",
+      "reference": "7ca7f9bdfb7ab0e9b95338ff23b5e0e48b6d84eec4fc967a3075bf7bd4fcc572",
+      "regions": {
+        "object": {
+          "changed": 46721,
+          "changed_by_frame": [
+            0,
+            6696,
+            6550,
+            6696,
+            6692,
+            6696,
+            6695,
+            6696
+          ],
+          "mae": 1.787597072879331,
+          "max_channel": 7,
+          "n": 53568,
+          "worst_t_y_x_c": [
+            3,
+            23,
+            76,
+            0
+          ]
+        },
+        "opened": {
+          "changed": 13113,
+          "changed_by_frame": [
+            0,
+            2038,
+            1719,
+            1967,
+            1756,
+            1884,
+            1720,
+            2029
+          ],
+          "mae": 0.49810121181088923,
+          "max_channel": 22,
+          "n": 15624,
+          "worst_t_y_x_c": [
+            6,
+            22,
+            77,
+            0
+          ]
+        },
+        "previous": {
+          "changed": 25636,
+          "changed_by_frame": [
+            0,
+            0,
+            1461,
+            3851,
+            3800,
+            4207,
+            4654,
+            7663
+          ],
+          "mae": 0.24450987085395687,
+          "max_channel": 2,
+          "n": 46872,
+          "worst_t_y_x_c": [
+            2,
+            22,
+            38,
+            2
+          ]
+        },
+        "untouched": {
+          "changed": 374861,
+          "changed_by_frame": [
+            0,
+            70638,
+            64472,
+            61575,
+            45065,
+            48025,
+            32418,
+            52668
+          ],
+          "mae": 0.24775576844308925,
+          "max_channel": 3,
+          "n": 703136,
+          "worst_t_y_x_c": [
+            1,
+            27,
+            66,
+            2
+          ]
+        }
+      },
+      "summary": {
+        "chime": {
+          "change_vs_v3": {
+            "colour": 39.57830931191004,
+            "effect": 3.987366886262622,
+            "rms": 42.8309367052571,
+            "wall_effect": 5.773242320595329
+          },
+          "colour": 0.76123196,
+          "colour_events": 29433,
+          "effect": 1.38476704,
+          "rms": 0.60566656,
+          "wall_effect": 0.88401503,
+          "worst": {
+            "code": 4,
+            "t": 1,
+            "x": 28,
+            "y": 2
+          }
+        },
+        "recipient": {
+          "change_vs_v3": {
+            "colour": 21.104404959303235,
+            "effect": 14.664270845238047,
+            "rms": 24.60918831184604,
+            "wall_effect": -4.673029058323186
+          },
+          "colour": 0.66047901,
+          "colour_events": 8627,
+          "effect": 1.52694801,
+          "rms": 0.52839826,
+          "wall_effect": 0.79670882,
+          "worst": {
+            "code": 3,
+            "t": 1,
+            "x": 29,
+            "y": 153
+          }
+        },
+        "v3": {
+          "change_vs_v3": {
+            "colour": 0.0,
+            "effect": 0.0,
+            "rms": 0.0,
+            "wall_effect": 0.0
+          },
+          "colour": 0.54537984,
+          "colour_events": 0,
+          "effect": 1.33166853,
+          "rms": 0.42404438,
+          "wall_effect": 0.83576433,
+          "worst": null
+        }
+      }
+    },
+    "2": {
+      "comparison": {
+        "changed_vs_v3": 605964,
+        "colour": {
+          "better": 115010,
+          "new": 10630,
+          "new_peak": {
+            "code": 5,
+            "t": 7,
+            "x": 102,
+            "y": 20
+          },
+          "per_step_new": [
+            74,
+            1992,
+            2350,
+            2603,
+            601,
+            1339,
+            1671
+          ],
+          "stable": 145795,
+          "wall_peak": {
+            "code": 10,
+            "t": 3,
+            "x": 74,
+            "y": 20
+          },
+          "wall_rms_step": 0.85883688,
+          "worse": 144820
+        },
+        "first_rgb_rms_vs_v3": 0.0,
+        "frame_effect": [
+          2.86741981,
+          3.48125327,
+          3.60024549,
+          3.1313025,
+          2.67763451,
+          2.84073043,
+          2.87150603,
+          2.30820265
+        ],
+        "frame_rms_vs_v3": [
+          0.0,
+          1.14263806,
+          1.33126467,
+          1.20859282,
+          1.29567213,
+          1.58055094,
+          1.44922303,
+          1.1487156
+        ],
+        "max_vs_v3": {
+          "code": 42,
+          "t": 6,
+          "x": 77,
+          "y": 22
+        },
+        "reveal_difference_vs_v3": 1.61514054,
+        "reveal_n": 15624,
+        "reveal_peak_vs_v3": {
+          "code": 42,
+          "t": 6,
+          "x": 77,
+          "y": 22
+        },
+        "rgb": {
+          "better": 87640,
+          "new": 7931,
+          "new_peak": {
+            "code": 3,
+            "t": 2,
+            "x": 213,
+            "y": 18
+          },
+          "per_step_new": [
+            3,
+            4909,
+            253,
+            1749,
+            75,
+            752,
+            190
+          ],
+          "stable": 140651,
+          "wall_peak": {
+            "code": 10,
+            "t": 1,
+            "x": 57,
+            "y": 20
+          },
+          "wall_rms_step": 0.73236323,
+          "worse": 137497
+        },
+        "source_chroma_rms": 2.34069252,
+        "source_rgb_rms": 2.99835092,
+        "wall_edges": {
+          "x_boundary": {
+            "delta_vs_source": 0.9378073,
+            "delta_vs_v3": 0.74519315,
+            "edge_rms": 15.83170827,
+            "n": 35248,
+            "reversals": 0
+          },
+          "x_interior": {
+            "delta_vs_source": 0.49468818,
+            "delta_vs_v3": 0.55731346,
+            "edge_rms": 1.94659095,
+            "n": 600600,
+            "reversals": 112
+          },
+          "y_boundary": {
+            "delta_vs_source": 1.27217964,
+            "delta_vs_v3": 0.66302412,
+            "edge_rms": 15.1481505,
+            "n": 37760,
+            "reversals": 0
+          },
+          "y_interior": {
+            "delta_vs_source": 0.51438637,
+            "delta_vs_v3": 0.55990473,
+            "edge_rms": 1.93815952,
+            "n": 599680,
+            "reversals": 70
+          }
+        },
+        "wall_n": 640640,
+        "wall_rgb_rms": 1.51577378
+      },
+      "method": "aralik",
+      "raw": "474354acdc3cf91084e9d77029d62ed02629a7a4819ba2ca2fba1d6d57820fde",
+      "reference": "0eb8a55a3b33bdab20d8f984cd79ba2c462a4e087fa859514c206ac426eb3671",
+      "regions": {
+        "object": {
+          "changed": 46871,
+          "changed_by_frame": [
+            0,
+            6696,
+            6695,
+            6696,
+            6696,
+            6696,
+            6696,
+            6696
+          ],
+          "mae": 3.617582636399841,
+          "max_channel": 12,
+          "n": 53568,
+          "worst_t_y_x_c": [
+            3,
+            23,
+            76,
+            0
+          ]
+        },
+        "opened": {
+          "changed": 15145,
+          "changed_by_frame": [
+            0,
+            2201,
+            2140,
+            2189,
+            2113,
+            2169,
+            2135,
+            2198
+          ],
+          "mae": 1.0094086021505377,
+          "max_channel": 43,
+          "n": 15624,
+          "worst_t_y_x_c": [
+            6,
+            23,
+            76,
+            0
+          ]
+        },
+        "previous": {
+          "changed": 37501,
+          "changed_by_frame": [
+            0,
+            0,
+            2095,
+            4287,
+            5507,
+            7107,
+            8043,
+            10462
+          ],
+          "mae": 0.4772785458269329,
+          "max_channel": 13,
+          "n": 46872,
+          "worst_t_y_x_c": [
+            7,
+            22,
+            77,
+            0
+          ]
+        },
+        "untouched": {
+          "changed": 526046,
+          "changed_by_frame": [
+            0,
+            83063,
+            87355,
+            80767,
+            73453,
+            73244,
+            60308,
+            67856
+          ],
+          "mae": 0.4799076328524401,
+          "max_channel": 5,
+          "n": 703136,
+          "worst_t_y_x_c": [
+            1,
+            27,
+            66,
+            2
+          ]
+        }
+      },
+      "summary": {
+        "aralik": {
+          "change_vs_v3": {
+            "colour": 26.884137170192336,
+            "effect": 2.419092794168609,
+            "rms": 30.401897659680532,
+            "wall_effect": 4.452351046680181
+          },
+          "colour": 1.05114457,
+          "colour_events": 11389,
+          "effect": 2.68542806,
+          "rms": 0.86342912,
+          "wall_effect": 1.70123089,
+          "worst": {
+            "code": 5,
+            "t": 6,
+            "x": 74,
+            "y": 20
+          }
+        },
+        "recipient": {
+          "change_vs_v3": {
+            "colour": 3.6705888027752653,
+            "effect": 14.353605549560267,
+            "rms": 10.607289881736982,
+            "wall_effect": -6.934363873493165
+          },
+          "colour": 0.85883688,
+          "colour_events": 10630,
+          "effect": 2.99835092,
+          "rms": 0.73236323,
+          "wall_effect": 1.51577378,
+          "worst": {
+            "code": 5,
+            "t": 7,
+            "x": 102,
+            "y": 20
+          }
+        },
+        "v3": {
+          "change_vs_v3": {
+            "colour": 0.0,
+            "effect": 0.0,
+            "rms": 0.0,
+            "wall_effect": 0.0
+          },
+          "colour": 0.82842867,
+          "colour_events": 0,
+          "effect": 2.62199946,
+          "rms": 0.66212926,
+          "wall_effect": 1.62871479,
+          "worst": null
+        }
+      }
+    },
+    "3": {
+      "comparison": {
+        "changed_vs_v3": 764572,
+        "colour": {
+          "better": 227210,
+          "new": 4019,
+          "new_peak": {
+            "code": 4,
+            "t": 4,
+            "x": 60,
+            "y": 20
+          },
+          "per_step_new": [
+            27,
+            1215,
+            163,
+            1635,
+            84,
+            761,
+            134
+          ],
+          "stable": 108342,
+          "wall_peak": {
+            "code": 6,
+            "t": 3,
+            "x": 74,
+            "y": 20
+          },
+          "wall_rms_step": 0.70416722,
+          "worse": 84814
+        },
+        "first_rgb_rms_vs_v3": 0.8617014,
+        "frame_effect": [
+          2.9587353,
+          3.50637301,
+          3.60756989,
+          3.35013992,
+          2.90713024,
+          2.9734984,
+          2.88396248,
+          2.50218069
+        ],
+        "frame_rms_vs_v3": [
+          0.8617014,
+          1.55382383,
+          1.71182316,
+          1.70544758,
+          1.69150374,
+          1.77883608,
+          1.70425135,
+          1.40950434
+        ],
+        "max_vs_v3": {
+          "code": 38,
+          "t": 6,
+          "x": 77,
+          "y": 22
+        },
+        "reveal_difference_vs_v3": 1.57273042,
+        "reveal_n": 15624,
+        "reveal_peak_vs_v3": {
+          "code": 38,
+          "t": 6,
+          "x": 77,
+          "y": 22
+        },
+        "rgb": {
+          "better": 212814,
+          "new": 2056,
+          "new_peak": {
+            "code": 4,
+            "t": 4,
+            "x": 82,
+            "y": 20
+          },
+          "per_step_new": [
+            0,
+            1388,
+            1,
+            638,
+            0,
+            22,
+            7
+          ],
+          "stable": 99479,
+          "wall_peak": {
+            "code": 10,
+            "t": 7,
+            "x": 86,
+            "y": 20
+          },
+          "wall_rms_step": 0.58366794,
+          "worse": 74171
+        },
+        "source_chroma_rms": 2.11043389,
+        "source_rgb_rms": 3.1056,
+        "wall_edges": {
+          "x_boundary": {
+            "delta_vs_source": 0.79341127,
+            "delta_vs_v3": 0.87470138,
+            "edge_rms": 15.96170851,
+            "n": 35248,
+            "reversals": 0
+          },
+          "x_interior": {
+            "delta_vs_source": 0.46159414,
+            "delta_vs_v3": 0.60226383,
+            "edge_rms": 1.96205202,
+            "n": 600600,
+            "reversals": 88
+          },
+          "y_boundary": {
+            "delta_vs_source": 1.33046788,
+            "delta_vs_v3": 0.7596542,
+            "edge_rms": 15.19522382,
+            "n": 37760,
+            "reversals": 0
+          },
+          "y_interior": {
+            "delta_vs_source": 0.48421935,
+            "delta_vs_v3": 0.60257529,
+            "edge_rms": 1.95363707,
+            "n": 599680,
+            "reversals": 24
+          }
+        },
+        "wall_n": 640640,
+        "wall_rgb_rms": 1.40474628
+      },
+      "method": "spar",
+      "raw": "50deed49780990b97167ff751c591cf13f915578658c6431b43945717bd3a823",
+      "reference": "3cb97ed08daacf0a2f7b05947da6e1ddc4cf46d61e257b0aa6d1426eb60be565",
+      "regions": {
+        "object": {
+          "changed": 46867,
+          "changed_by_frame": [
+            0,
+            6696,
+            6691,
+            6696,
+            6696,
+            6696,
+            6696,
+            6696
+          ],
+          "mae": 4.3528039127837514,
+          "max_channel": 15,
+          "n": 53568,
+          "worst_t_y_x_c": [
+            5,
+            265,
+            73,
+            1
+          ]
+        },
+        "opened": {
+          "changed": 14606,
+          "changed_by_frame": [
+            0,
+            2138,
+            2126,
+            2147,
+            2043,
+            1984,
+            2030,
+            2138
+          ],
+          "mae": 0.7931600955794504,
+          "max_channel": 38,
+          "n": 15624,
+          "worst_t_y_x_c": [
+            6,
+            22,
+            77,
+            0
+          ]
+        },
+        "previous": {
+          "changed": 33560,
+          "changed_by_frame": [
+            0,
+            0,
+            2104,
+            3990,
+            5008,
+            6681,
+            6888,
+            8889
+          ],
+          "mae": 0.38355521420037547,
+          "max_channel": 27,
+          "n": 46872,
+          "worst_t_y_x_c": [
+            7,
+            23,
+            76,
+            0
+          ]
+        },
+        "untouched": {
+          "changed": 472875,
+          "changed_by_frame": [
+            0,
+            56833,
+            81726,
+            77741,
+            69793,
+            70050,
+            58218,
+            58514
+          ],
+          "mae": 0.3739233946206708,
+          "max_channel": 4,
+          "n": 703136,
+          "worst_t_y_x_c": [
+            2,
+            20,
+            70,
+            2
+          ]
+        }
+      },
+      "summary": {
+        "recipient": {
+          "change_vs_v3": {
+            "colour": -27.174008494727243,
+            "effect": -3.500841922217246,
+            "rms": -26.71426930709514,
+            "wall_effect": -31.24166506417758
+          },
+          "colour": 0.70416722,
+          "colour_events": 4019,
+          "effect": 3.1056,
+          "rms": 0.58366794,
+          "wall_effect": 1.40474628,
+          "worst": {
+            "code": 4,
+            "t": 4,
+            "x": 60,
+            "y": 20
+          }
+        },
+        "spar": {
+          "change_vs_v3": {
+            "colour": -18.543580943750683,
+            "effect": -19.671956183167705,
+            "rms": -20.751667373342976,
+            "wall_effect": -27.86616103145323
+          },
+          "colour": 0.78761633,
+          "colour_events": 4413,
+          "effect": 2.58517046,
+          "rms": 0.63115576,
+          "wall_effect": 1.47370849,
+          "worst": {
+            "code": 4,
+            "t": 4,
+            "x": 70,
+            "y": 20
+          }
+        },
+        "v3": {
+          "change_vs_v3": {
+            "colour": 0.0,
+            "effect": 0.0,
+            "rms": 0.0,
+            "wall_effect": 0.0
+          },
+          "colour": 0.96691745,
+          "colour_events": 0,
+          "effect": 3.21826642,
+          "rms": 0.79642781,
+          "wall_effect": 2.04301963,
+          "worst": null
+        }
+      }
+    }
+  }
+}

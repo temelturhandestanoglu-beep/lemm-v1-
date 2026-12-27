@@ -1,0 +1,56 @@
+{
+  "frames": 8,
+  "model": "silver",
+  "pins": {
+    "matched.py": "b346c51396e693b9f98f34db5a7350de73e959648858bf38d74596364a5c555d",
+    "silver-2-v3-aralik-event.json": "9eccfc99ad8ff2b91b859fa6957baed3647daebb33d251978872994027d89847",
+    "silver-first.json": "b1d16b0a922808df20520ca33d1258193ee3d53200ee5b58c639e0df510f0e56",
+    "silver-pilot.json": "7f7b4549269cc58f070e5fb8992d7e2cfbf3bc2a5acc716ad1a468ef17ddd8fc",
+    "static.py": "44ab46f7d783b1a4b0078e47423629cdb8e4913d70ce0be8053de49185974856"
+  },
+  "power": 2,
+  "results": {
+    "aralik": {
+      "constant_chroma_rms": 3.482500535963457,
+      "constant_luma_rms": 1.9374676191005404,
+      "constant_rms": 3.6117801553338906,
+      "fewer_than_half_length": 0,
+      "lost": 0,
+      "more_than_twice_length": 1,
+      "nonzero_v3": 80080,
+      "points": 80080,
+      "signed_projection_on_v3": 1.001130230221806,
+      "stable_opposite": 0,
+      "temporal_rms": 0.6468046986231668,
+      "total_rms": 3.6692386415474134
+    },
+    "recipient": {
+      "constant_chroma_rms": 3.5473127579431285,
+      "constant_luma_rms": 1.7296629372558463,
+      "constant_rms": 3.5053820122999686,
+      "fewer_than_half_length": 1,
+      "lost": 0,
+      "more_than_twice_length": 0,
+      "nonzero_v3": 80080,
+      "points": 80080,
+      "signed_projection_on_v3": 0.9685662487699934,
+      "stable_opposite": 0,
+      "temporal_rms": 0.633768719908663,
+      "total_rms": 3.5622136155052297
+    },
+    "v3": {
+      "constant_chroma_rms": 3.5017075156191737,
+      "constant_luma_rms": 1.8959354743922494,
+      "constant_rms": 3.6046010838125224,
+      "fewer_than_half_length": 0,
+      "lost": 0,
+      "more_than_twice_length": 0,
+      "nonzero_v3": 80080,
+      "points": 80080,
+      "signed_projection_on_v3": 1.0,
+      "stable_opposite": 0,
+      "temporal_rms": 0.549510368533395,
+      "total_rms": 3.646246099558849
+    }
+  }
+}

@@ -1,0 +1,31 @@
+#version 460
+#extension GL_EXT_buffer_reference : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_ballot : require
+#extension GL_KHR_shader_subgroup_shuffle : require
+layout(local_size_x=64) in;
+layout(buffer_reference,std430,buffer_reference_align=16) buffer Probe { uvec4 data[]; };
+layout(push_constant) uniform PC { Probe ptr; };
+void main() {
+    uint base=gl_WorkGroupID.x*257u;
+    uint lane=gl_SubgroupInvocationID, wave=gl_SubgroupID;
+    uint at=base+1u+4u*gl_LocalInvocationIndex;
+    uvec2 spec=wave==0u ? ptr.data[base].xy : ptr.data[base].zw;
+    uint bit=1u<<lane;
+    bool live=(spec.x&bit)!=0u, vote=(spec.y&bit)!=0u;
+    ptr.data[at]=uvec4(gl_SubgroupSize,gl_NumSubgroups,wave,lane);
+    uvec4 a=subgroupBallot(live), b=subgroupBallot(vote);
+    ptr.data[at+1u]=uvec4(a.x,b.x,subgroupShuffle(lane+100u,31u-lane),subgroupShuffleXor(lane,1u));
+    if (live) {
+        uint quad=15u<<(lane&28u), pair=3u<<(lane&30u);
+        uint votes=subgroupBallot(vote).x, peers=subgroupBallot(true).x;
+        uint mask=(peers&quad)==quad ? votes&quad : 0u;
+        uint first=mask!=0u ? uint(findLSB(mask)) : lane;
+        uint mate=(mask&pair)==pair ? (lane^1u) : lane;
+        vec2 d=subgroupShuffle(vec2(lane, lane+100u),first);
+        vec4 c=subgroupShuffle(vec4(lane, lane+1u,lane+2u,lane+3u),mate);
+        vec3 edit=subgroupShuffle(vec3(lane+10u,lane+20u,lane+30u),mate);
+        ptr.data[at+2u]=uvec4(peers,votes,d.x,d.y);
+        ptr.data[at+3u]=uvec4(c.x,c.y+c.z+c.w,edit.x,edit.y+edit.z);
+    }
+}

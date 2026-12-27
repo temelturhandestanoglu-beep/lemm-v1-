@@ -1,0 +1,3056 @@
+{
+  "exposure": {
+    "frames": 8,
+    "host_sha256": "3cdfa7193eca8f9b3d53e8d2593db829965fd4103b32a634732e2cf54a8a07c4",
+    "methods": {
+      "recipient": {
+        "ages": [
+          {
+            "absolute": 158265,
+            "age": 0,
+            "area2": 12684,
+            "chroma": 310581,
+            "halo": 6058,
+            "matched": {
+              "behind": 21624,
+              "behind_squared": 117886,
+              "front": 9873,
+              "front_squared": 22745,
+              "n": 2152
+            },
+            "n": 15064,
+            "new_halo": 1232,
+            "patches": 11214,
+            "reverse": 160.77041716958723,
+            "squared": 984791,
+            "stable_halo": 5093,
+            "trail": 83447.91951210894,
+            "vs_v3": {
+              "gain": 28676,
+              "higher": 5687,
+              "loss": 30229,
+              "lower": 8016
+            }
+          },
+          {
+            "absolute": 92863,
+            "age": 1,
+            "area2": 10320,
+            "chroma": 112759,
+            "halo": 3955,
+            "matched": {
+              "behind": 24239,
+              "behind_squared": 69171,
+              "front": 17804,
+              "front_squared": 41528,
+              "n": 4304
+            },
+            "n": 12912,
+            "new_halo": 453,
+            "patches": 9612,
+            "reverse": 251.9632136527929,
+            "squared": 348331,
+            "stable_halo": 4771,
+            "trail": 37021.64372630178,
+            "vs_v3": {
+              "gain": 17598,
+              "higher": 3632,
+              "loss": 7521,
+              "lower": 7203
+            }
+          },
+          {
+            "absolute": 65468,
+            "age": 2,
+            "area2": 9920,
+            "chroma": 108359,
+            "halo": 1960,
+            "matched": {
+              "behind": 42265,
+              "behind_squared": 140883,
+              "front": 28710,
+              "front_squared": 72140,
+              "n": 6456
+            },
+            "n": 10760,
+            "new_halo": 666,
+            "patches": 8010,
+            "reverse": 258.8523545566651,
+            "squared": 216958,
+            "stable_halo": 5621,
+            "trail": 19893.888955408023,
+            "vs_v3": {
+              "gain": 10850,
+              "higher": 2557,
+              "loss": 3761,
+              "lower": 5766
+            }
+          },
+          {
+            "absolute": 47667,
+            "age": 3,
+            "area2": 7423,
+            "chroma": 71974,
+            "halo": 967,
+            "matched": {
+              "behind": 47667,
+              "behind_squared": 139259,
+              "front": 38511,
+              "front_squared": 98923,
+              "n": 8608
+            },
+            "n": 8608,
+            "new_halo": 509,
+            "patches": 6408,
+            "reverse": 78.77067067445796,
+            "squared": 139259,
+            "stable_halo": 4839,
+            "trail": 15120.166009466227,
+            "vs_v3": {
+              "gain": 11657,
+              "higher": 2200,
+              "loss": 3827,
+              "lower": 4931
+            }
+          },
+          {
+            "absolute": 31182,
+            "age": 4,
+            "area2": 4692,
+            "chroma": 54696,
+            "halo": 211,
+            "matched": {
+              "behind": 31182,
+              "behind_squared": 87312,
+              "front": 31906,
+              "front_squared": 91018,
+              "n": 6456
+            },
+            "n": 6456,
+            "new_halo": 130,
+            "patches": 4806,
+            "reverse": 94.66966992700476,
+            "squared": 87312,
+            "stable_halo": 4180,
+            "trail": 7098.450811790208,
+            "vs_v3": {
+              "gain": 9806,
+              "higher": 1060,
+              "loss": 1766,
+              "lower": 4454
+            }
+          },
+          {
+            "absolute": 19546,
+            "age": 5,
+            "area2": 3004,
+            "chroma": 36510,
+            "halo": 22,
+            "matched": {
+              "behind": 19546,
+              "behind_squared": 47968,
+              "front": 14629,
+              "front_squared": 29993,
+              "n": 4304
+            },
+            "n": 4304,
+            "new_halo": 13,
+            "patches": 3204,
+            "reverse": 454.91235785851393,
+            "squared": 47968,
+            "stable_halo": 2990,
+            "trail": 2235.5882764215517,
+            "vs_v3": {
+              "gain": 6365,
+              "higher": 410,
+              "loss": 502,
+              "lower": 3144
+            }
+          }
+        ],
+        "files": {
+          "bare": {
+            "path": "/workspace/scratch/mochi40/batch/recipient42_silvera/spar_bare.rgba",
+            "sha256": "cefdbee27300041724988e98e866258f1376eea53eef537e1be680faebc6c74f"
+          },
+          "event": {
+            "path": "/workspace/scratch/mochi40/batch/recipient42_silvera/spar_stripe.rgba",
+            "sha256": "9fc4c9b54c1fc42818ba094a23b793041d70434d933bc48a686c4a521c2ddc7d"
+          }
+        },
+        "peaks": {
+          "absolute": {
+            "age": 0,
+            "frame": 4,
+            "value": 49,
+            "x": 62,
+            "y": 114
+          },
+          "absolute_loss": {
+            "age": 0,
+            "frame": 4,
+            "value": 30,
+            "x": 62,
+            "y": 114
+          },
+          "absolute_loss5": {
+            "age": 0,
+            "frame": 3,
+            "value": 238,
+            "x": 53,
+            "y": 171
+          },
+          "movement": {
+            "age": 1,
+            "frame": 4,
+            "value": 541,
+            "x": 55,
+            "y": 145
+          },
+          "movement_loss": {
+            "age": 1,
+            "frame": 4,
+            "value": 524,
+            "x": 55,
+            "y": 145
+          },
+          "movement_loss5": {
+            "age": 1,
+            "frame": 4,
+            "value": 3311,
+            "x": 53,
+            "y": 51
+          },
+          "new_control_colour": {
+            "age": 1,
+            "frame": 2,
+            "value": 2,
+            "x": 35,
+            "y": 32
+          },
+          "new_control_rgb": null,
+          "new_halo": {
+            "age": 0,
+            "frame": 5,
+            "value": 66968,
+            "x": 69,
+            "y": 40
+          },
+          "new_paired_colour": {
+            "age": 1,
+            "frame": 7,
+            "value": 7,
+            "x": 79,
+            "y": 174
+          },
+          "new_paired_rgb": {
+            "age": 1,
+            "frame": 7,
+            "value": 9,
+            "x": 79,
+            "y": 158
+          },
+          "new_scene_colour": {
+            "age": 1,
+            "frame": 4,
+            "value": 10,
+            "x": 54,
+            "y": 176
+          },
+          "new_scene_rgb": {
+            "age": 1,
+            "frame": 7,
+            "value": 9,
+            "x": 79,
+            "y": 158
+          }
+        },
+        "steps": [
+          {
+            "away": 16457,
+            "control_colour": {
+              "new": 94,
+              "over1": 212,
+              "stable": 6224
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 2,
+              "stable": 6128
+            },
+            "cross": 2919,
+            "movement": 359026,
+            "n": 12912,
+            "paired_colour": {
+              "new": 118,
+              "over1": 9893,
+              "stable": 261
+            },
+            "paired_rgb": {
+              "new": 63,
+              "over1": 9976,
+              "stable": 170
+            },
+            "scene_colour": {
+              "new": 140,
+              "over1": 9665,
+              "stable": 337
+            },
+            "scene_rgb": {
+              "new": 91,
+              "over1": 9684,
+              "stable": 248
+            },
+            "to_age": 1,
+            "toward": 60235,
+            "tv": 76692,
+            "vs_v3": {
+              "gain": 55799,
+              "higher": 5704,
+              "loss": 229502,
+              "lower": 6281
+            }
+          },
+          {
+            "away": 13681,
+            "control_colour": {
+              "new": 81,
+              "over1": 214,
+              "stable": 5003
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 3,
+              "stable": 4906
+            },
+            "cross": 2095,
+            "movement": 95623,
+            "n": 10760,
+            "paired_colour": {
+              "new": 250,
+              "over1": 6533,
+              "stable": 614
+            },
+            "paired_rgb": {
+              "new": 49,
+              "over1": 7326,
+              "stable": 240
+            },
+            "scene_colour": {
+              "new": 260,
+              "over1": 6235,
+              "stable": 746
+            },
+            "scene_rgb": {
+              "new": 52,
+              "over1": 7000,
+              "stable": 318
+            },
+            "to_age": 2,
+            "toward": 28108,
+            "tv": 41789,
+            "vs_v3": {
+              "gain": 93898,
+              "higher": 3119,
+              "loss": 24194,
+              "lower": 6809
+            }
+          },
+          {
+            "away": 4894,
+            "control_colour": {
+              "new": 48,
+              "over1": 148,
+              "stable": 3928
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 3,
+              "stable": 3826
+            },
+            "cross": 36,
+            "movement": 26108,
+            "n": 8608,
+            "paired_colour": {
+              "new": 362,
+              "over1": 2301,
+              "stable": 1469
+            },
+            "paired_rgb": {
+              "new": 214,
+              "over1": 2566,
+              "stable": 1074
+            },
+            "scene_colour": {
+              "new": 357,
+              "over1": 1776,
+              "stable": 1961
+            },
+            "scene_rgb": {
+              "new": 287,
+              "over1": 2282,
+              "stable": 1720
+            },
+            "to_age": 3,
+            "toward": 12984,
+            "tv": 17878,
+            "vs_v3": {
+              "gain": 6692,
+              "higher": 4255,
+              "loss": 13755,
+              "lower": 2683
+            }
+          },
+          {
+            "away": 2900,
+            "control_colour": {
+              "new": 23,
+              "over1": 67,
+              "stable": 2885
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 0,
+              "stable": 2796
+            },
+            "cross": 52,
+            "movement": 14511,
+            "n": 6456,
+            "paired_colour": {
+              "new": 170,
+              "over1": 1036,
+              "stable": 908
+            },
+            "paired_rgb": {
+              "new": 169,
+              "over1": 1188,
+              "stable": 782
+            },
+            "scene_colour": {
+              "new": 128,
+              "over1": 463,
+              "stable": 1319
+            },
+            "scene_rgb": {
+              "new": 152,
+              "over1": 763,
+              "stable": 1268
+            },
+            "to_age": 4,
+            "toward": 8851,
+            "tv": 11751,
+            "vs_v3": {
+              "gain": 5812,
+              "higher": 2689,
+              "loss": 6572,
+              "lower": 2435
+            }
+          },
+          {
+            "away": 1595,
+            "control_colour": {
+              "new": 27,
+              "over1": 59,
+              "stable": 2060
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 1,
+              "stable": 2014
+            },
+            "cross": 21,
+            "movement": 8554,
+            "n": 4304,
+            "paired_colour": {
+              "new": 128,
+              "over1": 655,
+              "stable": 797
+            },
+            "paired_rgb": {
+              "new": 97,
+              "over1": 634,
+              "stable": 734
+            },
+            "scene_colour": {
+              "new": 62,
+              "over1": 203,
+              "stable": 1282
+            },
+            "scene_rgb": {
+              "new": 66,
+              "over1": 266,
+              "stable": 1269
+            },
+            "to_age": 5,
+            "toward": 5479,
+            "tv": 7074,
+            "vs_v3": {
+              "gain": 2841,
+              "higher": 1865,
+              "loss": 4144,
+              "lower": 1410
+            }
+          }
+        ],
+        "summary": {
+          "behind_mae": 1.92609459,
+          "chroma_rms": 2.44532496,
+          "front_mae": 1.46048121,
+          "halos": 13173,
+          "mae": 2.38073684,
+          "matched": 32280,
+          "movement": 503822,
+          "n": 58104,
+          "new_colour": 947,
+          "new_halo": 3003,
+          "reverse": 0.02237262,
+          "rgb_rms": 3.23535882,
+          "stable_colour": 5645,
+          "steps": 43040,
+          "temporal_rms": 1.97533976,
+          "trail": 2.83659743
+        },
+        "texture": {
+          "colour": {
+            "added_lost": 2980,
+            "added_new": 2410,
+            "added_reversed": 2125,
+            "added_weaker": 20756,
+            "bare_lost_vs_v3": 2647,
+            "bare_reversed_vs_v3": 982,
+            "components": 217458,
+            "edge_rms_bare": 4.62286948,
+            "edge_rms_event": 4.67464464,
+            "edge_rms_source": 4.95071406,
+            "lost": 3143,
+            "new": 3051,
+            "pairs": 108729,
+            "reversed": 2319,
+            "rms_bare": 11.98019622,
+            "rms_event": 12.07520308,
+            "rms_source": 12.4105307,
+            "samples": 116208,
+            "weaker": 34985
+          },
+          "rgb": {
+            "added_lost": 1310,
+            "added_new": 1093,
+            "added_reversed": 1284,
+            "added_weaker": 18393,
+            "bare_lost_vs_v3": 1160,
+            "bare_reversed_vs_v3": 24,
+            "components": 326187,
+            "edge_rms_bare": 3.26773134,
+            "edge_rms_event": 3.3587663,
+            "edge_rms_source": 3.5150315,
+            "lost": 1345,
+            "new": 1376,
+            "pairs": 108729,
+            "reversed": 1397,
+            "samples": 174312,
+            "weaker": 33006
+          }
+        }
+      },
+      "spar": {
+        "ages": [
+          {
+            "absolute": 172552,
+            "age": 0,
+            "area2": 12493,
+            "chroma": 296233,
+            "halo": 6371,
+            "matched": {
+              "behind": 22886,
+              "behind_squared": 114456,
+              "front": 11459,
+              "front_squared": 28321,
+              "n": 2152
+            },
+            "n": 15064,
+            "new_halo": 890,
+            "patches": 11214,
+            "reverse": 293.1845947124193,
+            "squared": 1079010,
+            "stable_halo": 5093,
+            "trail": 88023.59180485428,
+            "vs_v3": {
+              "gain": 13047,
+              "higher": 6968,
+              "loss": 28887,
+              "lower": 5894
+            }
+          },
+          {
+            "absolute": 92768,
+            "age": 1,
+            "area2": 9458,
+            "chroma": 84022,
+            "halo": 4500,
+            "matched": {
+              "behind": 21266,
+              "behind_squared": 55684,
+              "front": 21058,
+              "front_squared": 53522,
+              "n": 4304
+            },
+            "n": 12912,
+            "new_halo": 298,
+            "patches": 9612,
+            "reverse": 251.33365687969416,
+            "squared": 334202,
+            "stable_halo": 4771,
+            "trail": 39104.84814226693,
+            "vs_v3": {
+              "gain": 15271,
+              "higher": 3144,
+              "loss": 5099,
+              "lower": 7201
+            }
+          },
+          {
+            "absolute": 58437,
+            "age": 2,
+            "area2": 9883,
+            "chroma": 95364,
+            "halo": 1007,
+            "matched": {
+              "behind": 34336,
+              "behind_squared": 101136,
+              "front": 31172,
+              "front_squared": 81588,
+              "n": 6456
+            },
+            "n": 10760,
+            "new_halo": 235,
+            "patches": 8010,
+            "reverse": 197.33960302484073,
+            "squared": 178587,
+            "stable_halo": 5621,
+            "trail": 17650.418290302165,
+            "vs_v3": {
+              "gain": 16645,
+              "higher": 1729,
+              "loss": 2525,
+              "lower": 7375
+            }
+          },
+          {
+            "absolute": 43505,
+            "age": 3,
+            "area2": 7531,
+            "chroma": 59710,
+            "halo": 662,
+            "matched": {
+              "behind": 43505,
+              "behind_squared": 118165,
+              "front": 42528,
+              "front_squared": 112524,
+              "n": 8608
+            },
+            "n": 8608,
+            "new_halo": 246,
+            "patches": 6408,
+            "reverse": 33.864406045797395,
+            "squared": 118165,
+            "stable_halo": 4839,
+            "trail": 14477.21687184956,
+            "vs_v3": {
+              "gain": 13934,
+              "higher": 1218,
+              "loss": 1942,
+              "lower": 6200
+            }
+          },
+          {
+            "absolute": 31237,
+            "age": 4,
+            "area2": 5167,
+            "chroma": 51704,
+            "halo": 147,
+            "matched": {
+              "behind": 31237,
+              "behind_squared": 81585,
+              "front": 33290,
+              "front_squared": 92118,
+              "n": 6456
+            },
+            "n": 6456,
+            "new_halo": 61,
+            "patches": 4806,
+            "reverse": 253.58396135227818,
+            "squared": 81585,
+            "stable_halo": 4180,
+            "trail": 6958.237091600616,
+            "vs_v3": {
+              "gain": 8880,
+              "higher": 712,
+              "loss": 895,
+              "lower": 4478
+            }
+          },
+          {
+            "absolute": 21436,
+            "age": 5,
+            "area2": 3627,
+            "chroma": 41917,
+            "halo": 33,
+            "matched": {
+              "behind": 21436,
+              "behind_squared": 55608,
+              "front": 18677,
+              "front_squared": 42423,
+              "n": 4304
+            },
+            "n": 4304,
+            "new_halo": 17,
+            "patches": 3204,
+            "reverse": 668.9502956533754,
+            "squared": 55608,
+            "stable_halo": 2990,
+            "trail": 2690.1566948375357,
+            "vs_v3": {
+              "gain": 4696,
+              "higher": 605,
+              "loss": 723,
+              "lower": 2675
+            }
+          }
+        ],
+        "files": {
+          "bare": {
+            "path": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/silver-spar-twin/colour.rgba",
+            "sha256": "cefdbee27300041724988e98e866258f1376eea53eef537e1be680faebc6c74f"
+          },
+          "event": {
+            "path": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/silver-spar-event/colour.rgba",
+            "sha256": "ecae032b040004fb28545634a255ddf76d73a5a40db0cd9e2e05054b70ab94eb"
+          }
+        },
+        "peaks": {
+          "absolute": {
+            "age": 0,
+            "frame": 3,
+            "value": 52,
+            "x": 55,
+            "y": 50
+          },
+          "absolute_loss": {
+            "age": 0,
+            "frame": 3,
+            "value": 29,
+            "x": 55,
+            "y": 50
+          },
+          "absolute_loss5": {
+            "age": 0,
+            "frame": 3,
+            "value": 281,
+            "x": 53,
+            "y": 38
+          },
+          "movement": {
+            "age": 1,
+            "frame": 4,
+            "value": 504,
+            "x": 55,
+            "y": 50
+          },
+          "movement_loss": {
+            "age": 1,
+            "frame": 4,
+            "value": 487,
+            "x": 55,
+            "y": 50
+          },
+          "movement_loss5": {
+            "age": 1,
+            "frame": 4,
+            "value": 3387,
+            "x": 53,
+            "y": 51
+          },
+          "new_control_colour": {
+            "age": 1,
+            "frame": 2,
+            "value": 2,
+            "x": 35,
+            "y": 32
+          },
+          "new_control_rgb": null,
+          "new_halo": {
+            "age": 0,
+            "frame": 5,
+            "value": 44160,
+            "x": 70,
+            "y": 204
+          },
+          "new_paired_colour": {
+            "age": 1,
+            "frame": 3,
+            "value": 5,
+            "x": 47,
+            "y": 157
+          },
+          "new_paired_rgb": {
+            "age": 1,
+            "frame": 3,
+            "value": 5,
+            "x": 47,
+            "y": 202
+          },
+          "new_scene_colour": {
+            "age": 1,
+            "frame": 4,
+            "value": 6,
+            "x": 54,
+            "y": 176
+          },
+          "new_scene_rgb": {
+            "age": 1,
+            "frame": 3,
+            "value": 6,
+            "x": 47,
+            "y": 95
+          }
+        },
+        "steps": [
+          {
+            "away": 15139,
+            "control_colour": {
+              "new": 94,
+              "over1": 212,
+              "stable": 6224
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 2,
+              "stable": 6128
+            },
+            "cross": 2930,
+            "movement": 382524,
+            "n": 12912,
+            "paired_colour": {
+              "new": 103,
+              "over1": 10502,
+              "stable": 261
+            },
+            "paired_rgb": {
+              "new": 44,
+              "over1": 11029,
+              "stable": 170
+            },
+            "scene_colour": {
+              "new": 118,
+              "over1": 10338,
+              "stable": 337
+            },
+            "scene_rgb": {
+              "new": 57,
+              "over1": 10936,
+              "stable": 248
+            },
+            "to_age": 1,
+            "toward": 72037,
+            "tv": 87176,
+            "vs_v3": {
+              "gain": 24129,
+              "higher": 7798,
+              "loss": 221330,
+              "lower": 4056
+            }
+          },
+          {
+            "away": 15243,
+            "control_colour": {
+              "new": 81,
+              "over1": 214,
+              "stable": 5003
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 3,
+              "stable": 4906
+            },
+            "cross": 2758,
+            "movement": 137029,
+            "n": 10760,
+            "paired_colour": {
+              "new": 200,
+              "over1": 6938,
+              "stable": 614
+            },
+            "paired_rgb": {
+              "new": 47,
+              "over1": 8713,
+              "stable": 240
+            },
+            "scene_colour": {
+              "new": 177,
+              "over1": 6565,
+              "stable": 746
+            },
+            "scene_rgb": {
+              "new": 34,
+              "over1": 8586,
+              "stable": 318
+            },
+            "to_age": 2,
+            "toward": 37344,
+            "tv": 52587,
+            "vs_v3": {
+              "gain": 59909,
+              "higher": 4285,
+              "loss": 31611,
+              "lower": 5457
+            }
+          },
+          {
+            "away": 4943,
+            "control_colour": {
+              "new": 48,
+              "over1": 148,
+              "stable": 3928
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 3,
+              "stable": 3826
+            },
+            "cross": 243,
+            "movement": 18107,
+            "n": 8608,
+            "paired_colour": {
+              "new": 206,
+              "over1": 1559,
+              "stable": 1469
+            },
+            "paired_rgb": {
+              "new": 63,
+              "over1": 1528,
+              "stable": 1074
+            },
+            "scene_colour": {
+              "new": 136,
+              "over1": 875,
+              "stable": 1961
+            },
+            "scene_rgb": {
+              "new": 23,
+              "over1": 804,
+              "stable": 1720
+            },
+            "to_age": 3,
+            "toward": 9486,
+            "tv": 14429,
+            "vs_v3": {
+              "gain": 7481,
+              "higher": 3074,
+              "loss": 6543,
+              "lower": 3360
+            }
+          },
+          {
+            "away": 4696,
+            "control_colour": {
+              "new": 23,
+              "over1": 67,
+              "stable": 2885
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 0,
+              "stable": 2796
+            },
+            "cross": 302,
+            "movement": 11347,
+            "n": 6456,
+            "paired_colour": {
+              "new": 107,
+              "over1": 1053,
+              "stable": 908
+            },
+            "paired_rgb": {
+              "new": 66,
+              "over1": 805,
+              "stable": 782
+            },
+            "scene_colour": {
+              "new": 41,
+              "over1": 389,
+              "stable": 1319
+            },
+            "scene_rgb": {
+              "new": 11,
+              "over1": 206,
+              "stable": 1268
+            },
+            "to_age": 4,
+            "toward": 4897,
+            "tv": 9593,
+            "vs_v3": {
+              "gain": 6245,
+              "higher": 1978,
+              "loss": 3841,
+              "lower": 2848
+            }
+          },
+          {
+            "away": 2778,
+            "control_colour": {
+              "new": 27,
+              "over1": 59,
+              "stable": 2060
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 1,
+              "stable": 2014
+            },
+            "cross": 24,
+            "movement": 6809,
+            "n": 4304,
+            "paired_colour": {
+              "new": 90,
+              "over1": 547,
+              "stable": 797
+            },
+            "paired_rgb": {
+              "new": 58,
+              "over1": 437,
+              "stable": 734
+            },
+            "scene_colour": {
+              "new": 13,
+              "over1": 91,
+              "stable": 1282
+            },
+            "scene_rgb": {
+              "new": 2,
+              "over1": 8,
+              "stable": 1269
+            },
+            "to_age": 5,
+            "toward": 3121,
+            "tv": 5899,
+            "vs_v3": {
+              "gain": 3303,
+              "higher": 1510,
+              "loss": 2861,
+              "lower": 1680
+            }
+          }
+        ],
+        "summary": {
+          "behind_mae": 1.80365551,
+          "chroma_rms": 2.32643031,
+          "front_mae": 1.63345725,
+          "halos": 12720,
+          "mae": 2.40909978,
+          "matched": 32280,
+          "movement": 555816,
+          "n": 58104,
+          "new_colour": 485,
+          "new_halo": 1747,
+          "reverse": 0.02922788,
+          "rgb_rms": 3.25527934,
+          "stable_colour": 5645,
+          "steps": 43040,
+          "temporal_rms": 2.07476429,
+          "trail": 2.90693358
+        },
+        "texture": {
+          "colour": {
+            "added_lost": 3392,
+            "added_new": 2354,
+            "added_reversed": 2110,
+            "added_weaker": 21442,
+            "bare_lost_vs_v3": 2647,
+            "bare_reversed_vs_v3": 982,
+            "components": 217458,
+            "edge_rms_bare": 4.62286948,
+            "edge_rms_event": 4.62557639,
+            "edge_rms_source": 4.95071406,
+            "lost": 3622,
+            "new": 2980,
+            "pairs": 108729,
+            "reversed": 2319,
+            "rms_bare": 11.98019622,
+            "rms_event": 11.95317599,
+            "rms_source": 12.4105307,
+            "samples": 116208,
+            "weaker": 36511
+          },
+          "rgb": {
+            "added_lost": 1623,
+            "added_new": 1061,
+            "added_reversed": 1353,
+            "added_weaker": 19095,
+            "bare_lost_vs_v3": 1160,
+            "bare_reversed_vs_v3": 24,
+            "components": 326187,
+            "edge_rms_bare": 3.26773134,
+            "edge_rms_event": 3.28696003,
+            "edge_rms_source": 3.5150315,
+            "lost": 1706,
+            "new": 1326,
+            "pairs": 108729,
+            "reversed": 1484,
+            "samples": 174312,
+            "weaker": 34744
+          }
+        }
+      },
+      "v3": {
+        "ages": [
+          {
+            "absolute": 156712,
+            "age": 0,
+            "area2": 12819,
+            "chroma": 289822,
+            "halo": 6121,
+            "matched": {
+              "behind": 20143,
+              "behind_squared": 86525,
+              "front": 12034,
+              "front_squared": 32128,
+              "n": 2152
+            },
+            "n": 15064,
+            "new_halo": 0,
+            "patches": 11214,
+            "reverse": 133.4228522974269,
+            "squared": 792136,
+            "stable_halo": 5093,
+            "trail": 69052.34649043123,
+            "vs_v3": {
+              "gain": 0,
+              "higher": 0,
+              "loss": 0,
+              "lower": 0
+            }
+          },
+          {
+            "absolute": 102940,
+            "age": 1,
+            "area2": 10150,
+            "chroma": 130115,
+            "halo": 4841,
+            "matched": {
+              "behind": 26230,
+              "behind_squared": 81440,
+              "front": 29488,
+              "front_squared": 102640,
+              "n": 4304
+            },
+            "n": 12912,
+            "new_halo": 0,
+            "patches": 9612,
+            "reverse": 313.42626958510914,
+            "squared": 403160,
+            "stable_halo": 4771,
+            "trail": 39458.403213449055,
+            "vs_v3": {
+              "gain": 0,
+              "higher": 0,
+              "loss": 0,
+              "lower": 0
+            }
+          },
+          {
+            "absolute": 72557,
+            "age": 2,
+            "area2": 9758,
+            "chroma": 141393,
+            "halo": 2389,
+            "matched": {
+              "behind": 45195,
+              "behind_squared": 173307,
+              "front": 42398,
+              "front_squared": 142510,
+              "n": 6456
+            },
+            "n": 10760,
+            "new_halo": 0,
+            "patches": 8010,
+            "reverse": 336.9150782537024,
+            "squared": 265561,
+            "stable_halo": 5621,
+            "trail": 20676.001380193564,
+            "vs_v3": {
+              "gain": 0,
+              "higher": 0,
+              "loss": 0,
+              "lower": 0
+            }
+          },
+          {
+            "absolute": 55497,
+            "age": 3,
+            "area2": 8287,
+            "chroma": 102392,
+            "halo": 1569,
+            "matched": {
+              "behind": 55497,
+              "behind_squared": 187675,
+              "front": 57100,
+              "front_squared": 191256,
+              "n": 8608
+            },
+            "n": 8608,
+            "new_halo": 0,
+            "patches": 6408,
+            "reverse": 72.37400610968932,
+            "squared": 187675,
+            "stable_halo": 4839,
+            "trail": 15983.9675527472,
+            "vs_v3": {
+              "gain": 0,
+              "higher": 0,
+              "loss": 0,
+              "lower": 0
+            }
+          },
+          {
+            "absolute": 39222,
+            "age": 4,
+            "area2": 6207,
+            "chroma": 76921,
+            "halo": 626,
+            "matched": {
+              "behind": 39222,
+              "behind_squared": 116282,
+              "front": 44150,
+              "front_squared": 149200,
+              "n": 6456
+            },
+            "n": 6456,
+            "new_halo": 0,
+            "patches": 4806,
+            "reverse": 498.8612032554404,
+            "squared": 116282,
+            "stable_halo": 4180,
+            "trail": 7545.924413253228,
+            "vs_v3": {
+              "gain": 0,
+              "higher": 0,
+              "loss": 0,
+              "lower": 0
+            }
+          },
+          {
+            "absolute": 25409,
+            "age": 5,
+            "area2": 4098,
+            "chroma": 54284,
+            "halo": 214,
+            "matched": {
+              "behind": 25409,
+              "behind_squared": 70949,
+              "front": 25654,
+              "front_squared": 77726,
+              "n": 4304
+            },
+            "n": 4304,
+            "new_halo": 0,
+            "patches": 3204,
+            "reverse": 997.3798491376283,
+            "squared": 70949,
+            "stable_halo": 2990,
+            "trail": 3212.3740797770593,
+            "vs_v3": {
+              "gain": 0,
+              "higher": 0,
+              "loss": 0,
+              "lower": 0
+            }
+          }
+        ],
+        "files": {
+          "bare": {
+            "path": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/silver-v3-twin/colour.rgba",
+            "sha256": "079ba1001d9fbd5a6eafebc12117926c1d0b6cda5e54e3f3ee76415613415e2f"
+          },
+          "event": {
+            "path": "/workspace/scratch/mochi40/large/wave-2eb220aef4dd605d/silver-v3-c/colour.rgba",
+            "sha256": "c7dac67271aa7673cdbe6911660fcb0ddef78b1672eca46876c979e2aba8fcc5"
+          }
+        },
+        "peaks": {
+          "absolute": {
+            "age": 0,
+            "frame": 3,
+            "value": 26,
+            "x": 55,
+            "y": 29
+          },
+          "absolute_loss": null,
+          "absolute_loss5": null,
+          "movement": {
+            "age": 2,
+            "frame": 7,
+            "value": 102,
+            "x": 66,
+            "y": 59
+          },
+          "movement_loss": null,
+          "movement_loss5": null,
+          "new_control_colour": null,
+          "new_control_rgb": null,
+          "new_halo": null,
+          "new_paired_colour": null,
+          "new_paired_rgb": null,
+          "new_scene_colour": null,
+          "new_scene_rgb": null
+        },
+        "steps": [
+          {
+            "away": 17308,
+            "control_colour": {
+              "new": 0,
+              "over1": 380,
+              "stable": 6224
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 15,
+              "stable": 6128
+            },
+            "cross": 2608,
+            "movement": 185323,
+            "n": 12912,
+            "paired_colour": {
+              "new": 0,
+              "over1": 10853,
+              "stable": 261
+            },
+            "paired_rgb": {
+              "new": 0,
+              "over1": 10991,
+              "stable": 170
+            },
+            "scene_colour": {
+              "new": 0,
+              "over1": 10655,
+              "stable": 337
+            },
+            "scene_rgb": {
+              "new": 0,
+              "over1": 10794,
+              "stable": 248
+            },
+            "to_age": 1,
+            "toward": 50937,
+            "tv": 68245,
+            "vs_v3": {
+              "gain": 0,
+              "higher": 0,
+              "loss": 0,
+              "lower": 0
+            }
+          },
+          {
+            "away": 20041,
+            "control_colour": {
+              "new": 0,
+              "over1": 351,
+              "stable": 5003
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 16,
+              "stable": 4906
+            },
+            "cross": 6119,
+            "movement": 165327,
+            "n": 10760,
+            "paired_colour": {
+              "new": 0,
+              "over1": 7000,
+              "stable": 614
+            },
+            "paired_rgb": {
+              "new": 0,
+              "over1": 8063,
+              "stable": 240
+            },
+            "scene_colour": {
+              "new": 0,
+              "over1": 6569,
+              "stable": 746
+            },
+            "scene_rgb": {
+              "new": 0,
+              "over1": 7849,
+              "stable": 318
+            },
+            "to_age": 2,
+            "toward": 36478,
+            "tv": 56519,
+            "vs_v3": {
+              "gain": 0,
+              "higher": 0,
+              "loss": 0,
+              "lower": 0
+            }
+          },
+          {
+            "away": 4851,
+            "control_colour": {
+              "new": 0,
+              "over1": 300,
+              "stable": 3928
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 9,
+              "stable": 3826
+            },
+            "cross": 390,
+            "movement": 19045,
+            "n": 8608,
+            "paired_colour": {
+              "new": 0,
+              "over1": 1840,
+              "stable": 1469
+            },
+            "paired_rgb": {
+              "new": 0,
+              "over1": 1646,
+              "stable": 1074
+            },
+            "scene_colour": {
+              "new": 0,
+              "over1": 744,
+              "stable": 1961
+            },
+            "scene_rgb": {
+              "new": 0,
+              "over1": 476,
+              "stable": 1720
+            },
+            "to_age": 3,
+            "toward": 10284,
+            "tv": 15135,
+            "vs_v3": {
+              "gain": 0,
+              "higher": 0,
+              "loss": 0,
+              "lower": 0
+            }
+          },
+          {
+            "away": 5974,
+            "control_colour": {
+              "new": 0,
+              "over1": 245,
+              "stable": 2885
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 15,
+              "stable": 2796
+            },
+            "cross": 220,
+            "movement": 13751,
+            "n": 6456,
+            "paired_colour": {
+              "new": 0,
+              "over1": 1802,
+              "stable": 908
+            },
+            "paired_rgb": {
+              "new": 0,
+              "over1": 1245,
+              "stable": 782
+            },
+            "scene_colour": {
+              "new": 0,
+              "over1": 654,
+              "stable": 1319
+            },
+            "scene_rgb": {
+              "new": 0,
+              "over1": 213,
+              "stable": 1268
+            },
+            "to_age": 4,
+            "toward": 5037,
+            "tv": 11011,
+            "vs_v3": {
+              "gain": 0,
+              "higher": 0,
+              "loss": 0,
+              "lower": 0
+            }
+          },
+          {
+            "away": 2543,
+            "control_colour": {
+              "new": 0,
+              "over1": 130,
+              "stable": 2060
+            },
+            "control_rgb": {
+              "new": 0,
+              "over1": 5,
+              "stable": 2014
+            },
+            "cross": 50,
+            "movement": 7251,
+            "n": 4304,
+            "paired_colour": {
+              "new": 0,
+              "over1": 828,
+              "stable": 797
+            },
+            "paired_rgb": {
+              "new": 0,
+              "over1": 496,
+              "stable": 734
+            },
+            "scene_colour": {
+              "new": 0,
+              "over1": 184,
+              "stable": 1282
+            },
+            "scene_rgb": {
+              "new": 0,
+              "over1": 5,
+              "stable": 1269
+            },
+            "to_age": 5,
+            "toward": 3684,
+            "tv": 6227,
+            "vs_v3": {
+              "gain": 0,
+              "higher": 0,
+              "loss": 0,
+              "lower": 0
+            }
+          }
+        ],
+        "summary": {
+          "behind_mae": 2.18603883,
+          "chroma_rms": 2.61544511,
+          "front_mae": 2.17703428,
+          "halos": 15760,
+          "mae": 2.59498485,
+          "matched": 32280,
+          "movement": 390697,
+          "n": 58104,
+          "new_colour": 0,
+          "new_halo": 0,
+          "reverse": 0.04048567,
+          "rgb_rms": 3.24522388,
+          "stable_colour": 5645,
+          "steps": 43040,
+          "temporal_rms": 1.73949538,
+          "trail": 2.68361932
+        },
+        "texture": {
+          "colour": {
+            "added_lost": 0,
+            "added_new": 0,
+            "added_reversed": 0,
+            "added_weaker": 0,
+            "bare_lost_vs_v3": 0,
+            "bare_reversed_vs_v3": 0,
+            "components": 217458,
+            "edge_rms_bare": 4.51037396,
+            "edge_rms_event": 4.50400793,
+            "edge_rms_source": 4.95071406,
+            "lost": 1914,
+            "new": 3900,
+            "pairs": 108729,
+            "reversed": 1690,
+            "rms_bare": 11.87171152,
+            "rms_event": 12.07311558,
+            "rms_source": 12.4105307,
+            "samples": 116208,
+            "weaker": 37606
+          },
+          "rgb": {
+            "added_lost": 0,
+            "added_new": 0,
+            "added_reversed": 0,
+            "added_weaker": 0,
+            "bare_lost_vs_v3": 0,
+            "bare_reversed_vs_v3": 0,
+            "components": 326187,
+            "edge_rms_bare": 3.22371135,
+            "edge_rms_event": 3.23709683,
+            "edge_rms_source": 3.5150315,
+            "lost": 902,
+            "new": 1981,
+            "pairs": 108729,
+            "reversed": 546,
+            "samples": 174312,
+            "weaker": 39605
+          }
+        }
+      }
+    },
+    "model": "silver",
+    "script_sha256": "14cfa59855f4c1e791d1797bf5828ae3977c9ba4f74e6cf98bfffd41285f8662"
+  },
+  "method": "spar",
+  "model": "silver",
+  "pilot_sha256": "7f7b4549269cc58f070e5fb8992d7e2cfbf3bc2a5acc716ad1a468ef17ddd8fc",
+  "power": "3",
+  "reference": {
+    "spar": [
+      [
+        {
+          "columns": [
+            "frame",
+            "calls",
+            "dispatches",
+            "cumulative_history",
+            "changed",
+            "minR",
+            "maxR"
+          ],
+          "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+          "env": {
+            "GALLIVM_PERF": "no_aos_sampling",
+            "LP_NATIVE_VECTOR_WIDTH": "1024",
+            "LP_NUM_THREADS": "2",
+            "NR_RDX_DIRECT_READBACK": "1"
+          },
+          "files": {
+            "dlssnr.bin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd",
+            "renodx_il_sade.spv": "a1b40afbe40ccbbce083376870699ade47a960959443f8e96e1f339c5fce8e81",
+            "renodx_il_sade_ga.spv": "3d9b74f4a00295ec5f8eb2cb367756178ae3d7f498ec3d67ffd8664b2b595513",
+            "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+          },
+          "frame_sha256": [
+            "9538a6920db260423bcb8027cd5a9866d5eb97b03a7fcc097f0f530fc9106b1d",
+            "7ae7c55ccb940ba7c3f80a2b01635afaca5df32839b56b10489534f1c1e3c14f",
+            "f44017c61323437c8aa51752154fad551f9d112684f565df054ccfb442b9b6b2",
+            "2e93b31f0182821ad3a0bc26dab7b1e81e6d0d9c793c88b4db17edab5e380a9e",
+            "94b2edc6f165ea0412db74ace06d05c0e775f2c4b843ca8441b0d8ea3b016efb",
+            "4377d1781ea9029423580108fe84373e3e810ba51afc442ee527571f12fe2ea9",
+            "7c3f4d6d3dbad98b84f8ebe3b71e73f5f33ae96f99a5845c826f39872c43f60b",
+            "f810889c2c1196bb5c159da43c6c72100601c29e20cd8c86f2b2b7280e98cb3d"
+          ],
+          "frames": 8,
+          "log_sha256": "80669774073839eb47bb4ed7914b86d5f680814cfb6fc72f4509beba521c31cd",
+          "measurements": [
+            [
+              0,
+              2,
+              306,
+              0,
+              102369,
+              25,
+              237
+            ],
+            [
+              1,
+              1,
+              153,
+              1,
+              102393,
+              26,
+              237
+            ],
+            [
+              2,
+              1,
+              153,
+              2,
+              102400,
+              26,
+              235
+            ],
+            [
+              3,
+              1,
+              153,
+              3,
+              102400,
+              25,
+              232
+            ],
+            [
+              4,
+              1,
+              153,
+              4,
+              102400,
+              26,
+              232
+            ],
+            [
+              5,
+              1,
+              153,
+              5,
+              102400,
+              26,
+              230
+            ],
+            [
+              6,
+              1,
+              153,
+              6,
+              102400,
+              26,
+              227
+            ],
+            [
+              7,
+              1,
+              153,
+              7,
+              102400,
+              26,
+              229
+            ]
+          ],
+          "method": "spar",
+          "model": "silver",
+          "rgba_sha256": "ecae032b040004fb28545634a255ddf76d73a5a40db0cd9e2e05054b70ab94eb",
+          "scene": "stripe",
+          "size": [
+            320,
+            320
+          ],
+          "strength": 3
+        },
+        {
+          "columns": [
+            "frame",
+            "calls",
+            "dispatches",
+            "cumulative_history",
+            "changed",
+            "minR",
+            "maxR"
+          ],
+          "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+          "env": {
+            "GALLIVM_PERF": "no_aos_sampling",
+            "LP_NATIVE_VECTOR_WIDTH": "1024",
+            "LP_NUM_THREADS": "2",
+            "NR_RDX_DIRECT_READBACK": "1"
+          },
+          "files": {
+            "dlssnr.bin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd",
+            "renodx_il_sade.spv": "a1b40afbe40ccbbce083376870699ade47a960959443f8e96e1f339c5fce8e81",
+            "renodx_il_sade_ga.spv": "3d9b74f4a00295ec5f8eb2cb367756178ae3d7f498ec3d67ffd8664b2b595513",
+            "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+          },
+          "frame_sha256": [
+            "9538a6920db260423bcb8027cd5a9866d5eb97b03a7fcc097f0f530fc9106b1d",
+            "7ae7c55ccb940ba7c3f80a2b01635afaca5df32839b56b10489534f1c1e3c14f",
+            "f44017c61323437c8aa51752154fad551f9d112684f565df054ccfb442b9b6b2",
+            "2e93b31f0182821ad3a0bc26dab7b1e81e6d0d9c793c88b4db17edab5e380a9e",
+            "94b2edc6f165ea0412db74ace06d05c0e775f2c4b843ca8441b0d8ea3b016efb",
+            "4377d1781ea9029423580108fe84373e3e810ba51afc442ee527571f12fe2ea9",
+            "7c3f4d6d3dbad98b84f8ebe3b71e73f5f33ae96f99a5845c826f39872c43f60b",
+            "f810889c2c1196bb5c159da43c6c72100601c29e20cd8c86f2b2b7280e98cb3d"
+          ],
+          "frames": 8,
+          "log_sha256": "f58b06757ee5a817eccfe8ce73c8086a6e3c896e929e02f2be8e91132d47828f",
+          "measurements": [
+            [
+              0,
+              2,
+              306,
+              0,
+              102369,
+              25,
+              237
+            ],
+            [
+              1,
+              1,
+              153,
+              1,
+              102393,
+              26,
+              237
+            ],
+            [
+              2,
+              1,
+              153,
+              2,
+              102400,
+              26,
+              235
+            ],
+            [
+              3,
+              1,
+              153,
+              3,
+              102400,
+              25,
+              232
+            ],
+            [
+              4,
+              1,
+              153,
+              4,
+              102400,
+              26,
+              232
+            ],
+            [
+              5,
+              1,
+              153,
+              5,
+              102400,
+              26,
+              230
+            ],
+            [
+              6,
+              1,
+              153,
+              6,
+              102400,
+              26,
+              227
+            ],
+            [
+              7,
+              1,
+              153,
+              7,
+              102400,
+              26,
+              229
+            ]
+          ],
+          "method": "spar",
+          "model": "silver",
+          "rgba_sha256": "ecae032b040004fb28545634a255ddf76d73a5a40db0cd9e2e05054b70ab94eb",
+          "scene": "stripe",
+          "size": [
+            320,
+            320
+          ],
+          "strength": 3
+        }
+      ],
+      [
+        {
+          "columns": [
+            "frame",
+            "calls",
+            "dispatches",
+            "cumulative_history",
+            "changed",
+            "minR",
+            "maxR"
+          ],
+          "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+          "env": {
+            "GALLIVM_PERF": "no_aos_sampling",
+            "LP_NATIVE_VECTOR_WIDTH": "1024",
+            "LP_NUM_THREADS": "2",
+            "NR_RDX_DIRECT_READBACK": "1"
+          },
+          "files": {
+            "dlssnr.bin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd",
+            "renodx_il_sade.spv": "a1b40afbe40ccbbce083376870699ade47a960959443f8e96e1f339c5fce8e81",
+            "renodx_il_sade_ga.spv": "3d9b74f4a00295ec5f8eb2cb367756178ae3d7f498ec3d67ffd8664b2b595513",
+            "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+          },
+          "frame_sha256": [
+            "e4210ec436ffe2bffefa3754efa8247cdb58f0a497e285ed1dd9037ec8c0ec4b",
+            "eae01a157f17a7004d103d3dc03bd662b646358f60ade2756c2a17b6746bd1d1",
+            "886339db9c32f7632fc7096ef1a95e39093bb9f2b3349660bf17e18ed9ba77b6",
+            "35d8cf57d9634d6dba53070e607fed3fc18f00b4e7d79c6abba3abee58b5de82",
+            "233e1e44dfad89bfac64e38318755f947f5f49739b49a9e526b3df4955c59a7d",
+            "a76595c4a63f5dfc9ea8b969e1d41f9c0fb82a58138ef434c0d734bed63bfe0e",
+            "90a807d262cde602177c5b79de6f68454e2739fb2db89f90c8ab8c4922219b4a",
+            "f5a4064fcbb9669e98c070884f747549993d23cc569225a81586b7dd7c58603a"
+          ],
+          "frames": 8,
+          "log_sha256": "490f80647aa7b0f4afc422710374cb3875c50ac425d3ecaa0fb064580b8381f8",
+          "measurements": [
+            [
+              0,
+              2,
+              306,
+              0,
+              101183,
+              29,
+              63
+            ],
+            [
+              1,
+              1,
+              153,
+              1,
+              101156,
+              30,
+              63
+            ],
+            [
+              2,
+              1,
+              153,
+              2,
+              101174,
+              30,
+              63
+            ],
+            [
+              3,
+              1,
+              153,
+              3,
+              101087,
+              29,
+              63
+            ],
+            [
+              4,
+              1,
+              153,
+              4,
+              101085,
+              29,
+              64
+            ],
+            [
+              5,
+              1,
+              153,
+              5,
+              101108,
+              30,
+              63
+            ],
+            [
+              6,
+              1,
+              153,
+              6,
+              101029,
+              29,
+              64
+            ],
+            [
+              7,
+              1,
+              153,
+              7,
+              101035,
+              29,
+              63
+            ]
+          ],
+          "method": "spar",
+          "model": "silver",
+          "rgba_sha256": "cefdbee27300041724988e98e866258f1376eea53eef537e1be680faebc6c74f",
+          "scene": "bare",
+          "size": [
+            320,
+            320
+          ],
+          "strength": 3
+        },
+        {
+          "columns": [
+            "frame",
+            "calls",
+            "dispatches",
+            "cumulative_history",
+            "changed",
+            "minR",
+            "maxR"
+          ],
+          "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+          "env": {
+            "GALLIVM_PERF": "no_aos_sampling",
+            "LP_NATIVE_VECTOR_WIDTH": "1024",
+            "LP_NUM_THREADS": "2",
+            "NR_RDX_DIRECT_READBACK": "1"
+          },
+          "files": {
+            "dlssnr.bin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd",
+            "renodx_il_sade.spv": "a1b40afbe40ccbbce083376870699ade47a960959443f8e96e1f339c5fce8e81",
+            "renodx_il_sade_ga.spv": "3d9b74f4a00295ec5f8eb2cb367756178ae3d7f498ec3d67ffd8664b2b595513",
+            "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+          },
+          "frame_sha256": [
+            "e4210ec436ffe2bffefa3754efa8247cdb58f0a497e285ed1dd9037ec8c0ec4b",
+            "eae01a157f17a7004d103d3dc03bd662b646358f60ade2756c2a17b6746bd1d1",
+            "886339db9c32f7632fc7096ef1a95e39093bb9f2b3349660bf17e18ed9ba77b6",
+            "35d8cf57d9634d6dba53070e607fed3fc18f00b4e7d79c6abba3abee58b5de82",
+            "233e1e44dfad89bfac64e38318755f947f5f49739b49a9e526b3df4955c59a7d",
+            "a76595c4a63f5dfc9ea8b969e1d41f9c0fb82a58138ef434c0d734bed63bfe0e",
+            "90a807d262cde602177c5b79de6f68454e2739fb2db89f90c8ab8c4922219b4a",
+            "f5a4064fcbb9669e98c070884f747549993d23cc569225a81586b7dd7c58603a"
+          ],
+          "frames": 8,
+          "log_sha256": "ef5bb9b5ebb22f4a1cc708fde39301252427941336f4cd5919f230fe113040a8",
+          "measurements": [
+            [
+              0,
+              2,
+              306,
+              0,
+              101183,
+              29,
+              63
+            ],
+            [
+              1,
+              1,
+              153,
+              1,
+              101156,
+              30,
+              63
+            ],
+            [
+              2,
+              1,
+              153,
+              2,
+              101174,
+              30,
+              63
+            ],
+            [
+              3,
+              1,
+              153,
+              3,
+              101087,
+              29,
+              63
+            ],
+            [
+              4,
+              1,
+              153,
+              4,
+              101085,
+              29,
+              64
+            ],
+            [
+              5,
+              1,
+              153,
+              5,
+              101108,
+              30,
+              63
+            ],
+            [
+              6,
+              1,
+              153,
+              6,
+              101029,
+              29,
+              64
+            ],
+            [
+              7,
+              1,
+              153,
+              7,
+              101035,
+              29,
+              63
+            ]
+          ],
+          "method": "spar",
+          "model": "silver",
+          "rgba_sha256": "cefdbee27300041724988e98e866258f1376eea53eef537e1be680faebc6c74f",
+          "scene": "bare",
+          "size": [
+            320,
+            320
+          ],
+          "strength": 3
+        }
+      ]
+    ],
+    "v3": [
+      [
+        {
+          "columns": [
+            "frame",
+            "calls",
+            "dispatches",
+            "cumulative_history",
+            "changed",
+            "minR",
+            "maxR"
+          ],
+          "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+          "env": {
+            "GALLIVM_PERF": "no_aos_sampling",
+            "LP_NATIVE_VECTOR_WIDTH": "1024",
+            "LP_NUM_THREADS": "2",
+            "NR_RDX_DIRECT_READBACK": "1"
+          },
+          "files": {
+            "dlssnr.bin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd",
+            "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+            "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+            "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+          },
+          "frame_sha256": [
+            "1af760cb1c1517b9d7d7e946c5328a155fd3780e7889e2455fa04f0115be967f",
+            "554dd010d38d496853844c5cfe1401242e7705a2ccd380094dc07c312848c4b4",
+            "5804ec1320ccb9e1eb0ff464434b07c98b57ee807896c16496bc00fb814b6ace",
+            "af0d5572b1a25feaf99fd369cdd6268e1fc9b86f37544b0174b13bc36cd7b4b7",
+            "bd79140ae5dab22fbb5289846e10edc2ab57d68c3c5d34202d78850c238bf69f",
+            "9e187fe468d9705e79f7101e9441aa3496cf1f76782007a8e718255e5ad17307",
+            "2e1dc068db51eddef0466056f245d6551e8277a10e5efecbc04912db3b797448",
+            "db56285ba7dcede569047cee767f26c6f933f035abfafa5359f7885e29998718"
+          ],
+          "frames": 8,
+          "log_sha256": "f3012b6380e795cfd3ceee600acebbfbe5ea9a1dc8151fd7a7c1c8f4df6df95d",
+          "measurements": [
+            [
+              0,
+              2,
+              306,
+              0,
+              102392,
+              24,
+              237
+            ],
+            [
+              1,
+              1,
+              153,
+              1,
+              102400,
+              25,
+              236
+            ],
+            [
+              2,
+              1,
+              153,
+              2,
+              102400,
+              24,
+              233
+            ],
+            [
+              3,
+              1,
+              153,
+              3,
+              102400,
+              24,
+              231
+            ],
+            [
+              4,
+              1,
+              153,
+              4,
+              102400,
+              24,
+              233
+            ],
+            [
+              5,
+              1,
+              153,
+              5,
+              102400,
+              24,
+              230
+            ],
+            [
+              6,
+              1,
+              153,
+              6,
+              102400,
+              24,
+              228
+            ],
+            [
+              7,
+              1,
+              153,
+              7,
+              102400,
+              25,
+              228
+            ]
+          ],
+          "method": "v3",
+          "model": "silver",
+          "rgba_sha256": "c7dac67271aa7673cdbe6911660fcb0ddef78b1672eca46876c979e2aba8fcc5",
+          "scene": "stripe",
+          "size": [
+            320,
+            320
+          ],
+          "strength": 3
+        },
+        {
+          "columns": [
+            "frame",
+            "calls",
+            "dispatches",
+            "cumulative_history",
+            "changed",
+            "minR",
+            "maxR"
+          ],
+          "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+          "env": {
+            "GALLIVM_PERF": "no_aos_sampling",
+            "LP_NATIVE_VECTOR_WIDTH": "1024",
+            "LP_NUM_THREADS": "2",
+            "NR_RDX_DIRECT_READBACK": "1"
+          },
+          "files": {
+            "dlssnr.bin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd",
+            "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+            "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+            "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+          },
+          "frame_sha256": [
+            "1af760cb1c1517b9d7d7e946c5328a155fd3780e7889e2455fa04f0115be967f",
+            "554dd010d38d496853844c5cfe1401242e7705a2ccd380094dc07c312848c4b4",
+            "5804ec1320ccb9e1eb0ff464434b07c98b57ee807896c16496bc00fb814b6ace",
+            "af0d5572b1a25feaf99fd369cdd6268e1fc9b86f37544b0174b13bc36cd7b4b7",
+            "bd79140ae5dab22fbb5289846e10edc2ab57d68c3c5d34202d78850c238bf69f",
+            "9e187fe468d9705e79f7101e9441aa3496cf1f76782007a8e718255e5ad17307",
+            "2e1dc068db51eddef0466056f245d6551e8277a10e5efecbc04912db3b797448",
+            "db56285ba7dcede569047cee767f26c6f933f035abfafa5359f7885e29998718"
+          ],
+          "frames": 8,
+          "log_sha256": "b8f6d29222f200ea8b5717ef0505de248f12d32ec7653648ec574c45553c5a1a",
+          "measurements": [
+            [
+              0,
+              2,
+              306,
+              0,
+              102392,
+              24,
+              237
+            ],
+            [
+              1,
+              1,
+              153,
+              1,
+              102400,
+              25,
+              236
+            ],
+            [
+              2,
+              1,
+              153,
+              2,
+              102400,
+              24,
+              233
+            ],
+            [
+              3,
+              1,
+              153,
+              3,
+              102400,
+              24,
+              231
+            ],
+            [
+              4,
+              1,
+              153,
+              4,
+              102400,
+              24,
+              233
+            ],
+            [
+              5,
+              1,
+              153,
+              5,
+              102400,
+              24,
+              230
+            ],
+            [
+              6,
+              1,
+              153,
+              6,
+              102400,
+              24,
+              228
+            ],
+            [
+              7,
+              1,
+              153,
+              7,
+              102400,
+              25,
+              228
+            ]
+          ],
+          "method": "v3",
+          "model": "silver",
+          "rgba_sha256": "c7dac67271aa7673cdbe6911660fcb0ddef78b1672eca46876c979e2aba8fcc5",
+          "scene": "stripe",
+          "size": [
+            320,
+            320
+          ],
+          "strength": 3
+        }
+      ],
+      [
+        {
+          "columns": [
+            "frame",
+            "calls",
+            "dispatches",
+            "cumulative_history",
+            "changed",
+            "minR",
+            "maxR"
+          ],
+          "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+          "env": {
+            "GALLIVM_PERF": "no_aos_sampling",
+            "LP_NATIVE_VECTOR_WIDTH": "1024",
+            "LP_NUM_THREADS": "2",
+            "NR_RDX_DIRECT_READBACK": "1"
+          },
+          "files": {
+            "dlssnr.bin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd",
+            "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+            "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+            "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+          },
+          "frame_sha256": [
+            "d6dccd5a290275552a860460c59263534054e09cb18e08c3f89555b2a173a383",
+            "01981a802c319239905669be3164d9346e52e4afb7533711bbb65b427b499180",
+            "e1f9c9898ba1b50fa489bc15ab0505506b595f3c90a9347e2428826b9ab111f8",
+            "d8e93d57477d395a7eecbe220b85368559e4056b7461800083d4dad63b07a9ca",
+            "36f8d1f860380c580f73d8107729a788a37a9c71133f1a12cd6c3ad8a7cf966d",
+            "d26775df388afe9f117e58a8987b7e87c05d15974510700bfb2735dd74ba31db",
+            "7d56615178f940ddb00a62eed2db36f5dbcc148d7f122f8bf0b0bf0b0ff0c7be",
+            "9f05ddaa124ed9a585d155faff2c3ff8633caeebe7b05a7228e092ebf716ddc5"
+          ],
+          "frames": 8,
+          "log_sha256": "d4a9145ac465f498e5c57561f8eef32e45eadbd0636d82ce4283fa42ec436fe7",
+          "measurements": [
+            [
+              0,
+              2,
+              306,
+              0,
+              101822,
+              29,
+              63
+            ],
+            [
+              1,
+              1,
+              153,
+              1,
+              101805,
+              30,
+              63
+            ],
+            [
+              2,
+              1,
+              153,
+              2,
+              101815,
+              30,
+              63
+            ],
+            [
+              3,
+              1,
+              153,
+              3,
+              101773,
+              29,
+              63
+            ],
+            [
+              4,
+              1,
+              153,
+              4,
+              101772,
+              29,
+              63
+            ],
+            [
+              5,
+              1,
+              153,
+              5,
+              101782,
+              30,
+              63
+            ],
+            [
+              6,
+              1,
+              153,
+              6,
+              101784,
+              30,
+              63
+            ],
+            [
+              7,
+              1,
+              153,
+              7,
+              101767,
+              29,
+              63
+            ]
+          ],
+          "method": "v3",
+          "model": "silver",
+          "rgba_sha256": "079ba1001d9fbd5a6eafebc12117926c1d0b6cda5e54e3f3ee76415613415e2f",
+          "scene": "bare",
+          "size": [
+            320,
+            320
+          ],
+          "strength": 3
+        },
+        {
+          "columns": [
+            "frame",
+            "calls",
+            "dispatches",
+            "cumulative_history",
+            "changed",
+            "minR",
+            "maxR"
+          ],
+          "driver": "2eb220aef4dd605d72ce4e057beda87e8ca25cc7eb6c963e7b3a9872118a13f9",
+          "env": {
+            "GALLIVM_PERF": "no_aos_sampling",
+            "LP_NATIVE_VECTOR_WIDTH": "1024",
+            "LP_NUM_THREADS": "2",
+            "NR_RDX_DIRECT_READBACK": "1"
+          },
+          "files": {
+            "dlssnr.bin": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd",
+            "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+            "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+            "trained": "cfc237a0c07df0537ee37e5e76593ba21ef45cc9c385ea2898ec723791456c41"
+          },
+          "frame_sha256": [
+            "d6dccd5a290275552a860460c59263534054e09cb18e08c3f89555b2a173a383",
+            "01981a802c319239905669be3164d9346e52e4afb7533711bbb65b427b499180",
+            "e1f9c9898ba1b50fa489bc15ab0505506b595f3c90a9347e2428826b9ab111f8",
+            "d8e93d57477d395a7eecbe220b85368559e4056b7461800083d4dad63b07a9ca",
+            "36f8d1f860380c580f73d8107729a788a37a9c71133f1a12cd6c3ad8a7cf966d",
+            "d26775df388afe9f117e58a8987b7e87c05d15974510700bfb2735dd74ba31db",
+            "7d56615178f940ddb00a62eed2db36f5dbcc148d7f122f8bf0b0bf0b0ff0c7be",
+            "9f05ddaa124ed9a585d155faff2c3ff8633caeebe7b05a7228e092ebf716ddc5"
+          ],
+          "frames": 8,
+          "log_sha256": "e1a2307efe58fbe7f57f407b9de7d639fedeaf3a8f637ac6a0c21b7f2fdf1411",
+          "measurements": [
+            [
+              0,
+              2,
+              306,
+              0,
+              101822,
+              29,
+              63
+            ],
+            [
+              1,
+              1,
+              153,
+              1,
+              101805,
+              30,
+              63
+            ],
+            [
+              2,
+              1,
+              153,
+              2,
+              101815,
+              30,
+              63
+            ],
+            [
+              3,
+              1,
+              153,
+              3,
+              101773,
+              29,
+              63
+            ],
+            [
+              4,
+              1,
+              153,
+              4,
+              101772,
+              29,
+              63
+            ],
+            [
+              5,
+              1,
+              153,
+              5,
+              101782,
+              30,
+              63
+            ],
+            [
+              6,
+              1,
+              153,
+              6,
+              101784,
+              30,
+              63
+            ],
+            [
+              7,
+              1,
+              153,
+              7,
+              101767,
+              29,
+              63
+            ]
+          ],
+          "method": "v3",
+          "model": "silver",
+          "rgba_sha256": "079ba1001d9fbd5a6eafebc12117926c1d0b6cda5e54e3f3ee76415613415e2f",
+          "scene": "bare",
+          "size": [
+            320,
+            320
+          ],
+          "strength": 3
+        }
+      ]
+    ]
+  },
+  "relative_to_original_method": {
+    "bare": {
+      "changed": 0,
+      "changed_by_frame": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mae": 0.0,
+      "max_channel": 0,
+      "n": 819200,
+      "worst_t_y_x_c": null
+    },
+    "object": {
+      "changed": 46768,
+      "changed_by_frame": [
+        0,
+        6685,
+        6690,
+        6683,
+        6692,
+        6649,
+        6674,
+        6695
+      ],
+      "mae": 1.7875597371565113,
+      "max_channel": 18,
+      "n": 53568,
+      "worst_t_y_x_c": [
+        7,
+        23,
+        90,
+        2
+      ]
+    },
+    "opened": {
+      "changed": 15181,
+      "changed_by_frame": [
+        0,
+        2174,
+        2119,
+        2199,
+        2209,
+        2213,
+        2080,
+        2187
+      ],
+      "mae": 1.2379032258064515,
+      "max_channel": 14,
+      "n": 15624,
+      "worst_t_y_x_c": [
+        4,
+        114,
+        62,
+        0
+      ]
+    },
+    "previous": {
+      "changed": 36962,
+      "changed_by_frame": [
+        0,
+        0,
+        1791,
+        3945,
+        5770,
+        7351,
+        8889,
+        9216
+      ],
+      "mae": 0.49931728963987027,
+      "max_channel": 10,
+      "n": 46872,
+      "worst_t_y_x_c": [
+        5,
+        114,
+        62,
+        0
+      ]
+    },
+    "untouched": {
+      "changed": 437973,
+      "changed_by_frame": [
+        0,
+        31164,
+        59106,
+        70082,
+        80004,
+        67823,
+        60668,
+        69126
+      ],
+      "mae": 0.3517664671794172,
+      "max_channel": 6,
+      "n": 703136,
+      "worst_t_y_x_c": [
+        2,
+        35,
+        72,
+        0
+      ]
+    }
+  },
+  "scripts": {
+    "compare.py": "e72d653ed41e563593292e209ddaa6422dd43d4ece1b4cee468da810877dadff",
+    "matched.py": "b346c51396e693b9f98f34db5a7350de73e959648858bf38d74596364a5c555d",
+    "pilot.py": "9c412281204b952cfecaa3e7d16f5c83ec78e52d708b326e101b252198e20ca4",
+    "stripe.py": "14cfa59855f4c1e791d1797bf5828ae3977c9ba4f74e6cf98bfffd41285f8662"
+  },
+  "wall": {
+    "recipient": {
+      "changed_vs_v3": 811751,
+      "colour": {
+        "better": 171214,
+        "new": 10766,
+        "new_peak": {
+          "code": 5,
+          "t": 6,
+          "x": 90,
+          "y": 19
+        },
+        "per_step_new": [
+          71,
+          644,
+          87,
+          3898,
+          87,
+          5910,
+          69
+        ],
+        "stable": 174328,
+        "wall_peak": {
+          "code": 14,
+          "t": 4,
+          "x": 84,
+          "y": 300
+        },
+        "wall_rms_step": 0.74656222,
+        "worse": 126908
+      },
+      "first_rgb_rms_vs_v3": 1.59064649,
+      "frame_effect": [
+        4.7222445,
+        5.06485928,
+        4.99110341,
+        5.15044338,
+        5.28680305,
+        5.60442504,
+        5.4404811,
+        5.85808208
+      ],
+      "frame_rms_vs_v3": [
+        1.59064649,
+        1.46610578,
+        1.50281312,
+        1.70056,
+        1.7623938,
+        1.80266368,
+        1.74211299,
+        1.83931847
+      ],
+      "max_vs_v3": {
+        "code": 30,
+        "t": 5,
+        "x": 76,
+        "y": 299
+      },
+      "reveal_difference_vs_v3": 2.29644047,
+      "reveal_n": 15624,
+      "reveal_peak_vs_v3": {
+        "code": 18,
+        "t": 4,
+        "x": 62,
+        "y": 114
+      },
+      "rgb": {
+        "better": 150700,
+        "new": 4017,
+        "new_peak": {
+          "code": 10,
+          "t": 7,
+          "x": 83,
+          "y": 20
+        },
+        "per_step_new": [
+          0,
+          89,
+          20,
+          1115,
+          61,
+          2684,
+          48
+        ],
+        "stable": 159772,
+        "wall_peak": {
+          "code": 22,
+          "t": 4,
+          "x": 82,
+          "y": 300
+        },
+        "wall_rms_step": 0.63887656,
+        "worse": 112142
+      },
+      "source_chroma_rms": 3.51339899,
+      "source_rgb_rms": 5.27572743,
+      "wall_edges": {
+        "x_boundary": {
+          "delta_vs_source": 2.10561919,
+          "delta_vs_v3": 0.80968682,
+          "edge_rms": 16.46612823,
+          "n": 35248,
+          "reversals": 0
+        },
+        "x_interior": {
+          "delta_vs_source": 0.57907369,
+          "delta_vs_v3": 0.61346855,
+          "edge_rms": 2.00469604,
+          "n": 600600,
+          "reversals": 4514
+        },
+        "y_boundary": {
+          "delta_vs_source": 2.32724248,
+          "delta_vs_v3": 0.80812872,
+          "edge_rms": 15.14849957,
+          "n": 37760,
+          "reversals": 1
+        },
+        "y_interior": {
+          "delta_vs_source": 0.56266476,
+          "delta_vs_v3": 0.61020828,
+          "edge_rms": 1.98350614,
+          "n": 599680,
+          "reversals": 1087
+        }
+      },
+      "wall_n": 640640,
+      "wall_rgb_rms": 3.32203541
+    },
+    "spar": {
+      "changed_vs_v3": 803588,
+      "colour": {
+        "better": 173535,
+        "new": 3937,
+        "new_peak": {
+          "code": 5,
+          "t": 2,
+          "x": 30,
+          "y": 154
+        },
+        "per_step_new": [
+          76,
+          557,
+          93,
+          1373,
+          111,
+          1603,
+          124
+        ],
+        "stable": 174328,
+        "wall_peak": {
+          "code": 15,
+          "t": 4,
+          "x": 83,
+          "y": 300
+        },
+        "wall_rms_step": 0.70644296,
+        "worse": 99547
+      },
+      "first_rgb_rms_vs_v3": 1.59064649,
+      "frame_effect": [
+        4.7222445,
+        4.78909419,
+        5.19653831,
+        5.4097893,
+        5.13347654,
+        5.40702698,
+        5.59167123,
+        5.79553977
+      ],
+      "frame_rms_vs_v3": [
+        1.59064649,
+        1.54082677,
+        1.58197344,
+        1.53243577,
+        1.5693226,
+        1.60980273,
+        1.75367174,
+        1.56240937
+      ],
+      "max_vs_v3": {
+        "code": 27,
+        "t": 5,
+        "x": 73,
+        "y": 299
+      },
+      "reveal_difference_vs_v3": 1.86362468,
+      "reveal_n": 15624,
+      "reveal_peak_vs_v3": {
+        "code": 14,
+        "t": 3,
+        "x": 55,
+        "y": 50
+      },
+      "rgb": {
+        "better": 150661,
+        "new": 224,
+        "new_peak": {
+          "code": 12,
+          "t": 7,
+          "x": 83,
+          "y": 20
+        },
+        "per_step_new": [
+          0,
+          151,
+          0,
+          51,
+          2,
+          19,
+          1
+        ],
+        "stable": 159772,
+        "wall_peak": {
+          "code": 23,
+          "t": 5,
+          "x": 69,
+          "y": 300
+        },
+        "wall_rms_step": 0.62481242,
+        "worse": 86325
+      },
+      "source_chroma_rms": 3.47310111,
+      "source_rgb_rms": 5.26721508,
+      "wall_edges": {
+        "x_boundary": {
+          "delta_vs_source": 2.05714437,
+          "delta_vs_v3": 0.75992077,
+          "edge_rms": 16.49969509,
+          "n": 35248,
+          "reversals": 0
+        },
+        "x_interior": {
+          "delta_vs_source": 0.57981121,
+          "delta_vs_v3": 0.58652024,
+          "edge_rms": 2.00662282,
+          "n": 600600,
+          "reversals": 4693
+        },
+        "y_boundary": {
+          "delta_vs_source": 2.3038537,
+          "delta_vs_v3": 0.77034551,
+          "edge_rms": 15.15272212,
+          "n": 37760,
+          "reversals": 0
+        },
+        "y_interior": {
+          "delta_vs_source": 0.55873403,
+          "delta_vs_v3": 0.57973109,
+          "edge_rms": 1.98329315,
+          "n": 599680,
+          "reversals": 1000
+        }
+      },
+      "wall_n": 640640,
+      "wall_rgb_rms": 3.44736698
+    },
+    "v3": {
+      "changed_vs_v3": 0,
+      "colour": {
+        "better": 0,
+        "new": 0,
+        "new_peak": null,
+        "per_step_new": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stable": 174328,
+        "wall_peak": {
+          "code": 13,
+          "t": 1,
+          "x": 34,
+          "y": 300
+        },
+        "wall_rms_step": 0.81754991,
+        "worse": 0
+      },
+      "first_rgb_rms_vs_v3": 0.0,
+      "frame_effect": [
+        5.90710725,
+        5.7237154,
+        5.86004718,
+        6.14440962,
+        5.76965983,
+        6.02850677,
+        6.19524373,
+        6.24916896
+      ],
+      "frame_rms_vs_v3": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_vs_v3": {
+        "code": 0,
+        "t": 0,
+        "x": 0,
+        "y": 0
+      },
+      "reveal_difference_vs_v3": 0.0,
+      "reveal_n": 15624,
+      "reveal_peak_vs_v3": {
+        "code": 0,
+        "t": 1,
+        "x": 32,
+        "y": 21
+      },
+      "rgb": {
+        "better": 0,
+        "new": 0,
+        "new_peak": null,
+        "per_step_new": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stable": 159772,
+        "wall_peak": {
+          "code": 16,
+          "t": 5,
+          "x": 65,
+          "y": 300
+        },
+        "wall_rms_step": 0.68130747,
+        "worse": 0
+      },
+      "source_chroma_rms": 4.43067921,
+      "source_rgb_rms": 5.98763082,
+      "wall_edges": {
+        "x_boundary": {
+          "delta_vs_source": 2.35307198,
+          "delta_vs_v3": 0.0,
+          "edge_rms": 16.55390027,
+          "n": 35248,
+          "reversals": 0
+        },
+        "x_interior": {
+          "delta_vs_source": 0.63619462,
+          "delta_vs_v3": 0.0,
+          "edge_rms": 2.00673317,
+          "n": 600600,
+          "reversals": 7076
+        },
+        "y_boundary": {
+          "delta_vs_source": 2.47905242,
+          "delta_vs_v3": 0.0,
+          "edge_rms": 15.01818666,
+          "n": 37760,
+          "reversals": 2
+        },
+        "y_interior": {
+          "delta_vs_source": 0.5763245,
+          "delta_vs_v3": 0.0,
+          "edge_rms": 1.96733952,
+          "n": 599680,
+          "reversals": 1400
+        }
+      },
+      "wall_n": 640640,
+      "wall_rgb_rms": 4.51279752
+    }
+  }
+}

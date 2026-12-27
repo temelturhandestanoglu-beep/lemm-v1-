@@ -1,0 +1,56 @@
+{
+  "frames": 8,
+  "model": "small",
+  "pins": {
+    "matched.py": "b346c51396e693b9f98f34db5a7350de73e959648858bf38d74596364a5c555d",
+    "small-1-v3-chime-event.json": "7ca7f9bdfb7ab0e9b95338ff23b5e0e48b6d84eec4fc967a3075bf7bd4fcc572",
+    "small-first.json": "9b4737c054ad808bfc72b0e359a31526eda69aa07c40c456b505325dabaf8a90",
+    "small-pilot.json": "94638f23a2be1953ed2966cac11d967fcef3c84d8e0a0d5cf9a9f5a2b819d5cd",
+    "static.py": "44ab46f7d783b1a4b0078e47423629cdb8e4913d70ce0be8053de49185974856"
+  },
+  "power": 1,
+  "results": {
+    "chime": {
+      "constant_chroma_rms": 1.0953093814575365,
+      "constant_luma_rms": 0.47005929971153804,
+      "constant_rms": 0.7802591118697968,
+      "fewer_than_half_length": 304,
+      "lost": 41,
+      "more_than_twice_length": 192,
+      "nonzero_v3": 79528,
+      "points": 80080,
+      "signed_projection_on_v3": 1.009498754317734,
+      "stable_opposite": 2,
+      "temporal_rms": 0.4155457835957859,
+      "total_rms": 0.8840150337636119
+    },
+    "recipient": {
+      "constant_chroma_rms": 1.123293205906661,
+      "constant_luma_rms": 0.48119424536920874,
+      "constant_rms": 0.7102301656617739,
+      "fewer_than_half_length": 1646,
+      "lost": 205,
+      "more_than_twice_length": 277,
+      "nonzero_v3": 79528,
+      "points": 80080,
+      "signed_projection_on_v3": 0.8785520879089318,
+      "stable_opposite": 705,
+      "temporal_rms": 0.3609959201175158,
+      "total_rms": 0.7967088191789033
+    },
+    "v3": {
+      "constant_chroma_rms": 1.1424021239037505,
+      "constant_luma_rms": 0.5213237073846189,
+      "constant_rms": 0.7494095157901385,
+      "fewer_than_half_length": 0,
+      "lost": 0,
+      "more_than_twice_length": 0,
+      "nonzero_v3": 79528,
+      "points": 80080,
+      "signed_projection_on_v3": 1.0,
+      "stable_opposite": 0,
+      "temporal_rms": 0.3699829677940715,
+      "total_rms": 0.8357643321023689
+    }
+  }
+}
