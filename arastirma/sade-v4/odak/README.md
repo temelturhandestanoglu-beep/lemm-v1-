@@ -1,5 +1,17 @@
 # Odak • Sade V4 3,00
 
+## 22. seri · Çift geçiş
+
+[Özet ve karar](BOUGH.md) · [Tekrar komutları](BOUGH-REPLAY.md) · [Tüm kayıplar](evidence/bough_regressions.json) · [CI çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52071386931)
+
+**V3 kullanımda kalıyor.** 87 V4 adayı, V3 ve Shield ile aynı kayıtlarda izleniyor. Bu serinin iki 8.256 karelik çalışmasıyla 44 CI işinde kontroller dahil 363.264 yazılımsal Vulkan karesi ölçüldü. Aspen koyu dokuda izi %42,75 ve dalgalanmayı %5,14 düşürdü. Düz duvarda dalgalanma %13,23 arttı. NVIDIA karşılaştırmasında her iki hedefte de üstünlük sağlanamadı. [Çit ve karakter sınavında](LATTICEWALL.md) dört adayın da duruşta 32 koşulda kaybı var. Fiziksel GPU, oyun, FPS, gecikme ve hareketli NVIDIA ölçümleri eksik.
+
+### 23. seri için araştırma
+
+- [Açılma ve ışık ayrımı](BOUGHSURFACE.md). [İki yerel destek](PAIRSUPPORT.md) ve [beş noktada ışık](LIGHTCOHERENCE.md) ikinci ağdaki duvar kaybını azalttı. İlk ağda kayıp devam ediyor. [Yüzey düzeni tanısı](EXPOSUREPAIR-PLAN.md) iki ek hipotezi tanımlar.
+- [Ortak parlaklık](SHIFTBAND.md) ve [kesin erişim aralıkları](SHIFTREACH.md). İki uçta da en yakın renk farkı korunursa aynı kanalda ters hareket için 619 büyük RGB adımı zorunlu. Bu sınır yalnız incelenen model, kutu ve giriş kümesinde geçerli.
+- [İki eksenli renk](FORKEDAXIS.md) ve [96 bölgede en büyük kayıplar](REGIONTAIL.md). İki eksen ve ağırlık 1 ile her eğitim kontrolü geçildi. N3'te 62 bölge yine geriledi. [İki dönüşlü kamera sınavı](LOOPSHADE-SCENE.md) a35f932 ile ayrıldı. Bu veri henüz aday seçiminde ve ölçümünde kullanılmadı.
+
 ## 21. seri · İlk kare
 
 [Özet ve karar](GLADE.md) · [Tekrarlama komutları](GLADE-REPLAY.md) · [Gerilemeler](evidence/glade_regressions.json) · [21. seri GitHub çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52064585406)
