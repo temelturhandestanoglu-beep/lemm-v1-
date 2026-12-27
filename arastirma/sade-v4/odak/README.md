@@ -1,6 +1,20 @@
 # Odak • Sade V4 3,00
 
-## Son tamamlanan kayıt · 18 seri ve 71 aday
+## Son tamamlanan kayıt · 19 seri ve 75 aday
+
+**Dört aday 3,00 düzeyinde elendi. V3 korunuyor.** [Taşınan renk](GROVE.md) serisinde Willow, yeni [Ridge sınavında](RIDGE.md) 32 koşulun tamamında genel RGB ve zamansal hatayı düşürdü. Düz koyu yüzeydeki sekiz Vulkan koşulunun tamamında dalgalanma arttı. Jasper’ın 74 yeni çizgi sıçramasından 60’ı kalktı, 48 yeni konum bozuldu. [NVIDIA 3,00](GROVEENERGY.md) hatası da arttı. [Sayısal ölçümde](GROVEPARITY.md) Larch’ta tek FP16 farkı bulundu. RX 9070 XT üzerinde gerçek oyun ölçümleri eksik. 2,00 ve 1,00 açılmadı.
+
+[Komutlar ve CI kayıtları](GROVE-REPLAY.md) · [Kayıplar](evidence/grove_regressions.json) · [Literatür ve kaynak incelemesi](GROVE-RESEARCH.md)
+
+## 20. seri · Renk büyüklüğü ve geçerli geçmiş
+
+- [Giriş rengi](CHROMAGATE.md) yaklaşımı önceden doğru olan yüz binlerce renk farkını azalttı. [Güven değişimi](SUMSHIFT.md) tek başına yeni sıçramalar oluşturabiliyor.
+- [Renk farkı normunun korunması](ROTBOUND.md) ve [yasal aralıkta dik yön](TANGENTBOX.md) daha iyi bir çözüm için teorik alan gösterdi. [Sınırlı öğrenme](TANGENTFIT.md) yedi aşamada etki koşullarını sağladı. N3 eğitim hatası V3’ün gerisinde kaldığından bu dört çözüm elendi.
+- [Yerel Vulkan gözlemi](OCCUPANCY.md) iki ağda 95.508 hareketle açılan merkezde sıfır boşluk buldu. [Dalların etkisi](FITRETURN.md) ayrı değerlendirildi. Tanı koşularını aday sayısına veya CI toplamına ekleme.
+- [Sector’ın parlaklık payı](SECTORPROBE.md) ve [30 birleşimin gerçek çıktıları](COMPONENT.md) tek bir bileşeni sabit tutmanın N1, Q ve saklanmış renk üzerindeki bedelini gösteriyor. Yeni deneyde parlaklık ve renk doğrultusunu birlikte çöz.
+- [Canopy](CANOPY-SCENE.md) girdisi f3ee51a ile sabitlendi. Bütün adayları ve katsayıları sabitlemeden bu üç eş akışı puanlama. İşlemci testindeki tek güven değerinin GPU’da geçerlilik ve çevre desteğini ayrı ayrı temsil edemediğini unutma.
+
+## Önceki kayıt · 18 seri ve 71 aday
 
 **3,00 geçmedi. V3 korunuyor.** [Renk yönü](LOCK.md) deneyinde Jasper düz koyu duvardaki sekiz ve dokulu koyu yüzeydeki dört yazılımsal Vulkan koşulunun tamamında ortalama izi ve dalgalanmayı azalttı. Buna rağmen 192 çizgi koşulunda 74 yeni renk adımı, [Fern](FERN.md) sınavında 32 duruş kaybı ve [ayrılan NVIDIA bölgelerinde](LOCKENERGY.md) %4,96 daha yüksek N3 hatası var. Gerçek donanım ölçülmedi. 2,00 ve 1,00 bekliyor. [Komutlar, CI kayıtları ve çevrimdışı rapor](LOCK-REPLAY.md) · [Kayıplar](evidence/lock_regressions.json) · [Kaynak araştırması](RESEARCH.md).
 

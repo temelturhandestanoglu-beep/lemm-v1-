@@ -18,6 +18,12 @@ def chapter(data):
     lamp=read('grovelight')['report']
     probe=read('groveprobe')
     long=read('long_grove')
+    angles={'4 · 7,46':'four/7.46','4 · 7,38':'four/7.38','8 · 7,46':'all/7.46','8 · 7,38':'all/7.38'}
+    def angle(label):
+        a=read('tangentsolve')['results'][angles[label]][-1]
+        values=a['measures']['projected']
+        for col in zip(*values,strict=True):yield f((sum(v*v for v in col)/3)**.5,5)
+        yield f(sum(a['reduced']['stored']),0)
     def target(n):
         a=energy['test']['all']['methods'][n]
         for k in ('N1','N3','X','Q'):yield f(a[k],5)
@@ -115,6 +121,12 @@ def chapter(data):
 </details>
 <h2>20. serinin ön elemesi</h2>
 <p>Giriş rengini değişim büyüklüğüne göre taşıyan 24 eğitim çözümünü taradık. Dört grup birincisi de 1.119.744 örneğin bir milyondan fazlasında sürekli renk farkının büyüklüğünü düşürdü. Önceden doğru renkleri de bozdukları için bu çözümleri eledik. Bu işlemci deneyi Vulkan puanlarına dahil edilmedi.</p>
+<h3>Renk farkını küçültmeden yönünü değiştirme</h3>
+<p>96 eğitim bölgesi üzerinde dört ve sekiz renk terimiyle iki ayrı N1 sınırı denendi. İlk dört sütun geçerli sürekli RGB çıkışındaki RMS uzaklıklar. V3 aynı eğitim bölgelerinde N3 için 3,8852 verdi. Dört çözüm de bunun gerisinde kaldı. Son sütun, FP16 ve RGB8 yuvarlamalarından sonra Q’ya göre renk farkı uzunluğu azalan pikselleri sayar.</p>
+{table('Eğitim · 1.119.744 piksel',('N1','X','Q','N3','Azalan'),list(angles),angle)}
+<h3>Parlamanın üçüncü karesi</h3>
+<p>İki yerel Vulkan ağında altı parlama koşulunda, erken dönüş sırasında devreye giren düzeltmeyi ayırınca Larch’ın üçüncü kare hatası 0,24027’den sıfıra indi. Aynı değişiklik düz koyu duvarın dört koşuluna etki etmedi. Işıkta ilk altı karenin ortalaması 18 koşulun 10’unda hâlâ V3’ün gerisinde.</p>
+<p><strong>Ayrı tanı.</strong> Yerel ve GitHub kontrollerinde 192 satırın 57’si birebir eşleşmedi. Yerel sayılar aday puanlarına veya üstteki CI kare sayısına eklenmedi.</p>
 </section>"""
 
 def build():
