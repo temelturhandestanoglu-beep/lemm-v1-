@@ -1,0 +1,50 @@
+{
+  "candidate": "pawl",
+  "methods": [
+    {
+      "name": "V3",
+      "directory": "/workspace/scratch/v3",
+      "source": "/workspace/sade/third_party/mochizuki/windows/shaders/renodx-fast/il.comp",
+      "source_sha256": "1862401e3660e04885a8fb3f4e128c10400061afbf084e990dfed2f65c074053",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+        "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71"
+      }
+    },
+    {
+      "name": "pinion",
+      "directory": "/workspace/scratch/pinion31/pinion",
+      "source": "/workspace/scratch/pinion31/pinion/v.comp",
+      "source_sha256": "1880605b88f71bac1a2047771fd65672dd3f56cfcc19e7eb05eb18ecef065409",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "2d34b0a7270508c3200aac14fe6e8dbaaae7e568e054670f8e534a603207e515",
+        "renodx_il_sade_ga.spv": "3b60de8b1f3bbec2292a99d938c94eb7315a6e955d0d443fc61c5f43987378b2"
+      }
+    },
+    {
+      "name": "heddle",
+      "directory": "/workspace/scratch/heddle32/heddle",
+      "source": "/workspace/scratch/heddle32/heddle/v.comp",
+      "source_sha256": "e0690618f2501fa67e3edb98bed3430571b4c278d9701e4d281fa4622431eb16",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "f6e6cc7a696843021a00ff1a9dcbda4ebdd3684dd624fc4758fa772f8bb86896",
+        "renodx_il_sade_ga.spv": "6fcb73f884f99ec41083fa4236804e7eb91e46a32d2c4ea695a14d30ff0bf166"
+      }
+    },
+    {
+      "name": "pawl",
+      "directory": "/workspace/scratch/pawl33/pawl",
+      "source": "/workspace/scratch/pawl33/pawl/v.comp",
+      "source_sha256": "bb14f9be8604731b4e684bc8bd21fad42910e29bfbb8426dc86af307b031ce6b",
+      "spv_sha256": {
+        "renodx_il_sade.spv": "d579736c6c0f0c73b5a70a0c3a862edaab64c9671036bc86b236a45378148b28",
+        "renodx_il_sade_ga.spv": "c90ee6192a67b97ea787ea19d3516d987182543176ec63423c5619cc822a708c"
+      }
+    }
+  ],
+  "source_set_sha256": "bb9eb49029766f9a01428670c5606523e1d86f9716ba8df149e89b3cd7f0cea4",
+  "nets": {
+    "base": "b3a894149de78c3a9a18f5c858bc0d2ee57eddaa80e6054e36216fa585c4dffa",
+    "alt": "cf5136d063c41eace979154953cd6c6551df026e1b45abb3bd86c228104f5fb7"
+  }
+}
