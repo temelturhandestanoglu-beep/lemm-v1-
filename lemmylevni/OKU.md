@@ -1,17 +1,33 @@
 # Lemmylevni 2.1.20
 
-## Test 3 · 26 Aralık 2026
+## Kurulum ve güncelleme
 
-Oyunu kapatın. Bu paketi ayrı bir klasöre açın. Test 2 kuruluysa yeni klasördeki **KUR.bat** ile aynı oyuna yeniden kurun. Güncellemeden önce mevcut ayar dosyanızın bir kopyasını saklayabilirsiniz.
+Oyunu kapatın ve ZIP’in tamamını oyun klasörünün dışında boş bir klasöre açın. **KUR.bat → 1 · Kur / güncelle** ile önceki kurulumun oyun klasörünü seçin. 2.1.20 Test 1, 2 veya 3 kullanıyorsanız da bu işlemi yapın. Önceki ayarlarınızı yedekleyin. Eski ZIP’in üzerine dosya kopyalamayın.
+
+## Geçiş modu
+
+**Insert → NR → Geçiş modu** listesinden bir yöntem seçin. Kalıcı olması için **Ayarları kaydet** düğmesine basın. Temel ve gelişmiş menüler aynı seçimi gösterir.
+
+| Seçenek | Nasıl çalışır? | Ayar |
+|---|---|---|
+| **Gerçek geçişler** | Temiz kurulumun varsayılanıdır. Model her karede seçtiğiniz sayıda art arda çalışır. | Başlangıçta 1, karşılaştırma için 2 |
+| **Sade** | İki aşamayı sırayla yeniler. Sade’ye özel parlak kenar korumasını kullanır. | 1,00–3,00. 2,00 önceki görünümü korur. |
+| **Ekstrapolasyon** | Tek geçişte oluşan değişikliği güçlendirir. Hareket sırasında Sade’de iz görürseniz karşılaştırın. | Sade ile ortak güç ayarı, 1,00–3,00 |
+| **Geri besleme** | Hareketle hizalanan önceki değişimi kullanır. | 1,00–8,00. Gelişmiş menüde hale sınırı ve ince ayrıntı bulunur. |
+| **Karma** | Güncel karedeki değişimle hareket geçmişini birlikte kullanır. | 1,00–8,00. Hale sınırı ve ince ayrıntı Geri beslemeden bağımsızdır. |
+| **Düzenleme gücü** | Modelin mevcut karede yaptığı değişikliği doğrudan ölçekler. Ek hareket vektörü gerektirmez. | 0,00–4,00. 1,00 modelin kendi etkisidir. |
+| **Dönüşümlü** | Eski birinci ön ayarı kullanır. Her aşamanın ayrı geçmişi vardır. İlk karede ve sıfırlamada aşamaların tümü, sonra her karede sıradaki aşama çalışır. | 2–8 geçiş. Varsayılan 3. Yüksek değerler bellek kullanımını ve ilk kare maliyetini artırabilir. |
+
+Geri besleme, Karma ve Dönüşümlü için geçerli hareket vektörü yoksa o karede tek normal geçiş çalışır. Hızlı yöntemlerde kare yeniden kullanımı durur. Gerçek geçişlere döndüğünüzde kaydettiğiniz tercih yeniden geçerlidir.
+
+2.1.18, 2.1.19 ve 2.1.20 test sürümlerinde seçtiğiniz Sade, Ekstrapolasyon ve Gerçek geçişler korunur. Eski profillerde saklı hızlı yöntemler kendiliğinden açılmaz. Ortak Hızlı menüde yoktur. Menüye bakmak seçimlerinizi değiştirmez.
+
+## 2.1.20’de diğer yenilikler
 
 - DX11 köprüsü, paylaşım hatasında geçici dokuyu bırakır. Önceki GPU işi tamamlanmadan aynı belleğe yeniden yazmaz. Boyut değişikliğindeki iki kopya beklemesi aynı beş saniyeyi paylaşır.
 - INSERT menüsünde bitmemiş çizimlerin kaynakları korunur. Menü çizimi durursa klavye ve fare kontrolü oyuna döner.
 - **KUR.bat → Onar**, kurulumla aynı Mochizuki sürümünde 232 OPTIMIZED dosyasını da denetler. Yalnız kurulum kaydındaki bozuk veya eksik dosyaları yeniler. Değiştirilen bozuk kopyalar yanlarında “.invalid-” ekli adlarla tutulur. Eski bir kurulumda önce yeni paketi kurun.
 - Süre kayıtlarında ölçülen model ve geçişler ayrılır. 32 bit oyunlarda gecikme denemesiyle uygulanan bekleme ayrı raporlanır. Ayrıntılı geçiş kaydı için oyun işlemini LEMMY_220_TRACE=1 ile başlatabilirsiniz. Normal kullanımda bunu açmanız gerekmez.
-
-Sade 2,00 ve 3,00, iki OPTIMIZED ağ, renk koruması, kare üretimi ve gecikme eşikleri aynı kaldı. Bu bir deneme paketidir.
-
-## Test 2 · 26 Aralık 2026
 
 DX11 ile DX12 arasındaki köprü artık eski bir GPU sinyalini yeni kopyanın tamamlandığı şeklinde yorumlamıyor. Kopya doğrulanamadığında pencere boyutu değiştirilmeden oyun bilgilendiriliyor. Önceki bekleme süresi sınırı korundu.
 
@@ -19,25 +35,9 @@ INSERT menüsü, aynı sunum kuyruğunun farklı arayüzlerini artık tanıyor. 
 
 Yeni bir Windows DXGI zincirinde 10 bit RGB kullanan oyun renk bildirimini yapmazsa, yalnız tam aralıklı SDR çıkışı doğrulandığında ve HDR zorlanmadığında son görüntüde NR çalışabilir. Ton ve renk eşlemesi hâlâ oyunun açık SDR bildirimini gerektiriyor. DX11’de 10 bit görüntü işlenemediğinde, SDR’ye dönüşte eski kare geçmişi temizleniyor.
 
-2.1.19’daki yeni Small ve Silver OPTIMIZED ağları, Mochizuki hotfix’i, görüntü seçenekleri ve gecikme ayarları korunur. İlk 2.1.20 testinin üzerine kurarken oyunu kapatıp bu klasördeki `KUR.bat` dosyasından aynı oyun dosyasını seçin.
+### Mochizuki ve eski oyunlar
 
-## NR geçiş modu
-
-**Insert → NR → Geçiş modu** altında üç seçenek var.
-
-| Yöntem | Ne zaman seçmeli? |
-|---|---|
-| **Gerçek geçişler** | Yeni kurulumun varsayılanı. İki geçiş seçerseniz model her kareyi art arda iki kez işler. Diğer yöntemleri karşılaştırırken bunu kullanın. |
-| **Sade** | Model her karede bir kez çalışır. İki gerçek geçişe yakın görüntü ve hareket sırasında daha az iz istiyorsanız buradan başlayın. |
-| **Ekstrapolasyon** | Karanlık bir zeminde karakterin veya silahın arkasında açık gri bir şerit görürseniz bu yöntemi deneyin. |
-
-**2.1.19 veya 2.1.18’den geçişte** bütün seçimleriniz korunur. **2.1.17’den geçişte** Ortak Hızlı ve önceki Sade denemeleri, son test paketindeki Sade V3 görüntüsüyle açılır. Menüdeki adı **Sade**. Gerçek geçişler ve Ekstrapolasyon seçimleriniz, geçiş sayısı ve güç ayarınız korunur. Menüyü açmak ayar dosyasına yazmaz.
-
-Sade ve Ekstrapolasyon seçiliyken kare yeniden kullanımı beklemeye alınır. Kayıtlı tercih korunur. Geçiş modu altında son işlenen karede kullanılan yöntem görünür.
-
-## 2.1.20 test paketi
-
-Bu aday Mochizuki **v0.1.2-alpha-hotfix** (`abefa733`) düzeltmelerini içerir. Ağ seçiminiz, Sade, Gerçek geçişler, Ekstrapolasyon ve ton eşleme ayarlarınız korunur.
+Mochizuki **v0.1.2-alpha-hotfix** (`abefa733`) düzeltmeleri bu pakete dahildir. Small ve Silver OPTIMIZED ağları, ton eşleme ve kare üretimi ayarları korunur.
 
 - Cihaz kaybında tamamlanmamış GPU işi başarılı sayılmaz. Eski cihaza ait bekleme ve önbellek kayıtları temizlenir.
 - DX11’de oyun koşullu çizim kullanırken de kare kopyası alınır. Geçersiz hareket ve derinlik verileri kullanılmaz.

@@ -84,7 +84,7 @@ template<class T> bool Combo(const char* n,int* v,const T& items) {
     ++modeDraws;
     shownMode=*v;
     // Require the exact items and the second NUL which ends the list.
-    constexpr char choices[]="Real passes\0Sade\0Fast extrapolation\0";
+    constexpr char choices[]="Real passes\0Sade\0Fast extrapolation\0Feedback\0Hybrid\0Edit strength\0Interleaved\0";
     if constexpr (sizeof(items)==sizeof(choices))
         modeLabels=modeLabels && !memcmp(items,choices,sizeof(choices));
     else
@@ -176,7 +176,7 @@ int run()
         if (controls != 2 || modeDraws != 1 || legacyBoxes || !modeLabels || shownMode != 1 ||
             cfg.MochizukiRenoPassesMode.writes || cfg.MochizukiRenoFastUseExtrapolation.writes ||
             strengthDraws != 1 || strengthShown != 2.f || cfg.MochizukiRenoFastStrength.writes) {
-            std::cerr << "FAIL expected one three-item selector and one slider, method=" << method
+            std::cerr << "FAIL expected one seven-item selector and one slider, method=" << method
                       << " controls=" << controls << " modeDraws=" << modeDraws << " labels=" << modeLabels
                       << " legacyBoxes=" << legacyBoxes << "\n"; return 4;
         }
@@ -300,6 +300,31 @@ int run()
 #undef MZR_U
 #undef MZR_F
         check(unrelated==fast.writes+extrap.writes,"no assignments to unrelated NR settings");
+    }
+    // Exercise all 98 menu transitions, including the four optional legacy methods.
+    for (bool advanced : {false,true})
+    for (int from=0; from<=6; ++from)
+    for (int to=0; to<=6; ++to) {
+        Config c;
+        c.MochizukiRenoFastMethod.v=3;
+        c.MochizukiRenoFastStrength.v=2.45f;
+        auto draw=[&](bool detailed,int current,int target) {
+            requestedMode=target;
+            modeDraws=controls=strengthDraws=0;
+            if (detailed) MochizukiRenoGroup(&c,2); else BasicPasses(&c);
+            requestedMode=-1;
+            int after=target<0 ? current : target;
+            check(modeDraws==1 && modeLabels && shownMode==current, "current Fast mode");
+            if (after) check(controls==((detailed && (after==3||after==4))?4:2), "active controls only");
+            check(strengthDraws==(after==1||after==2), "strength belongs to Sade and extrapolation");
+            check(c.MochizukiRenoFastMethod.v==3 && c.MochizukiRenoFastStrength.v==2.45f,
+                  "keep dormant legacy values");
+        };
+        draw(advanced,0,from);
+        draw(!advanced,from,to);
+        draw(advanced,to,-1);
+        draw(!advanced,to,from);
+        draw(advanced,from,-1);
     }
     // A saved Extrapolation flag must be dormant in Real. Opening either panel must preserve it and the strength.
     for (bool advanced : {false,true}) for (int fast : {0,1}) for (bool extrap : {false,true})

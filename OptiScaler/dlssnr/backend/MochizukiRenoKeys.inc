@@ -169,6 +169,10 @@ MZR_U(MochizukiRenoPassesMode, 0u, 0, 1, 2, "Passes mode", reno_passes_mode,
 #ifndef MZR_RUNTIME_FIELDS_ONLY
 MZR_B(MochizukiRenoFastUseExtrapolation, false, 0, 1, 2, "Fast extrapolation", host_only,
       "Use one model run and strengthen its change with the pass strength slider.")
+// 0 keeps the profile from 2.1.18 through Test 3. Never revive a dormant FastMethod value.
+MZR_U(MochizukiRenoFastVariant, 0u, 0, 4, 2, "Fast method", host_only,
+      "Passes (fast): Extrapolation, Feedback, Hybrid, Edit strength or Interleaved. Feedback, Hybrid and"
+      "\nInterleaved need motion vectors; without them Interleaved runs one plain pass.")
 #endif
 MZR_F(MochizukiRenoFastStrength, 2.0f, 1.0f, 3.0f, 2, "Pass strength", reno_fast_strength,
       "2.00 keeps the original Sade look. Lower values soften the second stage. Higher values add a limited boost without a third model run.")

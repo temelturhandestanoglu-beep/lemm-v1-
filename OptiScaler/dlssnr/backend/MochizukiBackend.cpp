@@ -148,10 +148,21 @@ void FillMochizukiControls(const Config& cfg, MochizukiNrControls& c)
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
-    // Keep old profiles and the controls ABI reversible. All five saved Fast selections
-    // become the same effective two-slot pair without changing any saved Legacy controls.
+    // An explicit choice wins over dormant legacy preferences. The Extrapolation switch
+    // retains priority on hand-edited profiles. Out-of-range variants follow the old route.
     if (c.reno_passes_mode == 1u)
     {
+        const auto variant = cfg.MochizukiRenoFastVariant.value_or_default();
+        if (!cfg.MochizukiRenoFastUseExtrapolation.value_or_default() && variant >= 1u && variant <= 4u)
+        {
+            c.reno_fast_method = variant; // API 1 Feedback, 2 Hybrid, 3 Edit strength, 4 Interleaved.
+            c.reno_fast_strength = 2.f;   // Each of these has its own legacy strength / count.
+            c.reno_fast_sade = 0u;
+            c.reno_frame_reuse = 0u;
+            if (variant == 4u)
+                c.reno_fast_interleaved_preset = 1u; // Never select the shared two-slot preset.
+            return;
+        }
         c.reno_fast_method = 4u; // API Interleaved -> RenoDX method 0
         c.reno_fast_interleaved_passes = 2u;
         c.reno_fast_interleaved_preset = 2u;
@@ -162,7 +173,7 @@ void FillMochizukiControls(const Config& cfg, MochizukiNrControls& c)
             // API 0 selects RenoDX method 1. No change to the runtime ABI or saved legacy values.
             c.reno_fast_method = 0u;
             c.reno_fast_passes_0 = c.reno_fast_strength;
-            c.reno_frame_reuse = 0u; // Both Fast choices keep the current frame cadence.
+            c.reno_frame_reuse = 0u; // Fast choices keep the current frame cadence.
             c.reno_fast_sade = 0u;   // The display rule belongs to the two-slot pair.
         }
     }
@@ -322,6 +333,7 @@ void MochizukiBackend::SendControls()
     // A slider moves them every frame; the log keeps the first few and then every hundredth.
     static std::atomic<uint32_t> sends { 0 };
     const uint32_t n = sends.fetch_add(1, std::memory_order_relaxed) + 1;
+    static constexpr const char* names[] = { "Extrapolation", "Feedback", "Hybrid", "Edit strength", "Interleaved" };
     if (n <= 10 || n % 100 == 0)
         LOG_INFO("mochizuki: controls intensity={:.2f} style={} tone={:.2f} structure={:.2f} skin={:.2f} mask={} "
                  "guard={:.2f} history={:.2f} white={:.2f} apply={} linear={} drs={} pass2={} pass3={} "
@@ -329,7 +341,7 @@ void MochizukiBackend::SendControls()
                  c.intensity, c.style, c.local_tone, c.local_structure, c.skin_structure, c.automatic_mask, c.max_ratio,
                  c.history_strength, c.white_point, c.apply_model, c.linear_input, c.drs_mode, c.pass[0].used,
                  c.pass[1].used, c.reno_passes_mode, c.reno_fast_strength, c.reno_fast_method,
-                 !c.reno_passes_mode ? "Real passes" : c.reno_fast_sade ? "Sade" : "Extrapolation", n);
+                 !c.reno_passes_mode ? "Real passes" : c.reno_fast_sade ? "Sade" : names[c.reno_fast_method], n);
 }
 
 MochizukiBackend::MochizukiBackend(ID3D12Device* dev, ID3D12CommandQueue* q, const std::filesystem::path& dir,

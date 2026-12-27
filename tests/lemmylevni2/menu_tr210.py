@@ -122,6 +122,10 @@ int main() {
     assert(std::string(Text("Passes mode")) == "Geçiş modu");
     assert(std::string(Text("Real passes")) == "Gerçek geçişler");
     assert(std::string(Text("Sade")) == "Sade");
+    assert(std::string(Text("Feedback")) == "Geri besleme");
+    assert(std::string(Text("Hybrid")) == "Karma");
+    assert(std::string(Text("Edit strength")) == "Düzenleme gücü");
+    assert(std::string(Text("Interleaved")) == "Dönüşümlü");
     assert(std::string(Text("Fast extrapolation")) == "Ekstrapolasyon");
     assert(std::string(Text("Last NR path: Sade")) == "Son NR işleminde Sade kullanıldı.");
     assert(std::string(Label("Pass strength")) == "Geçiş gücü###Pass strength");

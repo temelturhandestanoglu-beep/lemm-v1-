@@ -59,6 +59,22 @@ entry = b"100644 blob " + blob + b"\t" + header.encode() + b"\0"
 if records.count(entry) != 1:
     raise SystemExit("Expected one regular GPU completion header")
 records = records.replace(entry, entry.replace(blob, b"e90078639c50549151a3fa796624f849615f2fee"))
+# Only the host predicate for the edge rule changed. Reverse that exact expression
+# and require the original complete header (including all shader strings) byte for byte.
+guard = "OptiScaler/dlssnr/amd/GoruntuKoruma.h"
+guard_id = git("rev-parse", tree + ":" + guard).strip()
+guard_bytes = git("cat-file", "blob", guard_id.decode())
+updated = b'        const auto variant = cfg.MochizukiRenoFastVariant.value_or_default();\n        return cfg.MochizukiRenoPassesMode.value_or_default() != 0u &&\n               !cfg.MochizukiRenoFastUseExtrapolation.value_or_default() && (variant == 0u || variant > 4u);'
+original = b'        return cfg.MochizukiRenoPassesMode.value_or_default() != 0u &&\n               !cfg.MochizukiRenoFastUseExtrapolation.value_or_default();'
+if guard_bytes.count(updated) != 1:
+    raise SystemExit("Missing Fast variant halo gate")
+restored = guard_bytes.replace(updated, original)
+prior = b"1ee217c8eaae4b509e547112e98715af4c8e5148"
+if hashlib.sha1(b"blob %d\0" % len(restored) + restored).hexdigest().encode() != prior:
+    raise SystemExit("Unexpected change to the 2.1.19 image guard")
+guard_entry = b"100644 blob " + guard_id + b"\t" + guard.encode() + b"\0"
+assert records.count(guard_entry) == 1
+records = records.replace(guard_entry, guard_entry.replace(guard_id, prior))
 if hashlib.sha256(records).hexdigest() != expected or git("diff", "--name-only", "--", *paths):
     raise SystemExit("Unexpected change to 2.1.19 graphics, controls, timing or model assets")
-print("PASS visual220:", records.count(bytes(1)) - 1, "files match 2.1.19, 1 GPU completion header matches abefa733 with strict proof")
+print("PASS visual220:", records.count(bytes(1)) - 2, "files match 2.1.19, verified halo gate and GPU completion header")

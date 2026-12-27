@@ -107,6 +107,54 @@ int main() {
         ++count;
     }
     assert(count==4608);
+    // New opt-in values are independent of dormant FastMethod keys. Switch to a different
+    // method only on an explicit valid request and never use the shared pair for Interleaved.
+    unsigned restored=0;
+    for (unsigned choice : {0u,1u,2u,3u,4u,5u,99u})
+    for (unsigned legacy=0;legacy<=4;++legacy)
+    for (unsigned n : {2u,3u,8u})
+    for (bool fast : {false,true})
+    for (bool extrap : {false,true}) {
+        ini.Reset();
+        assert(ini.LoadData("[DlssNr]\nMochizukiFrameReuse=true\nMochizukiRenoFastInterleavedPreset=2\n"
+                            "MochizukiRenoFastStrength=2.75\nMochizukiRenoFastFeedbackPasses=4.5\n"
+                            "MochizukiRenoFastHybridPasses=2.25\nMochizukiRenoFastEditStrength=1.25\n")>=0);
+        auto set=[](const char* key,unsigned v) { assert(ini.SetValue("DlssNr",key,std::to_string(v).c_str())>=0); };
+        set("MochizukiRenoPassesMode",fast);
+        assert(ini.SetValue("DlssNr","MochizukiRenoFastUseExtrapolation",extrap ? "true":"false")>=0);
+        set("MochizukiRenoFastVariant",choice);
+        set("MochizukiRenoFastMethod",legacy);
+        set("MochizukiRenoFastInterleavedPasses",n);
+        const unsigned selected=choice<=4 ? choice : 0;
+        const unsigned mode=!fast ? 0 : extrap ? 2 : selected ? 2+selected : 1;
+        for (int round=0;round<2;++round) {
+            Config cfg;
+            cfg.Load();
+            assert(PassMode217(&cfg)==int(mode));
+            assert(SadeRuns(cfg)==(mode==1));
+            MochizukiNrControls c{};
+            Fill(cfg,c);
+            assert(c.reno_passes_mode==unsigned(fast));
+            assert(c.reno_fast_sade==(mode==1 ? 3u : 0u));
+            if(mode>=3) {
+                assert(c.reno_fast_method==selected && !c.reno_frame_reuse);
+                assert(c.reno_fast_strength==2.f && c.reno_fast_passes_1==4.5f && c.reno_fast_passes_2==2.25f);
+                assert(c.reno_fast_edit_strength==1.25f);
+                if(mode==6) assert(c.reno_fast_interleaved_preset==1 && c.reno_fast_interleaved_passes==n);
+            } else if(mode==2) assert(c.reno_fast_method==0 && c.reno_fast_passes_0==2.75f);
+            assert(cfg.MochizukiRenoFastMethod.value_or_default()==legacy);
+            assert(cfg.MochizukiRenoFastInterleavedPreset.value_or_default()==2u);
+            if(!round) {
+                cfg.Save();
+                auto data=snapshot();
+                ini.Reset();
+                assert(ini.LoadData(data)>=0);
+            }
+        }
+        ++restored;
+    }
+    assert(restored==420);
+    std::cout<<"PASS "<<restored<<" additional Fast profile round trips\n";
     std::cout<<"PASS "<<count<<" SimpleIni profiles and explicit save/reload cycles, picker, ABI and halo rule\n";
 }
 """

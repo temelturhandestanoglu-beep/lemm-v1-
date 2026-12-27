@@ -1020,8 +1020,9 @@ class GoruntuKoruma
     // Same gate as FillMochizukiControls. The former shared pair and all Sade profiles now use Sade.
     template <class Options> static bool SadeRuns(const Options& cfg)
     {
+        const auto variant = cfg.MochizukiRenoFastVariant.value_or_default();
         return cfg.MochizukiRenoPassesMode.value_or_default() != 0u &&
-               !cfg.MochizukiRenoFastUseExtrapolation.value_or_default();
+               !cfg.MochizukiRenoFastUseExtrapolation.value_or_default() && (variant == 0u || variant > 4u);
     }
     // Separate instance from Present. Both inputs describe the same render rect at (0,0).
     // The result is already readable. As in ResidualStabilizer, retain old allocations for pending lists.

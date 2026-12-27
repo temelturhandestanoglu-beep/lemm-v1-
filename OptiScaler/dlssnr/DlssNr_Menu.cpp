@@ -391,7 +391,7 @@ static void PersonProtectionControls(Config* config, UINT passes)
 static void PassStatus217(Config* config)
 {
     if (config->MochizukiRenoPassesMode.value_or_default() && config->MochizukiFrameReuse.value_or_default())
-        ImGui::TextWrapped("Both fast modes pause Frame Reuse and keep its settings.");
+        ImGui::TextWrapped("Fast modes pause Frame Reuse and keep its settings.");
     MochizukiNrInfo info {};
     if (!DlssNr::Backend::MochizukiBackend::MochizukiInfo(info) ||
         info.struct_size < offsetof(MochizukiNrInfo, pass_path) + sizeof info.pass_path || info.failed || info.building)
@@ -399,6 +399,9 @@ static void PassStatus217(Config* config)
         ImGui::TextDisabled("Waiting for NR pass data.");
         return;
     }
+    const auto variant = config->MochizukiRenoFastVariant.value_or_default();
+    const bool restored = config->MochizukiRenoPassesMode.value_or_default() &&
+                          !config->MochizukiRenoFastUseExtrapolation.value_or_default() && variant >= 1u && variant <= 4u;
     switch (info.pass_path)
     {
     case 1:
@@ -406,11 +409,15 @@ static void PassStatus217(Config* config)
         if (config->MochizukiRenoPassesMode.value_or_default() &&
             config->MochizukiRenoFastUseExtrapolation.value_or_default())
             ImGui::TextDisabled("Fast extrapolation");
+        else if (restored)
+            ImGui::TextDisabled("Last NR path: one network pass");
         else
             ImGui::TextDisabled("Last NR path: real passes");
         break;
     case 2:
-        if (info.struct_size >= offsetof(MochizukiNrInfo, depth_path) + sizeof info.depth_path && info.depth_path == 2)
+        if (restored && variant == 4u)
+            ImGui::TextDisabled("Last NR path: Interleaved");
+        else if (info.struct_size >= offsetof(MochizukiNrInfo, depth_path) + sizeof info.depth_path && info.depth_path == 2)
             ImGui::TextDisabled("Last NR path: temporal fallback with motion and depth protection");
         else if (info.struct_size >= offsetof(MochizukiNrInfo, depth_path) + sizeof info.depth_path &&
                  info.depth_path == 1)
@@ -477,20 +484,28 @@ static void FastStrengthSlider(const char* label, CustomOptional<float>& option,
         option = bounded(value);
 }
 
-// Both menus use the saved Real/Fast flag and the explicit Extrapolation switch. Only a selection may write either.
+// Both menus share one explicit choice. Viewing old INI files must never migrate their hidden FastMethod.
 static int PassMode217(Config* config)
 {
     const bool fast = config->MochizukiRenoPassesMode.value_or_default() != 0;
     const bool extrapolate = config->MochizukiRenoFastUseExtrapolation.value_or_default();
-    int mode = fast ? (extrapolate ? 2 : 1) : 0;
-    if (ImGui::Combo("Passes mode", &mode, "Real passes\0Sade\0Fast extrapolation\0"))
+    const auto variant = config->MochizukiRenoFastVariant.value_or_default();
+    const int choice = variant >= 1u && variant <= 4u ? int(variant) + 2 : 1;
+    int mode = !fast ? 0 : extrapolate ? 2 : choice;
+    if (ImGui::Combo("Passes mode", &mode, "Real passes\0Sade\0Fast extrapolation\0Feedback\0Hybrid\0Edit strength\0Interleaved\0"))
     {
+        const auto selected = mode >= 3 ? uint32_t(mode - 2) : 0u;
+        if (variant != selected)
+            config->MochizukiRenoFastVariant = selected;
         if (extrapolate != (mode == 2))
             config->MochizukiRenoFastUseExtrapolation = (mode == 2);
         if (fast != (mode != 0))
             config->MochizukiRenoPassesMode = mode == 0 ? 0u : 1u;
     }
-    HelpMarker("Real passes run in sequence. Sade alternates two stages. Extrapolation strengthens a single pass.");
+    if (mode >= 3)
+        HelpMarker("Feedback, Hybrid and Interleaved require motion vectors. Without them only one plain pass runs. Edit strength scales the current edit.");
+    else
+        HelpMarker("Real passes run in sequence. Sade alternates two stages. Extrapolation strengthens a single pass.");
     return mode;
 }
 
@@ -500,11 +515,14 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
     const bool unlock = config->MochizukiRenoUnlockPasses.value_or_default();
     if (wanted == 2 && only.empty() && skip != "MochizukiRenoPassesMode")
         PassMode217(config);
+    const auto variant = config->MochizukiRenoFastUseExtrapolation.value_or_default()
+                             ? 0u : config->MochizukiRenoFastVariant.value_or_default();
     // One control per setting. Frame Reuse has its own named, mode-aware controls in Model.
     const auto shown = [&](std::string_view key, int group)
     {
-        if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation")
-            return false; // Both settings belong to the single pass-mode picker.
+        if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation" ||
+            key == "MochizukiRenoFastVariant")
+            return false; // All three settings belong to the single pass-mode picker.
         if (!only.empty())
             return key == only;
         if (group != wanted || key == skip || key.starts_with("MochizukiFrameReuse"))
@@ -512,7 +530,18 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
         if (group == 2)
         {
             if (key.starts_with("MochizukiRenoFast"))
-                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;
+            {
+                if (!config->MochizukiRenoPassesMode.value_or_default())
+                    return false;
+                switch (variant)
+                {
+                case 1: return key.starts_with("MochizukiRenoFastFeedback");
+                case 2: return key.starts_with("MochizukiRenoFastHybrid");
+                case 3: return key == "MochizukiRenoFastEditStrength";
+                case 4: return key == "MochizukiRenoFastInterleavedPasses";
+                default: return key == "MochizukiRenoFastStrength";
+                }
+            }
             if (config->MochizukiRenoPassesMode.value_or_default() != 0)
                 return false;
         }
@@ -534,7 +563,7 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
     {                                                                                                                  \
         if (rebuilds(#name))                                                                                           \
             DeferredSlider(label, &config->name, lo, hi, def);                                                         \
-        else if (std::string_view(#name) == "MochizukiRenoFastStrength")                                               \
+        else if (std::string_view(#name).starts_with("MochizukiRenoFast"))                                               \
             FastStrengthSlider(label, config->name, lo, hi, def);                                                      \
         else if (float v = config->name.value_or_default(); ImGui::SliderFloat(label, &v, lo, hi, "%.2f"))             \
             config->name = v;                                                                                          \
@@ -547,7 +576,7 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
 #define MZR_U(name, def, lo, hi, group, label, member, help)                                                           \
     if (shown(#name, group))                                                                                           \
     {                                                                                                                  \
-        int v = int(std::min(config->name.value_or_default(), uint32_t(hi)));                                          \
+        int v = int(std::clamp(config->name.value_or_default(), uint32_t(lo), uint32_t(hi)));                                          \
         const int top = std::string_view(#name) == "MochizukiRenoPasses" && !unlock ? 4 : hi;                          \
         if (RenoChoice(#name, label, &v, lo, top))                                                                     \
             config->name = uint32_t(std::clamp(v, int(lo), top));                                                      \
@@ -873,7 +902,13 @@ static void BasicPasses(Config* config)
                    "\nin Legacy each one costs another run of the network.");
     }
     else
-        MochizukiRenoGroup(config, 2, "MochizukiRenoFastStrength");
+    {
+        static constexpr const char* primary[] = {
+            "MochizukiRenoFastStrength", "MochizukiRenoFastStrength", "MochizukiRenoFastFeedbackPasses",
+            "MochizukiRenoFastHybridPasses", "MochizukiRenoFastEditStrength", "MochizukiRenoFastInterleavedPasses"
+        };
+        MochizukiRenoGroup(config, 2, primary[mode - 1]);
+    }
 }
 
 void RenderBasicMenu(Config* config)

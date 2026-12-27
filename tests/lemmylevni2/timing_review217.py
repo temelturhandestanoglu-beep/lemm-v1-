@@ -828,8 +828,59 @@ for file, (before, after, edits) in REVIEW_220_TEST3.items():
     REVIEW[file] = (REVIEW[file][0], after, edits)
 
 
+# Fast Pass choices on Test 3. Reconstruct the complete pre-change files for timing checks.
+REVIEW_220_FAST = {
+    'OptiScaler/dlssnr/DlssNr_Menu.cpp': ('261e0b101123a32b43aee2e379ee10b49fda8111', '8890c97d2ebcf9d6f419441766713e2ccd65f520', (
+        (393, 394, b'        ImGui::TextWrapped("Both fast modes pause Frame Reuse and keep its settings.");\n'),
+        (401, 404, b''),
+        (411, 413, b''),
+        (417, 420, b'        if (info.struct_size >= offsetof(MochizukiNrInfo, depth_path) + sizeof info.depth_path && info.depth_path == 2)\n'),
+        (486, 487, b'// Both menus use the saved Real/Fast flag and the explicit Extrapolation switch. Only a selection may write either.\n'),
+        (491, 495, b'    int mode = fast ? (extrapolate ? 2 : 1) : 0;\n    if (ImGui::Combo("Passes mode", &mode, "Real passes\\0Sade\\0Fast extrapolation\\0"))\n'),
+        (496, 499, b''),
+        (504, 508, b'    HelpMarker("Real passes run in sequence. Sade alternates two stages. Extrapolation strengthens a single pass.");\n'),
+        (517, 519, b''),
+        (522, 525, b'        if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation")\n            return false; // Both settings belong to the single pass-mode picker.\n'),
+        (532, 544, b'                return key == "MochizukiRenoFastStrength" && config->MochizukiRenoPassesMode.value_or_default() != 0;\n'),
+        (565, 566, b'        else if (std::string_view(#name) == "MochizukiRenoFastStrength")                                               \\\n'),
+        (578, 579, b'        int v = int(std::min(config->name.value_or_default(), uint32_t(hi)));                                          \\\n'),
+        (904, 911, b'        MochizukiRenoGroup(config, 2, "MochizukiRenoFastStrength");\n'),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiBackend.cpp': ('88463e3f70632eb18939269bfb527910b5b67c8b', '151f9a7adba30881d1d61d9428a5ec8cbe0977c9', (
+        (150, 152, b'    // Keep old profiles and the controls ABI reversible. All five saved Fast selections\n    // become the same effective two-slot pair without changing any saved Legacy controls.\n'),
+        (154, 165, b''),
+        (175, 176, b'            c.reno_frame_reuse = 0u; // Both Fast choices keep the current frame cadence.\n'),
+        (335, 336, b''),
+        (343, 344, b'                 !c.reno_passes_mode ? "Real passes" : c.reno_fast_sade ? "Sade" : "Extrapolation", n);\n'),
+    )),
+    'OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc': ('f265976a61d0a6f2d2d1a522aa829c2526dcf23f', '24d101cb73f321d532efba89150ec6c1fe64dec7', (
+        (171, 175, b''),
+    )),
+    'OptiScaler/menu/i18n/keys.inl': ('54f91026c6c50ccbc0deed2220740a462d47853f', 'f5e9d56ab9c6bc5f25570a0ee18cdb6d580c43f5', (
+        (210, 211, b'"Both fast modes pause Frame Reuse and keep its settings.",\n'),
+        (624, 626, b''),
+        (778, 779, b''),
+        (818, 819, b''),
+        (850, 851, b''),
+        (853, 854, b''),
+    )),
+    'OptiScaler/menu/i18n/tr.inl': ('cfdbfc02104ab7ca121b9ce148681077172e96b6', '903c59847f10876f1a2d9a4920ad98f083658135', (
+        (209, 210, b'{ "Both fast modes pause Frame Reuse and keep its settings.", "H\xc4\xb1zl\xc4\xb1 y\xc3\xb6ntemler s\xc4\xb1ras\xc4\xb1nda kare yeniden kullan\xc4\xb1m\xc4\xb1 durur. Ayarlar\xc4\xb1 korunur." },\n'),
+        (622, 624, b''),
+        (776, 777, b''),
+        (816, 817, b''),
+        (848, 849, b''),
+        (851, 852, b''),
+    )),
+}
+for file, (before, after, edits) in REVIEW_220_FAST.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent of Fast Pass change " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data
