@@ -124,7 +124,7 @@ struct Frame {
     UINT width=0,height=0,motionWidth=0,motionHeight=0,guideWidth=0,guideHeight=0;
     int exposureState=0;
     float preExposure=1,exposureScale=1,motionScaleX=1,motionScaleY=1;
-    bool reset=false,frameReuseEligible=true,subrectOnly=false;
+    bool reset=false,frameReuseEligible=true,subrectOnly=false,postMotionConfirmed=false;
 };
 }
 namespace DlssNr::Backend { enum class Kind { Mochizuki }; }

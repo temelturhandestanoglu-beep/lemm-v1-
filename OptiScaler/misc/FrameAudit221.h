@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -55,7 +56,7 @@ bool Allocate(T* (&sets)[Rows][Columns], unsigned first, unsigned end, Create cr
 struct Summary
 {
     int64_t micros = 0;
-    unsigned real = 0, generated = 0, unknown = 0, p99 = 0;
+    unsigned real = 0, generated = 0, unknown = 0, p99 = 0, queued = 0;
 };
 
 // One window per producer. The first call anchors time. A missing provider status is never estimated.
@@ -63,16 +64,21 @@ class Window
 {
     const void* owner = nullptr;
     int64_t last = 0;
+    uint64_t stream = 0;
+    unsigned target = 0;
     std::array<unsigned, 120> intervals {};
     Summary sum {};
 
   public:
-    bool Sample(const void* producer, int64_t now, int extra, Summary& out)
+    bool Sample(const void* producer, int64_t now, int extra, Summary& out, unsigned queued = 0, unsigned mode = 0)
     {
         const auto dt = now - last;
         last = now;
-        if (!producer || owner != producer || dt <= 0 || dt > 2000000)
+        if (!producer || owner != producer || target != mode || dt <= 0 || dt > 2000000)
         {
+            static std::atomic<uint64_t> sequence { 0 };
+            stream = producer ? sequence.fetch_add(1, std::memory_order_relaxed) + 1 : 0;
+            target = mode;
             owner = producer;
             sum = {};
             return false;
@@ -81,6 +87,7 @@ class Window
             ++sum.unknown;
         else
             sum.generated += static_cast<unsigned>(extra);
+        sum.queued += queued;
         sum.micros += dt;
         intervals[sum.real++] = static_cast<unsigned>(dt);
         if (sum.real != intervals.size())
@@ -93,7 +100,7 @@ class Window
         return true;
     }
 #if defined(_WIN32) && defined(LOG_INFO)
-    void Record(const void* producer, const char* provider, int extra, const char* stage)
+    void Record(const void* producer, const char* provider, int extra, const char* stage, unsigned queued = 0, unsigned mode = 0)
     {
         static const bool enabled = [] {
             wchar_t value[2] {};
@@ -103,9 +110,15 @@ class Window
             return;
         const auto stamp = std::chrono::steady_clock::now().time_since_epoch();
         Summary s;
-        if (Sample(producer, std::chrono::duration_cast<std::chrono::microseconds>(stamp).count(), extra, s))
-            LOG_INFO("LemmyCompare221 provider={} real={} generated={} unknown={} us={} p99_us={} stage={}",
-                     provider, s.real, s.generated, s.unknown, s.micros, s.p99, stage);
+        if (Sample(producer, std::chrono::duration_cast<std::chrono::microseconds>(stamp).count(), extra, s, queued, mode))
+        {
+            if (s.queued)
+                LOG_INFO("LemmyCompare221 provider={} real={} generated={} unknown={} us={} p99_us={} stage={} queued={} stream={}",
+                         provider, s.real, s.generated, s.unknown, s.micros, s.p99, stage, s.queued, stream);
+            else
+                LOG_INFO("LemmyCompare221 provider={} real={} generated={} unknown={} us={} p99_us={} stage={} stream={}",
+                         provider, s.real, s.generated, s.unknown, s.micros, s.p99, stage, stream);
+        }
     }
 #endif
 };

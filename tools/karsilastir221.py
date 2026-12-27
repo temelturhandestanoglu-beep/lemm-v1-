@@ -14,20 +14,30 @@ history = reader["history"]
 STAGES = {"XeFG": "sdk", "OpenFG": "queue"}
 COMPARE = re.compile(
     r"provider=(XeFG|OpenFG) real=(120) generated=([0-9]{1,4}) unknown=([0-9]{1,3}) "
-    r"us=([0-9]{1,9}) p99_us=([0-9]{1,7})(?: stage=(sdk|queue))?"
+    r"us=([0-9]{1,9}) p99_us=([0-9]{1,7})(?: stage=(sdk|queue|present))?"
+    r"(?: queued=([0-9]{1,4}))?(?: stream=([1-9][0-9]{0,18}))?"
 )
 
 
 def compare(payload):
     m = COMPARE.fullmatch(payload)
-    if not m or (m[7] and m[7] != STAGES[m[1]]):
+    if not m:
+        raise ValueError
+    stage = m[7] or STAGES[m[1]]
+    if stage != STAGES[m[1]] and not (m[1] == "OpenFG" and stage == "present"):
         raise ValueError
     real, generated, unknown, us, p99 = map(int, m.groups()[1:6])
     # FrameAudit221.h records 120 positive intervals of at most 2 s. P99 is the 119th.
     if (unknown > real or generated > 32 * (real - unknown) or not 1 <= p99 <= 2_000_000
             or not 118 + 2 * p99 <= us <= 119 * p99 + 2_000_000):
         raise ValueError
-    return m[1], real, generated, unknown, us, p99
+    queued = int(m[8]) if m[8] is not None else None
+    if stage == "present":
+        if queued is None or unknown or not generated <= queued <= real*5:
+            raise ValueError
+    elif queued is not None:
+        raise ValueError
+    return (m[1], stage, m[9]), real, generated, unknown, us, p99, queued
 
 
 def fps(count, us):
@@ -36,10 +46,14 @@ def fps(count, us):
 
 def metrics(provider, c):
     n, us, complete = c["real"], c["us"], c["complete_us"]
-    return (f"{provider} ({STAGES[provider]}) gerçek_FPS={fps(n, us)} gerçek_ms={us / n / 1000:.3f} "
+    name, stage, stream = provider
+    extra = f" kuyruk_FPS={fps(c['queued'], complete)}" if stage == "present" else ""
+    if stream:
+        extra += f" oturum={stream}"
+    return (f"{name} ({stage}) gerçek_FPS={fps(n, us)} gerçek_ms={us / n / 1000:.3f} "
             f"en_kötü_pencere_P99_ms={c['worst'] / 1000:.3f} kapsam={n - c['unknown']}/{n} "
             f"tam_pencere={c['complete']}/{c['windows']} tam_gerçek_FPS={fps(c['complete_real'], complete)} "
-            f"üretilen_FPS={fps(c['generated'], complete)} toplam_FPS={fps(c['generated'] + c['complete_real'], complete)}")
+            f"üretilen_FPS={fps(c['generated'], complete)} toplam_FPS={fps(c['generated'] + c['complete_real'], complete)}{extra}")
 
 
 def counts(c):
@@ -79,7 +93,7 @@ class Continuity:
 
     def add(self, frame, mask, state):
         backend = "F5" if mask & 32 else "FFX"
-        if backend != self.backend:
+        if backend != self.backend or mask & 0x10:
             yield from self.finish()
             self.backend = backend
         self.total[state] += 1
@@ -114,13 +128,16 @@ def trace(payload):
         if not low <= average <= high:
             raise ValueError
     tally, end = reader["trace"](payload)
-    return end - tally["n"] + 1, end, size, fields["frames"]
+    stream = history["number"](fields, "stream") if "stream" in fields else None
+    if stream == 0:
+        raise ValueError
+    return end - tally["n"] + 1, end, size, fields["frames"], stream
 
 
 def report(lines):
     nr = Continuity()
     totals = Counter()
-    provider = last = dimensions = None
+    provider = last = dimensions = session = None
     bad_fps = bad_nr = 0
     for line in lines:
         if (("OptiScaler v" in line and line.endswith(" loaded")) or
@@ -133,7 +150,7 @@ def report(lines):
             last = None
         elif "LemmyCompare221" in line:
             try:
-                name, real, generated, unknown, us, p99 = compare(line.partition("LemmyCompare221 ")[2].strip())
+                name, real, generated, unknown, us, p99, queued = compare(line.partition("LemmyCompare221 ")[2].strip())
             except ValueError:
                 bad_fps += 1
                 if totals:
@@ -147,10 +164,16 @@ def report(lines):
             totals.update(windows=1, real=real, unknown=unknown, us=us)
             totals["worst"] = max(totals["worst"], p99)
             if not unknown:
-                totals.update(complete=1, complete_real=real, generated=generated, complete_us=us)
+                totals.update(complete=1, complete_real=real, generated=generated, complete_us=us, queued=queued or 0)
         elif "LemmyTrace220" in line:
             try:
-                first, end, size, frames = trace(line.partition("LemmyTrace220 ")[2].strip())
+                first, end, size, frames, stream = trace(line.partition("LemmyTrace220 ")[2].strip())
+                # Legacy emitters flush exactly one frame on initialisation. Do not accept
+                # arbitrary overlapping windows as a new session.
+                if last is not None and (session != stream or
+                        (stream is None and first == end == 1 and last > 1)):
+                    yield from nr.finish()
+                    last = None
                 if last is not None and first <= last:
                     raise ValueError
             except (ValueError, KeyError):
@@ -161,7 +184,7 @@ def report(lines):
                 yield from nr.finish()
             for index in range(0, len(frames), 3):
                 yield from nr.add(first + index // 3, int(frames[index:index+2], 16), frames[index+2])
-            last, dimensions = end, size
+            last, dimensions, session = end, size, stream
     if totals:
         yield metrics(provider, totals)
     yield from nr.finish()
@@ -210,6 +233,19 @@ def test():
     assert not any("kesinti=1" in row for row in report([trace(3, "03U03G03N")]))
     cuts = [row for row in report([trace(64, "03N" * 64)]) if "kesme=" in row]
     assert len(cuts) == 64 and "önce=??" in cuts[0] and "sonra=??????" in cuts[-1]
+    for case in ([trace(5, "23R31N")], [trace(4, "23R"), trace(5, "31N")]):
+        rows = "\n".join(report(case))
+        assert "kesinti=4 geri_dönüş=?" in rows and "sonra=??????" in rows, rows
+    restart = [trace(104, "23R"), trace(1, "21N"), trace(8, "21N"*7), trace(72, "21N"*64)]
+    rows = "\n".join(report(restart))
+    assert "Geçersiz" not in rows and "kare=72" in rows and "geri_dönüş=?" in rows, rows
+    rows = "\n".join(report([left+" stream=1", right+" stream=2"]))
+    assert "sonra=??????" in rows and "geri_dönüş=?" in rows
+    assert "Geçersiz NR" in "\n".join(report([left+" stream=1",left+" stream=1"]))
+    shown = queue.replace('stage=queue', 'stage=present queued=240 stream=1').replace("generated=0", "generated=120")
+    rows = list(report([queue, shown, shown.replace('stream=1','stream=2')]))
+    assert len(rows)==3 and 'üretilen_FPS=100.00' in rows[1] and 'kuyruk_FPS=200.00' in rows[1], rows
+    assert "Geçersiz FPS" in next(report([shown.replace('queued=240','queued=119')]))
     assert not list(report(["unrelated"]))
     print("PASS karsilastir221")
 
@@ -224,7 +260,7 @@ if __name__ == "__main__":
     elif not args.logs:
         cli.error("En az bir yerel günlük gerekli.")
     if args.logs:
-        print("Dosya, oturum ve sağlayıcı değişiminde ölçümler ayrılır. XeFG SDK raporunu, OpenFG kuyruğa "
+        print("Dosya, oturum ve sağlayıcı değişiminde ölçümler ayrılır. XeFG SDK raporunu, OpenFG present başarılı sunumları, queue kuyruğa "
               "teslim edilen kareleri sayar. Fiziksel gösterim ölçülmez.")
         print("Gerçek FPS ve kare süreleri tüm geçerli pencereleri kapsar. Diğer hızlar yalnız tam pencerelerdendir.")
         print("NR kesmeleri sahne sıfırlamasını gösterir. N güncel, R kayıt yok, C tüketici reddi, "

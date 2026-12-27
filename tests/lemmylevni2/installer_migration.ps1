@@ -128,6 +128,7 @@ try {
     $yedek = Join-Path $oyun $yedekAdi
     $kurulanlar = [System.Collections.Generic.List[string]]::new()
     $guncellemeler = [System.Collections.Generic.List[string]]::new()
+    $yedekOzetleri = [System.Collections.Generic.List[string]]::new()
     $onceki = @{ 'd3d9.dll' = $true }
     $ozetler = @{}
     Put 'upgrade/d3d9.dll' 'old mod'
@@ -148,6 +149,8 @@ try {
     $kurulanlar.Clear()
     $guncellemeler.Clear()
     $ozetler.Clear()
+    $ozetler['d3d9.dll'] = Sha256 (Join-Path $oyun 'd3d9.dll')
+    $yedekOzetleri.Clear()
     $yedekAdi = 'Lemmylevni-yedek-20261216-011001-002'
     $yedek = Join-Path $oyun $yedekAdi
     Write-Host 'PASS x86 rollback of a partial update'

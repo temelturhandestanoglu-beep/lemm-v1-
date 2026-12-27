@@ -71,7 +71,7 @@ bool FeatureProvider_Vk::GetFeature(Upscaler upscaler, UINT handleId, NVSDK_NGX_
         }
 
     case Upscaler::DLSS_on12:
-        if (dlssCapableForThisProcess && state.NVNGX_DLSS_Path.has_value())
+        if (!bridgeBlocked && dlssCapableForThisProcess && state.NVNGX_DLSS_Path.has_value())
         {
             *feature = std::make_unique<DLSSFeatureVkOnDx12>(handleId, parameters);
             break;
@@ -144,6 +144,42 @@ bool FeatureProvider_Vk::CanDrain(ContextData<IFeature_Vk>& context, VkDevice de
     return true;
 }
 
+bool FeatureProvider_Vk::CanSwitch(ContextData<IFeature_Vk>& context, VkDevice device)
+{
+    // One failed bridge can be held while the native fallback runs. Never
+    // accumulate additional backends or wait on an unresolved GPU dependency.
+    if (context.pendingBridges.empty())
+        return true;
+    if (!device || !CanDrain(context, device) || vkDeviceWaitIdle(device) != VK_SUCCESS)
+        return false;
+    context.pendingBridges.clear();
+    return true;
+}
+
+void FeatureProvider_Vk::ReleaseParameters(ContextData<IFeature_Vk>& context)
+{
+    if (context.createParamsOwned && context.createParams)
+        TryDestroyNGXParameters(context.createParams, NVNGXProxy::VULKAN_DestroyParameters());
+    context.createParams = nullptr;
+    context.createParamsOwned = false;
+}
+
+// The game may replace or refill the borrowed parameter block between phases.
+static void ApplyVkCreateSize(ContextData<IFeature_Vk>& context, NVSDK_NGX_Parameter* parameters)
+{
+    if (!context.createParamsOwned)
+        context.createParams = parameters;
+    auto* params = context.createParams;
+    params->Set(NVSDK_NGX_Parameter_DLSS_Feature_Create_Flags, context.createFlags);
+    params->Set(NVSDK_NGX_Parameter_Width, context.createWidth);
+    params->Set(NVSDK_NGX_Parameter_Height, context.createHeight);
+    params->Set(NVSDK_NGX_Parameter_OutWidth, context.createOutWidth);
+    params->Set(NVSDK_NGX_Parameter_OutHeight, context.createOutHeight);
+    params->Set(NVSDK_NGX_Parameter_PerfQualityValue, context.createQuality);
+    if (context.featureID == NVSDK_NGX_Feature_RayReconstruction)
+        DLSSDFeature::SyncCreateParams(params);
+}
+
 bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, VkPhysicalDevice pd, VkDevice device,
                                        VkCommandBuffer cmdBuffer, PFN_vkGetInstanceProcAddr gipa,
                                        PFN_vkGetDeviceProcAddr gdpa, UINT handleId, NVSDK_NGX_Parameter* parameters,
@@ -189,40 +225,42 @@ bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, V
             LOG_INFO("changing backend to {0}", UpscalerDisplayName(state.newBackend));
 
             auto* dc = contextData->feature.get();
+            const bool hadPending = !contextData->pendingBridges.empty();
+            const bool failed = dc->BridgeFailed();
+            if (!CanSwitch(*contextData, device) ||
+                (!hadPending && !failed && (!device || vkDeviceWaitIdle(device) != VK_SUCCESS)))
+            {
+                LOG_WARN("Vulkan switch deferred, keeping current backend until GPU completion");
+                state.newBackend = Upscaler::Reset;
+                state.changeBackend[handleId] = false;
+                contextData->changeBackendCounter = 0;
+                return dc->IsInited();
+            }
+            ReleaseParameters(*contextData);
             // Use given params if using DLSS passthrough
             const bool isPassthrough = state.newBackend == Upscaler::DLSSD || state.newBackend == Upscaler::DLSS ||
                                        state.newBackend == Upscaler::DLSS_on12;
 
             contextData->createParams = isPassthrough ? parameters : GetNGXParameters(API::Vulkan, false);
             contextData->createParamsOwned = !isPassthrough;
-            contextData->createParams->Set(NVSDK_NGX_Parameter_DLSS_Feature_Create_Flags, dc->GetFeatureFlags());
-            contextData->createParams->Set(NVSDK_NGX_Parameter_Width, dc->RenderWidth());
-            contextData->createParams->Set(NVSDK_NGX_Parameter_Height, dc->RenderHeight());
-            contextData->createParams->Set(NVSDK_NGX_Parameter_OutWidth, dc->DisplayWidth());
-            contextData->createParams->Set(NVSDK_NGX_Parameter_OutHeight, dc->DisplayHeight());
-            contextData->createParams->Set(NVSDK_NGX_Parameter_PerfQualityValue, dc->PerfQualityValue());
-            if (rrFeature)
-                DLSSDFeature::SyncCreateParams(contextData->createParams);
-
-            State::Instance().currentFeature = nullptr;
-            if (dc->BridgeFailed() || !CanDrain(*contextData, device))
+            if (!contextData->createParams)
             {
-                // A failed bridge can be waiting on the very Vulkan queue that
-                // vkDeviceWaitIdle would block. Keep it until a safe switch/release.
+                contextData->changeBackendCounter = 0;
+                return false;
+            }
+            contextData->createFlags = dc->GetFeatureFlags();
+            contextData->createWidth = dc->RenderWidth();
+            contextData->createHeight = dc->RenderHeight();
+            contextData->createOutWidth = dc->DisplayWidth();
+            contextData->createOutHeight = dc->DisplayHeight();
+            contextData->createQuality = dc->PerfQualityValue();
+            ApplyVkCreateSize(*contextData, parameters);
+
+            state.currentFeature = nullptr;
+            if (failed)
                 contextData->pendingBridges.emplace_back(std::move(contextData->feature));
-            }
             else
-            {
-                if (vkDeviceWaitIdle(device) == VK_SUCCESS)
-                    contextData->pendingBridges.clear();
-                Util::DelayedDestroy(std::move(contextData->feature));
-            }
-
-            // LOG_DEBUG("sleeping before reset of current feature for 1000ms");
-            // std::this_thread::sleep_for(std::chrono::milliseconds(1000));
-
-            // contextData->feature.reset();
-            // contextData->feature = nullptr;
+                contextData->feature.reset(); // vkDeviceWaitIdle succeeded on this live device
         }
         else
         {
@@ -231,12 +269,7 @@ bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, V
             state.newBackend = Upscaler::Reset;
             state.changeBackend[handleId] = false;
 
-            if (contextData->createParams != nullptr)
-            {
-                TryDestroyNGXParameters(contextData->createParams, NVNGXProxy::VULKAN_DestroyParameters());
-                contextData->createParams = nullptr;
-            }
-
+            ReleaseParameters(*contextData);
             contextData->changeBackendCounter = 0;
 
             return false;
@@ -250,10 +283,16 @@ bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, V
         LOG_INFO("Creating new {} upscaler", UpscalerDisplayName(state.newBackend));
 
         contextData->feature.reset();
+        if (!contextData->createParamsOwned)
+            ApplyVkCreateSize(*contextData, parameters);
 
         if (!GetFeature(state.newBackend, handleId, contextData->createParams, &contextData->feature))
         {
-            LOG_ERROR("Upscaler can't created");
+            LOG_ERROR("Upscaler creation failed");
+            ReleaseParameters(*contextData);
+            contextData->changeBackendCounter = 0;
+            state.changeBackend[handleId] = false;
+            state.newBackend = Upscaler::Reset;
             return false;
         }
 
@@ -262,6 +301,8 @@ bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, V
 
     if (contextData->changeBackendCounter == 3)
     {
+        if (!contextData->createParamsOwned)
+            ApplyVkCreateSize(*contextData, parameters);
         // next frame create context
         auto initResult = false;
         {
@@ -271,6 +312,7 @@ bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, V
         }
 
         contextData->changeBackendCounter = 0;
+        ReleaseParameters(*contextData);
 
         if (!initResult || !contextData->feature->ModuleLoaded())
         {
@@ -315,15 +357,6 @@ bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, V
 
             state.newBackend = Upscaler::Reset;
             state.changeBackend[handleId] = false;
-        }
-
-        // Delete only the temporary table this provider created. The game's own table is
-        // still referenced by the feature during Evaluate and must outlive ChangeFeature.
-        if (contextData->createParamsOwned && contextData->createParams != nullptr)
-        {
-            TryDestroyNGXParameters(contextData->createParams, NVNGXProxy::VULKAN_DestroyParameters());
-            contextData->createParams = nullptr;
-            contextData->createParamsOwned = false;
         }
     }
 

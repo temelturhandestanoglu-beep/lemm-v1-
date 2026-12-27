@@ -2,6 +2,7 @@
 #include <dlssnr/amd/AmdBridge.h>
 #include <dlssnr/backend/Selector.h>
 #include <dlssnr/submission/SubmissionHooks.h>
+#include <wrl/client.h>
 
 #include "IFeature_VkwDx12.h"
 
@@ -1409,6 +1410,26 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
     return true;
 }
 
+// Keep only D3D12 references. A later poll must never touch a released
+// feature, game command buffer or Vulkan device.
+static void RepairBridgeQueue(ID3D12CommandQueue* queue, ID3D12Fence* fence, ID3D12Fence* shared,
+                              const BridgeWait221::QueueRepair& repair)
+{
+    struct Pending
+    {
+        Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue;
+        Microsoft::WRL::ComPtr<ID3D12Fence> fence, shared;
+        BridgeWait221::QueueRepair repair;
+        bool Finished() { return BridgeWait221::Retry(queue.Get(), fence.Get(), shared.Get(), repair); }
+    };
+    auto* pending = new Pending;
+    pending->queue = queue;
+    pending->fence = fence;
+    pending->shared = shared;
+    pending->repair = repair;
+    BridgeWait221::Poll(pending);
+}
+
 bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer)
 {
     LOG_FUNC();
@@ -1678,19 +1699,18 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer)
     // the GPU for the Vulkan copies: queued now, before the game has submitted them, that wait never ends. With those
     // runtimes the D3D12 work goes to the queue once the game's submit is made (Settled).
     auto& deferred = deferredSubmit[frame];
-    if (deferSubmit)
-    {
-        deferred.owner = this;
-        deferred.frame = frame;
-        deferred.waitValue = pendingResourceCopyValue;
-        deferred.completeValue = d3d12CompleteValue;
-        deferred.frameCount = UINT64(_frameCount) + 1;
-        deferred.aborted = false;
-        deferred.commandBuffer = InCmdBuffer;
-        deferred.queued = true;
-        submission.settled = &Settled;
-        submission.settledContext = &deferred;
-    }
+    // A direct submission also needs a lifetime callback. Its GPU wait can
+    // outlive this handle even if the Vulkan device reports idle before submit.
+    deferred.owner = this;
+    deferred.frame = frame;
+    deferred.waitValue = pendingResourceCopyValue;
+    deferred.completeValue = d3d12CompleteValue;
+    deferred.frameCount = UINT64(_frameCount) + 1;
+    deferred.aborted = false;
+    deferred.commandBuffer = InCmdBuffer;
+    deferred.queued = true;
+    submission.settled = &Settled;
+    submission.settledContext = &deferred;
 
     if (!Vulkan_wDx12::RegisterPendingSubmission(submission))
     {
@@ -1712,6 +1732,7 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer)
     if (result != S_OK)
     {
         Vulkan_wDx12::CancelPendingSubmission(InCmdBuffer);
+        deferred.queued = false;
         LOG_ERROR("Dx12CommandQueue->Wait failed: {0:x}", result);
         return false;
     }
@@ -1722,12 +1743,18 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer)
     auto CancelAndDrainQueuedWait = [&]()
     {
         Vulkan_wDx12::CancelPendingSubmission(InCmdBuffer);
+        deferred.queued = false;
 
+        BridgeWait221::QueueRepair repair;
         cancelledTarget = BridgeWait221::AbortSubmitted(Dx12CommandQueue, Dx12Fence, dx12FenceTextureCopy[frame],
-                                                         pendingResourceCopyValue, UINT64(_frameCount));
+                                                         pendingResourceCopyValue, UINT64(_frameCount), &repair);
         bridgeFailed = true;
         if (cancelledTarget == UINT64_MAX)
+        {
             LOG_ERROR("Vulkan bridge: cannot confirm cancellation on the D3D12 queue");
+            cancelledTarget = repair.marker;
+            RepairBridgeQueue(Dx12CommandQueue, Dx12Fence, dx12FenceTextureCopy[frame], repair);
+        }
     };
 
     result = Dx12CommandQueue->Signal(dx12FenceTextureCopy[frame], d3d12CompleteValue);
@@ -1769,16 +1796,32 @@ void IFeature_VkwDx12::Settled(void* context, bool aborted)
     auto* feature = deferred.owner;
     const auto frame = deferred.frame;
     deferred.aborted = aborted;
+    if (!feature->deferSubmit)
+    {
+        // Direct work has already been dispatched. An aborted submit needs
+        // only its input gate released, never a second ExecuteCommandLists.
+        if (aborted && !BridgeWait221::ReleaseInput(feature->dx12FenceTextureCopy[frame], deferred.waitValue))
+        {
+            feature->bridgeFailed = true;
+            RepairBridgeQueue(feature->Dx12CommandQueue, feature->Dx12Fence, feature->dx12FenceTextureCopy[frame],
+                              { 0, deferred.waitValue, deferred.frameCount, false, false, true });
+        }
+        deferred.running = false;
+        return;
+    }
     const auto execute = [&] {
         ID3D12CommandList* lists[] = { feature->Dx12CommandList[frame] };
         feature->Dx12CommandQueue->ExecuteCommandLists(1, lists);
     };
+    BridgeWait221::QueueRepair queueRepair;
     if (!BridgeWait221::SubmitDeferred(feature->Dx12CommandQueue, feature->Dx12Fence,
                                         feature->dx12FenceTextureCopy[frame], deferred.waitValue,
-                                        deferred.completeValue, deferred.frameCount, aborted, execute))
+                                        deferred.completeValue, deferred.frameCount, aborted, execute, &queueRepair))
     {
         feature->bridgeFailed = true;
         LOG_ERROR("Vulkan bridge: deferred queue transaction failed, retiring feature");
+        RepairBridgeQueue(feature->Dx12CommandQueue, feature->Dx12Fence, feature->dx12FenceTextureCopy[frame],
+                          queueRepair);
     }
     deferred.running = false;
 }
@@ -1787,7 +1830,8 @@ void IFeature_VkwDx12::AbortPendingInterop(VkCommandBuffer InCmdBuffer, uint32_t
 {
     if (UpscalerTime)
         UpscalerTime->AbortInterop();
-    Vulkan_wDx12::CancelPendingSubmission(InCmdBuffer);
+    // Only the two post-registration failures in CopyBackOutput own a
+    // registration to cancel. A duplicate registration belongs to another frame.
 
     // ProcessVulkanTextures resets the command list before validation/copy setup. Close it on every aborted Evaluate so
     // the same command-list slot can be Reset safely on the next frame. No D3D12 queue wait is queued before success.
@@ -2078,10 +2122,17 @@ bool IFeature_VkwDx12::BridgeRetired() const
     // delayed callbacks into a device the application may already have destroyed.
     if (initFence)
         return initFence->GetCompletedValue() == 1;
-    if (_frameCount == 0 && !cancelledTarget)
+    for (const auto& submission : deferredSubmit)
+        if (submission.queued.load() || submission.running.load())
+            return false;
+    // Copy-back may be published just before Evaluate increments the first frame.
+    UINT64 target = cancelledTarget ? cancelledTarget : UINT64(_frameCount);
+    if (!target && lastCopyBack[0])
+        target = 1;
+    if (!target)
         return true;
     const UINT64 done = Dx12Fence ? Dx12Fence->GetCompletedValue() : UINT64_MAX;
-    if (done == UINT64_MAX || done < (cancelledTarget ? cancelledTarget : UINT64(_frameCount)))
+    if (done == UINT64_MAX || done < target)
         return false;
     auto get = vkGetDeviceProcAddr(VulkanDevice, "vkGetSemaphoreCounterValue");
     if (!get)
@@ -2223,7 +2274,7 @@ bool IFeature_VkwDx12::Init(VkInstance InInstance, VkPhysicalDevice InPD, VkDevi
         LOG_ERROR("Bridge init: upload unconfirmed, hr={:X}, wait={:X}, retiring feature", (UINT) hr, (UINT) wait);
         bridgeFailed = true;
         if (FAILED(hr))
-            Dx12CommandQueue->Signal(initFence, 1);
+            RepairBridgeQueue(Dx12CommandQueue, initFence, initFence, { 0, 0, 1, false, true, false });
         return false;
     }
     SAFE_RELEASE(initFence);
@@ -2239,7 +2290,7 @@ bool IFeature_VkwDx12::Evaluate(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter
     LOG_FUNC();
     std::scoped_lock evaluateLock(EvaluateMutex);
 
-    if (!IsInited())
+    if (!InCmdBuffer || !InParameters || !IsInited())
         return false;
 
     auto frame = _frameCount % VKDX12_BUFFER_COUNT;
@@ -2344,15 +2395,8 @@ bool IFeature_VkwDx12::Evaluate(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter
         return false;
     }
 
-    // Not restoring the original values of NVSDK_NGX_Parameter_Color etc.
-    // Unsure if that's a potential problem but in theory the game should only be setting those
-    InParameters->Set(NVSDK_NGX_Parameter_Color, (void*) nullptr);
-    InParameters->Set(NVSDK_NGX_Parameter_MotionVectors, (void*) nullptr);
-    InParameters->Set(NVSDK_NGX_Parameter_Output, (void*) nullptr);
-    InParameters->Set(NVSDK_NGX_Parameter_Depth, (void*) nullptr);
-    InParameters->Set(NVSDK_NGX_Parameter_ExposureTexture, (void*) nullptr);
-    InParameters->Set(NVSDK_NGX_Parameter_DLSS_Input_Bias_Current_Color_Mask, (void*) nullptr);
-
+    // A game may reuse this parameter block, including its Vulkan bindings.
+    RestoreVulkanParameters();
     _frameCount++;
 
     return true;

@@ -16,7 +16,7 @@ Taban `ad0e36ff` (2.1.20). Bu dosya geliştirme sırasında yapılan kontrolleri
 7. OpenSR, Unreal Engine'de yalnızca okumaya uygun dokuya yazma durumu atamıyor. Elle girilen kaynak durumu tercihleri geçerlidir.
 8. AMD ve ReShade için öncelik hatalarında çağıran modül denetlenir. Yalnız doğrudan XeSS veya XeFG'nin isteğe bağlı öncelik isteğindeki E_INVALIDARG özel olarak işlenir. Diğer hatalar iletilir. LemmyResidency221 ilk tanı kaydıdır. Bu denetim bütün ReShade zincirlerinde çalışmayı kanıtlamaz.
 9. OpenFG doku grubu büyürken bir tahsis başarısız olursa yeni geçici dokular bırakılır. Önceki grup korunur. Başarısız 9.000 tahsis senaryosu ve 2.000 HUD döngüsü sahte kaynaklarla sınandı. 2.700 hatalı ağ kurulumundaki kaynak sayımı ile 100 değişim için vram220 de geçti. Fiziksel VRAM kullanımı ölçülmedi.
-10. KUR, aynı oyun için yarım kalan işlemi bir sonraki çalıştırmada geri alır. Tamamlanmış işlemi tekrar uygulamaz. Kullanıcı değişikliği, geçersiz kayıt veya bozuk yedekte işlem durur ve kurtarma malzemesi saklanır. Windows dışındaki PowerShell 7.5.2 ile sekiz işlem kesintisi, 20 tam çevrim ve eski kurulum senaryoları denendi. Elektrik kesintisi denenmedi.
+10. KUR ve ONAR, aynı oyun için yarım kalan işlemi bir sonraki çalıştırmada geri alır. Tamamlanmış işlemi tekrar uygulamaz. Kullanıcı değişikliği, geçersiz kayıt veya bozuk yedekte işlem durur ve kurtarma malzemesi saklanır. Windows dışındaki PowerShell 7.5.2 ile on işlem kesintisi, 20 tam çevrim ve eski kurulum senaryoları denendi. Elektrik kesintisi denenmedi.
 
 ## 11. Performans karşılaştırması
 
@@ -33,10 +33,10 @@ Her denemenin OptiScaler günlüğünü ayrı tutun. Depo kökünden çalıştı
 python -IB tools/karsilastir221.py once.log sonra.log
 ```
 
-Her 120 gerçek kare aralığında LemmyCompare221 yazılır. 2 saniyeyi aşan aralık ve üretici değişimi örnek toplamayı yeniden başlatır. Araç ortalama gerçek kare süresini ve pencerelerin en yüksek P99 değerini verir. Eksik eşleşme bulunan pencereler üretilen ve toplam FPS hesabına girmez. Kapsam eksikse tam_gerçek_FPS ile aynı sürenin değerlerini kıyaslayın.
+Her 120 gerçek kare aralığında LemmyCompare221 yazılır. 2 saniyeyi aşan aralık, sağlayıcı değişimi ve sabit çarpan değişimi yeni bir örnek penceresi açar. Dinamik MFG kendi penceresinde karışık sayıda kare üretebilir. Araç ortalama gerçek kare süresini ve pencerelerin en yüksek P99 değerini verir. Eksik eşleşme bulunan pencereler üretilen ve toplam FPS hesabına girmez. Kapsam eksikse tam_gerçek_FPS ile aynı sürenin değerlerini kıyaslayın.
 
 - XeFG için sdk, o kareye bağlanabilen sunum sayısından bir gerçek kare çıkarır.
-- OpenFG için queue, hız düzenleyicisine teslim edilen üretim işlerini sayar. Ayrı geçiş sunumlarını saymaz. Daha sonra düşürülen kareler bu ölçümde görünebilir.
+- OpenFG için present, düzenleyicinin S_OK ile kabul edilen gerçek ve üretilen sunumlarını sayar. Aynı aralıktaki kuyruk_FPS teslim edilen üretilmiş kareleri sayar. Normal geçiş sunumları, arayüz kopyaları ve gerçek sunumun başarısız olduğu gruplar pencereyi keser. Eski deneme günlüklerindeki queue yalnız teslim sayısını verir.
 - Bu iki ölçüm noktası farklıdır. Veriler ekranın fiziksel yenileme sayısını vermez. Karşılaştırma aynı sağlayıcı içinde yapılmalıdır.
 
 ## 12. Eski Call of Duty oyunlarında süreklilik
@@ -45,7 +45,18 @@ World at War için sağlanan 2.1.20 kaydında F5 başlatıldı ve Sade 3.00 kull
 
 `cod220.py` üretim kodunun sahne kesimi kararını CPU'da sınar. Sentetik 100 parlama ile 100 yaralanma bulanıklığının tamamında hem giriş hem çıkışta kesim oluştu. Mevcut isteğe bağlı koruma bu iki türde hiçbir kesimi veto etmedi. İnce perde örneklerinde 100 kesimin 85'ini veto etti. Bu nedenle genel eşiği ve varsayılanı değiştirmedik. Gerçek sahne geçişlerindeki geçmiş temizliği korunmalı.
 
-Araç kesimden önce iki, sonra altı kareyi F5 ve FidelityFX için ayırır. N güncel çıktıyı, R kayıt yapılamamasını, C tüketicinin reddini, U doğrulanamayan sonucu ve G yalnız kılavuzları belirtir. Yalnız R ve C kesinti başlatır. N geri dönüşü doğrular. Kare atlanırsa, çözünürlük veya motor değişirse aradaki boşluk doldurulmaz. Efekt anı ayrıca işaretlenmeden her kesim bir patlama sayılamaz.
+Araç kesimden önce iki, sonra altı kareyi F5 ve FidelityFX için ayırır. N güncel çıktıyı, R kayıt yapılamamasını, C tüketicinin reddini, U doğrulanamayan sonucu ve G yalnız kılavuzları belirtir. Yalnız R ve C kesinti başlatır. N geri dönüşü doğrular. Kare atlanırsa, NR yeniden başlatılırsa, bağlam, çözünürlük veya motor değişirse aradaki boşluk doldurulmaz. Efekt anı ayrıca işaretlenmeden her kesim bir patlama sayılamaz.
+
+## Eski ve yeni hataların taranması
+
+- Profil gücü sıfırken veya iki kenar koruması etkisizken önceki tek taraflı koruma yanlışlıkla kapatılabiliyordu. Otomatik ayrıntı düzeltmesi de eksik hareket ölçeğini geçerli sayabiliyordu. Geçerli ölçek ve boyut denetimi eklendi. Frame Reuse koruması değişirken eski cevabın üzerine ikinci işlem binmesini engellemek için o geçişte taze çıktı isteniyor. 108 denetim bileşimi, 16 bit eşitliği karşılaştırması ve 57.344 kayıt sınandı.
+- OpenFG’de aygıt kaybı, olay oluşturma, tahsis, sıfırlama, komut listesi kapatma ve sinyal hataları sınandı. Tamamlanmamış kopya için yeniden kullanım ve yeniden boyutlandırma reddediliyor. 1.000 başarısız çözünürlük değişiminde eski dokuların erken bırakılmadığı ve yeniden deneme aralığında toplanabildiği denetlendi. Kapanışta tamamlanma kanıtı bulunamazsa sonraki düzenleyici oluşturulurken tekrar denetleniyor. Bu gerçekleşmezse kaynaklar süreç sonuna kadar kalabilir.
+- 56.000 çarpan isteği, 7.000 meşgul durumda boyut değişimi ve 4.000 ReShade ayar bileşimi benzetildi. XeFG'de normal arayüz işi devraldığında eski HUD katmanı artık bu ayarı kapatmıyor. SDK reddederse kapatma tekrar deneniyor. İki durum 2.000 kez sınandı.
+- DX11 köprüsünde 80.088 denetim, Vulkan'da 10.000 engellenen geçiş ve gecikmiş sinyal senaryoları çalıştırıldı. Geçersiz tanıtıcı ve çağıranın sahip olduğu parametreler ayrıldı. GPU işi belirsiz kaldığında aynı bağlamda birikme önleniyor. Güvenli kapatılamayan köprü yeni köprü kurulmasını engelleyebilir. OpenSR için boş girdi, aynı girdi ve çıktı, eksik yazma izni ve iki başarısız sinyal sınandı.
+- Kurulum ve onarım aynı oyun kilidini kullanıyor. Bozuk tamamlanma kayıtları yedeklerin silinmesini engelliyor. ONAR bozuk standart modeli oyun dizininde .invalid- ile başlayan bir son ekle saklıyor. Güncellemede kişisel 32 bit dosyasını geri yükleme, iki ayrı 64 bit proxy adı ve yedekle benzer adlı kullanıcı dizini sınandı.
+- NR günlüklerinde 0x10 bayrağı bir yeniden başlatmadır. Önceki kesintiden dönüş sayılmaz. Yeni günlükte stream ayrı bağlamları ayırır. Eski kayıtlarda ilk tek karelik pencerenin 1'e dönmesi yeni oturum sayılır. Çakışan diğer pencereler reddedilir.
+
+Bu sayılar yazılım denetimi ve kontrollü hata benzetimidir. Linux üzerindeki yerel adres ve tanımsız davranış sınamalarında LeakSanitizer kapalıydı. Kaynak ömrü ayrıca oluşturma ve bırakma sayaçlarıyla denetlendi. Gerçek oyundaki kare hızı, görüntü kalitesi, sürücü ve VRAM davranışı bu sayılardan çıkarılamaz.
 
 ## Yeniden sınama
 

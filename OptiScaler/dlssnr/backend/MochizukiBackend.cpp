@@ -54,6 +54,7 @@ struct MochizukiBackend::Api
     MochizukiNrControls controlsSent {};
     bool controlsSentValid = false;
     bool dualHaloAccepted = false;
+    bool lastDualHalo = false; // Last frame sent to PrepareFrame, excluding Reserve.
 };
 
 namespace
@@ -1122,7 +1123,17 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
                       frame.motionHeight ? frame.motionHeight : fi.color_height,
                       frame.continuityCrop,
                       pair };
-    const bool reset = frame.reset || reuseGrid != lastReuseGrid;
+    // Frame Reuse can show a previous answer between model calls. On a change of guard, request a fresh
+    // anchor so the old two-sided correction cannot be followed by the new bright-edge pass on that answer.
+    const bool guardChanged = api->lastDualHalo != api->dualHaloAccepted && api->controlsSentValid && temporal &&
+                              (fi.flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) && accepted.reno_nr_enabled &&
+                              accepted.apply_model && accepted.reno_frame_reuse &&
+                              ::nr::frame_reuse::bridge_allows(accepted.reno_frame_reuse_mode, frame.terminalImage,
+                                                               fast ? 1u : accepted.reno_passes,
+                                                               fast && accepted.reno_fast_method == 4,
+                                                               settings.firstPass && fi.passes > 1);
+    api->lastDualHalo = api->dualHaloAccepted;
+    const bool reset = frame.reset || reuseGrid != lastReuseGrid || guardChanged;
     lastReuseGrid = {}; // PrepareFrame, input, split or output failure breaks the chain.
     if (reset || !temporal)
         haveJitter = false;
@@ -1177,7 +1188,7 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         fi.motion_height = frame.motionHeight;
         fi.motion_scale_x = frame.motionScaleX;
         fi.motion_scale_y = frame.motionScaleY;
-        if (frame.afterUpscale && frame.fastMotionAvailable && !frame.terminalImage &&
+        if (frame.afterUpscale && frame.fastMotionAvailable && !frame.terminalImage && frame.postMotionConfirmed &&
             Config::Instance()->LemmyAutoPostDetail.value_or_default())
             fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_POST_DETAIL;
         if (pair && !ownLists && !frame.afterUpscale && !frame.terminalImage && !frame.continuityCrop && frame.depth &&

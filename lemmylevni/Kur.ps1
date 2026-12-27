@@ -66,11 +66,11 @@ function Sha256([string]$yol) {
     finally { $fs.Dispose(); $alg.Dispose() }
 }
 # Stage on the destination volume. A failed copy never truncates a working DLL or a manifest.
-function DosyaYaz([string]$hedef, [scriptblock]$yazici, [string]$beklenen = '') {
+function DosyaYaz([string]$hedef, [scriptblock]$yazici, [string]$beklenen = '', [string]$once = '') {
     $tmp = New-LmStage
     try {
         & $yazici $tmp
-        Set-LmTarget $hedef -Expected $beklenen
+        Set-LmTarget $hedef -Expected $beklenen -Previous $once
     } finally { if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) } }
 }
 function Yazilabilir([string]$hedef, [switch]$SadeceYol) {
@@ -212,6 +212,7 @@ $kurulu64 = (Test-Path -LiteralPath (Join-Path $oyun 'amd-presr-install.txt') -P
             (Test-Path -LiteralPath (Join-Path $oyun 'Mochizuki-install.sha256') -PathType Leaf)
 if ($kurulu32 -and $kurulu64) { Hata 'Aynı klasörde iki kurulum kaydı var. İşlem yapılmadı.' }
 if ($Islem -eq 'Onar') {
+    Close-LmRecovery
     & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'ONAR.ps1') -GamePath $oyun
     if ($LASTEXITCODE -ne 0) { Hata 'Model onarımı tamamlanamadı.' }
     Bitir 0
@@ -291,22 +292,28 @@ function Kopyala([string]$kaynak, [string]$goreli) {
     $hedef = Join-Path $oyun $goreli
     Yazilabilir $hedef -SadeceYol
     $ozet = Sha256 $kaynak
-    $y = $null
+    $eskiOzet = '-'
     if (Test-Path -LiteralPath $hedef -PathType Leaf) {
-        if ((Sha256 $hedef) -eq $ozet) {
+        $eskiOzet = Sha256 $hedef
+        if ($eskiOzet -eq $ozet) {
             # Özet eksikse yalnız ada bakarak eski bir kullanıcı dosyasını üstlenme.
+            if ($ozetler[$goreli] -ne $eskiOzet) { $ozetler.Remove($goreli) }
             return
         }
         $y = Join-Path $yedek $goreli
         Yazilabilir $y -SadeceYol
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $y))
-        Copy-Item -LiteralPath $hedef -Destination $y -Force
-        # Modun önceki sürümünü sakla ama kaldırmada oyuna geri koyma.
-        if ($onceki.ContainsKey($goreli)) { $guncellemeler.Add("$yedekAdi|$goreli") }
+        [IO.File]::Copy($hedef, $y, $false)
+        if ((Get-LmHash $y -Persist) -ne $eskiOzet) { throw "Yedek doğrulanamadı: $goreli" }
+        $yedekOzetleri.Add("yedekozet=$eskiOzet *$yedekAdi|$goreli")
+        # A filename alone cannot identify a previous mod build. Keep game replacements restorable.
+        if ($onceki.ContainsKey($goreli) -and $ozetler[$goreli] -eq $eskiOzet) {
+            $guncellemeler.Add("$yedekAdi|$goreli")
+        }
         $script:yedeklendi = $true
     }
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $hedef))
-    try { DosyaYaz $hedef { param($yol) [IO.File]::Copy($kaynak, $yol) } $ozet }
+    try { DosyaYaz $hedef { param($yol) [IO.File]::Copy($kaynak, $yol) } $ozet $eskiOzet }
     catch [IO.IOException] { Hata "$goreli yazılamadı: $($_.Exception.Message). Oyunu tamamen kapatıp tekrar deneyin." }
     $kurulanlar.Add($goreli)
     $ozetler[$goreli] = $ozet
@@ -434,6 +441,7 @@ $h = 'OptiScaler64'
 # Kayıt, önceki kurulumların kaydıyla birleşir: KALDIR ilk kurulumun yedeğini ve INI'yi kimin oluşturduğunu bilmeli.
 $kayit = Join-Path $oyun "$h\Lemmylevni-kurulum.txt"
 $yedekler = [System.Collections.Generic.List[string]]::new()
+$yedekOzetleri = [System.Collections.Generic.List[string]]::new()
 $iniBizim = $false
 $iniDegismis = $false
 $onceki = @{}
@@ -443,6 +451,7 @@ $yedekAdi = Split-Path -Leaf $yedek
 if (Test-Path -LiteralPath $kayit -PathType Leaf) {
     foreach ($s in [IO.File]::ReadAllLines($kayit)) {
         if ($s -like 'yedek=?*') { $yedekler.Add($s.Substring(6)) }
+        elseif ($s -like 'yedekozet=?*') { $yedekOzetleri.Add($s) }
         elseif ($s -eq 'ini=yeni') { $iniBizim = $true }
         elseif ($s -like 'dosya=?*') {
             $onceki[$s.Substring(6)] = $true
@@ -457,7 +466,7 @@ if (Test-Path -LiteralPath $mevcutProxy -PathType Leaf) {
     $mevcutOzet = Sha256 $mevcutProxy
     # 2.1.9 recorded the proxy name without a digest. A host folder by itself proves nothing.
     $bizim = $mevcutOzet -eq (Sha256 (Join-Path $paket "x86\$kopru")) -or
-             ($onceki.ContainsKey($kopru) -and (-not $ozetler.ContainsKey($kopru) -or $ozetler[$kopru] -eq $mevcutOzet))
+             ($onceki.ContainsKey($kopru) -and $ozetler[$kopru] -eq $mevcutOzet)
     if (-not $bizim) {
         $n = Sec "Oyun klasöründe başka bir $kopru var (ReShade ya da başka bir mod olabilir). Yedeklenip değiştirilsin mi?" @('Evet', 'Hayır, kurulumu durdur') 2
         if ($n -ne 1) { Yaz 'Kurulum durduruldu; hiçbir dosya değişmedi.'; Bitir 0 }
@@ -522,6 +531,7 @@ if ($iniBizim -and !$iniDegismis) { $ozetler["$h\OptiScaler.ini"] = Sha256 $ini 
 if ($yedeklendi) { $yedekler.Add((Split-Path -Leaf $yedek)) }
 $icerik = @("# Lemmylevni 2.1.21 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })") +
           ($yedekler | Sort-Object -Unique | ForEach-Object { "yedek=$_" }) +
+          @($yedekOzetleri) +
           ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" }) +
           ($guncellemeler | Sort-Object -Unique | ForEach-Object { "guncelleme=$_" }) +
           ($ozetler.Keys | Sort-Object | ForEach-Object { "ozet=$($ozetler[$_]) *$_" })

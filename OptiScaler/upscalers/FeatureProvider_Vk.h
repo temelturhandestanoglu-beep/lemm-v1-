@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SysUtils.h"
+#include <atomic>
 
 #include "IFeature_Vk.h"
 
@@ -8,7 +9,13 @@
 
 class FeatureProvider_Vk
 {
+    inline static std::atomic<bool> bridgeBlocked { false };
+
   public:
+    static void BlockBridge() { bridgeBlocked = true; }
+    static void ReleaseParameters(ContextData<IFeature_Vk>& context);
+    static bool CanSwitch(ContextData<IFeature_Vk>& context, VkDevice device);
+
     static bool GetFeature(Upscaler upscaler, UINT handleId, NVSDK_NGX_Parameter* parameters,
                            std::unique_ptr<IFeature_Vk>* feature);
 

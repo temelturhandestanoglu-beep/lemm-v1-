@@ -159,7 +159,7 @@ bool IFeature_Dx12::Evaluate(ID3D12GraphicsCommandList* InCommandList, NVSDK_NGX
     // Frees deferred objects even when presents aren't hooked
     DeferredRelease::Collect();
 
-    if (!IsInited())
+    if (!InCommandList || !InParameters || !IsInited())
     {
         LOG_ERROR("Not inited!");
         return false;

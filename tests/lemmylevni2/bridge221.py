@@ -27,6 +27,27 @@ def method(source, name):
     return source[start:source.index("\n}", start)+2]
 
 provider = (up/"FeatureProvider_Vk.cpp").read_text()
+nv = (root/"inputs/NVNGX_DLSS_Vk.cpp").read_text()
+release = method(nv,"NVSDK_NGX_Result NVSDK_NGX_VULKAN_ReleaseFeature(")
+evaluate = method(nv,"NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(")
+createVk = method(nv,"NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(")
+assert "VkContexts[" not in release + evaluate, "missing Vulkan handle was inserting an empty context"
+assert "if (!deviceContext)" in evaluate and evaluate.index("if (!deviceContext)")<evaluate.index("UpscalerInputsVk::UpscaleStart")
+assert "if (!InParameters)" in evaluate
+assert "if (!OutHandle" in createVk and createVk.index("*OutHandle = nullptr;") < createVk.index("IFeature::GetNextHandleId")
+assert "ReleaseParameters(context)" in release
+assert "Util::DelayedDestroy" not in provider, "a detached destructor can outlive the Vulkan device"
+assert "!CanSwitch(*contextData, device)" in provider and "BlockBridge()" in release
+assert "bridgeFailed && Dx12Fence" not in dx, "even an immediately released successful dispatch can still be in flight"
+assert "ownerDevice" in dx and "BridgeWait221::Retry" in dx
+assert "queueRepair" in vk and "BridgeWait221::Retry" in vk
+copyback = method(vk, "bool IFeature_VkwDx12::CopyBackOutput(")
+settled = method(vk, "void IFeature_VkwDx12::Settled(")
+abort = method(vk, "void IFeature_VkwDx12::AbortPendingInterop(")
+assert copyback.index("submission.settled = &Settled") < copyback.index("if (deferSubmit)"), "direct submission has no lifetime callback"
+assert "if (!feature->deferSubmit)" in settled, "never replay a direct submission"
+assert "CancelPendingSubmission" not in abort, "a failed registration cannot cancel the existing owner"
+assert "RestoreVulkanParameters();" in vk[vk.index('if (!CopyBackOutput(InCmdBuffer))'):].split("return false;",1)[1].split("_frameCount++;",1)[0]
 cpp = r"""
 #include <atomic>
 #include <memory>
@@ -147,8 +168,19 @@ struct IFeature_VkwDx12{
     bool BridgeRetired()const;
 };
 using IFeature_Vk=IFeature_VkwDx12;
-template<class T> struct ContextData{std::vector<std::unique_ptr<T>> pendingBridges;};
-struct FeatureProvider_Vk{static bool CanDrain(ContextData<IFeature_Vk>&, VkDevice);};
+int idleCalls=0, idleStatus=0, destroyed=0;
+int vkDeviceWaitIdle(VkDevice device){assert(device==1);++idleCalls;return idleStatus;}
+struct NVNGXProxy{static int VULKAN_DestroyParameters(){return 1;}};
+void TryDestroyNGXParameters(int* v,int which){assert(*v==42 && which==1);++destroyed;}
+template<class T> struct ContextData{
+    std::vector<std::unique_ptr<T>> pendingBridges;
+    int* createParams=nullptr;bool createParamsOwned=false;
+};
+struct FeatureProvider_Vk{
+    static bool CanDrain(ContextData<IFeature_Vk>&, VkDevice);
+    static bool CanSwitch(ContextData<IFeature_Vk>&, VkDevice);
+    static void ReleaseParameters(ContextData<IFeature_Vk>&);
+};
 @RETIRED@
 @DRAIN@
 int main(){
@@ -213,7 +245,38 @@ int main(){
     assert(BridgeWait221::SubmitDeferred(&aborted,&f,&sharedFence,2,3,2,true,[]{assert(false);}));
     assert(aborted.privateCalls==1 && !aborted.sharedCalls && !aborted.waitCalls && !s.waits);
     puts("PASS deferred queue: 27 refusal combinations, timeout and aborted submit");
+    // Exhaust both attempts on both fences. Retry only the signals, exactly once.
+    BridgeWait221::QueueRepair repair;
+    s={}; DeferredQueue refused{&f,0,2,2};
+    int dispatches=0;
+    assert(!BridgeWait221::SubmitDeferred(&refused,&f,&sharedFence,2,3,2,false,[&]{++dispatches;},&repair));
+    assert(!s.waits && !repair.handed && !repair.tracked);
+    assert(BridgeWait221::Retry(&refused,&f,&sharedFence,repair));
+    assert(BridgeWait221::Retry(&refused,&f,&sharedFence,repair));
+    assert(refused.privateCalls==3 && refused.sharedCalls==3 && dispatches==1);
+    // A denied input dependency must never be repaired before Vulkan publishes input.
+    s={};s.timeout=true;DeferredQueue late{&f,2,0,0};
+    assert(!BridgeWait221::SubmitDeferred(&late,&f,&sharedFence,2,3,2,false,[]{assert(false);},&repair));
+    for(unsigned n=0;n<1000;++n)assert(!BridgeWait221::Retry(&late,&f,&sharedFence,repair));
+    assert(!late.sharedCalls && s.done==1);
+    s.done=2;assert(BridgeWait221::Retry(&late,&f,&sharedFence,repair) && s.done==3);
+    s.done=9;assert(BridgeWait221::Retry(&late,&f,&sharedFence,repair) && s.done==9);
+    s={}; DeferredQueue cancelled{&f,0,0,2};
+    assert(!BridgeWait221::SubmitDeferred(&cancelled,&f,&sharedFence,2,3,2,true,[]{assert(false);},&repair));
+    assert(BridgeWait221::Retry(&cancelled,&f,&sharedFence,repair));
+    assert(cancelled.privateCalls==3 && !cancelled.sharedCalls && !cancelled.waitCalls);
+    // A later marker arrived while this repair waited. Never signal an older value.
+    s.done=7; DeferredQueue later{&f};repair={2,3,2,true,true,false};
+    assert(BridgeWait221::Retry(&later,&f,&sharedFence,repair));
+    assert(!later.privateCalls && !later.sharedCalls);
+    puts("PASS deferred queue recovery after two refusals and late Vulkan input, no replay");
     ContextData<IFeature_Vk> ctx;
+    int owned=42,borrowed=17;
+    ctx.createParams=&borrowed;
+    FeatureProvider_Vk::ReleaseParameters(ctx);assert(!destroyed && !ctx.createParams);
+    ctx.createParams=&owned;ctx.createParamsOwned=true;
+    FeatureProvider_Vk::ReleaseParameters(ctx);FeatureProvider_Vk::ReleaseParameters(ctx);
+    assert(destroyed==1 && !ctx.createParams && !ctx.createParamsOwned);
     auto ready=[&]{return FeatureProvider_Vk::CanDrain(ctx,1);};
     assert(ready());
     auto& bridge=*ctx.pendingBridges.emplace_back(std::make_unique<IFeature_Vk>());
@@ -222,7 +285,12 @@ int main(){
     s.done=0;assert(!ready());
     s.done=UINT64_MAX;assert(!ready());
     s.done=1;assert(ready());
-    bridge.initFence=nullptr;bridge.Dx12Fence=&f;bridge._frameCount=3;
+    bridge.initFence=nullptr;bridge.Dx12Fence=&f;
+    bridge.deferredSubmit[0].queued=true;assert(!ready());
+    bridge.deferredSubmit[0].queued=false;bridge.deferredSubmit[0].running=true;assert(!ready());
+    bridge.deferredSubmit[0].running=false;
+    assert(!ready() && "frame zero cannot retire while its copy-back is outstanding");
+    bridge._frameCount=3;
     assert(!ready());
     s.done=2;assert(!ready());
     counters[0]=4;assert(!ready());
@@ -253,6 +321,15 @@ int main(){
             }
         }
     }
+    s.done=0;
+    for(unsigned n=0;n<10000;++n)assert(!FeatureProvider_Vk::CanSwitch(ctx,1));
+    assert(!idleCalls && ctx.pendingBridges.size()==1);
+    s.done=101;idleStatus=-1;assert(!FeatureProvider_Vk::CanSwitch(ctx,1));
+    assert(idleCalls==1 && ctx.pendingBridges.size()==1);
+    idleStatus=0;assert(FeatureProvider_Vk::CanSwitch(ctx,1));
+    assert(idleCalls==2 && ctx.pendingBridges.empty());
+    assert(FeatureProvider_Vk::CanSwitch(ctx,1) && idleCalls==2);
+    puts("PASS 10000 blocked Vulkan switches, single quarantine, owned and borrowed parameters");
     puts("PASS Vulkan cancelled submissions, first frame, refused signal, shared fence monotonicity");
     puts("PASS Vulkan owner, init, queue, both copies, pending callback, missing timeline and device loss");
     puts("PASS poll-only suspension until completion, 1000 late polls, one release");
@@ -261,7 +338,9 @@ int main(){
 """
 cpp = cpp.replace("@REFRESH@",method(dx, "bool IFeature_Dx11wDx12::RefreshDx11Context("))
 cpp = cpp.replace("@RETIRED@",method(vk, "bool IFeature_VkwDx12::BridgeRetired("))
-cpp = cpp.replace("@DRAIN@",method(provider, "bool FeatureProvider_Vk::CanDrain("))
+cpp = cpp.replace("@DRAIN@", "\n".join(method(provider, sig) for sig in (
+    "bool FeatureProvider_Vk::CanDrain(", "bool FeatureProvider_Vk::CanSwitch(",
+    "void FeatureProvider_Vk::ReleaseParameters(")))
 with tempfile.TemporaryDirectory() as td:
     exe = Path(td)/"bridge221"
     sanitize = ["-fsanitize=address,undefined","-fno-omit-frame-pointer","-no-pie"] if os.environ.get("SANITIZE") else []

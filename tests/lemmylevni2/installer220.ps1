@@ -192,6 +192,7 @@ try {
     }
     $repairFixture=Join-Path $base 'tools/ONAR.ps1'
     Put $repairFixture $scriptText
+    Copy-Item -LiteralPath (Join-Path $root 'lemmylevni/Recovery.ps1') -Destination (Split-Path -Parent $repairFixture)
     foreach ($arch in 'x86','x64') {
         $dir=Join-Path $base "repair-$arch"
         if ($arch -eq 'x86') { $hostDir=Join-Path $dir 'OptiScaler64'; Put (Join-Path $hostDir 'Lemmylevni-kurulum.txt') 'ini=yeni' }

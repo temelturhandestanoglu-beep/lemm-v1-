@@ -10,14 +10,16 @@ runtime = backend / 'mochizuki_runtime'
 host = (backend / 'MochizukiBackend.cpp').read_text(encoding='utf-8-sig')
 rt = (runtime / 'MochizukiNrRuntime.cpp').read_text(encoding='utf-8-sig')
 guard = (nr / 'amd/GoruntuKoruma.h').read_text(encoding='utf-8-sig')
-core = (root / 'third_party/mochizuki/windows/src/core/nr_renodx.cpp').read_text(encoding='utf-8-sig')
+core_dir = root / 'third_party/mochizuki/windows/src/core'
+core = (core_dir / 'nr_renodx.cpp').read_text(encoding='utf-8-sig')
 
 
 def run(source):
     with tempfile.TemporaryDirectory() as folder:
         exe = Path(folder) / "profile"
         subprocess.run(["g++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-fsanitize=undefined",
-                        "-fno-sanitize-recover=all", "-I", str(nr), "-x", "c++", "-", "-o", str(exe)],
+                        "-fno-sanitize-recover=all", "-I", str(nr), "-I", str(runtime), "-I", str(core_dir),
+                        "-x", "c++", "-", "-o", str(exe)],
                        input=source, text=True, check=True)
         subprocess.run([str(exe)], check=True)
 
@@ -78,6 +80,87 @@ int main(){
     assert(detail(true,true,true,1,-1));
     assert(!detail(false,true,true,1,1) && !detail(true,false,true,1,1) && !detail(true,true,false,1,1));
     assert(!detail(true,true,true,0,1) && !detail(true,true,true,-1,0));
+}
+""")
+# The game may omit either scale, or expose a padded texture without declaring its active motion grid.
+# Exercise the exact NGX reads and host flag decision together. Preserve manual / Sade guide availability.
+motion_start = bridge.rindex('\n', 0, bridge.index('params->Get(NVSDK_NGX_Parameter_MV_Scale_X'))
+motion = bridge[motion_start:bridge.index('    const bool dynamicResolution =', motion_start)]
+hint_start = host.index('        if (frame.afterUpscale && frame.fastMotionAvailable')
+hint = host[hint_start:host.index('        if (pair &&', hint_start)]
+run(r"""
+#include <cassert>
+#include <cmath>
+#include <initializer_list>
+using UINT = unsigned;
+enum : UINT { NVSDK_NGX_Parameter_MV_Scale_X, NVSDK_NGX_Parameter_MV_Scale_Y,
+              NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X, NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y };
+constexpr unsigned NVSDK_NGX_DLSS_Feature_Flags_MVLowRes=2, NVSDK_NGX_Result_Success=1,
+                   MOCHIZUKI_NR_FRAME_FLAG_POST_DETAIL=1u<<22;
+struct Config {
+    static Config* Instance() { static Config c; return &c; }
+    struct { bool value_or_default() const { return true; } } LemmyAutoPostDetail;
+};
+struct Trial {
+    bool afterUpscale=true, mochizuki=true, haveFlags=true, displayMotionDeclared=false;
+    UINT flags=2, renderWidth=1280, renderHeight=720, origin=0;
+    struct Params {
+        bool supplied[2]={true,true};
+        float scales[2]={-1.f,1.f};
+        unsigned Get(UINT k,float* value) {
+            if (!supplied[k]) return 0;
+            *value=scales[k];
+            return NVSDK_NGX_Result_Success;
+        }
+    } values;
+    struct Frame {
+        const char* motion="vectors";
+        bool frameReuseEligible=true, afterUpscale=true, fastMotionAvailable=true,
+             terminalImage=false, postMotionConfirmed=false;
+        UINT width=1920,height=1080,motionWidth=1280,motionHeight=720;
+        float motionScaleX=1, motionScaleY=1;
+    } input;
+    bool test() {
+        auto f=input;
+        auto params=&values;
+        auto guideOrigin=[&](UINT, const char*){return origin;};
+        auto fits=[](int, UINT w, UINT h){return w && h && w<=2048 && h<=1152;};
+        const int motion=1;
+""" + motion + r"""
+        assert(f.fastMotionAvailable);
+        if (!f.motion) return false;
+        const auto& frame=f;
+        struct { unsigned flags=0; } fi;
+""" + hint + r"""
+        return (fi.flags & MOCHIZUKI_NR_FRAME_FLAG_POST_DETAIL) != 0;
+    }
+};
+int main(){
+    Trial low;
+    assert(low.test());
+    for (unsigned axis=0; axis<2; ++axis) {
+        Trial t=low;
+        t.values.supplied[axis]=false;
+        assert(!t.test());
+        t=low;
+        for (float v : {0.f, NAN, INFINITY, -INFINITY}) {
+            t.values.scales[axis]=v;
+            assert(!t.test());
+        }
+    }
+    Trial before=low; before.afterUpscale=before.input.afterUpscale=false; assert(!before.test());
+    Trial other=low; other.mochizuki=false; assert(!other.test());
+    Trial noFlags=low; noFlags.haveFlags=false; assert(!noFlags.test());
+    Trial missing=low; missing.renderWidth=0; assert(!missing.test());
+    Trial inferred=low; inferred.renderHeight=0; assert(!inferred.test());
+    Trial wrong=low; wrong.input.motionWidth=1920; assert(!wrong.test());
+    Trial cropped=low; cropped.origin=1; assert(!cropped.test());
+    Trial bad=low; bad.input.motionHeight=2048; assert(!bad.test());
+    Trial high=low; high.flags=0; high.input.motionWidth=1920; high.input.motionHeight=1080;
+    assert(!high.test());
+    high.displayMotionDeclared=true; assert(high.test());
+    high.input.motionWidth=2048; assert(!high.test());
+    high.input.motionWidth=1920; high.input.motionHeight=1152; assert(!high.test());
 }
 """)
 menu = (nr / 'DlssNr_Menu.cpp').read_text(encoding='utf-8-sig')
@@ -175,6 +258,26 @@ int main() {
     api->controlDefaults=api->controlsSent;
     send();
     assert(!api->dualHaloAccepted && attempts==4);
+    // In look_common.hlsli both halo terms are scaled by Detail, then by the direction and zone gains.
+    // A mathematically disabled effect cannot claim the legacy bright-edge pass.
+    Config::Instance()->LemmyDualHalo.value=true;
+    rc=0;
+    const auto manual=api->controlDefaults;
+    for (int muted=0; muted<4; ++muted) {
+        auto& defaults=api->controlDefaults;
+        defaults=manual;
+        defaults.reno_look_halo=defaults.reno_look_halo_bright=0;
+        if (muted==0) defaults.reno_look_detail=0;
+        if (muted==1) defaults.reno_look_strength=0;
+        if (muted==2) defaults.reno_look_brighten=defaults.reno_look_darken=0;
+        if (muted==3) defaults.reno_look_shadows=defaults.reno_look_midtones=defaults.reno_look_highlights=0;
+        send();
+        assert(!api->dualHaloAccepted && legacySurface(true,true,api->dualHaloAccepted,true,false));
+        assert(!api->controlsSent.reno_look_halo && !api->controlsSent.reno_look_halo_bright);
+    }
+    api->controlDefaults=manual;
+    send();
+    assert(api->dualHaloAccepted);
     Config cfg;
     cfg.LemmyLookProfile.value=99;
     show(&cfg);
@@ -197,4 +300,77 @@ int main() {
     assert(c.reno_look_detail>1 && c.reno_look_halo>0 && c.reno_look_halo_bright>0 && c.reno_auto_mask);
 }
 """)
-print('PASS profile221: live widgets, profile blend, single halo owner and rejected updates, post-SR detail and RGB9E5 surface gate')
+# Follow the runtime's actual control mapping into the RenoDX shader constants and
+# the per-pass skin mask. These CPU checks don't make any claim about shader output.
+settings = (core_dir / 'nr_renodx.hpp').read_text(encoding='utf-8-sig')
+mapping = rt[rt.index('#define RDX_F(member, field, def, low, high) out.reno.field'):rt.index('    // validate() does not look')]
+skin = rt[rt.index('            const uint32_t k = std::min(pass, 3u);'):rt.index('            // Interleaved: the history')]
+run(r"""
+#include <cassert>
+#include "backend/Profile221.h"
+#include "nr_fast_passes.hpp"
+namespace nr::renodx {
+""" + settings[settings.index('struct Settings {'):settings.index('inline uint32_t stack_passes')] + r"""
+}
+""" + core[core.index('namespace look {'):core.index('}  // namespace look')] + r"""
+}
+""" + rt[rt.index('float San(float v'):rt.index('// FrameInfo::model_scale:')] + r"""
+nr::renodx::Settings read(const MochizukiNrControls& c) {
+    struct { nr::renodx::Settings reno; } out;
+""" + mapping + r"""
+    return out.reno;
+}
+void checkMask(const nr::renodx::Settings& rs, unsigned pass) {
+    struct {
+        float intensity, local_tone, local_structure, skin_structure;
+        int style;
+        bool automatic_mask;
+    } ck{};
+""" + skin + r"""
+    assert(ck.automatic_mask && ck.skin_structure==((pass==1) ? .1f : .8f));
+}
+int main() {
+    for (unsigned profile : {0u,1u,2u})
+    for (unsigned stability : {0u,1u,2u})
+    for (unsigned custom : {0u,1u,2u})
+    for (bool autoDetail : {false,true})
+    for (float strength : {2.f,3.f}) {
+        MochizukiNrControls c{};
+#define MZR_F(name, def, lo, hi, group, label, member, help) c.member = def;
+#define MZR_U MZR_F
+#define MZR_B MZR_F
+#define MZR_RUNTIME_FIELDS_ONLY
+#include "backend/MochizukiRenoKeys.inc"
+#undef MZR_RUNTIME_FIELDS_ONLY
+#undef MZR_B
+#undef MZR_U
+#undef MZR_F
+        c.reno_pass_follow_0=0;
+        c.reno_pass_skin_structure_0=.1f;
+        c.reno_fast_method=4;
+        c.reno_fast_sade=3;
+        c.reno_fast_strength=strength;
+        c.reno_look_mode=1;
+        c.reno_look_stabilize=custom;
+        c.reno_detail_stability=stability;
+        DlssNr::Profile221::Apply(c,profile,1.f,true,true);
+        const auto rs=read(c);
+        assert(rs.fast_method==0 && rs.fast_strength==strength && rs.fast_sade==3);
+        assert(rs.style_highlight_guard==.4f);
+        for (unsigned pass=0; pass<6; ++pass) checkMask(rs,pass);
+        const auto actual=look::snapshot(rs,autoDetail);
+        const bool automatic=!custom && (stability==2 || (!stability && autoDetail));
+        assert(actual.stabilize==(custom ? custom : automatic ? 2u : 0u));
+        look::Frame frame{};
+        frame.nr_height=1080;
+        frame.motion=true;
+        const auto push=look::make_constants(actual,frame);
+        assert(push.flags & look::kFlagBands);
+        assert(bool(push.flags & look::kFlagMotion)==(actual.stabilize==2));
+        assert(bool(push.flags & look::kFlagTemporalDetail)==automatic);
+        assert(push.halo==.55f && push.halo_bright==.45f && push.highlights==.70f);
+        assert(push.colour==c.reno_look_colour && push.detail==c.reno_look_detail);
+    }
+}
+""")
+print('PASS profile221: controls through RenoDX constants, skin mask, single halo owner, post-SR guides and RGB9E5')

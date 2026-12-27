@@ -845,8 +845,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         f.motionWidth = f.guideWidth;
         f.motionHeight = f.guideHeight;
     }
-    params->Get(NVSDK_NGX_Parameter_MV_Scale_X, &f.motionScaleX);
-    params->Get(NVSDK_NGX_Parameter_MV_Scale_Y, &f.motionScaleY);
+    const bool scaleXKnown = params->Get(NVSDK_NGX_Parameter_MV_Scale_X, &f.motionScaleX) == NVSDK_NGX_Result_Success;
+    const bool scaleYKnown = params->Get(NVSDK_NGX_Parameter_MV_Scale_Y, &f.motionScaleY) == NVSDK_NGX_Result_Success;
     // All vector consumers sample from (0,0). Keep spatial NR when the advertised grid cannot be read.
     if (f.motion)
     {
@@ -859,6 +859,17 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             f.motionWidth = f.motionHeight = 0;
             f.motionScaleX = f.motionScaleY = 1.f;
             f.frameReuseEligible = false;
+        }
+        else if (mochizuki && afterUpscale && haveFlags && scaleXKnown && scaleYKnown && f.motionScaleX != 0.f &&
+                 f.motionScaleY != 0.f)
+        {
+            // Keep the existing fallback for the model. Auto detail must not treat a depth texture's extent,
+            // a padded allocation or an unchanged 1.0 default as evidence about the current motion field.
+            const bool lowRes = (flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) != 0;
+            f.postMotionConfirmed = lowRes ? renderWidth && renderHeight && f.motionWidth == renderWidth &&
+                                                 f.motionHeight == renderHeight
+                                           : displayMotionDeclared && f.motionWidth == f.width &&
+                                                 f.motionHeight == f.height;
         }
     }
     const bool dynamicResolution =

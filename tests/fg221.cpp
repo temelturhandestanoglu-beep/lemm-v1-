@@ -58,5 +58,9 @@ int main()
     assert(!w.Sample(&b,5000000,2,s)); // pause
     assert(!w.Sample(&b,1000,1,s)); // clock reset
     assert(!w.Sample(nullptr,2000,1,s));
+    for(int i=0;i<80;++i) assert(!w.Sample(&a,3000LL+i*5000,3,s,3,4));
+    for(int i=0;i<=120;++i)
+        assert(w.Sample(&a,403000LL+i*5000, i%2, s,2,3)==(i==120));
+    assert(s.queued==240 && s.generated==60 && s.real==120 && s.micros==600000);
     std::printf("PASS 2000 HUD cycles, %u partial allocations, 0 remaining, mixed FPS windows and invalid owners\n",cases);
 }

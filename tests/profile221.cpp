@@ -37,6 +37,22 @@ int main()
     Apply(c, 2, NAN, false, false);
     Apply(c, 2, -1.f, false, false);
     assert(std::memcmp(&c, &ref, sizeof c) == 0);
+    // A zero-weight profile must be identical to Original even when independent guards or a manual look are active.
+    for (bool manual : { false, true })
+        for (bool halo : { false, true })
+            for (bool skin : { false, true })
+            {
+                auto base = ref;
+                base.reno_look_mode = manual;
+                auto expected = base;
+                Apply(expected, 0, 1.f, halo, skin);
+                for (unsigned profile : { 1u, 2u })
+                {
+                    auto actual = base;
+                    Apply(actual, profile, 0.f, halo, skin);
+                    assert(std::memcmp(&actual, &expected, sizeof actual) == 0);
+                }
+            }
     for (unsigned profile : {1u, 2u})
     {
         float highlights = 1.f;

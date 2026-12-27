@@ -99,7 +99,7 @@ int32_t evaluate(void* context,const OsrFrame* f,void*){
     assert(context==s_infoContext);
     ++evals;last=*f;return OSR_OK;
 }
-struct Queue { bool pending=true; unsigned signals=0; } queue;
+struct Queue { bool pending=true; unsigned signals=0, refused=0; } queue;
 using ID3D12CommandQueue=Queue;
 namespace Microsoft::WRL {
 template<class T> struct ComPtr{
@@ -118,7 +118,7 @@ struct Marker {
     bool Arm(ID3D12Device* d, Queue* v){
         assert(d==&dev);
         if(!v)return false;
-        ++v->signals;q=v;return true;
+        ++v->signals;if(v->signals<=v->refused)return false;q=v;return true;
     }
     bool Pending()const{return q&&q->pending;}
 };}
@@ -227,6 +227,33 @@ int main(){
     *Config::Instance()={};
     DlssNr::AmdBridge::replaced=false;
     puts("PASS OpenSR 128 Unreal flag, replacement, manual state and roundtrip combinations");
+    {
+        Trial t;
+        queue.refused=2;
+        assert(t.draw(1920,1080));
+        for(unsigned n=1;n<=4;++n) {
+            DeferredRelease::tick(2000*n);
+            assert(!retired && "a refused queue signal is not proof of GPU completion");
+        }
+        assert(queue.signals==3);
+        queue.pending=false;DeferredRelease::tick(11000);
+        assert(retired==1 && DeferredRelease::tasks.empty());
+    }
+    {
+        Trial t;
+        assert(!t.sr.EvaluateInternal(nullptr,&t.p));
+        assert(!t.sr.EvaluateInternal(&t.list,nullptr));
+        t.p.textures[NVSDK_NGX_Parameter_Output]=&t.color;
+        assert(!t.draw(1280,720) && !barriers && !evals && !calls);
+    }
+    {
+        Trial t;
+        t.out.d.Flags=0;
+        assert(!t.draw(1280,720) && !evals && !barriers);
+        t.out.d.Flags=4;
+        assert(t.draw(1280,720) && last.flags==OSR_FRAME_RESET);
+    }
+    puts("PASS OpenSR two signal refusals, empty inputs, output alias and missing UAV flag");
     { // Delayed GPU work, delayed release and poll. No user thread is slept.
         Trial t;
         assert(t.draw(1280,720) && t.draw(1920,1080));

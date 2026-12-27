@@ -7,6 +7,15 @@
 
 namespace DlssNr::Profile221
 {
+// ShapeEdit in look_common.hlsli multiplies both halo corrections by Detail, then applies the
+// direction, zone and overall gains. A manual zero can mute both corrections even with the two sliders on.
+inline bool HaloHasGain(const MochizukiNrControls& c)
+{
+    return c.reno_look_strength > 0.f && c.reno_look_detail > 0.f &&
+           (c.reno_look_brighten > 0.f || c.reno_look_darken > 0.f) &&
+           (c.reno_look_shadows > 0.f || c.reno_look_midtones > 0.f || c.reno_look_highlights > 0.f);
+}
+
 // Only the copy sent to the runtime is adjusted. The manual look remains the starting point on every frame.
 inline void Apply(MochizukiNrControls& c, uint32_t profile, float strength, bool dualHalo, bool skinGuard)
 {
@@ -67,7 +76,7 @@ inline void Apply(MochizukiNrControls& c, uint32_t profile, float strength, bool
     }
     if (skinGuard)
         c.reno_look_highlights = std::min(c.reno_look_highlights, .70f);
-    if (dualHalo)
+    if (dualHalo && HaloHasGain(c))
     {
         c.reno_look_halo = std::max(c.reno_look_halo, .55f);
         c.reno_look_halo_bright = std::max(c.reno_look_halo_bright, .45f);
@@ -81,7 +90,7 @@ template <class Config> inline bool Apply(MochizukiNrControls& c, const Config& 
     const bool dualHalo = cfg.LemmyDualHalo.value_or_default();
     Apply(c, cfg.LemmyLookProfile.value_or_default(), cfg.LemmyLookStrength.value_or_default(), dualHalo,
           cfg.LemmySkinGuard.value_or_default());
-    return dualHalo && c.apply_model && c.renodx && c.reno_nr_enabled &&
+    return dualHalo && c.apply_model && c.renodx && c.reno_nr_enabled && HaloHasGain(c) &&
            c.struct_size >= offsetof(MochizukiNrControls, reno_look_halo_bright) + sizeof(c.reno_look_halo_bright);
 }
 } // namespace DlssNr::Profile221

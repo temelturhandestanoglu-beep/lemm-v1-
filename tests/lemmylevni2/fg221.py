@@ -1,6 +1,7 @@
 """Portable regression probes for 2.1.21; use real control code with synthetic resources and time."""
 from pathlib import Path
-import subprocess, tempfile
+import subprocess, tempfile, runpy
+runpy.run_path(str(Path(__file__).with_name("pacer_lifetime221.py")))
 root = Path(__file__).resolve().parents[2]
 opti = root / 'OptiScaler'
 header = (opti / 'Config.h').read_text()
@@ -26,10 +27,10 @@ src = op
 def extract(name):
  s=src.index(name)
  return src[s:src.index('\n    }',s)+6]
-part=extract('bool MakeGens(')+'\n'+extract('bool GrowGens(')
+part=(extract('void CollectGens(') if 'void CollectGens(' in src else '')+extract('bool MakeGens(')+'\n'+extract('bool GrowGens(')
 own=src[src.index('uint32_t SlOwnFrom()\n{'):]
 own=own[:own.index('\n}')+2]
-control=src[src.index('const bool remake = format != _genFormat'):src.index('// textures replaced a few seconds ago:')]
+control=src[src.index('const bool remake = format != _genFormat'):src.index('// the copies out of this set done')]
 cpp=r'''
 #include <misc/FrameAudit221.h>
 #include <atomic>
@@ -59,8 +60,13 @@ struct Pacer {
  struct{int busy=0;} _stats;
  struct{int Width=2560,Height=1440;} _desc1;
  ID3D12Resource* _gens[Sets][MaxGen]{};
- bool _setBusy[Sets]{},_gensFailed=false;
- struct Old{ID3D12Resource* resource;Clock::time_point since;};
+ bool _setBusy[Sets]{},_capturing[Sets]{},_gensFailed=false;
+ unsigned _pendingMark[Sets]{};
+ bool MarkDone(unsigned,unsigned){return false;}
+ struct Fence{uint64_t done=0;uint64_t GetCompletedValue(){return done;}} fence;
+ struct {Fence* fence;} _present{&fence},_game{&fence};
+ uint64_t _setFence[Sets]{},_setGameFence[Sets]{};
+ struct Old{ID3D12Resource* resource;Clock::time_point since;uint64_t done=0,game=0;};
  std::deque<Old> _graveyard;
  Clock::time_point _gensFailedAt{};
  unsigned _gensN=0;int _gensW=0,_gensH=0;DXGI_FORMAT _genFormat=0;
@@ -71,6 +77,22 @@ struct Pacer {
  void release(){for(auto& row:_gens)for(auto*& p:row)if(p){p->Release();p=nullptr;}for(auto g:_graveyard)g.resource->Release();_graveyard.clear();}
 };
 int main(){
+ for(int i=0;i<1000;++i){
+   Pacer pacer; ID3D12Device device;
+   assert(pacer.request(&device,87,1));
+   pacer._pendingMark[3]=9;assert(!pacer.request(&device,28,1));pacer._pendingMark[3]=0;
+   pacer._capturing[2]=true;assert(!pacer.request(&device,28,1));pacer._capturing[2]=false;
+   for(auto& f:pacer._setFence)f=4;
+   device.fail=device.calls; assert(!pacer.request(&device,28,1));
+   assert(ID3D12Resource::live==18);
+   for(auto& old:pacer._graveyard)old.since-=std::chrono::seconds(4);
+   assert(!pacer.request(&device,28,1));assert(ID3D12Resource::live==18);
+   pacer.fence.done=4;
+   assert(!pacer.request(&device,28,1));assert(ID3D12Resource::live==0);
+   pacer._gensFailedAt-=std::chrono::seconds(3);
+   assert(pacer.request(&device,28,1));pacer.release();
+ }
+ puts("PASS 1000 failed resizes, no early destruction, reclaim during backoff");
  unsigned swaps=0,transitions=0;
  for(unsigned i=0;i<1000;++i){
    Pacer pacer; ID3D12Device device;
@@ -104,4 +126,47 @@ int main(){
 with tempfile.TemporaryDirectory() as d:
  exe=Path(d)/'fg'
  subprocess.run(['g++','-std=c++20','-O1','-no-pie','-fsanitize=address,undefined','-fno-sanitize-recover=all','-I',str(opti),'-x','c++','-','-o',exe],input=cpp,text=True,check=True)
+ subprocess.run([exe],check=True)
+
+# SDK ownership must survive a handoff, including a rejected disable followed by a retry.
+section = xe[xe.index('    if (!((hudVersion & 1) && RecordOpaqueHud'):]
+section = section[:section.index('    // LEMMY_HUD213_END')]
+handoff = r'''
+#include <cassert>
+#include <memory>
+#include <cstdio>
+#define LOG_WARN(...) ((void)0)
+#define LOG_INFO(...) ((void)0)
+constexpr int XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_DISABLED=0, XEFG_SWAPCHAIN_RESULT_SUCCESS=0;
+struct Fence{int GetCompletedValue(){return 1;}};
+struct Hud{bool enabled=true,started=true;bool Retired(int){return true;}};
+int calls=0,error=0;
+namespace XeFGProxy{
+ int Disable(int ctx,int state){assert(ctx && !state);++calls;return error;}
+ auto SetUiCompositionState(){return &Disable;}
+}
+struct Owner{
+ int _swapChainContext=1, fIndex=0, hudVersion=0;
+ bool _uiComposition=false;
+ Fence f;
+ Fence* _uiFence=&f;
+ std::unique_ptr<Hud> _hud213=std::make_unique<Hud>();
+ bool RecordOpaqueHud(int,int){return false;}
+ void apply(){
+''' + section + r'''
+ }
+};
+int main(){
+ for(int i=0;i<2000;++i){
+  Owner a,b;calls=0;error=1;a._uiComposition=true;a.apply();assert(!a._hud213 && !calls);
+  b.apply();assert(b._hud213 && b._hud213->enabled && calls==1);
+  error=0;b.apply();assert(!b._hud213 && calls==2);
+ }
+ puts("PASS 2000 XeFG opaque HUD handoffs and rejected disables with retry");
+}
+'''
+with tempfile.TemporaryDirectory() as d:
+ exe = Path(d)/'hud'
+ subprocess.run(['g++','-std=c++20','-O1','-no-pie','-fsanitize=address,undefined','-fno-sanitize-recover=all',
+                 '-x','c++','-','-o',exe],input=handoff,text=True,check=True)
  subprocess.run([exe],check=True)

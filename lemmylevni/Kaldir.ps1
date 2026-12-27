@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Recovery.ps1')
 trap { Hata $_.Exception.Message }
 function Yaz([string]$m, [string]$renk = 'Gray') { Write-Host $m -ForegroundColor $renk }
-function Bitir([int]$kod) { if (-not $Sessiz) { Write-Host ''; Read-Host 'Kapatmak için Enter tuşuna basın' | Out-Null }; exit $kod }
+function Bitir([int]$kod) { Close-LmRecovery; if (-not $Sessiz) { Write-Host ''; Read-Host 'Kapatmak için Enter tuşuna basın' | Out-Null }; exit $kod }
 function Hata([string]$m) { Undo-LmChanges; Write-Host ''; Write-Host "HATA: $m" -ForegroundColor Red; Bitir 1 }
 
 if ([string]::IsNullOrWhiteSpace($OyunKlasoru)) { Hata 'KUR.bat içindeki Kaldır seçeneğini kullanın.' }
@@ -17,6 +17,7 @@ if (-not (Test-Path -LiteralPath $kayit -PathType Leaf)) {
 }
 if ((Test-Path -LiteralPath (Join-Path $oyun 'amd-presr-install.txt')) -or
     (Test-Path -LiteralPath (Join-Path $oyun 'Mochizuki-install.sha256'))) { Hata 'Çift kurulum kaydı. İşlem yapılmadı.' }
+$kayitOzeti = Get-LmHash $kayit
 $satirlar = [IO.File]::ReadAllLines($kayit)
 # Birden fazla kurulumun yedekleri: yeniden eskiye geri konur, en eski yedek (ilk kurulumdan önceki asıl dosyalar) son
 # yazılır.
@@ -26,10 +27,18 @@ $dosyalar = @($satirlar | Where-Object { $_ -like 'dosya=*' } | ForEach-Object {
 # Bilinen mod güncellemeleri yalnızca yedek olarak tutulur. Eski kayıtların yedekleri aynen geri yüklenir.
 $guncellemeler = @{}
 $ozetler = @{}
+$yedekOzetleri = @{}
+$dogrulanan = @{}
+$kayitliYedekler = @{}
 $degisenler = @{}
 foreach ($s in $satirlar) {
     if ($s -like 'guncelleme=?*') { $guncellemeler[$s.Substring(11)] = $true }
-    elseif ($s -match '^ozet=([a-f0-9]{64}) \*(.+)$') { $ozetler[$Matches[2]] = $Matches[1] }
+    elseif ($s -match '^ozet=([a-f0-9]{64}) \*(.+)$') { $ozetler.Add($Matches[2],$Matches[1]) }
+    elseif ($s -like 'yedekozet=*') {
+        if ($s -notmatch '^yedekozet=([a-f0-9]{64}) \*([^|]+)\|([^|]+)$') { Hata 'Geçersiz yedek özeti.' }
+        $yedekOzetleri.Add(($Matches[2] + '|' + $Matches[3]),$Matches[1])
+        $kayitliYedekler[$Matches[2]] = $true
+    }
 }
 # Validate the complete record before touching a file. Only the 32-bit proxy and our host tree belong here.
 function Kontrol([string]$d) {
@@ -58,9 +67,17 @@ foreach ($yedekAdi in $yedekAdlari) {
                 $goreli = $_.FullName.Substring($yedek.Length).TrimStart('\', '/').Replace('/','\')
                 Kontrol $goreli
                 if ($dosyalar -notcontains $goreli) { Hata "Kayıt dışı yedek: $goreli" }
+                $id = "$yedekAdi|$goreli"
+                if ($kayitliYedekler[$yedekAdi] -and (Get-LmHash $_.FullName) -ne $yedekOzetleri[$id]) {
+                    Hata "Yedek değişmiş: $goreli"
+                }
+                $dogrulanan[$id] = $true
             }
         }
     }
+}
+foreach ($id in $yedekOzetleri.Keys) {
+    if (!$dogrulanan[$id] -and !$guncellemeler[$id]) { Hata "Geri yüklenecek yedek eksik: $id" }
 }
 $silinen = 0
 foreach ($d in $dosyalar) {
@@ -83,19 +100,21 @@ $geri = 0
 foreach ($yedekAdi in $yedekAdlari) {
     $yedek = Join-Path $oyun $yedekAdi
     if (Test-Path -LiteralPath $yedek -PathType Container) {
-        Get-ChildItem -LiteralPath $yedek -Recurse -File | ForEach-Object {
+        Get-ChildItem -LiteralPath $yedek -Recurse -File -Force | ForEach-Object {
             $goreli = $_.FullName.Substring($yedek.Length).TrimStart('\', '/').Replace('/','\')
             if ($guncellemeler.ContainsKey("$yedekAdi|$goreli") -or $degisenler.ContainsKey($goreli)) { return }
             $hedef = Join-Path $oyun $goreli
             [void][IO.Directory]::CreateDirectory((Split-Path -Parent $hedef))
             $staged = New-LmStage
             [IO.File]::Copy($_.FullName, $staged)
-            Set-LmTarget $hedef -Expected (Get-LmHash $_.FullName)
+            $pin = $yedekOzetleri["$yedekAdi|$goreli"]
+            if (!$pin) { $pin = Get-LmHash $_.FullName }
+            Set-LmTarget $hedef -Expected $pin
             $geri++
         }
     }
 }
-Set-LmTarget $kayit -Remove
+Set-LmTarget $kayit -Remove -Expected $kayitOzeti
 # Yalnız kayıttaki dosyaların üst klasörlerini denetle. Diğer klasörleri ve bağlantıları tarama.
 $h = Join-Path $oyun 'OptiScaler64'
 $folders = @{}

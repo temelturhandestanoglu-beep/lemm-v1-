@@ -84,6 +84,7 @@ $protectedNames = @(
 )
 
 $planned = New-Object System.Collections.Generic.List[string]
+$plannedHashes = @{}
 $kept = New-Object System.Collections.Generic.List[string]
 $deleted = New-Object System.Collections.Generic.List[string]
 $errors = New-Object System.Collections.Generic.List[string]
@@ -134,6 +135,7 @@ function Add-PlannedFile([string]$path, [string]$why) {
         return
     }
     if (Test-Path -LiteralPath $path -PathType Leaf) {
+        $plannedHashes[$path] = Get-LmHash $path
         $planned.Add("$path  ($why)")
     }
 }
@@ -145,13 +147,16 @@ $validRecord = $false
 if ((Test-UninstallPath $installMark) -and [IO.File]::Exists($installMark)) {
     $lines = [IO.File]::ReadAllLines($installMark)
     $validRecord = $lines -contains 'project=OptiScaler AMD pre-SR'
-    if ($validRecord -and $lines -contains 'architecture=x64') {
+    # Never pair the digest for one proxy with a second (ambiguous) name.
+    $uniqueProxy = @($lines -match '^\s*proxy\s*=').Count -eq 1 -and @($lines -match '^\s*proxy_sha256\s*=').Count -eq 1
+    $uniqueIni = @($lines -match '^\s*ini\s*=').Count -eq 1 -and @($lines -match '^\s*ini_sha256\s*=').Count -eq 1
+    if ($validRecord -and $lines -contains 'architecture=x64' -and @($lines -match '^\s*architecture\s*=').Count -eq 1) {
         foreach ($line in $lines) {
-            if ($line -match '^proxy=(.+)$' -and ($proxyNames -contains $Matches[1])) {
+            if ($uniqueProxy -and $line -match '^proxy=(.+)$' -and ($proxyNames -contains $Matches[1])) {
                 $proxyFile = Join-Path $game $Matches[1]
             }
             if ($line -match '^proxy_sha256=([a-f0-9]{64})$') { $proxyHash = $Matches[1] }
-            if ($line -match '^ini_sha256=([a-f0-9]{64})$' -and $lines -contains 'ini=created') {
+            if ($uniqueIni -and $line -match '^ini_sha256=([a-f0-9]{64})$' -and $lines -contains 'ini=created') {
                 $iniFile = Join-Path $game 'OptiScaler.ini'
                 $iniHash = $Matches[1]
             }
@@ -241,11 +246,12 @@ foreach ($root in $roots) {
     }
 }
 $backupDirs = New-Object System.Collections.Generic.List[string]
+$backupPattern = '^backup-amd-presr-[0-9]{8}-[0-9]{6}(?:-[0-9]+)*$'
 foreach ($root in $roots) {
     if (!(Test-UninstallPath $root)) { continue }
     Get-ChildItem -LiteralPath $root -Directory -Filter 'backup-amd-presr*' -ErrorAction SilentlyContinue |
         ForEach-Object {
-            if (Test-UninstallPath $_.FullName) { $backupDirs.Add($_.FullName) }
+            if ($_.Name -match $backupPattern -and (Test-UninstallPath $_.FullName)) { $backupDirs.Add($_.FullName) }
         }
 }
 
@@ -310,7 +316,8 @@ function Remove-SafeFile([string]$path, [string]$why) {
     }
     try {
         if (Test-Path -LiteralPath $path -PathType Leaf) {
-            Set-LmTarget $path -Remove
+            if (!$plannedHashes.ContainsKey($path)) { throw "File not in removal preview: $path" }
+            Set-LmTarget $path -Remove -Expected $plannedHashes[$path]
             $deleted.Add("$path  ($why)")
         }
     } catch {
@@ -348,7 +355,7 @@ if (-not $keepBackups -and $errors.Count -eq 0) {
     foreach ($b in $backupDirs) {
         if (!(Test-UninstallPath $b)) { continue }
         $leaf = Split-Path -Leaf $b
-        if ($leaf -notmatch '^(?i)backup-amd-presr') { continue }
+        if ($leaf -notmatch $backupPattern) { continue }
         if (!(Test-Path -LiteralPath $b -PathType Container)) { continue }
         if (Test-TreeReparse $b) {
             $kept.Add("linked path: $b")

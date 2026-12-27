@@ -39,6 +39,8 @@ struct Frame
     bool subrectOnly = false;
     // A cleared motion surface may stay bound while optical flow starts up.
     bool fastMotionAvailable = true;
+    // Auto detail needs an explicitly reported active grid and scales, not the legacy allocation fallback.
+    bool postMotionConfirmed = false;
     // Optional synchronous Record output. Only meaningful with a returned image.
     bool* dualHaloApplied = nullptr;
 };

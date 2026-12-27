@@ -39,6 +39,7 @@ std::string RuntimeError()
     char text[256] {};
     if (s_api.GetLastError)
         s_api.GetLastError(text, sizeof text);
+    text[sizeof text - 1] = 0;
     return text;
 }
 
@@ -346,7 +347,7 @@ struct OpenSrRetirement
     Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue;
     Dx12Retirement::Marker marker;
     uint64_t earliest = 0;
-    bool checked = false;
+    bool checked = false, warned = false;
 };
 
 void CollectOpenSr(std::shared_ptr<OpenSrRetirement> item)
@@ -362,9 +363,17 @@ void CollectOpenSr(std::shared_ptr<OpenSrRetirement> item)
         }
         if (!item->checked)
         {
+            if (item->queue.Get() && item->device.Get() &&
+                !item->marker.Arm(item->device.Get(), item->queue.Get()) &&
+                SUCCEEDED(item->device.Get()->GetDeviceRemovedReason()))
+            {
+                if (!item->warned)
+                    LOG_WARN("OpenSR: queue marker refused, deferring release until confirmed");
+                item->warned = true;
+                CollectOpenSr(item);
+                return;
+            }
             item->checked = true;
-            if (!item->marker.Arm(item->device.Get(), item->queue.Get()))
-                LOG_WARN("OpenSR: no usable render fence, using the deferred release window");
         }
         if (item->marker.Pending())
             CollectOpenSr(item);
@@ -404,7 +413,7 @@ bool OpenSrFeatureDx12::InitInternal(ID3D12GraphicsCommandList* InCommandList, N
     if (IsInited())
         return true;
 
-    if (!ModuleLoaded() || Device == nullptr)
+    if (!InParameters || !ModuleLoaded() || Device == nullptr)
         return false;
 
     _initParameters = SetInitParameters(InParameters);
@@ -607,7 +616,7 @@ void OpenSrFeatureDx12::FallBack(const std::string& why, bool blockSession)
 
 bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, NVSDK_NGX_Parameter* InParameters)
 {
-    if (!IsInited() || _context == nullptr || _fellBack)
+    if (!InCommandList || !InParameters || !Device || !IsInited() || _context == nullptr || _fellBack)
         return false;
 
     const auto& cfg = *Config::Instance();
@@ -746,7 +755,9 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
         return uint64_t(texture.x) + w <= desc.Width && uint64_t(texture.y) + h <= desc.Height;
     };
     const auto outW = _createInfo.output_width, outH = _createInfo.output_height;
-    if (!width || !height || width > outW || height > outH || !fits(frame.color, width, height) ||
+    if (output == color || output == motion || output == depth || output == exposure ||
+        !(output->GetDesc().Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS) ||
+        !width || !height || width > outW || height > outH || !fits(frame.color, width, height) ||
         (readsDepth && !fits(frame.depth, width, height)) ||
         !fits(frame.motion, LowResMV() ? width : outW, LowResMV() ? height : outH) ||
         !fits(frame.output, outW, outH))
@@ -756,7 +767,7 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
         // Tolerate a short resize gap. A persistent mismatch belongs to this
         // feature, so switching to FSR must leave OpenSR available to later ones.
         if (++_consecutiveInvalidRects == 1)
-            LOG_WARN("OpenSR: refusing an invalid render rectangle {}x{} for output {}x{}", width, height, outW, outH);
+            LOG_WARN("OpenSR: refusing invalid resources or render rectangle {}x{} for output {}x{}", width, height, outW, outH);
         _resetAfterGap = true;
         if (_consecutiveInvalidRects >= 3)
             FallBack("three consecutive invalid render rectangles", false);

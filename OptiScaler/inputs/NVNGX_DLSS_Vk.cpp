@@ -27,7 +27,13 @@ VkDevice vkDevice;
 PFN_vkGetInstanceProcAddr vkGIPA;
 PFN_vkGetDeviceProcAddr vkGDPA;
 
-static ankerl::unordered_dense::map<unsigned int, ContextData<IFeature_Vk>> VkContexts;
+struct VulkanFeatureContext : ContextData<IFeature_Vk>
+{
+    // Stable across backend swaps and map rehashes, released even mid-switch.
+    std::unique_ptr<NVSDK_NGX_Handle> publicHandle;
+    VkDevice ownerDevice = VK_NULL_HANDLE;
+};
+static ankerl::unordered_dense::map<unsigned int, VulkanFeatureContext> VkContexts;
 static int evalCounter = 0;
 static bool shutdown = false;
 static bool _skipInit = false;
@@ -823,9 +829,32 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice
         }
     }
 
+    if (!OutHandle)
+        return NVSDK_NGX_Result_Fail;
+    *OutHandle = nullptr;
+    if (!InParameters || !InDevice || !InCmdList)
+        return NVSDK_NGX_Result_Fail;
+
     // Create feature
     auto handleId = IFeature::GetNextHandleId();
     LOG_INFO("HandleId: {0}", handleId);
+
+    auto& context = VkContexts[handleId];
+    context.featureID = InFeatureID;
+    context.ownerDevice = InDevice;
+    const auto discard = [&] {
+        // No Vulkan commands from this failed create have been submitted by the
+        // game. A D3D12 initialization upload can already be in flight, though.
+        for (auto& pending : context.pendingBridges)
+            if (!pending->BridgeRetired())
+            {
+                FeatureProvider_Vk::BlockBridge();
+                (void) pending.release();
+            }
+        VkContexts.erase(handleId);
+        State::Instance().changeBackend.erase(handleId);
+        return NVSDK_NGX_Result_FAIL_PlatformError;
+    };
 
     if (InFeatureID == NVSDK_NGX_Feature_SuperSampling)
     {
@@ -840,13 +869,10 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice
 
         LOG_INFO("Creating new {} upscaler", UpscalerDisplayName(upscalerChoice));
 
-        VkContexts[handleId] = {};
-        VkContexts[handleId].featureID = InFeatureID;
-
-        if (!FeatureProvider_Vk::GetFeature(upscalerChoice, handleId, InParameters, &VkContexts[handleId].feature))
+        if (!FeatureProvider_Vk::GetFeature(upscalerChoice, handleId, InParameters, &context.feature))
         {
-            LOG_ERROR("Upscaler can't created");
-            return NVSDK_NGX_Result_Fail;
+            LOG_ERROR("Upscaler creation failed");
+            return discard();
         }
     }
     else if (InFeatureID == NVSDK_NGX_Feature_RayReconstruction)
@@ -865,20 +891,15 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice
         LOG_INFO("creating new {} feature", rr == Upscaler::OpenNrRr ? "OpenRR (Ray Reconstruction)" : "DLSSD");
         DLSSDFeature::SyncCreateParams(InParameters);
 
-        VkContexts[handleId] = {};
-        VkContexts[handleId].featureID = InFeatureID;
-
-        if (!FeatureProvider_Vk::GetFeature(rr, handleId, InParameters, &VkContexts[handleId].feature))
+        if (!FeatureProvider_Vk::GetFeature(rr, handleId, InParameters, &context.feature))
         {
-            LOG_ERROR("DLSSD can't created");
-            return NVSDK_NGX_Result_Fail;
+            LOG_ERROR("DLSSD creation failed");
+            return discard();
         }
     }
 
     State::Instance().api = Vulkan;
-    auto deviceContext = VkContexts[handleId].feature.get();
-
-    *OutHandle = new NVSDK_NGX_Handle { handleId };
+    auto deviceContext = context.feature.get();
 
     State::Instance().autoExposure.reset();
 
@@ -888,11 +909,10 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice
 
         if (!inited && deviceContext->BridgeFailed())
         {
-            auto& context = VkContexts[handleId];
             context.pendingBridges.emplace_back(std::move(context.feature));
             LOG_WARN("Vulkan bridge init failed, trying native FSR 2.2");
             if (!FeatureProvider_Vk::GetFeature(Upscaler::FSR22, handleId, InParameters, &context.feature))
-                return NVSDK_NGX_Result_FAIL_PlatformError;
+                return discard();
             deviceContext = context.feature.get();
             inited = deviceContext->Init(vkInstance, vkPD, InDevice, InCmdList, vkGIPA, vkGDPA, InParameters);
         }
@@ -904,15 +924,17 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice
             OpenNrRr::Block("it did not initialise");
             ImGui::InsertNotification({ ImGuiToastType::Warning, 10000, "OpenRR did not start, see the log" });
 
-            if (FeatureProvider_Vk::GetFeature(Upscaler::DLSSD, handleId, InParameters, &VkContexts[handleId].feature))
+            if (FeatureProvider_Vk::GetFeature(Upscaler::DLSSD, handleId, InParameters, &context.feature))
             {
-                deviceContext = VkContexts[handleId].feature.get();
+                deviceContext = context.feature.get();
                 inited = deviceContext->Init(vkInstance, vkPD, InDevice, InCmdList, vkGIPA, vkGDPA, InParameters);
             }
         }
 
         if (inited)
         {
+            context.publicHandle.reset(new NVSDK_NGX_Handle { handleId });
+            *OutHandle = context.publicHandle.get();
             State::Instance().currentFeature = deviceContext;
             State::Instance().vkFeatureIsRr = InFeatureID == NVSDK_NGX_Feature_RayReconstruction;
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
@@ -923,7 +945,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice
     }
 
     LOG_ERROR("CreateFeature failed");
-    return NVSDK_NGX_Result_FAIL_PlatformError;
+    return discard();
 }
 
 NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature(VkCommandBuffer InCmdBuffer,
@@ -991,7 +1013,10 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_ReleaseFeature(NVSDK_NGX_Handle*
     if (!shutdown)
         LOG_INFO("releasing feature with id {0}", handleId);
 
-    auto& context = VkContexts[handleId];
+    const auto it = VkContexts.find(handleId);
+    if (it == VkContexts.end())
+        return NVSDK_NGX_Result_FAIL_FeatureNotFound;
+    auto& context = it->second;
     auto* deviceContext = context.feature.get();
     if (deviceContext || !context.pendingBridges.empty())
     {
@@ -1013,21 +1038,18 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_ReleaseFeature(NVSDK_NGX_Handle*
             // No later call on this handle can prove completion or that its VkDevice
             // still exists. Do not destroy live resources or post a stale callback.
             LOG_ERROR("Vulkan bridge still blocked at handle release, retaining unconfirmed GPU objects until exit");
+            FeatureProvider_Vk::BlockBridge();
             for (auto& pending : context.pendingBridges)
                 (void) pending.release();
             (void) context.feature.release();
         }
 
-        if (deviceContext)
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
-
-        VkContexts[handleId].feature.reset();
-        auto it = std::find_if(VkContexts.begin(), VkContexts.end(),
-                               [&handleId](const auto& p) { return p.first == handleId; });
-        VkContexts.erase(it);
+        context.feature.reset();
     }
 
-    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    FeatureProvider_Vk::ReleaseParameters(context);
+    State::Instance().changeBackend.erase(handleId);
+    VkContexts.erase(it);
 
     return NVSDK_NGX_Result_Success;
 }
@@ -1080,7 +1102,8 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(VkCommandBuffer 
         state.dlssgDetectedInterpolationCount = 0;
     }
 
-    if (VkContexts[handleId].feature == nullptr) // prevent source api name flicker when dlssg is active
+    const auto it = VkContexts.find(handleId);
+    if (it == VkContexts.end() || !it->second.feature) // avoid flicker during FG or a switch
         state.setInputApiName = state.currentInputApiName;
 
     const auto targetApiName =
@@ -1117,6 +1140,11 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(VkCommandBuffer 
         return Nvngx_FG::VULKAN_EvaluateFeature(InCmdList, InFeatureHandle, InParameters, InCallback);
     }
 
+    if (it == VkContexts.end())
+        return NVSDK_NGX_Result_FAIL_FeatureNotFound;
+    if (!InParameters)
+        return NVSDK_NGX_Result_Fail;
+
     evalCounter++;
     if (Config::Instance()->SkipFirstFrames.has_value() && evalCounter < Config::Instance()->SkipFirstFrames.value())
         return NVSDK_NGX_Result_Success;
@@ -1125,13 +1153,13 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(VkCommandBuffer 
         LOG_WARN("callback exist");
 
     IFeature_Vk* deviceContext = nullptr;
-    auto contextData = &VkContexts[handleId];
+    auto* contextData = &it->second;
 
     if (state.changeBackend[handleId])
     {
         auto successfulPhase =
-            FeatureProvider_Vk::ChangeFeature(state.newBackend, vkInstance, vkPD, vkDevice, InCmdList, vkGIPA, vkGDPA,
-                                              handleId, InParameters, contextData);
+            FeatureProvider_Vk::ChangeFeature(state.newBackend, vkInstance, vkPD, contextData->ownerDevice, InCmdList,
+                                              vkGIPA, vkGDPA, handleId, InParameters, contextData);
         evalCounter = 0;
 
         if (contextData->changeBackendCounter != 0 || !successfulPhase)
@@ -1140,7 +1168,9 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(VkCommandBuffer 
         }
     }
 
-    deviceContext = VkContexts[handleId].feature.get();
+    deviceContext = contextData->feature.get();
+    if (!deviceContext)
+        return NVSDK_NGX_Result_FAIL_FeatureNotFound;
     state.currentFeature = deviceContext;
     state.vkFeatureIsRr = contextData->featureID == NVSDK_NGX_Feature_RayReconstruction;
 

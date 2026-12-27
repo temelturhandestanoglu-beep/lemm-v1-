@@ -227,7 +227,6 @@ bool IFeature_Dx11wDx12::ProcessDx11Textures(const NVSDK_NGX_Parameter* InParame
     }
 
     result = Dx12CommandAllocator[commandFrame]->Reset();
-    waitingOnAllocator = false;
     if (result != S_OK)
     {
         LOG_ERROR("CommandAllocator Reset error for frame {}, allocator fence {}, completed {}: {:X}", commandFrame,
@@ -242,6 +241,7 @@ bool IFeature_Dx11wDx12::ProcessDx11Textures(const NVSDK_NGX_Parameter* InParame
         return false;
     }
 
+    waitingOnAllocator = false;
     LOG_DEBUG("Shared handles prepared and synchronized by Dx11WithDx12 cache, frameKey: {}", cacheFrameKey);
     return true;
 }
@@ -256,6 +256,8 @@ bool IFeature_Dx11wDx12::Init(ID3D11Device* InDevice, ID3D11DeviceContext* InCon
 {
     LOG_FUNC();
 
+    if (!InContext || !InParameters || !dx12Feature)
+        return false;
     if (bridgeFailed)
         return false;
     if (IsInited())
@@ -279,7 +281,7 @@ bool IFeature_Dx11wDx12::Init(ID3D11Device* InDevice, ID3D11DeviceContext* InCon
         return false;
     }
 
-    UpscalerTime = std::make_unique<GpuTime_Dx11>(InDevice);
+    UpscalerTime = std::make_unique<GpuTime_Dx11>(Device);
 
     SetInitParameters(InParameters);
 
@@ -320,6 +322,7 @@ bool IFeature_Dx11wDx12::Init(ID3D11Device* InDevice, ID3D11DeviceContext* InCon
     const UINT64 target = ++Dx12FenceValue;
     Dx12CommandAllocatorFenceValue[0] = target;
     const auto hr = Dx12CommandQueue->Signal(Dx12Fence, target);
+    markerMissing = FAILED(hr);
     const auto wait = FAILED(hr) ? WAIT_FAILED : BridgeWait221::Wait(Dx12Fence, Dx12FenceEvent, target);
     if (wait != WAIT_OBJECT_0)
     {
@@ -374,7 +377,7 @@ bool IFeature_Dx11wDx12::Evaluate(ID3D11DeviceContext* InDeviceContext, NVSDK_NG
 
     LOG_FUNC();
 
-    if (!IsInited())
+    if (!InDeviceContext || !InParameters || !IsInited())
         return false;
 
     ID3D11DeviceContext4* dc = nullptr;
@@ -386,6 +389,8 @@ bool IFeature_Dx11wDx12::Evaluate(ID3D11DeviceContext* InDeviceContext, NVSDK_NG
         return false;
     }
     const bool bound = RefreshDx11Context(dc);
+    if (bound)
+        ownerContext = dc;
     if (dc)
         dc->Release();
     if (!bound)
@@ -592,6 +597,7 @@ bool IFeature_Dx11wDx12::Evaluate(ID3D11DeviceContext* InDeviceContext, NVSDK_NG
         result = Dx12CommandQueue->Signal(Dx12Fence, fenceValue);
         if (result != S_OK)
         {
+            markerMissing = true;
             LOG_ERROR("Dx12CommandQueue Signal failed for feature fence {}: {:X}", fenceValue, (UINT) result);
             bridgeFailed = true;
             State::Instance().newBackend = Upscaler::FSR22;
@@ -678,11 +684,14 @@ bool IFeature_Dx11wDx12::BaseInit(ID3D11Device* InDevice, ID3D11DeviceContext* I
     }
     else
     {
-        Dx11DeviceContext->Release();
+        ownerContext.Attach(Dx11DeviceContext);
     }
 
-    if (!InDevice)
-        Dx11DeviceContext->GetDevice(&InDevice);
+    Dx11DeviceContext->GetDevice(ownerDevice.ReleaseAndGetAddressOf());
+    if (!ownerDevice)
+        return false;
+    // The device actually backing this context owns all of the shared resources.
+    Device = InDevice = ownerDevice.Get();
 
     auto dx11DeviceResult = InDevice->QueryInterface(IID_PPV_ARGS(&Dx11Device));
 
@@ -693,7 +702,7 @@ bool IFeature_Dx11wDx12::BaseInit(ID3D11Device* InDevice, ID3D11DeviceContext* I
     }
     else
     {
-        Dx11Device->Release();
+        ownerDevice5.Attach(Dx11Device);
     }
 
     if (!WithDx12::PrepareD3D12ForD3D11(InDevice, D3D_FEATURE_LEVEL_11_0))
@@ -741,7 +750,7 @@ IFeature_Dx11wDx12::~IFeature_Dx11wDx12()
     if (State::Instance().isShuttingDown)
         return;
 
-    if (bridgeFailed && Dx12Fence && Dx12FenceValue && Dx12Fence->GetCompletedValue() < Dx12FenceValue)
+    if (Dx12Fence && Dx12FenceValue && Dx12Fence->GetCompletedValue() < Dx12FenceValue)
     {
         struct Pending
         {
@@ -753,7 +762,15 @@ IFeature_Dx11wDx12::~IFeature_Dx11wDx12()
             Dx11WithDx12::D3D11_UPSCALER_RESOURCE_CACHE_C cache {};
             UINT64 target = 0;
             HANDLE event = nullptr;
-            bool Finished() const { return fence->GetCompletedValue() >= target; }
+            bool missing = false;
+            bool Finished()
+            {
+                if (fence->GetCompletedValue() >= target)
+                    return true;
+                if (missing && queue)
+                    missing = !BridgeWait221::Retry(queue.Get(), fence.Get(), target);
+                return false;
+            }
             ~Pending()
             {
                 if (event)
@@ -774,9 +791,7 @@ IFeature_Dx11wDx12::~IFeature_Dx11wDx12()
             pending->lists[i].Attach(std::exchange(Dx12CommandList[i], nullptr));
             pending->allocators[i].Attach(std::exchange(Dx12CommandAllocator[i], nullptr));
         }
-        // A failed Signal may have been transient. The old backend will never submit again.
-        if (pending->queue)
-            pending->queue->Signal(pending->fence.Get(), pending->target);
+        pending->missing = markerMissing;
         BridgeWait221::Poll(pending);
         return;
     }

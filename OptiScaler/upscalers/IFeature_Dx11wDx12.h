@@ -17,6 +17,10 @@ class IFeature_Dx11wDx12 : public virtual IFeature_Dx11
   private:
     bool bridgeFailed = false;
     bool waitingOnAllocator = false;
+    bool markerMissing = false;
+    Microsoft::WRL::ComPtr<ID3D11Device> ownerDevice;
+    Microsoft::WRL::ComPtr<ID3D11Device5> ownerDevice5;
+    Microsoft::WRL::ComPtr<ID3D11DeviceContext4> ownerContext;
     Microsoft::WRL::ComPtr<ID3D12CommandQueue> ownerQueue;
     bool RefreshDx11Context(ID3D11DeviceContext4* dc);
     std::vector<DetailedGpuTime> detailedGpuTimes;

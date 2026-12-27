@@ -83,7 +83,7 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
     VkSemaphore vkSemaphoreCopyBack[VKDX12_BUFFER_COUNT] {};
     ID3D12Fence* dx12FenceTextureCopy[VKDX12_BUFFER_COUNT] {};
     HANDLE vkSHForTextureCopy[VKDX12_BUFFER_COUNT] {};
-    ULONG _fenceValue = 0;
+    UINT64 _fenceValue = 0;
     uint64_t pendingResourceCopyValue = 0;
     std::mutex EvaluateMutex;
 
@@ -170,7 +170,8 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
         // At switch/release, an active callback requires the same ownership
         // protection as a timeout. It may still be touching our queue.
         for (const auto& submission : deferredSubmit)
-            if (submission.running.load())
+            if (submission.queued.load() || submission.running.load() ||
+                (submission.aborted.load() && (!Dx12Fence || Dx12Fence->GetCompletedValue() < submission.frameCount)))
                 return true;
         return bridgeFailed.load();
     }

@@ -327,6 +327,7 @@ struct Context
     uint64_t gridSerial = 0;
     DlssNr::Trace220::Window observations {};
     uint64_t tracedPresents = 0;
+    uint64_t traceStream221 = 0;
     // No new query or wait. Use the very same previous-frame wait reported to the 32-bit game.
     void TracePresent(unsigned flags, DlssNr::Trace220::Result answer) noexcept
     {
@@ -354,12 +355,15 @@ struct Context
             return;
         try
         {
+            static std::atomic<uint64_t> nextStream { 0 };
+            if (!traceStream221)
+                traceStream221 = nextStream.fetch_add(1, std::memory_order_relaxed) + 1;
             LOG_INFO("LemmyTrace220 end={} ticket={} size={}x{} n={} current={} missing={} unconfirmed={} "
-                     "ready_lt300={} ready_min_us={} ready_avg_us={} ready_max_us={} frames={}",
+                     "ready_lt300={} ready_min_us={} ready_avg_us={} ready_max_us={} frames={} stream={}",
                      observations.lastFrame, observations.lastTicket, observations.width, observations.height,
                      observations.count, observations.current,
                      observations.missing, observations.unconfirmed, observations.lowRoom, observations.low,
-                     observations.us / observations.count, observations.high, observations.line);
+                     observations.us / observations.count, observations.high, observations.line, traceStream221);
         }
         catch (...) {}
         observations.Clear();

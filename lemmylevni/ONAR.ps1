@@ -1,6 +1,13 @@
 param([string]$GamePath)
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Recovery.ps1')
+trap {
+    Undo-LmChanges
+    Close-LmRecovery
+    Write-Host "Onarim durdu: $($_.Exception.Message)" -ForegroundColor Red
+    exit 1
+}
 $paket = Split-Path -Parent $PSScriptRoot
 if (-not $GamePath -and (Split-Path -Leaf $PSScriptRoot) -eq 'kurulum') { throw 'KUR.bat ile Onar secenegini kullanin.' }
 if (-not $GamePath) {
@@ -15,6 +22,7 @@ if (-not $GamePath) {
 }
 
 $GamePath = (Resolve-Path -LiteralPath $GamePath).ProviderPath
+Open-LmRecovery $GamePath
 $bridge = Join-Path $GamePath 'OptiScaler64'
 $x86 = Test-Path -LiteralPath (Join-Path $bridge 'Lemmylevni-kurulum.txt') -PathType Leaf
 $x64 = (Test-Path -LiteralPath (Join-Path $GamePath 'amd-presr-install.txt') -PathType Leaf) -or
@@ -50,6 +58,14 @@ function Check-RepairPath([string]$path) {
         }
         $p = [IO.Path]::GetDirectoryName($p)
     }
+}
+function Copy-RepairFile([string]$Source, [string]$Dest, [string]$Pin, [string]$Old = '-') {
+    Check-RepairPath $Source
+    Check-RepairPath $Dest
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Dest))
+    $temp = New-LmStage
+    [IO.File]::Copy($Source,$temp,$false)
+    Set-LmTarget $Dest -Expected $Pin -Previous $Old
 }
 function Repair-Optimized {
     $index = Join-Path $paket 'SHA256SUMS.txt'
@@ -112,22 +128,13 @@ function Repair-Optimized {
     }
     foreach ($item in $plan) {
         $dest = $item.Dest
-        Check-RepairPath $dest
-        $dir = [IO.Path]::GetDirectoryName($dest)
-        [void][IO.Directory]::CreateDirectory($dir)
-        $id = [guid]::NewGuid().ToString('N')
-        $temp = Join-Path $dir ($id + '.part')
-        try {
-            [IO.File]::Copy($item.Source, $temp, $false)
-            if ((Get-FileHash -LiteralPath $temp).Hash -ne $item.Pin) { throw "Kopyalama hatasi: $dest" }
-            if ($item.Old) {
-                if ((Get-FileHash -LiteralPath $dest).Hash -ne $item.Old) { throw "Dosya degisti: $dest" }
-                $saved = "$dest.invalid-$id"
-                [IO.File]::Replace($temp, $dest, $saved)
-                Write-Host "Bozuk dosya saklandi: $saved"
-            } else { [IO.File]::Move($temp, $dest) }
-            if ((Get-FileHash -LiteralPath $dest).Hash -ne $item.Pin) { throw "Onarim dogrulanamadi: $dest" }
-        } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
+        if ($item.Old) {
+            $saved = "$dest.invalid-" + [guid]::NewGuid().ToString('N')
+            Copy-RepairFile $dest $saved $item.Old
+            Write-Host "Bozuk dosya saklandi: $saved"
+        }
+        $old = if ($item.Old) { $item.Old } else { '-' }
+        Copy-RepairFile $item.Source $dest $item.Pin $old
     }
     Write-Host "OPTIMIZED: 232 dosya dogrulandi, $($plan.Count) dosya onarildi."
 }
@@ -150,17 +157,28 @@ foreach ($name in $models.Keys) {
     if (-not (Test-Path -LiteralPath $source -PathType Leaf) -or (Get-FileHash -LiteralPath $source).Hash -ne $models[$name]) {
         throw "Pakette gecerli model yok: $name"
     }
-    $temp = Join-Path (Split-Path -Parent $dest) ([guid]::NewGuid().ToString('N') + '.part')
-    try {
-        Copy-Item -LiteralPath $source -Destination $temp
-        if ((Get-FileHash -LiteralPath $temp).Hash -ne $models[$name]) { throw "Kopyalama dogrulanamadi: $name" }
-        if (Test-Path -LiteralPath $dest -PathType Leaf) {
-            [IO.File]::Replace($temp, $dest, [System.Management.Automation.Language.NullString]::Value)
-        } else { [IO.File]::Move($temp, $dest) }
-        Write-Host "Kuruldu ve dogrulandi: $name"
-    } finally {
-        if (Test-Path -LiteralPath $temp -PathType Leaf) { Remove-Item -LiteralPath $temp -Force }
+    $old = '-'
+    if ([IO.File]::Exists($dest)) {
+        # Identical files present before installation may belong to another mod.
+        # Only replace an existing model if this installation recorded its digest.
+        $record = if ($x86) { Join-Path $target 'Lemmylevni-kurulum.txt' } else { Join-Path $target 'Mochizuki-install.sha256' }
+        Check-RepairPath $record
+        $rows = [IO.File]::ReadAllLines($record).Replace('\','/')
+        $pin = $models[$name]
+        $owned = if ($x86) {
+            ($rows -contains "dosya=OptiScaler64/dlssnr-amd/$name") -and
+            ($rows -contains "ozet=$pin *OptiScaler64/dlssnr-amd/$name")
+        } else {
+            ($rows -contains '# Lemmylevni-owned-v1') -and ($rows -contains "$pin *dlssnr-amd/$name")
+        }
+        if (!$owned) { throw "Kayitsiz model korundu: $name" }
+        $old = Get-LmHash $dest
+        $saved = Join-Path $GamePath ("Lemmylevni-$name.invalid-" + [guid]::NewGuid().ToString('N'))
+        Copy-RepairFile $dest $saved $old
+        Write-Host "Eski model saklandi: $saved"
     }
+    Copy-RepairFile $source $dest $models[$name] $old
+    Write-Host "Kuruldu ve dogrulandi: $name"
 }
 # PrepareRdna4 checks the generated weights independently of the two source models.
 # Only quarantine a known, readable file with a proven mismatch. Leave unrelated caches alone.
@@ -175,8 +193,11 @@ foreach ($name in $optimized.Keys) {
     if ($digest -notmatch '^[a-f0-9]{64}$') { throw "Onbellek okunamadi: $cached" }
     if ($digest -ne $optimized[$name]) {
         $saved = "$cached.invalid-" + [guid]::NewGuid().ToString('N')
-        [IO.File]::Move($cached, $saved)
+        Copy-RepairFile $cached $saved $digest
+        Set-LmTarget $cached -Remove -Expected $digest
         Write-Host "Bozuk onbellek saklandi: $saved. Model secildiginde yeniden olusturulacak."
     }
 }
+Complete-LmChanges
+Close-LmRecovery
 Write-Host 'Mochizuki modelleri hazir.'

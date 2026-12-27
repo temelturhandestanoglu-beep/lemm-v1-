@@ -1466,7 +1466,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     if (willPresent)
     {
         static thread_local Fg221::Window samples;
-        samples.Record(result == S_OK ? xefgContext : nullptr, "XeFG", generated221, "sdk");
+        samples.Record(result == S_OK ? xefgContext : nullptr, "XeFG", generated221, "sdk", 0, frameMultiplier);
     }
 
     if (result == S_OK)

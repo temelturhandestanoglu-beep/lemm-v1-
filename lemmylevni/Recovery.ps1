@@ -38,7 +38,7 @@ function Assert-LmPath([string]$Path, [string]$Base) {
 }
 function Get-LmTarget([string]$Relative) {
     if ($Relative -match '[:|*\x00-\x1f?]|(^|[\\/])([. ]*|[^\\/]*[ .])([\\/]|$)' -or
-        $Relative -notmatch '^((dxgi|d3d9|opengl32|winmm|d3d12|winhttp|wininet|dbghelp|MochizukiNrRuntime|OpenFgRuntime|OpenSrRuntime|nvngx_dlssg)\.dll|OptiScaler\.ini|amd-presr-install\.txt|(Mochizuki-install|Lemmylevni-nvngx)\.sha256|(OptiScaler64|dlssnr-amd|openfg|opensr|OptiScaler)[\\/].+)$') {
+        $Relative -notmatch '^((dxgi|d3d9|opengl32|winmm|d3d12|winhttp|wininet|dbghelp|MochizukiNrRuntime|OpenFgRuntime|OpenSrRuntime|nvngx_dlssg)\.dll|Lemmylevni-dlssnr(-small)?\.bin\.invalid-[a-f0-9]{32}|OptiScaler\.ini|amd-presr-install\.txt|(Mochizuki-install|Lemmylevni-nvngx)\.sha256|(OptiScaler64|dlssnr-amd|openfg|opensr|OptiScaler)[\\/].+)$') {
         throw "Geçersiz kurtarma kaydı: $Relative"
     }
     $target = [IO.Path]::Combine($lmTx.Root, $Relative)
@@ -77,11 +77,13 @@ function New-LmStage {
     return $lmTx.Temp
 }
 # One mutation per durable intent. No delete/recreate window for replacements.
-function Set-LmTarget([string]$Path, [switch]$Remove, [string]$Expected = '') {
+function Set-LmTarget([string]$Path, [switch]$Remove, [string]$Expected = '', [string]$Previous = '') {
     $full = [IO.Path]::GetFullPath($Path)
     $relative = $full.Substring($lmTx.Root.Length + 1)
     if ((Get-LmTarget $relative) -cne $full) { throw "Geçersiz hedef: $Path" }
     $before = if ([IO.File]::Exists($full)) { Get-LmHash $full } else { '-' }
+    if ($Previous -and $before -ne $Previous) { throw "Dosya değişti: $Path" }
+    if ($lmTx.Last.ContainsKey($full) -and $lmTx.Last[$full] -ne $before) { throw "Dosya değişti: $Path" }
     $after = '-'
     if ($Remove) {
         if ($before -eq '-') { throw "Dosya artık yok: $Path" }
@@ -93,11 +95,11 @@ function Set-LmTarget([string]$Path, [switch]$Remove, [string]$Expected = '') {
         if ($Expected -and $after -ne $Expected) { throw "Dosya doğrulanamadı: $Path" }
         if ($before -eq $after) { [IO.File]::Delete($lmTx.Temp); return }
     }
-    if ($lmTx.Last.ContainsKey($full) -and $lmTx.Last[$full] -ne $before) { throw "Dosya değişti: $Path" }
     $slot = [IO.Path]::Combine($lmTx.Stage, "$($lmTx.Id).$($lmTx.Index).old")
     Assert-LmPath $slot $lmTx.Root
     if ([IO.File]::Exists($slot)) { throw "Geçici yedek zaten var: $slot" }
     Add-LmRecord "$before|$after|$relative"
+    if ($before -ne '-') { $lmTx.Slots[$slot] = $before }
     ++$lmTx.Index
     $lmTx.Last[$full] = $after
     if ($Remove) { [IO.File]::Move($full,$slot) }
@@ -117,12 +119,14 @@ function Get-LmStageEntries {
     if (![IO.Directory]::Exists($lmTx.Stage)) { return }
     foreach ($entry in [IO.Directory]::GetFileSystemEntries($lmTx.Stage)) {
         $leaf = [IO.Path]::GetFileName($entry)
-        if ($leaf -cne "$($lmTx.Id).tmp" -and
-            ($leaf -cnotmatch ('^' + $lmTx.Id + '\.([0-9]+)\.old$') -or [int]$Matches[1] -ge $lmTx.Index)) {
+        if ($leaf -cne "$($lmTx.Id).tmp" -and !$lmTx.Slots.ContainsKey($entry)) {
             throw "Bilinmeyen dosya: $entry"
         }
         Assert-LmPath $entry $lmTx.Root
         if (![IO.File]::Exists($entry)) { throw "Beklenmeyen klasör: $entry" }
+        if ($lmTx.Slots.ContainsKey($entry) -and (Get-LmHash $entry) -ne $lmTx.Slots[$entry]) {
+            throw "Geçici yedek değişti: $entry"
+        }
         $entry
     }
 }
@@ -141,6 +145,7 @@ function Clear-LmStage {
     $lmTx.Index = 0
     $lmTx.Chain = ''
     $lmTx.Last.Clear()
+    $lmTx.Slots.Clear()
 }
 function Complete-LmChanges {
     if (!$lmTx.Stream) { return }
@@ -149,16 +154,19 @@ function Complete-LmChanges {
     [IO.File]::Move($lmTx.Log,$lmTx.Done)
     Clear-LmStage
 }
-function Restore-LmChanges {
+function Restore-LmChanges([switch]$Committed) {
     Assert-LmPath $lmTx.Stage $lmTx.Root
-    $lines = [IO.File]::ReadAllLines($lmTx.Log, [Text.UTF8Encoding]::new($false,$true))
+    $journal = if ($Committed) { $lmTx.Done } else { $lmTx.Log }
+    $lines = [IO.File]::ReadAllLines($journal, [Text.UTF8Encoding]::new($false,$true))
     if (!$lines.Length) {
+        if ($Committed) { throw 'Tamamlama kaydı boş.' }
         # No stage and no header means the first durable intent never started.
         if ([IO.Directory]::Exists($lmTx.Stage)) { throw 'Kurtarma kaydı boş.' }
         [IO.File]::Delete($lmTx.Log)
         return
     }
     $chain = ''
+    $lmTx.Slots.Clear()
     $plan = @{}
     $order = [Collections.Stack]::new()
     for ($i=0; $i -lt $lines.Length; ++$i) {
@@ -174,8 +182,10 @@ function Restore-LmChanges {
         if ($data -cnotmatch '^(-|[A-F0-9]{64})\|(-|[A-F0-9]{64})\|([^|]+)$') { throw 'Kurtarma kaydı geçersiz.' }
         $before = $Matches[1]; $after = $Matches[2]; $rel = $Matches[3]
         $path = Get-LmTarget $rel
+        $slot = [IO.Path]::Combine($lmTx.Stage,"$($lmTx.Id).$($i-1).old")
+        if ($before -ne '-') { $lmTx.Slots[$slot] = $before }
         if (!$plan.ContainsKey($path)) {
-            $plan[$path] = @{ Original=$before; After=$before; Slot=[IO.Path]::Combine($lmTx.Stage,"$($lmTx.Id).$($i-1).old") }
+            $plan[$path] = @{ Original=$before; After=$before; Slot=$slot }
             $order.Push($path)
         }
         $row = $plan[$path]
@@ -184,6 +194,9 @@ function Restore-LmChanges {
         $row.After = $after
     }
     $lmTx.Index = $lines.Length - 1
+    # A committed journal is a cleanup request only after every record and
+    # surviving backup has been checked against the recorded hash chain.
+    if ($Committed) { Clear-LmStage; return }
     [void](Get-LmStageEntries)
     # Preflight the complete plan before undoing any write. For repeated INI
     # writes the first backup is authoritative. A previous interrupted rollback
@@ -232,6 +245,17 @@ function Close-LmRecovery {
 }
 function Open-LmRecovery([string]$Game) {
     $rootDir = [IO.Path]::GetFullPath($Game).TrimEnd('\','/')
+    if (!$rootDir -or ![IO.Directory]::Exists($rootDir) -or ![IO.Path]::GetDirectoryName($rootDir)) {
+        throw 'Oyun için geçerli bir alt klasör seçin.'
+    }
+    # Reject aliases through a parent junction. They would bypass the per-path mutex.
+    $parent = $rootDir
+    while ($parent) {
+        if ([IO.File]::GetAttributes($parent) -band [IO.FileAttributes]::ReparsePoint) {
+            throw "Bağlantılı oyun klasörü: $parent"
+        }
+        $parent = [IO.Path]::GetDirectoryName($parent)
+    }
     $key = Get-LmDigest $rootDir.ToUpperInvariant()
     $local = [Environment]::GetFolderPath('LocalApplicationData')
     if (!$local) { throw 'Yerel kurulum kaydı dizini kullanılamıyor.' }
@@ -243,22 +267,23 @@ function Open-LmRecovery([string]$Game) {
     $script:lmTx = @{
         Root=$rootDir; Key=$key; Lock=$lock; Stage=$stage; Temp=''; Id=''
         Log=[IO.Path]::Combine($directory,"$key.undo"); Done=[IO.Path]::Combine($directory,"$key.done")
-        Chain=''; Stream=$null; Index=0; Last=@{}
+        Chain=''; Stream=$null; Index=0; Last=@{}; Slots=@{}
     }
-    Assert-LmPath $lmTx.Log $local
-    Assert-LmPath $lmTx.Done $local
-    Assert-LmPath $stage $rootDir
-    [void][IO.Directory]::CreateDirectory($directory)
-    if ([IO.File]::Exists($lmTx.Done)) {
-        if ([IO.File]::Exists($lmTx.Log)) { throw 'Birden fazla kurtarma kaydı var.' }
-        $done = [IO.File]::ReadAllLines($lmTx.Done)
-        if (!$done.Length) { throw 'Tamamlama kaydı boş.' }
-        Read-LmHeader $done[0]
-        $lmTx.Index = $done.Length - 1
-        Clear-LmStage
-    }
-    if ([IO.File]::Exists($lmTx.Log)) { Restore-LmChanges }
-    if ([IO.Directory]::Exists($stage) -or [IO.File]::Exists($stage)) {
-        throw "Sahipsiz işlem klasörü korundu: $stage"
-    }
+    try {
+        Assert-LmPath $lmTx.Log $local
+        Assert-LmPath $lmTx.Done $local
+        Assert-LmPath $stage $rootDir
+        if ([IO.Directory]::Exists($lmTx.Done) -or [IO.Directory]::Exists($lmTx.Log)) {
+            throw 'Kurtarma kayıt yolunda klasör var.'
+        }
+        [void][IO.Directory]::CreateDirectory($directory)
+        if ([IO.File]::Exists($lmTx.Done)) {
+            if ([IO.File]::Exists($lmTx.Log)) { throw 'Birden fazla kurtarma kaydı var.' }
+            Restore-LmChanges -Committed
+        }
+        if ([IO.File]::Exists($lmTx.Log)) { Restore-LmChanges }
+        if ([IO.Directory]::Exists($stage) -or [IO.File]::Exists($stage)) {
+            throw "Sahipsiz işlem klasörü korundu: $stage"
+        }
+    } catch { Close-LmRecovery; throw }
 }

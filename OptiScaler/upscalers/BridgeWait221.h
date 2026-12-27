@@ -19,16 +19,63 @@ template <class Fence> DWORD Wait(Fence* fence, HANDLE event, UINT64 target)
     return BridgeFence220::WaitArmed(fence, event, target, 5000);
 }
 
+template <class Queue, class Fence> bool Retry(Queue* queue, Fence* fence, UINT64 value)
+{
+    return queue->Signal(fence, value) == S_OK || queue->Signal(fence, value) == S_OK;
+}
+
+// Preserve only the dependencies still missing after a rejected queue operation.
+// Never replay a command list and never signal a shared timeline ahead of its writer.
+struct QueueRepair
+{
+    UINT64 input = 0, output = 0, marker = 0;
+    bool ordered = false, handed = false, tracked = false;
+};
+
+template <class Queue, class Fence>
+bool Retry(Queue* queue, Fence* fence, Fence* shared, QueueRepair& repair)
+{
+    const auto done = fence->GetCompletedValue();
+    const auto copied = shared->GetCompletedValue();
+    if (done == UINT64_MAX || copied == UINT64_MAX)
+        return true; // device removed, never declare the feature reusable
+
+    if (done >= repair.marker)
+        repair.tracked = true;
+    if (!repair.handed)
+    {
+        if (copied >= repair.output)
+            repair.handed = true;
+        else if (repair.ordered && !repair.tracked)
+            repair.handed = Retry(queue, shared, repair.output);
+        else if (repair.ordered ? done >= repair.marker : copied >= repair.input)
+            repair.handed = shared->Signal(repair.output) == S_OK;
+    }
+    if (!repair.tracked)
+        repair.tracked = Retry(queue, fence, repair.marker);
+    return repair.handed && repair.tracked;
+}
+
+template <class Shared> bool ReleaseInput(Shared* shared, UINT64 input)
+{
+    // An abort hook may already have released this dependency.
+    return shared->GetCompletedValue() >= input || shared->Signal(input) == S_OK ||
+           shared->GetCompletedValue() >= input || shared->Signal(input) == S_OK;
+}
+
 // Vulkan cancelled its copy-back after ExecuteCommandLists. Release only the
 // input dependency. The private queue marker must exceed the old value even
 // on frame zero. A refused marker leaves the feature quarantined.
 template <class Queue, class Fence, class Shared>
-UINT64 AbortSubmitted(Queue* queue, Fence* fence, Shared* shared, UINT64 input, UINT64 frame)
+UINT64 AbortSubmitted(Queue* queue, Fence* fence, Shared* shared, UINT64 input, UINT64 frame,
+                      QueueRepair* repair = nullptr)
 {
-    if (shared->GetCompletedValue() < input)
-        shared->Signal(input);
+    const bool released = ReleaseInput(shared, input);
     const UINT64 target = frame + 1;
-    return FAILED(queue->Signal(fence, target)) ? UINT64_MAX : target;
+    const bool tracked = Retry(queue, fence, target);
+    if (repair)
+        *repair = { 0, input, target, false, released, tracked };
+    return tracked && released ? target : UINT64_MAX;
 }
 
 // The Vulkan queue is already waiting on the shared marker. Only fall back
@@ -36,19 +83,15 @@ UINT64 AbortSubmitted(Queue* queue, Fence* fence, Shared* shared, UINT64 input, 
 // This is an error path, never a wait in the normal submission sequence.
 template <class Queue, class Fence, class Execute>
 bool SubmitDeferred(Queue* queue, Fence* fence, Fence* shared, UINT64 input, UINT64 output,
-                    UINT64 marker, bool aborted, Execute execute)
+                    UINT64 marker, bool aborted, Execute execute, QueueRepair* repair = nullptr)
 {
-    const auto signal = [queue](Fence* f, UINT64 value) {
-        return queue->Signal(f, value) == S_OK || queue->Signal(f, value) == S_OK;
-    };
-    if (aborted)
-        return signal(fence, marker); // no input was submitted, no copy-back was requested
-
-    const bool ordered = queue->Wait(shared, input) == S_OK || queue->Wait(shared, input) == S_OK;
+    const bool ordered = !aborted && (queue->Wait(shared, input) == S_OK || queue->Wait(shared, input) == S_OK);
     if (ordered)
         execute();
-    const bool handed = ordered && signal(shared, output);
-    const bool tracked = signal(fence, marker);
+    const bool handed = aborted || (ordered && Retry(queue, shared, output));
+    const bool tracked = Retry(queue, fence, marker);
+    if (repair)
+        *repair = { input, output, marker, ordered, handed, tracked };
     if (!handed && (!ordered || tracked))
     {
         // A refused Wait means there was no D3D12 dispatch. Preserve the

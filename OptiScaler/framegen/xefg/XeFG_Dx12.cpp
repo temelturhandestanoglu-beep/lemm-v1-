@@ -2086,9 +2086,10 @@ bool XeFG_Dx12::Present()
     if (!((hudVersion & 1) && RecordOpaqueHud(fIndex, hudVersion)) && _hud213 && _hud213->enabled)
     {
         _hud213->started = false;
-        if (_swapChainContext && XeFGProxy::SetUiCompositionState() &&
+        // The regular UI path may already own the SDK state when opaque HUD processing stops.
+        if (_uiComposition || (_swapChainContext && XeFGProxy::SetUiCompositionState() &&
             XeFGProxy::SetUiCompositionState()(_swapChainContext, XEFG_SWAPCHAIN_UI_COMPOSITION_STATE_DISABLED) ==
-                XEFG_SWAPCHAIN_RESULT_SUCCESS)
+                XEFG_SWAPCHAIN_RESULT_SUCCESS))
         {
             _hud213->enabled = false;
             LOG_INFO("LemmyHUD active=0 tagged={}", _hud213->tagged);
@@ -2096,7 +2097,7 @@ bool XeFG_Dx12::Present()
         else
             LOG_WARN("LemmyHUD could not restore default UI composition");
     }
-    if (!(hudVersion & 1) && _hud213 && _uiFence && _hud213->Retired(_uiFence->GetCompletedValue()))
+    if (!(hudVersion & 1) && _hud213 && !_hud213->enabled && _uiFence && _hud213->Retired(_uiFence->GetCompletedValue()))
     {
         LOG_INFO("LemmyHUD released_bytes={}", _hud213->bytes);
         _hud213.reset();
