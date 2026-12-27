@@ -1,6 +1,10 @@
 # Odak • Sade V4 3,00
 
-## Güncel kayıt · 15 seri ve 59 aday
+## 16. seri sürüyor · Üç stil ve tek katsayı takımı
+
+[Üç stil için ortak çözümün sınırları](STYLEBOUND.md) 96 eğitim bölgesinde ölçüldü. Üç ek eşit sınır ve 20 bileşen için tek katsayı takımının yetersizliği kayıtlı matrislerde doğrulandı. 32 ve 44 boyutta çözüm var. Bu tanı son sınırlamayı ve hareketi içermiyor. Yeni aday eklenmedi. Sıradaki çalışma, P değişiminde renk farklarını koruyarak X ve Q’dan daha iyi bir merkez kestirmek.
+
+## Son tamamlanan kayıt · 15 seri ve 59 aday
 
 **3,00 geçmedi. V3 kullanımda kalıyor.** [Tek katkı deneylerinde](GAP.md) Galena düz koyu yüzeyde ortalama izi %46,85 ve dalgalanmayı %24,19 azalttı. Ortalama ışık hatası V3’ten %1,20 düşük, fakat 18 koşulun beşinde kayıp var. 192 çizgi koşulunda 256 yeni renk adımı görüldü. Dört yeni yöntemin de son duruş ve N1 hatası yüksek. 2,00 ve 1,00 bağımsız değerlendirmeye açılmadı.
 
