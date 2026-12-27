@@ -15,8 +15,14 @@ param(
     [switch]$NoPause
 )
 $ErrorActionPreference = 'Stop'
+$recovery = if ((Split-Path -Leaf $PSScriptRoot) -eq 'tools') {
+    Join-Path $PSScriptRoot '../lemmylevni/Recovery.ps1'
+} else { Join-Path $PSScriptRoot 'Recovery.ps1' }
+. $recovery
 
 function Pause-Exit([int]$code) {
+    if ($code -ne 0) { Undo-LmChanges }
+    Close-LmRecovery
     if (-not $NonInteractive -and -not $NoPause) {
         Write-Host ''
         Write-Host 'Press any key to exit...'
@@ -25,23 +31,7 @@ function Pause-Exit([int]$code) {
     exit $code
 }
 
-$undo = [Collections.Stack]::new()
 function Fail([string]$msg) {
-    # Restore this invocation only. Never remove a replacement made by another program.
-    while ($undo.Count) {
-        $item = $undo.Pop()
-        try {
-            Assert-InstallPath $item.Path
-            if ($item.Previous) { Assert-InstallPath $item.Previous }
-            if ($item.Hash -and (Get-Sha256 $item.Path) -ne $item.Hash) { throw 'File changed during setup' }
-            if (!$item.Previous) { [IO.File]::Delete($item.Path) }
-            elseif (!$item.Hash) { [IO.File]::Move($item.Previous, $item.Path) }
-            else { [IO.File]::Replace($item.Previous, $item.Path, [System.Management.Automation.Language.NullString]::Value) }
-        } catch {
-            Write-Host "Restore failed: $($item.Path) (backup: $($item.Previous)) $($_.Exception.Message)" -ForegroundColor Yellow
-        }
-    }
-
     Write-Host "ERROR: $msg" -ForegroundColor Red
     Write-Host ''
     Write-Host 'Install FAILED.' -ForegroundColor Red
@@ -260,6 +250,7 @@ if (!(Test-Path -LiteralPath $GameDir -PathType Container)) {
     Fail "Game folder not found: $GameDir"
 }
 $game = (Resolve-Path -LiteralPath $GameDir).Path
+Open-LmRecovery $game
 if (Test-Path -LiteralPath (Join-Path $game 'OptiScaler64\Lemmylevni-kurulum.txt')) {
     Fail '32 bit kurulum kaydı bulunan klasöre 64 bit kurulum yapılamaz.'
 }
@@ -548,25 +539,18 @@ foreach ($f in $toMove) {
     Assert-InstallPath $f.Path
     Assert-InstallPath $savedProxy
     [void][IO.Directory]::CreateDirectory($backup)
-    Move-Item -LiteralPath $f.Path -Destination $savedProxy -ErrorAction Stop
-    $undo.Push(@{ Path=$f.Path; Previous=$savedProxy; Hash=$null })
+    [IO.File]::Copy($f.Path,$savedProxy)
+    Set-LmTarget $f.Path -Remove -Expected (Get-Sha256 $savedProxy)
     Write-Host ("Moved {0} -> backup" -f $f.Name)
 }
 
 # Do not truncate an active file if the copy or write fails (e.g. full disk).
 function Write-Staged([string]$path, [scriptblock]$writer, [string]$hash = '') {
     Assert-InstallPath $path
-    $tempFile = Join-Path (Split-Path -Parent $path) ([IO.Path]::GetRandomFileName())
+    $tempFile = New-LmStage
     try {
         & $writer $tempFile
-        $written = Get-Sha256 $tempFile
-        if ($hash -and $written -ne $hash) { throw "File verification failed: $path" }
-        $previous = $null
-        if ([IO.File]::Exists($path)) {
-            $previous = Join-Path (Split-Path -Parent $path) ([IO.Path]::GetRandomFileName())
-            [IO.File]::Replace($tempFile, $path, $previous)
-        } else { [IO.File]::Move($tempFile, $path) }
-        $undo.Push(@{ Path=$path; Previous=$previous; Hash=$written })
+        Set-LmTarget $path -Expected $hash
     } finally { if ([IO.File]::Exists($tempFile)) { [IO.File]::Delete($tempFile) } }
 }
 
@@ -799,13 +783,6 @@ Write-Host "Wrote install record: $installMark" -ForegroundColor Green
 Install-One (Join-Path $release 'OptiScaler.dll') $Proxy $proxyPin
 
 Write-Host ''
-while ($undo.Count) {
-    $item = $undo.Pop()
-    # A moved proxy is a permanent backup. Only discard the transient Replace backup.
-    if ($item.Previous -and $item.Hash) {
-        try { [IO.File]::Delete($item.Previous) }
-        catch { Write-Host "Temporary backup kept: $($item.Previous)" -ForegroundColor Yellow }
-    }
-}
+Complete-LmChanges
 Write-Host 'Install SUCCEEDED.' -ForegroundColor Green
 Pause-Exit 0

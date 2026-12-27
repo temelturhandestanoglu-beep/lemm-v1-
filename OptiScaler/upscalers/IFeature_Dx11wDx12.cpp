@@ -5,6 +5,7 @@
 #include "IFeature_Dx11wDx12.h"
 
 #include <Util.h>
+#include <utility>
 #include <dlssnr/DlssNr.h>
 
 #include <Config.h>
@@ -16,6 +17,7 @@
 #include <with_dx12/with_dx12.h>
 #include <with_dx12/BridgeFence220.h>
 #include <misc/DeferredRelease.h>
+#include "BridgeWait221.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -180,6 +182,7 @@ bool IFeature_Dx11wDx12::ProcessDx11Textures(const NVSDK_NGX_Parameter* InParame
         return false;
     }
 
+    waitingOnAllocator = true;
     const auto allocatorFenceValue = Dx12CommandAllocatorFenceValue[commandFrame];
     const auto completedBefore = Dx12Fence->GetCompletedValue();
     if (completedBefore == UINT64_MAX)
@@ -224,6 +227,7 @@ bool IFeature_Dx11wDx12::ProcessDx11Textures(const NVSDK_NGX_Parameter* InParame
     }
 
     result = Dx12CommandAllocator[commandFrame]->Reset();
+    waitingOnAllocator = false;
     if (result != S_OK)
     {
         LOG_ERROR("CommandAllocator Reset error for frame {}, allocator fence {}, completed {}: {:X}", commandFrame,
@@ -252,6 +256,8 @@ bool IFeature_Dx11wDx12::Init(ID3D11Device* InDevice, ID3D11DeviceContext* InCon
 {
     LOG_FUNC();
 
+    if (bridgeFailed)
+        return false;
     if (IsInited())
         return true;
 
@@ -294,49 +300,71 @@ bool IFeature_Dx11wDx12::Init(ID3D11Device* InDevice, ID3D11DeviceContext* InCon
     // So: open the list, let Init record into it, submit it, and wait. The wait is not optional --
     // the first Evaluate resets this same allocator, and doing that under work still in flight is a
     // device removal rather than a bad picture.
-    HRESULT prep = Dx12CommandAllocator[0]->Reset();
-
-    if (prep != S_OK)
-        LOG_WARN("Init: allocator reset before feature creation failed: {:X}", (UINT) prep);
-
-    prep = Dx12CommandList[0]->Reset(Dx12CommandAllocator[0], nullptr);
-
-    if (prep != S_OK)
-        LOG_WARN("Init: command list reset before feature creation failed: {:X}", (UINT) prep);
-
+    if (Dx12CommandQueue == nullptr || FAILED(Dx12CommandAllocator[0]->Reset()) ||
+        FAILED(Dx12CommandList[0]->Reset(Dx12CommandAllocator[0], nullptr)))
+    {
+        LOG_ERROR("Bridge init: cannot prepare command list");
+        bridgeFailed = true;
+        return false;
+    }
     const bool initialised = dx12Feature->Init(_dx11on12Device, Dx12CommandList[0], InParameters);
+    if (FAILED(Dx12CommandList[0]->Close()))
+    {
+        LOG_ERROR("Bridge init: cannot close command list");
+        bridgeFailed = true;
+        return false;
+    }
 
+    ID3D12CommandList* lists[] = { Dx12CommandList[0] };
+    Dx12CommandQueue->ExecuteCommandLists(1, lists);
+    const UINT64 target = ++Dx12FenceValue;
+    Dx12CommandAllocatorFenceValue[0] = target;
+    const auto hr = Dx12CommandQueue->Signal(Dx12Fence, target);
+    const auto wait = FAILED(hr) ? WAIT_FAILED : BridgeWait221::Wait(Dx12Fence, Dx12FenceEvent, target);
+    if (wait != WAIT_OBJECT_0)
+    {
+        LOG_ERROR("Bridge init: upload unconfirmed, hr={:X}, wait={:X}, retiring feature", (UINT) hr, (UINT) wait);
+        bridgeFailed = true;
+        return false;
+    }
     SetInit(initialised);
+    return initialised && IsInited();
+}
 
-    if (Dx12CommandList[0]->Close() == S_OK && Dx12CommandQueue != nullptr)
-    {
-        ID3D12CommandList* lists[] = { Dx12CommandList[0] };
-        Dx12CommandQueue->ExecuteCommandLists(1, lists);
+// Copy and cross-API synchronization use the process-wide Dx11WithDx12 binding.
+// A second feature can change that binding even when our own context is unchanged.
+bool IFeature_Dx11wDx12::RefreshDx11Context(ID3D11DeviceContext4* dc)
+{
+    auto* gpu = WithDx12::GetD3D12Device();
+    if (!dc || !gpu || !Dx12CommandQueue || WithDx12::GetD3D12CommandQueue() != Dx12CommandQueue)
+        return false;
 
-        // Recorded against allocator 0, so allocator 0 must not be reset until this has retired. That
-        // is what Dx12CommandAllocatorFenceValue is for, and ProcessDx11Textures already honours it.
-        const UINT64 signalled = ++Dx12FenceValue;
+    const auto bound = [&] {
+        return Dx11WithDx12::GetD3D11DeviceContext() == dc && Dx11WithDx12::GetD3D11Device() == Dx11Device &&
+               Dx11WithDx12::GetD3D12CommandQueue() == Dx12CommandQueue && Dx11WithDx12::GetD3D12Device() == gpu;
+    };
+    if (dc == Dx11DeviceContext && bound() &&
+        (!ResourceCache.Generation || ResourceCache.Generation == Dx11WithDx12::CacheGeneration))
+        return true;
 
-        if (Dx12CommandQueue->Signal(Dx12Fence, signalled) == S_OK)
-        {
-            Dx12CommandAllocatorFenceValue[0] = signalled;
+    // Init can invalidate the shared textures. Never drop them under a live queue.
+    const auto completed = Dx12Fence->GetCompletedValue();
+    if (completed == UINT64_MAX || completed < Dx12FenceValue)
+        return false;
+    ID3D11Device* owner = nullptr;
+    dc->GetDevice(&owner);
+    const bool sameDevice = owner && owner == Dx11Device;
+    if (owner)
+        owner->Release();
+    if (!sameDevice)
+        return false;
 
-            if (Dx12Fence->GetCompletedValue() < signalled &&
-                Dx12Fence->SetEventOnCompletion(signalled, Dx12FenceEvent) == S_OK)
-            {
-                WaitForSingleObject(Dx12FenceEvent, INFINITE);
-            }
-        }
-
-        LOG_INFO("Init: feature creation work submitted and waited on (fence {})", signalled);
-    }
-    else
-    {
-        LOG_WARN("Init: could not submit the feature creation work; a feature that records during "
-                 "creation will be missing it");
-    }
-
-    return IsInited();
+    if (!bound())
+        Dx11WithDx12::Init(Dx11Device, dc, gpu, Dx12CommandQueue);
+    if (!bound())
+        return false;
+    Dx11DeviceContext = dc;
+    return true;
 }
 
 bool IFeature_Dx11wDx12::Evaluate(ID3D11DeviceContext* InDeviceContext, NVSDK_NGX_Parameter* InParameters)
@@ -349,35 +377,28 @@ bool IFeature_Dx11wDx12::Evaluate(ID3D11DeviceContext* InDeviceContext, NVSDK_NG
     if (!IsInited())
         return false;
 
-    ID3D11DeviceContext4* dc;
+    ID3D11DeviceContext4* dc = nullptr;
     auto result = InDeviceContext->QueryInterface(IID_PPV_ARGS(&dc));
-
-    ScopedGpuTime_Dx11 scopedGpuTime(UpscalerTime.get(), InDeviceContext);
 
     if (result != S_OK)
     {
         LOG_ERROR("QueryInterface error: {0:x}", result);
         return false;
     }
-
-    if (dc != Dx11DeviceContext)
+    const bool bound = RefreshDx11Context(dc);
+    if (dc)
+        dc->Release();
+    if (!bound)
     {
-        LOG_WARN("Dx11DeviceContext changed!");
-        ReleaseSharedResources();
-        Dx11DeviceContext = dc;
-
-        if (!CreateD3D12Objects())
-        {
-            LOG_ERROR("Failed to recreate Dx11wDx12 D3D12 objects after context change");
-            if (dc != nullptr)
-                dc->Release();
-            return false;
-        }
+        LOG_ERROR("DX11 bridge: context or queue changed without a safe handover, switching to native FSR");
+        Dx11WithDx12::ClearLastPreparedUpscalerFrameState(ResourceCache);
+        bridgeFailed = true;
+        State::Instance().newBackend = Upscaler::FSR22;
+        State::Instance().changeBackend[Handle()->Id] = true;
+        return false;
     }
 
-    if (dc != nullptr)
-        dc->Release();
-
+    ScopedGpuTime_Dx11 scopedGpuTime(UpscalerTime.get(), InDeviceContext);
     const auto commandFrame = (UINT) (_frameCount % DX11WDX12_COMMAND_BUFFER_COUNT);
     const auto resourceFrame = (UINT) (_frameCount % DX11_WITH_DX12_CACHED_FRAMES);
     auto cmdList = Dx12CommandList[commandFrame];
@@ -470,6 +491,12 @@ bool IFeature_Dx11wDx12::Evaluate(ID3D11DeviceContext* InDeviceContext, NVSDK_NG
     {
         if (!ProcessDx11Textures(InParameters))
         {
+            if (waitingOnAllocator)
+            {
+                bridgeFailed = true;
+                State::Instance().newBackend = Upscaler::FSR22;
+                State::Instance().changeBackend[Handle()->Id] = true;
+            }
             LOG_ERROR("Can't process Dx11 textures!");
             break;
         }
@@ -566,6 +593,9 @@ bool IFeature_Dx11wDx12::Evaluate(ID3D11DeviceContext* InDeviceContext, NVSDK_NG
         if (result != S_OK)
         {
             LOG_ERROR("Dx12CommandQueue Signal failed for feature fence {}: {:X}", fenceValue, (UINT) result);
+            bridgeFailed = true;
+            State::Instance().newBackend = Upscaler::FSR22;
+            State::Instance().changeBackend[Handle()->Id] = true;
             dx12EvalResult = false;
         }
         else
@@ -686,6 +716,8 @@ bool IFeature_Dx11wDx12::BaseInit(ID3D11Device* InDevice, ID3D11DeviceContext* I
         return false;
     }
 
+    // Keep the original queue alive even if another feature replaces the shared binding.
+    ownerQueue = Dx12CommandQueue;
     Dx12CommandListType = WithDx12::GetD3D12CommandListType();
 
     if (!CreateD3D12Objects())
@@ -709,6 +741,45 @@ IFeature_Dx11wDx12::~IFeature_Dx11wDx12()
     if (State::Instance().isShuttingDown)
         return;
 
+    if (bridgeFailed && Dx12Fence && Dx12FenceValue && Dx12Fence->GetCompletedValue() < Dx12FenceValue)
+    {
+        struct Pending
+        {
+            ComPtr<ID3D12CommandQueue> queue;
+            ComPtr<ID3D12Fence> fence;
+            ComPtr<ID3D12GraphicsCommandList> lists[DX11WDX12_COMMAND_BUFFER_COUNT];
+            ComPtr<ID3D12CommandAllocator> allocators[DX11WDX12_COMMAND_BUFFER_COUNT];
+            std::unique_ptr<IFeature_Dx12> backend;
+            Dx11WithDx12::D3D11_UPSCALER_RESOURCE_CACHE_C cache {};
+            UINT64 target = 0;
+            HANDLE event = nullptr;
+            bool Finished() const { return fence->GetCompletedValue() >= target; }
+            ~Pending()
+            {
+                if (event)
+                    CloseHandle(event);
+                Dx11WithDx12::ResetUpscalerResourceCache(cache);
+            }
+        };
+        auto* pending = new Pending;
+        pending->queue = std::move(ownerQueue);
+        pending->fence.Attach(std::exchange(Dx12Fence, nullptr));
+        pending->target = Dx12FenceValue;
+        pending->event = std::exchange(Dx12FenceEvent, nullptr);
+        pending->backend = std::move(dx12Feature);
+        pending->cache = ResourceCache;
+        ResourceCache = {};
+        for (size_t i = 0; i < DX11WDX12_COMMAND_BUFFER_COUNT; ++i)
+        {
+            pending->lists[i].Attach(std::exchange(Dx12CommandList[i], nullptr));
+            pending->allocators[i].Attach(std::exchange(Dx12CommandAllocator[i], nullptr));
+        }
+        // A failed Signal may have been transient. The old backend will never submit again.
+        if (pending->queue)
+            pending->queue->Signal(pending->fence.Get(), pending->target);
+        BridgeWait221::Poll(pending);
+        return;
+    }
     ReleaseSharedResources();
     Dx11WithDx12::ResetUpscalerResourceCache(ResourceCache);
 }

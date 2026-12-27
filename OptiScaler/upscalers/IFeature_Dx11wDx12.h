@@ -6,6 +6,7 @@
 #include <with_dx12/dx11_with_dx12.h>
 
 #include <d3d12.h>
+#include <wrl/client.h>
 #include <d3d11_4.h>
 #include <dxgi1_6.h>
 
@@ -14,6 +15,10 @@
 class IFeature_Dx11wDx12 : public virtual IFeature_Dx11
 {
   private:
+    bool bridgeFailed = false;
+    bool waitingOnAllocator = false;
+    Microsoft::WRL::ComPtr<ID3D12CommandQueue> ownerQueue;
+    bool RefreshDx11Context(ID3D11DeviceContext4* dc);
     std::vector<DetailedGpuTime> detailedGpuTimes;
 
     template <typename F, typename Default> auto CallFeature(F&& f, Default&& def)
@@ -177,7 +182,7 @@ class IFeature_Dx11wDx12 : public virtual IFeature_Dx11
     };
     bool IsInited() override
     {
-        return CallFeature([](auto f) { return f->IsInited(); }, bool {});
+        return !bridgeFailed && CallFeature([](auto f) { return f->IsInited(); }, bool {});
     }
     float Sharpness() override
     {

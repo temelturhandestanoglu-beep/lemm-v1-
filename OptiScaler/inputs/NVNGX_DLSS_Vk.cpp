@@ -886,6 +886,17 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice
         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
         bool inited = deviceContext->Init(vkInstance, vkPD, InDevice, InCmdList, vkGIPA, vkGDPA, InParameters);
 
+        if (!inited && deviceContext->BridgeFailed())
+        {
+            auto& context = VkContexts[handleId];
+            context.pendingBridges.emplace_back(std::move(context.feature));
+            LOG_WARN("Vulkan bridge init failed, trying native FSR 2.2");
+            if (!FeatureProvider_Vk::GetFeature(Upscaler::FSR22, handleId, InParameters, &context.feature))
+                return NVSDK_NGX_Result_FAIL_PlatformError;
+            deviceContext = context.feature.get();
+            inited = deviceContext->Init(vkInstance, vkPD, InDevice, InCmdList, vkGIPA, vkGDPA, InParameters);
+        }
+
         // OpenRR that does not start: Ray Reconstruction goes to what it had without it
         if (!inited && deviceContext->GetUpscalerType() == Upscaler::OpenNrRr)
         {
@@ -980,15 +991,35 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_ReleaseFeature(NVSDK_NGX_Handle*
     if (!shutdown)
         LOG_INFO("releasing feature with id {0}", handleId);
 
-    if (auto deviceContext = VkContexts[handleId].feature.get(); deviceContext)
+    auto& context = VkContexts[handleId];
+    auto* deviceContext = context.feature.get();
+    if (deviceContext || !context.pendingBridges.empty())
     {
         if (deviceContext == State::Instance().currentFeature)
             State::Instance().currentFeature = nullptr;
 
-        if (auto device = deviceContext->GetDevice(); device != VK_NULL_HANDLE)
-            vkDeviceWaitIdle(device);
+        // The game can release this handle between the switch phases, when the
+        // new feature does not exist yet. Never start a device wait in that gap.
+        const auto device = deviceContext ? deviceContext->GetDevice() : VK_NULL_HANDLE;
+        if (deviceContext && deviceContext->BridgeFailed())
+            context.pendingBridges.emplace_back(std::move(context.feature));
+        if (device != VK_NULL_HANDLE && FeatureProvider_Vk::CanDrain(context, device))
+        {
+            if (vkDeviceWaitIdle(device) == VK_SUCCESS)
+                context.pendingBridges.clear();
+        }
+        if (!context.pendingBridges.empty())
+        {
+            // No later call on this handle can prove completion or that its VkDevice
+            // still exists. Do not destroy live resources or post a stale callback.
+            LOG_ERROR("Vulkan bridge still blocked at handle release, retaining unconfirmed GPU objects until exit");
+            for (auto& pending : context.pendingBridges)
+                (void) pending.release();
+            (void) context.feature.release();
+        }
 
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        if (deviceContext)
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
 
         VkContexts[handleId].feature.reset();
         auto it = std::find_if(VkContexts.begin(), VkContexts.end(),

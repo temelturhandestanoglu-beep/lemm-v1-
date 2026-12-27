@@ -1,4 +1,5 @@
 #pragma once
+#include <vector>
 
 template <typename FeatureType> struct ContextData
 {
@@ -13,4 +14,7 @@ template <typename FeatureType> struct ContextData
     int createFlags = 0, createQuality = 0;
     int changeBackendCounter = 0;
     UINT64 lastEvalFrame = 0;
+    // Used only by Vulkan interop after a failed D3D12 wait. Ownership stays
+    // with the same NGX handle, never with a delayed thread or a raw VkDevice.
+    std::vector<std::unique_ptr<FeatureType>> pendingBridges;
 };

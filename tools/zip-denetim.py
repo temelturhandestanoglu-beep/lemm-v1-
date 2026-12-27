@@ -36,7 +36,7 @@ def main(argv):
         if len(names) != len({n.casefold() for n in names}):
             problems.append('entry names repeat (ignoring case)')
         title = z.read('OKU.md').decode('utf-8-sig').splitlines()[:1] if 'OKU.md' in names else []
-        candidate = title == ['# Lemmylevni 2.1.20']
+        candidate = title == ['# Lemmylevni 2.1.21']
         if not candidate and (os.environ.get('LEMMY_217_CI_ZIP') or renodx217.own(names)):
             problems.append('missing or unrecognized installer version')
         if candidate:

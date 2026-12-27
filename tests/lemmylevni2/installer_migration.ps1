@@ -11,7 +11,7 @@ foreach ($fn in $ast.FindAll({param($n)
     $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
     $n.Name -in @('MotorSec', 'IniOku', 'IniYaz', 'AktifDosya', 'Sha256', 'Kopyala', 'DosyaYaz', 'NvDosyaBizim', 'Yazilabilir', 'GeriAl', 'Yaz')
 }, $true)) { . ([scriptblock]::Create($fn.Extent.Text)) }
-$geriAl = [Collections.Stack]::new()
+. (Join-Path $root 'lemmylevni/Recovery.ps1')
 $Motor = 'koru'
 $exe = (Get-Process -Id $PID).Path
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('nr-migration-' + [guid]::NewGuid().ToString('N'))
@@ -40,11 +40,14 @@ try {
         if ($old -ne 'fresh') { Put "game-$i/OptiScaler.ini" $original }
         $engine = MotorSec (IniOku $ini 'DlssNr' 'NrBackend')
         if ($engine -ne $expected) { throw "x86 mapping failed for $old" }
-        $testIni = Join-Path $temp 'x86.ini'
-        Put 'x86.ini' $original
+        $testIni = Join-Path $temp 'OptiScaler.ini'
+        Open-LmRecovery $temp
+        Put 'OptiScaler.ini' $original
         IniYaz $testIni 'DlssNr' ([ordered]@{NrBackend=$engine})
         if ((IniOku $testIni 'DlssNr' 'NrBackend') -ne $expected -or (IniOku $testIni 'DlssNr' 'Enabled') -ne 'false' -or
             (IniOku $testIni 'XeFG' 'InterpolationCount') -ne '3') { throw "x86 settings failed for $old" }
+        Complete-LmChanges
+        Close-LmRecovery
         $setup = Join-Path $root 'tools/install-amd-presr.ps1'
         $output = & $exe -NoProfile -ExecutionPolicy Bypass -File $setup -Root $inputDir -GameDir $game -NonInteractive -NoPause
         if ($LASTEXITCODE -ne 0) { throw ($output -join "`n") }
@@ -84,6 +87,7 @@ try {
     if ((NvDosyaBizim $dll 'nvngx_dlssg.dll' $known) -or (NvDosyaBizim $dll 'nvngx_dlssg.dll' @{})) {
         throw 'changed or untracked DLL accepted'
     }
+    Open-LmRecovery (Split-Path -Parent $dll)
     foreach ($mode in 'partial', 'hash') {
         $failed = $false
         try {
@@ -93,6 +97,7 @@ try {
                 if ($mode -eq 'partial') { throw 'interrupted' }
             } $known['nvngx_dlssg.dll']
         } catch { $failed = $true }
+        Undo-LmChanges
         if (!$failed -or [IO.File]::ReadAllText($dll) -ne 'replacement from game' -or
             @(Get-ChildItem -LiteralPath (Split-Path -Parent $dll) -File).Count -ne 1) { throw "staging failed: $mode" }
     }
@@ -128,14 +133,18 @@ try {
     Put 'upgrade/d3d9.dll' 'old mod'
     Put 'upgrade/dxgi.dll' 'before mod'
     Put 'upgrade/opengl32.dll' 'other mod'
+    Close-LmRecovery
+    Open-LmRecovery $oyun
     # Simulate a later proxy failure. The previous mod and user files must survive.
     Kopyala (Join-Path $inputDir 'OptiScaler.dll') 'd3d9.dll'
     Kopyala (Join-Path $inputDir 'OptiScaler.dll') 'dxgi.dll'
-    Kopyala (Join-Path $inputDir 'OptiScaler.dll') 'new.dll'
+    Kopyala (Join-Path $inputDir 'OptiScaler.dll') 'OptiScaler64/new.dll'
     GeriAl
     if ([IO.File]::ReadAllText((Join-Path $oyun 'd3d9.dll')) -ne 'old mod' -or
         [IO.File]::ReadAllText((Join-Path $oyun 'dxgi.dll')) -ne 'before mod' -or
-        [IO.File]::Exists((Join-Path $oyun 'new.dll'))) { throw 'x86 rollback failed' }
+        [IO.File]::Exists((Join-Path $oyun 'OptiScaler64/new.dll'))) { throw 'x86 rollback failed' }
+    Close-LmRecovery
+    Open-LmRecovery $oyun
     $kurulanlar.Clear()
     $guncellemeler.Clear()
     $ozetler.Clear()
@@ -145,6 +154,8 @@ try {
     foreach ($dll in 'd3d9.dll','dxgi.dll','opengl32.dll') {
         Kopyala (Join-Path $inputDir 'OptiScaler.dll') $dll
     }
+    Complete-LmChanges
+    Close-LmRecovery
     Put 'upgrade/opengl32.dll' 'user edit'
     $lines = @('ini=korundu', "yedek=$yedekAdi") +
         ($kurulanlar | ForEach-Object { "dosya=$_" }) +

@@ -41,10 +41,11 @@ mock = r"""
 constexpr int NVSDK_NGX_Result_Success=0, NVSDK_NGX_ENGINE_TYPE_UNREAL=1;
 constexpr int D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=1, D3D12_RESOURCE_STATE_UNORDERED_ACCESS=2;
 constexpr int D3D12_RESOURCE_STATE_RENDER_TARGET=3;
+constexpr unsigned D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET=1, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS=4;
 constexpr int DXGI_FORMAT_R16G16B16A16_FLOAT=1, DXGI_FORMAT_R11G11B10_FLOAT=2, DXGI_FORMAT_R32G32B32A32_FLOAT=3;
 using D3D12_RESOURCE_STATES=int;
 struct ID3D12Resource {
-    struct Desc { uint64_t Width=2560; unsigned Height=1440; int Format=0; } d;
+    struct Desc { uint64_t Width=2560; unsigned Height=1440; int Format=0; unsigned Flags=5; } d;
     Desc GetDesc() const {return d;}
 };
 struct ID3D12GraphicsCommandList {};
@@ -58,7 +59,7 @@ struct NVSDK_NGX_Parameter {
     }
 };
 void TryGetNGXVoidPointer(NVSDK_NGX_Parameter& p,const char* k,ID3D12Resource*& r){r=p.textures[k];}
-int Barrier(int,int d){return d;}
+int Barrier(int overrideValue,int d){return overrideValue ? overrideValue : d;}
 struct Config {
     int ColorResourceBarrier=0,MVResourceBarrier=0,DepthResourceBarrier=0,ExposureResourceBarrier=0,OutputResourceBarrier=0;
     static Config* Instance(){static Config c;return &c;}
@@ -71,7 +72,7 @@ struct State {
     bool isShuttingDown=false;
     static State& Instance(){static State state; return state;}
 };
-namespace DlssNr::AmdBridge { bool HasReplacement(NVSDK_NGX_Parameter*){return false;} }
+namespace DlssNr::AmdBridge { bool replaced=false; bool HasReplacement(NVSDK_NGX_Parameter*){return replaced;} }
 namespace Util { void GetDeviceRemovedReason(ID3D12Device*){} }
 namespace OpenSr { unsigned blocked=0;void Block(const std::string&){++blocked;} }
 enum ImGuiToastType { Warning };
@@ -159,7 +160,10 @@ struct OpenSrFeatureDx12 : IFeature {
     unsigned TargetWidth()const{return 2560;}
     unsigned TargetHeight()const{return 1440;}
     bool _hasColor=false,_hasDepth=false,_hasMV=false,_hasOutput=false,_hasExposure=false;
-    void ResourceBarrier(ID3D12GraphicsCommandList*,ID3D12Resource*,int,int){++barriers;}
+    std::map<ID3D12Resource*,std::vector<std::pair<int,int>>> moves;
+    void ResourceBarrier(ID3D12GraphicsCommandList*,ID3D12Resource* r,int from,int to){
+        ++barriers; moves[r].emplace_back(from,to);
+    }
     ~OpenSrFeatureDx12();
     bool EvaluateInternal(ID3D12GraphicsCommandList*,NVSDK_NGX_Parameter*);
 """
@@ -200,6 +204,29 @@ struct Trial{
     }
 };
 int main(){
+    for(int unreal=0;unreal!=4;++unreal) for(unsigned flags=0;flags!=8;++flags)
+    for(int replaced=0;replaced!=2;++replaced) for(int manual=0;manual!=2;++manual){
+        Trial t;
+        State::Instance().NVNGX_Engine=unreal==1;
+        State::Instance().gameEngine=unreal==2;
+        State::Instance().gameQuirks=unreal==3;
+        t.color.d.Flags=t.motion.d.Flags=flags;
+        DlssNr::AmdBridge::replaced=replaced;
+        Config::Instance()->ColorResourceBarrier=manual?10:0;
+        Config::Instance()->MVResourceBarrier=manual?12:0;
+        assert(t.draw(1280,720));
+        auto check=[&](ID3D12Resource& r,int from){
+            auto& m=t.sr.moves[&r];
+            if(from==1){assert(m.empty());return;}
+            assert(m.size()==2 && m[0]==std::make_pair(from,1) && m[1]==std::make_pair(1,from));
+        };
+        check(t.color,replaced?1:manual?10:unreal&&(flags&1)?3:1);
+        check(t.motion,manual?12:unreal&&(flags&4)?2:1);
+        assert(t.sr.moves[&t.depth].empty() && t.sr.moves[&t.out].empty());
+    }
+    *Config::Instance()={};
+    DlssNr::AmdBridge::replaced=false;
+    puts("PASS OpenSR 128 Unreal flag, replacement, manual state and roundtrip combinations");
     { // Delayed GPU work, delayed release and poll. No user thread is slept.
         Trial t;
         assert(t.draw(1280,720) && t.draw(1920,1080));

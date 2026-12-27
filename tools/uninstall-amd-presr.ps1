@@ -7,8 +7,14 @@ param(
     [switch]$RemoveBackups
 )
 $ErrorActionPreference = 'Stop'
+$recovery = if ((Split-Path -Leaf $PSScriptRoot) -eq 'tools') {
+    Join-Path $PSScriptRoot '../lemmylevni/Recovery.ps1'
+} else { Join-Path $PSScriptRoot 'Recovery.ps1' }
+. $recovery
 
 function Pause-Exit([int]$code) {
+    if ($code -ne 0) { Undo-LmChanges }
+    Close-LmRecovery
     if (-not $NonInteractive -and -not $NoPause) {
         Write-Host ''
         Write-Host 'Press any key to exit...'
@@ -52,6 +58,7 @@ if (!(Test-Path -LiteralPath $GameDir -PathType Container)) {
     Fail "Game folder not found: $GameDir"
 }
 $game = (Resolve-Path -LiteralPath $GameDir).Path
+Open-LmRecovery $game
 
 if (Test-Path -LiteralPath (Join-Path $game 'OptiScaler64\Lemmylevni-kurulum.txt')) {
     Fail '32 bit kurulum kaydı var. İşlem yapılmadı.'
@@ -303,7 +310,7 @@ function Remove-SafeFile([string]$path, [string]$why) {
     }
     try {
         if (Test-Path -LiteralPath $path -PathType Leaf) {
-            Remove-Item -LiteralPath $path -Force
+            Set-LmTarget $path -Remove
             $deleted.Add("$path  ($why)")
         }
     } catch {
@@ -384,5 +391,6 @@ if ($errors.Count -gt 0) {
 }
 
 Write-Host ''
+Complete-LmChanges
 Write-Host 'Uninstall SUCCEEDED.' -ForegroundColor Green
 Pause-Exit 0

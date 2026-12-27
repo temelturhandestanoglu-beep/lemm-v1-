@@ -93,12 +93,16 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
         uint32_t frame = 0;
         uint64_t waitValue = 0, completeValue = 0, frameCount = 0;
         VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
-        std::atomic<bool> queued { false };
+        std::atomic<bool> queued { false }, running { false }, aborted { false };
     };
     bool deferSubmit = false;
     DeferredSubmit deferredSubmit[VKDX12_BUFFER_COUNT];
     static void Settled(void* context, bool aborted);
 
+    std::atomic<bool> bridgeFailed { false };
+    UINT64 cancelledTarget = 0;
+    ID3D12Fence* initFence = nullptr;
+    UINT64 lastCopyBack[VKDX12_BUFFER_COUNT] {};
     std::vector<DetailedGpuTime> detailedGpuTimes;
 
     // Copy shaders
@@ -161,6 +165,8 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
 
     API Api() const override { return API::DX12; }
     bool IsWithDx12() override { return true; }
+    bool BridgeFailed() const override { return bridgeFailed; }
+    bool BridgeRetired() const override;
     VkDevice GetDevice() const override { return VulkanDevice; }
 
     std::optional<double> ReadUpscalerTime(void* unused) override
@@ -268,7 +274,7 @@ class IFeature_VkwDx12 : public virtual IFeature_Vk
     };
     bool IsInited() override
     {
-        return CallFeature([](auto f) { return f->IsInited(); }, bool {});
+        return !bridgeFailed && CallFeature([](auto f) { return f->IsInited(); }, bool {});
     }
     float Sharpness() override
     {

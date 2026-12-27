@@ -667,8 +667,15 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
     const auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     const auto uav = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
     const bool amdReplacement = DlssNr::AmdBridge::HasReplacement(InParameters);
-    const auto colorState = amdReplacement ? read : Barrier(cfg.ColorResourceBarrier, unreal ? D3D12_RESOURCE_STATE_RENDER_TARGET : read);
-    const auto motionState = Barrier(cfg.MVResourceBarrier, unreal ? uav : read);
+    // Engine identification is only a hint. Unreal plug-ins can hand us read-only copies
+    // instead of the original render target or writable motion image. The flags can rule
+    // those states out, never prove the current state. Preserve explicit INI overrides.
+    const bool mayRender = unreal && !amdReplacement &&
+                           (color->GetDesc().Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET) != 0;
+    const bool mayWrite = unreal && (motion->GetDesc().Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS) != 0;
+    const auto colorState =
+        amdReplacement ? read : Barrier(cfg.ColorResourceBarrier, mayRender ? D3D12_RESOURCE_STATE_RENDER_TARGET : read);
+    const auto motionState = Barrier(cfg.MVResourceBarrier, mayWrite ? uav : read);
     const auto depthState = Barrier(cfg.DepthResourceBarrier, read);
     const auto exposureState = Barrier(cfg.ExposureResourceBarrier, read);
     const auto outputState = Barrier(cfg.OutputResourceBarrier, uav);

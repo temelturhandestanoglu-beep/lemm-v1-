@@ -17,6 +17,7 @@
 
 #include <misc/IdentifyGpu.h>
 #include <misc/DeferredRelease.h>
+#include "BridgeWait221.h"
 
 #include <magic_enum.hpp>
 #include <detours/detours.h>
@@ -1010,17 +1011,25 @@ bool IFeature_VkwDx12::ProcessVulkanTextures(VkCommandBuffer InCmdList, const NV
 
     LOG_DEBUG("Upscaling command buffer: {:X}, frame: {}", (size_t) InCmdList, frame);
 
-    // Only wait if we're more than 1 frame behind (triple buffering protection)
-    uint64_t lastFrameToWaitFor = (_frameCount > 1) ? (_frameCount - 1) : 0;
-    if (Dx12Fence->GetCompletedValue() < lastFrameToWaitFor)
+    // Keep the existing previous-frame cadence. Check completion even when a
+    // stale event from an earlier registration wakes us up.
+    // Queue markers start at one. Zero is the fence's initial value, not evidence of work.
+    const UINT64 target = _frameCount > 1 ? UINT64(_frameCount) : 0;
+    const auto wait = BridgeWait221::Wait(Dx12Fence, Dx12FenceEvent, target);
+    if (wait != WAIT_OBJECT_0)
     {
-        // Only wait for N-1 frame, not current frame
-        Dx12Fence->SetEventOnCompletion(lastFrameToWaitFor, Dx12FenceEvent);
-        WaitForSingleObject(Dx12FenceEvent, INFINITE);
+        LOG_ERROR("Vulkan bridge: previous frame {} unconfirmed ({:X}), switching to native FSR", target, (UINT) wait);
+        bridgeFailed = true;
+        State::Instance().newBackend = Upscaler::FSR22;
+        State::Instance().changeBackend[Handle()->Id] = true;
+        return false;
     }
-
-    Dx12CommandAllocator[frame]->Reset();
-    Dx12CommandList[frame]->Reset(Dx12CommandAllocator[frame], nullptr);
+    if (FAILED(Dx12CommandAllocator[frame]->Reset()) ||
+        FAILED(Dx12CommandList[frame]->Reset(Dx12CommandAllocator[frame], nullptr)))
+    {
+        LOG_ERROR("Vulkan bridge: could not reset the completed D3D12 slot");
+        return false;
+    }
 
 #pragma region Extract Vulkan Resources
 
@@ -1671,7 +1680,8 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer)
         deferred.frame = frame;
         deferred.waitValue = pendingResourceCopyValue;
         deferred.completeValue = d3d12CompleteValue;
-        deferred.frameCount = _frameCount;
+        deferred.frameCount = UINT64(_frameCount) + 1;
+        deferred.aborted = false;
         deferred.commandBuffer = InCmdBuffer;
         deferred.queued = true;
         submission.settled = &Settled;
@@ -1687,6 +1697,7 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer)
 
     if (deferSubmit)
     {
+        lastCopyBack[frame] = copyBackValue;
         UpscalerTime->SubmitInterop(vkSemaphoreCopyBack[frame], copyBackValue);
         pendingResourceCopyValue = 0;
         return true;
@@ -1708,15 +1719,11 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer)
     {
         Vulkan_wDx12::CancelPendingSubmission(InCmdBuffer);
 
-        // The queue wait has already been accepted. If a later queue operation fails, removing the Vulkan-side
-        // transaction without releasing this wait would permanently strand the D3D12 queue. CPU-signaling the
-        // resource-copy fence is safe for the abort path: only OptiScaler's private shared-copy resources can be
-        // consumed by the queued D3D12 work, and no Vulkan copy-back submit will be injected afterwards.
-        HRESULT unblockResult = dx12FenceTextureCopy[frame]->Signal(pendingResourceCopyValue);
-        if (unblockResult != S_OK)
-        {
-            LOG_ERROR("Failed to release aborted Vulkan w/Dx12 queue wait: {0:x}", unblockResult);
-        }
+        cancelledTarget = BridgeWait221::AbortSubmitted(Dx12CommandQueue, Dx12Fence, dx12FenceTextureCopy[frame],
+                                                         pendingResourceCopyValue, UINT64(_frameCount));
+        bridgeFailed = true;
+        if (cancelledTarget == UINT64_MAX)
+            LOG_ERROR("Vulkan bridge: cannot confirm cancellation on the D3D12 queue");
     };
 
     result = Dx12CommandQueue->Signal(dx12FenceTextureCopy[frame], d3d12CompleteValue);
@@ -1727,7 +1734,7 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer)
         return false;
     }
 
-    result = Dx12CommandQueue->Signal(Dx12Fence, _frameCount);
+    result = Dx12CommandQueue->Signal(Dx12Fence, UINT64(_frameCount) + 1);
     if (result != S_OK)
     {
         LOG_ERROR("Dx12CommandQueue->Signal failed: {0:x}", result);
@@ -1735,6 +1742,8 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer)
         return false;
     }
 
+    // A cancelled transaction never reaches its copy-back semaphore.
+    lastCopyBack[frame] = copyBackValue;
     // Publish the query completion marker only after the whole transaction was prepared successfully.
     UpscalerTime->SubmitInterop(vkSemaphoreCopyBack[frame], copyBackValue);
 
@@ -1744,22 +1753,30 @@ bool IFeature_VkwDx12::CopyBackOutput(VkCommandBuffer InCmdBuffer)
     return true;
 }
 
-void IFeature_VkwDx12::Settled(void* context, bool)
+void IFeature_VkwDx12::Settled(void* context, bool aborted)
 {
     auto& deferred = *static_cast<DeferredSubmit*>(context);
+    deferred.running = true;
     if (!deferred.queued.exchange(false))
+    {
+        deferred.running = false;
         return;
+    }
     auto* feature = deferred.owner;
     const auto frame = deferred.frame;
-    if (feature->Dx12CommandQueue->Wait(feature->dx12FenceTextureCopy[frame], deferred.waitValue) != S_OK)
-        LOG_ERROR("Dx12CommandQueue->Wait failed");
-    ID3D12CommandList* lists[] = { feature->Dx12CommandList[frame] };
-    feature->Dx12CommandQueue->ExecuteCommandLists(1, lists);
-    // The copy-back waits for this value on the GPU; without it the game's queue would hang.
-    if (feature->Dx12CommandQueue->Signal(feature->dx12FenceTextureCopy[frame], deferred.completeValue) != S_OK &&
-        feature->dx12FenceTextureCopy[frame]->GetCompletedValue() < deferred.completeValue)
-        feature->dx12FenceTextureCopy[frame]->Signal(deferred.completeValue);
-    feature->Dx12CommandQueue->Signal(feature->Dx12Fence, deferred.frameCount);
+    deferred.aborted = aborted;
+    const auto execute = [&] {
+        ID3D12CommandList* lists[] = { feature->Dx12CommandList[frame] };
+        feature->Dx12CommandQueue->ExecuteCommandLists(1, lists);
+    };
+    if (!BridgeWait221::SubmitDeferred(feature->Dx12CommandQueue, feature->Dx12Fence,
+                                        feature->dx12FenceTextureCopy[frame], deferred.waitValue,
+                                        deferred.completeValue, deferred.frameCount, aborted, execute))
+    {
+        feature->bridgeFailed = true;
+        LOG_ERROR("Vulkan bridge: deferred queue transaction failed, retiring feature");
+    }
+    deferred.running = false;
 }
 
 void IFeature_VkwDx12::AbortPendingInterop(VkCommandBuffer InCmdBuffer, uint32_t InFrame)
@@ -2051,10 +2068,39 @@ IFeature_VkwDx12::IFeature_VkwDx12(unsigned int InHandleId, NVSDK_NGX_Parameter*
     SetInitParameters(InParameters);
 }
 
+bool IFeature_VkwDx12::BridgeRetired() const
+{
+    // Called only by the owning Vulkan handle on the same live device. Avoid
+    // delayed callbacks into a device the application may already have destroyed.
+    if (initFence)
+        return initFence->GetCompletedValue() == 1;
+    if (_frameCount == 0 && !cancelledTarget)
+        return true;
+    const UINT64 done = Dx12Fence ? Dx12Fence->GetCompletedValue() : UINT64_MAX;
+    if (done == UINT64_MAX || done < (cancelledTarget ? cancelledTarget : UINT64(_frameCount)))
+        return false;
+    auto get = vkGetDeviceProcAddr(VulkanDevice, "vkGetSemaphoreCounterValue");
+    if (!get)
+        get = vkGetDeviceProcAddr(VulkanDevice, "vkGetSemaphoreCounterValueKHR");
+    const auto counter = reinterpret_cast<PFN_vkGetSemaphoreCounterValue>(get);
+    for (unsigned i = 0; i < VKDX12_BUFFER_COUNT; ++i)
+    {
+        uint64_t completed = 0;
+        if (deferredSubmit[i].queued.load() || deferredSubmit[i].running.load() ||
+            (!deferredSubmit[i].aborted.load() && lastCopyBack[i] &&
+             (!counter || counter(VulkanDevice, vkSemaphoreCopyBack[i], &completed) != VK_SUCCESS ||
+              completed < lastCopyBack[i])))
+            return false;
+    }
+    return true;
+}
+
 IFeature_VkwDx12::~IFeature_VkwDx12()
 {
     if (State::Instance().isShuttingDown)
         return;
+
+    SAFE_RELEASE(initFence);
 
     // A transaction the game never submitted must not call back into a released feature.
     for (auto& deferred : deferredSubmit)
@@ -2070,6 +2116,8 @@ bool IFeature_VkwDx12::Init(VkInstance InInstance, VkPhysicalDevice InPD, VkDevi
 {
     LOG_FUNC();
 
+    if (bridgeFailed)
+        return false;
     if (IsInited())
         return true;
 
@@ -2140,62 +2188,43 @@ bool IFeature_VkwDx12::Init(VkInstance InInstance, VkPhysicalDevice InPD, VkDevi
     // discarded, CreateFeature still answers Success, and the model runs on state that was never
     // uploaded.
     //
-    // Latent here today only because no DLSS-on-12 variant is wired to the Vulkan provider yet. It
-    // stops being latent the moment one is.
-    HRESULT prep = Dx12CommandAllocator[0]->Reset();
-
-    if (prep != S_OK)
-        LOG_WARN("Init: allocator reset before feature creation failed: {:X}", (UINT) prep);
-
-    prep = Dx12CommandList[0]->Reset(Dx12CommandAllocator[0], nullptr);
-
-    if (prep != S_OK)
-        LOG_WARN("Init: command list reset before feature creation failed: {:X}", (UINT) prep);
-
+    if (Dx12CommandQueue == nullptr || FAILED(Dx12CommandAllocator[0]->Reset()) ||
+        FAILED(Dx12CommandList[0]->Reset(Dx12CommandAllocator[0], nullptr)))
+    {
+        LOG_ERROR("Bridge init: cannot prepare command list");
+        bridgeFailed = true;
+        return false;
+    }
     const bool initialised = dx12Feature->Init(_dx11on12Device, Dx12CommandList[0], InParameters);
+    if (FAILED(Dx12CommandList[0]->Close()))
+    {
+        LOG_ERROR("Bridge init: cannot close command list");
+        bridgeFailed = true;
+        return false;
+    }
 
+    // A private completion marker keeps the upload independent of the frame counter.
+    // Allocate before submission so an allocation failure cannot strand live GPU work.
+    if (FAILED(_dx11on12Device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&initFence))))
+    {
+        bridgeFailed = true;
+        return false;
+    }
+    ID3D12CommandList* lists[] = { Dx12CommandList[0] };
+    Dx12CommandQueue->ExecuteCommandLists(1, lists);
+    const auto hr = Dx12CommandQueue->Signal(initFence, 1);
+    const auto wait = FAILED(hr) ? WAIT_FAILED : BridgeWait221::Wait(initFence, Dx12FenceEvent, 1);
+    if (wait != WAIT_OBJECT_0)
+    {
+        LOG_ERROR("Bridge init: upload unconfirmed, hr={:X}, wait={:X}, retiring feature", (UINT) hr, (UINT) wait);
+        bridgeFailed = true;
+        if (FAILED(hr))
+            Dx12CommandQueue->Signal(initFence, 1);
+        return false;
+    }
+    SAFE_RELEASE(initFence);
     SetInit(initialised);
-
-    if (Dx12CommandList[0]->Close() == S_OK && Dx12CommandQueue != nullptr)
-    {
-        ID3D12CommandList* lists[] = { Dx12CommandList[0] };
-        Dx12CommandQueue->ExecuteCommandLists(1, lists);
-
-        // A fence of its own, created and destroyed here.
-        //
-        // Dx12Fence on this bridge is signalled with _frameCount and waited on against
-        // lastFrameToWaitFor, and _fenceValue belongs to the texture-copy fences. Borrowing either
-        // for a one-time init would perturb a scheme that works; a local fence cannot.
-        ID3D12Fence* initFence = nullptr;
-
-        if (_dx11on12Device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&initFence)) == S_OK &&
-            Dx12CommandQueue->Signal(initFence, 1) == S_OK)
-        {
-            if (initFence->GetCompletedValue() < 1)
-            {
-                HANDLE done = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-
-                if (done != nullptr)
-                {
-                    if (initFence->SetEventOnCompletion(1, done) == S_OK)
-                        WaitForSingleObject(done, INFINITE);
-
-                    CloseHandle(done);
-                }
-            }
-
-            LOG_INFO("Init: feature creation work submitted and waited on");
-        }
-
-        SAFE_RELEASE(initFence);
-    }
-    else
-    {
-        LOG_WARN("Init: could not submit the feature creation work; a feature that records during "
-                 "creation will be missing it");
-    }
-
-    return IsInited();
+    return initialised && IsInited();
 }
 
 bool IFeature_VkwDx12::Evaluate(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter* InParameters)
@@ -2247,7 +2276,12 @@ bool IFeature_VkwDx12::Evaluate(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter
         if (!ProcessVulkanTextures(InCmdBuffer, InParameters))
         {
             LOG_ERROR("Can't process Vulkan textures!");
-            AbortPendingInterop(InCmdBuffer, frame);
+            // The previous-frame timeout precedes Reset and all command-buffer registration.
+            // Closing the slot or cancelling an earlier submission here is unsafe.
+            if (bridgeFailed)
+                UpscalerTime->AbortInterop();
+            else
+                AbortPendingInterop(InCmdBuffer, frame);
             break;
         }
         interopPrepared = true;

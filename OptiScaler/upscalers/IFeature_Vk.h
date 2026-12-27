@@ -79,6 +79,8 @@ class IFeature_Vk : public virtual IFeature
 
     bool IsWithDx12() override { return false; }
     API Api() const override { return API::Vulkan; }
+    virtual bool BridgeFailed() const { return false; }
+    virtual bool BridgeRetired() const { return true; }
     virtual VkDevice GetDevice() const { return Device; }
 
     virtual ~IFeature_Vk();

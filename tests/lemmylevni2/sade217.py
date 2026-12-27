@@ -1,4 +1,4 @@
-"""Audit the standard full 2.1.20 installer and the Actions download, independently of the assembler.
+"""Audit the standard full 2.1.21 installer and the Actions download, independently of the assembler.
 
   python sade217.py PUBLISHED_ZIP CI_ZIP RUNTIMES_FOLDER FULL_ZIP
   python sade217.py --download ACTIONS_ZIP FULL_ZIP
@@ -29,7 +29,7 @@ SUMS = 'SHA256SUMS.txt'
 # The new optional export is queried by the loader and provided by the paired runtime.
 NEW = {name: (b'MochizukiNrHoldGridTyped',) for name in BASE}
 NEW["MochizukiNrRuntime.dll"] += (b"Mochizuki v0.1.2-alpha-hotfix abefa733",)
-NEW["OptiScaler.dll"] += (b'MochizukiRenoFastVariant', b'Real passes\0Sade\0Fast extrapolation\0Feedback\0Hybrid\0Edit strength\0Interleaved\0')
+NEW["OptiScaler.dll"] += (b'LemmyLookProfile', b'LemmyDualHalo', b'LemmyCompare221', b'MochizukiRenoFastVariant', b'Real passes\0Sade\0Fast extrapolation\0Feedback\0Hybrid\0Edit strength\0Interleaved\0')
 GONE = (b'Corrects only a constant RGB shift that is safe across the whole frame.', b'MochizukiRenoFastSade',
         b'Shared Fast 2 Pass', b'Plain V1', b'Plain V2', b'Plain V3', b'Sade V1', b'Sade V2', b'Sade V3',
         b'il_sade1', b'il_sade2',
@@ -104,7 +104,7 @@ def from_runtimes(folder, base):
 def new_ini(old, new):
     # Only the version line is allowed to change.
     require(old.count(b'; Product 2.1.19-lemmylevni') == 1, 'old product version')
-    old = old.replace(b'; Product 2.1.19-lemmylevni', b'; Product 2.1.20-lemmylevni')
+    old = old.replace(b'; Product 2.1.19-lemmylevni', b'; Product 2.1.21-lemmylevni')
     require(old.replace(b'\r\n', b'\n') == new.replace(b'\r\n', b'\n'), 'OptiScaler.ini: more than the version changed')
 
 
@@ -112,7 +112,7 @@ def from_ci(path, base):
     with zipfile.ZipFile(path) as ci:
         names = ci.namelist()
         require(len(names) == len({n.casefold() for n in names}), 'Ambiguous CI build')
-        shaders = renodx217.ci_pair(ci, version="2.1.20")
+        shaders = renodx217.ci_pair(ci, version="2.1.21")
         for name, published in (renodx217.PUBLISHED | renodx217.GIVEN).items():
             require(digest(shaders[name]) == published and shaders[name] == base.read(name), f'CI changed a published shader: {name}')
         files = {name: ci.read(name) for name in BASE}
@@ -121,12 +121,12 @@ def from_ci(path, base):
             pe = int.from_bytes(data[60:64], 'little')
             require(data[:2] == b'MZ' and data[pe:pe+6] == b'PE\0\0\x64\x86', f'Invalid x64 build: {name}')
             for marker in NEW[name]:
-                require(marker in data and marker not in old_dll, f'{name}: missing 2.1.20 marker, {marker!r}')
+                require(marker in data and marker not in old_dll, f'{name}: missing 2.1.21 marker, {marker!r}')
             for marker in KEPT[name]:
                 require(marker in data and marker in old_dll, f'{name}: missing {marker!r}')
         for marker in GONE:
             require(all(marker not in data for data in files.values()), f'Removed marker: {marker!r}')
-        for name in INSTALLER:
+        for name in INSTALLER | {'kurulum/Recovery.ps1'}:
             files[name] = ci.read(name)
             folder = TOOLS if name.endswith('amd-presr.ps1') else TOOLS.parent / 'lemmylevni'
             require(files[name].replace(b'\r\n', b'\n') == (folder / Path(name).name).read_bytes().replace(b'\r\n', b'\n'), name)
@@ -175,19 +175,20 @@ def verify(base_path, ci_path, runtimes, out):
         files.update(from_runtimes(runtimes, base))
         require(final.testzip() is None, 'Damaged package')
         check(final.namelist(), final.read)
-        # No additions or deletions. Rebuilt binaries may be identical. Even those must
+        # Only the recovery worker is new. Rebuilt binaries may be identical. Even those must
         # match this run, and every model, shader and runtime licence must match 2.1.19.
         expected = {}
-        for row in Path(__file__).with_name('delta220.tsv').read_text(encoding='utf8').splitlines():
+        for row in Path(__file__).with_name('delta221.tsv').read_text(encoding='utf8').splitlines():
             kind, value, name = row.split('\t')
             require(name not in expected and value == 'build' and kind in ('?', '~'), row)
             expected[name] = kind
         required = INSTALLER | set(BASE) | {SUMS, INI}
         optional = BRIDGE | set(RUNTIMES)
-        require(expected == ({n: '~' for n in required} | {n: '?' for n in optional}), 'Invalid 2.1.20 delta list')
+        added = {'kurulum/Recovery.ps1'}
+        require(expected == ({n: '~' for n in required | added} | {n: '?' for n in optional}), 'Invalid 2.1.21 delta list')
         actual = set(final.namelist())
-        require(actual == names, f'Unexpected file list change: {sorted(names ^ actual)}')
-        changed = {n for n in actual if final.read(n) != base.read(n)}
+        require(actual == names | added and not names & added, f'Unexpected file list change: {sorted(names ^ actual)}')
+        changed = {n for n in actual if n in added or final.read(n) != base.read(n)}
         require(required <= changed <= set(expected),
                 f'Unexpected or missing differences: {sorted((changed - set(expected)) | (required - changed))}')
         for name, data in files.items():
@@ -217,7 +218,7 @@ def check(names, read):
     wrong = [n for n in listed if digest(read(n)) != listed[n]]
     require(not wrong, f'{len(wrong)} damaged file(s), first {wrong[:1]}')
     require(all(listed.get(n) == v for n, v in (renodx217.PUBLISHED | renodx217.GIVEN).items()) and
-            all(listed[n] != v for n, v in BASE.items()), 'Not the 2.1.20 package')
+            all(listed[n] != v for n, v in BASE.items()), 'Not the 2.1.21 package')
     print('VERIFIED_FILES', len(listed))
 
 

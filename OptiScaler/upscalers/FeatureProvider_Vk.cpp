@@ -133,6 +133,17 @@ bool FeatureProvider_Vk::GetFeature(Upscaler upscaler, UINT handleId, NVSDK_NGX_
     return loaded;
 }
 
+bool FeatureProvider_Vk::CanDrain(ContextData<IFeature_Vk>& context, VkDevice device)
+{
+    // Never use a wall clock or a finished D3D12 fence as proof that Vulkan
+    // completed the final barrier command buffer. Leave the existing device-idle
+    // call in charge of that proof, but only once the interop dependency cleared.
+    for (const auto& bridge : context.pendingBridges)
+        if (bridge->GetDevice() != device || !bridge->BridgeRetired())
+            return false;
+    return true;
+}
+
 bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, VkPhysicalDevice pd, VkDevice device,
                                        VkCommandBuffer cmdBuffer, PFN_vkGetInstanceProcAddr gipa,
                                        PFN_vkGetDeviceProcAddr gdpa, UINT handleId, NVSDK_NGX_Parameter* parameters,
@@ -193,13 +204,19 @@ bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, V
             if (rrFeature)
                 DLSSDFeature::SyncCreateParams(contextData->createParams);
 
-            dc = nullptr;
-
-            vkDeviceWaitIdle(device);
-
             State::Instance().currentFeature = nullptr;
-
-            Util::DelayedDestroy(std::move(contextData->feature));
+            if (dc->BridgeFailed() || !CanDrain(*contextData, device))
+            {
+                // A failed bridge can be waiting on the very Vulkan queue that
+                // vkDeviceWaitIdle would block. Keep it until a safe switch/release.
+                contextData->pendingBridges.emplace_back(std::move(contextData->feature));
+            }
+            else
+            {
+                if (vkDeviceWaitIdle(device) == VK_SUCCESS)
+                    contextData->pendingBridges.clear();
+                Util::DelayedDestroy(std::move(contextData->feature));
+            }
 
             // LOG_DEBUG("sleeping before reset of current feature for 1000ms");
             // std::this_thread::sleep_for(std::chrono::milliseconds(1000));
@@ -259,7 +276,11 @@ bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, V
         {
             LOG_ERROR("init failed with {0} feature", UpscalerDisplayName(state.newBackend));
 
-            if (state.newBackend == Upscaler::OpenNrRr)
+            if (contextData->feature->BridgeFailed())
+            {
+                state.newBackend = Upscaler::FSR22;
+            }
+            else if (state.newBackend == Upscaler::OpenNrRr)
             {
                 OpenNrRr::Block("it did not initialise");
                 state.newBackend = Upscaler::FSR22;
