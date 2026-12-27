@@ -1,0 +1,404 @@
+{
+  "audit": "105123a4971dda923e9e6a476d4b117cd6251457fe608463885c6e3cdeb85352",
+  "models": {
+    "silver": {
+      "rows": [
+        {
+          "H": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N_changes_same_local_inputs": 0,
+          "P": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "Y": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "same_local_inputs": 40960,
+          "slot": 1,
+          "t": 3
+        },
+        {
+          "H": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N_changes_same_local_inputs": 0,
+          "P": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "Y": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "same_local_inputs": 40960,
+          "slot": 0,
+          "t": 4
+        },
+        {
+          "H": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N": {
+            "changed": 40949,
+            "mae": 0.16512761265039444,
+            "max": 1.182861328125,
+            "n": 40960,
+            "over1": 4,
+            "over2": 0
+          },
+          "N_changes_same_local_inputs": 40949,
+          "P": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "Y": {
+            "changed": 23239,
+            "mae": 0.24803059895833332,
+            "max": 2.0,
+            "n": 40960,
+            "over1": 18,
+            "over2": 0
+          },
+          "same_local_inputs": 40960,
+          "slot": 1,
+          "t": 5
+        },
+        {
+          "H": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N_changes_same_local_inputs": 0,
+          "P": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "Y": {
+            "changed": 23066,
+            "mae": 0.24757486979166668,
+            "max": 2.0,
+            "n": 40960,
+            "over1": 8,
+            "over2": 0
+          },
+          "same_local_inputs": 40960,
+          "slot": 0,
+          "t": 6
+        },
+        {
+          "H": {
+            "changed": 40949,
+            "mae": 0.16506820917129517,
+            "max": 1.182861328125,
+            "n": 40960,
+            "over1": 4,
+            "over2": 0
+          },
+          "N": {
+            "changed": 40942,
+            "mae": 0.17332668602466583,
+            "max": 1.182861328125,
+            "n": 40960,
+            "over1": 2,
+            "over2": 0
+          },
+          "N_changes_same_local_inputs": 11,
+          "P": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "Y": {
+            "changed": 23585,
+            "mae": 0.25974934895833335,
+            "max": 2.0,
+            "n": 40960,
+            "over1": 26,
+            "over2": 0
+          },
+          "same_local_inputs": 11,
+          "slot": 1,
+          "t": 7
+        }
+      ],
+      "upstream": "4c033a8d0cd05a00e906ba9974051bee25e7efb4b14a4935e0ff9857fe6a8f6e"
+    },
+    "small": {
+      "rows": [
+        {
+          "H": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N_changes_same_local_inputs": 0,
+          "P": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "Y": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "same_local_inputs": 40960,
+          "slot": 1,
+          "t": 3
+        },
+        {
+          "H": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N_changes_same_local_inputs": 0,
+          "P": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "Y": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "same_local_inputs": 40960,
+          "slot": 0,
+          "t": 4
+        },
+        {
+          "H": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N": {
+            "changed": 40946,
+            "mae": 0.15344273298978806,
+            "max": 0.7781982421875,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N_changes_same_local_inputs": 40946,
+          "P": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "Y": {
+            "changed": 21995,
+            "mae": 0.230419921875,
+            "max": 2.0,
+            "n": 40960,
+            "over1": 3,
+            "over2": 0
+          },
+          "same_local_inputs": 40960,
+          "slot": 1,
+          "t": 5
+        },
+        {
+          "H": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N_changes_same_local_inputs": 0,
+          "P": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "Y": {
+            "changed": 21841,
+            "mae": 0.22857259114583334,
+            "max": 2.0,
+            "n": 40960,
+            "over1": 3,
+            "over2": 0
+          },
+          "same_local_inputs": 40960,
+          "slot": 0,
+          "t": 6
+        },
+        {
+          "H": {
+            "changed": 40946,
+            "mae": 0.15342766046524048,
+            "max": 0.7781982421875,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N": {
+            "changed": 40923,
+            "mae": 0.11836618185043335,
+            "max": 0.7470703125,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "N_changes_same_local_inputs": 14,
+          "P": {
+            "changed": 0,
+            "mae": 0.0,
+            "max": 0.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "Y": {
+            "changed": 17936,
+            "mae": 0.17813313802083333,
+            "max": 1.0,
+            "n": 40960,
+            "over1": 0,
+            "over2": 0
+          },
+          "same_local_inputs": 14,
+          "slot": 1,
+          "t": 7
+        }
+      ],
+      "upstream": "5b96b6ee2edec70ddbd9959500cae902ab3869c60dc7a487249cbb60ec1c7e5f"
+    }
+  },
+  "script": "427dc03bc3cc71952c5fcc12eff04a2fb8cded996c517a9fdeac712914f62cb9",
+  "x": [
+    192,
+    319
+  ],
+  "y": [
+    0,
+    319
+  ]
+}

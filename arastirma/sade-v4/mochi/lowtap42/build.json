@@ -1,0 +1,16 @@
+{
+  "base_recipe": "c930e20c3efcb8684c4d8c1435efa638a9aab16bdf55d7e73f1c722fc478ad5c",
+  "builder": "0288ba4796fa794dbc68a57f1575dce3009a2c19257d42b282bf2f42fa823e2b",
+  "experimental": {
+    "temporal_post_fp32h16.spv": "68a27d0934b6a1766813de5838b943f16bc7b8835af95a1e61582ecbe101c2f0",
+    "temporal_pre_fp32.spv": "18908824e7695ede57804f4a1e6f0548878a6adbf9c26a8fb8c45e7e1115293c",
+    "temporal_pre_fp32nh.spv": "094ee6c97f5c489d13f9c4a00abdd873e710a22a0f1f2f0b36bbd672f4ff49ec"
+  },
+  "rule": "3b35c9e9325e69f3c69aaf7d763b9ce7611d0243920f6c44d323f2b6a59c536c",
+  "sources": {
+    "fswin_t.comp": "d07f1402cba9fc8475af107607c02ff78d96566977bb58983abc9e9be501246e",
+    "include/fswin_imgout.glsl": "c2452efd6033584c2a78a266d0b921110c899371bd8ddd47fe65fad43aa651a4",
+    "include/image_input.glsl": "e6893dc337d146c72d5e708eb9a2428b09a10c8fafd7e67442ef22b30a4f902f",
+    "include/temporal_history.glsl": "92b5e6923895b666c23b261759ce29097e6b729b203e97e88e4ce8dc4f1201fb"
+  }
+}

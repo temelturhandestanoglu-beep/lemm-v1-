@@ -1,0 +1,10 @@
+{
+  "bindings": {
+    "renodx_il_sade.spv": "825acdc1e0c6db00af55222fd2ad57819c5e0832f8351fab13bb9ffe972e2ca6",
+    "renodx_il_sade_ga.spv": "55632c78daa9b343331f9ff3cfad5254aa5c9c8856c5f91c1f3e1d36c25b595d"
+  },
+  "compiler": "Glslang Version: 11:15.2.0",
+  "program": "6523d21d232fc03396de4016fe783e78f1180b2d159049d6a5589f6257bc3890",
+  "sill": "9a8bfe70bcab34970bbe23c8c36079f17401de85a562c156d482ee776bc64852",
+  "source": "3361fa94f78c0ae9f387e0f7ce4bc9eeb1115c551425fba0b4772e28c3057568"
+}
