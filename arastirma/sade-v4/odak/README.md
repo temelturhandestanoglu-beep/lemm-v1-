@@ -1,5 +1,9 @@
 # Odak • Sade V4 3,00
 
+## 27. seri · Hareket sonrasındaki ilk iki geçiş
+
+**V3 kullanımda.** [Rivet, Latch ve Tenon](RIVET27.md) ile [parlama ve gölge tekrarı](RIVETFENER27.md) tamamlandı. Tenon, Filament'e göre ilk 36 koşuldaki renk sıçramalarını 10.500'den 9.494'e, sekiz ek koşulda 2.060'tan 1.946'ya indirdi. İkinci grupta farklı yerlerde 12 yeni sıçrama var. Aynı grupta Rivet'in Filament'e göre yeni sıçraması yok ama V3'e göre 1.951 sıçraması var. Sırada ilk iki geçişteki renk kestirimi var. Bu 44 koşul geliştirme verisi.
+
 ## Filament · 27. seri
 
 **V3 kullanımda.** Güç 3,00. [36 geliştirme koşulundaki seçim](CREST26.md) ile [ilk kez görülen 8 ışık ve gölge koşulunu](FENER27.md) ayrı tut. Filament her iki grupta ortalama iz, dalgalanma ve renk hatasını her koşulda V3'ün altına indirdi. Geliştirme grubunda 10500, ayrılmış sınavda 2060 yeni renk adımı kaldı. Yeni sınavda 961 taşma işareti var. Yerel kayıplar, [sabit NVIDIA karşılaştırması](STILL27.md) ve eksik donanım doğrulaması nedeniyle geçiş yok. V3 kaynakları, kuyruk, FPS, FG ve senkronizasyon ayarları aynı.
@@ -8,7 +12,7 @@
 - [Temiz eş ve kenar denetimi](CLEAN27.md), [kırmızı sıçramasının ölçülmüş nedeni](PROBE26.md), [ince çizgi ve renkli yama tanısı](WIREPROBE26.md) ve [hareketli çizgideki geçişler](evidence/wirejump27.json).
 - [İlk adres hatası](FOOTPRINT26.md). Domain ve Accord'un ilk sonuçlarını karşılaştırma için kullanma. [Doğrulanmış yeni ölçümler](LOCAL26.md) ve [Echo'nun ilk sınavı](SCOREBLIND26.md) eski günlüklerden ayrıldı.
 - [Sonlu artım](FINITE26.md), [yüzey geometrisi](STRUCTURE26.md), [merkez kestirimi](RIDGE26.md), [yüzeyden alınan karşı katkı](LINK26.md) ve [kaynaklar](RESEARCH26.md).
-- Sonraki deney [Rivet, Latch ve Tenon](RIVET27-PLAN.md). Yeni yüzeyde ikinci katkının ne zaman güvenle kullanılabildiğini incele. Bağımsız sınavdaki puanları yeni modellere aktarma.
+- [Rivet, Latch ve Tenon ön kaydı](RIVET27-PLAN.md) ve [ışık koşullarını tekrarlama yöntemi](RERUNLANTERN27.md). Bağımsız sınavdaki puanları yeni modellere aktarma.
 
 ## 24. seri · İlk iki açık kare ve gözlem güveni
 

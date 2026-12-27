@@ -24,4 +24,4 @@ Latch'in toplamı Tenon'dan yedi olay daha düşük. Ancak Latch base/dark/walk3
 |Latch|1995|902|22|4|4|2927|
 |Tenon|1995|905|22|4|4|2930|
 
-Filament'teki 3847 adresten Rivet'te 852, Latch'te 920, Tenon'da 917 olay kayboldu. Yalnız bu 16 koşulda ve yalnız bu olay tanımında, Filament'te bulunmayan yeni olay sayısı her üçü için sıfır. Tel merkezlerinde ilk 1218 olayın hepsi kaldı. İkinci aralıkta 874'ten 770'e indi. Üçüncü ve dördüncü aralıktaki 427 ve 321 olay artık yok. Beşinci aralıkta iki ölçümde de tel üzerinde olay yok. Yeni hedef ilk iki açık yaşta henüz merkezden artım çifti oluşmamışken yanlış rengi büyütmemek.
+Filament'teki 3847 olaydan Rivet'te 852, Latch'te 920, Tenon'da 917 olay kayboldu. Yalnız bu 16 koşulda ve yalnız bu olay tanımında, Filament'te bulunmayan yeni olay sayısı her üçü için sıfır. Tel merkezlerinde ilk 1218 olayın hepsi kaldı. İkinci aralıkta 874'ten 770'e indi. Üçüncü ve dördüncü aralıktaki 427 ve 321 olay artık yok. Beşinci aralıkta iki ölçümde de tel üzerinde olay yok. Yeni hedef ilk iki açık yaşta henüz merkezden artım çifti oluşmamışken yanlış rengi büyütmemek.
