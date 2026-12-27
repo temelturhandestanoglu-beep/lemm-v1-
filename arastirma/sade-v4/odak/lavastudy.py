@@ -39,7 +39,10 @@ def inputs():
     original=read('lava_sources_21')
     assert set(original)=={'lavastudy.py','series.py'}
     for name,digest in original.items():assert sha(D/'history21'/name)==digest
-    active=read('lava_sources_22')
+    previous=read('lava_sources_22')
+    assert set(previous)=={'lavastudy.py','series.py'}
+    for name,digest in previous.items():assert sha(D/'history22'/name)==digest
+    active=read('lava_sources_23')
     assert set(active)=={'lavastudy.py','series.py'}
     for name,digest in active.items():assert sha(D/name)==digest
     return {str(p.relative_to(ROOT)):sha(D/'history20'/p.name if p in (D/'series.py',D/'lavastudy.py')else p)
