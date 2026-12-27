@@ -1,5 +1,15 @@
 # Odak • Sade V4 3,00
 
+## 23. seri · İki renk ekseni
+
+[Özet ve karar](ORCHARD.md) · [Tekrar komutları](ORCHARD-REPLAY.md) · [Kayıplar](evidence/orchard_regressions.json) · [CI çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52076094567)
+
+**V3 kullanımda kalıyor.** İki ayrı ağda Olive, Cherry, Plum ve Quince elendi. Plum koyu dokudaki izi %43,90 ve dalgalanmayı %6,08 azalttı. Düz duvarda iz %33,94 ve dalgalanma %44,42 arttı. 288 ayrılmış bölgede N3 ortalaması iyileşti, N1 kötüleşti. Geçmiş kontroller dahil 46 işte 379.776 yazılımsal Vulkan karesi ve 91 V4 adayı izlendi. Gerçek RX 9070 XT, hareketli NVIDIA verisi, oyun, FPS ve gecikme doğrulaması eksik. 3,00 geçmedi.
+
+### 24. seri için araştırma
+
+[Kamera duruşundaki sabit hata](PAIRERROR.md) temiz girişte de sürüyor. [Yön düzeltmesi](ORBITFIT.md) eğitimdeki 105 karşılaştırmayı geçti. [72 ayrı durumda](HELDFIELD.md) ortalamayı iyileştirse de 46 durumda kaybetti. [Tek kanallı adımlar](GUARDPROBE.md) Q renk duyarlılığını ayırdı. [Yansımanın sınırı](ORBITBAND-PLAN.md) bu zayıflığa yönelik. [Karşı fazdaki ışık](RETURNLIGHT-SCENE.md) hareket sınavı için ayrıldı.
+
 ## 22. seri · Çift geçiş
 
 [Özet ve karar](BOUGH.md) · [Tekrar komutları](BOUGH-REPLAY.md) · [Tüm kayıplar](evidence/bough_regressions.json) · [CI çalışması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52071386931)

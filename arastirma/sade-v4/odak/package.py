@@ -21,6 +21,7 @@ def main():
     series.add_argument('--kontrast',action='store_true')
     series.add_argument('--yon',action='store_true')
     series.add_argument('--ilk-kare',action='store_true')
+    series.add_argument('--iki-eksen',action='store_true')
     series.add_argument('--cift-gecis',action='store_true')
     series.add_argument('--yuzey',action='store_true')
     series.add_argument('--tasima',action='store_true')
@@ -55,8 +56,10 @@ git switch --detach {commit}
 python3 -B arastirma/sade-v4/odak/audit.py
 python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
 """.encode()
-    if args.merkez or args.akis or args.bant or args.duyarlilik or args.katki or args.kontrast or args.destek or args.yon or args.tasima or args.yuzey or args.ilk_kare or args.cift_gecis:
-        if args.cift_gecis:
+    if args.merkez or args.akis or args.bant or args.duyarlilik or args.katki or args.kontrast or args.destek or args.yon or args.tasima or args.yuzey or args.ilk_kare or args.cift_gecis or args.iki_eksen:
+        if args.iki_eksen:
+            from orchardreport import build
+        elif args.cift_gecis:
             from boughreport import build
         elif args.ilk_kare:
             from gladereport import build
@@ -84,7 +87,8 @@ python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
         header='Sade-V4-Tek-Katki.html' if args.katki else 'Sade-V4-Duyarlilik.html' if args.duyarlilik else 'Sade-V4-Bant.html' if args.bant else 'Sade-V4-Akis.html' if args.akis else 'Sade-V4-Merkez.html'
         if args.kontrast:header='Sade-V4-Kanal-Kontrasti.html'
         if args.destek:header='Sade-V4-Karsi-Katki.html'
-        if args.cift_gecis:header='Sade-V4-Cift-Gecis.html'
+        if args.iki_eksen:header='Sade-V4-Iki-Eksen.html'
+        elif args.cift_gecis:header='Sade-V4-Cift-Gecis.html'
         elif args.ilk_kare:header='Sade-V4-Ilk-Kare.html'
         elif args.yuzey:header='Sade-V4-Yeni-Yuzey.html'
         if args.tasima:header='Sade-V4-Tasinan-Renk.html'
@@ -121,6 +125,9 @@ python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
         if args.cift_gecis:
             doc=doc.replace('Merkez ve renk tepkisi','Çift geçiş').replace('jointreport.py','boughreport.py').replace('tonalaudit.py','boughaudit.py')
             doc=doc.replace('odak/README.md','odak/BOUGH-REPLAY.md')
+        if args.iki_eksen:
+            doc=doc.replace('Merkez ve renk tepkisi','İki renk ekseni').replace('jointreport.py','orchardreport.py').replace('tonalaudit.py','orchardaudit.py')
+            doc=doc.replace('odak/README.md','odak/ORCHARD-REPLAY.md')
         contents['BASLA.txt']=doc.encode()
     contents['SHA256SUMS']=''.join(f'{digest(v)}  {k}\n'for k,v in sorted(contents.items())).encode()
     (dst/header).write_bytes(contents[header])
