@@ -1,5 +1,7 @@
 # Lemmylevni · Testler ve oyun analizleri
 
+[2.1.20 test sırası](../DAL-ENVANTERI.md#2120) · [Sade, V4 ve ASD araştırmaları](../DAL-ENVANTERI.md#ayrı-tutulan-araştırmalar)
+
 ## 2.1.19 · Ana paket
 
 [Kurulum ve test sonuçları](2.1.19/README.md) · [Mochizuki ve Sade](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/evidence/2.1.19/mochi/SONUC.md) · [İz denemesi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/evidence/2.1.19/hayalet/SONUC.md) · [Temizlik listesi](2.1.19/gecici-dosyalar.tsv)

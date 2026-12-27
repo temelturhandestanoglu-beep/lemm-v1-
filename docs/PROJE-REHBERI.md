@@ -1,8 +1,10 @@
 # Lemmylevni — proje rehberi
 
+[Geliştirme sırası, kaynaklar ve araştırmalar](../DAL-ENVANTERI.md#çalışma-dizini) · [Oyun analizleri](../evidence/README.md)
+
 ## Güncel temel · 2.1.19
 
-[Kurulum](../README.md#kurulum) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.19) · [Geliştirme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.19) · [Testler ve açık bulgular](../evidence/2.1.19/README.md)
+[Kurulum](../README.md#kurulum) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.19) · [Testler ve açık bulgular](../evidence/2.1.19/README.md)
 
 [08e6440e](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/08e6440e1a0250d5216ef05683cd36f4d92cb896) kaydında Gerçek geçişler, Sade ve Ekstrapolasyon ayrı seçimlerdir. Standart Small varsayılandır. RX 9000 için OPTIMIZED ağlar isteğe bağlıdır. ACO veya gerekli dosyalar eksikse aynı ailenin standart ağı kullanılır. [Mochizuki dosya dökümü](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/third_party/mochizuki/UPSTREAM.md) ve [paket farkları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/tests/lemmylevni2/delta219.tsv) kaynak denetimine dahildir.
 
@@ -10,7 +12,7 @@ NR dizini temiz kurulumda 2.324 dosyadır. ZIP içinde bu dizinde 1.461 dosya bu
 
 ## Önceki temel · 2.1.18
 
-[Kurulum](../README.md#kurulum) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.18) · [Geliştirme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.18) · [Testler ve açık bulgular](../evidence/2.1.18/README.md)
+[Kurulum](../README.md#kurulum) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.18) · [Testler ve açık bulgular](../evidence/2.1.18/README.md)
 
 [4f4caf75](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/4f4caf75cc7c102290cd331e74d5c32c5a9f095f) kaydında üç geçiş modu var. Gerçek geçişler varsayılandır. `MochizukiRenoPassesMode=1` ve `MochizukiRenoFastUseExtrapolation=false` Sade’yi seçer. İkinci değerin açık olması Ekstrapolasyon’u seçer. Parlak kenar koruması Sade’deki yeni kuralla, diğer iki yöntemde önceki süzgeçle çalışır.
 
