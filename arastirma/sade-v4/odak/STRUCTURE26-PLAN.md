@@ -1,0 +1,11 @@
+# Kesişen renkli çizgilerde karşı cevabın hangi yüzeye ait olduğunu belirlemek
+
+Geliştirmeye açılan Phaseveil'de Echo için 5634 yeni renk adımının 4889'u çapraz zeminlerde. Bunların 3646'sında merkez ve dört komşunun X'i aynı değil. Düz yüzey aktarımına hiç girilmeyen bu yerleri ayrıca ele alacağız. Echo'nun düz renk yolu aynen kalacak. 3,00, gruplu, yeni açılma, v4_valid yanlış ve boşluk sıfır. Yeni sınav sonucu bu tasarımda kullanılmadı.
+
+- **Origin**. İkinci yuvada merkez güveni en az 0,999 ise önceki ilk artım ile merkezin güncel ikinci ölçümünü doğrudan aynı post çağrılarına sok. İlk yuvada önceki ikinci cevap hatalı bir girdiden gelebileceğinden bu yetkiyi verme.
+- **Contour**. Origin'e ek olarak henüz güven kazanamamış yerlerde aynı X ve aynı yönlerdeki dört kaynak renginin birebir eşleşmesini ara. Sabit sekiz yön, çapraz üç ve eksenel sekiz piksel. Karşı ölçümün güveni en az 0,999 ve eskiliği en fazla 3/4. Birinci yuvada güncel ölçüm yarım kod içinde aynı olmalı. Kaynak gradyanları uyumlu olsa bile iki farklı karedeki arka planlar farklı olabilir. Bu durumda hatayı ölç.
+- **Orbit**. Origin'e ek olarak yön eşliği yerine iki halkalı betimleyici. Yarıçap bir eksen, bir çapraz ve iki eksen için ayrı ayrı dört RGB örneğinin toplamı. Aynı X ve üç aynı toplam şartı. En fazla dörtte üç eskilik ve aynı merkez ölçümü denetimi. Sabit çapraz uzaklıklar bir ve iki, eksenler iki ve yedi. Toplamlar bir eşitlik sınamasıdır. Komşu renkleri ortalayarak gösterim üretilemez.
+
+Her iki komşulukta en düşük eskilik, sonra önceden belirlenen simetrik sıra. Merkezdeki X değişmiyor. İlk yuvada ilk artım her zaman merkezin ölçümü. İkinci yuvada ilk katkı güvenilmezse temiz ölçüm adayının artımları renk işleme öncesinde kullanılır. Doğrudan komşu gösterim rengi kopyalanmaz. Haklı eşleşme yoksa eski V4 denklemi çalışır. Sürüm seçimi ya da V3 karışımı yok. Gösterim dışındaki geçmiş ve ağ çağrıları aynı.
+
+Aynı 20 geliştirme koşulunda önce Echo, V3 ve eski V4 adaylarıyla karşılaştır. V3 sabitken sıfırdan farklı ve bir kodu aşan olayları, en kötü 5×5 alanı ve ortalamaları ayrı tut. Echo'nun girilmemesi gereken sahnelerdeki baytları karşılaştır. Ayrılmış yeni sınavda yalnız önceden kaydedilmiş Echo sonucu geçerlidir.
