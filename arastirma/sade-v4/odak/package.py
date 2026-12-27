@@ -12,7 +12,9 @@ def digest(data):return hashlib.sha256(data).hexdigest()
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('output',type=Path)
-    p.add_argument('--merkez',action='store_true')
+    series=p.add_mutually_exclusive_group()
+    series.add_argument('--merkez',action='store_true')
+    series.add_argument('--akis',action='store_true')
     args=p.parse_args()
     dst=args.output.resolve()
     dst.mkdir(exist_ok=True,parents=True)
@@ -43,14 +45,19 @@ git switch --detach {commit}
 python3 -B arastirma/sade-v4/odak/audit.py
 python3 -B arastirma/sade-v4/odak/report.py Sade-V4-Odak.html
 """.encode()
-    if args.merkez:
-        from jointreport import build
+    if args.merkez or args.akis:
+        if args.akis:
+            from flowreport import build
+        else:
+            from jointreport import build
         contents.pop(header)
-        header='Sade-V4-Merkez.html'
+        header='Sade-V4-Akis.html' if args.akis else 'Sade-V4-Merkez.html'
         contents[header]=build().encode()
         doc=contents['BASLA.txt'].decode().replace('Sade-V4-Odak.html',header).replace('Odak araştırması','Merkez ve renk tepkisi')
         doc=doc.replace('/report.py ','/jointreport.py ').replace('audit.py','tonalaudit.py')
         doc=doc.replace('oluşturucusu oyun dosyası veya GPU gerektirmez.', 'oluşturucusu için Python, NumPy, SciPy, Pillow ve tam kaynak ağacı gerekir.')
+        if args.akis:
+            doc=doc.replace('Merkez ve renk tepkisi','Yerel kestirim').replace('jointreport.py','flowreport.py').replace('tonalaudit.py','flowaudit.py')
         contents['BASLA.txt']=doc.encode()
     contents['SHA256SUMS']=''.join(f'{digest(v)}  {k}\n'for k,v in sorted(contents.items())).encode()
     (dst/header).write_bytes(contents[header])

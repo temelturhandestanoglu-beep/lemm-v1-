@@ -1,9 +1,17 @@
 import unittest
 import numpy as np
 from summary import read
-import lattice
-import lattice_end
-import lattice_terms
+import sys
+
+# The historical motion harness temporarily needs its own Eksen search path.
+# Do not let it change which model.py subsequent unittest modules resolve.
+_previous = sys.path[:]
+try:
+    import lattice
+    import lattice_end
+    import lattice_terms
+finally:
+    sys.path[:] = _previous
 
 
 class Lattice(unittest.TestCase):

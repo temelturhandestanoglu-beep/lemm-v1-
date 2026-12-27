@@ -13,8 +13,8 @@ light blindTrail blindFluct blindWorse blindSteps math reads writes barriers raw
 def render(data,extra=None):
     names = {row["name"].lower() for row in data}
     expected=("V3 shield solo union secant plain level ratio localfit grad track tangent firm arc bow span impulse "
-              "bridge chord slew lead flux orient split equal reclaim settle hinge balance joint radial collar rebuild netgain potential bend combined plane facet rivet relief timbre ochre vellum agate").split()
-    if len(data) not in (17,25,29,33,37,41,45) or [r["name"] for r in data]!=expected[:len(data)]:
+              "bridge chord slew lead flux orient split equal reclaim settle hinge balance joint radial collar rebuild netgain potential bend combined plane facet rivet relief timbre ochre vellum agate drift traverse axial margin").split()
+    if len(data) not in (17,25,29,33,37,41,45,49) or [r["name"] for r in data]!=expected[:len(data)]:
         raise ValueError("V3, Shield ve eksiksiz aday grupları gerekli")
     for row in data:
         for field,cap in dict(tilesWorse=288,hueWorse=192,transferWorse=2304,flatWorse=8,blindWorse=48).items():

@@ -41,6 +41,11 @@ def unseen(bad):
     import unseen_report
     doc = read('unseen')
     assert unseen_report.audit(doc)
+    return measure_unseen(doc,bad)
+
+
+def measure_unseen(doc,bad):
+    import unseen_report
     out = {}
     methods = doc['names']
     groups = [row for key,row in doc['groups'].items() if key.startswith('fp16_rgb8/')]

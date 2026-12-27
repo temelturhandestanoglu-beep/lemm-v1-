@@ -1,8 +1,14 @@
 # Odak • Sade V4 3,00
 
-## Güncel kayıt · 11 seri ve 43 aday
+## Güncel kayıt · 12 seri ve 47 aday
 
-**V3 kullanımda kalıyor.** [Merkez ve renk tepkisi](MERKEZ.md) en yeni karşılaştırmayı, [tekrar adımları](MERKEZ-REPLAY.md) tüm doğrulamayı içerir. Ürün değişmedi, sürüm yayımlanmadı. İki araştırma serisi, 22 GitHub Actions işinin toplam 181.632 yazılımsal Vulkan karesine dahil. 3,00 henüz geçmedi. Diğer iki güç düzeyi bağımsız değerlendirmeye açılmadı.
+**V3 kullanımda kalıyor.** [Yerel kestirim deneyinde](FLOW.md) Axial, düz koyu yüzeyde ortalama izi %38,65 ve dalgalanmayı %12,95 azalttı. Dalgalanma sekiz koşulun üçünde arttı ve 192 çizgi koşulunda 496 yeni renk adımı görüldü. [47 adayda en az bir gerileme](evidence/flow_regressions.json) kaydedildi. 3,00 geçmedi. Ürün ve oyun ayarları değişmedi.
+
+[24 iş ve 198.144 yazılımsal Vulkan karesi](FLOW-REPLAY.md), [72 yeni akış ve zemin karşı deneyi](LATTICE.md), [120 kısmi açılma tekrarı](FLOWREPEAT.md), [işlemci ve Vulkan sayısal karşılaştırması](FLOWPARITY.md), [ayrı bölgelerde son etki](FLOWENERGY.md), [eğitim içi çapraz denetim](TRANSFERCV.md). Bir sonraki modelin eğitiminde bu sınavları kullanma.
+
+## Önceki kayıt · 11 seri ve 43 aday
+
+**V3 kullanımda kalıyor.** [Merkez ve renk tepkisi](MERKEZ.md) 10. ve 11. serinin karşılaştırmasını, [tekrar adımları](MERKEZ-REPLAY.md) tüm doğrulamayı içerir. Ürün değişmedi, sürüm yayımlanmadı. İki araştırma serisi, 22 GitHub Actions işinin toplam 181.632 yazılımsal Vulkan karesine dahil. 3,00 henüz geçmedi. Diğer iki güç düzeyi bağımsız değerlendirmeye açılmadı.
 
 Ochre yedi hareket ve ışık ortalamasında V3’ü geçti. Buna karşılık koyu düz duvarda sekiz koşulun beşinde dalgalanma arttı. N1 görüntü hatası ve yeni renk adımları da arttı. [120 yeni akışta](UNSEEN.md) ve [iki katkı da güncelken](SYNCED.md) sınadık. Yeni mimaride öncelik koyu yüzeyin tam güncel renk cevabını düzeltmek. Önceki iki seriyle [bölgesel etki](TONALENERGY.md), [sayıların tutarlılığı](TONALPARITY.md), [açılma ve gölge](CONTACT.md), [işaretin çıkarılması](JOINTDIAG.md), [43.200 kare uzun hareket](JOINTLONG.md) ve [176 akış](SURFACE-CPU.md) karşılaştırmalarını koru.
 
