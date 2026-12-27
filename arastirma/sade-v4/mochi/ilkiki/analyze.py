@@ -123,11 +123,11 @@ def boundaries(pair,control,planes):
 
 
 
-def measure(name,planes,control,full):
+def measure(name,planes,control,full,method_fn=method):
     pairs=[]; audit=[]
     for i,inputs in enumerate(planes):
         base=control[i]
-        out,age=method(name,inputs,base,full[i])
+        out,age=method_fn(name,inputs,base,full[i])
         diff=out.astype(np.int16)-base
         hits=np.any(diff,axis=-1)
         z=inputs[2]
