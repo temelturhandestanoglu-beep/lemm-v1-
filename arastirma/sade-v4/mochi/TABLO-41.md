@@ -24,6 +24,7 @@ Silver 3,00 için Pergel'in Spar'a göre sabit yüzey RGB adımı +12,00%, kayna
 
 | Ağ | Güç | Aday | Ortalama mutlak hata | Yönlü iz | Ters iz | Dalgalanma | Hale göstergesi | Yeni renk / sabit V3 | Yeni hale | En büyük kayıp, kare ve (x, y) |
 |---|---:|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Small | 1,00 | [Chime](evidence/real/small-1-v3-chime-stripe.json) | +7,45% | +73,13% | -6,85% | +48,85% | +8400,00% | 1689 / 23901 | 253 | 7 · 5 (71, 68) |
 | Silver | 2,00 | [Aralık](evidence/real/silver-2-v3-aralik-stripe.json) | +7,75% | +4,48% | +133,03% | +50,25% | +1,74% | 995 / 6832 | 2941 | 27 · 3 (55, 52) |
 | Small | 3,00 | [Spar](evidence/real/small-3-v3-spar-stripe.json) | -14,88% | +59,08% | -11,78% | +8,82% | +379,20% | 721 / 6373 | 2501 | 11 · 1 (39, 217) |
 | Small | 3,00 | [Pergel](evidence/real/small-3-v3-spar-pergel-stripe.json) | +10,52% | +118,12% | -11,40% | +31,39% | +679,53% | 938 / 6373 | 4189 | 13 · 5 (71, 230) |
@@ -34,7 +35,7 @@ Her yöntem kendi şeritsiz ikiziyle eşlenir. 58.104 piksel-kare ve 43.040 ard�
 
 ## Doğrulanan kayıtlar
 
-* [Small 1,00](evidence/real/small-1-v3-event.json) için V3 doğrulandı. Chime yalnız şerit ölçüldü.
+* [Small 1,00](evidence/real/small-1-v3-event.json) için V3 doğrulandı. Chime ve ikizi ölçüldü.
 * [Silver 1,00](evidence/real/silver-1-v3-event.json) için V3 doğrulandı. Chime yalnız şerit ölçüldü.
 * [Small 2,00](evidence/real/small-2-v3-event.json) için V3 doğrulandı. Aralık yalnız şerit ölçüldü.
 * [Silver 2,00](evidence/real/silver-2-v3-event.json) için V3 doğrulandı. Aralık ve ikizi ölçüldü.

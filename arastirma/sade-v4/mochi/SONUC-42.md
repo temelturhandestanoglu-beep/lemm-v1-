@@ -203,3 +203,17 @@ Gaussian'ın ilk açılışta en büyük ek izi 5. karede ortalama 2,2726 koddu.
 ## 1,00 · Silver doğal kontrolü
 
 [Silver tek geçişi](one/control/silver.json) iki ayrı süreçte aynı sekiz kareyi verdi. Her süreçte sekiz çağrı ve yedi geçmiş tüketimi kaydedildi. Bu doğal hedefe göre RMSE V3'te 0,63408, Chime'da 0,71259, [iki ağ durumlu Tek Akış'ın ilk koşusunda](stream42/silver-first.json) 0,49674. Sonuncusu ilk iki karede birebir eşleşti. 2. karede 62.541 piksel ayrıştı. Aynı ölçümde giriş her karede RGB8 olarak kaynağa, geçmiş her normal karede bir önceki ağ yanıtına RGB16F olarak eşit. [Sayaç müdahalesi](sync42/README.md) üç gücün her biri için ağ kimliğini ve sayacı ayrı sınamak üzere derlendi.
+
+## Tekrar denetimi · Small 1,00 ve 2,00
+
+**1,00**. [İkinci Tek Akış deneyi](seed42/small-repeated.json) ve [iki bağımsız tek geçiş kontrolü](seed42/small-paired.json) önceki birebir eşleşmeyi doğruladı. [Renk ve yapı](seed42/small-paired-quality.json) ile [hareket sınavı](seed42/small-paired-motion.json) için yukarıdaki ilk koşu tablosundaki sonuçlar ikinci koşuda da aynı. İki kimlikli kol ayrıca [farklı bir kayıt başlatıcısıyla](stream42/small-compared.json) doğrulandı. Tek geçiş hedefi ile sabit duvar kararlılığı çatışıyor. Ortak durum 33.385 yeni duvar renk olayı, açılmada 2.139 yeni renk olayı ve 344 yeni hale oluşturdu.
+
+| Small 1,00 | Sabit duvar RMS | Açılma MAE | Yönlü iz | Ters iz | Dalgalanma | Toplam hale |
+|---|---:|---:|---:|---:|---:|---:|
+| V3 | 0,4240 | 0,5529 | 0,1737 | 0,5219 | 0,6226 | 3 |
+| [Chime](evidence/real/small-1-v3-chime-stripe.json) | 0,6057 | 0,5941 | 0,3007 | 0,4862 | 0,9268 | 255 |
+| [Chime ve alıcı onarımı](treatment42/small-1-score.json) | 0,5284 | 0,5707 | 0,3429 | 0,4536 | 0,9152 | 169 |
+
+İki kez doğrulanan alıcı onarımı Chime'a göre toplam hale sayısını düşürdü, ancak yönlü izi artırdı. V3'te yalnız üç hale olduğu için yüzdeler yerine sayılar verilmiştir. Üç yöntem de kendi şeritsiz ikizine göre ölçüldü.
+
+**2,00**. [Small derinlik kısıtı deneyi](depth42/small-mid.json) iki kez doğrulandı. V3'ün görüntü hesabıyla yalnız derinlik politikasını değiştiren tanı koşuludur. Sabit duvardaki dalgalanma 0,66213'ten 0,63252'ye, yönlü iz 0,35107'den 0,30739'a, renk bileşenlerinin RMS hatası 1,66118'den 1,58077'ye düştü. Açılan yüzeyde ters iz %16,86, ardışık fark %3,01 ve MAE %0,76 arttı. Toplam hale 408'den 378'e indi fakat daha önce bulunmayan 224 konumda hale görüldü. 412 yeni renk olayı, 220 yeni kayıp kenar çifti ve 16 yeni yön değişimi sayıldı. En büyük ek mutlak RGB hatası ilk açılışta 1. karede (38, 154) konumunda 4 koddu. Kısıtı genel olarak kaldırmak elendi. Hareket, karşılaştırma ve onarım kararlarını ayrı incelemek gerekiyor.
