@@ -63,7 +63,8 @@ struct Config {
 """ + predicate + '\n' + fields + r"""
 template<class T> bool Select(T& guard, DXGI_FORMAT format, int space, bool temporal, int mode,
                               const Config* profile = nullptr, bool* warning = nullptr,
-                              bool referenceVerified = false, bool valid = true, bool mayLag = false, bool* admitted = nullptr) {
+                              bool referenceVerified = false, bool valid = true, bool mayLag = false, bool* admitted = nullptr,
+                              bool dualHaloApplied = false) {
     PresentOutput::current = {format, {space, valid}};
     // The exhaustive settings test checks BOTH admission and the downstream
     // controls, even for synthetic frames now rejected before the guard runs.
@@ -207,6 +208,13 @@ void Test() {
         assert(s.halo == (!mayLag && (m & 1)));
         const auto method = byProfile[passes][(m & 4) != 0];
         assert(s.sade == (!mayLag && (m & 1) && method == Method::Sade));
+        // The inner runtime accepted dual halo on this frame. Do not apply a second
+        // halo pass, irrespective of the selected Fast method or input format.
+        Settings dual;
+        assert(Select(dual, f, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0,
+                      &c, &warning, false, true, mayLag, nullptr, true));
+        assert(!dual.halo && !dual.sade);
+        ++checked;
         ++checked;
         for (unsigned variant : {1u, 2u, 3u, 4u}) {
             c.MochizukiRenoFastVariant.v = variant;

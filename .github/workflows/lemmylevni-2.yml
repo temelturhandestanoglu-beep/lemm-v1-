@@ -936,6 +936,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip') -Aday
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: 2.1.20 to 2.1.21 direct upgrade and uninstall (PowerShell 5.1, x86 and x64)
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'released220.zip'
+          foreach ($n in 1..4) {
+            gh release download lemmylevni-2.1.20 -R $env:GITHUB_REPOSITORY --pattern 'Lemmylevni-2.1.20-Tam-Kurulum.zip' --output $zip --clobber
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds (10*$n)
+          }
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade220_221.ps1 -PreviousZip $zip -Package (Join-Path $env:RUNNER_TEMP 'pkg')
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Verify installed archive manifest for independent packaging
         shell: bash
         run: |
