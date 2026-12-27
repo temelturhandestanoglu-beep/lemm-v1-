@@ -6,14 +6,24 @@
 
 ### 2.1.20
 
+**[Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.20/Lemmylevni-2.1.20-Tam-Kurulum.zip)** · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.20) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.20) · [Test raporu](evidence/2.1.20/README.md)
+
+Yayın 499966836, dosya 954240211, boyut 425.753.596 bayt. [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52162654903) tamamlandı. Etiket ve kaynak [`ad0e36ff6a0ab158e46c557c46843413590fe635`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ad0e36ff6a0ab158e46c557c46843413590fe635) kaydına bağlıdır.
+
+ZIP SHA-256 `1ca186d8aa2aed118312197b65b6da8bc6e0b7cde96f9a0e506f4729ddf3f90c`
+
 | Aşama | İçerik | Doğrulama |
 |---|---|---|
 | [İlk hotfix paketi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/6cf0443a92ff7f6953aa3e204b93f830523f7731) | Kurucu, bellek, OpenSR, eski oyunlar ve Mochizuki hotfix | [51936862361](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51936862361) |
 | [Test 2](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/6ae68c727767bcddfbc438fad6bc8ded5e8aedf6) | DX11 kopyası, menü kuyruğu ve 10 bit SDR | [51951270009](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51951270009) |
 | [Test 3](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f94347547fea396495eaa083221f0afca5b5f3f4) | Kaynak ömrü, INSERT, 32 bit tanılama, OPTIMIZED onarımı | [51975464913](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51975464913) |
-| [Test 3 üzerine Fast Pass](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ad0e36ff6a0ab158e46c557c46843413590fe635) | İki menüde yedi seçenek, profil uyumu ve Türkçe etiketler | [52145065267](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52145065267) |
+| [Ana sürüm · Test 3 üzerine Fast Pass](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ad0e36ff6a0ab158e46c557c46843413590fe635) | İki menüde yedi seçenek, profil uyumu ve Türkçe etiketler | [52145065267](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52145065267) |
 
-[Tek geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.20) · [Kurulum ve geçiş ayarları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/lemmylevni/OKU.md) · [14 çalışma başlığı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/f94347547fea396495eaa083221f0afca5b5f3f4/evidence/2.1.20/README.md) · [Mochizuki düzeltmelerinin kapsamı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/f94347547fea396495eaa083221f0afca5b5f3f4/evidence/2.1.20/mochi/README.md)
+[2.1.20 geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.20) · [Kurulum ve geçiş ayarları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/lemmylevni/OKU.md) · [14 çalışma başlığı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/f94347547fea396495eaa083221f0afca5b5f3f4/evidence/2.1.20/README.md) · [Mochizuki düzeltmelerinin kapsamı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/f94347547fea396495eaa083221f0afca5b5f3f4/evidence/2.1.20/mochi/README.md)
+
+### Sonraki çalışma
+
+[2.1.21 geliştirme dalı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/work/lemmylevni-2.1.21) yayımlanan 2.1.20 kaydından ayrılıyor. [Görüntü ve Vulkan incelemeleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/8da73c95d9ab6221e6ab0e1ba8e13c3fd26eb00c/evidence/2.1.21/README.md) 2.1.20 paketine dahil değildir.
 
 ### Ayrı tutulan araştırmalar
 
@@ -39,6 +49,7 @@ Bağlantılar incelenen sürümlere sabitlenmiştir. Araştırma sonuçları 2.1
 |---|---|---|
 | `work/lemmylevni-2.1.18` | `4f4caf75cc7c102290cd331e74d5c32c5a9f095f` | [kaynak/2.1.18](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.18) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.18) |
 | `work/lemmylevni-2.1.19` | `08e6440e1a0250d5216ef05683cd36f4d92cb896` | [kaynak/2.1.19](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.19) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.19) |
+| `work/lemmylevni-2.1.20` | `ad0e36ff6a0ab158e46c557c46843413590fe635` | [kaynak/2.1.20](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.20) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.20) |
 
 ### 2.1.20 için geçici dosya temizliği
 
@@ -46,7 +57,7 @@ Bağlantılar incelenen sürümlere sabitlenmiştir. Araştırma sonuçları 2.1
 
 İki başarısız koşunun kayıtları, iki başarılı koşunun sekiz dosyası, tam kurulumlar, sürümler, etiketler ve tüm dallar korundu. Geçici temizlik iş akışı işlemden sonra kaldırıldı.
 
-## Lemmylevni 2.1.19 · Ana sürüm
+## Lemmylevni 2.1.19 · Önceki sürüm
 
 [Tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.19/Lemmylevni-2.1.19-Tam-Kurulum.zip) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.19) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.19) · [Testler ve açık bulgular](evidence/2.1.19/README.md)
 
@@ -56,7 +67,7 @@ Bağlantılar incelenen sürümlere sabitlenmiştir. Araştırma sonuçları 2.1
 - [15 test işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51842246547) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51850975285) · [Önceki pakete dönüş](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.18)
 - [Mochizuki aktarımı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/evidence/2.1.19/mochi/SONUC.md) · [Çıkarılan iz denemesi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/evidence/2.1.19/hayalet/SONUC.md)
 
-## Lemmylevni 2.1.18 · Önceki sürüm
+## Lemmylevni 2.1.18
 
 [Tam kurulum](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.18/Lemmylevni-2.1.18-Tam-Kurulum.zip) · [Yayın](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.18) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.18) · [Doğrulama](evidence/2.1.18/README.md)
 

@@ -43,14 +43,16 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Oyunda denenmeyen bir şey "çalışıyor" diye işaretlenmez. Oyun kabul matrisini depo sahibi doldurur.
 - Bir test geçmezse sürüm üretilmez.
 
-## 4b. Güncel temel · 2.1.19
+## 4b. Güncel temel · 2.1.20
 
-- [Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.19) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.19) · [Testler ve açık bulgular](evidence/2.1.19/README.md) · [Dal envanteri](DAL-ENVANTERI.md)
-- `kaynak/2.1.19` ve `lemmylevni-2.1.19` aynı [`08e6440e1a0250d5216ef05683cd36f4d92cb896`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/08e6440e1a0250d5216ef05683cd36f4d92cb896) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.19`.
-- Varsayılan standart Small ve Gerçek geçişlerdir. RX 9000'de ACO ile iki OPTIMIZED ağ isteğe bağlıdır. Sade ve Fast 2 için korunan dört geçiş programı 2.1.18 özetlerine bağlıdır. Deneysel iz seçeneği 2.1.19 paketinden çıkarıldı. [Gerekçe](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/evidence/2.1.19/hayalet/SONUC.md)
-- [15 CI işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51842246547) geçti. İki standart model 2.1.18 tam kurulumundan alınmıştır. Bu sonuçlar fiziksel RX 9070 XT sonuçları değildir. [Sade ve yeni ağlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/evidence/2.1.19/mochi/SONUC.md)
-- Yeni çalışmalara sabit kaynaktan başlayın. [Elenen yöntemleri](evidence/2.1.17-sade/ARASTIRMA.md#elenen-yöntemler) ve [açık bulguları](evidence/2.1.19/README.md) inceleyin.
-- [2.1.19 yayını](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/51850975285) için depo sahibi tek seferlik otomatik başlatmaya izin verdi. Otomatik başlatma ve 2.1.18’e özgü dal kapatma adımı kaldırıldı. Sonraki sürümlerde yayın yine depo sahibinin elle başlatmasıyla yapılır.
+[Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.20) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.20) · [15 test işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52145065267) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52162654903)
+
+`kaynak/2.1.20` ve `lemmylevni-2.1.20` aynı [`ad0e36ff6a0ab158e46c557c46843413590fe635`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ad0e36ff6a0ab158e46c557c46843413590fe635) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.20`. Test 3 üzerine dört Fast Pass yöntemi getirildi. Temiz kurulum standart Small ve Gerçek geçişlerle başlar. Sade V3, Ekstrapolasyon ve eski profiller korunur. Ortak Hızlı menüde yoktur.
+
+- Sonraki çalışmaya sabit kaynaktan başlayın. [Test raporu ve açık bulgular](evidence/2.1.20/README.md), [dal envanteri](DAL-ENVANTERI.md) ve [elenen yöntemler](evidence/2.1.17-sade/ARASTIRMA.md#elenen-yöntemler) başvuru kayıtlarıdır.
+- Dört ek seçim yalnız `MochizukiRenoFastVariant` ile etkinleşir. Eski `MochizukiRenoFastMethod` değerini otomatik etkinleştirmeyin. Dönüşümlü birinci ön ayarı kullanır. [Ayar kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/lemmylevni/OKU.md)
+- 2.1.19 paketi iki standart modelin doğrulanmış kaynağıdır. CPU, WARP ve yazılımsal Vulkan sonuçlarıyla fiziksel kart, oyun ve Silver OPTIMIZED kalitesi hakkında karar verilmez.
+- Depo sahibi yalnız 2.1.20 yayını için [tek seferlik başlatmaya](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/d7315f0000654dc5fca084f44788862f6c3bf25f) izin verdi. Otomatik tetikleyici kaldırıldı. Sonraki sürümlerde yayın yine depo sahibinin elle başlatmasıyla yapılır.
 
 ### 17 Aralık 2026’daki işleyiş ve geçmiş denetimler
 - **O tarihteki geliştirme dalı** `work/lemmylevni-mochizuki-only` (kaldırıldı). 2.1.15’in sabit kaynağı `kaynak/2.1.15`, commit `263491d175b034449427062ef6c476620940c03a`.

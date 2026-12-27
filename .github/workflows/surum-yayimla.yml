@@ -1,11 +1,8 @@
-name: Lemmylevni 2.1.20 - onayli tek seferlik yayin
-# Depo sahibi yalnız bu başarılı koşunun tek seferlik otomatik yayınını onayladı.
+name: Lemmylevni surum yayimla (elle calistirilir)
+# Actions > Run workflow, ana dali, YAYIMLA. Ayni surum yeniden yayimlanamaz.
 # Yalnız depo sahibi başlatır. Başarılı 2.1.20 koşusunun sabitlenmiş ZIP'i aynen kullanılır.
 # Aşağıdaki değerler bağımsız doğrulamadan sonra ana dalında birlikte sabitlenir.
 on:
-  push:
-    branches: [ana]
-    paths: ['.github/workflows/surum-yayimla.yml']
   workflow_dispatch:
     inputs:
       onay:
@@ -21,11 +18,9 @@ concurrency:
 jobs:
   yayimla:
     if: >-
-      github.ref == 'refs/heads/ana' &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/ana' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-      ((github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA') ||
-       (github.event_name == 'push' && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' &&
-        github.event.before == '0b656e88954546815ac4b5019ed735b8a8703b47' && github.event.head_commit.message == 'Lemmylevni 2.1.20 - 52145065267 onayli tek seferlik yayin'))
+      github.event.inputs.onay == 'YAYIMLA'
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -56,21 +51,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ONAY: ${{ github.event.inputs.onay }}
-          BEFORE: ${{ github.event.before }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            test "$ONAY" = YAYIMLA
-          else
-            test "$GITHUB_EVENT_NAME" = push
-            test "$BEFORE" = 0b656e88954546815ac4b5019ed735b8a8703b47
-            test "$GITHUB_ACTOR" = temelturhandestanoglu-beep
-            test "$GITHUB_TRIGGERING_ACTOR" = temelturhandestanoglu-beep
-            test "$RUN" = 52145065267
-            test "$COMMIT" = ad0e36ff6a0ab158e46c557c46843413590fe635
-            test "$ZIP_SHA" = 1ca186d8aa2aed118312197b65b6da8bc6e0b7cde96f9a0e506f4729ddf3f90c
-          fi
+          test "$ONAY" = YAYIMLA
           R="$GITHUB_REPOSITORY"
           test "$R" = temelturhandestanoglu-beep/lemm-v1-
           test "$ETIKET" != "$ONCEKI_ETIKET"

@@ -2,7 +2,19 @@
 
 [Geliştirme sırası, kaynaklar ve araştırmalar](../DAL-ENVANTERI.md#çalışma-dizini) · [Oyun analizleri](../evidence/README.md)
 
-## Güncel temel · 2.1.19
+## Güncel temel · 2.1.20
+
+[Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.20) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.20) · [15 test işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52145065267) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52162654903)
+
+`kaynak/2.1.20` ve `lemmylevni-2.1.20` aynı [`ad0e36ff6a0ab158e46c557c46843413590fe635`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ad0e36ff6a0ab158e46c557c46843413590fe635) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.20`. Test 3 üzerine dört Fast Pass yöntemi getirildi. Temiz kurulum standart Small ve Gerçek geçişlerle başlar. Sade V3, Ekstrapolasyon ve eski profiller korunur. Ortak Hızlı menüde yoktur.
+
+[Kurulum](../README.md#kurulum) · [Ayarlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/lemmylevni/OKU.md) · [Test raporu](../evidence/2.1.20/README.md) · [Mochizuki hotfix kapsamı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/evidence/2.1.20/mochi/README.md)
+
+`MochizukiRenoPassesMode=0` gerçek geçişleri seçer. Hızlı modda önce `MochizukiRenoFastUseExtrapolation` okunur. Açıkken Ekstrapolasyon kullanılır. Kapalıyken `MochizukiRenoFastVariant` anahtarının 0–4 değerleri sırasıyla Sade, Geri besleme, Karma, Düzenleme gücü ve Dönüşümlü seçer. Bu anahtar yalnız ana uygulamadadır. Eski profilin `MochizukiRenoFastMethod` değeri yöntemi kendiliğinden değiştirmez. Temel ve gelişmiş menüler aynı seçiciyi kullanır.
+
+[İki menünün testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/tests/lemmylevni2/nr_menu218.py) · [Profil geçişleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/tests/lemmylevni2/profile218.py) · [Görüntü koruma denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/tests/lemmylevni2/visual220.py)
+
+## Önceki temel · 2.1.19
 
 [Kurulum](../README.md#kurulum) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.19) · [Testler ve açık bulgular](../evidence/2.1.19/README.md)
 
@@ -10,7 +22,7 @@
 
 NR dizini temiz kurulumda 2.324 dosyadır. ZIP içinde bu dizinde 1.461 dosya bulunur. Kurucu 863 kopyayı doğrulanmış dosyalardan oluşturur. [İz seçeneği kaldırıldı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/evidence/2.1.19/hayalet/SONUC.md). Yeni hızlı ağların oyunda Sade ile ölçümü açıktır.
 
-## Önceki temel · 2.1.18
+## 2.1.18
 
 [Kurulum](../README.md#kurulum) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.18) · [Testler ve açık bulgular](../evidence/2.1.18/README.md)
 
