@@ -1,0 +1,155 @@
+{
+ "pins": {
+  "slopebound.py": "5780dec0492a175214825c1b8ca6dc9cd175752024bb6dc6e8f9142d59368c87",
+  "test_slopebound.py": "176f2f2028e030a23be7ea0d46a737e27118d44601fdcbe2d8e6906a1a08268a",
+  "evidence/stylepair.json": "00d32206a04647770a4a5a09003e384f99c306f68fa0d8dec6bfdeaf27b73a72",
+  "evidence/sprigjoint.json": "9caf06db020ce6ca5c26de1fa32d08e0a0344fd99ff108ccc3f6835820d6ab9b",
+  "sparsegrey.py": "e9a51a063e995ab0f4b8286f2519853c4afb5251186800764a4fb28019b855e2",
+  "sprigjoint.py": "2b34c006e52e4c69338e8a0b52a70e77c1c56b2a49da2cd80e36c91714576b22",
+  "sprigcarry.py": "627a9a89f2551fcd6c82f84c4769ae8dac88705d7ae246c91151830aa5ac40ef",
+  "stylepair.py": "05e01dd5bdadeb70e7fceccd89b57b3d38e40ab063cbde15b6ac02bc982114b8",
+  "arborstep.py": "7ccf1e21e7eddb0f84064c162e934ae020862d55a26e5edce8f407d46e01ba62",
+  "calibration.py": "deb6364dc332d7bd4953ccbadbbcc820206d83184607c01681af903030dd7858",
+  "../koruma/pins.json": "19c83b4264ec1e6b7647f04cfc72491a30d761da69ab0f7ec846fc4f35cbd49f",
+  "bandbasis.py": "65bd020440e4d083f20b0949209f15932a2d72dbeb2c8074c09f65f9645d049d",
+  "groveplan.py": "8f2b24597f6ca7bc3c1d1e3c59cc64c9eb90f42ac61c4aa149e874a1c78716dc"
+ },
+ "phase": 0,
+ "tiles": 96,
+ "cases": [
+  {
+   "style": "cinematic",
+   "idx": 343027,
+   "channel": 1,
+   "values": [
+    [
+     172,
+     102,
+     0
+    ],
+    [
+     161,
+     114,
+     34
+    ],
+    [
+     153,
+     115,
+     66
+    ]
+   ],
+   "raw": 1.6559756692760927,
+   "change": [
+    [
+     0.6559756692761104,
+     1.6559756692760927,
+     0.6559756692760963
+    ],
+    [
+     0.6559756692761104,
+     1.6559756692760927,
+     0.6559756692760963
+    ],
+    [
+     0.6559756692761104,
+     1.6559756692761067,
+     0.6559756692761245
+    ],
+    [
+     0.0,
+     0.9999999999999964,
+     0.0
+    ]
+   ]
+  },
+  {
+   "style": "standard",
+   "idx": 341757,
+   "channel": 0,
+   "values": [
+    [
+     117,
+     52,
+     0
+    ],
+    [
+     131,
+     44,
+     16
+    ],
+    [
+     125,
+     54,
+     26
+    ]
+   ],
+   "raw": 1.2033025096409227,
+   "change": [
+    [
+     1.2033025096409227,
+     0.20330250964089802,
+     0.20330250964090157
+    ],
+    [
+     1.2033025096409227,
+     0.20330250964089802,
+     0.20330250964090157
+    ],
+    [
+     1.1864702304022807,
+     0.18647023040229124,
+     0.1864702304022806
+    ],
+    [
+     0.9999999999999964,
+     0.0,
+     0.0
+    ]
+   ]
+  }
+ ],
+ "labels": [
+  "standard/N1",
+  "standard/X",
+  "standard/Q",
+  "standard/N3",
+  "natural/N1",
+  "natural/X",
+  "natural/Q",
+  "natural/N3",
+  "cinematic/N1",
+  "cinematic/X",
+  "cinematic/Q",
+  "cinematic/N3",
+  "pooled/N1",
+  "pooled/X",
+  "pooled/Q",
+  "cinematic/343027/g",
+  "standard/341757/r"
+ ],
+ "units": [
+  0,
+  0,
+  0,
+  821137,
+  0,
+  0,
+  0,
+  126468,
+  143324,
+  0,
+  0,
+  1153181,
+  1356843,
+  233466,
+  2296578,
+  2241785,
+  1627218
+ ],
+ "count": 23,
+ "bound": 0.10377900307290933,
+ "certified": [
+  1,
+  10
+ ]
+}
