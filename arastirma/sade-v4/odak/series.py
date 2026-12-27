@@ -18,6 +18,7 @@ groups["band"] = ("bandshader", "sector canal ellipse quartz")
 groups["nullspace"] = ("nullshader", "basalt lumen helium horizon")
 groups["gap"] = ("gapshader", "zircon opal galena umber")
 groups["spectrum"] = ("spectrumshader", "prizm amber iris topaz")
+groups["support"] = ("supportshader", "cairn talus mica shale")
 def script(phase):
     gen = runpy.run_path(str(D.parent/'izlek/series.py'))
     gen['groups'].update(groups)
