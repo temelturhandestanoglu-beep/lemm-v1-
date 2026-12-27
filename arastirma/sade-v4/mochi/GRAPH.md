@@ -19,3 +19,15 @@ Yeni koşular için her yöntem ve ağda ayrı, boş etiket seçilir. Diskte var
 * [Şerit ve ikiz](STRIPE.md) için giriş `stripe` ya da `bare`, 4–28 kare. [Sahne dizileri](SCENE-HOST.md) için `S0` ya da `S1`, 30 kare. İlkinde yalnız 0, ikincisinde 0, 10 ve 20. kareler sıfırlanır. Sıfırlanan karede iki, öbürlerinde bir gerçek ağ çağrısı beklenir. Her çağrıda tüm adımlar, her dizide geçmiş tüketimi gerekir.
 * Vulkan doğrulaması ve eşzamanlama denetimi açık tutulur. Atlanan, yarım, desteklenmeyen, yanlış ağa düşen veya hata içeren işlem reddedilir. Kod çıkışını, çerçeve sayısını, toplam baytı, alfa kanalını, R uçlarını ve dosya kimliklerini ayrı ayrı doğrular. Çıktı özeti her kare için saklanır.
 * Bu koşul yalnızca yürütme kaydıdır. Ölçümde her yöntemin olaysız ikizi ayrı alınır. Birebir tekrar, yerel kayıplar, görünür ayrıntı, renk, NVIDIA hedefi ve kart testleri bağımsız değerlendirilir.
+
+## Çiftler ve tekrarlanabilirlik
+
+[series.py](series.py) mevcut kaydı diskten doğrular. Yeni ve eksik bir giriş varsa ancak dizini hiç açılmamışsa yeni koşuyu başlatır. Hatalı veya yarım çıktı kendiliğinden yeniden yazılmaz. Her yöntemde şeritli iki çekim kendi aralarında, şeritsiz iki çekim kendi aralarında aynı olmalı. İki sahnenin birbirinden farklı olması da gerekir. Bir koşunun başarıyla bitmesi bir çiftin doğrulandığı anlamına gelmez. Ölçüm kare başına kimlikleri ve dosyaların ham karşılaştırmasını geçtikten sonra alınır.
+
+```bash
+P="$lab/scenes/.venv/bin/python"
+taskset -c 1,2 "$P" -B series.py "$lab" small v3 spar
+taskset -c 3,4 "$P" -B series.py "$lab" silver v3 spar
+```
+
+Yalnız yeniden değerlendirmek için sona `--verify` eklenir. İlk V3 şerit kaydı `c`, sonraki kayıtlar `repeat`, `twin`, `twin2`. V4 adayları bağımsız `event` ile başlar. Kayıtlar araştırmaya özel ICD dizininin altında ve ölçümler onun bir üstündedir. Her ağ için 8 kare × 2 durum × 2 tekrar × 2 yöntem, toplam 64 kare hedeflenir. Tekrarlar ek bağımsız örnek olarak sayılmaz.
