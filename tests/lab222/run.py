@@ -1,6 +1,7 @@
 """WARP labs only. Source pins include both versions of the actual compiled Janblade kernels."""
 from hashlib import sha256
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import tempfile
@@ -91,6 +92,19 @@ with tempfile.TemporaryDirectory() as work:
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(fetch, (here / 'source.tsv').read_text().splitlines()))
     harness = 'tests/superior_ghost_field.cpp'
+    if '--sources' not in sys.argv and 'boil' not in sys.argv:
+        shutil.copyfile(os.environ['GHOST_WARP'], tmp / 'd3d10warp.dll')
+        (tmp / 'D3D12').mkdir()
+        for lib in ('D3D12Core.dll', 'd3d12SDKLayers.dll'):
+            shutil.copyfile(Path(os.environ['WARP214_AGILITY_DIR']) / lib, tmp / 'D3D12' / lib)
+        # Instrument only the fence in both copies of the verified harness.
+        # Keep the upstream stimuli, assertions, depth tests and compiled kernels unchanged.
+        path = tmp / after / harness
+        code = path.read_text(encoding='utf-8')
+        call = 'WaitForSingleObject(event, kWaitMs)'
+        assert code.count(call) == 1
+        code = code.replace(call, 'WaitGhost222(event, kWaitMs, fence.Get(), serial, device.Get())')
+        path.write_text(code, encoding='utf-8')
     (tmp / before / 'tests').mkdir()
     shutil.copyfile(tmp / after / harness, tmp / before / harness)
     if '--sources' not in sys.argv:

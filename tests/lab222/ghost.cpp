@@ -1,4 +1,41 @@
 // Test-only extension of Janblade's GPL-3.0 #503 WARP harness. Same harness and extra scenes for both blobs.
+#define NOMINMAX
+#include <windows.h>
+#include <d3d12.h>
+#include <cstdint>
+#include <cstdio>
+extern "C"
+{
+    __declspec(dllexport) extern const UINT D3D12SDKVersion = 615;
+    __declspec(dllexport) extern const char* D3D12SDKPath = ".\\D3D12\\";
+}
+
+static DWORD WaitGhost222(HANDLE event, DWORD limit, ID3D12Fence* fence, UINT64 serial, ID3D12Device* device)
+{
+    if (serial == 1)
+    {
+        wchar_t path[MAX_PATH] {};
+        HMODULE warp = GetModuleHandleW(L"d3d10warp.dll");
+        if (!warp || !GetModuleFileNameW(warp, path, MAX_PATH))
+            return WAIT_FAILED;
+        std::printf("WARP loaded %ls, first submission\n", path);
+    }
+    ULONGLONG start = GetTickCount64();
+    for (;;)
+    {
+        const auto result = WaitForSingleObject(event, 10000);
+        const auto completed = fence->GetCompletedValue();
+        if (result == WAIT_OBJECT_0 && completed != UINT64_MAX && completed >= serial)
+            return result;
+        const auto elapsed = GetTickCount64() - start;
+        const HRESULT reason = device->GetDeviceRemovedReason();
+        std::printf("Fence requested=%llu completed=%llu waited=%llu status=%lu removed=%08lx\n",
+                    serial, completed, elapsed, result, static_cast<unsigned long>(reason));
+        if (result != WAIT_TIMEOUT || FAILED(reason) || completed == UINT64_MAX || elapsed >= limit)
+            return WAIT_FAILED;
+    }
+}
+
 #define main upstream_main
 #include "tests/superior_ghost_field.cpp"
 #undef main
