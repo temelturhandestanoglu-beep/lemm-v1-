@@ -1,8 +1,11 @@
-name: Lemmylevni surum yayimla (elle calistirilir)
-# Actions > Run workflow, ana dali, YAYIMLA. Ayni surum yeniden yayimlanamaz.
-# Yalnız depo sahibi başlatır. Başarılı 2.1.20 koşusunun sabitlenmiş ZIP'i aynen kullanılır.
+name: Lemmylevni 2.1.21 - onayli tek seferlik yayin
+# Depo sahibinin 2.1.21 yayın isteği. Bu başlangıç yalnız belirtilen ana ve test kaydı için geçerlidir.
+# Yalnız depo sahibi başlatır. Başarılı 2.1.21 koşusunun sabitlenmiş ZIP'i aynen kullanılır.
 # Aşağıdaki değerler bağımsız doğrulamadan sonra ana dalında birlikte sabitlenir.
 on:
+  push:
+    branches: [ana]
+    paths: ['.github/workflows/surum-yayimla.yml']
   workflow_dispatch:
     inputs:
       onay:
@@ -18,45 +21,61 @@ concurrency:
 jobs:
   yayimla:
     if: >-
-      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/ana' &&
+      github.ref == 'refs/heads/ana' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-      github.event.inputs.onay == 'YAYIMLA'
+      ((github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA') ||
+       (github.event_name == 'push' && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' &&
+        github.event.before == '696748023ae3c8510319b928307af3cb786aead1' && github.event.head_commit.message == 'Lemmylevni 2.1.21 - 52257634392 onayli tek seferlik yayin'))
     runs-on: windows-2022
     timeout-minutes: 90
     env:
       PYTHONUTF8: '1'
-      COMMIT: 'ad0e36ff6a0ab158e46c557c46843413590fe635'
-      DAL: work/lemmylevni-2.1.20
-      ETIKET: lemmylevni-2.1.20
-      BASLIK: Lemmylevni 2.1.20
-      AD: Lemmylevni-2.1.20
-      KAYNAK_DALI: kaynak/2.1.20
-      RUN: '52145065267'
-      BUILD_ID: '17993141522'
-      BUILD_SHA: 'bf5e30e7526adfcad72a6b5991e28aaadfc94dda453b5f26aaf76841b6174d85'
-      RUNTIMES_ID: '17992615211'
-      RUNTIMES_SHA: 'dfc263cee6fc9a8093d80fc63db9c0f3cd2c4cfef795e7bd396f7933cfbe7fd4'
-      ZIP_ID: '17996271026'
-      ZIP_SHA: '1ca186d8aa2aed118312197b65b6da8bc6e0b7cde96f9a0e506f4729ddf3f90c'
-      ZIP_BYTES: '425753596'
-      MANIFEST_SHA: '7390d09913cd8f9d455598836334d5db403417d4ad6e66fe89844dfd6339ba0f'
+      COMMIT: '9532cdcd5d791e10b106ff6b1c886a3a044bd35a'
+      DAL: work/lemmylevni-2.1.21
+      ETIKET: lemmylevni-2.1.21
+      BASLIK: Lemmylevni 2.1.21
+      AD: Lemmylevni-2.1.21
+      KAYNAK_DALI: kaynak/2.1.21
+      RUN: '52257634392'
+      BUILD_ID: '18034937872'
+      BUILD_SHA: '4cb269fca74fcb0403ba8b7cdd27b63195d4f23c1d691bfb708d32636b578d0e'
+      RUNTIMES_ID: '18033524509'
+      RUNTIMES_SHA: 'f980a4c8fcf85c578cdc315f411864b1f55b90b8dfb7876cea2155d1cbc0d536'
+      ZIP_ID: '18039665034'
+      ZIP_SHA: 'c210936074d3862b5467ac905cf892b50c9c170ef94438c749040bacc885feea'
+      ZIP_BYTES: '425775609'
+      MANIFEST_SHA: 'fff2fa79b66c675f08de96502e0d1a460789788e449ed95565a2eb492741489d'
+      MEVCUT_ETIKET: lemmylevni-2.1.20
+      # 2.1.19 is the frozen model and assembly reference. Direct 2.1.20 upgrade is tested separately.
       ONCEKI_ETIKET: lemmylevni-2.1.19
       ONCEKI_ZIP: Lemmylevni-2.1.19-Tam-Kurulum.zip
       ONCEKI_SHA: 1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda
       ONCEKI_SURUM: 2.1.19-lemmylevni
-      YENI_SURUM: 2.1.20-lemmylevni
+      YENI_SURUM: 2.1.21-lemmylevni
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - name: Kontroller (CI calismasi, dosyalar, etiket, onceki surumler)
         env:
           GH_TOKEN: ${{ github.token }}
           ONAY: ${{ github.event.inputs.onay }}
+          BEFORE: ${{ github.event.before }}
         shell: bash
         run: |
           set -euo pipefail
-          test "$ONAY" = YAYIMLA
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            test "$ONAY" = YAYIMLA
+          else
+            test "$GITHUB_EVENT_NAME" = push
+            test "$BEFORE" = 696748023ae3c8510319b928307af3cb786aead1
+            test "$GITHUB_ACTOR" = temelturhandestanoglu-beep
+            test "$GITHUB_TRIGGERING_ACTOR" = temelturhandestanoglu-beep
+            test "$RUN" = 52257634392
+            test "$COMMIT" = 9532cdcd5d791e10b106ff6b1c886a3a044bd35a
+            test "$ZIP_SHA" = c210936074d3862b5467ac905cf892b50c9c170ef94438c749040bacc885feea
+          fi
           R="$GITHUB_REPOSITORY"
           test "$R" = temelturhandestanoglu-beep/lemm-v1-
+          test "$ETIKET" != "$MEVCUT_ETIKET"
           test "$ETIKET" != "$ONCEKI_ETIKET"
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
           for value in "$RUN" "$BUILD_ID" "$RUNTIMES_ID" "$ZIP_ID" "$ZIP_BYTES"; do
@@ -67,7 +86,7 @@ jobs:
           done
           test "$(gh api "repos/$R/git/ref/heads/ana" --jq .object.sha)" = "$GITHUB_SHA"
           test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$MEVCUT_ETIKET"
           cd "$RUNNER_TEMP"
           gh api "repos/$R/actions/runs/$RUN" > run.json
           gh api "repos/$R/actions/runs/$RUN/jobs?per_page=100" > jobs.json
@@ -155,7 +174,7 @@ jobs:
         run: |
           "LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip" >> $env:GITHUB_ENV
           "LEMMY_218_RUNTIMES=$env:RUNNER_TEMP\open-runtimes" >> $env:GITHUB_ENV
-      - name: 2.1.19 model kaynağını ve tam 2.1.20 test paketini indir ve doğrula
+      - name: 2.1.19 model kaynağını ve tam 2.1.21 test paketini indir ve doğrula
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -196,8 +215,8 @@ jobs:
           import hashlib, sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as z:
               names = z.namelist()
-              # Same layout as 2.1.19. The installer reconstructs 863 verified NR copies.
-              if len(names) != 2003 or 'KUR.bat' not in names or sum(p.startswith('dlssnr-amd/') for p in names) != 1461:
+              # One new recovery script in 2.1.21. The installer reconstructs 863 verified NR copies.
+              if len(names) != 2004 or 'kurulum/Recovery.ps1' not in names or 'KUR.bat' not in names or sum(p.startswith('dlssnr-amd/') for p in names) != 1461:
                   raise SystemExit('Unexpected package layout')
               if any('il_sade_ghost' in p.casefold() for p in names):
                   raise SystemExit('Obsolete Sade test shader in package')
@@ -234,6 +253,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip') -Aday
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: 2.1.20 to 2.1.21 direct upgrade and uninstall (PowerShell 5.1, x86 and x64)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'released220.zip'
+          foreach ($n in 1..4) {
+            gh release download lemmylevni-2.1.20 -R $env:GITHUB_REPOSITORY --pattern 'Lemmylevni-2.1.20-Tam-Kurulum.zip' --output $zip --clobber
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds (10*$n)
+          }
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade220_221.ps1 -PreviousZip $zip -Package (Join-Path $env:RUNNER_TEMP 'pkg')
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Verify installed archive manifest for independent packaging
         shell: bash
         run: |
@@ -253,62 +286,89 @@ jobs:
           test "$sum" = "$ZIP_SHA"
           test "$(gh api "repos/$R/git/ref/heads/ana" --jq .object.sha)" = "$GITHUB_SHA"
           test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$MEVCUT_ETIKET"
           {
             # BEGIN_RELEASE_NOTES
             cat <<'NOTES'
-          **[Lemmylevni-2.1.20-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.20/Lemmylevni-2.1.20-Tam-Kurulum.zip)** · 64 bit Windows · 32 ve 64 bit oyunlar
+          **[Lemmylevni-2.1.21-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.21/Lemmylevni-2.1.21-Tam-Kurulum.zip)** · 425.775.609 bayt · 64 bit Windows · 32 ve 64 bit oyunlar
 
-          2.1.20, [Test 3](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/f94347547fea396495eaa083221f0afca5b5f3f4) üzerine dört eski Fast Pass yöntemini geri getiriyor. Tek ZIP’te kurucu, iki standart Mochizuki modeli, 32 bit oyun köprüsü ve çalışma zamanları bulunuyor. Test paketlerini ayrıca kurmanız gerekmiyor.
+          2.1.21, iki yeni görüntü profili ve üç bağımsız görüntü ayarı getiriyor. OpenFG’de menüden oyuna dönünce gecikme azaltmanın devre dışı kalabildiği durumları düzeltiyor. Kurucu, kesilen işlemleri geri alabiliyor ve eski paket klasöründen kalan dosyaları oyuna taşımıyor.
 
-          ## Geçiş modu
+          **Sade V3 2,00 görünümünü korumak için** mevcut ağınızı ve geçiş modunuzu koruyun. Görüntü profilini **Orijinal** bırakın. Yeni üç seçeneğin tamamı varsayılan olarak kapalı. 2.1.20’deki yedi geçiş yöntemi, iki standart model ve Silver ile Small OPTIMIZED dosyaları korunuyor.
 
-          **Insert → NR → Geçiş modu** altında temel ve gelişmiş menüler aynı yedi seçeneği gösterir. Yöntemi seçtikten sonra **Ayarları kaydet** düğmesine basın. Temiz kurulum standart Small ve bir gerçek geçişle başlar. Ortak Hızlı listede yoktur.
+          ## Kurulum ve güncelleme
 
-          | Yöntem | Ne yapar? | Ayar |
-          |---|---|---|
-          | Gerçek geçişler | Her karede modeli seçtiğiniz sayıda çalıştırır. Görüntüyü karşılaştırmak için 2 geçişi deneyebilirsiniz. | Varsayılan 1 |
-          | Sade V3 | İlk karede iki aşamayı da hesaplar. Sonraki karelerde sırayla birini yeniler. Sade’ye özgü parlak kenar koruması korunur. | 1,00–3,00. Önceki 2,00 ayarı geçerli. |
-          | Ekstrapolasyon | Güncel karede tek geçişin oluşturduğu farkı güçlendirir. Hareketli karakterin arkasında iz görürseniz Sade ile karşılaştırın. | Sade ile ortak güç, 1,00–3,00 |
-          | **Geri besleme** (Feedback) | Önceki karedeki düzeltmeyi hareket vektörleriyle bugünkü konumuna taşır. | 1,00–8,00 |
-          | **Karma** (Hybrid) | Güncel karenin düzeltmesini hizalanmış geçmişle birlikte kullanır. | 1,00–8,00 |
-          | **Düzenleme gücü** (Edit strength) | Modelin o karede yaptığı değişikliği doğrudan ölçekler. Ek hareket bilgisi gerektirmez. | 0,00–4,00. 1,00 modelin doğal etkisidir. |
-          | **Dönüşümlü** (Interleaved) | Her aşama kendi geçmişini tutar. Başlangıçta ve sıfırlamada bütün aşamaları, ardından kare başına bir aşamayı çalıştırır. | 2–8 aşama. Varsayılan 3, eski birinci ön ayar. |
+          1. Oyunu kapatın ve kişisel ayarlarınızı yedekleyin. Yukarıdaki tek ZIP’i oyun klasörünün dışında boş bir klasöre çıkarın. Önceki sürümü kurmanız gerekmez.
+          2. **KUR.bat → 1 · Kur / güncelle** ile oyunun asıl EXE dosyasının bulunduğu klasörü seçin. 32 bit oyunda istenirse grafik API’sini seçin. 64 bitte başka bir mod önerilen DLL adını kullanıyorsa farklı bir bağlantı adı seçin.
+          3. Oyunda **Insert → NR** bölümünü açın. Seçimlerinizi **Ayarları kaydet** ile saklayın. Temiz kurulum standart Small ve tek gerçek geçişle başlar. RX 9000 serisinde OPTIMIZED için ACO gerekir.
+          4. **KUR.bat → 2** modelleri onarır. **KUR.bat → 3** kayıtlı kurulumu kaldırır.
 
-          - Geri besleme ve Karma için **ince ayrıntı** ile **hale sınırı** gelişmiş menüde ayrı ayrı ayarlanır. Güç değerleri, her karede o sayıda ağ çalıştırıldığı anlamına gelmez.
-          - Geri besleme, Karma ve Dönüşümlü geçerli hareket verisi alamadığında o karede tek normal geçiş kullanır. Dönüşümlü’de aşama sayısı yükseldikçe bellek ve ilk kare maliyeti artabilir. Yüksek çözünürlükte 2–3 ile başlayın.
-          - Hızlı yöntemlerde kare yeniden kullanımı durur. Gerçek geçişlere dönünce kayıtlı tercihiniz yeniden geçerli olur.
-          - 2.1.18, 2.1.19 ve 2.1.20 test profillerindeki Gerçek geçişler, Sade ve Ekstrapolasyon seçimleri korunur. Eski profillerde gizli kalmış yöntemler kendiliğinden açılmaz. Yalnız menüyü görüntülemek ayarları değiştirmez.
+          Mochizuki ve XeFG için NVIDIA dosyası gerekmez. OpenFG için kendi 64 bit `nvngx_dlssg.dll`, OpenSR için kendi 64 bit `nvngx_dlss.dll` dosyanızı gösterin. Bu iki dosya pakette bulunmuyor.
 
-          ## 2.1.19’dan bu yana diğer değişiklikler
+          ## Görüntü ve Sade
 
-          ### Görüntü, bellek ve pencere geçişleri
+          **Insert → NR → NR görüntü profili** hem Temel hem Gelişmiş görünümde bulunur. Profiller, her karede elle yaptığınız ayarların bir kopyasına uygulanır. Kayıtlı değerleriniz korunur.
 
-          - **Mochizuki v0.1.2-alpha-hotfix** (`abefa733`) düzeltmeleri alındı. Aygıt kaybı, GPU işinin bittiği anlamına gelmez. Eski aygıta bağlı bekleme ve ACO kayıtları temizlenir. Ağ kurulumu yarıda kalırsa alınan geçici görüntüler serbest bırakılır. Model ağırlıkları ve Sade’nin görüntü hesabı korunur.
-          - **DX11 ve DX12** arasında eski bir tamamlanma sinyalinin yeni kopya için kullanılmasına engel olundu. Boyut değişimindeki iki kopya aynı beş saniyelik sınırı paylaşır. Koşullu çizim kullanan DX11 oyunlarında kopyanın ardından oyunun çizim koşulu geri yüklenir.
-          - **Hareket ve derinlik** verileri boyut ve kaynak uyumuna göre kontrol edilir. Değerlendirme başarısız olursa eski kareye ait veri yeni kareye taşınmaz. Odaklı NR geçişinde BGRA ve RGBA ayrı değerlendirilir.
-          - **10 bit SDR** renk bilgisi her sunum zinciri için ayrı izlenir. Oyun bildirim yapmazsa son görüntüde NR için tam aralıklı Rec.709 SDR çıkışının doğrulanması ve HDR’nin zorlanmamış olması gerekir. Ton ve renk eşleme hâlâ oyunun açık SDR bildirimini gerektirir.
-          - **OpenSR** DX12’de geçersiz görüntü boyutunu iki kareye kadar tolere eder. Üçüncü ardışık geçersiz karede FSR’ye döner. Boyut büyütme hatasında kırpma yerine sınırlı yeniden deneme uygulanır.
+          | Seçim | Görüntüye etkisi |
+          |---|---|
+          | **Orijinal** | Elle yaptığınız ayarları kullanır. Varsayılan seçimdir. |
+          | **Dengeli Sinema** | Modelin karanlık ve parlak bölgelerde yaptığı kontrast değişimini yumuşatır. |
+          | **Full N** | Renk ve ince doku katkısını artırırken ton kaymasını sınırlar. |
 
-          ### Menü, eski oyunlar ve ölçüm
+          İki yeni profilde **Profil gücü** %0–100 arasında ayarlanır. İlk değer %100’dür. Orijinal’i seçmek veya profil gücünü sıfıra indirmek aşağıdaki bağımsız seçenekleri kapatmaz.
 
-          - **Insert** artık aynı sunum kuyruğunun farklı arayüzlerini tanır. Kuyruğu doğrulayamazsa menüyü çizmez. Yarım kalan çizimin kaynaklarını korur ve klavye ile fareyi oyuna geri verir. Günlükte `INSERT skipped` satırı bu durumu gösterir.
-          - **32 bit oyunlarda** isteğe bağlı gecikme azaltma açıkken ortalama kare süresi 12 ms altına indiğinde erken bekleme denemesi temizlenir. Deneme süresi ve uygulanan bekleme artık ayrı kaydedilir. DX9 için paketin kendi köprüsü kullanılır.
-          - **Ağ ve süre bilgisi** seçilen ağla kullanılan FP8 yolunu, ağ hesaplama süresiyle toplam Vulkan süresini ayırır. Ayrıntılı kare takibi için oyunu `LEMMY_220_TRACE=1` ile başlatabilirsiniz. Normal kullanımda gerekmez. Menüde tekrarlanan dosya sorguları seyrekleştirildi.
+          - **Çift taraflı haleyi azalt** açık ve koyu kenarları ayrı sınırlar. Motor bu korumayı kabul edip etkinleştirdiğinde eski **Parlak kenar halelerini azalt** filtresi aynı karede ikinci kez uygulanmaz. Eski kutunun işareti korunur. Yeni ayar etkisiz kaldığında eski korumanın yanlışlıkla kapanması düzeltildi. Elle ayarlanan hale sürgüleri bağımsızdır.
+          - **Ten tonlarını ve parlak alanları koru** modelin ten maskesini kullanır ve parlak bölgelere yapılan müdahaleyi sınırlar. Etkisi sonraki karelere de yansıyabilir.
+          - **Yükseltme sonrası otomatik ayrıntı** yerel DX12’de bir yükselticiyle çalışır. **NR → Gelişmiş → İşleme noktası → Yükseltmeden sonra** seçimini kaydedip oyunu yeniden başlatın. **Ayrıntı kararlılığı** Otomatik olmalıdır. Geçersiz hareket verisi, boyut veya ölçek artık kabul edilmez. Elle yapılan seçimler önceliklidir. Yükseltmesiz 32 bit DX9 yolunda bu seçenek çalışmaz.
+          - **Frame Reuse** koruma durumu değiştiğinde yeni çıktı ister. Böylece önceki kareye ikinci kez düzeltme uygulanması önlenir.
+          - **RE Engine ve RGB9E5** için kenar koruması doğrusal RGB9E5 girişini okuyup FP16 sonuç üretebilir. Destek bu görüntü yoluyla sınırlıdır.
 
-          ### Kurulum ve onarım
+          ## OpenFG ve gecikme
 
-          1. Oyunu kapatın. Ayarlarınızı yedekleyin. ZIP’in tamamını oyun klasörü dışında boş bir klasöre çıkarın.
-          2. **KUR.bat → 1 · Kur / güncelle** ile oyunun EXE dosyasının olduğu klasörü seçin. Test 1, 2 veya 3 kullanıyorsanız da bu adımı uygulayın. Yalnız NR ve XeFG için NVIDIA dosyaları sorusunu Enter ile geçebilirsiniz. OpenFG ve OpenSR kendi NVIDIA dosyalarınızı gerektirir.
-          3. **Insert → NR** içinden NR’yi etkinleştirin. RX 9000’de ACO açıksa **Ağ** altında Small veya Silver OPTIMIZED seçilebilir.
+          - **Sabit 2× ve 3×** kullanımında OpenFG’nin kendi sunumları, yüksek çarpan korumasını sürekli yenileyebiliyordu. Bu durum düzeltildi. Çarpan değişiminden sonraki üç saniyelik koruma, dinamik üretim ve 4×–6× takılma koruması devam ediyor.
+          - **32 bit oyunlarda** menü açıkken geçen kareler artık gecikme hesabına katılmıyor. Menü kapandığında zamanlama yeniden ölçülüyor. Oyun sırasında geç kalan kareler için koruma sürüyor. Kullanılabilecek NR bekleme süresi yoksa fazladan bekleme eklenmiyor.
+          - Geçici koruma artık kayıtlı OpenFG seçiminin üzerine yazmıyor. Seçilen çıkış başlatılamazsa yedek çıkış kullanılıyor ve 10 saniye sonra yeniden deneniyor.
+          - **Insert → FG → Gelişmiş → Düşük gecikme** ekranında Anti-Lag 2 isteğinin sürücüye ulaşıp ulaşmadığı, kabul edilip edilmediği ve koruma nedeniyle beklemenin kapatıldığı durumlar ayrı gösteriliyor. Sürücünün isteği kabul etmesi ölçülmüş bir gecikme kazancı anlamına gelmez.
+          - XeFG’nin zamanlaması, VSync ve FPS sınırı korunuyor. **Eski oyunlarda gecikmeyi azalt** seçeneği varsayılan olarak kapalı.
 
-          **KUR.bat → 2 · Mochizuki modellerini onar** aynı Mochizuki sürümündeki 232 OPTIMIZED dosyasını da denetler. Kayıtlı eksik veya bozuk dosyaları yeniler, bozuk kopyaları `.invalid-` ekiyle saklar. Eski 64 bit kurulumların kaldırılmasında kayıtlı proxy DLL’sinin OptiScaler’a ait olduğu sürüm bilgisiyle doğrulanır. Geri dönmek için [2.1.19 tam kurulumunu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.19) aynı oyun klasöründe çalıştırın.
+          ## Kare üretimi, menü ve bellek
 
-          ## Doğrulama ve bilinen sınırlar
+          - **OpenFG ve HUD** için DX12 geçmişi kurulumda ve kapanışta temizleniyor. Arayüzsüz görüntü ilk geldiğinde kullanılabilir. Kaybolduktan sonra yeniden kabul edilmesi için art arda 30 başarılı kayıt gerekir. Bir kayıt başarısız olursa sayaç sıfırlanır. OpenFG seçiliyken yalnızca XeFG’ye ait deneysel sabit HUD seçeneği gizlendi.
+          - **XeFG** arayüzsüz görüntü gelmediğinde de arayüz birleştirmesini kapatabiliyor. Durum yalnızca SDK isteği kabul ederse değişiyor. Reddedilen kapatma yeniden deneniyor. Normal arayüz devraldığında eski HUD katmanı bu ayarı kapatmıyor.
+          - **XeFG ve FSR FG menüleri** sağlayıcı değişirken veya yükseltici kapanırken artık bırakılmış bir nesneye erişmiyor. Menü gereksinim duyduğu değerleri kısa bir okuma sırasında kopyalıyor.
+          - **OpenFG bellek yönetimi** doku grubu büyütülemezse geçici dokuları bırakıp eski grubu koruyor. GPU kopyası bitmeden doku yeniden kullanılmıyor veya boyutlandırılmıyor. Olay oluşturma, komut listesi, sinyal, aygıt kaybı ve kapanış hatalarında kaynakların erken bırakılması önlendi.
 
-          15 test işi geçti. Windows derlemeleri, yazılımsal Vulkan ve WARP denetimleri, 32 ve 64 bit kurulum, 2.1.19’dan yükseltme ve üç açılış yolu sınandı. Yayımdan önce ZIP’in içindeki 2.003 dosya bağımsız hazırlanan paketle bayt bayt karşılaştırıldı.
+          ## DX11, Vulkan, OpenSR ve ReShade
 
-          Fiziksel RX 9070 XT üzerinde bu sürümün oyun içi FPS, gecikme ve Silver OPTIMIZED görüntü kalitesi ölçülmedi. Sade’de ani ışık değişiminden sonra kısa süreli leke veya hareketli kenarda iz kalabilir. Sade V4 ve ilk iki kareye özel deneyler bu pakete eklenmedi.
+          - **DX11 ve Vulkan’dan DX12’ye geçişte** üç sınırsız olay bekleyişi kaldırıldı. Zaman aşımından sonra GPU işi tamamlanmış sayılmıyor. Gecikmiş sinyaller ve iptal edilen gönderimler denetleniyor. Güvenli geçiş mümkün olduğunda FSR 2.2’ye dönülebiliyor.
+          - **OpenSR ve Unreal Engine** yolunda yalnızca okunabilen renk ve hareket dokularına varsayılan olarak yazma durumu atanmıyor. Boş giriş, çakışan giriş ve çıkış ile eksik yazma izni durumları denetleniyor. Elle seçilen kaynak durumları korunuyor. GPU tamamlanma sinyali alınamadığında OpenSR kaynaklarının serbest bırakılması erteleniyor.
+          - **AMD, XeSS, XeFG ve ReShade** birlikte kullanıldığında isteğe bağlı bellek önceliği çağrısının kaynağı doğrulanıyor. Yalnızca Intel çalışma zamanından doğrudan veya doğrulanmış ReShade üzerinden gelen belirli `E_INVALIDARG` sonucu özel işleniyor. Diğer sürücü hataları iletiliyor.
+
+          ## Kurulum, onarım ve kaldırma düzeltmeleri
+
+          - Kurulum ve onarım aynı oyun klasörüne eşzamanlı yazmıyor. Yarıda kalan işlem, aynı klasör yeniden seçildiğinde geri alınıyor. Tamamlanmış işlem tekrarlanmıyor. Kullanıcı değişikliği, bozuk yedek veya tutarsız kayıt saptanırsa kurtarma dosyaları korunuyor.
+          - Kurucu paket listesini ve oyun bileşenlerinin SHA-256 özetlerini denetliyor. Eksik, bozuk veya yinelenen kayıtları reddediyor. Yeniden kullanılan ZIP klasöründeki liste dışı DLL ve verileri oyuna taşımıyor.
+          - **32 bit** D3D9, DXGI ve OpenGL arasında geçişte yalnızca önceki kuruluma ait olduğu ve değişmediği doğrulanan eski köprü kaldırılıyor. Geçiş kesilirse eski DLL ve kayıt geri geliyor. Aynı köprü için çift özet kabul edilmiyor.
+          - **32 bit ayarlar** seçilen NR motoru değişmediğinde yorumlar ve satır sonları dahil korunuyor. Kullanıcıya ait DLL’ler ve ilk kurulum yedekleri güncellemelerde gözetiliyor.
+          - **64 bit kaldırma** kayıtlı alt dizinlerde iki farklı yol ayırıcısını da tanıyor. Böylece `D3D12Core.dll` gibi doğrulanmış bağımlılıkların geride kalabildiği durum düzeltildi. Başka modlara ait dosyalar ve kullanıcı dizinleri korunuyor.
+          - **Onarım** bozuk standart modeli `.invalid-` ekiyle saklıyor. Aynı sürümdeki kayıtlı 232 OPTIMIZED dosyasını ve önbelleği denetliyor. Kılavuzda kurulum, güncelleme ve sorun giderme tek yerde toplandı.
+
+          ## Performans ve kesinti günlükleri
+
+          - İsteğe bağlı `LemmyCompare221` kaydı, 120 gerçek karelik aralıklarda gerçek ve üretilen kareleri ayırır. Sağlayıcı veya sabit çarpan değiştiğinde ya da iki saniyeden uzun bir kesinti olduğunda yeni ölçüm aralığı başlar. Eksik eşleşmeler üretilen ve toplam FPS hesabına katılmaz.
+          - [Karşılaştırma aracı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/tools/karsilastir221.py) ortalama gerçek kare süresini ve en yüksek pencere P99 değerini raporlar. XeFG ve OpenFG farklı noktalarda sayım yaptığı için aynı sağlayıcı içinde karşılaştırın. [Günlükleri etkinleştirme ve ölçüm yöntemi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/evidence/2.1.21/README.md)
+          - Eski Call of Duty oyunlarında F5 ve FidelityFX için sahne kesiminden önceki iki ve sonraki altı kare incelenebiliyor. NR’nin yeniden başlaması, güncel çıktı, reddedilen işlem ve doğrulanamayan kareler ayrılıyor. Genel sahne kesimi eşiği değiştirilmedi.
+
+          ## Testler ve bilinen sınırlar
+
+          15 işin tamamı geçti. 36 birim testi, 51 bozuk paket örneği, 20 kurulum ve kaldırma döngüsü, 2.1.19 ve 2.1.20’den yükseltme, 1440p ve 4K görüntü denetimleri ile DX11, DX12 ve 32 bit köprü açılışları sınandı. ZIP’teki 2.004 dosya, aynı derleme çıktılarından bağımsız olarak yeniden oluşturulan paketle bayt bayt karşılaştırıldı. Kurucu 863 kopyayı doğrulanmış kaynaklardan oluşturuyor.
+
+          - Testler CPU, yazılımsal Vulkan ve Windows WARP üzerinde yapıldı. RX 9070 XT’de oyun içi FPS, fareden ekrana gecikme ve Silver OPTIMIZED görüntü kalitesi ölçülmedi.
+          - Sade V3’te ani ışık değişiminde renk izi ve koyu zemin açıldığında kısa süreli açık şerit görülebilir. World at War’da patlama veya yaralanma sırasında NR sürekliliği doğrulanmadı. Son görüntüden çalışan DX9 köprüsü oyunun gerçek derinlik ve nesne hareketi verilerini sağlayamaz.
+          - Bazı Vulkan hata yollarında bekleme olabilir. GPU’nun işi bitirdiği doğrulanamazsa ilgili kaynaklar süreç kapanana kadar bellekte kalabilir. OpenSR ilk seçimde kısa süreli duraklayabilir.
+          - Bu sürümde Sade V4 ve ilk iki kareye özel deneysel düzeltmeler bulunmuyor. Yeni görüntü profilleri Mochizuki ayarlarını kullanır. AMDNR kodu veya modeli, MFG Unlocker 1.8.2 DLL’si ve oyun profilleri eklenmedi.
+
+          [2.1.20’den bu yana tüm kod değişiklikleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/ad0e36ff6a0ab158e46c557c46843413590fe635...9532cdcd5d791e10b106ff6b1c886a3a044bd35a) · [Paket incelemesi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/evidence/2.1.21/PAKET-TARAMASI.md)
 
           NOTES
             # END_RELEASE_NOTES
@@ -326,6 +386,16 @@ jobs:
             sleep 5
           done
           [[ "$id" =~ ^[0-9]+$ ]]
+          gh api "repos/$R/releases/$id" > "$RUNNER_TEMP/release-draft.json"
+          python - "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/release-draft.json" <<'PYNOTE'
+          from pathlib import Path
+          import sys,json
+          expected=Path(sys.argv[1]).read_text(encoding='utf-8').strip()
+          actual=json.loads(Path(sys.argv[2]).read_bytes())['body'].replace('\r\n','\n').strip()
+          if actual != expected:
+              raise SystemExit('Release text is different from the reviewed notes')
+          print('Verified release notes, characters:', len(actual))
+          PYNOTE
           echo "TASLAK_ID=$id" >> "$GITHUB_ENV"
       - name: Taslaktaki tek kurulum dosyasini indir ve dogrula
         env:
@@ -349,7 +419,7 @@ jobs:
           set -euo pipefail
           R="$GITHUB_REPOSITORY"
           test "$(gh api "repos/$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
-          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$ONCEKI_ETIKET"
+          test "$(gh api "repos/$R/releases/latest" --jq .tag_name)" = "$MEVCUT_ETIKET"
           info=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '"\(.draft) \(.tag_name) \(.target_commitish) \(.author.login) \(.assets | length) \(.assets[0].id)"')
           test "$info" = "true $ETIKET $COMMIT github-actions[bot] 1 $DRAFT_ASSET"
           test "$(gh api "repos/$R/git/ref/heads/ana" --jq .object.sha)" = "$GITHUB_SHA"
@@ -375,6 +445,21 @@ jobs:
             sleep 5
           done
           test "$current" = "$TASLAK_ID"
+          gh api "repos/$R/releases/$current" > "$RUNNER_TEMP/release-live.json"
+          python - "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/release-live.json" <<'PYLIVE'
+          from pathlib import Path
+          import sys,json,os
+          release=json.loads(Path(sys.argv[2]).read_bytes())
+          expected=Path(sys.argv[1]).read_text(encoding='utf-8').strip()
+          if release['body'].replace('\r\n','\n').strip()!=expected or release['name']!=os.environ['BASLIK']:
+              raise SystemExit('Published title or notes mismatch')
+          asset,=release['assets']
+          filename=os.environ['AD']+'-Tam-Kurulum.zip'
+          if (asset['name'],asset['size'],asset['digest'],asset['state'])!=(filename,int(os.environ['ZIP_BYTES']),'sha256:'+os.environ['ZIP_SHA'],'uploaded'):
+              raise SystemExit('Published installer mismatch')
+          print('Verified single published installer', asset['browser_download_url'], asset['size'], asset['digest'])
+          print('Verified published title and complete notes:', release['html_url'])
+          PYLIVE
           echo "Yayimlandi: $GITHUB_SERVER_URL/$R/releases/tag/$ETIKET" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Kaynak dalini ac
         env:
