@@ -199,7 +199,32 @@ def edges():
     print(f"PASS CPU L/M coverage {cases} windows, old omissions {missed}, new 0, {pixels} output pixels")
 
 
+def drivers():
+    # Simulated PAL notes only. Neither a driver version string nor a marketing name identifies the object ABI.
+    def route(note):
+        valid = len(note) == 3 and note[0] == 0x92 and note[1] == 3 and note[2] <= 6
+        return ("fast", "fast") if valid else ("safe", "off")
+    for driver in ("26.11.2", "27.1.1", "unknown"):
+        assert route((0x92,3,6)) == ("fast","fast"), driver
+        for bad in ((), (0x92,3), (0x92,3,7), (0x92,4,0), (0x91,3,6)):
+            assert route(bad) == ("safe","off"), driver
+    for host in (SR/"OpenSrFeature_Dx12.cpp", FG/"OpenFG_Bridge.cpp"):
+        load = section(read(host), "bool Load()", "LoadLibraryExW(")
+        assert 'GetEnvironmentVariableA("OPENNR_DRIVER_PATH"' in load and 'std::strcmp(driverPath, "trust")' in load
+    mochizuki = read(ROOT/"dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp")
+    retry = mochizuki.index("nr::binary::disable(")
+    assert "std::make_unique<ProductRuntime>" in mochizuki[retry:]
+    print("PASS simulated PAL notes, no trust override, Mochizuki retry path present")
+
+
 def hud():
+    # The alpha of a copy may occupy the high two bits or a half in the second dword.
+    for n in range(4):
+        alpha = n/3
+        rgb10 = (n << 30) | 0x37fff002
+        rgba16 = struct.pack("<eeee", 1, 0, 12, alpha)
+        assert (rgb10 >> 30)/3 == alpha
+        assert abs(struct.unpack_from("<e", rgba16, 6)[0]-alpha) < .00025
     # OpenFG blend_lite.comp and hdr.glsl, high-light branch (all inputs at or above paper white).
     knee, gain = 0.85, 2.4885
     def decode(e):
@@ -236,6 +261,9 @@ def source_checks(sr, fg):
     assert "(need(w, true) + 3 * sx + 3) / 4" in rrl
     assert "gdiv(c.ow, 16), gdiv(c.oh, 16)" in rrl
     assert "knee_enc(knee_dec(bbn[c])" in read(fg/"gpu_fg/shaders/blend_lite.comp")
+    for file in ("downsample_tex.comp", "downsample4_tex.comp"):
+        shader = read(fg/"gpu_fg/shaders"/file)
+        assert "ui_alpha(" in shader and "unpackHalf2x16" in shader and ">> 30" in shader
     assert "KN = 0.85, KG = 2.4885" in read(fg/"gpu_fg/shaders/hdr.glsl")
     api = read(sr/"runtime/src/runtime.cpp")
     assert "load_k_blob(dlss" in api and 'catch (const ElfRefused& e)' in api and "c->safe = refused;" in api
@@ -299,16 +327,25 @@ def stage(sr, fg, kernels, out):
     compare(expected, actual)
     for variant in ("", "ldr_", "mvhi_", "mvhi_ldr_"):
         assert f"opensr/hl_input_{variant}t_v.spv" in actual
-    for f in ("OpenSrRuntime.dll", "OpenFgRuntime.dll", "opensr/rrl_blk32_1_f8txf.spv", "openfg/blend_lite.spv"):
+    # Real hashes from Lemmylevni 2.1.21. The kernels selected here changed their arithmetic or push constants.
+    previous = {
+        "OpenSrRuntime.dll": "377a941d43cce488271e59564d40b903876cfe45ce902564f40838cf55df9dfa",
+        "OpenFgRuntime.dll": "dd2647ff45cc08bdd0103561c196a4a7154eb16d30aabf401ae9ecd9be3989ae",
+        "opensr/rrl_feat_f8_b0x_tv.spv": "606624ddae78e02289db335e32625b67e1364962e36e8d4fe63192f080b3fc0e",
+        "openfg/blend_lite.spv": "39d4f2cf90a386169fe8c65825e82a1f64c9a7d2488cee94c0d138d5a8b9963b",
+    }
+    for f, old_hash in previous.items():
+        assert actual[f] != old_hash, f"stale build output {f}"
         damaged = bytearray((out/f).read_bytes())
         damaged[-1] ^= 1
-        try:
-            compare(expected, actual | {f:sha(damaged)})
-        except ValueError as err:
-            assert f in str(err)
-        else:
-            raise AssertionError(f"mixed binary accepted {f}")
-    print(f"PASS stage {len(actual)} hashes, PE exports, licenses, 4 mixed binary rejections")
+        for replacement in (old_hash, sha(damaged)):
+            try:
+                compare(expected, actual | {f:replacement})
+            except ValueError as err:
+                assert f in str(err)
+            else:
+                raise AssertionError(f"mixed binary accepted {f}")
+    print(f"PASS stage {len(actual)} hashes, PE exports, licenses, 4 old and 4 damaged binary rejections")
 
 
 if __name__ == "__main__":
@@ -325,3 +362,4 @@ if __name__ == "__main__":
             stage(*paths)
     edges()
     hud()
+    drivers()

@@ -13,6 +13,7 @@
 #include "proxies/NVNGX_Proxy.h"
 
 #include "upscalers/FeatureProvider_Vk.h"
+#include "upscalers/opensr/OpenSrFeature_Vk.h"
 #include "upscalers/opennr_rr/OpenNrRrFeature_Dx12.h"
 #include "upscalers/opennr_rr/OpenNrRrFeature_Vk.h"
 #include "upscalers/dlssd/DLSSDFeature.h"
@@ -1054,6 +1055,8 @@ static NVSDK_NGX_Result VULKAN_ReleaseFeatureImpl(NVSDK_NGX_Handle* InHandle)
     if (deviceContext || !context.pendingBridges.empty())
     {
         State::Instance().currentFeature.Withdraw(deviceContext);
+        if (deviceContext && deviceContext->GetUpscalerType() == Upscaler::OpenSr)
+            static_cast<OpenSrFeatureVk*>(deviceContext)->WithdrawInfo();
 
         // The game can release this handle between the switch phases, when the
         // new feature does not exist yet. Never start a device wait in that gap.

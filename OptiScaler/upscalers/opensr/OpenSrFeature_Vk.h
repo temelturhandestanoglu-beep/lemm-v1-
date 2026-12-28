@@ -38,6 +38,7 @@ class OpenSrFeatureVk : public IFeature_Vk
   public:
     OpenSrFeatureVk(unsigned int InHandleId, NVSDK_NGX_Parameter* InParameters);
     ~OpenSrFeatureVk();
+    void WithdrawInfo();
 
     feature_version Version() override { return { 0, 1, 6 }; } // OSR_RUNTIME_VERSION
     Upscaler GetUpscalerType() const override { return Upscaler::OpenSr; }

@@ -319,6 +319,11 @@ OpenSrFeatureVk::OpenSrFeatureVk(unsigned int InHandleId, NVSDK_NGX_Parameter* I
     _moduleLoaded = _api != nullptr;
 }
 
+void OpenSrFeatureVk::WithdrawInfo()
+{
+    OpenSr::ClearInfoContext(_context);
+}
+
 OpenSrFeatureVk::~OpenSrFeatureVk()
 {
     if (State::Instance().isShuttingDown || _context == nullptr)
