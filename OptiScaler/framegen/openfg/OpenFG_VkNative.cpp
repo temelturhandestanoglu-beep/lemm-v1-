@@ -67,9 +67,10 @@ bool Settle()
 }
 
 // Caller holds s_mutex
-void ReleaseSwapchain()
+bool ReleaseSwapchain()
 {
-    Settle();
+    if (!Settle())
+        return false; // views, semaphores and guides may still be referenced
 
     for (auto view : s_views)
         if (view != VK_NULL_HANDLE)
@@ -84,12 +85,14 @@ void ReleaseSwapchain()
     s_images.clear();
     s_swapchain = VK_NULL_HANDLE;
     s_usable = false;
+    return true;
 }
 
 // Caller holds s_mutex: views, semaphores and guides for the FG output's current swapchain
 bool Setup(IFGFeature_Vk* fg, VkSwapchainKHR swapchain)
 {
-    ReleaseSwapchain();
+    if (!ReleaseSwapchain())
+        return false;
     s_swapchain = swapchain;
 
     const auto format = fg->SwapchainFormat();
@@ -182,7 +185,7 @@ bool Record(VkQueue queue, VkPresentInfoKHR& present, uint32_t index, bool& vali
     const auto image = s_images[index];
     Barrier(s_cmd, image, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
             VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
-    valid = s_guides.Record(s_cmd, s_views[index], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    const bool recorded = s_guides.Record(s_cmd, s_views[index], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     Barrier(s_cmd, image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0);
 
@@ -207,6 +210,7 @@ bool Record(VkQueue queue, VkPresentInfoKHR& present, uint32_t index, bool& vali
     }
 
     s_pending = true;
+    valid = recorded;
     present.waitSemaphoreCount = 1;
     present.pWaitSemaphores = &s_done[index];
     return true;
@@ -232,8 +236,18 @@ void VkNativeDevice(VkPhysicalDevice physicalDevice, VkDevice device, VkQueue ga
 {
     std::lock_guard<std::mutex> lock(s_mutex);
 
-    if (!VkNative() || device == VK_NULL_HANDLE || gameQueue == VK_NULL_HANDLE || s_device != VK_NULL_HANDLE)
+    if (!VkNative() || !VkEnabled(device) || gameQueue == VK_NULL_HANDLE || s_device != VK_NULL_HANDLE)
         return;
+
+    uint32_t count = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &count, nullptr);
+    std::vector<VkQueueFamilyProperties> families(count);
+    vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &count, families.data());
+    if (gameFamily >= count || !(families[gameFamily].queueFlags & VK_QUEUE_COMPUTE_BIT))
+    {
+        LOG_WARN("OpenFG Vulkan: sunum kuyruğu hesaplama için uygun değil");
+        return;
+    }
 
     VkCommandPoolCreateInfo pool { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
     pool.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
@@ -264,17 +278,16 @@ void VkNativeDevice(VkPhysicalDevice physicalDevice, VkDevice device, VkQueue ga
              (void*) s_cmd);
 }
 
-void VkNativeRelease(bool device)
+bool VkNativeRelease(bool device)
 {
     std::lock_guard<std::mutex> lock(s_mutex);
 
     if (s_device == VK_NULL_HANDLE)
-        return;
-
-    ReleaseSwapchain();
-
+        return true;
+    if (!ReleaseSwapchain())
+        return false;
     if (!device)
-        return;
+        return true;
 
     s_guides.Destroy();
     s_guidesWidth = s_guidesHeight = 0;
@@ -285,6 +298,7 @@ void VkNativeRelease(bool device)
     s_cmd = VK_NULL_HANDLE;
     s_queue = VK_NULL_HANDLE;
     s_device = VK_NULL_HANDLE;
+    return true;
 }
 
 void VkNativeFeed(VkQueue queue, VkPresentInfoKHR& present)
@@ -310,7 +324,12 @@ void VkNativeFeed(VkQueue queue, VkPresentInfoKHR& present)
     std::lock_guard<std::mutex> lock(s_mutex);
 
     if (present.pSwapchains[0] != s_swapchain && !Setup(fg, present.pSwapchains[0]))
-        ReleaseSwapchain(), s_swapchain = present.pSwapchains[0];
+    {
+        if (s_pending)
+            return; // keep the original handle, retry its fence at a later release
+        if (ReleaseSwapchain())
+            s_swapchain = present.pSwapchains[0];
+    }
 
     const bool enabled = Config::Instance()->IsFGEnabled();
     const uint32_t index = present.pImageIndices[0];

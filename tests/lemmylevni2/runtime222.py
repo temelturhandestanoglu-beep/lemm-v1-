@@ -35,6 +35,8 @@ def probe():
     vk = read(SR / "OpenSrFeature_Vk.cpp")
     bridge = read(ROOT / "upscalers/IFeature_VkwDx12.cpp")
     ofg = read(FG / "OpenFG_Bridge.cpp")
+    native = read(FG / "OpenFG_VkNative.cpp")
+    multi = read(FG / "OpenFG_VkMulti.cpp")
     # Only mock the external interfaces. Use the product's model retry, usage, pool and teardown code.
     cpp = r"""
 #include <algorithm>
@@ -92,6 +94,37 @@ void lifetime() {
     teardown.join();
     ShutdownVk();
     assert(a.releases==1 && b.releases==1);
+}
+}
+namespace gpu {
+using VkFence=int;
+int status, destroyed;
+constexpr int VK_TRUE=1, VK_SUCCESS=0;
+int vkWaitForFences(int, unsigned, const VkFence*, int, uint64_t) { return status; }
+void vkDestroyImageView(int, int, void*) { ++destroyed; }
+void vkDestroySemaphore(int, int, void*) { ++destroyed; }
+int s_device=1, s_fence=2, s_swapchain=3;
+bool s_pending=true, s_usable=true;
+std::vector<int> s_views{1,2}, s_done{3,4}, s_images{1,2};
+""" + section(native, "bool Settle()", "// Caller holds s_mutex: views") + r"""
+std::mutex s_mutex;
+bool s_hasCurrent=true, s_on=true;
+unsigned s_currentPresented=1, s_currentEntries[]={0};
+struct { unsigned slot=0; } s_current;
+struct { int copyFence=1, ownFence=2, own=3; } s_ring[1];
+struct { bool busy=true; } s_slots[1];
+""" + section(multi, "bool FinishCurrent()", "// Presenter thread: one of our frames") + r"""
+void lifetime() {
+    for (int i=0;i<1000;i++) {
+        status=(i%2)?2:-4; // timeout, device lost
+        assert(!ReleaseSwapchain() && destroyed==0);
+        assert(s_pending && s_usable && s_swapchain && !s_views.empty() && !s_done.empty());
+        assert(!FinishCurrent() && s_hasCurrent && s_slots[0].busy && !s_on);
+    }
+    status=VK_SUCCESS;
+    assert(ReleaseSwapchain() && destroyed==4 && !s_pending && !s_swapchain);
+    assert(ReleaseSwapchain() && destroyed==4);
+    assert(FinishCurrent() && !s_hasCurrent && !s_slots[0].busy);
 }
 }
 std::string reason;
@@ -153,7 +186,8 @@ int main() {
     ForgetVkDevice(1);
     assert(!ImageUsage(1,3,58,1,1,0,0) && !CanCompute(1,7));
     fg::lifetime();
-    puts("PASS C++ model retry, 10-bit patterns, device/pool ownership and worker retirement");
+    gpu::lifetime();
+    puts("PASS C++ model retry, 10-bit patterns, device/pool ownership and 1000 refused GPU releases");
 }
 """
     with tempfile.TemporaryDirectory() as temp:

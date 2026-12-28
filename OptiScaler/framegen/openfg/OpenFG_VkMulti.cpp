@@ -58,6 +58,7 @@ volatile uint32_t* s_markerValue = nullptr; // number of the last real frame who
 
 // swapchain
 std::atomic<bool> s_on { false };
+std::atomic<bool> s_ringFault { false };
 VkFormat s_format = VK_FORMAT_UNDEFINED;
 VkExtent2D s_extent {};
 uint32_t s_presentFamily = UINT32_MAX;
@@ -248,56 +249,74 @@ void ImageBarrier(VkCommandBuffer cmd, VkImage image, VkImageLayout from, VkImag
 }
 
 // Presenter thread: the copies of the current job are done, its images can be written again
-void FinishCurrent()
+bool FinishCurrent()
 {
     if (!s_hasCurrent)
-        return;
+        return true;
 
     for (uint32_t i = 0; i < s_currentPresented; i++)
     {
         auto& entry = s_ring[s_currentEntries[i]];
         VkFence fences[2] = { entry.copyFence, entry.ownFence };
-        vkWaitForFences(s_device, entry.own != VK_NULL_HANDLE ? 2 : 1, fences, VK_TRUE, 200'000'000ull);
+        if (vkWaitForFences(s_device, entry.own != VK_NULL_HANDLE ? 2 : 1, fences, VK_TRUE, 200'000'000ull) != VK_SUCCESS)
+        {
+            // The source slot must stay busy until a successful queue drain.
+            s_on = false;
+            LOG_WARN("OpenFG Vulkan: ek kopya tamamlanmadı, görüntüler korunuyor");
+            return false;
+        }
     }
 
     std::lock_guard<std::mutex> lock(s_mutex);
     s_slots[s_current.slot].busy = false;
     s_hasCurrent = false;
+    return true;
 }
 
 // Presenter thread: one of our frames, copied into a newly acquired swapchain image and presented on FFX's queue
 VkResult PresentExtra(VkQueue queue, VkSwapchainKHR swapchain, VkImage source, PFN_vkQueuePresentKHR present,
                       PFN_vkAcquireNextImageKHR acquire, PFN_vkGetSwapchainImagesKHR getImages, uint32_t& entryIndex)
 {
-    entryIndex = s_ringNext++ % kRing;
-    auto& entry = s_ring[entryIndex];
+    entryIndex = UINT32_MAX; // no acquired image until vkAcquireNextImage succeeds
+    const uint32_t selected = s_ringNext++ % kRing;
+    auto& entry = s_ring[selected];
     VkFence fences[2] = { entry.copyFence, entry.ownFence };
     const uint32_t fenceCount = entry.own != VK_NULL_HANDLE ? 2 : 1;
-    vkWaitForFences(s_device, fenceCount, fences, VK_TRUE, 1'000'000'000ull);
+    if (const auto ready = vkWaitForFences(s_device, fenceCount, fences, VK_TRUE, 1'000'000'000ull);
+        ready != VK_SUCCESS)
+        return ready == VK_TIMEOUT ? VK_ERROR_OUT_OF_DATE_KHR : ready;
 
     if (s_imagesOf != swapchain)
     {
         uint32_t count = 0;
-        getImages(s_device, swapchain, &count, nullptr);
+        if (getImages(s_device, swapchain, &count, nullptr) != VK_SUCCESS || !count)
+            return VK_ERROR_OUT_OF_DATE_KHR;
         s_swapchainImages.resize(count);
-        getImages(s_device, swapchain, &count, s_swapchainImages.data());
+        if (getImages(s_device, swapchain, &count, s_swapchainImages.data()) != VK_SUCCESS || !count)
+            return VK_ERROR_OUT_OF_DATE_KHR;
+        s_swapchainImages.resize(count);
         s_imagesOf = swapchain;
     }
 
     uint32_t index = 0;
     VkResult result = acquire(s_device, swapchain, UINT64_MAX, entry.acquired, VK_NULL_HANDLE, &index);
 
-    if ((result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) || index >= s_swapchainImages.size())
-        return result == VK_SUCCESS ? VK_ERROR_OUT_OF_DATE_KHR : result;
+    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
+        return result;
+    entryIndex = selected;
+    if (index >= s_swapchainImages.size())
+        return VK_ERROR_OUT_OF_DATE_KHR;
 
     const VkImage target = s_swapchainImages[index];
     const bool handOver = !s_concurrent && s_presentFamily != s_family && entry.own != VK_NULL_HANDLE;
 
-    vkResetFences(s_device, fenceCount, fences);
-    vkResetCommandBuffer(entry.copy, 0);
+    if ((result = vkResetFences(s_device, fenceCount, fences)) != VK_SUCCESS ||
+        (result = vkResetCommandBuffer(entry.copy, 0)) != VK_SUCCESS)
+        return result;
     VkCommandBufferBeginInfo begin { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    vkBeginCommandBuffer(entry.copy, &begin);
+    if ((result = vkBeginCommandBuffer(entry.copy, &begin)) != VK_SUCCESS)
+        return result;
     ImageBarrier(entry.copy, source, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_ACCESS_MEMORY_WRITE_BIT,
                  VK_ACCESS_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
     ImageBarrier(entry.copy, target, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0,
@@ -310,7 +329,8 @@ VkResult PresentExtra(VkQueue queue, VkSwapchainKHR swapchain, VkImage source, P
     ImageBarrier(entry.copy, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
                  VK_ACCESS_TRANSFER_WRITE_BIT, 0, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                  handOver ? s_family : VK_QUEUE_FAMILY_IGNORED, handOver ? s_presentFamily : VK_QUEUE_FAMILY_IGNORED);
-    vkEndCommandBuffer(entry.copy);
+    if ((result = vkEndCommandBuffer(entry.copy)) != VK_SUCCESS)
+        return result;
 
     const VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
     VkSubmitInfo submit { VK_STRUCTURE_TYPE_SUBMIT_INFO };
@@ -327,11 +347,13 @@ VkResult PresentExtra(VkQueue queue, VkSwapchainKHR swapchain, VkImage source, P
 
     if (handOver)
     {
-        vkResetCommandBuffer(entry.own, 0);
-        vkBeginCommandBuffer(entry.own, &begin);
+        if ((result = vkResetCommandBuffer(entry.own, 0)) != VK_SUCCESS ||
+            (result = vkBeginCommandBuffer(entry.own, &begin)) != VK_SUCCESS)
+            return result;
         ImageBarrier(entry.own, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, 0, 0,
                      VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, s_family, s_presentFamily);
-        vkEndCommandBuffer(entry.own);
+        if ((result = vkEndCommandBuffer(entry.own)) != VK_SUCCESS)
+            return result;
         submit.pWaitSemaphores = &entry.released;
         submit.pCommandBuffers = &entry.own;
         submit.pSignalSemaphores = &entry.done;
@@ -463,7 +485,7 @@ void VkMultiSwapchain(VkFormat format, VkExtent2D extent, uint32_t presentFamily
 {
     std::lock_guard<std::mutex> lock(s_mutex);
 
-    if (s_queue == VK_NULL_HANDLE)
+    if (s_queue == VK_NULL_HANDLE || s_ringFault)
         return;
 
     s_format = format;
@@ -496,16 +518,19 @@ void VkMultiSwapchain(VkFormat format, VkExtent2D extent, uint32_t presentFamily
              presentFamily, ok ? "" : ", failed: 2X only");
 }
 
-void VkMultiRelease(bool device)
+bool VkMultiRelease(bool device)
 {
     s_on = false;
     std::lock_guard<std::mutex> lock(s_mutex);
 
     if (s_device == VK_NULL_HANDLE)
-        return;
+        return true;
 
-    if (s_queue != VK_NULL_HANDLE)
-        vkQueueWaitIdle(s_queue);
+    if (s_queue != VK_NULL_HANDLE && vkQueueWaitIdle(s_queue) != VK_SUCCESS)
+    {
+        LOG_WARN("OpenFG Vulkan: kopya kuyruğu boşalmadı, görüntüler korunuyor");
+        return false;
+    }
 
     DestroySlots();
     s_jobs.clear();
@@ -528,7 +553,7 @@ void VkMultiRelease(bool device)
     s_ownPool = VK_NULL_HANDLE;
 
     if (!device)
-        return;
+        return true;
 
     for (auto& entry : s_ring)
     {
@@ -546,6 +571,9 @@ void VkMultiRelease(bool device)
     if (s_marker != VK_NULL_HANDLE)
         vkDestroyBuffer(s_device, s_marker, nullptr);
 
+    if (s_markerValue != nullptr)
+        vkUnmapMemory(s_device, s_markerMemory);
+
     if (s_markerMemory != VK_NULL_HANDLE)
         vkFreeMemory(s_device, s_markerMemory, nullptr);
 
@@ -553,8 +581,10 @@ void VkMultiRelease(bool device)
     s_marker = VK_NULL_HANDLE;
     s_markerMemory = VK_NULL_HANDLE;
     s_markerValue = nullptr;
+    s_ringFault = false;
     s_queue = VK_NULL_HANDLE;
     s_device = VK_NULL_HANDLE;
+    return true;
 }
 
 bool VkMultiReady() { return s_queue != VK_NULL_HANDLE; }
@@ -696,7 +726,8 @@ VkResult VkMultiPresent(VkQueue queue, const VkPresentInfoKHR* info, PFN_vkQueue
             s_currentStart = 0.0;
         }
 
-        FinishCurrent();
+        if (!FinishCurrent())
+            return present(queue, info);
 
         c.reals++;
         s_lastCount = std::exchange(s_entryCount, 1);
@@ -707,7 +738,8 @@ VkResult VkMultiPresent(VkQueue queue, const VkPresentInfoKHR* info, PFN_vkQueue
     }
 
     // FFX's generated present (frame 1): now, then frames 2..N of the oldest real frame the GPU finished
-    FinishCurrent();
+    if (!FinishCurrent())
+        return present(queue, info);
     const double start = Util::MillisecondsNow();
     VkResult result = present(queue, info);
     c.generated++;
@@ -754,11 +786,17 @@ VkResult VkMultiPresent(VkQueue queue, const VkPresentInfoKHR* info, PFN_vkQueue
         uint32_t entry = 0;
         const VkResult extra = PresentExtra(queue, info->pSwapchains[0], s_slots[s_current.slot].images[k - 2],
                                             present, acquire, getImages, entry);
-        s_currentEntries[s_currentPresented++] = entry;
+        if (entry != UINT32_MAX)
+            s_currentEntries[s_currentPresented++] = entry;
 
         if (extra != VK_SUCCESS && extra != VK_SUBOPTIMAL_KHR)
         {
             c.extraFailed++;
+            // A failure can leave a binary semaphore signalled or a reset fence unsignalled.
+            // Avoid this ring until full device teardown, including on same-device resize.
+            s_on = false;
+            if (entry != UINT32_MAX)
+                s_ringFault = true;
 
             // the game recreates the swapchain from what FFX tells it next
             if (result == VK_SUCCESS)

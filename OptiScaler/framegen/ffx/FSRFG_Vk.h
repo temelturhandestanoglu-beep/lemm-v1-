@@ -65,7 +65,7 @@ class FSRFG_Vk : public virtual IFGFeature_Vk
     void QueryVersions();
     bool IsDriverVersionSelected();
     bool UsesDriver() const;
-    void ReleaseSwapchainContext();
+    bool ReleaseSwapchainContext();
     ffxReturnCode_t ConfigureEnabled(bool enabled);
     void ConfigureFramePaceTuning();
 

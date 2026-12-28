@@ -32,7 +32,7 @@ void VkMultiDevice(VkPhysicalDevice physicalDevice, VkDevice device, VkQueue que
 // The FFX (SDK) swapchain was made: its size and format, its present queue's family, image sharing
 void VkMultiSwapchain(VkFormat format, VkExtent2D extent, uint32_t presentFamily, bool concurrent);
 // The FFX swapchain is gone (FFX waited for its queues and its threads); device: the device goes too
-void VkMultiRelease(bool device);
+bool VkMultiRelease(bool device);
 // The queue is there: the multiplier changes live (the menu)
 bool VkMultiReady();
 // On the current FFX swapchain: FFX's own present waits are tuned away (FSRFG_Vk), the presents are paced here

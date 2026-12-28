@@ -235,8 +235,10 @@ bool FSRFG_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* 
     // Only one swapchain can exist for a window
     if (_swapchain != VK_NULL_HANDLE)
     {
-        _retiredSwapchain = _swapchain;
-        ReleaseSwapchainContext();
+        const auto previous = _swapchain;
+        if (!ReleaseSwapchainContext())
+            return false;
+        _retiredSwapchain = previous;
     }
 
     LOG_INFO("Format: {}, color space: {}, extent: {}x{}, images: {}, usage: {:X}, flags: {:X}, present mode: {}",
@@ -376,6 +378,7 @@ bool FSRFG_Vk::DestroySwapchain(VkDevice device, VkSwapchainKHR swapchain, const
     if (!OwnsSwapchain(swapchain))
         return false;
 
+    // Even a deferred release belongs to FFX. Never pass its handle to the driver.
     ReleaseSwapchainContext();
     return true;
 }
@@ -414,13 +417,14 @@ void FSRFG_Vk::SetHdrMetadata(VkDevice device, VkSwapchainKHR swapchain, const V
         _functions.pOutSetHdrMetadataEXT(device, 1, &swapchain, pMetadata);
 }
 
-void FSRFG_Vk::ReleaseSwapchainContext()
+bool FSRFG_Vk::ReleaseSwapchainContext()
 {
     OwnedLockGuard lock(Mutex, 1);
 
+    // The guide views are of FFX's images. Keep the entire owner on a failed fence.
+    if (!OpenFG::VkNativeRelease(false))
+        return false;
     DestroyFGContext();
-    // its views are of FFX's images
-    OpenFG::VkNativeRelease(false);
 
     if (_swapChainContext != nullptr)
     {
@@ -429,11 +433,16 @@ void FSRFG_Vk::ReleaseSwapchainContext()
         if (result != FFX_API_RETURN_OK)
         {
             LOG_WARN("OpenFG Vulkan: kuyrukların durduğu doğrulanamadı, kaynaklar korunuyor");
-            return;
+            return false;
         }
         _swapChainContext = nullptr;
-        // FFX has waited for its queues. No elapsed-time guess for the old recordings.
-        OpenFG::VkMultiRelease(false);
+    }
+
+    if (_swapchain != VK_NULL_HANDLE)
+    {
+        // FFX has drained its own queues. Its presenter no longer submits extra copies.
+        if (!OpenFG::VkMultiRelease(false))
+            return false;
         OpenFG::ShutdownVk();
     }
 
@@ -444,19 +453,18 @@ void FSRFG_Vk::ReleaseSwapchainContext()
     _swapchain = VK_NULL_HANDLE;
     _surface = VK_NULL_HANDLE;
     _functions = {};
+    return true;
 }
 
 bool FSRFG_Vk::ReleaseSwapchain(HWND hwnd)
 {
-    ReleaseSwapchainContext();
-    return true;
+    return ReleaseSwapchainContext();
 }
 
 bool FSRFG_Vk::Shutdown()
 {
-    ReleaseSwapchainContext();
-    OpenFG::VkMultiRelease(true);
-    OpenFG::VkNativeRelease(true);
+    if (!ReleaseSwapchainContext() || !OpenFG::VkMultiRelease(true) || !OpenFG::VkNativeRelease(true))
+        return false;
     DestroyCommandBuffers();
 
     for (auto& copy : _hudlessCopies)
