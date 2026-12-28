@@ -1933,7 +1933,7 @@ static std::string Sha256Hex(const std::vector<uint8_t>& bytes)
     return text;
 }
 
-// The INT4 converter has already written the candidate pack. Verify its entire contents
+// MakeWeights has written the candidate model pack. Verify its entire contents
 // incrementally before promoting it, without a second model-sized allocation on the builder.
 static std::string WeightFileHash(const std::filesystem::path& path)
 {
@@ -2152,129 +2152,6 @@ static bool MakeWeights(const char* what, const std::filesystem::path& model, co
         return fail("could not write them in aco-cache");
     }
     nr::logf("[mochizuki] %s's weights made", what);
-    return true;
-}
-
-// An optimized network's int4 weights from its FP8 pack, made by the core's own decoder with `tables`' quantisation
-// tables (upstream's install.ps1 runs dlssnr-int4-weights.exe the same way) and kept in aco-cache once their SHA-256 is
-// the one in `hash`. False, with the reason logged.
-static bool MakeInt4Weights(const char* what, const std::filesystem::path& pack, const std::filesystem::path& tables,
-                            const std::filesystem::path& hash, const std::filesystem::path& out, bool smallFp8 = false,
-                            bool sink = false)
-{
-    namespace fs = std::filesystem;
-    std::error_code ec;
-    if (fs::is_regular_file(out, ec))
-        return true;
-    const fs::path tmp = out.wstring() + L".tmp";
-    const auto t0 = std::chrono::steady_clock::now();
-    std::string why;
-    if (nr::make_int4_weights(pack, tables, tmp, &why, smallFp8, sink))
-    {
-        const std::vector<uint8_t> wanted = ReadWhole(hash);
-        const std::string hex = WeightFileHash(tmp);
-        if (hex.empty())
-            why = "could not read them back";
-        else if (wanted.size() < 64 || hex.compare(0, 64, reinterpret_cast<const char*>(wanted.data()), 64))
-            why = "SHA-256 " + hex + ", not the one in " + hash.parent_path().filename().string();
-    }
-    else if (why.empty())
-        why = "the INT4 conversion failed";
-    if (why.empty())
-    {
-        fs::rename(tmp, out, ec);
-        if (ec)
-            why = "could not write them in aco-cache";
-    }
-    if (!why.empty())
-    {
-        fs::remove(tmp, ec);
-        nr::logf("[mochizuki] %s's int4 weights: %s", what, why.c_str());
-        return false;
-    }
-    nr::logf("[mochizuki] %s's int4 weights made in %.1f s", what,
-             std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
-    return true;
-}
-
-// CC_SMALL_FP8_OPTIMIZED's weights (CC_SMALL_FP8_EXPERIMENTAL's successor, upstream 0.1.0): dlssnr-small.bin with
-// aco\small-optimized's difference (its "performance/" entries added for Performance and Ultra Performance). At Ultra
-// Performance (`layers` 3) also its ViT int4 weights, from those with aco\small-optimized-ultra's tables, and the ones
-// of the 1440p-class frames (vit-sink); `layers` drops to Performance when the int4 ones cannot be made. False when the
-// FP8 weights cannot be made (the core then builds CC_SMALL_FP8).
-static bool MakeSmallOptimizedWeights(int& layers)
-{
-    namespace fs = std::filesystem;
-    const fs::path data = fs::path(DataDirectory()) / L"dlssnr-amd", xroot = data / L"aco" / L"small-optimized";
-    const fs::path pack = data / L"aco-cache" / L"dlssnr-small-optimized.nrb";
-    if (!MakeWeights("CC_SMALL_FP8_OPTIMIZED", data / L"dlssnr-small.bin", xroot, L"CC_SMALL_FP8_OPTIMIZED.delta",
-                     L"CC_SMALL_FP8_OPTIMIZED.bin.sha256", pack))
-        return false;
-    if (layers < 3)
-        return true;
-    const fs::path uroot = data / L"aco" / L"small-optimized-ultra";
-    if (!MakeInt4Weights("CC_SMALL_FP8_OPTIMIZED", pack, uroot, uroot / L"CC_SMALL_FP8_OPTIMIZED_INT4.bin.sha256",
-                         data / L"aco-cache" / L"dlssnr-small-optimized-int4.nrb", true))
-    {
-        nr::logf("[mochizuki] CC_SMALL_FP8_OPTIMIZED runs at Performance instead of Ultra Performance");
-        layers = 2;
-        return true;
-    }
-    // without these the core runs Performance at the 1440p-class extents and says so
-    MakeInt4Weights("CC_SMALL_FP8_OPTIMIZED (1440p class)", pack, uroot,
-                    uroot / L"CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin.sha256",
-                    data / L"aco-cache" / L"dlssnr-small-optimized-int4-sink.nrb", true, true);
-    return true;
-}
-
-// CC_SILVER_AARDWOLD_OPTIMIZED's weights: dlssnr.bin with aco\optimized's difference (its "performance/" entries added
-// for Performance and Ultra Performance). With `int4`, also its int4 layers' weights, made from those by the core's own
-// decoder with int4-ultra's tables, which cover every level's (upstream's install.ps1 runs dlssnr-int4-weights.exe the
-// same way), checked against the hash in aco\optimized. Seconds of CPU the first time: the builder thread only. False
-// when the FP8 weights cannot be made (the core then builds CC_SILVER_AARDWOLD); `int4` turns false when the int4 ones
-// cannot (the core then runs Quality).
-static bool MakeOptimizedWeights(bool& int4)
-{
-    namespace fs = std::filesystem;
-    const fs::path data = fs::path(DataDirectory()) / L"dlssnr-amd", oroot = data / L"aco" / L"optimized";
-    const fs::path pack = data / L"aco-cache" / L"dlssnr-optimized.nrb";
-    if (!MakeWeights("CC_SILVER_AARDWOLD_OPTIMIZED", data / L"dlssnr.bin", oroot, L"dlssnr-optimized.delta",
-                     L"dlssnr-optimized.sha256", pack))
-        return int4 = false;
-    const fs::path out = data / L"aco-cache" / L"dlssnr-optimized-int4.nrb";
-    std::error_code ec;
-    if (!int4 || fs::is_regular_file(out, ec))
-        return true;
-    const fs::path tmp = out.wstring() + L".tmp";
-    const auto t0 = std::chrono::steady_clock::now();
-    std::string why;
-    if (nr::make_int4_weights(pack, data / L"int4-ultra", tmp, &why))
-    {
-        const std::vector<uint8_t> wanted = ReadWhole(oroot / L"dlssnr-optimized-int4.sha256");
-        const std::string hash = WeightFileHash(tmp);
-        if (hash.empty())
-            why = "could not read them back";
-        else if (wanted.size() < 64 || hash.compare(0, 64, reinterpret_cast<const char*>(wanted.data()), 64))
-            why = "SHA-256 " + hash + ", not the one in aco\\optimized";
-    }
-    else if (why.empty())
-        why = "the INT4 conversion failed";
-    if (why.empty())
-    {
-        fs::rename(tmp, out, ec);
-        if (ec)
-            why = "could not write them in aco-cache";
-    }
-    if (!why.empty())
-    {
-        fs::remove(tmp, ec);
-        nr::logf("[mochizuki] CC_SILVER_AARDWOLD_OPTIMIZED's int4 weights: %s; its Optimized layers run at Quality",
-                 why.c_str());
-        int4 = false;
-        return true;
-    }
-    nr::logf("[mochizuki] CC_SILVER_AARDWOLD_OPTIMIZED's int4 weights made in %.1f s",
-             std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 

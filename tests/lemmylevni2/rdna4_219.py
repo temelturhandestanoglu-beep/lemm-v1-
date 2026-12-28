@@ -78,7 +78,7 @@ bool IsItemHovered(int){return false;}
 void SetTooltip(const char*,const char*){}
 void EndCombo(){}
 }
-''' + menu + '}\n' + cut(host,'static bool MakeWeights(', 'static bool MakeInt4Weights(') + cut(
+''' + menu + '}\n' + cut(host,'static bool MakeWeights(', '// Verify on the builder thread only.') + cut(
     host,'static int PrepareRdna4(', '// What a network is built for:') + r'''
 int main(int argc,char**argv){
 ''' + layers + r'''

@@ -8,7 +8,7 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 runtime = (root / 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp').read_text(encoding='utf-8')
 start = runtime.index('static bool MakeWeights(')
-make = runtime[start:runtime.index('static bool MakeInt4Weights(', start)]
+make = runtime[start:runtime.index('// Verify on the builder thread only.', start)]
 # Observe byte-vector allocations and inject an I/O failure at close.
 make = make.replace('std::vector<uint8_t>', 'Bytes').replace('std::fclose(f)', 'closeOutput(f)')
 source = r"""

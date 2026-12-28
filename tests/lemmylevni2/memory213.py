@@ -378,8 +378,18 @@ int main() {
     std::printf("PASS INT4 readback: %zu bytes covered, largest block %zu bytes, three CNG failures\n",total,peak);
 }
 """
-assert src[src.index("static bool MakeInt4Weights("):].count("WeightFileHash(tmp)") == 2, "both INT4 paths must use the bounded readback"
-assert src.count("WeightFileHash(tmp)") == 3 and "written && pinned && WeightFileHash(tmp) != pinned" in src
+# Keep the exact historical converter checks after retiring the two unused builders.
+if len(sys.argv) == 1:
+    import runpy
+    review = runpy.run_path(str(Path(__file__).with_name("timing_review217.py")))
+    name = runtime.relative_to(root).as_posix()
+    legacy = review["undo"](name, src.encode(), review["REVIEW_222"][name]).decode()
+    assert not any(key in src for key in ("MakeInt4Weights(", "MakeSmallOptimizedWeights(", "MakeOptimizedWeights("))
+    assert src.count("WeightFileHash(tmp)") == 1 and "written && pinned && WeightFileHash(tmp) != pinned" in src
+else:
+    legacy = src
+assert legacy[legacy.index("static bool MakeInt4Weights("):].count("WeightFileHash(tmp)") == 2, "both INT4 paths must use the bounded readback"
+assert legacy.count("WeightFileHash(tmp)") == 3 and "written && pinned && WeightFileHash(tmp) != pinned" in legacy
 assert "WeightFileHash(out) == pinned" in src
 with tempfile.TemporaryDirectory() as tmp:
     folder=Path(tmp)
