@@ -331,6 +331,12 @@ struct @NAME@
     std::unique_ptr<F5Flow> f5;
     bool f5Reported = false, f5WasValid = false, lastUsedF5 = false;
     std::unique_ptr<Nothing> mochizuki, stabilizer, koruma;
+    // The filter runs after guide generation. Observe its history reset without changing pixels.
+    struct BoilHistory
+    {
+        UINT resets = 0;
+        void Invalidate() { ++resets; }
+    } boil;
     bool stableLast = false, lastFlowValid = false;
     struct Grid { UINT width = 0, height = 0; } foveationGrid;
     UINT width = 0, height = 0;
@@ -480,6 +486,13 @@ static void Sequence(Warp214::Gpu& g, const char* name, UINT w, UINT h, DXGI_FOR
 {
     Ctx213 a(g, g.device.Get());
     Ctx214 b(g, g.device.Get());
+    auto resetSize = [&]() {
+        const UINT before = b.boil.resets;
+        a.ResetSize();
+        b.ResetSize();
+        if (b.boil.resets != before + 1)
+            Warp214::Fail("ResetSize must invalidate Boiling Filter history exactly once");
+    };
     Warp214::Scene scene(w, h, w + 7 * h);
     std::map<int, ComPtr<ID3D12Resource>> backs;
     auto back = [&](DXGI_FORMAT f)
@@ -502,14 +515,10 @@ static void Sequence(Warp214::Gpu& g, const char* name, UINT w, UINT h, DXGI_FOR
         {
             // A new backbuffer format: Frame skips frames until ResizeWatch confirms it, then calls ResetSize.
             format = s.format;
-            a.ResetSize();
-            b.ResetSize();
+            resetSize();
         }
         if (s.resize)
-        {
-            a.ResetSize();
-            b.ResetSize();
-        }
+            resetSize();
         Config::Instance()->LegacyFlowEngine.v = s.f5 ? 1 : 0;
         if (s.f5Fails)
         {
