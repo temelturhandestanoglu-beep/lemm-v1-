@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ghost_cost import amd, here, root, source
+from ghost_cost import amd, here, root, source, review
 
 
 def once(text, marker, new):
@@ -51,8 +51,14 @@ def header(old, experiment=False):
         return s.split('namespace AmdPreSr\n{', 1)[1].split('} // namespace AmdPreSr')[0].replace(
             'class '+file+'\n{', 'struct '+file+'\n{').replace('  private:', '  public:')
     ghost, boil = contents('Ghost503'), contents('BoilFilter')
-    namespace = 'Before' if old else 'Joined' if experiment else 'Current'
-    if old:
+    namespace = 'Before' if old is True else 'Reviewed' if old == review else 'Joined' if experiment else 'Current'
+    if old == review:
+        # The review and candidate may share packaged bytecode only for identical programs.
+        for name, file in [('BoilFilterShader','BoilFilter'), ('GhostShader503','Ghost503')]:
+            prior = source(file, review).split(name + '[] = R"(', 1)[1].split(')";', 1)[0]
+            if prior != literal(name, file):
+                raise ValueError('61846f32 shader changed: '+name)
+    if old is True:
         ghost = ghost.replace('LemmyGuardDxbc::', 'ReferenceDxbc::')
         boil = boil.replace('LemmyGuardDxbc::', 'ReferenceDxbc::')
     if experiment:
@@ -91,7 +97,8 @@ def generate(tmp):
     warp = once(warp, '    case DXGI_FORMAT_R16G16B16A16_FLOAT:\n        return 8;',
                 '    case DXGI_FORMAT_R32G32_UINT:\n    case DXGI_FORMAT_R16G16B16A16_FLOAT:\n        return 8;')
     (tmp/'warp_history.h').write_text(warp, encoding='utf8')
-    for name, old, exp in [('before',True,False), ('current',False,False), ('joined',False,True)]:
+    for name, old, exp in [('before',True,False), ('reviewed',review,False),
+                           ('current',False,False), ('joined',False,True)]:
         (tmp/(name+'.hpp')).write_text(header(old,exp), encoding='utf8')
     shader = fuse()
     if len(shader.encode()) > 16380:

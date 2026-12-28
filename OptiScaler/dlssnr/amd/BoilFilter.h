@@ -105,6 +105,14 @@ class BoilFilter
     Microsoft::WRL::ComPtr<ID3D12PipelineState> prepare, filter;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
     Resource textures[Count];
+    // Heap lifetime is that of the filter. Only its contents and the slot change each frame.
+    D3D12_CPU_DESCRIPTOR_HANDLE cpuBase {};
+    D3D12_GPU_DESCRIPTOR_HANDLE gpuBase {};
+    UINT stride = 0, outputW = 0, outputH = 0;
+    static constexpr DXGI_FORMAT TextureFormat(int index)
+    {
+        return index == Change ? DXGI_FORMAT_R16G16_FLOAT : DXGI_FORMAT_R16G16B16A16_FLOAT;
+    }
     UINT set = 0, idle = 0;
     UINT activeW = 0, activeH = 0, vectorW = 0, vectorH = 0;
     float lastStrength = 0;
@@ -139,6 +147,30 @@ class BoilFilter
         v.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
         v.Transition = { r, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, a, b };
         c->ResourceBarrier(1, &v);
+    }
+    // The two game inputs were checked for aliases. Keep the original order in each direction.
+    static void TransitionInputs(ID3D12GraphicsCommandList* c, const Frame& f, bool restore)
+    {
+        constexpr auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+        if (f.colourState == read && f.motionState == read)
+            return;
+        D3D12_RESOURCE_BARRIER barriers[2] {};
+        UINT count = 0;
+        auto add = [&](ID3D12Resource* resource, D3D12_RESOURCE_STATES state)
+        {
+            if (state == read)
+                return;
+            auto& barrier = barriers[count++];
+            barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+            barrier.Transition = { resource, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,
+                                   restore ? read : state, restore ? state : read };
+        };
+        if (restore)
+            add(f.motion, f.motionState);
+        add(f.colour, f.colourState);
+        if (!restore)
+            add(f.motion, f.motionState);
+        c->ResourceBarrier(count, barriers);
     }
     static bool Finite(float v)
     {
@@ -242,6 +274,9 @@ class BoilFilter
         hd.NumDescriptors = kSets * kViews;
         hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
         Check(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)));
+        stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        cpuBase = heap->GetCPUDescriptorHandleForHeapStart();
+        gpuBase = heap->GetGPUDescriptorHandleForHeapStart();
     }
 
   public:
@@ -306,7 +341,7 @@ class BoilFilter
 
         const bool boil = strength > 0;
         const bool resize = boil && (!textures[Output] || w != activeW || h != activeH ||
-                             size.Width != textures[Output]->GetDesc().Width || size.Height != textures[Output]->GetDesc().Height);
+                                 size.Width != outputW || size.Height != outputH);
         UINT64 completed = 0;
         if (!Ready(resize, &completed))
             return bypass();
@@ -317,11 +352,12 @@ class BoilFilter
             // Allocate a complete replacement or leave the last successful set intact.
             Invalidate();
             Resource fresh[Count];
-            for (int t : { LastIn, NextIn, LastEdit, NextEdit })
-                fresh[t] = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);
-            fresh[Change] = Make(w, h, DXGI_FORMAT_R16G16_FLOAT);
-            fresh[Output] = Make(static_cast<UINT>(size.Width), size.Height, DXGI_FORMAT_R16G16B16A16_FLOAT);
+            for (int t : { LastIn, NextIn, LastEdit, NextEdit, Change })
+                fresh[t] = Make(w, h, TextureFormat(t));
+            fresh[Output] = Make(static_cast<UINT>(size.Width), size.Height, TextureFormat(Output));
             std::swap(textures, fresh);
+            outputW = static_cast<UINT>(size.Width);
+            outputH = size.Height;
             activeW = w;
             activeH = h;
         }
@@ -361,12 +397,10 @@ class BoilFilter
         vectorH = mvH;
         post = f.afterUpscale;
         const float jx = f.afterUpscale ? 0.f : f.jitterX, jy = f.afterUpscale ? 0.f : f.jitterY;
-        const auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-        Barrier(c, f.colour, f.colourState, read);
-        Barrier(c, f.motion, f.motionState, read);
+        TransitionInputs(c, f, false);
         if (boil)
         {
-            RecordBoil(c, f, result, mvW, mvH, jx, jy, strength, history);
+            RecordBoil(c, f, result, mvW, mvH, jx, jy, strength, history, size, ReadFormat(colour.Format), fmt);
             lastBoilUse = submitted + 1;
             result = textures[Output].Get();
         }
@@ -374,11 +408,10 @@ class BoilFilter
         {
             result = ghost.Record(device.Get(), c, f, result, set, mvW, mvH, jitterX - jx, jitterY - jy,
                                   ghostHistory, ReadFormat(colour.Format),
-                                  boil ? DXGI_FORMAT_R16G16B16A16_FLOAT : ReadFormat(size.Format), fmt);
+                                  boil ? TextureFormat(Output) : ReadFormat(size.Format), fmt);
             lastGhostUse = submitted + 1;
         }
-        Barrier(c, f.motion, read, f.motionState);
-        Barrier(c, f.colour, read, f.colourState);
+        TransitionInputs(c, f, true);
         set = (set + 1) % kSets;
         jitterX = jx;
         jitterY = jy;
@@ -390,30 +423,34 @@ class BoilFilter
 
   private:
     void RecordBoil(ID3D12GraphicsCommandList* c, const Frame& f, ID3D12Resource* result, UINT mvW, UINT mvH,
-                    float jx, float jy, float strength, bool continuous)
+                    float jx, float jy, float strength, bool continuous, const D3D12_RESOURCE_DESC& size,
+                    DXGI_FORMAT colourFmt, DXGI_FORMAT motionFmt)
     {
         const UINT w = f.width, h = f.height;
-        const auto size = result->GetDesc();
-        const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-        auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
-        auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
+        auto cpu = cpuBase;
+        auto gpu = gpuBase;
         cpu.ptr += SIZE_T(set) * kViews * stride;
         gpu.ptr += UINT64(set) * kViews * stride;
-        for (auto* r : { f.colour, result, f.motion, textures[LastIn].Get(), textures[LastEdit].Get(),
-                         textures[NextIn].Get(), textures[Change].Get() })
+        // External formats come from this Record's validation. Internal formats are fixed by Make.
+        auto srv = [&](ID3D12Resource* r, DXGI_FORMAT format)
         {
             D3D12_SHADER_RESOURCE_VIEW_DESC v {};
-            v.Format = ReadFormat(r->GetDesc().Format);
+            v.Format = format;
             v.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
             v.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
             v.Texture2D.MipLevels = 1;
             device->CreateShaderResourceView(r, &v, cpu);
             cpu.ptr += stride;
-        }
+        };
+        srv(f.colour, colourFmt);
+        srv(result, ReadFormat(size.Format));
+        srv(f.motion, motionFmt);
+        for (int t : { LastIn, LastEdit, NextIn, Change })
+            srv(textures[t].Get(), TextureFormat(t));
         for (int t : { Output, NextEdit, NextIn, Change })
         {
             D3D12_UNORDERED_ACCESS_VIEW_DESC u {};
-            u.Format = textures[t]->GetDesc().Format;
+            u.Format = TextureFormat(t);
             u.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
             device->CreateUnorderedAccessView(textures[t].Get(), nullptr, &u, cpu);
             cpu.ptr += stride;

@@ -8,12 +8,13 @@ here = Path(__file__).resolve().parent
 root = here.parents[1]
 amd = Path('OptiScaler/dlssnr/amd')
 baseline = 'd0cff7863364c86dece00a3cd44921d6da5492aa'
+review = '61846f325a507993dc4e08cc1cfc097a398b3105'
 
 
 def source(name, old):
     path = amd / (name + '.h')
     if old:
-        return subprocess.check_output(['git', 'show', baseline + ':' + path.as_posix()], cwd=root).decode('utf8')
+        return subprocess.check_output(['git', 'show', (review if old == review else baseline) + ':' + path.as_posix()], cwd=root).decode('utf8')
     return (root / path).read_text(encoding='utf8')
 
 
@@ -33,20 +34,17 @@ def probe(old):
         return device->Make(w,h,format);
     }
     void Build() {
-        D3D12_DESCRIPTOR_HEAP_DESC hd {};
-        hd.NumDescriptors = kSets*kViews;
-        Check(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)));
-    }
-''' + boil[boil.index('  public:'):]
+''' + boil[boil.index('        D3D12_DESCRIPTOR_HEAP_DESC hd'):]
     harness = (here/'ghost_cost.cpp').read_text(encoding='utf8')
     defines = sorted(set(re.findall(r'\bDXGI_FORMAT_[A-Z0-9_]+', frame + ghost + boil + harness)))
-    return harness.replace('@FORMATS@', ','.join(defines)).replace('@OLD@', str(int(old))).replace(
+    return harness.replace('@FORMATS@', ','.join(defines)).replace('@OLD@', str(int(old is True))).replace(
+        '@REVIEW@', str(int(old == review))).replace(
         '@CODE@', frame + ghost + boil)
 
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as td:
-        for old in (True, False):
+        for old in (True, review, False):
             exe = Path(td)/'probe'
             subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',
                             '-fno-sanitize-recover=all','-no-pie','-x','c++','-','-o',exe],

@@ -18,6 +18,7 @@
 #include "reference_dxbc.h"
 #endif
 #include "before.hpp"
+#include "reviewed.hpp"
 #include "current.hpp"
 #include "joined.hpp"
 
@@ -166,7 +167,7 @@ struct Snapshot
     }
 };
 
-struct Scene
+struct GhostReplayScene
 {
     ComPtr<ID3D12Resource> colour,answer,motion,depth;
     std::vector<HALF> rgb, nr, mv;
@@ -227,17 +228,92 @@ struct Scene
         g.Upload(cmd,answer.Get(),readState,nr.data());
         g.Upload(cmd,motion.Get(),readState,mv.data());
         g.Upload(cmd,depth.Get(),readState,z.data());
+        // Exercise zero, one and two input transitions. Every route must put
+        // the game resources back, including when only one filter runs.
+        if(frame&1)f.colourState=D3D12_RESOURCE_STATE_COPY_SOURCE;
+        if(frame&2)f.motionState=D3D12_RESOURCE_STATE_COPY_DEST;
+        Barrier(cmd,f.colour,readState,f.colourState);
+        Barrier(cmd,f.motion,readState,f.motionState);
         return f;
     }
 };
 
-std::array<double,3> Replay(Gpu& g,Scene& scene,UINT mode)
+// Feed the production shader exactly one known previous guide, including its
+// packed low three bits. No test backdoor or extra resource in the product.
+void VerifyDepthGuide503(Gpu& g,GhostReplayScene& scene)
+{
+    Current::BoilFilter pass(g.device.Get(),false);
+    Snapshot captured;
+    auto f=scene.Load(g,0);
+    f.width=f.guideWidth=f.motionWidth=width;
+    f.height=f.guideHeight=f.motionHeight=height;
+    auto cmd=g.cmd.Get();
+    std::fill(scene.mv.begin(),scene.mv.end(),HALF(0));
+    g.Upload(cmd,scene.motion.Get(),readState,scene.mv.data());
+    // Paired normal/reverse reveal, deliberately wrong convention, stationary
+    // wall, direction change, DSV type change, cut, synthetic plane (no request).
+    for(UINT mode=0;mode<8;++mode)
+    {
+        const bool inverse=mode!=0 && mode!=2;
+        f.depthInverted=inverse;
+        f.depthSourceFormat=DXGI_FORMAT_D32_FLOAT;
+        f.reset=false;
+        const float previous=mode==2?.90f:.10f;
+        auto raw=[](float z,bool inv){return inv?z:1.f-z;};
+        std::fill(scene.z.begin(),scene.z.end(),raw(previous,inverse));
+        g.Upload(cmd,scene.depth.Get(),readState,scene.z.data());
+        pass.Record(cmd,f,scene.answer.Get(),false,0.f,true);
+        g.Run();
+        if(!pass.GhostActive() || pass.GhostHistory())Fail("direction test setup");
+        std::vector<UINT> data(width*height*2,0);
+        for(UINT p=0;p<width*height;++p)
+            data[p*2]=(std::bit_cast<UINT>(previous)&~7u)|4u;
+        g.Upload(cmd,pass.ghost.last.Get(),readState,data.data());
+        if(mode==4)f.depthInverted=!inverse;
+        if(mode==5)f.depthSourceFormat=DXGI_FORMAT_D24_UNORM_S8_UINT;
+        if(mode==6)f.reset=true;
+        const float z=mode==2?.88f:mode<2?.12f:.10f;
+        std::fill(scene.z.begin(),scene.z.end(),mode==7?.5f:raw(z,f.depthInverted));
+        g.Upload(cmd,scene.depth.Get(),readState,scene.z.data());
+        auto out=pass.Record(cmd,f,scene.answer.Get(),true,0.f,mode!=7);
+        captured.Capture(g,pass,out,false);
+        g.Run();
+        captured.Read(g);
+        if(pass.GhostActive()!=(mode!=7) || pass.GhostHistory()!=(mode<4) || pass.GhostFailed())
+            Fail("DX11 guide continuity");
+        const UINT age=mode==2 || mode==3 ? 3u : 0u;
+        for(UINT p=0;p<width*height;++p)
+        {
+            if(mode!=7)
+            {
+                UINT packed;
+                std::memcpy(&packed,&captured.bytes[4][8*p],4);
+                if((packed&7u)!=age || std::abs(std::bit_cast<float>(packed&~7u)-z)>1e-6f)
+                    Fail("DX11 guide sign or packed age");
+            }
+            HALF actual[4];
+            std::memcpy(actual,&captured.bytes[0][8*p],8);
+            if(actual[3]!=scene.nr[4*p+3])Fail("DX11 alpha");
+            for(UINT c=0;c<3;++c)
+            {
+                const HALF base=scene.nr[4*p+c];
+                const float x=XMConvertHalfToFloat(base), y=XMConvertHalfToFloat(scene.rgb[4*p+c]);
+                if(age ? std::abs(XMConvertHalfToFloat(actual[c])-(x+(y-x)*.46875f))>.001f : actual[c]!=base)
+                    Fail("DX11 503 reveal or wall blend");
+            }
+        }
+    }
+    std::puts("DX11 503 packed guide, RGB, alpha, turns, DSV format, cut and synthetic bypass verified");
+}
+
+std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
 {
     Before::BoilFilter a(g.device.Get(),true);
+    Reviewed::BoilFilter reviewed(g.device.Get(),true);
     Current::BoilFilter b(g.device.Get(),true);
     Joined::BoilFilter e(g.device.Get(),true);
-    Snapshot snapshots[3];
-    UINT* counts[]={&Before::dispatches,&Current::dispatches,&Joined::dispatches};
+    Snapshot snapshots[4];
+    UINT* counts[]={&Before::dispatches,&Current::dispatches,&Joined::dispatches,&Reviewed::dispatches};
     unsigned differs=0, joinedFrames=0, measured=0, changed=0;
     unsigned ages[5]{};
     Timing time;
@@ -261,11 +337,11 @@ std::array<double,3> Replay(Gpu& g,Scene& scene,UINT mode)
         auto record=[&](auto& pass,UINT i)
         {
             *counts[i]=0;
-            if(warm)time.Mark(g,2*i);
+            if(warm && i<3)time.Mark(g,2*i);
             const auto start=Clock::now();
             auto* out=pass.Record(cmd,f,scene.answer.Get(),t!=0,boil?.2f:0.f,ghost);
             const auto elapsed=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
-            if(warm)
+            if(warm && i<3)
             {
                 time.Mark(g,2*i+1);
                 time.cpuMs[i]+=elapsed;
@@ -280,6 +356,9 @@ std::array<double,3> Replay(Gpu& g,Scene& scene,UINT mode)
         record(a,0);
         record(b,1);
         record(e,2);
+        record(reviewed,3);
+        Barrier(cmd,f.motion,f.motionState,readState);
+        Barrier(cmd,f.colour,f.colourState,readState);
         if(wantJoint)++joinedFrames;
         if(warm){ time.Resolve(g); ++measured; }
         g.Run();
@@ -290,11 +369,14 @@ std::array<double,3> Replay(Gpu& g,Scene& scene,UINT mode)
             a.Submitted(g.queue.Get(),1,lists);
             b.Submitted(g.queue.Get(),1,lists);
             e.Submitted(g.queue.Get(),1,lists);
+            reviewed.Submitted(g.queue.Get(),1,lists);
             g.Wait(); // Test fixture releases the list and its readbacks before reuse.
         }
         for(auto& snap:snapshots)snap.Read(g);
         if(!snapshots[0].Equal(snapshots[1],t,"independent"))
             Fail("regression against d0cff78");
+        if(!snapshots[3].Equal(snapshots[1],t,"reviewed"))
+            Fail("regression against 61846f32");
         if(!snapshots[1].Equal(snapshots[2],t,differs?nullptr:"joint"))
         {
             if(!wantJoint && !differs)Fail("fallback differs");
@@ -331,7 +413,7 @@ std::array<double,3> Replay(Gpu& g,Scene& scene,UINT mode)
     if((mode==0 && changed) || (mode==4 && !e.jointFailed) || (mode==3 && !joinedFrames))
         Fail("incomplete replay");
     if(mode==1)for(auto n:ages)if(!n)Fail("missing timer phase");
-    std::printf("mode=%u frames=%u old/current bit exact, alpha and padding retained, changed=%u "
+    std::printf("mode=%u frames=%u d0cff78/61846f32/current bit exact, alpha and padding retained, changed=%u "
                 "ages=%u/%u/%u/%u/%u joint=%u mismatched=%u %s\n",mode,frames,changed,
                 ages[0],ages[1],ages[2],ages[3],ages[4],joinedFrames,differs,
                 differs?"joint rejected":"comparison passed");
@@ -354,8 +436,9 @@ int main()
     Gpu g;
     g.Init(true,true);
     if(!g.gpuBased)Fail("GPU-based validation unavailable");
-    Scene scene;
+    GhostReplayScene scene;
     scene.Init(g);
+    VerifyDepthGuide503(g,scene);
     std::array<double,3> times[6];
     for(UINT i=0;i<6;++i)times[i]=Replay(g,scene,i);
     if(std::isfinite(times[3][2]))

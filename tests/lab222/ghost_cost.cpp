@@ -17,7 +17,7 @@ using SIZE_T = size_t;
 using HRESULT = int;
 using D3D12_RESOURCE_STATES = unsigned;
 enum DXGI_FORMAT { @FORMATS@ };
-constexpr bool old = @OLD@;
+constexpr bool old = @OLD@, review = @REVIEW@, current = !old && !review;
 constexpr unsigned D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=1, D3D12_RESOURCE_STATE_UNORDERED_ACCESS=2;
 constexpr unsigned D3D12_RESOURCE_DIMENSION_TEXTURE2D=3, D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE=4;
 constexpr unsigned D3D12_RESOURCE_BARRIER_TYPE_TRANSITION=0,D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES=~0u;
@@ -116,7 +116,8 @@ struct ID3D12GraphicsCommandList : ID3D12CommandList {
     ID3D12Resource *last=nullptr,*input=nullptr,*answer=nullptr,*mv=nullptr,*depth=nullptr;
     size_t first=0;
     bool history=false;
-    unsigned slot=0;
+    unsigned slot=0, visited=0;
+    ID3D12Resource* inputs[4]{};
     explicit ID3D12GraphicsCommandList(ID3D12Device* d):device(d){}
     void SetDescriptorHeaps(UINT,ID3D12DescriptorHeap**){++counters.heaps;}
     void SetComputeRootSignature(ID3D12RootSignature*){}
@@ -130,18 +131,31 @@ struct ID3D12GraphicsCommandList : ID3D12CommandList {
     }
     void SetPipelineState(ID3D12PipelineState*){}
     void ResourceBarrier(UINT n,D3D12_RESOURCE_BARRIER* b){
+        assert(n>0);
         ++counters.barriers;
         counters.transitions+=n;
         for(UINT i=0;i<n;++i){
             const auto& t=b[i].Transition;
-            assert(t.pResource->state==t.StateBefore);
+            assert(t.pResource->state==t.StateBefore && t.StateBefore!=t.StateAfter);
+            if(t.pResource==input || t.pResource==mv) {
+                assert(visited<4);
+                inputs[visited++]=t.pResource;
+            }
             t.pResource->state=t.StateAfter;
         }
     }
     void Dispatch(UINT x,UINT y,UINT z) {
         assert(z==1);
         ++counters.dispatch;
-        if(first<100){answer=device->bound[first+7];return;}
+        assert(input->state==1 && mv->state==1);
+        if(first<100){
+            auto* b=device->bound+first;
+            assert(first==slot*11 && b[0]==input && b[2]==mv);
+            if(b[7]!=answer)assert(b[1]==answer);
+            assert(b[3]!=b[9] && b[4]!=b[8] && b[5]==b[9] && b[6]==b[10]);
+            assert(b[7]->desc.Width==b[1]->desc.Width && b[7]->desc.Height==b[1]->desc.Height);
+            answer=b[7];return;
+        }
         assert(first==100+slot*7);
         auto* a=device->bound+first;
         assert(a[0]==input && a[1]==answer && a[2]==mv && a[3]==depth);
@@ -162,7 +176,8 @@ struct Trial {
     BoilFilter pass{&device,true};
     ID3D12Resource rgb[3], nr[3], mv[3], z[3];
     unsigned sequence=0;
-    bool run(bool ghost,bool boil,bool reset=false,bool submit=true,bool complete=true,UINT width=1920,bool scaled=false) {
+    bool run(bool ghost,bool boil,bool reset=false,bool submit=true,bool complete=true,UINT width=1920,bool scaled=false,
+             unsigned states=0, unsigned padding=11) {
         counters={};
         const unsigned i=sequence++%3;
         Frame f {};
@@ -171,14 +186,24 @@ struct Trial {
         list.mv=f.motion=mv+i;
         list.depth=f.depth=z+i;
         list.answer=nr+i;
+        list.visited=0;
+        f.colourState=f.colour->state=(states&1)?4:1;
+        f.motionState=f.motion->state=(states&2)?8:1;
         f.colour->desc={width,1080,rgba};
-        list.answer->desc={width+11,1084,rgba};
+        list.answer->desc={width+padding,1084,rgba};
         f.motionWidth=scaled?width/2:width;
         f.motion->desc={f.motionWidth,1080,DXGI_FORMAT_R16G16_FLOAT};
         f.depthState=f.depth->state=scaled?16:1;
         f.depth->desc={width,1080,DXGI_FORMAT_R32_FLOAT};
         auto out=pass.Record(&list,f,nr+i,true,boil?.2f:0.f,ghost);
-        if(out==nr+i)return false;
+        assert(f.colour->state==f.colourState && f.motion->state==f.motionState);
+        if(out==nr+i){assert(!list.visited);return false;}
+        unsigned j=0;
+        if(states&1)assert(list.inputs[j++]==f.colour);
+        if(states&2)assert(list.inputs[j++]==f.motion);
+        if(states&2)assert(list.inputs[j++]==f.motion);
+        if(states&1)assert(list.inputs[j++]==f.colour);
+        assert(j==list.visited);
         list.slot=(list.slot+1)%8;
         assert(out->state==1 && f.depth->state==f.depthState);
         if(submit)pass.Submitted(&queue,1,lists);
@@ -204,9 +229,9 @@ int main() {
             if(!mode)assert(counters==Counts{});
             assert(counters.dispatch==int(ghost)+2*int(boil));
             assert(counters.signals==int(mode!=0));
-            if(i>=8 && mode==2)assert(counters==(Counts{17,7,4,8,8,1,3,2,1,0}));
+            if(i>=8 && mode==2)assert(counters==(current?Counts{3,7,4,8,8,1,0,2,1,0}:Counts{17,7,4,8,8,1,3,2,1,0}));
             if(i>=8 && mode==3)
-                assert(counters==(old?Counts{28,12,6,12,12,2,6,3,1,0}:Counts{18,11,4,10,12,2,3,3,1,0}));
+                assert(counters==(old?Counts{28,12,6,12,12,2,6,3,1,0}:review?Counts{18,11,4,10,12,2,3,3,1,0}:Counts{4,11,4,10,12,2,0,3,1,0}));
             if(i>=8 && mode==1) {
                 assert(counters.transitions==4 && counters.heaps==1 && !counters.alloc);
                 assert(counters.queries==(old?3:0));
@@ -215,9 +240,27 @@ int main() {
             }
         }
         std::printf("%s %c desc=%d srv=%d uav=%d barrier_calls=%d transitions=%d heap_sets=%d heap_queries=%d dispatch=%d signals=%d\n",
-                 old?"d0cff78":"candidate",'A'+mode,counters.desc,counters.srv,counters.uav,counters.barriers,
+                 old?"d0cff78":review?"61846f32":"candidate",'A'+mode,counters.desc,counters.srv,counters.uav,counters.barriers,
                  counters.transitions,counters.heaps,counters.queries,counters.dispatch,counters.signals);
         std::fflush(stdout);
+        const auto warm=counters;
+        for(unsigned mask=0;mask<4;++mask) {
+            assert(t.run(ghost,boil,false,true,true,1920,false,mask)==(mode!=0));
+            const int extra=mode?2*int((mask&1)+((mask&2)>>1)):0;
+            assert(counters.transitions==warm.transitions+extra);
+            assert(counters.barriers==warm.barriers+(current && extra?2:extra));
+            if(mask==3)std::printf("  colour+motion %c barrier_calls=%d transitions=%d\n",'A'+mode,
+                                   counters.barriers,counters.transitions);
+        }
+        // A new allocation width, unchanged active extent. Busy before the resize cannot retire.
+        if(boil) {
+            assert(t.run(ghost,boil,false,true,false));
+            assert(!t.run(ghost,boil,false,true,false,1920,false,3,23));
+            assert(!counters.alloc && !counters.signals && !counters.srv);
+            t.device.fence.done=t.queue.last;
+            assert(t.run(ghost,boil,false,true,true,1920,false,3,23));
+            assert(counters.alloc==(ghost?9:6));
+        }
     }
     Trial t;
     assert(t.run(true,false,false,true,true,1920,true));
