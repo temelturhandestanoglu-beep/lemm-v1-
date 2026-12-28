@@ -1,0 +1,52 @@
+{
+  "candidate_sha": null,
+  "context": {
+    "game": null,
+    "scene_and_route": null,
+    "save_and_seed": null,
+    "cpu_or_gpu_bound": null,
+    "hardware": null,
+    "gpu": null,
+    "driver": null,
+    "power_and_clocks": null,
+    "resolution": null,
+    "work_extent": null,
+    "real_depth": null,
+    "fg": null,
+    "vsync": null,
+    "fps_limit": null,
+    "latency_policy": null,
+    "profile_sha256_excluding_filters": null,
+    "nr_path": null,
+    "nr_position": null,
+    "model": null,
+    "model_sha256": null,
+    "sade": null
+  },
+  "run": {
+    "csv": null,
+    "pid": null,
+    "qpc_hz": null,
+    "same_context_verified": null,
+    "app_clock_verified": null,
+    "real_model_and_history_ready": null,
+    "settle_seconds": null,
+    "limit_masked": null,
+    "image_verified": null,
+    "latency_verified": null,
+    "recurring_new_stutter": null,
+    "telemetry": {
+      "setup_ms": null,
+      "first_allocation_ms": null,
+      "warm_record_cpu_ms": null,
+      "warm_filter_gpu_ms": null,
+      "warm_503_gpu_ms": null,
+      "warm_nr_gpu_ms": null,
+      "peak_memory_mib": null,
+      "network_calls": null,
+      "completed_503": null,
+      "changed_pixels": null
+    },
+    "counters": null
+  }
+}
