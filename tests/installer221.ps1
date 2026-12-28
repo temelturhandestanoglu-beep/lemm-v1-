@@ -314,6 +314,107 @@ if ($Data -like '*|MochizukiNrRuntime.dll') {
     Expect $hostDll 'game replacement'
     Write-Host 'PASS x86 upgrade and removal restore a changed game file'
 
+    # Use the full package's layout and manifest convention for both architectures.
+    $worker = Join-Path $source 'kurulum'
+    [void][IO.Directory]::CreateDirectory($worker)
+    foreach ($file in $install,$remove) { Copy-Item -LiteralPath (Join-Path $root "tools/$file") -Destination $worker }
+    foreach ($file in 'Kur.ps1','Kaldir.ps1','Recovery.ps1','NrCopies.ps1') {
+        Copy-Item -LiteralPath (Join-Path $base "source/workers/$file") -Destination $worker
+    }
+    foreach ($rel in 'OpenFgRuntime.dll','OpenSrRuntime.dll','openfg/keep.spv','opensr/keep.spv',
+                     'OptiScaler/D3D12_OptiScaler/D3D12Core.dll') { Put (Join-Path $source $rel) 'listed' }
+    $sums = Join-Path $source 'SHA256SUMS.txt'
+    $rows = @(Get-ChildItem -LiteralPath $source -Recurse -File | ForEach-Object {
+        $rel = $_.FullName.Substring($source.Length+1).Replace('\','/')
+        '{0} *{1}' -f (Get-FileHash -LiteralPath $_.FullName).Hash,$rel
+    })
+    [IO.File]::WriteAllLines($sums,[string[]]$rows)
+    # Only the reduced fixture has a different layout. The Windows full-package
+    # tests use the unmodified release pin and all real files.
+    [string[]]$names = @($rows | ForEach-Object { $_.Substring(66) })
+    [Array]::Sort($names,[StringComparer]::Ordinal)
+    $layout = Get-LmDigest ($names -join [char]10)
+    $tinyRecovery = Join-Path $worker 'Recovery.ps1'
+    $stub = [IO.File]::ReadAllText($tinyRecovery).Replace('de0eaa8ed46c5cd127689ec4457de1ba6fb85878b4952d8fc5950f3844a468c9',$layout)
+    [IO.File]::WriteAllText($tinyRecovery,$stub,[Text.UTF8Encoding]::new($true))
+    $extras = @('OptiScaler/stale.dll','dlssnr-amd/old-preset.txt','openfg/extra-scratch.log','opensr/old-config.txt')
+    foreach ($rel in $extras) { Put (Join-Path $source $rel) 'not in this archive' }
+    $issues = @()
+    $g32 = Join-Path $base 'new [32]'
+    [void][IO.Directory]::CreateDirectory($g32)
+    [IO.File]::WriteAllBytes((Join-Path $g32 'game.exe'),$pe)
+    $cli32 = @('-OyunKlasoru',$g32,'-Exe','game.exe','-Islem','Kur','-Sessiz','-Motor','mochizuki','-Api')
+    $g64 = Join-Path $base 'new [64]'
+    [void][IO.Directory]::CreateDirectory($g64)
+    $cli64 = @('-Root',$source,'-GameDir',$g64,'-NonInteractive','-NoPause')
+    Run 'Kur.ps1' ($cli32 + 'd3d9')
+    Run $install $cli64
+    $host32 = Join-Path $g32 'OptiScaler64'
+    foreach ($where in $host32,$g64) {
+        foreach ($rel in $extras) {
+            if ([IO.File]::Exists((Join-Path $where $rel))) { $issues += "Unlisted file in $where/$rel" }
+        }
+        foreach ($rel in 'openfg/keep.spv','opensr/keep.spv','OptiScaler/D3D12_OptiScaler/D3D12Core.dll') {
+            Expect (Join-Path $where $rel) 'listed'
+        }
+    }
+    if ([IO.File]::Exists((Join-Path $host32 'stale.dll'))) { $issues += 'Unlisted host dependency' }
+    $one = Join-Path $g32 'd3d9.dll'
+    $two = Join-Path $g32 'dxgi.dll'
+    $three = Join-Path $g32 'opengl32.dll'
+    $record32 = Join-Path $host32 'Lemmylevni-kurulum.txt'
+    Copy-Item -LiteralPath (Join-Path $base 'source/workers/resume.ps1') -Destination $worker
+    $original32 = [IO.File]::ReadAllText($record32)
+    $bridgeHash = (Get-FileHash -LiteralPath $one).Hash
+    [IO.File]::AppendAllText($record32,"ozet=$bridgeHash *d3d9.dll" + [Environment]::NewLine)
+    Run 'Kur.ps1' ($cli32 + 'dxgi') -Reject
+    Expect $one 'tiny'
+    [IO.File]::WriteAllText($record32,$original32)
+    Break-Worker 'Kur.ps1' 'Kopyala (Join-Path $paket "x86\$kopru") $kopru'
+    Run 'Kur.ps1' ($cli32 + 'dxgi') -Reject
+    Run 'resume.ps1' @($g32)
+    Expect $record32 $original32
+    Expect $one 'tiny'
+    if ([IO.File]::Exists($two)) { throw 'Interrupted switch kept new proxy' }
+    [IO.File]::WriteAllText((Join-Path $worker 'Kur.ps1'),$control,[Text.UTF8Encoding]::new($true))
+    Run 'Kur.ps1' ($cli32 + 'dxgi')
+    Expect $two 'tiny'
+    if ([IO.File]::Exists($one)) { $issues += 'Active D3D9 bridge after DXGI switch' }
+    Put $two 'changed by user'
+    Run 'Kur.ps1' ($cli32 + 'opengl32')
+    Expect $two 'changed by user'
+    Expect $three 'tiny'
+    Run 'Kur.ps1' ($cli32 + 'd3d9')
+    Expect $one 'tiny'
+    if ([IO.File]::Exists($three)) { $issues += 'Active GL bridge after D3D9 switch' }
+    Run 'Kaldir.ps1' @('-OyunKlasoru',$g32,'-Sessiz')
+    Expect $two 'changed by user'
+    if ([IO.File]::Exists($one)) { throw 'Owned proxy left after uninstall' }
+    $manifest = Join-Path $g64 'Mochizuki-install.sha256'
+    $text = [IO.File]::ReadAllText($manifest).Replace('OptiScaler\D3D12_OptiScaler\D3D12Core.dll','OptiScaler/D3D12_OptiScaler/D3D12Core.dll')
+    [IO.File]::WriteAllText($manifest,$text)
+    Put (Join-Path $g64 'OptiScaler/libxess.dll') 'edited'
+    Run $remove @('-GameDir',$g64,'-NonInteractive','-NoPause')
+    Expect (Join-Path $g64 'OptiScaler/libxess.dll') 'edited'
+    if ([IO.File]::Exists((Join-Path $g64 'OptiScaler/D3D12_OptiScaler/D3D12Core.dll'))) { $issues += 'Forward slash dependency left' }
+    if ($issues.Count) { throw ($issues -join ', ') }
+    Write-Host 'PASS listed payloads only, reversible x86 bridge switches, user DLL protection and x64 separators'
+    [IO.File]::Delete($sums)
+    Run 'Kur.ps1' ($cli32 + 'd3d9') -Reject
+    Run $install $cli64 -Reject
+    [IO.File]::WriteAllLines($sums,[string[]]($rows + $rows[0]))
+    Run 'Kur.ps1' ($cli32 + 'd3d9') -Reject
+    [IO.File]::WriteAllLines($sums,[string[]]@($rows | Where-Object { !$_.EndsWith(' *openfg/keep.spv') }))
+    Run $install $cli64 -Reject
+    [IO.File]::WriteAllLines($sums,[string[]]$rows)
+    Put (Join-Path $source 'openfg/keep.spv') 'changed'
+    Run $install $cli64 -Reject
+    [IO.File]::Delete((Join-Path $source 'openfg/keep.spv'))
+    Run 'Kur.ps1' ($cli32 + 'd3d9') -Reject
+    if ([IO.File]::Exists($one) -or [IO.File]::Exists((Join-Path $g64 'dxgi.dll'))) { throw 'Partial installation after invalid source' }
+    Write-Host 'PASS rejects missing or duplicate manifest and damaged or missing listed file'
+
+
 } finally {
     if ([IO.Directory]::Exists($base)) { Remove-Item -LiteralPath $base -Recurse -Force }
 }
