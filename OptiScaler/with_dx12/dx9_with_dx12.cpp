@@ -3,6 +3,7 @@
 #include "with_dx12.h"
 
 #include <Config.h>
+#include <framegen/openfg/OpenFG_Route.h>
 #include <Logger.h>
 #include <State.h>
 #include <Util.h>
@@ -950,6 +951,8 @@ struct Bridge
             }
         }
 
+        if (State::Instance().swapchainApi != API::DX9)
+            OpenFG::Confirm(*Config::Instance(), State::Instance(), API::DX9, DlssNr::Backend::PresentRuntimeSupported());
         State::Instance().swapchainApi = API::DX9;
 
         if (NrWanted() && EnsureD3D12(device) && Size(desc))

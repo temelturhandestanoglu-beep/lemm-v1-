@@ -232,6 +232,12 @@ void SetGuide(IFGFeature_Vk* fg, FG_ResourceType type, VkImage image, VkImageVie
 
 } // namespace
 
+bool VkNativeReady(VkDevice device)
+{
+    std::lock_guard<std::mutex> lock(s_mutex);
+    return device != VK_NULL_HANDLE && device == s_device;
+}
+
 void VkNativeDevice(VkPhysicalDevice physicalDevice, VkDevice device, VkQueue gameQueue, uint32_t gameFamily)
 {
     std::lock_guard<std::mutex> lock(s_mutex);

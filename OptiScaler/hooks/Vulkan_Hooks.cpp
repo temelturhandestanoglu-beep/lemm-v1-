@@ -30,6 +30,7 @@
 
 #include <dlssnr/DlssNr_VkExtensions.h>
 #include <dlssnr/amd/VulkanPresentExperimental.h>
+#include <dlssnr/backend/Selector.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include <upscalers/opennr_rr/OpenNrRrFeature_Vk.h>
 #include <framegen/openfg/OpenFG_Bridge.h>
@@ -531,10 +532,10 @@ static IFGFeature_Vk* CreateFGFeature()
     if (state.currentVkFG != nullptr || !supportedInput)
         return state.currentVkFG;
 
-    // OpenFG on the final image presents in a D3D12 window of its own; the game's swapchain stays the game's. The
-    // native route ([FrameGen] OpenFGVulkanNative) takes it instead.
-    if (state.openFgActive && Config::Instance()->OpenFGVulkanFinalImage.value_or_default() &&
-        Config::Instance()->DlssNrPresent.value_or_default() && !OpenFG::VkNative())
+    // Device probes can come from a DXGI game. Only the game swapchain can reject the session.
+    const auto route = OpenFG::Resolve(OpenFG::launched, API::Vulkan, SwapchainInteropApi::None,
+                                       DlssNr::Backend::PresentRuntimeSupported());
+    if (route.blocked || route.path == OpenFG::Path::VkChild)
         return nullptr;
 
     if (state.activeFgOutput == FGOutput::FSRFG)
@@ -1416,6 +1417,14 @@ static VkResult hkvkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateI
 
     // dxvk/vkd3d-proton swapchains get the menu on the DXGI swapchain
     const bool dxgiBacked = IsDxgiBackedCaller(_ReturnAddress());
+
+    if (!dxgiBacked && !State::Instance().vulkanSkipHooks && pCreateInfo != nullptr)
+    {
+        const auto route = OpenFG::Confirm(*Config::Instance(), State::Instance(), API::Vulkan,
+                                           DlssNr::Backend::PresentRuntimeSupported());
+        if (route.path == OpenFG::Path::VkNative && !State::Instance().currentVkFG)
+            OpenFG::VkNativeFallback("no Vulkan frame generation provider");
+    }
 
     // Menu blur copies the swapchain image
     VkSwapchainCreateInfoKHR localCreateInfo {};

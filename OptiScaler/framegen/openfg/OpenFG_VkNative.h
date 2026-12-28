@@ -11,6 +11,7 @@ namespace OpenFG
 {
 
 // FSRFG_Vk::OnDeviceCreated: the game's queue the guides are recorded on
+bool VkNativeReady(VkDevice device);
 void VkNativeDevice(VkPhysicalDevice physicalDevice, VkDevice device, VkQueue gameQueue, uint32_t gameFamily);
 // The FG swapchain goes (before FFX destroys its images); device: the device goes too
 bool VkNativeRelease(bool device);

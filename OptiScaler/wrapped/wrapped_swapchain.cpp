@@ -6,6 +6,7 @@
 
 #include <Util.h>
 #include <Config.h>
+#include <framegen/openfg/OpenFG_Route.h>
 
 #include <nvapi/fakenvapi.h>
 #include <hooks/Reflex_Hooks.h>
@@ -426,6 +427,8 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
             LOG_DEBUG("D3D11Device captured");
 
         _dx11Device = true;
+        if (State::Instance().swapchainApi != API::DX11)
+            OpenFG::Confirm(*Config::Instance(), State::Instance(), API::DX11, DlssNr::Backend::PresentRuntimeSupported());
         State::Instance().swapchainApi = DX11;
         State::Instance().currentD3D11Device = device;
     }
@@ -440,6 +443,8 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         if (Util::CheckForRealObject(__FUNCTION__, cq, (IUnknown**) &realQueue))
             cq = realQueue;
 
+        if (State::Instance().swapchainApi != API::DX12)
+            OpenFG::Confirm(*Config::Instance(), State::Instance(), API::DX12, DlssNr::Backend::PresentRuntimeSupported());
         State::Instance().swapchainApi = DX12;
 
         if (State::Instance().currentCommandQueue == nullptr)

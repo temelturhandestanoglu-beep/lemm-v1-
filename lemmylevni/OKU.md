@@ -48,6 +48,29 @@ Yalnızca Silver Optimized çalışırken, zamansal geçmiş ve derinlik kullan�
 
 Bir ek GPU işlemi ve üç doku kullanır. Güncel kare gerektiği için gecikmeli kare yeniden kullanımını sınırlayabilir. Modeli veya gecikme ayarlarını kendiliğinden değiştirmez.
 
+### Kişi koruması
+
+**Standart 2.1.22 kurulumunda bu seçenek kapalıdır.** KUR.bat, kişi algılama yardımcısını, ONNX Runtime’ı ve kişi modellerini kurmaz. Mochizuki model onarımı da bu dosyaları yüklemez. Program bunları internetten indirmez. Kişi koruması olmadan Sade 2,00, ten ve pozlama ayarlarınızı kullanabilirsiniz.
+
+**İsteğe bağlı yerel kurulum**
+
+1. Oyunu kapatın. Eşleşen 2.1.22 kaynak ağacında, Visual Studio’nun x64 geliştirici komut isteminde `tools\build-person-worker.cmd` çalıştırın. Windows SDK ve C++20 destekli MSVC gerekir. Komut yalnızca `exports\release-local\person-model\person-worker.exe` üretir.
+2. Oyunun kullandığı 64 bit OptiScaler DLL’sinin yanında `person-model` klasörünü oluşturun. Standart 64 bit kurulumda bu klasör oyunun EXE dosyasıyla aynı dizinde, 32 bit köprü kurulumunda `OptiScaler64\person-model` altında bulunur. Yardımcıyı buraya kopyalayın.
+3. Kullanım hakkınız olan CPU x64 `onnxruntime.dll` dosyasını (C API 23 veya üstü, referans 1.23.2) ve seçtiğiniz modeli aynı klasöre yerleştirin. ONNX Runtime için uyumlu Microsoft Visual C++ x64 çalışma zamanı da gerekir. Sistemde yoksa Microsoft’un uygun yeniden dağıtılabilir paketini kullanın. Yerel CRT kurulumu için kaynak ağacındaki `third_party/onnxruntime/README.md` listesine ve lisansına uyun. Oyunun DLL dosyalarını değiştirmeyin.
+4. Oyunu başlatıp **Insert → NR → Gelişmiş → Mochizuki → Kişi koruması** altında modeli seçin. **Kişi dosyalarını tekrar kontrol et** ile dosya durumlarını okuyun. Korumayı açıp **Ayarları kaydet** düğmesine basın. Dosyayı onardıktan sonra yeniden kontrol edin. Yeniden kontrol ve model değişimi önceki maskeyi bırakır, yeni sonuç gelene kadar görüntüye eski maske taşınmaz.
+
+| Seçim | Gereken dosya | Lisans |
+|---|---|---|
+| PP-HumanSeg, varsayılan | `pphumanseg.onnx` | Apache-2.0 |
+| YOLO11n-seg | `yolo11n-seg.onnx` | AGPL-3.0 |
+| YuNet, yalnız yüzler | `yunet.onnx` | MIT |
+
+Yardımcı GPL-3.0, ONNX Runtime MIT kapsamındadır. Microsoft çalışma zamanı kendi yeniden dağıtım koşullarına tabidir. Kaynak sürümlerini, boyutları ve SHA-256 değerlerini kaynak ağacındaki `third_party/onnxruntime/README.md` ile karşılaştırın. Yalnızca seçilen model gerekir. Yerel kullanım, dosyaları başkasına dağıtma izni vermez. Dağıtım yapacaksanız ayrı lisans, bildirim ve varsa karşılık gelen kaynak kod sağlama koşullarını inceleyin.
+
+**Ne zaman çalışır?** Yalnız yükseltme öncesinde, güvenilir hareket ve derinlik verisiyle çalışır. Yükseltme sonrası ve son görüntü yolunda istek oluşmaz. Sade, kişi koruması için tek geçiş sayılır. Kişi gücü 1,00 ve ayrıntı 1,00 iken maske de kapalıysa işlem etkisizdir. Denemek için yalnız kişi gücünü geçici olarak 0,80 yapabilir veya maskeyi gösterebilirsiniz. Bu, Sade 2,00 gücünden bağımsızdır. Birden çok gerçek geçiş varsa maskeli alanda ilk geçişin sonucu korunur.
+
+**Hazır** mesajı yardımcı sürecin modeli yüklediğini gösterir. Son örnekte geçerli maske uygulandığında ayrıca bildirilir. Geç, yanlış boyutlu veya eski modele ait bir maskeyle koruma uygulanmaz. Dosyalar okunabildiği hâlde süreç duruyorsa x64 mimarisini, model ve yardımcı sürümlerini ve Visual C++ çalışma zamanını kontrol edin. Bu bileşen kullanıcı tarafından kurulduğu için kaldırırken yalnız kendi eklediğiniz dosyaları silin.
+
 ## Geçiş modu
 
 **Insert → NR → Geçiş modu** listesinden bir yöntem seçin. Kalıcı olması için **Ayarları kaydet** düğmesine basın. Temel ve gelişmiş menüler aynı seçimi gösterir.
@@ -76,6 +99,20 @@ Geri besleme, Karma ve Dönüşümlü için geçerli hareket vektörü yoksa o k
 - **Ara karelerde sabit HUD’u geri yükle** XeFG için deneyseldir. Tekrarlayan dünya desenleri arayüz sanılıp donuk görünebilir.
 
 - OpenSR 0.1.6 için yerel Vulkan yolu ayrı seçilir. L veya M ağırlıkları bulunmazsa kullanılabilen K modeli denenir. Menüde kayıtlı tercihinizi ve çalışan modeli ayrı görebilirsiniz. OpenFG 0.1.5 desteklenmeyen sürücü biçiminde devre dışı kalır.
+
+### Yükseltmesiz NR ile OpenFG
+
+**FG → Gelişmiş** bölümünde giriş olarak **OptiFG**, çıkış olarak **OpenFG** seçin. Son görüntü seçimini ve gerekirse `OptiScaler.ini` dosyasında `[FrameGen]` bölümünü denetleyin. NR kutusunu tek başına değiştirseniz bile uyumsuz bir seçim, kaydetmeden önce bildirilir. **Ayarları kaydet** ile kaydedin, oyunu yeniden başlatın ve **Etkin ayarlar** altında oturum yoluna bakın. Seçilen yol, ara kare üretiminin doğrulandığı anlamına gelmez.
+
+| Yol | Gereken seçim |
+|---|---|
+| DX12 veya DX11 → DX12 köprüsü | `OpenFGFinalImage=true` ve Mochizuki |
+| 32 bit oyunun 64 bit DX12 yardımcısı | `OpenFGFinalImage=auto` yeterlidir. Açıkça kapatırsanız bu izin verilmez. |
+| Vulkan Native | `OpenFGVulkanNative=true`. `OpenFGFinalImage` Otomatik veya Kapalı kalabilir. Uyumlu aygıt ve hesaplama kuyruğu gerekir. |
+| Vulkan’da DX12 çocuk penceresi | `OpenFGVulkanFinalImage=true`, `OpenFGFinalImage=true` ve Mochizuki. Native önce denenir. |
+| Doğrudan DX9, DX9 → DX12 köprüsü veya OpenGL | Son görüntüde OpenFG desteklenmez. Desteklenen sunum biçiminde XeFG kullanılabilir. |
+
+Yükseltici çalışırken Vulkan’da `OpenFGVulkan=true` veya `OpenFGVulkanNative=true` gerekir. OptiFG ve normal FSR FG çıkışı yükseltmesiz NR ile kullanılamaz. Oyun kendi DLSSG girişini sağlıyorsa OpenFG sağlayıcısı oyunun üretim anahtarını izler. HUD yeniden birleştirme seçimi bağımsızdır.
 
 ## Ölçüm ve önce/sonra
 

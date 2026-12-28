@@ -5,10 +5,11 @@ import subprocess, tempfile
 root = Path(__file__).resolve().parents[2] / 'OptiScaler'
 def read(name): return (root/name).read_text(encoding='utf-8-sig')
 menu = read('menu/menu_common.cpp')
+nr = read('dlssnr/DlssNr_Menu.cpp')
 state = read('State.h')
 header = read('Config.h')
 dll = read('dllmain.cpp')
-bridge = read('framegen/openfg/OpenFG_Bridge.h')
+child = read('dlssnr/amd/VulkanPresentExperimental.cpp')
 identify = read('misc/IdentifyGpu.cpp')
 selection = section(menu, '    /// FG INPUTS', '\n        if (state.openFgActive)\n        {')
 code = '\n'.join((
@@ -16,15 +17,16 @@ code = '\n'.join((
     '#include <compare>\n#include <cstring>\n#include <string_view>',
     section(header, 'enum HasDefaultValue', 'constexpr inline int UnboundKey'),
     *(section(state, 'enum class '+kind+' :', '\n};')+'\n};' for kind in ('FGInput','FGOutput','FGNvngxReplacement')),
-    'namespace OpenFG {',section(bridge,'inline bool OnGameDlssg(', '// On a list'),'}',
     r"""
 #define LOG_INFO(...) ((void)0)
 #define LOG_WARN(...) ((void)0)
 #define LOG_DEBUG(...) ((void)0)
 namespace spdlog {template<class... A>void warn(A...){} template<class... A>void info(A...){}}
 namespace magic_enum {template<class T>int enum_name(T){return 0;}}
-enum class API {DX9,DX11,DX12,Vulkan,OpenGL};
+enum class API {NotSelected,DX9,DX11,DX12,Vulkan,OpenGL};
 enum class SwapchainInteropApi {None,Dx9wDx12,Dx11wDx12};
+#include "framegen/openfg/OpenFG_Route.h"
+namespace MenuLocale {const char* ActiveCode(){return "tr";}}
 enum class VendorId {Nvidia,AMD};
 struct feature_version {int major,minor,patch;auto operator<=>(const feature_version&)const=default;};
 struct State {
@@ -50,7 +52,7 @@ struct Config {
     CustomOptional<::FGInput> FGInput{::FGInput::NoFG};
     CustomOptional<::FGOutput> FGOutput{::FGOutput::NoFG};
     CustomOptional<::FGNvngxReplacement> FGNvngxReplacement{::FGNvngxReplacement::Nukems};
-    CustomOptional<bool> MenuBasic{false},FGEnabled{false}, DlssNrPresent{false}, OpenFGFinalImage{false},OpenFGVulkan{false},
+    CustomOptional<bool> OpenFGEnabled{true},MenuBasic{false},FGEnabled{false}, DlssNrPresent{false}, OpenFGFinalImage{false},OpenFGVulkan{false},
                          OpenFGVulkanFinalImage{false},OpenFGVulkanNative{false};
 };
 struct GPU {VendorId vendorId=VendorId::AMD;} primaryGpu;
@@ -72,7 +74,11 @@ void SectionTitle(const char*){}
 void ShowTooltip(const char*){}
 int StatusError(){return 1;}
 namespace ImGui {
-bool Checkbox(const char*,bool*){return false;}
+bool presentEdit=false;
+bool Checkbox(const char* name,bool* value){
+    if(presentEdit && !strncmp(name,"NR without upscaling",20)){*value=!*value;return true;}
+    return false;
+}
 bool SliderFloat(const char*,float*,float,float,const char*){return false;}
 bool Combo(const char* label,int* v,const char*){
     if(!strcmp(label,"OpenFG final image")){
@@ -90,9 +96,15 @@ bool Combo(const char* label,int* v,const char*){
 bool BeginTable(const char*,int,int){return true;}
 void TableNextColumn(){} void EndTable(){} void Spacing(){}
 void TextColored(int,const char*){}
+int warnings=0;
+void TextWrapped(const char*,const char* effect,const char* reason){
+    assert(strstr(effect,"kapalı olacak") && *reason);++warnings;
+}
 }
 int requested=-1,displayed=-1;
+bool allowOpen=false;
 template<class T, class S>void PopulateCombo(const std::string& name,S& target,const std::vector<MenuOption<T>>& options) {
+    if (name=="FG Output") allowOpen=!options.at(int(FGOutput::OpenFG)).disabled;
     if (name=="FG Nvngx") {
         if constexpr(std::is_same_v<T,S>) displayed=int(target);
         else displayed=int(target.value_or(options[0].value));
@@ -107,12 +119,16 @@ void autoProvider() {
 void start(){
 """, section(dll, "        // The host that presents a 32-bit", '        // Init Kernel proxies'),
     """}
+""",section(child,'bool OpenFgWanted()', '// OpenFG in the child window:'),"""
 void draw(){
     auto& state=State::Instance();
     auto config=Config::Instance();
 """,selection,
     r"""
     }
+}
+void nrEdit(Config* config){
+""", section(nr,'    bool present = config->DlssNrPresent.value_as_chosen()','    HelpMarker("Runs NR on the D3D9'),r"""
 }
 void ratios(Config* config){
 """, section(menu,'    // UPSCALE RATIO OVERRIDE', '    // Actual dimensions,'),r"""
@@ -198,7 +214,7 @@ int main(){
              <<" Nvngx/OpenFG preview "<<displayed<<" warning "<<s.fgSettingsChanged<<std::endl;
     if(errors || displayed!=int(FGNvngxReplacement::OpenFG) || s.fgSettingsChanged) return 1;
     for(unsigned value:{8u,99u,UINT32_MAX}) {
-        const auto invalid=OpenFG::Resolve(FGInput(value),FGOutput::OpenFG,FGNvngxReplacement::Nukems,true,true);
+        const auto invalid=OpenFG::Resolve({FGInput(value),FGOutput::OpenFG,FGNvngxReplacement::Nukems,true,true},s.swapchainApi,s.swapchainInteropApi,true);
         assert(invalid.blocked && invalid.input==FGInput::NoFG && invalid.output==FGOutput::NoFG && !invalid.open);
     }
     requested=int(FGNvngxReplacement::Nukems);
@@ -206,6 +222,90 @@ int main(){
     assert(s.fgSettingsChanged && s.openFgActive && s.activeFgNvngx==FGNvngxReplacement::OpenFG);
     start();
     assert(!s.openFgActive && s.activeFgNvngx==FGNvngxReplacement::Nukems);
+    requested=-1;
+    for (int final : {-1,0,1}) {
+        c=Config{};s=State{};s.swapchainApi=API::Vulkan;
+        c.FGInput=FGInput::Upscaler;c.FGOutput=FGOutput::OpenFG;
+        c.OpenFGVulkanNative=true;c.DlssNrPresent=true;
+        if(final>=0)c.OpenFGFinalImage=bool(final);
+        start();
+        const auto session=OpenFG::Confirm(c,s,s.swapchainApi,true);
+        draw();assert(allowOpen && session.path==OpenFG::Path::VkNative && !session.blocked);
+        assert(!OpenFgWanted());
+        const bool native=s.openFgActive && s.activeFgOutput==FGOutput::FSRFG && s.activeFgInput==FGInput::Upscaler;
+        std::cout<<"Vulkan native final="<<final<<" allowed="<<native<<std::endl;
+        errors+=!native;
+    }
+    for(auto out:{FGOutput::OpenFG,FGOutput::FSRFG}){
+        c=Config{};s=State{};
+        c.FGInput=FGInput::Upscaler;c.FGOutput=out;
+        start();
+        ImGui::presentEdit=true;
+        nrEdit(&c);
+        assert(c.DlssNrPresent.value_as_chosen()==true && !c.DlssNrPresent.value_or_default());
+        ImGui::warnings=0;
+        draw();assert(ImGui::warnings==1 && OpenFG::Pending(c,s,true).blocked);
+        std::cout<<"Only NR changed out="<<int(out)<<" warning="<<s.fgSettingsChanged<<std::endl;
+        errors+=!s.fgSettingsChanged;
+        assert(s.activeFgOutput==FGOutput::FSRFG && s.activeFgInput==FGInput::Upscaler);
+        nrEdit(&c);
+        assert(!s.fgSettingsChanged);
+    }
+    for(bool child:{false,true})for(bool final:{false,true})for(bool runtime:{false,true}){
+        c=Config{};s=State{};s.swapchainApi=API::Vulkan;
+        c.FGInput=FGInput::Upscaler;c.FGOutput=FGOutput::OpenFG;c.OpenFGVulkanNative=true;
+        c.OpenFGVulkanFinalImage=child;c.OpenFGFinalImage=final;c.DlssNrPresent=true;
+        start();
+        c.OpenFGVulkanNative.set_volatile_value(false);
+        const auto fallback=OpenFG::Confirm(c,s,s.swapchainApi,runtime);
+        const bool ok=child && final && runtime;
+        assert((fallback.path==OpenFG::Path::VkChild)==ok && fallback.blocked!=ok && OpenFgWanted()==ok);
+        assert(c.OpenFGVulkanNative.value_as_chosen()==true && OpenFG::Pending(c,s,runtime).path==OpenFG::Path::VkNative);
+    }
+    unsigned routes=0;
+    for(auto api:{API::DX9,API::DX11,API::DX12,API::Vulkan,API::OpenGL})
+    for(auto interop:{SwapchainInteropApi::None,SwapchainInteropApi::Dx9wDx12,SwapchainInteropApi::Dx11wDx12})
+    for(int mask=0;mask<32;mask++){
+        if (interop!=SwapchainInteropApi::None && api!=API::DX12) continue;
+        c=Config{};s=State{};s.swapchainApi=api;s.swapchainInteropApi=interop;
+        c.FGInput=FGInput::Upscaler;c.FGOutput=FGOutput::OpenFG;
+        c.DlssNrPresent=bool(mask&1);c.OpenFGFinalImage=bool(mask&2);
+        c.OpenFGVulkan=bool(mask&4);c.OpenFGVulkanNative=bool(mask&8);c.OpenFGVulkanFinalImage=bool(mask&16);
+        bool supported=api==API::Vulkan ? ((mask&1)? ((mask&8)||((mask&16)&&(mask&2))) : (mask&12)!=0) :
+              (api==API::DX11||api==API::DX12) && interop!=SwapchainInteropApi::Dx9wDx12 && (!(mask&1)||(mask&2));
+        start();
+        if(api==API::DX11 && supported) {
+            assert(OpenFG::Session(c,s,api,true).reason==OpenFG::Reason::Bridge);
+            s.swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
+        }
+        auto actual=OpenFG::Confirm(c,s,api,true);
+        ImGui::warnings=0;
+        draw();
+        assert(actual.blocked!=supported && s.openFgActive==supported && allowOpen==supported);
+        assert(ImGui::warnings==int(!supported));
+        assert(c.FGOutput.value_as_chosen()==FGOutput::OpenFG && !s.fgSettingsChanged);
+        ++routes;
+    }
+    for(auto input:{FGInput::DLSSG,FGInput::NvngxFG})for(auto api:{API::DX9,API::DX11,API::DX12,API::Vulkan,API::OpenGL}){
+        c=Config{};s=State{};s.swapchainApi=api;
+        c.FGInput=input;c.FGOutput=FGOutput::OpenFG;c.DlssNrPresent=true;
+        start();
+        const auto route=OpenFG::Confirm(c,s,api,true);
+        assert(route.blocked==(api!=API::DX12));
+        assert((s.activeFgNvngx==FGNvngxReplacement::OpenFG)==(api==API::DX12));
+        assert(c.FGInput.value_as_chosen()==input && c.FGOutput.value_as_chosen()==FGOutput::OpenFG);
+    }
+    for(int final : {-1,0,1}){
+        host=true;c=Config{};s=State{};
+        c.FGInput=FGInput::Upscaler;c.FGOutput=FGOutput::OpenFG;c.DlssNrPresent=true;
+        if(final>=0)c.OpenFGFinalImage=bool(final);
+        start();
+        auto route=OpenFG::Confirm(c,s,API::DX12,true);
+        assert(route.open==(final!=0) && route.blocked==(final==0));
+        assert(c.OpenFGFinalImage.value_as_chosen().has_value()==(final>=0));
+    }
+    std::cout<<routes<<" OpenFG API/bridge choices, 8 Vulkan refusals and NR-only edits passed"<<std::endl;
+    return errors ? 1 : 0;
 }
 """))
 with tempfile.TemporaryDirectory() as tmp:

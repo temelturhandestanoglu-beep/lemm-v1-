@@ -215,6 +215,9 @@ bool FSRFG_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* 
         return Refuse("the queues for the FG swapchain are missing");
     }
 
+    if (OpenFG::VkNative() && OpenFG::launched.present && !OpenFG::VkNativeReady(device))
+        return Refuse("the device or its queue cannot provide native final-image guides");
+
     if (pCreateInfo->oldSwapchain != VK_NULL_HANDLE && !OwnsSwapchain(pCreateInfo->oldSwapchain))
     {
         LOG_WARN("Old swapchain isn't an FG one");

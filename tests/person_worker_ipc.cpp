@@ -52,6 +52,14 @@ int wmain(int argc, wchar_t** argv)
             Require(m && m->frame == f && m->epoch == 9 && m->values[0] == float(f % 2),
                     "response must match submitted frame");
         }
+        Require(p.Health(L"", 320) == Person::Availability::Ready, "ready for requested model");
+        Require(p.Health(L"yunet.onnx", 416) == Person::Availability::Installed, "previous model cannot prove readiness");
+        p.Configure(true, dir, L"yunet.onnx", 416);
+        Until([&] { return p.Ready(); });
+        Require(!p.Latest() && p.Health(L"yunet.onnx", 416) == Person::Availability::Ready, "model switch clears mask");
+        Require(p.Submit(input(41)), "new model submit");
+        Until([&] { return p.Ready(); });
+        Require(p.Latest() && p.Latest()->frame == 41, "only the new mask");
         for (auto mode : { "offset", "frame", "version", "legacy", "exit" })
         {
             configure(mode);
@@ -66,6 +74,7 @@ int wmain(int argc, wchar_t** argv)
                     return p.Status().find("mismatch") != std::string::npos ||
                            p.Status().find("exited") != std::string::npos;
                 });
+            Require(p.Health(L"", 320) == Person::Availability::Failed, "worker failure must be visible");
             const auto launches = std::filesystem::file_size(dir / L"launches.txt");
             for (unsigned i = 0; i < 100; ++i)
                 p.Configure(true, dir);
@@ -82,6 +91,7 @@ int wmain(int argc, wchar_t** argv)
         }
         configure("normal");
         Until([&] { return p.Ready(); });
+        Require(!p.Latest() && p.Health(L"", 320) == Person::Availability::Ready, "repair requires a fresh mask");
         p.Configure(false, dir);
         Require(!p.Available(), "disabled provider");
         puts("person worker IPC: PASS (idle lifetime, frame ownership, startup, repeated stop/response races, "

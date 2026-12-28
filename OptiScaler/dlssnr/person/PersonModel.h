@@ -14,16 +14,11 @@
 #include <thread>
 #include <vector>
 #include "FaceModel.h"
+#include "PersonFiles.h"
 
 namespace DlssNr::Person
 {
 constexpr unsigned ModelSize = 640, MaskSize = 160;
-inline std::wstring ModelFileName(int modelIndex)
-{
-    if (modelIndex == 2)
-        return L"yunet.onnx";
-    return modelIndex == 1 ? L"yolo11n-seg.onnx" : L"pphumanseg.onnx";
-}
 struct Image
 {
     uint64_t epoch = 0, frame = 0, tick = 0;

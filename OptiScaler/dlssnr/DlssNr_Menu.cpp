@@ -8,6 +8,7 @@
 #include "backend/ContinuityReuse.h"
 #include "backend/mochizuki_runtime/MochizukiNrControls.h"
 #include "person/PersonSettings.h"
+#include "person/PersonSummary.h"
 #include "person/FaceModel.h"
 #include "DlssNrFeature_Vk.h"
 
@@ -15,6 +16,7 @@
 #include "DlssNr_ExposureScan.h"
 
 #include <Config.h>
+#include <framegen/openfg/OpenFG_Route.h>
 #include <Util.h>
 #include <hooks/D3D12_Hooks.h>
 #include <menu/menu_common.h>
@@ -321,43 +323,50 @@ static void PersonProtectionControls(Config* config, UINT passes)
     bool on = config->NrPersonPartition.value_or_default();
     using Availability = DlssNr::Person::Availability;
     int model = std::clamp(config->NrPersonModel.value_or_default(), 0, 2);
-    const bool refresh = ImGui::Button("Check person files again");
-    const auto health = DlssNr::AmdBridge::PersonAvailability(model, refresh);
-    const bool blocked = health != Availability::Installed && health != Availability::Ready;
-    switch (health)
-    {
-    case Availability::MissingWorker: ImGui::TextWrapped("Missing person-model/person-worker.exe."); break;
-    case Availability::MissingRuntime: ImGui::TextWrapped("Missing person-model/onnxruntime.dll."); break;
-    case Availability::MissingModel: ImGui::TextWrapped("The selected person model is missing."); break;
-    case Availability::ReadError: ImGui::TextWrapped("Cannot read person files. Check access and retry."); break;
-    case Availability::Failed: ImGui::TextWrapped("Person worker stopped. Check files and retry."); break;
-    case Availability::Loading: ImGui::TextWrapped("Preparing person protection."); break;
-    case Availability::Ready: ImGui::TextWrapped("Person model ready."); break;
-    default: break;
-    }
-    ImGui::BeginDisabled(!on && blocked);
+    const bool tr = strcmp(MenuLocale::ActiveCode(), "tr") == 0;
+    auto invalidate = [] {
+        if (AmdBridge::PersonRunning()) AmdBridge::InvalidateHistory();
+        else Status222::monitor.Clear();
+    };
     if (ImGui::Checkbox("Person protection", &on))
     {
         config->NrPersonPartition = on;
-        DlssNr::AmdBridge::InvalidateHistory();
+        invalidate();
     }
-    ImGui::EndDisabled();
     HelpMarker("Experimental. Finds people in the frame on the CPU, in a process of its own, and with two or more"
                "\npasses keeps the first pass's result on them; the rest of the frame takes every pass. With one pass"
                "\nonly the strength and detail below act. Needs the person-model folder beside OptiScaler (models"
                "\nand ONNX Runtime). Where the mask is missing, late or the game's motion and depth are unusable, the"
                "\nframe keeps NR as it is. Off by default.");
-    if (ImGui::Combo("Person model", &model, "PP-HumanSeg\0YOLO11n-seg\0YuNet (faces only)\0"))
+    const bool changed = ImGui::Combo("Person model", &model, "PP-HumanSeg\0YOLO11n-seg\0YuNet (faces only)\0");
+    if (changed)
     {
         config->NrPersonModel = model;
-        DlssNr::AmdBridge::InvalidateHistory();
+        invalidate();
     }
     HelpMarker("Only the chosen model runs. PP-HumanSeg (default) and YOLO11n-seg cover the whole body; YuNet"
                "\nkeeps a soft oval on each face it finds, so hair and clothes take every pass. Small, turned or"
                "\nhidden faces can be missed. CPU time per mask, measured on an 8-core desktop CPU: about 6 ms,"
                "\n40 ms and 2 ms. A change restarts the model.");
+    const bool refresh = ImGui::Button("Check person files again");
+    const auto now = GetTickCount64();
+    const auto view = Status222::monitor.Read(now);
+    const bool before = Backend::MochizukiPlacementNow() == Backend::MochizukiPlace::BeforeSr &&
+                        (!config->DlssNrPresent.value_or_default() || State::Instance().currentFeature);
+    const auto request = Person::Summary(*config, view, before, now, AmdBridge::PersonAvailability);
+    if (refresh || (request != Availability::Off && request != Availability::Unsupported && request != Availability::Ineffective))
+    {
+        const auto files = DlssNr::AmdBridge::PersonFiles(model, refresh || changed);
+        ImGui::TextWrapped("Optional files are outside the standard package. Use person-model next to the DLL.");
+        ImGui::TextWrapped("person-worker.exe  %s", Person::FileLabel(files.worker, tr));
+        ImGui::TextWrapped("onnxruntime.dll  %s", Person::FileLabel(files.runtime, tr));
+        ImGui::TextWrapped("%s  %s", Person::ModelName(model), Person::FileLabel(files.model, tr));
+    }
     if (!on)
+    {
+        ImGui::TextWrapped("%s", Person::Describe(Availability::Off, tr));
         return;
+    }
     if (model == 2)
     {
         const unsigned size = DlssNr::Person::Face::BoundedSize(config->NrFaceInputSize.value_or_default());
@@ -366,7 +375,7 @@ static void PersonProtectionControls(Config* config, UINT passes)
         if (ImGui::Combo("Face input size", &choice, sizes, 4))
         {
             config->NrFaceInputSize = choice == 1 ? 384 : choice == 2 ? 416 : choice == 3 ? 448 : 320;
-            DlssNr::AmdBridge::InvalidateHistory();
+            invalidate();
         }
         HelpMarker("The size YuNet sees the whole frame at. Larger finds smaller faces and costs more CPU time."
                    "\n320 by default.");
@@ -389,10 +398,12 @@ static void PersonProtectionControls(Config* config, UINT passes)
         config->NrPersonDebugMask = overlay;
     HelpMarker("Tints the mask green, to see what is found and how it follows motion. While on, the log gets a"
                "\nline about the masks every two seconds.");
-    if (passes < 2 && strength == 1.f && detail == 1.f && !overlay)
-        ImGui::TextWrapped("One pass: lower the strength or the detail for the protection to do anything.");
-    if (const auto status = DlssNr::AmdBridge::PersonStatus(); !status.empty())
-        ImGui::TextDisabled("%s", status.c_str());
+    const auto state = Person::Summary(*config, Status222::monitor.Read(now), before, now, AmdBridge::PersonAvailability);
+    ImGui::TextWrapped("%s", Person::Describe(state, tr));
+    if (passes > 1 && before)
+        ImGui::TextWrapped("A valid mask preserves the first pass.");
+    if (state == Availability::Failed || state == Availability::Applied)
+        ImGui::TextWrapped("%s", AmdBridge::PersonStatus().c_str());
 }
 
 // mochizuki's RenoDX stage (backend/MochizukiRenoKeys.inc): RenoDX's own settings, drawn a group at a time where the
@@ -1075,9 +1086,9 @@ void RenderBasicMenu(Config* config)
     if (!enabled)
         if (const auto note = DlssNr::AmdBridge::StandDownNote(); !note.empty())
             ImGui::TextColored(ImVec4(1.f, .45f, .35f, 1.f), "%s", MenuLocale::StatusText(note).c_str());
-    bool present = config->DlssNrPresent.value_or_default();
+    bool present = config->DlssNrPresent.value_as_chosen().value_or(false);
     if (ImGui::Checkbox("NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", &present))
-        config->DlssNrPresent = present;
+        OpenFG::EditPresent(*config, State::Instance(), present, DlssNr::Backend::PresentRuntimeSupported());
     HelpMarker("Runs NR on the D3D9, D3D11, D3D12, Vulkan or OpenGL frame when the game has no upscaler."
                "\nRequires Mochizuki. The HUD is included."
                "\nFidelityFX estimates motion. D3D11 uses a bound shader-readable depth buffer when available."
@@ -1085,6 +1096,10 @@ void RenderBasicMenu(Config* config)
                "\nA classic D3D9 device copies each frame through system memory; D3D9Ex shares it with D3D12."
                "\nOpenGL needs OptiScaler installed as opengl32.dll and shares the back buffer with D3D12."
                "\nScene cuts reset history; the runtime noise seed is fixed on supported versions.");
+    OpenFG::Warn(*config, State::Instance(), DlssNr::Backend::PresentRuntimeSupported(),
+                 strcmp(MenuLocale::ActiveCode(), "tr") == 0, [](const char* effect, const char* reason) {
+        ImGui::TextWrapped("%s %s", effect, reason);
+    });
     if (present)
         MotionEngineControls(config, false);
 
@@ -1144,9 +1159,9 @@ void RenderMenu(Config* config, float menuResScale)
                 ImGui::TextWrapped("%s", MenuLocale::StatusText(note).c_str());
                 ImGui::PopStyleColor();
             }
-        bool present = config->DlssNrPresent.value_or_default();
+        bool present = config->DlssNrPresent.value_as_chosen().value_or(false);
         if (ImGui::Checkbox("NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", &present))
-            config->DlssNrPresent = present;
+            OpenFG::EditPresent(*config, State::Instance(), present, DlssNr::Backend::PresentRuntimeSupported());
         HelpMarker("Runs NR on the D3D9, D3D11, D3D12, Vulkan or OpenGL frame when the game has no upscaler."
                    "\nRequires Mochizuki. The HUD is included."
                    "\nFidelityFX estimates motion. D3D11 uses a bound shader-readable depth buffer when available."
@@ -1154,6 +1169,10 @@ void RenderMenu(Config* config, float menuResScale)
                    "\nA classic D3D9 device copies each frame through system memory; D3D9Ex shares it with D3D12."
                    "\nOpenGL needs OptiScaler installed as opengl32.dll and shares the back buffer with D3D12."
                    "\nScene cuts reset history; the runtime noise seed is fixed on supported versions.");
+        OpenFG::Warn(*config, State::Instance(), DlssNr::Backend::PresentRuntimeSupported(),
+                     strcmp(MenuLocale::ActiveCode(), "tr") == 0, [](const char* effect, const char* reason) {
+            ImGui::TextWrapped("%s %s", effect, reason);
+        });
         if (present)
             MotionEngineControls(config, true);
         if (ImGui::TreeNode("HUD controls"))

@@ -375,10 +375,21 @@ std::string VramOverBudget(LUID luid)
     return text;
 }
 } // namespace
-Person::Availability PersonAvailability(int model, bool refresh)
+Person::Inspection PersonFiles(int model, bool refresh)
 {
-    const auto installed = PersonInstalled(model, refresh);
-    return installed == Person::Availability::Installed ? Person::Worker().Health() : installed;
+    if (refresh)
+    {
+        PersonInstalled(model, true);
+        DlssNr::Status222::monitor.Clear();
+    }
+    return personFiles.Read(model);
+}
+Person::Availability PersonAvailability(int model, unsigned faceSize)
+{
+    const auto installed = personFiles.Read(model).state;
+    if (installed != Person::Availability::Installed) return installed;
+    if (personFiles.restart.load()) return Person::Availability::Loading;
+    return Person::Worker().Health(Person::ModelFileName(model), model == 2 ? Person::Face::BoundedSize(faceSize) : 320);
 }
 bool PersonRunning() { return Person::Worker().Available() && !personFiles.restart.load(); }
 std::string LocalVram(LUID luid) { return VramUsage(luid); }
@@ -1193,12 +1204,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         DlssNr::Person::Settings { cfg.NrPersonStrength.value_or_default(), cfg.NrPersonDetailGain.value_or_default(),
                                    cfg.NrPersonDebugMask.value_or_default() }
             .Bounded();
-    const UINT personPasses = !mochizuki                                              ? s.passes
-                              : cfg.MochizukiRenoPassesMode.value_or_default() != 0u ? 1u // Fast runs one
-                              : std::clamp(cfg.MochizukiRenoPasses.value_or_default(), 1u,
-                                           cfg.MochizukiRenoUnlockPasses.value_or_default() ? 30u : 4u);
-    const bool personWanted = cfg.NrPersonPartition.value_or_default() && !afterUpscale &&
-                              (personPasses > 1 || personSettings.ChangesSinglePass());
+    const UINT personPasses = !mochizuki ? s.passes : DlssNr::Person::PassCount(cfg);
+    const bool personWanted = DlssNr::Person::Wanted(cfg.NrPersonPartition.value_or_default(), afterUpscale,
+                                                   personPasses, personSettings);
     const int personModel = std::clamp(cfg.NrPersonModel.value_or_default(), 0, 2);
     const unsigned faceSize = DlssNr::Person::Face::BoundedSize(cfg.NrFaceInputSize.value_or_default());
     {
@@ -1209,8 +1217,11 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         if (!(lastSettings == personSettings) || lastModel != personModel || lastFaceSize != faceSize)
         {
             person->Invalidate();
-            stabilizer->Invalidate();
-            boil->Invalidate();
+            if (DlssNr::Person::Worker().Available())
+            {
+                stabilizer->Invalidate();
+                boil->Invalidate();
+            }
         }
         lastSettings = personSettings;
         lastModel = personModel;
@@ -1357,13 +1368,14 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             LOG_ERROR("AMD pre-SR: foveated NR off for this session: {}", e.what());
         }
     }
+    uint64_t personMaskUntil = 0;
     if (replacement && personWanted && personReady)
     {
         missingReason = "person-partition";
         ID3D12Resource* first = personPasses > 1 ? b->FirstPass() : replacement;
         const bool continuous = lastPersonSerial == runSerial - 1 && now - lastPersonTick < 250 && !f.reset;
         replacement = person->Record(cmd, f, first, replacement, jitteredMotion, continuous,
-                                     DlssNr::Person::Worker().Latest(), personSettings);
+                                     DlssNr::Person::Worker().Latest(), personSettings, &personMaskUntil);
         lastPersonSerial = runSerial;
         lastPersonTick = now;
         if (const auto report = person->DiagnosticReport(); !report.empty())
@@ -1405,6 +1417,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                            ((flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared))), foveated, false, ghost503Enabled,
                        in.ghost503Ready != nullptr, ghost503Ready, boil->GhostActive(), boil->GhostHistory(),
                        boil->GhostActive() && boilStrength > 0, runSerial };
+        entry.personMaskUntil = personMaskUntil;
+        entry.personModel = personModel;
         entry.barriers = Blockers(cfg.MochizukiTemporal.value_or_default(), cfg.MochizukiApplyModel.value_or_default(),
             cfg.MochizukiInt4.value_or_default(), cfg.MochizukiUseDepth.value_or_default(), continuity.keep,
             f.reset, boil->GhostFailed(), false);

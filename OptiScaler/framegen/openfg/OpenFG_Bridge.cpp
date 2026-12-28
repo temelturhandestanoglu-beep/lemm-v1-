@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "OpenFG_Bridge.h"
+#include <dlssnr/backend/Selector.h>
 #include "openfg_api.h"
 
 #include <Config.h>
@@ -842,7 +843,12 @@ std::string Status()
         return VkStatus();
 
     if (const auto reason = VkNativeOffReason(); !reason.empty())
-        return "Vulkan native off (" + reason + "), D3D12 window: " + StatusD3D12();
+    {
+        const auto route = Session(*Config::Instance(), State::Instance(), API::Vulkan,
+                                   DlssNr::Backend::PresentRuntimeSupported());
+        return "Vulkan native off (" + reason + ")" +
+               (route.path == Path::VkChild ? ", D3D12 window: " + StatusD3D12() : "");
+    }
 
     return StatusD3D12();
 }
@@ -1112,15 +1118,16 @@ void VkNativeFallback(const std::string& reason)
     if (!Config::Instance()->OpenFGVulkanNative.value_or_default())
         return;
 
-    // the INI keeps the key; this run goes on as with it off: OpenFGVulkanFinalImage's D3D12 window takes OpenFG
     Config::Instance()->OpenFGVulkanNative.set_volatile_value(false);
     s_vkUsed = false;
     {
         std::lock_guard<std::mutex> lock(s_mutex);
         s_nativeOff = reason;
     }
-    LOG_WARN("OpenFG Vulkan native: off on this device ({}), the D3D12 window (OpenFGVulkanFinalImage) takes OpenFG",
-             reason);
+    const auto route = Confirm(*Config::Instance(), State::Instance(), API::Vulkan,
+                               DlssNr::Backend::PresentRuntimeSupported());
+    LOG_WARN("OpenFG Vulkan native: off on this device ({}), {}", reason,
+             route.path == Path::VkChild ? "using the authorized D3D12 child window" : "no final-image child window");
 }
 
 // Caller holds s_mutex

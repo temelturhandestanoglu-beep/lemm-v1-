@@ -6643,20 +6643,20 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     auto constexpr optiFgIndex = (uint32_t) FGInput::Upscaler;
     // OpenGL games get XeFG only through NR without upscaling, in a D3D12 child window; a Vulkan game with NR without
     // upscaling takes the same route
+    const auto profile = OpenFG::Preview(*config);
+    const bool runtime = DlssNr::Backend::PresentRuntimeSupported();
+    const auto choose = [&](OpenFG::Profile p) {
+        return OpenFG::Resolve(p, state.swapchainApi, state.swapchainInteropApi, runtime);
+    };
     const bool childWindowFgApi = state.swapchainApi == API::Vulkan || state.swapchainApi == API::OpenGL;
-    const bool childWindowFinalImageFg =
-        childWindowFgApi && config->DlssNrPresent.value_or_default() && DlssNr::Backend::PresentRuntimeSupported();
+    const bool childWindowFinalImageFg = childWindowFgApi && profile.present && runtime;
     inputOptions[optiFgIndex].set_disabled(state.swapchainApi == API::OpenGL && !childWindowFinalImageFg,
                                            "XeFG on OpenGL requires NR without upscaling on Mochizuki");
-    const auto chosenInput = config->FGInput.value_as_chosen().value_or(FGInput::NoFG);
-    const auto chosenOutput = config->FGOutput.value_as_chosen().value_or(FGOutput::NoFG);
-    const auto chosenProvider = config->FGNvngxReplacement.value_as_chosen().value_or(
-        config->FGNvngxReplacement.value_or_default());
-    const auto route = OpenFG::Resolve(chosenInput, chosenOutput, chosenProvider,
-                                       config->DlssNrPresent.value_or_default(),
-                                       config->OpenFGFinalImage.value_or_default());
-    const bool finalImageOptiFg = config->DlssNrPresent.value_or_default() &&
-                                  (chosenInput == FGInput::Upscaler || route.input == FGInput::Upscaler);
+    const auto chosenInput = profile.input;
+    const auto chosenOutput = profile.output;
+    const auto chosenProvider = profile.provider;
+    const auto route = choose(profile);
+    const bool finalImageOptiFg = profile.present && (chosenInput == FGInput::Upscaler || route.input == FGInput::Upscaler);
 
     // DLSSG inputs requirements
     auto constexpr dlssgInputIndex = (uint32_t) FGInput::DLSSG;
@@ -6717,48 +6717,14 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         (streamlineVersion == feature_version { 0, 0, 0 } || streamlineVersion > feature_version { 2, 0, 1 });
     inputOptions[nvngxInputIndex].set_disabled(nukemsUnsupportedApi, "Unsupported API");
 
-    // XeFG output requirements
-    auto constexpr xefgOutputIndex = (uint32_t) FGOutput::XeFG;
-    outputOptions[xefgOutputIndex].set_disabled(childWindowFgApi && !childWindowFinalImageFg,
-                                                "XeFG requires NR without upscaling on Mochizuki on Vulkan and OpenGL");
-
-    // FSR FG output requirements
-    auto constexpr fsrfgOutputIndex = (uint32_t) FGOutput::FSRFG;
-    outputOptions[fsrfgOutputIndex].set_disabled(state.swapchainApi == API::OpenGL, "Unsupported API");
-
-    // D3D9 presents generated frames through its XeFG presenter only
-    const bool d3d9Route = state.swapchainApi == API::DX9 || state.swapchainInteropApi == SwapchainInteropApi::Dx9wDx12;
-    outputOptions[fsrfgOutputIndex].set_disabled(d3d9Route, "Unsupported API");
-
-    // OpenFG output requirements: D3D12, or D3D11 on the D3D11 -> D3D12 bridge, through the FSR FG output, or Vulkan
-    // with [FrameGen] OpenFGVulkan (experimental)
-    auto constexpr openfgOutputIndex = (uint32_t) FGOutput::OpenFG;
-    const bool openFgVulkan = state.swapchainApi == API::Vulkan && (config->OpenFGVulkan.value_or_default() ||
-                                                                    config->OpenFGVulkanFinalImage.value_or_default() ||
-                                                                    config->OpenFGVulkanNative.value_or_default());
-    const bool openFgDx11 =
-        state.swapchainApi == API::DX11 || state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12;
-    outputOptions[openfgOutputIndex].set_disabled((state.swapchainApi != API::DX12 && !openFgDx11 && !openFgVulkan) ||
-                                                      d3d9Route,
-                                                  "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan");
-    outputOptions[dlssgOutputIndex].set_disabled(d3d9Route, "Unsupported API");
-
-    if (finalImageOptiFg)
+    const bool tr = strcmp(MenuLocale::ActiveCode(), "tr") == 0;
+    for (auto& option : outputOptions)
     {
-        const std::string xefgOnly = "With NR without upscaling, OptiFG runs on XeFG or DLSSG only";
-        outputOptions[fsrfgOutputIndex].set_disabled(true, xefgOnly);
-        // OpenFG takes the same guides on D3D12 and on the D3D11 -> D3D12 bridge with [FrameGen] OpenFGFinalImage
-        // (experimental), and on Vulkan in the D3D12 child window with OpenFGVulkanFinalImage or on the game's
-        // swapchain with OpenFGVulkanNative
-        const bool openFgFinalImage =
-            (config->OpenFGFinalImage.value_or_default() &&
-             (((state.swapchainApi == API::DX12 || state.swapchainApi == API::DX11) &&
-               state.swapchainInteropApi == SwapchainInteropApi::None) ||
-              state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 ||
-              (state.swapchainApi == API::Vulkan && config->OpenFGVulkanFinalImage.value_or_default()))) ||
-            (state.swapchainApi == API::Vulkan && config->OpenFGVulkanNative.value_or_default());
-        outputOptions[openfgOutputIndex].set_disabled(!openFgFinalImage, xefgOnly);
-
+        auto choice = profile;
+        choice.output = option.value;
+        const auto selected = choose(choice);
+        if (selected.blocked)
+            option.set_disabled(true, OpenFG::Explain(selected.reason, tr));
     }
 
     /// FG NVNGX REPLACEMENT
@@ -6816,11 +6782,15 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         "Missing amd_fidelityfx_framegeneration_dx12.dll\nor missing dlss-enabler-headless.dll");
 
     auto constexpr fgNvngxOpenFgIndex = (uint32_t) FGNvngxReplacement::OpenFG;
-    nvngxOptions[fgNvngxOpenFgIndex].set_disabled(state.swapchainApi == API::Vulkan, "Unsupported API");
+    auto nvngx = profile;
+    nvngx.input = FGInput::NvngxFG;
+    nvngx.provider = FGNvngxReplacement::OpenFG;
+    nvngxOptions[fgNvngxOpenFgIndex].set_disabled(choose(nvngx).blocked, "Unsupported API");
 
     auto input = chosenInput;
     auto output = chosenOutput;
-    const auto displayedProvider = replaceFgOutputWithNvngx ? route.provider : chosenProvider;
+    const auto displayedProvider = replaceFgOutputWithNvngx && chosenOutput == FGOutput::OpenFG
+                                       ? FGNvngxReplacement::OpenFG : chosenProvider;
     auto provider = displayedProvider;
 
     if (state.activeFgInput != FGInput::ForceXeLL)
@@ -6875,11 +6845,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             if (output != chosenOutput)
                 config->FGOutput = output;
 
-            const auto next = OpenFG::Resolve(input, output, provider != displayedProvider ? provider : chosenProvider,
-                                               config->DlssNrPresent.value_or_default(),
-                                               config->OpenFGFinalImage.value_or_default());
-            state.fgSettingsChanged = next.input != state.activeFgInput || next.output != state.activeFgOutput ||
-                                      next.provider != state.activeFgNvngx || next.open != state.openFgActive;
+            OpenFG::UpdateWarning(*config, state, runtime);
         }
 
         if (state.fgSettingsChanged)
@@ -6897,11 +6863,17 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             if (ImGui::Combo("OpenFG final image", &value, "Auto\0Off\0On\0"))
             {
                 config->OpenFGFinalImage = value == 0 ? std::optional<bool>{} : std::optional<bool>{ value == 2 };
+                if (state.openFgActive && config->OpenFGFinalImage.value_or_default() != OpenFG::launched.finalImage)
+                    config->OpenFGFinalImage.set_volatile_value(OpenFG::launched.finalImage);
                 state.fgSettingsChanged = true;
             }
             ShowTooltip("Auto enables the final-image path on the 32-bit host. Save and restart to change the route."
                         "\nHUD recomposition is under NR, HUD controls.");
         }
+
+        OpenFG::Warn(*config, state, runtime, tr, [](const char* effect, const char* reason) {
+            ImGui::TextWrapped("%s %s", effect, reason);
+        });
 
         if (state.openFgActive)
         {

@@ -32,7 +32,14 @@ template<class T> struct EnumConfig;
     config,'enum class LowLatencyMode','enum class ReprojectionFill') + extract(
     state,'enum class FGInput','enum class FGNvngxReplacement') + extract(state,'enum class FGNvngxReplacement','};')+r"""
 };
-enum class API { DX9, DX11, DX12, Vulkan, OpenGL };
+enum class API { NotSelected, DX9, DX11, DX12, Vulkan, OpenGL };
+enum class SwapchainInteropApi { None, Dx9wDx12, Dx11wDx12 };
+#include "dlssnr/person/PersonFiles.h"
+#include "dlssnr/backend/Selector.h"
+namespace DlssNr::Backend {
+ bool PresentRuntimeSupported(){return true;}
+ MochizukiPlace MochizukiPlacementNow(){return MochizukiPlace::BeforeSr;}
+}
 struct Config {
  bool LemmyMatchMigrated=true;
  bool IsFGEnabled(){return true;}
@@ -45,13 +52,18 @@ struct State {
  FGOutput activeFgOutput=FGOutput::XeFG;
  FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
  API swapchainApi=API::DX12;
+ SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;
+ bool currentFeature=true;
  bool GameDlssgBlocksOwnFG(){return false;}
 };
 namespace MenuLocale {const char* code="en"; const char* ActiveCode(){return code;}}
 namespace OpenFG {std::string Status(){return "C 2160p";}}
 namespace Nvngx_OpenFG {bool Generating(){return true;} float RealFps(){return 74.5f;}}
 namespace InputCommon {auto active_output(){return LowLatencyMode::XeLL;}}
-namespace DlssNr::AmdBridge {bool PersonRunning(){return false;}}
+namespace DlssNr::AmdBridge {
+ auto health=Person::Availability::MissingWorker;
+ Person::Availability PersonAvailability(int,unsigned){return health;}
+}
 namespace LemmyBench222 {
  enum class Phase {Idle, Done};
  struct {Phase phase=Phase::Idle; struct { std::atomic<bool> busy{false}; bool copy=false,success=false;
@@ -107,6 +119,25 @@ int main(){
    io.AddKeyEvent(ImGuiKey_Tab,true); draw(true);io.AddKeyEvent(ImGuiKey_Tab,false);draw(false);
    assert(c.OpenFGEnabled.value_as_chosen()==false && c.OpenFGEnabled.value()==true);
  }
+ c.NrPersonPartition=true; c.NrPersonStrength=1.f;c.NrPersonDetailGain=1.f;c.MochizukiRenoPassesMode=1u;
+ contains(draw(true),"ineffective");
+ c.NrPersonStrength=.8f;
+ contains(draw(false),"Missing optional person-model/person-worker.exe.");
+ DlssNr::AmdBridge::health=DlssNr::Person::Availability::Ready;
+ contains(draw(true),"Waiting for a valid mask.");
+ DlssNr::AmdBridge::health=DlssNr::Person::Availability::Failed;
+ contains(draw(false),"Person worker failed");
+ MenuLocale::code="tr";
+ contains(draw(true),"yardımcı süreci durdu");
+ c.NrPersonStrength=1.f;
+ contains(draw(true),"tek geçişte etkisiz");
+ MenuLocale::code="en";
+ c.FGInput=FGInput::Upscaler; c.FGOutput=FGOutput::OpenFG;
+ contains(draw(false),"FG will be off on the next start");
+ contains(draw(false),"OpenFGFinalImage");
+ c.FGOutput=FGOutput::XeFG;
+ c.NrPersonPartition=false;
+ st.openFgActive=true;st.activeFgOutput=FGOutput::FSRFG;contains(draw(false),"A  ->  C 2160p");
  // Real depth and motion but temporal disabled is actionable on every path.
  for(auto path : {Path::Present,Path::Before,Path::After}){
    s.path=path;s.realDepth=true;s.motion=true;s.foveated=false;
@@ -125,7 +156,6 @@ int main(){
    }
  }
  MenuLocale::code="en";c.MochizukiTemporal=true;
- st.openFgActive=true;contains(draw(false),"A  ->  C 2160p");
  st.activeFgInput=FGInput::NvngxFG; st.activeFgNvngx=FGNvngxReplacement::OpenFG;
  contains(draw(false),"Real FPS 74.5"); st.activeFgInput=FGInput::Upscaler;
  c.MochizukiAco=true; monitor.Observe({epoch,tick,120,1,0,4,2,3,true});

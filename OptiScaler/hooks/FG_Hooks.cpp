@@ -3,6 +3,7 @@
 #include <misc/FrameAudit221.h>
 #include "FG_Hooks.h"
 #include <Config.h>
+#include <framegen/openfg/OpenFG_Route.h>
 
 #include <framegen/ffx/FSRFG_Dx12.h>
 #include <framegen/xefg/XeFG_Dx12.h>
@@ -102,6 +103,13 @@ static bool CheckForFGStatus()
     //    return false;
 
     if (State::Instance().activeFgInput == FGInput::NoFG || State::Instance().activeFgInput == FGInput::NvngxFG)
+        return false;
+
+    // A native Vulkan preference cannot authorize a D3D12 OpenFG swapchain. Resolve without
+    // invalidating the Vulkan session on an unrelated device probe.
+    if (State::Instance().openFgActive &&
+        OpenFG::Resolve(OpenFG::launched, API::DX12, State::Instance().swapchainInteropApi,
+                        DlssNr::Backend::PresentRuntimeSupported()).blocked)
         return false;
 
     // Disable FG if amd dll is not found
@@ -430,6 +438,9 @@ void FGHooks::SetDx12InteropPresentSC(IDXGISwapChain* pSwapChain, HWND hWnd)
     if (pSwapChain == nullptr)
         return;
 
+    // DX11 bridge creation can fall back to a plain DX12 presenter when the FG swapchain fails.
+    if (State::Instance().openFgActive && State::Instance().activeFgInput == FGInput::Upscaler)
+        OpenFG::Block(*Config::Instance(), State::Instance());
     _dx12InteropPresentSC = pSwapChain;
     _dx12InteropPresentHwnd = hWnd;
 

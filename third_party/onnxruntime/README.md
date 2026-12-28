@@ -10,9 +10,13 @@ with C API 23 or newer at run time. Ported from TheAutomatic/dlss-5-amd-project 
 
 ## The person-model folder
 
-Person protection reads everything from `person-model\` beside the folder of the OptiScaler DLL. Nothing here is
-downloaded by OptiScaler or kept in git: the installer ships the folder. `person-worker.exe` is built from this tree
-(`tools\build-person-worker.cmd`); the rest is pinned below.
+Person protection reads the optional `person-model\` subdirectory of the directory containing the active
+64-bit OptiScaler DLL. For the x86 bridge this is `OptiScaler64\person-model`. The standard Lemmylevni 2.1.22
+package excludes these binaries and models. Neither OptiScaler nor its installer downloads them.
+Build the worker separately from the matching source with `tools\build-person-worker.cmd` in an x64
+MSVC developer prompt. The table identifies reference files for local verification. Supply only authorized
+copies and observe each component's separate licence, notice and source obligations. Turkish installation
+instructions are in [OKU.md](../../lemmylevni/OKU.md#kişi-koruması).
 
 | File | Size (bytes) | SHA-256 | Source | Licence |
 |---|---|---|---|---|
@@ -27,4 +31,4 @@ downloaded by OptiScaler or kept in git: the installer ships the folder. `person
 
 The CRT DLLs are for `onnxruntime.dll`, loaded from the same folder; the worker itself links the CRT statically, and
 the game's own CRT is never replaced. Model 0 (`NrPersonModel=0`, the default) needs `pphumanseg.onnx`, 1
-`yolo11n-seg.onnx`, 2 `yunet.onnx`; only the chosen one is loaded. The licence texts ship with the models.
+`yolo11n-seg.onnx`, 2 `yunet.onnx`; only the chosen one is loaded. Keep the applicable licence texts with separately obtained models. This list grants no redistribution rights.

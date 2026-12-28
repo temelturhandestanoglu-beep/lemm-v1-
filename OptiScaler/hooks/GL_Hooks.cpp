@@ -3,6 +3,8 @@
 #include "GL_Hooks.h"
 
 #include <Config.h>
+#include <dlssnr/backend/Selector.h>
+#include <framegen/openfg/OpenFG_Route.h>
 #include <Logger.h>
 #include <State.h>
 
@@ -168,6 +170,8 @@ static bool Present(HDC hdc)
         return true;
 
     _inPresent = true;
+    if (State::Instance().swapchainApi != API::OpenGL)
+        OpenFG::Confirm(*Config::Instance(), State::Instance(), API::OpenGL, DlssNr::Backend::PresentRuntimeSupported());
     State::Instance().swapchainApi = OpenGL;
 
     const auto width = static_cast<uint32_t>(rect.right);

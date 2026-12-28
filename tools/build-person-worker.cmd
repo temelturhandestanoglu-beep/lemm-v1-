@@ -1,6 +1,6 @@
 @echo off
 rem Build person-worker.exe (person protection, NrPersonPartition) into a person-model folder.
-rem The models, onnxruntime.dll and the CRT DLLs beside it come from the installer (third_party\onnxruntime\README.md).
+rem Worker only. Supply authorized models, ONNX Runtime and its x64 CRT separately (third_party\onnxruntime\README.md).
 setlocal
 cd /d "%~dp0.."
 set "PERSON_OUT=%~1"

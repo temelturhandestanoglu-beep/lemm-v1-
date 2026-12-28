@@ -72,7 +72,7 @@ class Provider
         };
         const auto exe = directory / L"person-worker.exe";
         if (!std::filesystem::is_regular_file(exe))
-            throw std::runtime_error("missing person-model/person-worker.exe; install the complete package");
+            throw std::runtime_error("missing optional person-model/person-worker.exe");
         const auto pid = GetCurrentProcessId();
         mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, DWORD(Ipc::TotalShmSize),
                                      Ipc::ShmName(pid).c_str());
@@ -141,7 +141,7 @@ class Provider
                 {
                     if (!Ipc::ValidHeader(*header) || header->flags != Ipc::ShmVersion)
                     {
-                        Fail("person worker protocol mismatch; install the complete package");
+                        Fail("person worker protocol mismatch; rebuild the optional worker from the matching source");
                         break;
                     }
                     if (header->state == uint32_t(Ipc::WorkerState::Error))
@@ -262,9 +262,11 @@ class Provider
         if (cleanup)
             StopWorker();
     }
-    Availability Health()
+    Availability Health(const std::wstring& modelName, unsigned faceSize)
     {
         std::lock_guard lock(mutex);
+        if (targetModel != modelName || targetFaceSize != faceSize)
+            return Availability::Installed;
         if (failed) return Availability::Failed;
         if (!active) return Availability::Installed;
         return initialized ? Availability::Ready : Availability::Loading;

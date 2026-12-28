@@ -32,7 +32,8 @@ bool HasReplacement(NVSDK_NGX_Parameter*);
 void InvalidateHistory();
 // Person protection's state and its worker's (model loaded, CPU time of the last mask), for the menu.
 std::string PersonStatus();
-Person::Availability PersonAvailability(int model, bool refresh = false);
+Person::Availability PersonAvailability(int model, unsigned faceSize);
+Person::Inspection PersonFiles(int model, bool refresh);
 bool PersonRunning();
 void TraceContextRelease(unsigned int handle, bool after);
 std::string Status();

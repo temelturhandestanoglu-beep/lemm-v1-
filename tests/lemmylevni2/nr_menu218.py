@@ -22,6 +22,9 @@ boil = advanced[advanced.index('float boil = config->MochizukiBoilFilter'):advan
 
 # Count assignments rather than comparing resolved values: assigning the default is observable on the next save.
 header = (nr.parent / 'Config.h').read_text(encoding='utf-8')
+states = (nr.parent / 'State.h').read_text(encoding='utf-8')
+routes = 'template<class T> struct EnumConfig;\n' + states[states.index('enum class FGInput :'):states.index('enum class WorkingMode')]
+routes += states[states.index('enum class SwapchainInteropApi :'):states.index('enum class ColorTransfer')]
 memory = header[header.index('    static float PassStrength('):header.index('    // End pass memory')]
 driver = r'''
 #include <bit>
@@ -43,8 +46,21 @@ driver = r'''
 #define IM_ARRAYSIZE(a) (int(sizeof(a)/sizeof(a[0])))
 using ImGuiID=unsigned;
 struct ImVec4{ImVec4(float,float,float,float){}};
-template<class T> struct CustomOptional{T v; int writes=0; T value_or_default(){return v;} void operator=(T n){v=n;writes++;}};
+@routes@
+enum class API {NotSelected, DX9, DX11, DX12, Vulkan, OpenGL};
+#include "../framegen/openfg/OpenFG_Route.h"
+template<class T> struct CustomOptional{
+    T v; int writes=0;
+    T value_or_default(){return v;}
+    std::optional<T> value_as_chosen(){return v;}
+    void set_volatile_value(T n){v=n;writes++;}
+    void operator=(T n){v=n;writes++;}
+};
 struct Config{
+CustomOptional<::FGInput> FGInput{::FGInput::Upscaler};
+CustomOptional<::FGOutput> FGOutput{::FGOutput::XeFG};
+CustomOptional<::FGNvngxReplacement> FGNvngxReplacement{::FGNvngxReplacement::None};
+CustomOptional<bool> OpenFGFinalImage{false},OpenFGVulkan{false},OpenFGVulkanNative{false},OpenFGVulkanFinalImage{false};
 #define MZR_F(name, def, lo, hi, group, label, member, help) CustomOptional<float> name { def };
 #define MZR_U(name, def, lo, hi, group, label, member, help) CustomOptional<uint32_t> name { def };
 #define MZR_B(name, def, lo, hi, group, label, member, help) CustomOptional<bool> name { def };
@@ -71,16 +87,20 @@ CustomOptional<uint32_t> LegacyFlowEngine{1},MochizukiPreprocessExposure{1};
 };
 int GetModuleHandleW(const wchar_t*) { return 1; } // Simulate the DX9 host.
 namespace LemmyHud213{std::atomic<uint64_t> session{};}
-enum class FGOutput { NoFG,XeFG };
 namespace AmdPresentExperimental { std::string note; std::string Status(){return note;} }
 struct MenuCommon { static void OpenFrameGenerationPage() { std::abort(); } };
-struct State { FGOutput activeFgOutput=FGOutput::XeFG; bool openFgActive=false; static State& Instance(){static State st;return st;} };
+struct State {
+    API swapchainApi=API::DX12;
+    SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;
+    FGInput activeFgInput=FGInput::Upscaler;
+    bool fgSettingsChanged=false;
+    FGOutput activeFgOutput=FGOutput::XeFG; bool openFgActive=false; static State& Instance(){static State st;return st;} };
 int opaqueHudCount=0;
-namespace MenuLocale { std::string StatusText(std::string_view note) { return std::string(note); } }
+namespace MenuLocale { const char* ActiveCode(){return "en";} std::string StatusText(std::string_view note) { return std::string(note); } }
 namespace DlssNr {
 struct MochizukiNrInfo {unsigned struct_size = 0, failed = 0, building = 0, pass_path = 0, depth_path = 0;};
 MochizukiNrInfo live{};
-namespace Backend { struct MochizukiBackend {
+namespace Backend { bool PresentRuntimeSupported(){return true;} struct MochizukiBackend {
  static bool MochizukiInfo(MochizukiNrInfo& out) { out=live; return live.struct_size != 0; }
 }; enum class Kind { Off, Mochizuki }; Kind ActiveKindFromConfig() { return Kind::Mochizuki; } }
 namespace AmdBridge{bool PersonRunning(){return true;} std::string StandDownNote(){return "";}}
@@ -542,7 +562,7 @@ with tempfile.TemporaryDirectory() as tmp:
     test = pathlib.Path(tmp) / 'nr-menu'
     subprocess.run(['g++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-fsanitize=undefined',
                     '-fno-sanitize-recover=all', '-I', str(nr), '-x', 'c++', '-', '-o', str(test)],
-                   input=driver.replace("@memory@",memory), text=True, check=True)
+                   input=driver.replace("@routes@",routes).replace("@memory@",memory), text=True, check=True)
     subprocess.run([str(test)], check=True)
 
 # Use the actual options here: the edit counters above cannot distinguish an unset value from a saved default.

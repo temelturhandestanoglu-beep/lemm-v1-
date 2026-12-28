@@ -283,8 +283,9 @@ class Partition
     // records nothing, when the guides are missing or unusable; continuous is false after a frame without it.
     ID3D12Resource* Record(ID3D12GraphicsCommandList* c, const AmdPreSr::Frame& f, ID3D12Resource* first,
                            ID3D12Resource* final, bool jitteredMotion, bool continuous,
-                           std::shared_ptr<const Mask> mask, Settings settings)
+                           std::shared_ptr<const Mask> mask, Settings settings, uint64_t* maskUntil = nullptr)
     {
+        if (maskUntil) *maskUntil = 0;
         settings = settings.Bounded();
         const uint64_t now = GetTickCount64();
         diagnostic.Enable(settings.debugMask, now);
@@ -342,18 +343,10 @@ class Partition
             const Guide* prev = GuideFor(frame - 1);
 
             // A mask from age frames ago is traced back through every guide since; any missing one refuses it.
-            unsigned age = 0;
-            bool accepted = mask && mask->values.size() == MaskSize * MaskSize && mask->epoch == epoch &&
-                            mask->width == w && mask->height == h && now - mask->tick <= 250 && mask->frame <= frame &&
-                            frame - mask->frame <= HistoryCount;
-            if (accepted)
-            {
-                age = unsigned(frame - mask->frame);
-                for (unsigned i = 1; i <= age && accepted; ++i)
-                    accepted = GuideFor(frame - i) != nullptr;
-            }
-            if (!accepted)
-                age = 0;
+            const bool accepted = AcceptMask(mask.get(), MaskSize * MaskSize, epoch, w, h, now, frame, HistoryCount,
+                                             [&](uint64_t index) { return GuideFor(index) != nullptr; });
+            const unsigned age = accepted ? unsigned(frame - mask->frame) : 0;
+            const float maskWeight = accepted ? MaskWeight(now - mask->tick, age) : 0.f;
             if (diagnostic.enabled)
             {
                 const auto reason =
@@ -496,7 +489,7 @@ class Partition
                 f.depthInverted ? 1u : 0u,
                 settings.strength,
                 settings.detail,
-                accepted ? (std::min) (MaskFreshness(now - mask->tick), age <= 20 ? 1.f : float(24 - age) / 4.f) : 0.f,
+                maskWeight,
                 accepted && prev && prev->maskAccepted ? 1u : 0u,
                 1.f - std::exp(-deltaMs / 30.f),
                 1.f - std::exp(-deltaMs / 50.f),
@@ -537,7 +530,8 @@ class Partition
             Barrier(c, f.colour, read, f.colourState);
             set = (set + 1) % kSets;
             idle = 0;
-            SetStatus(accepted ? "Person protection active" : "Person protection: waiting for a current mask");
+            if (maskUntil && maskWeight > 0.f) *maskUntil = mask->tick + 250;
+            SetStatus(maskWeight > 0.f ? "Person protection active" : "Person protection: waiting for a current mask");
             return output.Get();
         }
         catch (const std::exception& e)

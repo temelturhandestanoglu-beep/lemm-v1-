@@ -1,6 +1,8 @@
 ﻿#pragma once
 #include <cstdio>
 #include <dlssnr/Status222.h>
+#include <dlssnr/person/PersonSummary.h>
+#include <framegen/openfg/OpenFG_Route.h>
 #include <dlssnr/backend/ContinuityReuse.h>
 #include <misc/FrameLimit.h>
 #include <type_traits>
@@ -100,14 +102,16 @@ inline const char* Latency(LowLatencyMode mode)
 inline void Draw(Config& c, State& state, bool basic)
 {
     using namespace DlssNr::Status222;
-    const auto v = monitor.Read(GetTickCount64());
+    const auto now = GetTickCount64();
+    const auto v = monitor.Read(now);
     const auto& f = v.frame;
     const auto& n = v.model;
     const bool nr = c.DlssNrEnabled.value_or_default();
     const bool silver = c.MochizukiInt4.value_or_default();
     const bool confirmed = nr && v.valid && f.result && v.modelKnown && n.frames && !n.building && !n.failed;
-    const bool open = state.openFgActive || state.activeFgNvngx == FGNvngxReplacement::OpenFG;
     const bool native = state.activeFgInput == FGInput::NvngxFG;
+    const bool open = state.activeFgNvngx == FGNvngxReplacement::OpenFG ||
+                      (!native && state.openFgActive && state.activeFgOutput == FGOutput::FSRFG);
     std::string engine = open ? std::string("OpenFG") : Show(state.activeFgOutput);
     if (native)
     {
@@ -132,6 +136,23 @@ inline void Draw(Config& c, State& state, bool basic)
                        T("Requested",u8"İstek"), Switch(c.IsFGEnabled()));
     auto warn = [](const char* text) { ImGui::TextWrapped("%s", text); };
     if (state.fgSettingsChanged) warn(T("FG changes require saving and a restart.",u8"FG değişikliği için kaydedip yeniden başlatın."));
+    const bool runtime = DlssNr::Backend::PresentRuntimeSupported();
+    OpenFG::Warn(c, state, runtime, Turkish(), [](const char* effect, const char* reason) {
+        ImGui::TextWrapped("%s %s", effect, reason);
+    });
+    const auto session = OpenFG::Session(c, state, state.swapchainApi, runtime);
+    if (session.blocked)
+        ImGui::TextWrapped("%s %s", T("Session FG off.",u8"Oturumda FG kapalı."), OpenFG::Explain(session.reason, Turkish()));
+    else if (open)
+    {
+        using P = OpenFG::Path;
+        const char* path = session.path == P::VkNative ? "Vulkan Native" :
+                           session.path == P::VkChild ? T("Vulkan, D3D12 child",u8"Vulkan, D3D12 çocuk pencere") :
+                           session.path == P::VkUpscaler ? "Vulkan SR" :
+                           session.path == P::Bridge ? "DX11 -> DX12" : session.path == P::Game ? "DLSSG / Nvngx" :
+                           session.path == P::Direct ? "DX12" : Unknown();
+        ImGui::TextWrapped("%s %s", T("Session route",u8"Oturum yolu"), path);
+    }
     if (nr && v.modelKnown && n.failed) warn(T("NR failed. Check the model files.",u8"NR başarısız. Model dosyalarını kontrol edin."));
     if (confirmed && silver && !n.optimized) warn(T("Silver Optimized was requested but was not accepted.",u8"Silver Optimized istendi, ağ kabul etmedi."));
     if (nr && c.MochizukiGhost503.value_or_default())
@@ -180,8 +201,12 @@ inline void Draw(Config& c, State& state, bool basic)
     if (nr && state.swapchainApi == API::DX12 && !DlssNr::Continuity::ReuseAllowed(c))
         warn(T("Frame Reuse mode blocks DX12 continuity. Select forward or disable reuse.",
                u8"Frame Reuse modu DX12 sürekliliğini engelliyor. İleri modu seçin veya yeniden kullanımı kapatın."));
-    if (nr && c.NrPersonPartition.value_or_default() && !DlssNr::AmdBridge::PersonRunning())
-        warn(T("Person protection unavailable. Check the NR page.",u8"Kişi koruması hazır değil. NR sayfasını kontrol edin."));
+    if (c.NrPersonPartition.value_or_default())
+    {
+        const bool before = DlssNr::Backend::MochizukiPlacementNow() == DlssNr::Backend::MochizukiPlace::BeforeSr &&
+                            (!c.DlssNrPresent.value_or_default() || state.currentFeature);
+        warn(DlssNr::Person::Describe(DlssNr::Person::Summary(c, v, before, now, DlssNr::AmdBridge::PersonAvailability), Turkish()));
+    }
     if (!more) return;
     if (v.valid)
     {

@@ -1934,20 +1934,13 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 
         // The host that presents a 32-bit game's frames never sees an upscaler: OpenFG can only run on the final image
         // there, so choosing it is enough unless the INI says no.
-        if (!Config::Instance()->OpenFGFinalImage.has_value() &&
-            GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr))
-            Config::Instance()->OpenFGFinalImage.set_volatile_value(true);
-
         auto* const fgConfig = Config::Instance();
-        const auto fgRoute = OpenFG::Resolve(fgConfig->FGInput.value_or_default(), fgConfig->FGOutput.value_or_default(),
-                                             fgConfig->FGNvngxReplacement.value_or_default(),
-                                             fgConfig->DlssNrPresent.value_or_default(),
-                                             fgConfig->OpenFGFinalImage.value_or_default());
+        const auto profile = OpenFG::Capture(*fgConfig, GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr));
+        // Native Vulkan and DXGI can have different answers. Device probes must not erase either choice.
+        const auto fgRoute = OpenFG::Resolve(profile, API::NotSelected, SwapchainInteropApi::None, true);
         if (fgRoute.blocked)
         {
-            fgConfig->FGInput.set_volatile_value(FGInput::NoFG);
-            fgConfig->FGOutput.set_volatile_value(FGOutput::NoFG);
-            fgConfig->FGEnabled.set_volatile_value(false);
+            OpenFG::Block(*fgConfig, State::Instance());
             LOG_WARN("Incompatible frame generation settings; FG disabled for this session");
         }
         else if (fgRoute.input == FGInput::Upscaler && fgConfig->FGInput.value_or_default() == FGInput::NoFG)

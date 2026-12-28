@@ -1504,19 +1504,19 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->OpenFGReflectionGuard.value_for_config()).c_str());
         ini.SetValue("FrameGen", "OpenFGFinalImage",
                      GetBoolValue(Instance()->OpenFGFinalImage.value_as_chosen()).c_str());
-        ini.SetValue("FrameGen", "OpenFGVulkan", GetBoolValue(Instance()->OpenFGVulkan.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "OpenFGVulkan", GetBoolValue(Instance()->OpenFGVulkan.value_as_chosen()).c_str());
         ini.SetValue("FrameGen", "OpenFGVulkanFinalImage",
-                     GetBoolValue(Instance()->OpenFGVulkanFinalImage.value_for_config()).c_str());
+                     GetBoolValue(Instance()->OpenFGVulkanFinalImage.value_as_chosen()).c_str());
         ini.SetValue("FrameGen", "OpenFGVulkanNative",
-                     GetBoolValue(Instance()->OpenFGVulkanNative.value_for_config()).c_str());
+                     GetBoolValue(Instance()->OpenFGVulkanNative.value_as_chosen()).c_str());
         ini.SetValue("FrameGen", "DebugView", GetBoolValue(Instance()->FGDebugView.value_for_config()).c_str());
 
         std::string FGInputString =
-            Instance()->FGInput.value_for_config().transform(EnumToCode<enum FGInput>).value_or("auto");
+            Instance()->FGInput.value_as_chosen().transform(EnumToCode<enum FGInput>).value_or("auto");
         ini.SetValue("FrameGen", "FGInput", FGInputString.c_str());
 
         std::string FGOutputString =
-            Instance()->FGOutput.value_for_config().transform(EnumToCode<enum FGOutput>).value_or("auto");
+            Instance()->FGOutput.value_as_chosen().transform(EnumToCode<enum FGOutput>).value_or("auto");
         ini.SetValue("FrameGen", "FGOutput", FGOutputString.c_str());
 
         std::string FGNvngxReplacementString = "auto";
@@ -1943,7 +1943,7 @@ bool Config::SaveIni()
         // --- DLSS 5 Neural Rendering (OptiScaler/dlssnr) ---
         ini.SetValue("DlssNr", "Enabled", GetBoolValue(Instance()->DlssNrEnabled.value_for_config()).c_str());
         ini.SetValue("DlssNr", "PresentWithoutUpscaler",
-                     GetBoolValue(Instance()->DlssNrPresent.value_for_config()).c_str());
+                     GetBoolValue(Instance()->DlssNrPresent.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "ReserveAtStart",
                      GetBoolValue(Instance()->DlssNrReserveAtStart.value_for_config()).c_str());
         ini.SetValue("DlssNr", "RunBeforeSR", GetBoolValue(Instance()->DlssNrRunBeforeSr.value_for_config()).c_str());

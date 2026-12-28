@@ -14,21 +14,32 @@ header = (opti / 'Config.h').read_text(encoding='utf-8-sig')
 menu = (opti / 'dlssnr/DlssNr_Menu.cpp').read_text(encoding='utf-8-sig')
 bridge = (opti / 'framegen/openfg/OpenFG_Bridge.cpp').read_text(encoding='utf-8-sig')
 state = (opti / 'State.h').read_text(encoding='utf-8-sig')
-fields = ['CustomOptional<::FGNvngxReplacement> FGNvngxReplacement { ::FGNvngxReplacement::Nukems };']
-load = [section(config, '            if (auto FGNvngxReplacementString', '            if (auto forceXell')]
-save = [section(config, '        std::string FGNvngxReplacementString = ', '        ini.SetValue("FrameGen", "FGNvngxReplacement"') +
+types = (opti/'OptiTypes.h').read_text(encoding='utf-8-sig')
+fields = ['CustomOptional<::FGInput> FGInput { ::FGInput::NoFG };',
+          'CustomOptional<::FGOutput> FGOutput { ::FGOutput::NoFG };',
+          'CustomOptional<::FGNvngxReplacement> FGNvngxReplacement { ::FGNvngxReplacement::Nukems };']
+load = [section(config, '            FGInput.set_from_config(', '            if (auto forceXell')]
+save = [section(config, '        std::string FGInputString =', '        ini.SetValue("FrameGen", "FGNvngxReplacement"') +
         '        ini.SetValue("FrameGen", "FGNvngxReplacement", FGNvngxReplacementString.c_str());']
-for key in ('OpenFGUiRecompose', 'OpenFGFinalImage'):
+for key in ('OpenFGUiRecompose', 'OpenFGFinalImage','OpenFGVulkan','OpenFGVulkanNative','OpenFGVulkanFinalImage','DlssNrPresent'):
     fields.append(re.search(r'CustomOptional<bool> '+key+r' [^;]+;', header)[0])
     load.append(re.search(key+r'\.set_from_config\([^;]+;', config)[0])
-    save.append(re.search(r'ini.SetValue\("FrameGen", "'+key+r'",[^;]+;', config)[0])
+    if key == "DlssNrPresent":
+        key = "PresentWithoutUpscaler"
+    save.append(re.search(r'ini.SetValue\("(?:FrameGen|DlssNr)", "'+key+r'",[^;]+;', config)[0])
 
 src = '\n'.join((
     '#define NOMINMAX\n#include <bit>\n#include <cstring>\n#include <fstream>',
     HEAD.split('struct Ini {')[0],
     '#ifdef _WIN32\n#include <windows.h>\n#else\n#include <strings.h>\n#define lstrcmpiA strcasecmp\n#endif',
     '#include <SimpleIni.h>\nCSimpleIniA ini;',
-    section(state, 'enum class FGNvngxReplacement :', '\n};')+'\n};',
+    '#include <ranges>\n#include <string_view>',
+    section(types, 'template <typename T> struct EnumConfig;', 'enum class Upscaler'),
+    section(state, 'enum class FGInput :', 'enum class WorkingMode'),
+    section(state, 'enum class SwapchainInteropApi :', 'enum class ColorTransfer'),
+    section(types, 'template <typename T> std::string EnumToCode', 'template <typename T> T CodeToEnum'),
+    function(types, 'template <typename T> T CodeToEnum'),
+    '#include "framegen/openfg/OpenFG_Route.h"',
     section(header, 'enum HasDefaultValue', 'constexpr inline int UnboundKey'),
     function(config, 'static inline bool isFloat('),
     function(config, 'std::string GetBoolValue(std::optional<bool>'),
@@ -105,6 +116,77 @@ int main() {
         ++cases;
     }
     std::cout<<"OpenFG "<<kept<<"/6 explicit selections, "<<cases<<" cross/session round trips\n";
+    for (const auto* key:{"OpenFGVulkan","OpenFGVulkanNative","OpenFGVulkanFinalImage","PresentWithoutUpscaler"})
+    for (int mode=0;mode<4;++mode){
+        const char* group=key[0]=='P'?"DlssNr":"FrameGen";
+        ini.Reset();
+        assert(ini.LoadData("[XeFG]\nInterpolationCount=3\n[FrameGen]\n")>=0);
+        if (mode) ini.SetValue(group,key,values[mode]);
+        Config cfg;
+        cfg.Load();
+        cfg.OpenFGVulkanNative.set_volatile_value(false);
+        reload(cfg);
+        check(!strcmp(ini.GetValue(group,key,""),mode ? values[mode] : "auto"),key);
+    }
+    int reopens=0;
+    for(auto api:{API::DX9,API::DX11,API::DX12,API::Vulkan,API::OpenGL})
+    for(auto in:{FGInput::Upscaler,FGInput::DLSSG,FGInput::NvngxFG,FGInput::NoFG})
+    for(auto out:{FGOutput::OpenFG,FGOutput::FSRFG,FGOutput::XeFG,FGOutput::NoFG})
+    for(int select=0;select<4;++select){
+        ini.Reset();
+        assert(ini.LoadData("[XeFG]\nInterpolationCount=3\n[FrameGen]\n")>=0);
+        Config cfg;
+        cfg.Load();
+        cfg.FGInput=in;cfg.FGOutput=out;cfg.OpenFGVulkanNative=true;
+        if(select>1) cfg.OpenFGFinalImage=bool(select==3);
+        cfg.DlssNrPresent=true;
+        const auto preview=OpenFG::Resolve(OpenFG::Preview(cfg),api,SwapchainInteropApi::None,true);
+        cfg.FGInput.set_volatile_value(FGInput::NoFG);cfg.FGOutput.set_volatile_value(FGOutput::NoFG);
+        reload(cfg);
+        Config reopened;
+        reopened.Load();
+        assert(reopened.FGInput.value_as_chosen()==in && reopened.FGOutput.value_as_chosen()==out);
+        const auto launch=OpenFG::Resolve(OpenFG::Capture(reopened,false),api,SwapchainInteropApi::None,true);
+        assert(preview.blocked==launch.blocked && preview.reason==launch.reason && preview.path==launch.path);
+        assert(preview.input==launch.input && preview.output==launch.output && preview.provider==launch.provider);
+        if(in==FGInput::Upscaler && out==FGOutput::OpenFG)
+            assert(launch.open==(api==API::Vulkan || ((api==API::DX11 || api==API::DX12) && select==3)));
+        if(in==FGInput::Upscaler && out==FGOutput::FSRFG) assert(launch.blocked && !launch.open);
+        if(in==FGInput::Upscaler && out==FGOutput::XeFG) assert(!launch.blocked && launch.output==FGOutput::XeFG);
+        if(in==FGInput::Upscaler && out==FGOutput::NoFG) assert(!launch.open && launch.output==FGOutput::NoFG);
+        ++reopens;
+    }
+    std::cout<<reopens<<" additional API/input/output disk restarts passed"<<std::endl;
+    struct State {
+        API swapchainApi=API::DX12;
+        SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;
+        FGInput activeFgInput=FGInput::Upscaler;
+        FGOutput activeFgOutput=FGOutput::FSRFG;
+        bool fgSettingsChanged=false;
+    };
+    for(auto output:{FGOutput::OpenFG,FGOutput::FSRFG})for(bool native:{false,true})for(bool final:{false,true}){
+        ini.Reset();
+        assert(ini.LoadData("[XeFG]\nInterpolationCount=3\n[FrameGen]\n")>=0);
+        Config original;
+        original.FGInput=FGInput::Upscaler;original.FGOutput=output;
+        original.OpenFGFinalImage=final;original.OpenFGVulkanNative=native;
+        original.DlssNrPresent=false;original.OpenFGUiRecompose=false;
+        reload(original);
+        State state;
+        if(native)state.swapchainApi=API::Vulkan;
+        Config live;live.Load();
+        const auto old=OpenFG::Capture(live,false);
+        assert(!OpenFG::Resolve(old,state.swapchainApi,state.swapchainInteropApi,true).blocked);
+        OpenFG::EditPresent(live,state,true,true);
+        assert(state.fgSettingsChanged && !live.DlssNrPresent.value_or_default());
+        const auto next=OpenFG::Pending(live,state,true);
+        reload(live);
+        Config restarted;restarted.Load();
+        const auto actual=OpenFG::Resolve(OpenFG::Capture(restarted,false),state.swapchainApi,state.swapchainInteropApi,true);
+        assert(restarted.DlssNrPresent.value_as_chosen()==true && restarted.OpenFGUiRecompose.value_as_chosen()==false);
+        assert(actual.path==next.path && actual.reason==next.reason && actual.blocked==next.blocked);
+        assert(actual.blocked==(output==FGOutput::FSRFG || (!final && !native)));
+    }
     for (unsigned fast=0;fast<2;++fast) for(unsigned extrap=0;extrap<2;++extrap)
     for (unsigned variant=0;variant<5;++variant) for(unsigned old=0;old<5;++old)
     for (int target=0;target<7;++target) {
@@ -210,10 +292,10 @@ with tempfile.TemporaryDirectory() as tmp:
     include=root/'external/simpleini'
     if os.name=='nt':
         exe=Path(tmp)/'menu.exe'
-        build=['cl','/nologo','/std:c++20','/EHsc','/utf-8','/O2','/I'+str(include),'/I'+str(opti),str(source)]
+        build=['cl','/nologo','/std:c++latest','/EHsc','/utf-8','/O2','/I'+str(include),'/I'+str(opti),str(source)]
     else:
         exe=Path(tmp)/'menu'
-        build=['g++','-std=c++20','-Wall','-Wextra','-Werror','-O1','-no-pie',
+        build=['g++','-std=c++23','-Wall','-Wextra','-Werror','-O1','-no-pie',
                '-fsanitize=address,undefined','-fno-sanitize-recover=all','-isystem',include,
                '-I',opti,source,'-o',exe]
     subprocess.run(build,cwd=tmp,check=True)
