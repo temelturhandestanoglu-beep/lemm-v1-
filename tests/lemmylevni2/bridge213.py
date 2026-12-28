@@ -36,7 +36,12 @@ def methods(src):
 struct Stage {
     void* view = nullptr;
     unsigned width = 0, height = 0, format = 0;
+    enum class Route { Direct, Staged };
+    Route route = Route::Direct;
+    bool early = true, overlap = true, packedValid = false;
     struct Dummy {
+        Dummy* operator->() {return this;}
+        void UnlockRect() {}
         void Reset() {}
         void reset() {}
     } readback, texture, surface, section;
@@ -54,8 +59,9 @@ struct Stage {
 ''' + hostwait + '''
         return done;
     }
-    void Store9(const Rect& from) {
+    bool Store9(const Rect& from) {
 ''' + row9 + '''
+        return true;
     }
 };
 '''
@@ -231,7 +237,7 @@ template<class Stage> Stats exercise() {
             std::fill(dst.begin(), dst.end(), 0xcd);
             st.view = dst.data()+16;
             copies = 0;
-            if (nine) st.Store9({src.data(), int(pitch)});
+            if (nine) assert(st.Store9({src.data(), int(pitch)}));
             else st.Store(src.data(), pitch);
             for (unsigned x = 0; x < 16; ++x) assert(dst[x] == 0xcd && dst[dst.size()-x-1] == 0xcd);
             for (unsigned y = 0; y < st.height; ++y)
@@ -244,6 +250,14 @@ template<class Stage> Stats exercise() {
     return s;
 }
 int main() {
+    next::Stage stage;
+    stage.width=2;
+    stage.height=1;
+    stage.Release();
+    assert(stage.route==next::Stage::Route::Staged && !stage.early && !stage.overlap);
+    stage.width=2;
+    assert(!stage.Store9({nullptr, 8}));
+    assert(!stage.Store9({"12345678", 7}));
     const Stats a = exercise<old::Stage>(), b = exercise<next::Stage>();
     std::printf("400000 GPU-copy waits (CPU model), polls %llu/%llu, flush-permitted %llu/%llu, D3D9 query creations "
                 "%llu/%llu, 2 packed 4K copies %llu/%llu calls\n",
