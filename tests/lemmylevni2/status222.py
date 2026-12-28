@@ -60,7 +60,10 @@ namespace LemmyBench222 {
 struct FrameLimit {static float targetFps(){return 120;}};
 uint64_t tick=1600;
 uint64_t GetTickCount64(){return tick;}
+// Windows SDK rpcndr.h defines this legacy macro.
+#define small char
 #include "menu/Effective222.h"
+#undef small
 int main(){
  using namespace DlssNr::Status222;
  auto epoch=monitor.Ticket();

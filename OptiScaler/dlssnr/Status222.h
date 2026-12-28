@@ -18,7 +18,7 @@ struct Sample
 struct Network
 {
     uint64_t epoch = 0, when = 0, frames = 0;
-    unsigned optimized = 0, small = 0, pass = 0, architecture = 0, stage = 0;
+    unsigned optimized = 0, smallOptimized = 0, pass = 0, architecture = 0, stage = 0;
     bool building = false, failed = false;
 };
 struct View

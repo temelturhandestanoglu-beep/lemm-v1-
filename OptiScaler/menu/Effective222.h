@@ -125,7 +125,7 @@ inline void Draw(Config& c, State& state, bool basic)
     const char* model = !nr ? Switch(false) : v.modelKnown && n.building ?
         (c.MochizukiAco.value_or_default() ? T("Preparing (ACO requested)",u8"Hazırlanıyor (ACO istendi)") :
                                             T("Preparing",u8"Hazırlanıyor")) :
-        !confirmed ? Unknown() : n.optimized ? "Silver Optimized" : n.small ? "Small Optimized" :
+        !confirmed ? Unknown() : n.optimized ? "Silver Optimized" : n.smallOptimized ? "Small Optimized" :
         T("Standard",u8"Standart");
     const bool more = ImGui::CollapsingHeader(T("Effective settings###status222",u8"Etkin ayarlar###status222"));
     ImGui::TextWrapped("NR %s  /  FG %s  /  %s %s", model, engine.c_str(),
