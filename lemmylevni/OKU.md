@@ -60,6 +60,14 @@ Geri besleme, Karma ve Dönüşümlü için geçerli hareket vektörü yoksa o k
 - **Kenar hareketini onar (test)** yalnız kare üretimine gönderilen hareket kopyasını değiştirir. Eski DX9 oyunlarından gerçek derinlik veya nesne hareketi elde etmez.
 - **Ara karelerde sabit HUD’u geri yükle** XeFG için deneyseldir. Tekrarlayan dünya desenleri arayüz sanılıp donuk görünebilir.
 
+- OpenSR 0.1.6 için yerel Vulkan yolu ayrı seçilir. L veya M ağırlıkları bulunmazsa kullanılabilen K modeli denenir. Menüde kayıtlı tercihinizi ve çalışan modeli ayrı görebilirsiniz. OpenFG 0.1.5 desteklenmeyen sürücü biçiminde devre dışı kalır.
+
+## Ölçüm ve önce/sonra
+
+**Ölçüm** ile başlatın. Menü kapandıktan sonra 3 saniye bekleyin ve 90 saniye aynı sahneyi oynayın. Ölçüm’e tekrar basarak durumu görebilir, iptal edebilir veya sonucu kopyalayabilirsiniz. Üreticinin bildirdiği kareler monitörde görülen kare sayısını garanti etmez. 32 bit oyunlarda ölçüm yardımcı sürece aittir.
+
+**NR → Önce / sonra çizgisi** özgün görüntüyü solda, işlenmiş görüntüyü sağda gösterir. Çizgiyi menü açıkken sürükleyin. Kare ve renk eşleşmesi doğrulanmazsa menü sebebini belirtir ve tam görüntü korunur. İki araç da başlangıçta kapalıdır.
+
 ## Oyun menüsü
 
 **Insert** ile açın. NR, yükseltme, kare üretimi ve görüntü sayfalarında **Temel** ve **Gelişmiş** aynı görünüm tercihini paylaşır. Daha önce Gelişmiş kaydettiyseniz sade görünüme geçmek için Temel’i seçip ayarları kaydedin. Geniş pencerede sayfaların adı, dar pencerede NR / UP / FG / IMG / UI / ADV kısaltmaları görünür.
