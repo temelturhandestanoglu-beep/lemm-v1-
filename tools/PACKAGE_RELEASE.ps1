@@ -208,9 +208,8 @@ MochizukiStabilizerThreshold=2
 ; dlssnr-amd\aco\, about a fifth faster, the same picture; tested by its author on AMD Software 26.9.2.
 ; A change takes effect when the game starts again. Int4: with ACO on an RX 9000, upstream's
 ; CC_SILVER_AARDWOLD_OPTIMIZED (int4 mixed's successor), the 310.8 model made faster, the picture very close to it;
-; switches without a restart. Its weights are made once from dlssnr.bin at its first use. OptimizedLayers: 0 Quality
-; (no int4 layers), 1 Balanced, 2 Performance (also fixed attention on the first full-resolution layers), 3 Ultra
-; Performance (more int4 layers, the fastest, the default).
+; switches without a restart. The optimized model fixes the layer layout. The layer keys remain readable
+; for compatibility with older profiles.
 MochizukiAco=true
 MochizukiInt4=false
 MochizukiOptimizedLayers=3

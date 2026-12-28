@@ -287,5 +287,4 @@ Then launch into a rendered scene and press `Insert` (`Alt+Insert` can help on s
   belongs to the overlay input or Neural Rendering initialization, not the loader.
 - `the model would not initialise`: on RTX 20/30/40, first check that the runtime hash is the
   compatibility `E67DEE...` build rather than the original `E16BC...` build.
-- The menu toggles but does not accept input: try `[Hotfix] ManualInputPolling=true` and test without
-  conflicting overlays.
+- If the menu opens but ignores input, check for conflicting overlays.

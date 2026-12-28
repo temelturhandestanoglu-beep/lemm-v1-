@@ -401,43 +401,6 @@ bool EnsureSubmissionHook(ID3D12CommandQueue* q)
 AmdPreSr::Settings SettingsFromConfig(const Config& cfg, float modelScale)
 {
     AmdPreSr::Settings s {};
-    s.rtgi.enabled = cfg.AmdRtgiEnabled.value_or_default();
-    s.rtgi.quality = cfg.AmdRtgiQuality.value_or_default();
-    s.rtgi.denoiser = cfg.AmdRtgiDenoiser.value_or_default();
-    s.rtgi.inspect = cfg.AmdRtgiInspect.value_or_default();
-    s.rtgi.contact = cfg.AmdRtgiContact.value_or_default();
-    s.rtgi.saturation = cfg.AmdRtgiSaturation.value_or_default();
-    s.rtgi.radius = cfg.AmdRtgiRadius.value_or_default();
-    s.rtgi.mix = cfg.AmdRtgiMix.value_or_default();
-    s.rtgi.lighting = cfg.AmdRtgiLighting.value_or_default();
-    s.rtgi.occlusion = cfg.AmdRtgiOcclusion.value_or_default();
-    s.rtgi.ambient = cfg.AmdRtgiAmbient.value_or_default();
-    s.rtgi.thickness = cfg.AmdRtgiThickness.value_or_default();
-    s.rtgi.smoothness = cfg.AmdRtgiSmoothness.value_or_default();
-    s.rtgi.fade = cfg.AmdRtgiFade.value_or_default();
-    s.rtgi.fov = cfg.AmdRtgiFov.value_or_default();
-    s.rtgi.farPlane = cfg.AmdRtgiFarPlane.value_or_default();
-    s.look.enabled = cfg.AmdLookEnabled.value_or_default();
-    s.look.appearance = 2; // Single default profile; ignore legacy preset selections.
-    s.look.mix = cfg.AmdLookMix.value_or_default();
-    s.look.materialDetail = cfg.AmdLookMaterialDetail.value_or_default();
-    s.look.shapeDefinition = cfg.AmdLookShapeDefinition.value_or_default();
-    s.look.localLighting = cfg.AmdLookLocalLighting.value_or_default();
-    s.look.skinDetail = cfg.AmdLookSkinDetail.value_or_default();
-    s.look.skinSoftness = cfg.AmdLookSkinSoftness.value_or_default();
-    s.look.detectSkin = cfg.AmdLookDetectSkin.value_or_default();
-    s.look.specularControl = cfg.AmdLookSpecularControl.value_or_default();
-    s.look.highlightRollOff = cfg.AmdLookHighlightRollOff.value_or_default();
-    s.look.colourSeparation = cfg.AmdLookColourSeparation.value_or_default();
-    s.look.shadowDepth = cfg.AmdLookShadowDepth.value_or_default();
-    s.look.antiHalo = cfg.AmdLookAntiHalo.value_or_default();
-    s.look.flatAreaProtection = cfg.AmdLookFlatAreaProtection.value_or_default();
-    s.look.inspect = cfg.AmdLookInspect.value_or_default();
-    s.look.tone = cfg.AmdLookTone.value_or_default();
-    s.look.exposureEV = cfg.AmdLookExposureEV.value_or_default();
-    s.look.contrast = cfg.AmdLookContrast.value_or_default();
-    s.look.saturation = cfg.AmdLookSaturation.value_or_default();
-    s.look.highlightCompression = cfg.AmdLookHighlightCompression.value_or_default();
     s.modelScale = modelScale;
     s.passes = cfg.DlssNrPasses.value_or_default();
     return s;

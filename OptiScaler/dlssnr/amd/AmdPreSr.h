@@ -75,8 +75,6 @@ struct Settings
     bool firstPass = false;
     // Graphics preference from the bridge; each Record still requires admission.
     int spinDraw = 0;
-    LookSettings look;
-    RtgiSettings rtgi;
 };
 inline DXGI_FORMAT DepthReadFormat(DXGI_FORMAT f)
 {

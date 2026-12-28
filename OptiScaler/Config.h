@@ -422,8 +422,7 @@ class Config
     // first named (upstream 0.0.8.3): the 310.8 model made faster, its picture very close to that model's. A change
     // rebuilds the network in a few seconds while the frames keep the current one, without a restart.
     CustomOptional<bool> MochizukiInt4 { false };
-    // Its Optimized layers ([Network] OptimizedLayers): 0 Quality, 1 Balanced, 2 Performance, 3 Ultra Performance (the
-    // default, as upstream's). The words quality, balanced, performance and ultra are read too. A change rebuilds.
+    // Preserved for old profiles. The optimized model supplies its fixed layer layout.
     CustomOptional<uint32_t> MochizukiOptimizedLayers { 3 };
     // The 310.8 model instead of 310.9's new one, which runs when dlssnr-amd\dlssnr-small.bin is there; int4 mixed
     // implies it. A change rebuilds the network (MZ_NR_FRAME_FLAG_ORIGINAL_MODEL).
@@ -433,9 +432,7 @@ class Config
     // fitted). The picture differs somewhat. A change rebuilds the network like int4 mixed
     // (MZ_NR_FRAME_FLAG_EXPERIMENTAL).
     CustomOptional<bool> MochizukiExperimental { false };
-    // Its level ([CC_SMALL_FP8_OPTIMIZED] Layers): 0 Quality (the default, as upstream's), 2 Performance (fixed
-    // attention on the pre block, pooled ViT keys at 4K-class frames), 3 Ultra Performance (Performance with the ViT's
-    // int4 layers); 1 Balanced runs Quality. The words are read too. A change rebuilds.
+    // Preserved for old profiles. The optimized model supplies its fixed layer layout.
     CustomOptional<uint32_t> MochizukiSmallOptimizedLayers { 0 };
     // Where mochizuki runs in a native D3D12 game with an upscaler, as upstream's Placement: before (the upscaler's
     // input), after (its output, or Ray Reconstruction's) or present (the finished picture on the back buffer).

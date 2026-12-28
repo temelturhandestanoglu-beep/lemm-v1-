@@ -731,20 +731,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             MochizukiSmallOptimizedLayers.set_from_config(
                 readString("DlssNr", "MochizukiSmallOptimizedLayers", true).and_then(layersWord));
             MochizukiOptimizedLayers.set_from_config(
-                readString("DlssNr", "MochizukiOptimizedLayers", true)
-                    .and_then(
-                        [](const std::string& v) -> std::optional<uint32_t>
-                        {
-                            if (v == "0" || v == "quality")
-                                return 0u;
-                            if (v == "1" || v == "balanced")
-                                return 1u;
-                            if (v == "2" || v == "performance")
-                                return 2u;
-                            if (v == "3" || v == "ultra" || v == "ultra performance" || v == "ultraperformance")
-                                return 3u;
-                            return std::nullopt;
-                        }));
+                readString("DlssNr", "MochizukiOptimizedLayers", true).and_then(layersWord));
             MochizukiOriginalModel.set_from_config(readBool("DlssNr", "MochizukiOriginalModel"));
             MochizukiExperimental.set_from_config(readBool("DlssNr", "MochizukiExperimental"));
             MochizukiPlacement.set_from_config(readString("DlssNr", "MochizukiPlacement", true));

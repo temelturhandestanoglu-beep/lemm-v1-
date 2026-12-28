@@ -1548,6 +1548,12 @@ void RenderMenu(Config* config, float menuResScale)
             return;
         }
 
+        // Do not expose controls for other backends as repair settings for the installed AMD runtime.
+        if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki)
+        {
+            ImGui::TextWrapped("Mochizuki files are missing. Run KUR.bat again to repair this installation.");
+            return;
+        }
         HelpMarker("Synthesises detail in the upscaler's frame, before frame generation sees it."
                    "\n\nNeeds two similarly named files beside OptiScaler, one character apart:"
                    "\n  nvngx_dlssnr.dll       NVIDIA's model (~165 MB) -- you supply it"
