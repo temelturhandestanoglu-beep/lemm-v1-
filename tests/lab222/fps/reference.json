@@ -1,0 +1,22 @@
+{
+  "sha": "d0cff7863364c86dece00a3cd44921d6da5492aa",
+  "inputs": {
+    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "d93234bca1635244d604b4ad916744465a9efe1eae797f9a2526c5a484f17bd9",
+    "OptiScaler/dlssnr/amd/BoilFilter.h": "fb9f0dfb417bed38b3bd3ccba9c34d858339173aeadd8caba138ef99b568e2f6",
+    "OptiScaler/dlssnr/amd/Foveation.h": "85a84772b6af3a90b65e3edb0ca424ffe98e3cc60ec2c6bdf511f929d5d2819c",
+    "OptiScaler/dlssnr/amd/GLPresentExperimental.h": "c91eee08543dcf976c1067a7ed2bf570d99be7377477022bc5f7879aa545a857",
+    "OptiScaler/dlssnr/amd/Ghost503.h": "833fcfcc91aae801701573825f7477c918e4ba15168c7cb3396815964418cb1e",
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": "b9a245f0fc40622fc22701d6308273719ba43fc82495f2c62a81d9847837fc57",
+    "OptiScaler/dlssnr/amd/VulkanPresentExperimental.h": "25bc19a0bfa345095271706e9aeae06a1cbfcdcbf31d470ab22f219838ea9ee1",
+    "OptiScaler/dlssnr/backend/MochizukiBackend.cpp": "a4cf4f981a7a4d139325f4fc78a298f5a5d730585c678cf25ab6c83cb5d7eb62",
+    "OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc": "ef781b3b62ea847e70ce1bb4898c68376436fa4b0fb047d4186acc0f35cde4fd",
+    "OptiScaler/dlssnr/backend/Profile221.h": "28cfe573fa87a951cbf98bae847391aa915f8fe05ea48018e4c1379b9d776103",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": "0696e8f7443cedee8695597f90b9135dc18c1381686b6ab970d2b6ae99c04844",
+    "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": "df3b5c4c6b54eea287627746f86d6caa15674ebf82e172a15c49683885817674",
+    "tests/sade217.cpp": "ddc844c2126bb61f5606c9701ced43a73607994dd7e88cfe84ac66f8f356c260",
+    "third_party/mochizuki/windows/src/core/nr_frame_reuse_policy.hpp": "4fe492d33ca74a053654bd1706cda7efb096367f496eab20c288b937cce46cf4",
+    "tools/dx9-x86/bridge.h": "0274b55cac6937744f5c7ea4ab826bef44f8063adeb75b700315ebd47994369a",
+    "tools/dx9-x86/host.cpp": "9a880f49859ef7b63def04a16d6bad326c57a6d105c558ebb587bdb4d737d5c3",
+    "tools/dx9-x86/proxy.cpp": "cfa9807d32eb9f7e862c33f8c90b33044e78446d409e86f90978a536c0921fd6"
+  }
+}
