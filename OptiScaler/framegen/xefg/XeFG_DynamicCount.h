@@ -1,5 +1,9 @@
 #pragma once
 
+// 2.1.22: refresh-rate retry adapted from janblade #496 (8ac0b2e74, GPL-3.0,
+// Michael Robles 045092fc). Only the dynamic "at least" picker needs this.
+// No change to fixed multipliers, limits, pacing, low latency or 1X selection.
+
 #include <algorithm>
 #include <cmath>
 
@@ -182,6 +186,18 @@ class XeFG_DynamicCount
             _upHold = Hold {};
         }
 
+        // Wait a full minute before forgetting failed refresh-rate probes: a
+        // scene oscillating between light and heavy must not restart the timer.
+        for (int from = 2; from < kSteps; ++from)
+        {
+            auto& step = _steps[from];
+            if (step.trialSinceMs >= 0.0 && nowMs - step.trialSinceMs >= 60000.0)
+            {
+                step.trialSinceMs = -1.0;
+                DownHeld(from - 1, step.trialBefore);
+            }
+        }
+
         // A change is judged on the frames after the ones still in flight for the old count; nothing else is decided
         // meanwhile.
         if (_check != Check::None)
@@ -257,7 +273,7 @@ class XeFG_DynamicCount
                     LearnFree(count, capped);
 
                 if (_check == Check::Down)
-                    DownHeld(count);
+                    DownHeld(count, _checkBefore);
                 else
                     UpHeld(count, mean, nowMs);
             }
@@ -284,7 +300,7 @@ class XeFG_DynamicCount
                     return count;
 
                 Learn(count, mean);
-                DownHeld(count);
+                DownHeld(count, _checkBefore);
 
                 if (unreached)
                     LearnCap(mean, nowMs);
@@ -340,6 +356,8 @@ class XeFG_DynamicCount
                 // So soon after a step down, that step down didn't hold after all.
                 if (_lastDownMs >= 0.0 && nowMs - _lastDownMs < kDownHoldsMs && _lastDownFrom == count + 1)
                     FailedDown(count + 1, nowMs, false, _lastDownBefore);
+                else if (const auto& step = StepFrom(count + 1); step.trialSinceMs >= 0.0)
+                    FailedDown(count + 1, nowMs, false, step.trialBefore);
 
                 return Change(count + 1, nowMs, Reason::Up, Check::Up, presented);
             }
@@ -380,8 +398,19 @@ class XeFG_DynamicCount
         const bool worthTry = unreached && (!costKnown || hidden || lower >= keep);
         const bool tryDown = canDown && (capTest || hidden || worthTry || lower >= needed * tryShare);
 
-        if (Held(_tryHold, tryDown && !knownBad, nowMs) >= down.backoffMs)
+        // With only part of V-Sync visible, the estimate for one step down
+        // can stay too low indefinitely. Never add a probe under an FPS limit.
+        const bool refreshProbe = canDown && !toOff && rounding == (int) Rounding::Up &&
+                                  s.limitFps <= 0.0 && atCap(s.refreshFps) && sinceChange >= 15000.0;
+        if (Held(_tryHold, (tryDown || refreshProbe) && !knownBad, nowMs) >= down.backoffMs)
+        {
+            if (!tryDown)
+            {
+                down.trialSinceMs = nowMs;
+                down.trialBefore = presented;
+            }
             return Change(count - 1, nowMs, Reason::Probe, Check::Down, presented);
+        }
 
         return count;
     }
@@ -399,6 +428,8 @@ class XeFG_DynamicCount
         _tryHold = Hold {};
         _upHold = Hold {};
         _lastDownMs = -1.0;
+        for (auto& step : _steps)
+            step.trialSinceMs = -1.0;
         _check = Check::None;
         _fresh = true;
     }
@@ -530,6 +561,8 @@ class XeFG_DynamicCount
             // So soon after a step down, that step down didn't hold after all.
             if (_lastDownMs >= 0.0 && nowMs - _lastDownMs < kDownHoldsMs && _lastDownFrom == count + 1)
                 FailedDown(count + 1, nowMs, false, _lastDownBefore);
+            else if (const auto& step = StepFrom(count + 1); step.trialSinceMs >= 0.0)
+                FailedDown(count + 1, nowMs, false, step.trialBefore);
 
             return Change(count + 1, nowMs, Reason::Up, Check::Up, presented);
         }
@@ -583,9 +616,11 @@ class XeFG_DynamicCount
     }
 
     // A step down holds where it failed before: that failure is history. One that holds at a lighter load leaves it.
-    void DownHeld(int count)
+    void DownHeld(int count, double before)
     {
-        if (Step& held = StepFrom(count + 1); held.failFps <= 0.0 || _checkBefore <= held.failFps * kLighter)
+        if (StepFrom(count + 1).trialSinceMs >= 0.0)
+            return;
+        if (Step& held = StepFrom(count + 1); held.failFps <= 0.0 || before <= held.failFps * kLighter)
             held = Step {};
     }
 
@@ -618,6 +653,8 @@ class XeFG_DynamicCount
     {
         double backoffMs = kMinBackoffMs;
         double blockedUntilMs = 0.0;
+        double trialSinceMs = -1.0;
+        double trialBefore = 0.0;
         double failFps = 0.0; // presented at this count when its step down failed
     };
 
@@ -629,7 +666,9 @@ class XeFG_DynamicCount
     void FailedDown(int from, double nowMs, bool farShort, double fromFps)
     {
         Step& step = StepFrom(from);
-        step.backoffMs = std::min(step.backoffMs * (farShort ? 4.0 : 2.0), kMaxBackoffMs);
+        const double ceiling = step.trialSinceMs >= 0.0 ? 600000.0 : kMaxBackoffMs;
+        step.trialSinceMs = -1.0;
+        step.backoffMs = std::min(step.backoffMs * (farShort ? 4.0 : 2.0), ceiling);
         step.blockedUntilMs = nowMs + step.backoffMs;
         step.failFps = fromFps;
         _lastDownMs = -1.0;
