@@ -22,8 +22,13 @@ function Get-LmPackageIndex([string]$Root) {
         throw 'SHA256SUMS.txt eksik. ZIP dosyasını boş bir klasöre yeniden çıkarın.'
     }
     $listed = @{}
+    $lineNumber = 0
     foreach ($line in [IO.File]::ReadAllLines($index)) {
-        if ($line -notmatch '^([a-f0-9]{64}) \*([A-Za-z0-9_./-]+)$') { throw 'SHA256SUMS.txt satırı geçersiz.' }
+        ++$lineNumber
+        # The manifest uses ASCII. Never fold I/i using the user's regional settings.
+        if ($line -cnotmatch '^([a-fA-F0-9]{64}) \*([A-Za-z0-9_./-]+)$') {
+            throw "SHA256SUMS.txt satırı geçersiz. Satır numarası: $lineNumber"
+        }
         $hash = $Matches[1]
         $name = $Matches[2]
         if ($name -match '(^|/)(\.*|[^/]*\.)(/|$)' -or $listed.ContainsKey($name)) {

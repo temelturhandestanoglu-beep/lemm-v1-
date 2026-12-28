@@ -192,7 +192,8 @@ function Get-MochizukiPackageFiles([string]$root) {
     $entries = [IO.File]::ReadAllLines($manifest)
     $tracked = $entries -contains '# Lemmylevni-owned-v1'
     foreach ($line in $entries) {
-        if ($line -notmatch '^([a-f0-9]{64}) \*(MochizukiNrRuntime\.dll|OpenFgRuntime\.dll|OpenSrRuntime\.dll|(dlssnr-amd|openfg|opensr|OptiScaler)[\\/][A-Za-z0-9_.\\/-]+)$') { continue }
+        # Keep legacy prefix matching, but parse the ASCII path without regional I/i folding.
+        if ($line -notmatch '^([a-f0-9]{64}) \*(MochizukiNrRuntime\.dll|OpenFgRuntime\.dll|OpenSrRuntime\.dll|(dlssnr-amd|openfg|opensr|OptiScaler)[\\/](?-i:[A-Za-z0-9_.\\/-]+))$') { continue }
         $hash = $Matches[1]
         $rel = $Matches[2]
         if ($rel -match '(^|[\\/])\.\.([\\/]|$)') { continue }
