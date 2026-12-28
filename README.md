@@ -1,5 +1,7 @@
 # OpenNR OptiScaler
 
+[Lemmylevni 2.1.22 çalışma dizini, testler ve kurulum](evidence/2.1.22/README.md)
+
 An [OptiScaler](https://github.com/optiscaler/OptiScaler) fork for AMD Radeon cards, part of the OpenNR project. Games
 that ask for DLSS get NVIDIA's DLSS 5 neural rendering (NR) networks and DLSS Ray Reconstruction, run on AMD hardware
 by open and community runtimes. Everything else OptiScaler does (FSR, XeSS, frame generation, spoofing) is still here.
