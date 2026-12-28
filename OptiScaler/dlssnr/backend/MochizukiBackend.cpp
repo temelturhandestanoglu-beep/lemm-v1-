@@ -151,6 +151,16 @@ void FillMochizukiControls(const Config& cfg, MochizukiNrControls& c)
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
+    // Legacy numeric -1 reached the network as zero. A separate, explicit opt-in selects the
+    // engine sentinel without rewriting either legacy -1 or the user's stored manual amount.
+    if (cfg.MochizukiRenoSkinStructureEngineAuto.value_or_default())
+        c.reno_skin_structure = -1.f;
+    if (cfg.MochizukiRenoPass2SkinEngineAuto.value_or_default())
+        c.reno_pass_skin_structure_0 = -1.f;
+    if (cfg.MochizukiRenoPass3SkinEngineAuto.value_or_default())
+        c.reno_pass_skin_structure_1 = -1.f;
+    if (cfg.MochizukiRenoPass4SkinEngineAuto.value_or_default())
+        c.reno_pass_skin_structure_2 = -1.f;
     // An explicit choice wins over dormant legacy preferences. The Extrapolation switch
     // retains priority on hand-edited profiles. Out-of-range variants follow the old route.
     if (c.reno_passes_mode == 1u)

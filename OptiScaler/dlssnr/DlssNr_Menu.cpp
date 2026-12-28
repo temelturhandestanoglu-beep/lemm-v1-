@@ -525,6 +525,11 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
         if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation" ||
             key == "MochizukiRenoFastVariant")
             return false; // All three settings belong to the single pass-mode picker.
+        if ((key == "MochizukiRenoSkinStructure" && config->MochizukiRenoSkinStructureEngineAuto.value_or_default()) ||
+            (key == "MochizukiRenoPass2Skin" && config->MochizukiRenoPass2SkinEngineAuto.value_or_default()) ||
+            (key == "MochizukiRenoPass3Skin" && config->MochizukiRenoPass3SkinEngineAuto.value_or_default()) ||
+            (key == "MochizukiRenoPass4Skin" && config->MochizukiRenoPass4SkinEngineAuto.value_or_default()))
+            return false;
         if (!only.empty())
             return key == only;
         if (group != wanted || key == skip || key.starts_with("MochizukiFrameReuse"))

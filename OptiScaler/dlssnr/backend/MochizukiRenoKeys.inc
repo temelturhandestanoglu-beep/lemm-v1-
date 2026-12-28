@@ -167,6 +167,15 @@ MZR_U(MochizukiRenoPassesMode, 0u, 0, 1, 2, "Passes mode", reno_passes_mode,
       "Real passes run in sequence. Sade alternates two stages. Extrapolation strengthens a single pass.")
 // A separate, host-only preference. Older profiles saved FastMethod=0 even for the shared pair.
 #ifndef MZR_RUNTIME_FIELDS_ONLY
+MZR_B(MochizukiRenoSkinStructureEngineAuto, false, 0, 1, 1, "Engine skin structure", host_only,
+      "Follow local structure when masking skin. The saved manual amount is retained.")
+MZR_B(MochizukiRenoPass2SkinEngineAuto, false, 0, 1, 3, "Engine skin structure", host_only,
+      "Follow local structure when masking skin. The saved manual amount is retained.")
+MZR_B(MochizukiRenoPass3SkinEngineAuto, false, 0, 1, 4, "Engine skin structure", host_only,
+      "Follow local structure when masking skin. The saved manual amount is retained.")
+MZR_B(MochizukiRenoPass4SkinEngineAuto, false, 0, 1, 5, "Engine skin structure", host_only,
+      "Follow local structure when masking skin. The saved manual amount is retained.")
+
 MZR_B(MochizukiRenoFastUseExtrapolation, false, 0, 1, 2, "Fast extrapolation", host_only,
       "Use one model run and strengthen its change with the pass strength slider.")
 // 0 keeps the profile from 2.1.18 through Test 3. Never revive a dormant FastMethod value.
