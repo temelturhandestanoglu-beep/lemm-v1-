@@ -136,7 +136,9 @@ void PrepareLogger()
                         logPath = Util::ExePath().parent_path() / L"OptiScaler.log";
                 }
 
-                auto file_sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(logPath, true);
+                // Never truncate the fault journal if a user picked its name as the normal log.
+                const bool truncate = _wcsicmp(logPath.filename().c_str(), L"OptiScaler.crash.log") != 0;
+                auto file_sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(logPath, truncate);
                 file_sink->set_level(spdlog::level::level_enum::trace);
 #ifdef LOG_ASYNC
                 file_sink->set_pattern("%H:%M:%S.%f\t%L\t%v");

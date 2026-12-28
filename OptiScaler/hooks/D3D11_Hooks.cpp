@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <misc/Fault222.h>
 #include <mutex>
 #include "D3D11_Hooks.h"
 
@@ -94,6 +95,7 @@ static inline D3D11_FILTER UpgradeToAF(D3D11_FILTER f)
 
 static void HookToDeviceLocal(ID3D11Device* InDevice)
 {
+    Fault222::NoteDevice(InDevice);
     if (InDevice == nullptr)
         return;
 

@@ -55,6 +55,8 @@ if 'void RunWithStackHeadroom(' in header:
     helper += selected(source('Util.cpp'), 'namespace\n{\nstruct StackSwitch', 'void Util::SetFlagEnvVar(')
 
 program = Path(__file__).with_suffix('.inc').read_text(encoding='utf-8')
+if 'FrameStackHeadroom' in helper:
+    program = '#define FRAME_222 1\n' + program
 program = program.replace('@HELPER@', helper).replace('@INIT@', expression)
 with tempfile.TemporaryDirectory() as temp:
     directory = Path(temp)

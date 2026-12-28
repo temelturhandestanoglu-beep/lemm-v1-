@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <misc/Fault222.h>
 #include <dlssnr/DlssNrFeature_Vk.h>
 #include <dlssnr/amd/VulkanSeam.h>
 #include "Util.h"
@@ -791,7 +792,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_GetScratchBufferSize(NVSDK_NGX_F
     return NVSDK_NGX_Result_Success;
 }
 
-NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice, VkCommandBuffer InCmdList,
+static NVSDK_NGX_Result VULKAN_CreateFeature1Impl(VkDevice InDevice, VkCommandBuffer InCmdList,
                                                                NVSDK_NGX_Feature InFeatureID,
                                                                NVSDK_NGX_Parameter* InParameters,
                                                                NVSDK_NGX_Handle** OutHandle)
@@ -948,7 +949,19 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice
     return discard();
 }
 
-NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature(VkCommandBuffer InCmdBuffer,
+NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice, VkCommandBuffer InCmdList,
+                                                               NVSDK_NGX_Feature InFeatureID,
+                                                               NVSDK_NGX_Parameter* InParameters,
+                                                               NVSDK_NGX_Handle** OutHandle)
+{
+    const auto result = Util::RunWithStackHeadroom(
+        [&] { return VULKAN_CreateFeature1Impl(InDevice, InCmdList, InFeatureID, InParameters, OutHandle); });
+    if (result == NVSDK_NGX_Result_Success && OutHandle && *OutHandle)
+        Fault222::journal.Feature(GetTickCount64(), 13, static_cast<unsigned>(InFeatureID), (*OutHandle)->Id, true);
+    return result;
+}
+
+static NVSDK_NGX_Result VULKAN_CreateFeatureImpl(VkCommandBuffer InCmdBuffer,
                                                               NVSDK_NGX_Feature InFeatureID,
                                                               NVSDK_NGX_Parameter* InParameters,
                                                               NVSDK_NGX_Handle** OutHandle)
@@ -982,7 +995,16 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature(VkCommandBuffer In
     return NVSDK_NGX_VULKAN_CreateFeature1(vkDevice, InCmdBuffer, InFeatureID, InParameters, OutHandle);
 }
 
-NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
+NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature(VkCommandBuffer InCmdBuffer,
+                                                              NVSDK_NGX_Feature InFeatureID,
+                                                              NVSDK_NGX_Parameter* InParameters,
+                                                              NVSDK_NGX_Handle** OutHandle)
+{
+    return Util::RunWithStackHeadroom(
+        [&] { return VULKAN_CreateFeatureImpl(InCmdBuffer, InFeatureID, InParameters, OutHandle); });
+}
+
+static NVSDK_NGX_Result VULKAN_ReleaseFeatureImpl(NVSDK_NGX_Handle* InHandle)
 {
     if (!InHandle)
         return NVSDK_NGX_Result_Success;
@@ -1053,7 +1075,17 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_ReleaseFeature(NVSDK_NGX_Handle*
     return NVSDK_NGX_Result_Success;
 }
 
-NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(VkCommandBuffer InCmdList,
+NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
+{
+    const auto id = InHandle ? InHandle->Id : 0;
+    const auto result = Util::RunWithStackHeadroom(
+        [&] { return VULKAN_ReleaseFeatureImpl(InHandle); }, Util::FrameStackHeadroom);
+    if (result == NVSDK_NGX_Result_Success && id)
+        Fault222::journal.Feature(GetTickCount64(), 13, 0, id, false);
+    return result;
+}
+
+static NVSDK_NGX_Result VULKAN_EvaluateFeatureImpl(VkCommandBuffer InCmdList,
                                                                 const NVSDK_NGX_Handle* InFeatureHandle,
                                                                 NVSDK_NGX_Parameter* InParameters,
                                                                 PFN_NVSDK_NGX_ProgressCallback InCallback)
@@ -1217,6 +1249,15 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(VkCommandBuffer 
     if (upscaleResult && !bridged && !nrInsideFeature)
         DlssNr::EvaluateAfterUpscaleVk(InCmdList, InParameters, vkInstance, vkPD, vkDevice);
     return upscaleResult ? NVSDK_NGX_Result_Success : NVSDK_NGX_Result_Fail;
+}
+
+NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(VkCommandBuffer InCmdList,
+                                                                const NVSDK_NGX_Handle* InFeatureHandle,
+                                                                NVSDK_NGX_Parameter* InParameters,
+                                                                PFN_NVSDK_NGX_ProgressCallback InCallback)
+{
+    return Util::RunWithStackHeadroom(
+        [&] { return VULKAN_EvaluateFeatureImpl(InCmdList, InFeatureHandle, InParameters, InCallback); }, Util::FrameStackHeadroom);
 }
 
 NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_Shutdown(void)

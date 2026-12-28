@@ -28,9 +28,9 @@ def method(source, name):
 
 provider = (up/"FeatureProvider_Vk.cpp").read_text()
 nv = (root/"inputs/NVNGX_DLSS_Vk.cpp").read_text()
-release = method(nv,"NVSDK_NGX_Result NVSDK_NGX_VULKAN_ReleaseFeature(")
-evaluate = method(nv,"NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(")
-createVk = method(nv,"NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(")
+release = method(nv,"NVSDK_NGX_Result VULKAN_ReleaseFeatureImpl(")
+evaluate = method(nv,"NVSDK_NGX_Result VULKAN_EvaluateFeatureImpl(")
+createVk = method(nv,"NVSDK_NGX_Result VULKAN_CreateFeature1Impl(")
 assert "VkContexts[" not in release + evaluate, "missing Vulkan handle was inserting an empty context"
 assert "if (!deviceContext)" in evaluate and evaluate.index("if (!deviceContext)")<evaluate.index("UpscalerInputsVk::UpscaleStart")
 assert "if (!InParameters)" in evaluate

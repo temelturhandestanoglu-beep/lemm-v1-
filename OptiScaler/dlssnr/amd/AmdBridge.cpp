@@ -215,7 +215,11 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
     if (b)
         b->Submitted(q, n, c);
 }
-void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c) { ExecuteBatch(q, n, c); }
+void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
+{
+    // OpenNR bdffd21fe72: submissions may originate on a short game worker stack.
+    Util::RunWithStackHeadroom([&] { ExecuteBatch(q, n, c); }, Util::FrameStackHeadroom);
+}
 void NTAPI Exit(LONG code)
 {
     // The game's other threads still run until exitOriginal terminates them. From here on Run passes the

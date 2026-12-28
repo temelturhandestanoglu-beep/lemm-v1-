@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <cstring>
 #include "FSR3_Dx12_FG.h"
 #include "Upscaler_Inputs.h"
 
@@ -593,7 +594,7 @@ hkffxFrameInterpolationContextCreate(FfxFrameInterpolationContext* context,
 
     State::Instance().currentFG->CreateContext(_device, _fgConst);
 
-    *context = {};
+    std::memset(context, 0, sizeof(*context)); // OpenNR 6e43f90afd7: 512 KiB in place
     context->data[0] = fgContext;
 
     return Fsr3::FFX_OK;

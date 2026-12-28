@@ -737,16 +737,16 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
     {
         LOG_ERROR("Original present result: {:X}", (UINT) presentResult);
 
-        if (presentResult == DXGI_ERROR_DEVICE_REMOVED)
+        if (presentResult == DXGI_ERROR_DEVICE_REMOVED || presentResult == DXGI_ERROR_DEVICE_RESET)
         {
             if (isD3D11)
             {
                 if (State::Instance().currentD3D11Device != nullptr)
-                    Util::GetDeviceRemovedReason(State::Instance().currentD3D11Device);
+                    Util::GetDeviceRemovedReason(State::Instance().currentD3D11Device, presentResult);
             }
             else if (State::Instance().currentD3D12Device != nullptr)
             {
-                Util::GetDeviceRemovedReason(State::Instance().currentD3D12Device);
+                Util::GetDeviceRemovedReason(State::Instance().currentD3D12Device, presentResult);
             }
         }
     }
@@ -1219,7 +1219,9 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::Present(UINT SyncInterval, UIN
 
     if ((Flags & DXGI_PRESENT_TEST) == 0)
     {
-        result = LocalPresent(_real, SyncInterval, Flags, nullptr, _device, _handle, _uwp, _singlePresentQueue);
+        result = Util::RunWithStackHeadroom(
+            [&] { return LocalPresent(_real, SyncInterval, Flags, nullptr, _device, _handle, _uwp, _singlePresentQueue); },
+            Util::FrameStackHeadroom);
 
         // When Reflex can't be used to limit, sleep in present
         // DXVK's DXGI presents through Vulkan where the limiter already sleeps
@@ -1434,8 +1436,8 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers(UINT BufferCount
     if (result == S_OK && _real->GetDesc(&State::Instance().currentSwapchainDesc) != S_OK)
         LOG_WARN("Can't get swapchain desc!");
 
-    if (result == DXGI_ERROR_DEVICE_REMOVED && State::Instance().currentD3D12Device != nullptr)
-        Util::GetDeviceRemovedReason(State::Instance().currentD3D12Device);
+    if ((result == DXGI_ERROR_DEVICE_REMOVED || result == DXGI_ERROR_DEVICE_RESET) && State::Instance().currentD3D12Device != nullptr)
+        Util::GetDeviceRemovedReason(State::Instance().currentD3D12Device, result);
 
 #ifdef DXGI_DEBUG_ENABLED
     if (result != S_OK)
@@ -1597,7 +1599,9 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::Present1(UINT SyncInterval, UI
 
     if ((Flags & DXGI_PRESENT_TEST) == 0)
     {
-        result = LocalPresent(_real1, SyncInterval, Flags, pPresentParameters, _device, _handle, _uwp, _singlePresentQueue);
+        result = Util::RunWithStackHeadroom(
+            [&] { return LocalPresent(_real1, SyncInterval, Flags, pPresentParameters, _device, _handle, _uwp, _singlePresentQueue); },
+            Util::FrameStackHeadroom);
 
         // When Reflex can't be used to limit, sleep in present
         // DXVK's DXGI presents through Vulkan where the limiter already sleeps
@@ -1923,8 +1927,8 @@ HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1(UINT BufferCoun
     if (result == S_OK && _real->GetDesc(&State::Instance().currentSwapchainDesc) != S_OK)
         LOG_WARN("Can't get swapchain desc!");
 
-    if (result == DXGI_ERROR_DEVICE_REMOVED && State::Instance().currentD3D12Device != nullptr)
-        Util::GetDeviceRemovedReason(State::Instance().currentD3D12Device);
+    if ((result == DXGI_ERROR_DEVICE_REMOVED || result == DXGI_ERROR_DEVICE_RESET) && State::Instance().currentD3D12Device != nullptr)
+        Util::GetDeviceRemovedReason(State::Instance().currentD3D12Device, result);
 
 #ifdef DXGI_DEBUG_ENABLED
     if (result != S_OK)

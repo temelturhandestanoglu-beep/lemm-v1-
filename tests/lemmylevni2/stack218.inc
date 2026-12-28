@@ -20,7 +20,13 @@ using DWORD = unsigned;
 constexpr int FALSE = 0, ERROR_SUCCESS = 0, FIBER_FLAG_FLOAT_SWITCH = 1;
 static size_t available;
 static void* current;
-static int root, child;
+static int root, child, creations;
+using BOOLEAN = unsigned char;
+#define NTAPI
+static BOOLEAN exiting() { return 0; }
+int GetModuleHandleW(const wchar_t*) { return 0; }
+auto GetProcAddress(int, const char*) { return &exiting; }
+struct ResumeRoot {};
 static void (*proc)(void*);
 static void* data;
 static void GetCurrentThreadStackLimits(ULONG_PTR* lo, ULONG_PTR* hi)
@@ -42,6 +48,7 @@ bool ConvertFiberToThread() { assert(current == &root); current = nullptr; retur
 void* CreateFiberEx(size_t commit, size_t reserve, DWORD flag, void (*f)(void*), void* p)
 {
     assert(current == &root && commit == 65536 && reserve == 2097152 && flag == FIBER_FLAG_FLOAT_SWITCH);
+    ++creations;
     proc = f;
     data = p;
     return &child;
@@ -53,12 +60,15 @@ void SwitchToFiber(void* fiber)
     {
         auto saved = available;
         available = 2097152;
-        proc(data);
+        // A real child suspends until resumed. Unwind only the mock
+        // scheduler here, outside StackSwitchProc's callback try block.
+        try { proc(data); } catch (ResumeRoot&) {}
         available = saved;
         assert(current == &root);
     }
+    else throw ResumeRoot {};
 }
-void DeleteFiber(void* fiber) { assert(current == &root && fiber == &child); }
+void DeleteFiber(void* fiber) { assert(current != &child && fiber == &child); }
 #endif
 
 namespace spdlog { template <typename... T> void info(T&&...) {} }
@@ -129,6 +139,19 @@ static DWORD WINAPI probe(void* state)
     assert(init() && calls == 4 && activeFiber() == original);
     mode = 3;
     assert(!init() && calls == 5 && activeFiber() == original);
+#ifdef FRAME_222
+    auto previous = activeFiber();
+    mode = 0;
+    for (int frame = 0; frame < 90; ++frame)
+    {
+        assert(Util::RunWithStackHeadroom([] { return InitInternal(17, 23); }, Util::FrameStackHeadroom));
+        assert(activeFiber() == previous);
+    }
+    assert(init() && calls == 96);
+#ifndef _WIN32
+    assert(creations == 1);
+#endif
+#endif
     if (scenario == 1)
         assert(ConvertFiberToThread());
     return 0;

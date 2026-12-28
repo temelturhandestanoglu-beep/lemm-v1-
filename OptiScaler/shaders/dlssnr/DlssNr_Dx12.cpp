@@ -3,6 +3,8 @@
 #include <dlssnr/backend/Selector.h>
 #include <dlssnr/amd/GraphicsTracker.h>
 #include <dlssnr/amd/GraphicsRestoreDx12.h>
+#include <dlssnr/amd/SnapshotLease222.h>
+#include <optional>
 #include <dlssnr/amd/GraphicsInvocation.h>
 
 #include <dlssnr/NrActivity.h>
@@ -1781,9 +1783,8 @@ struct ScopedNrStateEnvelope
     const bool conditionalReplay;
     AmdPreSr::GraphicsSnap::ScopedGraphicsInvocation invocation;
     bool froze = false;
-    std::unique_ptr<AmdPreSr::GraphicsSnap::ScopedCaptureSuppression> suppression;
-    AmdPreSr::GraphicsSnap::GraphicsSnapshot frozen {};
-    AmdPreSr::GraphicsSnap::RestorePlan restorePlan {};
+    AmdPreSr::GraphicsSnap::SnapshotLease222 scratch;
+    std::optional<AmdPreSr::GraphicsSnap::ScopedCaptureSuppression> suppression;
 
     explicit ScopedNrStateEnvelope(ID3D12GraphicsCommandList* c, bool replayOnlyIfRecorded = false)
         : cmd(c), previousTracking(D3D12Hooks::IsRootSignatureTrackingEnabled()),
@@ -1796,7 +1797,15 @@ struct ScopedNrStateEnvelope
         auto& d = invocation.state;
         d.requested = Config::Instance()->AmdGraphicsWait.value_or_default() != 0;
         d.listType = static_cast<uint32_t>(c->GetType());
-        AmdPreSr::GraphicsSnap::GraphicsSnapshot candidate {};
+        if (!scratch)
+        {
+            // The existing compute-only fallback leaves capture enabled.
+            d.reason = "snapshot_allocation";
+            AmdPreSr::GraphicsSnap::g_restoreArmed = false;
+            return;
+        }
+        auto& candidate = scratch->candidate;
+        auto& frozen = scratch->frozen;
         tracker.CopyState(listId, candidate, d.generation, d.generationKnown);
         d.predDisabled = candidate.predication.IsDisabled();
         d.renderPassIdle = !tracker.IsRenderPassUnsafe(listId);
@@ -1828,7 +1837,7 @@ struct ScopedNrStateEnvelope
         }
         if (froze)
         {
-            froze = AmdPreSr::GraphicsSnap::BuildRestorePlan(frozen, restorePlan);
+            froze = AmdPreSr::GraphicsSnap::BuildRestorePlan(frozen, scratch->plan);
             d.planned = froze;
             if (!froze)
                 d.reason = "restore_plan_failed";
@@ -1838,15 +1847,15 @@ struct ScopedNrStateEnvelope
         // Only hide temporary bindings when a full replay will put them back.
         // Compute fallback may leave its state bound (legacy restore is optional),
         // so its hooks must keep the tracker aligned with the actual list.
-        suppression = std::make_unique<AmdPreSr::GraphicsSnap::ScopedCaptureSuppression>(listId, froze);
+        suppression.emplace(listId, froze);
     }
 
     ~ScopedNrStateEnvelope()
     {
         const bool replay = !conditionalReplay || invocation.state.commandsRecorded;
-        const bool restoredGraphics = replay && froze && restorePlan.count;
+        const bool restoredGraphics = replay && froze && scratch->plan.count;
         if (restoredGraphics)
-            AmdPreSr::GraphicsSnap::ApplyRestorePlan(cmd, frozen, restorePlan);
+            AmdPreSr::GraphicsSnap::ApplyRestorePlan(cmd, scratch->frozen, scratch->plan);
         AmdPreSr::GraphicsSnap::g_restoreArmed = previousArmed;
         // Avoid stacking Opti's compute RestoreRoot on top of a full graphics replay.
         if (replay && !restoredGraphics)

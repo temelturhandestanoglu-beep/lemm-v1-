@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <misc/Fault222.h>
 #include <misc/FrameAudit221.h>
 #include "D3D12_Hooks.h"
 #include <dlssnr/Creation217.h>
@@ -3068,6 +3069,7 @@ static HRESULT hkD3D12GetInterface(REFCLSID rclsid, REFIID riid, void** ppvDebug
 
 static void HookToDevice(ID3D12Device* InDevice)
 {
+    Fault222::NoteDevice(InDevice);
     // Two threads making their first devices: the second took the hooked functions for the original ones
     static std::recursive_mutex hookMutex;
     std::scoped_lock lock(hookMutex);

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <misc/Fault222.h>
 #include <psapi.h>
 #include <atomic>
 #include <cwchar>
@@ -1634,7 +1635,12 @@ static bool IsSecondCopy()
     std::swprintf(name, 64, L"Local\\OptiScaler-%lu", GetCurrentProcessId());
     HANDLE handle = CreateMutexW(nullptr, FALSE, name);
     if (!handle)
-        return false;
+    {
+        // An existing marker can be denied by its DACL or be of a
+        // different object type. Do not start competing hook sets.
+        const DWORD error = GetLastError();
+        return error == ERROR_ACCESS_DENIED || error == ERROR_INVALID_HANDLE;
+    }
     if (GetLastError() == ERROR_ALREADY_EXISTS)
     {
         CloseHandle(handle);
@@ -1889,6 +1895,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
             Config::Instance()->LogLevel.set_volatile_value(1);
 #endif
 
+        Fault222::Start(hModule, &Kernel32Proxy::CreateFileW_);
         PrepareLogger();
 
         spdlog::warn("{0} loaded", BuildInfo::ProductName());
@@ -2301,6 +2308,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
     }
 
     case DLL_PROCESS_DETACH:
+        Fault222::Stop();
         State::Instance().isShuttingDown = true;
 
         // Unhooking and cleaning stuff causing issues during shutdown.
@@ -2330,10 +2338,13 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
             NtdllProxy::FreeLibrary_Ldr(v);
         }
 
-        spdlog::info("");
-        spdlog::info("DLL_PROCESS_DETACH");
-        spdlog::info("Unloading OptiScaler");
-        CloseLogger();
+        if (!_passThruMode)
+        {
+            spdlog::info("");
+            spdlog::info("DLL_PROCESS_DETACH");
+            spdlog::info("Unloading OptiScaler");
+            CloseLogger();
+        }
         if (primaryProxy)
             CloseHandle(primaryProxy);
 

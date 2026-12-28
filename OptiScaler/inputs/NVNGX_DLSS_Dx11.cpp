@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <misc/Fault222.h>
 
 #include "Config.h"
 #include "Util.h"
@@ -558,7 +559,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_GetScratchBufferSize(NVSDK_NGX_Fe
 
 #pragma region NVSDK_NGX_D3D11 Feature
 
-NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_CreateFeature(ID3D11DeviceContext* InDevCtx,
+static NVSDK_NGX_Result D3D11_CreateFeatureImpl(ID3D11DeviceContext* InDevCtx,
                                                              NVSDK_NGX_Feature InFeatureID,
                                                              NVSDK_NGX_Parameter* InParameters,
                                                              NVSDK_NGX_Handle** OutHandle)
@@ -664,7 +665,19 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_CreateFeature(ID3D11DeviceContext
     return NVSDK_NGX_Result_Success;
 }
 
-NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
+NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_CreateFeature(ID3D11DeviceContext* InDevCtx,
+                                                             NVSDK_NGX_Feature InFeatureID,
+                                                             NVSDK_NGX_Parameter* InParameters,
+                                                             NVSDK_NGX_Handle** OutHandle)
+{
+    const auto result = Util::RunWithStackHeadroom(
+        [&] { return D3D11_CreateFeatureImpl(InDevCtx, InFeatureID, InParameters, OutHandle); });
+    if (result == NVSDK_NGX_Result_Success && OutHandle && *OutHandle)
+        Fault222::journal.Feature(GetTickCount64(), 11, static_cast<unsigned>(InFeatureID), (*OutHandle)->Id, true);
+    return result;
+}
+
+static NVSDK_NGX_Result D3D11_ReleaseFeatureImpl(NVSDK_NGX_Handle* InHandle)
 {
     if (!InHandle)
         return NVSDK_NGX_Result_Success;
@@ -724,6 +737,16 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_ReleaseFeature(NVSDK_NGX_Handle* 
     return NVSDK_NGX_Result_Success;
 }
 
+NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
+{
+    const auto id = InHandle ? InHandle->Id : 0;
+    const auto result = Util::RunWithStackHeadroom(
+        [&] { return D3D11_ReleaseFeatureImpl(InHandle); }, Util::FrameStackHeadroom);
+    if (result == NVSDK_NGX_Result_Success && id)
+        Fault222::journal.Feature(GetTickCount64(), 11, 0, id, false);
+    return result;
+}
+
 NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_GetFeatureRequirements(
     IDXGIAdapter* Adapter, const NVSDK_NGX_FeatureDiscoveryInfo* FeatureDiscoveryInfo,
     NVSDK_NGX_FeatureRequirement* OutSupported)
@@ -759,7 +782,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_GetFeatureRequirements(
     return NVSDK_NGX_Result_FAIL_FeatureNotSupported;
 }
 
-NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_EvaluateFeature(ID3D11DeviceContext* InDevCtx,
+static NVSDK_NGX_Result D3D11_EvaluateFeatureImpl(ID3D11DeviceContext* InDevCtx,
                                                                const NVSDK_NGX_Handle* InFeatureHandle,
                                                                NVSDK_NGX_Parameter* InParameters,
                                                                PFN_NVSDK_NGX_ProgressCallback InCallback)
@@ -886,6 +909,15 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_EvaluateFeature(ID3D11DeviceConte
     }
 
     return NVSDK_NGX_Result_Success;
+}
+
+NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_EvaluateFeature(ID3D11DeviceContext* InDevCtx,
+                                                               const NVSDK_NGX_Handle* InFeatureHandle,
+                                                               NVSDK_NGX_Parameter* InParameters,
+                                                               PFN_NVSDK_NGX_ProgressCallback InCallback)
+{
+    return Util::RunWithStackHeadroom(
+        [&] { return D3D11_EvaluateFeatureImpl(InDevCtx, InFeatureHandle, InParameters, InCallback); }, Util::FrameStackHeadroom);
 }
 
 #pragma endregion

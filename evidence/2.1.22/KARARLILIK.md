@@ -1,0 +1,34 @@
+# Açılış, yığın ve aygıt kaybı
+
+Karşılaştırma tabanı `9532cdcd5d791e10b106ff6b1c886a3a044bd35a`. Seçilen değişiklikler [OpenNR-OptiScaler](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler/tree/4865ca776168f9d9ecab3a7151ba009a911f0a85) içinden GPL-3.0 koşullarıyla uyarlandı. Mochizuki'nin MIT kaynaklarına aktarım yapılmadı.
+
+## Tetikleyiciler ve kararlar
+
+| Koşul | İlk davranış | Adaydaki önlem | Denetim |
+|---|---|---|---|
+| İkinci proxy aynı süreçte yükleniyor | İki giriş de kancaları kurabiliyordu. Devir yaması işaretçi oluşturma yetkisi yokken ikinci kopyayı ayıramıyordu. | `IsSecondCopy` süreç numarasına göre mutex kullanır. Zaten açık, erişim reddedilmiş veya başka tür bir nesneyle çakışmışsa yalnız dışa aktarımları iletir. İkinci kopya açmadığı günlüğü kapatmaz. | Win32 taklidiyle sahip, ikinci, yeniden yükleme, eski hata kodu, erişim ve tür çakışması. |
+| Sıkıştırılmış EXE henüz Agility yolunu atamamış | D3D12, boş işaretçiyi açılışta okuyabiliyordu. | `AgilityExportsFilled` ile yalnız bu durum ertelenir. `hkD3D12CreateDevice` sırasında hazır olursa bir kez yükseltilir. Eksik dışa aktarım eski kararı değiştirmez. | Eksik, boş ve dolmuş işaretçi, 24 eşzamanlı başvuru, 1 çağrı. |
+| 192 KiB oyun iş parçacığı | `ScopedNrStateEnvelope` içindeki iki görüntü durumu ile geri yükleme planının C++ boyutları toplamı 225.680 bayt. Yalnız bu üç nesne 196.608 baytlık yığın bütçesini aşıyordu. Bu hesap derlenmiş bir oyunun yığın ölçümü değildir. | `SnapshotLease222` her etkin çağrı için ayrı alan alır. Çıkışta tanımlayıcı sahipliğini bırakır. İş parçacığı aynı derinlikteki sonraki çağrıda alanı kullanır. Yetersiz bellekte grafik oynatımı kurulmaz. Liste sıfırlama yerinde kurar. FSR3 bağlamı 512 KiB geçici kopya üretmeden temizlenir. | Eski biçimde boyut denetimi başarısız oldu. Sekiz iş parçacığı × 500 iç içe deneme, istisna ile çıkış, nesne adresinin yeniden kullanımı ve son referans sayısı geçti. |
+| Kısa yığınla oluşturma, çalıştırma, gönderim ve sunum | 2.1.21 yalnız başlangıçtaki belirli çağrıları koruyordu ve geçici fiberi her çağrı sonunda siliyordu. | `RunWithStackHeadroom` aynı iş parçacığında ilk kullanımda 2 MiB fiber ayırır. Oluşturmada 512 KiB, kare çağrılarında 256 KiB ayırma sınırı geçerlidir. DX11, DX12, Vulkan NGX Create/Evaluate/Release, AMD ExecuteBatch ve DXGI Present/Present1 girişleri korumalı. İç içe çağrı kullanımda olan fiberi devralamaz. | Önceki 13 çağrı denetimi, yeni 10 NGX ve 5 gönderim/sunum noktası, normal ve dar yığın, 90 tekrar, hata ve yeniden kurma. |
+| Aygıt kaybından sonra oyunu tekrar başlatma | Normal günlük açılışta boşaltılıyordu. Etkin olmayan CrashSnap kodu bu yol için kanıt sağlamıyordu. | `Fault222` ayrı ve yalnız sona yazılan `OptiScaler.crash.log` dosyasını DLL yanında açar. Her süreç için ilk aygıt kaybı ve ilk uygun modül istisnası ayrı kaydedilir. Hata yazıcısı normal günlük kilidini istemez. | Sekiz iş parçacığında 80.000 olay, kesintisiz sayaç, geçersiz yaş, istisna ve HRESULT biçimleri CPU'da doğrulandı. |
+
+Kaynaklar, OpenNR-OptiScaler açılış değişiklikleri `95bbb7fb0` ve `9f4b0fdda`, [durum görüntüsü](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler/commit/6e43f90afd788b7ec49f7cab29a9ff0a63bafe4a), [fiber](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler/commit/5ddf61671f40f184367cdb2a0a73842195f00100), [gönderim](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler/commit/bdffd21fe7207c4ba7b5404e6d464effff6a37dc), [aygıt yaşı](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler/commit/484649c8bc407df175d28457281bf47699e796d5) ve [günlük](https://github.com/MatheusFerreiraS/OpenNR-OptiScaler/commit/c782f738f6c16ce1174fb44eba922fe040652518).
+
+### Kaydı yorumlama
+
+`tick_ms` makinenin açılışından itibaren milisaniyeyi gösterir. PID ve TID ilgili süreçle iş parçacığını ayırır. `HRESULT` ilk çağrının dönüşüdür. Bu bilgi yoksa aygıtın bildirdiği hata kodu kullanılır. `GetDeviceRemovedReason` aygıttan okunan nedendir. `device_age_ms` aygıtın ilk görüldüğü andan beri geçen süredir. Bilinmeyen yaş açıkça belirtilir. Son sekiz NGX oluşturma ve bırakma işleminde `+` oluşturmayı, `-` bırakmayı belirtir. API kodları 11, 12 ve 13 sırasıyla D3D11, D3D12 ve Vulkan'dır. Eşzamanlı yazılmakta olan olay atlanabilir.
+
+İstisna gözlemcisi yalnız bu DLL içindeki erişim, geçersiz komut ve sayfalama hatalarını kaydeder, oyunun hata işleyicisine müdahale etmez. İlk aşamada görülen bir istisnayı oyun kendisi karşılayabilir. Süreç sonlandırılırsa, disk yazılamazsa, yol çok uzunsa veya istisna başka modüldeyse bu kayıt garanti edilemez. Yığın büyütmek için Windows fiber oluşturamazsa önceki doğrudan çağrı yolu kalır. Bu durumda kullanılabilir alan garantisi yoktur.
+
+## Yeniden eklenmeyen düzeltmeler
+
+- [Janblade #500](https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass/commit/4a3fad5a7a40d2b3feaa95106c7a7550d072e66b). `BridgeWait221`, `BridgeFence220` ve iki `IFeature_*wDx12` uygulaması zaten sonlu bekleme ve işaret değeri doğrulaması yapıyor. DX11 tahsis edici beklemesi başarısız olursa köprü başarısız olarak işaretlenir ve FSR22 geçişi istenir. Vulkan ertelenmiş gönderim geri bildirimi, geç sinyal ve iptal ayrı tutulur. GPU işi kanıtlanamazsa bekleyen kaynaklar süreç sonuna dek kalabilir. Aynı korumaya ikinci bir kuyruk eklenmedi.
+- [Janblade #501](https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass/commit/19b3d39d2335c3be26c1936f759352b1d3095e42). `XeFG_Dx12.cpp` istek için ayarı okur. `Fg221::Transition` yalnız gerçek durum değişikliğinde SDK'yı çağırır. Açma için HUD'sız kare gerekir. Geçici eksiklik kapatma isteği üretmez. Red durumunda uygulanan değer ve XeLL geçişi korunur.
+- FFX menüsünde `FfxVersionsReady`, adları ve kimlikleri denetler. `test_ffx_versions.py` boş/geçersiz listeler, sağlayıcı değişimi, geçersiz kayıtlı seçim ve Vulkan sürücü listesini sınadı.
+- Yükleyicide `LibraryLoadHooks::FreeLibrary` ana DLL'yi koruyor. `NativeWaitHooks::Install` kalıcı adresi olan modülü sabitliyor. İkinci kopya `CheckWorkingMode` içinde özgün DLL'yi bulup ek kancalara geçmeden dönüyor. Bu durum bütün harici yükleyicilerin davranışını doğrulamaz.
+
+## Tekrar çalıştırma
+
+Linux üzerinde `python3 -IB tests/lemmylevni2/<ad>.py` ile `stability222`, `stack218`, `fg221`, `bridge221`, `bridge217`, `test_ffx_versions`, `hot_capture220`, `input217` ve `age502` geçti. Linux yığın ve Win32 denemeleri gerçek Windows çağrılarını benzetir.
+
+Windows'ta MSVC ortamında `python -IB tests/lemmylevni2/stack218.py` gerçek 192 KiB iş parçacığı ve fiberi kullanır. `python -IB tests/lemmylevni2/stability_win222.py` Win32 ad çakışmasını, EXE dışa aktarımını, salt okunur günlük ile dört ayrı sürecin yazmasını ve WARP aygıt kaybını sınar. DLL açılış matrisi ayrıca çalışır. Bunların sonucu ilgili CI kaydından okunmalıdır. Gerçek bir oyundaki yükleyici sırası ve fiziksel sürücü kaybı ayrıca doğrulama gerektirir.
