@@ -148,6 +148,7 @@ class Ghost503
     unsigned char direction = 1;
     bool reverse = false;
     DXGI_FORMAT depthFormat = DXGI_FORMAT_UNKNOWN;
+    UINT sourceFormat = 0;
 
     static void Check(HRESULT hr)
     {
@@ -235,7 +236,9 @@ class Ghost503
             h = f.height;
             continuous = false;
         }
-        continuous = continuous && f.depthInverted == reverse && dw == x && dh == y && depthFormat == format;
+        continuous = continuous && f.depthInverted == reverse && dw == x && dh == y && depthFormat == format &&
+                     sourceFormat == f.depthSourceFormat;
+        sourceFormat = f.depthSourceFormat;
         dw = x;
         dh = y;
         reverse = f.depthInverted;

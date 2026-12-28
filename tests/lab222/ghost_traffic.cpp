@@ -1,6 +1,7 @@
 // Via ghost_traffic.py only. The CPU texture shim counts Load and RWTexture stores, not physical bandwidth.
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -139,8 +140,47 @@ struct Counter
         rows[All].add(pixel);
     }
 };
+// The DX11 capture returns raw Z. Exercise the actual FP32 packing in
+// Slang's translation on a stationary sample, independently of the traffic counters.
+static void PairedDepth503()
+{
+    Texture<float4> src(Original),answer(Answer),out(Output);
+    Texture<float2> flow(Flow);
+    Texture<float> depth(Depth);
+    Texture<uint2> history(Previous),next(Next);
+    const uint2 size(width,height);
+    src.data[0]=float4(0.f,.25f,.5f,1.f);
+    answer.data[0]=float4(.5f,.75f,1.f,.625f);
+    flow.data[0]=float2(0,0);
+    ComputeThreadVaryingInput thread{};
+    for(UINT mode=0;mode<5;++mode)
+    {
+        // Normal and reverse are the same physical jump. Mode 2 is the
+        // rejected interpretation. Mode 3 stays put. Mode 4 has no history.
+        const UINT inverted=mode!=0 && mode!=2;
+        depth.data[0]=mode==0?.88f:mode<=2?.12f:.1f;
+        const float oldZ=mode==2?.9f:.1f;
+        history.data[0]=uint2((std::bit_cast<UINT>(oldZ)&~7u)|4u,0u);
+        current::SLANG_ParameterGroup_Params_0 args{size,size,float2(1,1),float2(0,0),size,mode==4?2u:3u,inverted};
+        current::GlobalParams_0 state{{&src},{&answer},{&flow},{&depth},{&history},{&out},{&next},&args};
+        pixel={};
+        current::ReduceGhost503_Thread(&thread,nullptr,&state);
+        const auto packed=next.data[0].x;
+        const UINT age=packed&7u;
+        const float z=std::bit_cast<float>(packed&~7u);
+        assert(age==((mode==2 || mode==3)?3u:0u) && !next.data[0].y);
+        assert(std::abs(z-(mode==2?.88f:mode<2?.12f:.1f))<1e-6f);
+        for(UINT c=0;c<3;++c)
+            assert(out.data[0][c]==answer.data[0][c]-(age?.234375f:0.f));
+        assert(out.data[0].w==answer.data[0].w);
+        std::printf("DX11 raw mode=%u packed Z=%.8f age=%u RGB=%.6f alpha=%.6f\n",
+                    mode,z,age,out.data[0].x,out.data[0].w);
+    }
+}
+
 int main()
 {
+    PairedDepth503();
     Texture<float4> src(Original),nrTexture(Answer),outA(Output),outB(Output);
     Texture<float2> flow(Flow);
     Texture<float> depth(Depth);

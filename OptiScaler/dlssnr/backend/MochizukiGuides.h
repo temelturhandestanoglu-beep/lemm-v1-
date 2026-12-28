@@ -33,7 +33,7 @@ class MochizukiGuides
     Microsoft::WRL::ComPtr<ID3D12RootSignature> root;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipeline;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
-    Resource motionOut, depthOut;
+    Resource motionOut, depthOut, gridMotion;
     // Textures replaced on a size change, kept as long as the descriptor set that last used them.
     Resource retired[kSets][2];
     UINT set = 0;
@@ -130,6 +130,15 @@ class MochizukiGuides
 
     explicit MochizukiGuides(ID3D12Device* d) : device(d) {}
 
+    // A prospective grid gets a private allocation. Never remove the current
+    // guide until the whole handoff has succeeded, including warp allocation.
+    void PrepareGridMotion(UINT w, UINT h)
+    {
+        if (!pipeline || !heap)
+            Build();
+        gridMotion = Make(w, h, DXGI_FORMAT_R32G32_FLOAT);
+    }
+
     // f's guides, with `offset` (in motion vector units) added to the vectors when shift is set, and its depth in
     // R32F when the runtime cannot take it. Returns f's own guide for anything it leaves alone: its depth is null when
     // it can be read neither way. Throws before recording anything on failure.
@@ -151,7 +160,7 @@ class MochizukiGuides
             out.depth = nullptr;
         if (!doMotion && !doDepth)
             return out;
-        if (!pipeline)
+        if (!pipeline || !heap)
             Build();
         const UINT mw = doMotion ? UINT(md.Width) : 0, mh = doMotion ? md.Height : 0;
         const UINT dw = doDepth ? UINT(dd.Width) : 0, dh = doDepth ? dd.Height : 0;
@@ -159,9 +168,13 @@ class MochizukiGuides
             r.Reset();
         if (doMotion && (!motionOut || motionOut->GetDesc().Width != mw || motionOut->GetDesc().Height != mh))
         {
+            Resource next = gridMotion && gridMotion->GetDesc().Width == mw && gridMotion->GetDesc().Height == mh
+                                ? std::move(gridMotion) : Make(mw, mh, DXGI_FORMAT_R32G32_FLOAT);
             retired[set][0] = std::move(motionOut);
-            motionOut = Make(mw, mh, DXGI_FORMAT_R32G32_FLOAT);
+            motionOut = std::move(next);
         }
+        if (gridMotion)
+            gridMotion.Reset(); // Unused, never recorded by any list.
         if (doDepth && (!depthOut || depthOut->GetDesc().Width != dw || depthOut->GetDesc().Height != dh))
         {
             retired[set][1] = std::move(depthOut);

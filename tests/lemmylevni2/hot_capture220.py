@@ -28,7 +28,7 @@ parts = {
     'COPY': cut(helper.read_text(), 'inline void CopyUnconditional11(', '} // namespace AmdPresentExperimental'),
     'FRAME': cut(src[src.index('    void FrameTexture('):], '        D3D11_TEXTURE2D_DESC desc {};',
                  '    void Frame(IDXGISwapChain* sc'),
-    'DEPTH': cut(src[src.index('    bool CaptureDepth(UINT w, UINT h)'):], '        D3D11_TEXTURE2D_DESC desc {};',
+    'DEPTH': cut(src[src.index('    bool CaptureDepth(UINT w, UINT h, DepthGuide11& depthGuide)'):], '        D3D11_TEXTURE2D_DESC desc {};',
                  '        D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc'),
     'FOLLOW': cut(src, 'inline Context* context = nullptr;', 'inline std::mutex shownMutex'),
     'RENDER': cut(src, 'inline bool Render(IDXGISwapChain* sc', '// With `neural` off'),
@@ -48,6 +48,7 @@ code = r"""
 #define LOG_WARN(...) ((void)0)
 #define IID_PPV_ARGS(x) (x)
 using UINT=unsigned;
+struct DepthGuide11 {};
 using BOOL=int;
 using DXGI_FORMAT=int;
 enum {FALSE=0,TRUE=1,DXGI_FORMAT_R10G10B10A2_UNORM,DXGI_FORMAT_UNKNOWN,DXGI_FORMAT_R8G8B8A8_UNORM,DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -120,14 +121,14 @@ struct Bridge {
             bool sceneCut=false,flowJustValid=false,neural=true,gridChanged=false;
 @RESUME@
         }
-        bool Frame(ID3D11Texture2D* t,int,int,int,int*,bool,bool,bool){resume();ctx.order+='N';t->value+=10;return modified;}
+        bool Frame(ID3D11Texture2D* t,int,int,int,int*,bool,bool,bool,DepthGuide11){resume();ctx.order+='N';t->value+=10;return modified;}
         bool WaitForFrame(){ctx.order+='d';return true;}
         void TimedOut(const char*){assert(false);}
     } worker{ctx};
     Engine* engine=&worker;
     bool stopped=false,formatReported=false,captureDepth=false,terminal=false;
     int directory=0,settings=0;
-    bool CaptureDepth(UINT,UINT){return false;}
+    bool CaptureDepth(UINT,UINT,DepthGuide11&){return false;}
     bool Wait11(){ctx.order+='D';return true;}
     bool hdr=false; bool SdrBackBuffer(int f){return f!=DXGI_FORMAT_R10G10B10A2_UNORM || !hdr;}
     void EnsureShared(UINT,UINT,int){}

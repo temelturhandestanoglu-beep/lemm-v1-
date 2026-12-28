@@ -91,7 +91,7 @@ struct Config {
 };
 struct Trial {
     struct Filter { bool failed=false; bool GhostFailed() const {return failed;} } boil;
-    bool depthDirectionKnown=true;
+    bool depthDirectionKnown=true, gridTransition=false;
     Session session;
     Key key;
     Frame f{&colour,&motion,&depth};
@@ -175,7 +175,7 @@ int main() {
                       &Config::Instance()->MochizukiApplyModel, &Config::Instance()->MochizukiUseDepth }) {
         opt->on=false; Trial t; assert(!t.sr() && !t.present(false)); opt->on=true;
     }
-    for (auto bad : { &Trial::realDepth, &Trial::stableLast, &Trial::flowValid }) {
+    for (auto bad : { &Trial::realDepth, &Trial::depthDirectionKnown, &Trial::stableLast, &Trial::flowValid }) {
         Trial t; t.*bad=false; assert(!t.present(false));
     }
     for (auto cut : { &Trial::gridChanged, &Trial::flowJustValid, &Trial::restarted220, &Trial::foveated }) {

@@ -121,6 +121,9 @@ def main(old, new, old_ver, new_ver):
             cases.append((f'missing 2.1.22 grid API in {dll}', replace(dll, b'MochizukiNrHoldGridTyped',
                                                                       b'MochizukiNrHoldGridBogus'),
                           f'missing paired API in {dll}: MochizukiNrHoldGridTyped'))
+            cases.append((f'missing frame-aware handoff in {dll}', replace(dll, b'MochizukiNrHoldGridFrame',
+                                                                           b'MochizukiNrHoldGridBogus'),
+                          f'missing paired API in {dll}: MochizukiNrHoldGridFrame'))
         cases.append(('changed license', lambda c: c.update({'Licenses/F5_LICENSE.txt': b'bad'}),
                       f'unexpected {current} change: Licenses/F5_LICENSE.txt'))
     failed = 0

@@ -360,6 +360,23 @@ class Passes
 
   public:
     explicit Passes(ID3D12Device* d) : device(d) {}
+    // Present only, after its existing frame fence. Make all replacements
+    // before changing any binding. A failed candidate leaves the last warp,
+    // motion, depth and full-resolution output available for today's input.
+    void PrepareGrid(const Grid& grid, DXGI_FORMAT source)
+    {
+        if (!root)
+            Build();
+        const UINT w = grid.workWidth, h = grid.workHeight;
+        auto c = Make(w, h, WarpFormat(source));
+        auto m = Make(w, h, DXGI_FORMAT_R16G16_FLOAT);
+        auto d = Make(w, h, DXGI_FORMAT_R32_FLOAT);
+        if (!output || output->GetDesc().Width != grid.width || output->GetDesc().Height != grid.height)
+            output = Make(grid.width, grid.height, DXGI_FORMAT_R16G16B16A16_FLOAT);
+        warpedColour = std::move(c);
+        warpedMotion = std::move(m);
+        warpedDepth = std::move(d);
+    }
     // Before SR: the step from the last frame's jitter to this one's in full pixels, folded into the warped motion
     // (the caller then hands the runtime no jitter), and the extent the warped textures are allocated at, so a smaller frame
     // under dynamic resolution is a subrect of the same textures.

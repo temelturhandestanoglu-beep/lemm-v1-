@@ -103,7 +103,7 @@ class MochizukiBackend final : public Host
     void ResetHistoryNow();
     void ResetTemporalNow();
     void RequestReset(bool subrectOnly);
-    void SendControls();
+    bool SendControls();
     // Submission::Hooks::g_onListRecycled: routes to the backend constructed last, until it unregisters.
     static void OnListRecycled(ID3D12CommandList* list);
     void ListRecycled(ID3D12CommandList* list);
@@ -124,7 +124,8 @@ class MochizukiBackend final : public Host
     // different game's Present path must not classify an ordinary refusal as startup.
     inline static thread_local bool waitingForBuild = false;
     bool HoldPresentGrid(UINT oldWidth, UINT oldHeight, UINT width, UINT height, UINT64 extraBytes,
-                         DXGI_FORMAT targetColour = DXGI_FORMAT_UNKNOWN);
+                         DXGI_FORMAT targetColour, ID3D12Resource* outer, bool firstPass,
+                         AmdPreSr::Frame::GridSettings& snapshot);
     int PendingListIndex(UINT, ID3D12CommandList* const*) const override;
     void Submitting(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*) override;
     void TraceBoundary(const std::string&) override;

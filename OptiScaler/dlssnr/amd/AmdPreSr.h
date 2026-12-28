@@ -45,6 +45,16 @@ struct Frame
     bool* dualHaloApplied = nullptr;
     // Optional opt-in for #503. The pointer is local to this synchronous Record, never a queued job.
     bool* ghost503Ready = nullptr;
+    // Only the #503 filter copy sets this. The DX11 source DSV's storage can change
+    // while the converted guide remains R32_FLOAT. Zero means no DX11 conversion.
+    UINT depthSourceFormat = 0;
+    // Present-only working-grid transition. Nonzero passes identifies the
+    // settings frozen before the warp for this one synchronous Record.
+    struct GridSettings
+    {
+        UINT passes = 0, flags = 0;
+        bool temporal = false, jitter = false;
+    } grid {};
     bool terminalFallback503 = false; // Permit delayed Present only if this very job rejects Silver.
 };
 struct LookSettings

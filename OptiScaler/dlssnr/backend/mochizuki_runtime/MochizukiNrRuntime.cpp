@@ -2585,7 +2585,9 @@ struct Session
     std::condition_variable buildEnded; // buildDone was set
     bool building = false, buildDone = false;
     bool gridBuild = false, gridWait = false; // render thread: a speculative Present grid, and this frame's vote
-    bool gridStale = false; // settings changed on the running grid while its replacement was being built
+    bool gridStale = false; // the speculative build no longer represents the requested setting
+    bool gridVoted = false; // one frame only, consumed by EnsureFrameNetwork
+    UINT64 gridGeneration = 0;
     // Destroy during a build (Abandon): the build stops between two pipelines, and when it has not ended within
     // kAbandonWaitMs its thread owns the session and ends it (EndAbandoned).
     std::atomic<bool> abandon { false };
@@ -2651,6 +2653,7 @@ struct Session
     // from another thread than the render thread.
     std::mutex controlsMutex;
     SessionControls controls;
+    UINT64 controlGeneration = 0; // under controlsMutex, incremented on accepted SetControls only
     uint32_t lastPasses = 0; // the previous frame's pass count; a change drops the history
 
     // What GetInfo reports: atomics and a copy of the last error, never the runtime, since it may ask from any thread.
@@ -4718,15 +4721,49 @@ struct Session
         return Fail(MZ_NR_UNAVAILABLE, why.c_str());
     }
 
+    // Both the prospective grid and PrepareFrame use the same definition. A
+    // pending build can have a different model from the one still serving.
+    static NetworkKey RenoKey(const Geometry& g, VkFormat format, bool linear, bool historyF16, UINT flags,
+                              const nr::renodx::Settings& reno, UINT motionW, UINT motionH)
+    {
+        NetworkKey key;
+        key.width = g.width;
+        key.height = g.height;
+        key.format = format;
+        key.linear = linear;
+        key.int4 = (flags & MZ_NR_FRAME_FLAG_INT4) != 0;
+        key.original = (flags & MZ_NR_FRAME_FLAG_ORIGINAL_MODEL) != 0;
+        key.experimental = !key.original && !key.int4 && (flags & MZ_NR_FRAME_FLAG_EXPERIMENTAL) != 0;
+        key.firstPass = g.firstPass;
+        key.hist16 = historyF16;
+        key.renodx = true;
+        nr::renodx::working_resolution(reno, g.width, g.height, motionW, motionH, &key.renoWidth, &key.renoHeight);
+        key.sourceEncoding = reno.source_encoding;
+        key.linearNits = reno.linear_unit_nits;
+        key.maxPasses = nr::renodx::stack_passes(reno);
+        return key; // native scale, preprocess, optimized layers and cascade stay at their defaults
+    }
+    struct GridTarget
+    {
+        NetworkKey key;
+        Geometry geometry;
+        D3D12_RESOURCE_DESC output {};
+        UINT64 generation = 0;
+    };
+
+    // The two old exports still use their original boolean contract. The
+    // frame-aware export separates an ineligible request from a ready one.
+    enum class GridChoice : int32_t { Ready = 0, Preparing = 1, Deferred = 2 };
     UINT lastGridW = 0, lastGridH = 0;
     const char* lastDecision = "";
     bool TraceHold(UINT oldW, UINT oldH, UINT w, UINT h, UINT64 extraBytes,
-                   DXGI_FORMAT target = DXGI_FORMAT_UNKNOWN)
+                   DXGI_FORMAT target = DXGI_FORMAT_UNKNOWN, const GridTarget* frame = nullptr,
+                   GridChoice* answer = nullptr)
     {
         const char* reason = nullptr;
-        const bool hold = HoldPresentGrid(oldW, oldH, w, h, extraBytes, target, &reason);
-        // The host serializes the optional request with Record. Log after leaving the build lock.
-        // A transient try-lock miss does not change the previous decision.
+        const bool hold = HoldPresentGrid(oldW, oldH, w, h, extraBytes, target, &reason, frame, answer);
+        // The host serializes the optional request with Record. Log only a
+        // transition, after leaving the build lock. Contention is transient.
         if (reason && (lastGridW != w || lastGridH != h || std::strcmp(lastDecision, reason)))
         {
             lastGridW = w;
@@ -4738,55 +4775,117 @@ struct Session
         return hold;
     }
 
+    GridChoice SelectGrid(UINT oldW, UINT oldH, UINT w, UINT h, UINT64 extraBytes, DXGI_FORMAT colour,
+                          ID3D12Resource* outer, UINT flags, DXGI_FORMAT vectors)
+    {
+        if (!outer || (colour != DXGI_FORMAT_B8G8R8A8_UNORM && colour != DXGI_FORMAT_R8G8B8A8_UNORM) ||
+            (vectors != DXGI_FORMAT_UNKNOWN && vectors != DXGI_FORMAT_R16G16_FLOAT &&
+             vectors != DXGI_FORMAT_R32G32_FLOAT))
+            return GridChoice::Deferred;
+        GridTarget frame;
+        auto& g = frame.geometry;
+        g.width = w;
+        g.height = h;
+        g.colourFormat = colour;
+        g.motionFormat = vectors;
+        if (vectors != DXGI_FORMAT_UNKNOWN)
+        {
+            g.motionWidth = w;
+            g.motionHeight = h;
+        }
+        {
+            std::unique_lock lock(controlsMutex, std::try_to_lock);
+            if (!lock)
+            {
+                gridWait = gridVoted = gridBuild;
+                return GridChoice::Deferred;
+            }
+            const auto format = ColourFormat(colour).vk;
+            const bool linear = controls.linearMode == 0 ? IsLinear(format) : controls.linearMode == 1;
+            g.firstPass = (flags & MZ_NR_FRAME_FLAG_FIRST_PASS) && nr::renodx::stack_passes(controls.reno) > 1;
+            frame.generation = controlGeneration;
+            frame.key = RenoKey(g, format, linear, controls.historyF16, flags, controls.reno, g.motionWidth,
+                                g.motionHeight);
+            if (!controls.renodx || controls.drsMode == 2)
+                frame.key.renodx = false; // not an exact, unbucketed Present grid
+        }
+        // Present's input and warp are single-mip, single-sample 2D textures
+        // with the same layout. Use this frame's input, never an old result.
+        frame.output = ResultDesc(outer, g);
+        frame.output.Width = w;
+        frame.output.Height = h;
+        frame.output.Format = colour;
+        GridChoice choice = GridChoice::Deferred;
+        TraceHold(oldW, oldH, w, h, extraBytes, colour, &frame, &choice);
+        return choice;
+    }
+
     // Only for a change of the final SDR image's foveated working grid. The current model processes real
     // frames until the requested network AND its frame buffers are ready. No new queue or shader work.
     bool HoldPresentGrid(UINT oldW, UINT oldH, UINT w, UINT h, UINT64 extraBytes,
-                         DXGI_FORMAT requestedFormat = DXGI_FORMAT_UNKNOWN, const char** reason = nullptr)
+                         DXGI_FORMAT requestedFormat = DXGI_FORMAT_UNKNOWN, const char** reason = nullptr,
+                         const GridTarget* frame = nullptr, GridChoice* answer = nullptr)
     {
-        const auto decision = [reason](bool hold, const char* why)
+        const auto decision = [reason, answer](GridChoice choice, const char* why)
         {
             if (reason)
                 *reason = why;
-            return hold;
+            if (answer)
+                *answer = choice;
+            return choice != GridChoice::Ready;
         };
-        // The legacy export admits RGBA -> RGBA only. DX9's native BGRA becomes RGBA
-        // on the warped grid, and returns to BGRA when the warp is removed.
+        gridVoted = frame != nullptr;
+        // Legacy callers use false to mean that no speculative path is available.
+        // For a live frame, the same refusal must NOT switch to the target grid.
+        const auto unavailable = frame ? GridChoice::Deferred : GridChoice::Ready;
         const bool typed = requestedFormat != DXGI_FORMAT_UNKNOWN;
         const auto targetColour = typed ? requestedFormat : DXGI_FORMAT_R8G8B8A8_UNORM;
         if (targetColour != DXGI_FORMAT_R8G8B8A8_UNORM && targetColour != DXGI_FORMAT_B8G8R8A8_UNORM)
-            return decision(false, "format");
+            return decision(unavailable, "format");
         std::unique_lock lock(buildMutex, std::try_to_lock);
         if (!lock)
         {
             gridWait = gridBuild;
-            return true;
+            return decision(GridChoice::Deferred, nullptr);
         }
         if (gridBuild)
         {
             const bool requested = !gridStale && buildKey.width == w && buildKey.height == h &&
-                                   buildKey.format == ColourFormat(targetColour).vk;
+                                   buildKey.format == ColourFormat(targetColour).vk &&
+                                   (!frame || (frame->generation == gridGeneration && frame->key == buildKey &&
+                                               net.width == oldW && net.height == oldH && result && !failed));
+            // Never inspect resources before the worker publishes buildDone.
+            const bool complete = requested && buildDone && built && builtBuffers;
+            const bool exact = complete && (!frame || (frame->geometry == builtBuffers->geometry &&
+                                                        SameDesc(frame->output, builtBuffers->resultDesc)));
             gridWait = requested && !buildDone;
-            return decision(!requested || !buildDone || !built || !builtBuffers,
-                            !requested ? "superseded" : !buildDone ? "building" :
-                            !built || !builtBuffers ? "incomplete" : "ready");
+            gridStale = !requested || (complete && !exact);
+            if (gridStale)
+                return decision(GridChoice::Deferred, "superseded");
+            if (gridWait)
+                return decision(GridChoice::Preparing, "building");
+            return exact ? decision(GridChoice::Ready, "ready") : decision(GridChoice::Deferred, "incomplete");
         }
         if (building)
-            return decision(true, "another_build");
+        {
+            gridVoted = false; // let EnsureNetwork consume a non-grid build
+            return decision(GridChoice::Preparing, "another_build");
+        }
         lock.unlock();
         if (!runtime || failed || !result || vk.buildQueue == vk.queue || !net.renodx || net.linear ||
             net.width != oldW || net.height != oldH || net.renoWidth != oldW || net.renoHeight != oldH || !w || !h ||
             w > 16384 || h > 16384 || !oldW || !oldH || extraBytes > (UINT64(16384) * 16384 * 8) ||
-            geometry.width != oldW || geometry.height != oldH || geometry.bucketed || geometry.firstPass ||
+            geometry.width != oldW || geometry.height != oldH || geometry.bucketed || (!frame && geometry.firstPass) ||
             (geometry.colourFormat != DXGI_FORMAT_R8G8B8A8_UNORM &&
              (!typed || geometry.colourFormat != DXGI_FORMAT_B8G8R8A8_UNORM)) ||
             geometry.depthFormat != DXGI_FORMAT_UNKNOWN ||
-            // The typed Present bridge can run its jitter correction on both sides of a BGRA/RGBA
-            // switch. Keep its full RG32F precision. FrameBytes and the builder use the copied
-            // geometry below, and installation still requires an exact match to the current guides.
             (geometry.motionFormat != DXGI_FORMAT_R16G16_FLOAT &&
-             !(typed && geometry.motionFormat == DXGI_FORMAT_R32G32_FLOAT)) || geometry.motionWidth != oldW ||
-            geometry.motionHeight != oldH || std::abs(double(w) / h - double(oldW) / oldH) < .02)
-            return decision(false, vk.buildQueue == vk.queue ? "single_queue" :
+             !(typed && geometry.motionFormat == DXGI_FORMAT_R32G32_FLOAT) &&
+             !(frame && geometry.motionFormat == DXGI_FORMAT_UNKNOWN)) ||
+            (geometry.motionFormat != DXGI_FORMAT_UNKNOWN &&
+             (geometry.motionWidth != oldW || geometry.motionHeight != oldH)) ||
+            std::abs(double(w) / h - double(oldW) / oldH) < .02)
+            return decision(unavailable, vk.buildQueue == vk.queue ? "single_queue" :
                             geometry.bucketed ? "drs_bucket" :
                             w && h && oldW && oldH && std::abs(double(w) / h - double(oldW) / oldH) < .02
                                 ? "drs_aspect" : "ineligible");
@@ -4795,38 +4894,58 @@ struct Session
         target.format = ColourFormat(targetColour).vk;
         target.width = target.renoWidth = w;
         target.height = target.renoHeight = h;
-        if (buildHold.Holds(target, GetTickCount64()))
-            return decision(true, "previous_refusal");
         Geometry next = geometry;
         next.colourFormat = targetColour;
         next.width = next.motionWidth = w;
         next.height = next.motionHeight = h;
+        if (frame)
+        {
+            target = frame->key;
+            next = frame->geometry;
+            if (!target.renodx || target.linear || target.renoWidth != w || target.renoHeight != h)
+                return decision(GridChoice::Deferred, "ineligible_target");
+        }
+        if (buildHold.Holds(target, GetTickCount64()))
+            return decision(GridChoice::Deferred, "previous_refusal");
         std::string why;
-        // Both complete networks, the new colour, motion and depth warp targets, and the usual safety margin.
-        // First enable also allocates a full-resolution FP16 unwarp output.
-        const UINT64 need =
-            NetworkBytes(target) + FrameBytes(next) + UINT64(w) * h * 12 + extraBytes + kVramMarginBytes;
+        // Include both networks, warp targets, the optional full-size FP16
+        // unwarp and, for the frame-aware route, its new RG32F jitter guide.
+        const UINT64 need = NetworkBytes(target) + FrameBytes(next) +
+                            UINT64(w) * h * (frame && next.motionFormat == DXGI_FORMAT_R32G32_FLOAT ? 20 : 12) +
+                            extraBytes + kVramMarginBytes;
         if (!VramAdmits(need, w, h, "the optional Present grid", why, &buildBaseUsage) || !buildBaseUsage)
-            return decision(false, buildBaseUsage ? "vram_low" : "vram_unknown");
+        {
+            const char* cause = buildBaseUsage ? "vram_low" : "vram_unknown";
+            if (frame)
+                buildHold.Refused(target, cause);
+            return decision(unavailable, cause);
+        }
         auto buffers = std::make_unique<FrameBuffers>();
         buffers->geometry = next;
-        buffers->resultDesc = ResultDesc(result, next);
+        buffers->resultDesc = frame ? frame->output : ResultDesc(result, next);
         buffers->resultDesc.Format = targetColour;
         buffers->resultDesc.Width = w;
         buffers->resultDesc.Height = h;
         buildKey = target;
+        gridGeneration = frame ? frame->generation : 0;
         StartBuild({}, 0, std::move(buffers), true);
         gridStale = false;
         gridBuild = gridWait = true;
-        return decision(true, "building");
+        return decision(GridChoice::Preparing, "building");
     }
 
     bool EnsureFrameNetwork(const NetworkKey& key, const Geometry& g, ID3D12Resource* colour, std::string& why)
     {
+        const bool voted = std::exchange(gridVoted, false);
         if (!gridBuild)
+        {
+            if (voted && !building && runtime && !failed && result && Serves(key) && geometry == g)
+                return true; // optional change deferred, no rebuild at the old extent
             return EnsureNetwork(key, g, colour, why);
-        // A model change must first be applied at the current extent. Do not commit a grid for the old model.
-        if (Serves(key) && (!(net == key) || !(geometry == g)))
+        }
+        // Legacy requests lack a model snapshot. Frame-aware requests already
+        // compared the target, so their running model may legitimately differ.
+        if (!voted && Serves(key) && (!(net == key) || !(geometry == g)))
             gridStale = true;
         const bool keep = std::exchange(gridWait, false);
         std::unique_lock lock(buildMutex, std::try_to_lock);
@@ -4840,7 +4959,7 @@ struct Session
             return false;
         }
         gridBuild = false;
-        if (built && builtBuffers && buildKey == key && builtBuffers->geometry == g &&
+        if (!gridStale && built && builtBuffers && buildKey == key && builtBuffers->geometry == g &&
             SameDesc(builtBuffers->resultDesc, ResultDesc(colour, g)))
         {
             lock.unlock();
@@ -4862,6 +4981,8 @@ struct Session
             ReleaseLater(std::move(built), 0); // this network never processed a frame
             if (!builtBuffers)
                 buildHold.Refused(buildKey, "Present grid buffers unavailable");
+            else if (voted && !gridStale && !keep)
+                buildHold.Refused(buildKey, "Present grid declined before warp");
         }
         if (builtBuffers)
         {
@@ -4870,6 +4991,8 @@ struct Session
         }
         nr::logf("[mochizuki] discarded pending Present grid %ux%u; keeping the running network", buildKey.width,
                  buildKey.height);
+        if (voted && Serves(key) && geometry == g)
+            return true; // only the candidate was stale, record this input on the running network
         return EnsureNetwork(key, g, colour, why);
     }
 
@@ -6927,16 +7050,7 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
             // The RenoDX stage: its own extent, pass count, preprocess and units; the model scale and the pass extras
             // are the native route's.
             if (renodx)
-            {
-                key.renodx = true;
-                nr::renodx::working_resolution(reno, g.width, g.height, motionW, motionH, &key.renoWidth,
-                                               &key.renoHeight);
-                key.sourceEncoding = reno.source_encoding;
-                key.linearNits = reno.linear_unit_nits;
-                key.maxPasses = nr::renodx::stack_passes(reno);
-                key.scale = 1.f;
-                key.prep = key.cascade = false;
-            }
+                key = Session::RenoKey(g, netVk, linear, historyF16, info->flags, reno, motionW, motionH);
             if (keep && (!(key == s->net) || !(g == s->geometry) || !s->MayKeep() ||
                          !s->KeepReuse(reno, model, info->flags, nativeCrop) || !s->KeepBudget(false)))
                 return Fail(MZ_NR_UNAVAILABLE, DlssNr::Continuity::RetryNormal);
@@ -7457,6 +7571,7 @@ int32_t SetControls(void* context, const MochizukiNrControls* in)
         SessionControls sanitised = Sanitise(c);
         std::lock_guard lock(s->controlsMutex);
         s->controls = std::move(sanitised);
+        ++s->controlGeneration;
         return int32_t(MZ_NR_OK);
     }
     catch (const std::exception& e)
@@ -7563,6 +7678,24 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrHoldGridTyped(void* context,
     {
         return 0;
     }
+}
+
+// A sibling export leaves the v1 table and the two legacy grid callers intact.
+// 0 ready, 1 preparing, 2 deferred. Only 0 permits a new working extent.
+extern "C" __declspec(dllexport) int32_t MochizukiNrHoldGridFrame(void* context, UINT oldW, UINT oldH, UINT w, UINT h,
+                                                               UINT64 extraBytes, DXGI_FORMAT target,
+                                                               ID3D12Resource* outer, UINT flags, DXGI_FORMAT vectors)
+{
+    try
+    {
+        if (context)
+            return int32_t(static_cast<Session*>(context)->SelectGrid(oldW, oldH, w, h, extraBytes, target, outer,
+                                                                      flags, vectors));
+    }
+    catch (...)
+    {
+    }
+    return int32_t(Session::GridChoice::Deferred);
 }
 
 // Optional sibling export, keeping the v1 table layout. Submitted holds the host job lock across this call.

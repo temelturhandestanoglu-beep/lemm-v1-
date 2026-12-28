@@ -235,7 +235,8 @@ def check_fast_build(new, changed, problems, current, previous, runtimes):
             problems.append(f'not an x64 PE: {name}')
         if any(key not in body for key in required):
             problems.append(f'missing {current} build marker in {name}')
-        for symbol in (b'GetApi', b'DestroyAtExit', b'CanKeep', b'HoldPresentGrid', b'HoldGridTyped', b'RetireOnQueue', b'GetFrameOrigin'):
+        for symbol in (b'GetApi', b'DestroyAtExit', b'CanKeep', b'HoldPresentGrid', b'HoldGridTyped',
+                       b'HoldGridFrame', b'RetireOnQueue', b'GetFrameOrigin'):
             if b'MochizukiNr' + symbol not in body:
                 problems.append(f'missing paired API in {name}: MochizukiNr{symbol.decode()}')
     if new.read('OKU.md').decode('utf-8-sig').splitlines()[:1] != [f'# Lemmylevni {current}']:

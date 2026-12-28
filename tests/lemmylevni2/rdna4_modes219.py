@@ -110,6 +110,7 @@ Settings settings(const MochizukiNrControls& c) {
 """ + part(host, '#define RDX_F(member, field, def, low, high) out.reno.field', "// The stage's 0.0.8.3 numbering") + r"""
     return out.reno;
 }
+""" + part(host, '    static NetworkKey RenoKey(', '    struct GridTarget').replace('const Geometry& g', 'const auto& g') + r"""
 NetworkKey make_key(const MochizukiFrameSettings* info, const Settings& reno, int expected) {
     struct { bool prepWanted = false; } session, *s = &session;
     struct { unsigned width=3840, height=2160; bool firstPass=false; } g;
@@ -117,7 +118,7 @@ NetworkKey make_key(const MochizukiFrameSettings* info, const Settings& reno, in
     const float scale=1.f;
     const VkFormat netVk=1;
     const unsigned passes=info->passes, maxPasses=passes, motionW=g.width, motionH=g.height;
-""" + part(host, 'const bool int4 = (info->flags & MZ_NR_FRAME_FLAG_INT4)', 'if (keep && (!(key == s->net)') + r"""
+""" + part(host, 'const bool int4 = (info->flags & MZ_NR_FRAME_FLAG_INT4)', 'if (keep && (!(key == s->net)').replace('Session::RenoKey(', 'RenoKey(') + r"""
     struct { int network=-1, layers=-1; } config;
 """ + part(host, 'config.network = key.original ? 0 : 1;', 'config.cascade_detail_only') + r"""
     assert(config.network == expected && config.layers == 0 && key.layers == 0 && key.renodx);

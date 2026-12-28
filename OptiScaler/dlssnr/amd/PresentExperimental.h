@@ -147,6 +147,36 @@ inline void Transition(ID3D12GraphicsCommandList* c, ID3D12Resource* r, D3D12_RE
     v.Transition = { r, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, a, b };
     c->ResourceBarrier(1, &v);
 }
+// A raw DX11 capture has no Z-convention metadata. Only accept an explicit,
+// directional depth-writing state on this capture's DSV. Never infer Z from
+// the SRV type, the synthetic plane, an earlier frame, or the F5 preference.
+struct DepthGuide11
+{
+    enum class Direction { Unknown, Forward, Reverse } direction = Direction::Unknown;
+    UINT sourceFormat = 0;
+    bool Known() const { return direction != Direction::Unknown; }
+    bool Inverted() const { return direction == Direction::Reverse; }
+
+    static DepthGuide11 From(const D3D11_DEPTH_STENCIL_VIEW_DESC& view,
+                             const D3D11_DEPTH_STENCIL_DESC& state)
+    {
+        if ((view.Flags & D3D11_DSV_READ_ONLY_DEPTH) || !state.DepthEnable ||
+            state.DepthWriteMask != D3D11_DEPTH_WRITE_MASK_ALL || view.Format == DXGI_FORMAT_UNKNOWN)
+            return {};
+        switch (state.DepthFunc)
+        {
+        case D3D11_COMPARISON_LESS:
+        case D3D11_COMPARISON_LESS_EQUAL:
+            return { Direction::Forward, UINT(view.Format) };
+        case D3D11_COMPARISON_GREATER:
+        case D3D11_COMPARISON_GREATER_EQUAL:
+            return { Direction::Reverse, UINT(view.Format) };
+        default:
+            return {};
+        }
+    }
+};
+
 // Count calls from the first requested change, including ones served on the previous grid.
 // "selected" is a CPU choice. "active" also requires a confirmed current-frame NR submission.
 struct GridWatch220
@@ -1097,7 +1127,7 @@ struct Context
     // frame the runtime cannot take ends early.
     bool Frame(ID3D12Resource* back, D3D12_RESOURCE_STATES backState, const std::filesystem::path& directory,
                AmdPreSr::Settings settings, ID3D12Resource* realDepth = nullptr, bool neural = true,
-               bool guides = false, bool terminal = false)
+               bool guides = false, bool terminal = false, DepthGuide11 depthGuide = {})
     {
         DlssNr::Perf212::Scope frame212(neural ? DlssNr::Perf212::Stage::Present : DlssNr::Perf212::Stage::Count);
         const auto bench = LemmyBench222::meter.Token();
@@ -1292,17 +1322,43 @@ struct Context
         gridWatch.Request(record, foveationGrid, grid);
         // Keep processing each fresh frame on the old grid until its replacement is ready.
         // The swap, history reset and new warp happen together.
-        if (record && lastNeural && (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM) &&
-            foveationGrid.width == width &&
-            foveationGrid.height == height &&
-            (grid.workWidth != foveationGrid.workWidth || grid.workHeight != foveationGrid.workHeight) &&
-            mochizuki->HoldPresentGrid(foveationGrid.workWidth, foveationGrid.workHeight, grid.workWidth,
-                                       grid.workHeight,
-                                       grid.Active() && !foveationGrid.Active() ? UINT64(width) * height * 8 : 0,
-                                       format == DXGI_FORMAT_B8G8R8A8_UNORM
-                                           ? (grid.Active() ? DXGI_FORMAT_R8G8B8A8_UNORM : format)
-                                           : DXGI_FORMAT_UNKNOWN))
+        AmdPreSr::Frame::GridSettings gridSettings;
+        const bool sameSurface = foveationGrid.width == width && foveationGrid.height == height;
+        // Off/alt-tab frames do not get a vote on an existing network's grid.
+        if (!record && mochizuki && sameSurface)
             grid = foveationGrid;
+        const bool gridTransition = record && sameSurface &&
+                                    (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM) &&
+                                    (grid.workWidth != foveationGrid.workWidth ||
+                                     grid.workHeight != foveationGrid.workHeight);
+        if (gridTransition)
+        {
+            const auto target = grid.Active() ? DXGI_FORMAT_R8G8B8A8_UNORM : format;
+            if (mochizuki->HoldPresentGrid(foveationGrid.workWidth, foveationGrid.workHeight, grid.workWidth,
+                                          grid.workHeight,
+                                          grid.Active() && !foveationGrid.Active() ? UINT64(width) * height * 8 : 0,
+                                          target, input.Get(), settings.firstPass, gridSettings))
+                grid = foveationGrid;
+            else if (grid.Active() && gridSettings.passes)
+            {
+                try
+                {
+                    if (!foveation)
+                    {
+                        auto fresh = std::make_unique<AmdPreSr::Foveation::Passes>(device.Get());
+                        fresh->PrepareGrid(grid, format);
+                        foveation = std::move(fresh);
+                    }
+                    else
+                        foveation->PrepareGrid(grid, format);
+                }
+                catch (const std::exception& e)
+                {
+                    grid = foveationGrid;
+                    LOG_WARN("NR Present: grid deferred, warp unavailable: {}", e.what());
+                }
+            }
+        }
         gridWatch.Choice(grid);
         const bool gridChanged = !(grid == foveationGrid);
         gridTrace.Begin(record, gridChanged && foveationGrid.width && foveationGrid.height, ++gridSerial);
@@ -1362,9 +1418,11 @@ struct Context
         }
         else if (foveation)
             foveation->Idle();
+        in.grid = gridSettings;
         // A live setting change must not enable the stabilizer on an already delayed answer.
         const float strength = record ? Config::Instance()->MochizukiStabilizerStrength.value_or_default() : 0.f;
         // Freeze the choice before Record. A temporal filter needs this input and this answer together.
+        const bool depthDirectionKnown = depthGuide.Known();
         const float boilStrength = record && flowValid && Config::Instance()->MochizukiApplyModel.value_or_default()
                                        ? boil.Strength(Config::Instance()->MochizukiBoilFilter.value_or_default())
                                        : 0.f;
@@ -1372,7 +1430,8 @@ struct Context
         // depth copy may opt in. Freeze the request before admitting delayed Frame Reuse.
         bool ghost503Ready = false;
         const bool ghost503Enabled = Config::Instance()->MochizukiGhost503.value_or_default();
-        const bool ghost503Requested = record && !boil.GhostFailed() && realDepth && flowValid && !f.reset && stableLast &&
+        const bool ghost503Requested = record && !boil.GhostFailed() && realDepth && depthDirectionKnown && flowValid &&
+                                       !f.reset && stableLast &&
                                        !flowJustValid && !gridChanged && !restarted220 && !foveated &&
                                        ghost503Enabled &&
                                        Config::Instance()->MochizukiInt4.value_or_default() &&
@@ -1384,7 +1443,9 @@ struct Context
         if (record && mochizuki)
         {
             in.dualHaloApplied = &dualHaloApplied;
-            in.frameReuseEligible = flowValid && !foveated;
+            // A delayed picture is not a handoff. Even a long admission
+            // refusal must keep taking the current game input on the old grid.
+            in.frameReuseEligible = flowValid && !foveated && !gridTransition;
             in.fastMotionAvailable = flowValid;
             in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f && boilStrength <= 0.f &&
                                !ghost503Requested;
@@ -1471,9 +1532,17 @@ struct Context
                 references.Invalidate();
             }
             const auto& cfg = *Config::Instance();
+            // This is the only consumer of the DX11 convention. The shared f,
+            // its raw pixels, the stabilizer and all FG/NR inputs stay unchanged.
+            AmdPreSr::Frame filterFrame = f;
+            if (ghost503Ready)
+            {
+                filterFrame.depthInverted = depthGuide.Inverted();
+                filterFrame.depthSourceFormat = depthGuide.sourceFormat;
+            }
             const bool continuous = stableLast && now - lastModifiedTick < 250 && !flowJustValid &&
                                     !gridChanged && !restarted220;
-            result = boil.Record(cmd.Get(), f, result, continuous, boilStrength, ghost503Ready && continuous);
+            result = boil.Record(cmd.Get(), filterFrame, result, continuous, boilStrength, ghost503Ready && continuous);
             if (boil.Changed())
                 stabilizer->Invalidate();
             // 0.8 here smeared its edit along the optical flow's misses (foliage).
@@ -1792,7 +1861,7 @@ struct Context
             const auto& c = *Config::Instance();
             entry.barriers = Blockers(c.MochizukiTemporal.value_or_default(), c.MochizukiApplyModel.value_or_default(),
                 c.MochizukiInt4.value_or_default(), c.MochizukiUseDepth.value_or_default(), false, f.reset,
-                boil.GhostFailed(), false);
+                boil.GhostFailed(), realDepth && !depthDirectionKnown);
             entry.Confirm(proof);
             entry.fenceValue = serial;
             entry.stream = statusStream;
@@ -2346,7 +2415,7 @@ struct Bridge11
         height = h;
         format = f;
     }
-    bool CaptureDepth(UINT w, UINT h)
+    bool CaptureDepth(UINT w, UINT h, DepthGuide11& depthGuide)
     {
         if (depthDisabled)
             return false;
@@ -2432,7 +2501,22 @@ struct Bridge11
             depthDeferred->Draw(3, 0);
             ComPtr<ID3D11CommandList> commands;
             Check(depthDeferred->FinishCommandList(FALSE, &commands));
+            // Take the OM state while the original game view is still bound,
+            // before executing our capture. No readback or state change.
+            DepthGuide11 observed;
+            if (Config::Instance()->MochizukiGhost503.value_or_default())
+            {
+                ComPtr<ID3D11DepthStencilState> state;
+                immediate->OMGetDepthStencilState(&state, nullptr);
+                if (state)
+                {
+                    D3D11_DEPTH_STENCIL_DESC stencil {};
+                    state->GetDesc(&stencil);
+                    observed = DepthGuide11::From(viewDesc, stencil);
+                }
+            }
             immediate->ExecuteCommandList(commands.Get(), TRUE);
+            depthGuide = observed;
             return true;
         }
         catch (...)
@@ -2506,14 +2590,15 @@ struct Bridge11
         EnsureShared(desc.Width, desc.Height, sharedFormat);
         if (stopped || engine->stopped)
             return;
-        const bool realDepth = captureDepth && CaptureDepth(desc.Width, desc.Height);
+        DepthGuide11 depthGuide;
+        const bool realDepth = captureDepth && CaptureDepth(desc.Width, desc.Height, depthGuide);
         CopyUnconditional11(immediate.Get(), shared11.Get(), back);
         if (!fence11)
         {
             if (!Wait11())
                 throw std::runtime_error("NR without upscaling: D3D11 input copy timed out");
             const bool modified = engine->Frame(shared12.Get(), D3D12_RESOURCE_STATE_COMMON, directory, settings,
-                                                realDepth ? sharedDepth12.Get() : nullptr, true, false, terminal);
+                                                realDepth ? sharedDepth12.Get() : nullptr, true, false, terminal, depthGuide);
             if (!engine->WaitForFrame())
             {
                 engine->TimedOut("on NR's frame");
@@ -2529,7 +2614,7 @@ struct Bridge11
         immediate->Flush();
         Check(queue->Wait(fence12.Get(), fenceValue));
         const bool modified = engine->Frame(shared12.Get(), D3D12_RESOURCE_STATE_COMMON, directory, settings,
-                                            realDepth ? sharedDepth12.Get() : nullptr, true, false, terminal);
+                                            realDepth ? sharedDepth12.Get() : nullptr, true, false, terminal, depthGuide);
         Check(queue->Signal(fence12.Get(), ++fenceValue));
         Check(immediate4->Wait(fence11.Get(), fenceValue));
         if (modified)

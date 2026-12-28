@@ -31,6 +31,8 @@ struct MochizukiBackend::Api
     PFN_MochizukiNrSetExposure setExposure = nullptr;
     int32_t (*canKeep)(void*) = nullptr;
     int32_t (*retireOnQueue)(void*, void*, ID3D12CommandQueue*) = nullptr;
+    int32_t (*holdGridFrame)(void*, UINT, UINT, UINT, UINT, UINT64, DXGI_FORMAT, ID3D12Resource*, UINT,
+                             DXGI_FORMAT) = nullptr;
     int32_t (*holdGridTyped)(void*, UINT, UINT, UINT, UINT, UINT64, DXGI_FORMAT) = nullptr;
     int32_t (*holdPresentGrid)(void*, UINT, UINT, UINT, UINT, UINT64) = nullptr;
     PFN_MochizukiNrDestroyAtExit destroyAtExit = nullptr;
@@ -316,23 +318,63 @@ bool MochizukiBackend::CanKeepNetwork(ID3D12CommandQueue* q)
 }
 
 bool MochizukiBackend::HoldPresentGrid(UINT oldWidth, UINT oldHeight, UINT width, UINT height, UINT64 extraBytes,
-                                        DXGI_FORMAT targetColour)
+                                        DXGI_FORMAT targetColour, ID3D12Resource* outer, bool firstPass,
+                                        AmdPreSr::Frame::GridSettings& snapshot)
 {
     std::unique_lock record(recordMutex, std::try_to_lock);
     if (!record)
         return true;
-    if (!ownLists || !sessionReady || !session || !api || !api->holdPresentGrid || exiting.load())
+    if (!ownLists || !sessionReady || !session || !api || exiting.load())
         return false;
-    if (targetColour != DXGI_FORMAT_UNKNOWN)
-        return api->holdGridTyped &&
-               api->holdGridTyped(session, oldWidth, oldHeight, width, height, extraBytes, targetColour) == 1;
-    return api->holdPresentGrid(session, oldWidth, oldHeight, width, height, extraBytes) == 1;
+    // v1 hosts can still use both old exports. Only the frame-aware export can
+    // prove a live transition on the final frame. An older DLL keeps serving
+    // the current grid until an ordinary resize or session restart.
+    if (!api->holdGridFrame)
+    {
+        static std::atomic<bool> warned { false };
+        if (!warned.exchange(true))
+            LOG_WARN("NR Present: live grid deferred, runtime has no frame-aware grid API");
+        return true;
+    }
+    if (!SendControls())
+        return true;
+    const auto& cfg = *Config::Instance();
+    const auto mz = MochizukiFrame(cfg);
+    snapshot = { mz.passes, mz.flags, cfg.MochizukiTemporal.value_or_default(),
+                 cfg.MochizukiJitterHistory.value_or_default() };
+    const UINT flags = snapshot.flags | (firstPass && mz.passes > 1 && !firstPassRefused
+                                             ? MZ_NR_FRAME_FLAG_FIRST_PASS : 0u);
+    // Both Present motion sources are RG16F. Only the existing jitter
+    // correction writes RG32F, even on a frame whose jitter step is zero.
+    const DXGI_FORMAT vectors = !snapshot.temporal ? DXGI_FORMAT_UNKNOWN :
+                                snapshot.jitter ? DXGI_FORMAT_R32G32_FLOAT : DXGI_FORMAT_R16G16_FLOAT;
+    const auto choice = api->holdGridFrame(session, oldWidth, oldHeight, width, height, extraBytes, targetColour,
+                                            outer, flags, vectors);
+    if (choice != 0)
+        return true; // building, deferred, or an unrecognised answer
+    if (vectors == DXGI_FORMAT_R32G32_FLOAT)
+    {
+        try
+        {
+            if (!guides)
+                guides = std::make_unique<MochizukiGuides>(device);
+            guides->PrepareGridMotion(width, height);
+        }
+        catch (const std::exception& e)
+        {
+            // The old frame is still recordable. The runtime sees the old
+            // dimensions and puts the unused speculative build on backoff.
+            LOG_WARN("NR Present: grid deferred, motion guide unavailable: {}", e.what());
+            return true;
+        }
+    }
+    return false;
 }
 
-void MochizukiBackend::SendControls()
+bool MochizukiBackend::SendControls()
 {
     if (!session || !api->setControls)
-        return;
+        return false;
     MochizukiNrControls c = api->controlDefaults;
     FillMochizukiControls(*Config::Instance(), c);
     const bool dualHalo = Profile221::Apply(c, *Config::Instance());
@@ -340,7 +382,7 @@ void MochizukiBackend::SendControls()
     {
         // A manual look can already have both gains set. The switch can change without changing the ABI bytes.
         api->dualHaloAccepted = dualHalo;
-        return;
+        return true;
     }
     const int32_t rc = api->setControls(session, &c);
     if (rc != MZ_NR_OK)
@@ -354,7 +396,7 @@ void MochizukiBackend::SendControls()
                 api->table.GetLastError(err, sizeof err);
             LOG_ERROR("mochizuki: SetControls rc={} err={} (fail#{})", rc, err, n);
         }
-        return;
+        return false;
     }
     api->controlsSent = c;
     api->dualHaloAccepted = dualHalo;
@@ -371,6 +413,7 @@ void MochizukiBackend::SendControls()
                  c.history_strength, c.white_point, c.apply_model, c.linear_input, c.drs_mode, c.pass[0].used,
                  c.pass[1].used, c.reno_passes_mode, c.reno_fast_strength, c.reno_fast_method,
                  !c.reno_passes_mode ? "Real passes" : c.reno_fast_sade ? "Sade" : names[c.reno_fast_method], n);
+    return true;
 }
 
 MochizukiBackend::MochizukiBackend(ID3D12Device* dev, ID3D12CommandQueue* q, const std::filesystem::path& dir,
@@ -454,6 +497,8 @@ bool MochizukiBackend::EnsureRuntime()
         api->canKeep = reinterpret_cast<decltype(api->canKeep)>(GetProcAddress(dll, "MochizukiNrCanKeep"));
         api->retireOnQueue =
             reinterpret_cast<decltype(api->retireOnQueue)>(GetProcAddress(dll, "MochizukiNrRetireOnQueue"));
+        api->holdGridFrame =
+            reinterpret_cast<decltype(api->holdGridFrame)>(GetProcAddress(dll, "MochizukiNrHoldGridFrame"));
         api->holdGridTyped =
             reinterpret_cast<decltype(api->holdGridTyped)>(GetProcAddress(dll, "MochizukiNrHoldGridTyped"));
         api->holdPresentGrid =
@@ -1107,7 +1152,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         return nullptr;
     RefreshRuntimeStatus();
     {
-        SendControls();
+        if (!frame.grid.passes)
+            SendControls();
         if (frame.dualHaloApplied)
             *frame.dualHaloApplied = api->controlsSentValid && api->dualHaloAccepted;
         if (api->setExposure)
@@ -1149,13 +1195,16 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     {
         // mochizuki's own keys; its network has no debug view, so debug_view stays 0. The RenoDX stage composes with
         // its own strengths and scale: these fields keep the runtime's defaults.
-        const MochizukiFrameSettings mz = MochizukiFrame(*Config::Instance());
+        const MochizukiFrameSettings mz = frame.grid.passes
+            ? MochizukiFrameSettings { frame.grid.passes, frame.grid.flags }
+            : MochizukiFrame(*Config::Instance());
         fi.transfer_strength = fi.color_strength = fi.model_scale = 1.0f;
         fi.passes = mz.passes;
         fi.flags |= mz.flags;
     }
     // mochizuki has a switch of its own. An INI without MochizukiTemporal keeps what MochizukiTemporal gave it before.
-    const bool temporalOn = Config::Instance()->MochizukiTemporal.value_or_default();
+    const bool temporalOn = frame.grid.passes ? frame.grid.temporal :
+                                               Config::Instance()->MochizukiTemporal.value_or_default();
     const bool temporal = temporalOn && frame.motion;
     // Unidirectional Frame Reuse can carry a split network across several frames. On the first frame of
     // a different active grid, keep the stage but have it finish the old work off-screen and run a fresh
@@ -1203,7 +1252,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         {
             // The step from this frame's jitter to the last one's, in render pixels, as the stabilizer takes it; in
             // the vectors' own units it is that over their extent's share of the render grid and their scale.
-            const bool jitterOn = Config::Instance()->MochizukiJitterHistory.value_or_default();
+            const bool jitterOn = frame.grid.passes ? frame.grid.jitter :
+                                                      Config::Instance()->MochizukiJitterHistory.value_or_default();
             // Every frame goes through the shift while it is on, a zero step included: the vectors change format
             // there, and a frame that skipped it would make the runtime rebuild its buffers and drop the history.
             const bool shift = jitterOn && !frame.afterUpscale && frame.motionScaleX != 0.f &&
