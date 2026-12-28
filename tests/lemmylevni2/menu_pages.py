@@ -32,6 +32,9 @@ struct { bool missing=true; } upscaleWatch;
 int ImGuiCol_Text=0, toneMapColor=0, selectedTab=0;
 const char* kTabName[6]{};
 std::set<std::string> calls;
+namespace Effective222 {
+    void Draw(Options& c, State&, bool basic) { assert(c.MenuBasic.set==basic); calls.insert("status"); }
+}
 bool click=false;
 int StatusWarn() { return 1; }
 bool PluginUpscaler(bool) { return false; }
@@ -87,6 +90,7 @@ int main() {
         RenderMenuContext ctx{&options,{force ? FGInput::ForceXeLL : FGInput::Normal},active};
         calls.clear();
         RenderMainMenuTabs(ctx);
+        assert(calls.contains("status"));
         const bool basic=initial!=(click && selectedTab<4);
         assert(options.MenuBasic.set==basic);
         assert(calls.contains("switch")==(selectedTab<4));

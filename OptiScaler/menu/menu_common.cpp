@@ -83,6 +83,7 @@
 #include "i18n/MenuLocaleImGui.h"
 #include "BenchmarkPanel222.h"
 #include <dlssnr/amd/Divider222.h>
+#include "Effective222.h"
 
 enum class UiTargetMode
 {
@@ -11926,6 +11927,8 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
     if (selectedTab <= 3)
         RenderMainMenuModeSwitch(ctx);
     const bool basic = ctx.config->MenuBasic.value_or_default();
+    if (selectedTab < 6)
+        Effective222::Draw(*ctx.config, ctx.state, basic);
 
     // Upstream's boxes draw only while an upscaler runs (GetMenuBoxes), the side bar keeps that rule
     const bool upscalerActive = IsUpscalerActive(ctx.currentFeature);

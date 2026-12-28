@@ -1,6 +1,6 @@
 # Ten yapısı ve eski INI
 
-Aynı eşleme ilk geçiş ve 2, 3, 4+ için ayrı uygulanır. Eski şablonun −1 değerini elle yazılmış −1’den ayırt edemiyoruz. Mevcut görüntüyü korumak için iki kaydı da aynı şekilde ele alıyoruz. Yeni **Motorun otomatik ten yapısı** seçimi ayrı bir anahtardır. Elle girilen değeri değiştirmez.
+Aynı eşleme ilk geçiş ve 2, 3, 4+ için ayrı uygulanır. Eski şablonun −1 değerini elle yazılmış −1’den ayırt edemiyoruz. Mevcut görüntüyü korumak için iki kaydı da aynı şekilde ele alıyoruz. Sürgüyü eksi bölgeye alarak **Auto** seçin. Motorun otomatik ten yapısı seçimi ayrı bir anahtarda saklanır. Elle girilen değeri değiştirmez.
 
 | Eski giriş | Yeni otomatik seçim kapalı | Yeni otomatik seçim açık |
 |---|---:|---:|

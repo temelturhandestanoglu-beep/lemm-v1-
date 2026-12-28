@@ -126,6 +126,7 @@ template <class T, HasDefaultValue defaultState = WithDefault> class CustomOptio
 
     // For a key a game quirk may change: what the player set is written even when it is the default, so a quirk
     // that acts only on auto does not undo it; a quirk's own value, or none, is written as auto.
+    constexpr bool is_session_override() const noexcept { return _volatile; }
     constexpr std::optional<T> value_as_chosen()
     {
         if (_volatile)

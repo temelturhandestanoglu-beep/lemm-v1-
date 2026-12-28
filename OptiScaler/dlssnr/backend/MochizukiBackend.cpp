@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "MochizukiBackend.h"
+#include "../Status222.h"
 #include "MochizukiQueueDrain.h"
 #include "../../../third_party/mochizuki/windows/src/core/nr_frame_reuse_policy.hpp"
 #include <cstring>
@@ -254,11 +255,17 @@ void MochizukiBackend::RefreshRuntimeStatus()
     }
     if (api->getInfo)
     {
+        const auto epoch = DlssNr::Status222::monitor.Ticket();
         // Zeroed first, so a field past the struct_size the runtime fills reads 0.
         MochizukiNrInfo info {};
         info.struct_size = sizeof info;
         const bool ok = api->getInfo(session, &info) == MZ_NR_OK;
         info.last_error[sizeof info.last_error - 1] = 0;
+        if (ok && info.struct_size >= offsetof(MochizukiNrInfo, pass_path) + sizeof(info.pass_path))
+            DlssNr::Status222::monitor.Observe({ epoch, now, info.frames, info.optimized, info.experimental,
+                info.pass_path, info.network, info.build_stage, info.building != 0, info.failed != 0 });
+        else
+            DlssNr::Status222::monitor.Observe({ epoch, 0, 0, 0, 0, 0, 0, 0, false, true });
         auto& slot = LastInfo();
         std::lock_guard lock(slot.mutex);
         slot.info = info;
@@ -268,6 +275,7 @@ void MochizukiBackend::RefreshRuntimeStatus()
 
 void MochizukiBackend::ClearRuntimeStatus()
 {
+    DlssNr::Status222::monitor.Clear();
     runtimeStatusTick = 0;
     {
         auto& slot = LastInfo();

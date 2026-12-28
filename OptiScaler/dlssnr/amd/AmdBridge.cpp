@@ -1,6 +1,7 @@
 #include "pch.h"
 #include <chrono>
 #include "AmdBridge.h"
+#include "../Status222.h"
 #include "Divider222.h"
 #include <misc/Benchmark222.h>
 #include <dlssnr/Performance212.h>
@@ -1252,6 +1253,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             fixedGrid = AmdPreSr::Foveation::MakeGrid(gateWidth, gateHeight, params);
         }
     }
+    if (f.reset)
+        DlssNr::Status222::monitor.Clear();
+    const auto statusTicket = DlssNr::Status222::monitor.Ticket();
     const bool foveated = grid.Active();
     if (const auto key = foveated ? fixedGrid : AmdPreSr::Foveation::Grid {}; !(key == foveationGrid))
     {
@@ -1391,6 +1395,15 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if (boil->Changed())
         stabilizer->Invalidate();
     const float stabilizerStrength = cfg.MochizukiStabilizerStrength.value_or_default();
+    DlssNr::Status222::monitor.Publish(statusTicket, [&] {
+        using namespace DlssNr::Status222;
+        Sample entry { afterUpscale ? Path::After : Path::Before, f.width, f.height, replacement != nullptr,
+                       f.depth != nullptr, f.motion && (afterUpscale ? f.postMotionConfirmed : (scaleXKnown && scaleYKnown && haveFlags &&
+                           ((flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared))), foveated, false, ghost503Enabled,
+                       in.ghost503Ready != nullptr, ghost503Ready, boil->GhostActive(), boil->GhostHistory(),
+                       boil->GhostActive() && boilStrength > 0, runSerial };
+        return View { entry, GetTickCount64() };
+    });
     const float stabilizerThreshold = cfg.MochizukiStabilizerThreshold.value_or_default();
     if (replacement && !afterUpscale && stabilizerStrength > 0 && !stabilizerFailed)
     {
@@ -1520,6 +1533,7 @@ void Restore(NVSDK_NGX_Parameter* params)
 }
 void InvalidateHistory()
 {
+    DlssNr::Status222::monitor.Clear();
     historyBreak.store(true);
     if (auto b = backend.load())
     {

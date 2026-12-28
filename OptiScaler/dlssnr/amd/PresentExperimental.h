@@ -33,6 +33,7 @@
 #include <misc/Benchmark222.h>
 #include "CaptureCopy11.h"
 #include "Trace220.h"
+#include "../Status222.h"
 #include <wrl/client.h>
 #include <d3dcompiler.h>
 #include <d3d10.h>
@@ -494,6 +495,7 @@ struct Context
     bool resizeMissed = false;
     void ResetSize()
     {
+        DlssNr::Status222::monitor.Clear();
         ClearCompletion();
         resizeMissed = false;
         if (flowCreated)
@@ -1340,6 +1342,9 @@ struct Context
         // mochizuki: the inputs close this list, which becomes the producer, and everything after the network goes
         // into the other one, which becomes `cmd` (Compose and the stabilizer record into `cmd`).
         ComPtr<ID3D12GraphicsCommandList> producer;
+        if (f.reset || gridChanged)
+            DlssNr::Status222::monitor.Clear();
+        const auto statusTicket = DlssNr::Status222::monitor.Ticket();
         const bool foveated = record && grid.Active();
         AmdPreSr::Frame in = f;
         if (foveated)
@@ -1767,6 +1772,13 @@ struct Context
         // A successful Record alone can still mean pass-through, or output from a previous frame.
         const bool current220 = trace220 && ran && *ran;
         gridWatch.Acknowledge(modified && ran && *ran);
+        DlssNr::Status222::monitor.Publish(statusTicket, [&] {
+            using namespace DlssNr::Status222;
+            Sample entry { Path::Present, width, height, modified, realDepth != nullptr, flowValid, foveated, usedF5,
+                           ghost503Enabled, ghost503Requested, ghost503Ready, boil.GhostActive(), boil.GhostHistory(),
+                           boil.GhostActive() && boilStrength > 0, gridSerial };
+            return View { entry, GetTickCount64() };
+        });
         attempt.Covered(serial);
         if (record)
             neuralTimer->Covered(fence.Get(), serial);
