@@ -648,6 +648,7 @@ bool IFeature_Vk::Evaluate(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter* InP
         paramOutput->Resource.ImageViewInfo.Height = originalOutput.Height;
     };
 
+    _intermediateOutput = currentTarget.Image != originalOutput.Image;
     UpscalerTime->Start(InCmdBuffer);
 
     auto evalResult = EvaluateInternal(InCmdBuffer, InParameters);

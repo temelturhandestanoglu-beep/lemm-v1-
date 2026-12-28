@@ -1644,6 +1644,18 @@ REVIEW_222 = {
         (207, 214, b''),
         (337, 342, b''),
     ]),
+    "OptiScaler/upscalers/IFeature.h": (
+        "fcb3c46f6a0278fa1f82f75a2e27eafa075c7028", "bed4adb78e58704868eb721401713165bd5dd721", [
+        (85, 86, b''),
+    ]),
+    "OptiScaler/upscalers/IFeature_Dx12.cpp": (
+        "74d9a1cae66b30d649d8c5844f6ab5439a4da9a8", "85b77c243eec2ea9ce613540ff2f92fa7cdab6e5", [
+        (454, 455, b''),
+    ]),
+    "OptiScaler/upscalers/IFeature_Vk.cpp": (
+        "4e3ee96e4e6c1dc8e9cc2279a32fecd49624b3b2", "9749e7a702f8173a43a212c0f7739eafc72d6938", [
+        (650, 651, b''),
+    ]),
     "OptiScaler/upscalers/IFeature_VkwDx12.cpp": (
         "02b3ba022c92253caa6c23247e650679904fd1a8", "b3c3c9d885ec82be84349844cd928dea87ecf485", [
         (279, 285, b''),
@@ -1655,7 +1667,7 @@ REVIEW_222 = {
         (1603, 1604, b'            srcViewInfo.format = vkOut.Format;\n'),
     ]),
     "OptiScaler/upscalers/opensr/OpenSrFeature_Dx12.cpp": (
-        "0611afee6e7eb3900c1030489e6b6125f612bde7", "07032ed5a9eeda6804f2accd25e733164e05682a", [
+        "0611afee6e7eb3900c1030489e6b6125f612bde7", "2695cddcde504428c32248187e8410f5071cb348", [
         (13, 14, b''),
         (20, 21, b''),
         (28, 29, b''),
@@ -1675,6 +1687,8 @@ REVIEW_222 = {
         (583, 584, b'    LOG_INFO("OpenSR: Create preset {} at {}x{} took {} ms, rc={}", preset, info.max_render_width,\n'),
         (590, 592, b"        // A preset the runtime does not build is the INI's choice, not a broken runtime\n        if (!(rc == OSR_INVALID_ARGUMENT && preset != OSR_PRESET_K))\n"),
         (608, 609, b'             preset == OSR_PRESET_M ? "M" : preset == OSR_PRESET_L ? "L" : "K", _maxRenderWidth, _maxRenderHeight,\n'),
+        (838, 838, b"    // Output may be OptiScaler's own buffer ahead of RCAS or output scaling, so it is written from its origin (as FSR).\n"),
+        (839, 844, b''),
     ]),
     "OptiScaler/upscalers/opensr/OpenSrFeature_Dx12.h": (
         "f72c9126b9b82fc17dedeadab9a7865cabfe199c", "b27d672582794e830030619df06c64793a2e8c43", [

@@ -452,6 +452,7 @@ bool IFeature_Dx12::Evaluate(ID3D12GraphicsCommandList* InCommandList, NVSDK_NGX
     // Upscaler will write to the first active shader, or just output
     InParameters->Set(NVSDK_NGX_Parameter_Output, currentTarget);
 
+    _intermediateOutput = currentTarget != paramOutput;
     UpscalerTime->Start(InCommandList);
 
     auto evalResult = EvaluateInternal(InCommandList, InParameters);

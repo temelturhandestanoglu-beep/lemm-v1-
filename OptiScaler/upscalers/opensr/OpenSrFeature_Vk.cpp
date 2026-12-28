@@ -561,7 +561,6 @@ bool OpenSrFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Pa
     frame.motion = texture(NVSDK_NGX_Parameter_MotionVectors, _images[2], read);
     if (!OsrAutoExposure())
         frame.exposure = texture(NVSDK_NGX_Parameter_ExposureTexture, _images[3], read);
-    // Output may be OptiScaler's own image ahead of RCAS or output scaling, so it is written from its origin (as FSR).
     frame.output = texture(NVSDK_NGX_Parameter_Output, _images[4], VK_IMAGE_LAYOUT_GENERAL);
 
     // display-size motion vectors: K does not read depth (L and M always do)
@@ -611,6 +610,11 @@ bool OpenSrFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Pa
     subrect(frame.color, NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_X, NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_Y);
     subrect(frame.depth, NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_X, NVSDK_NGX_Parameter_DLSS_Input_Depth_Subrect_Base_Y);
     subrect(frame.motion, NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X, NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y);
+
+    // RCAS, output scaling and other intermediate targets start at (0, 0).
+    if (!_intermediateOutput)
+        subrect(frame.output, NVSDK_NGX_Parameter_DLSS_Output_Subrect_Base_X,
+                NVSDK_NGX_Parameter_DLSS_Output_Subrect_Base_Y);
 
     const auto fits = [](const OsrTexture& t, uint32_t w, uint32_t h)
     {

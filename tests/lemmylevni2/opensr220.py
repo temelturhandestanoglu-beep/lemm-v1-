@@ -155,7 +155,7 @@ struct OpenSrFeatureDx12 : IFeature {
     ID3D12Device* Device=&dev;
     struct ID { unsigned Id=1; } id;
     ID* Handle(){return &id;}
-    bool low=true;
+    bool low=true, _intermediateOutput=false;
     unsigned _frameCount=0;
     unsigned TargetWidth()const{return 2560;}
     unsigned TargetHeight()const{return 1440;}
@@ -253,6 +253,24 @@ int main(){
         t.out.d.Flags=4;
         assert(t.draw(1280,720) && last.flags==OSR_FRAME_RESET);
     }
+    {
+        Trial t;
+        t.out.d.Width=2571;
+        t.out.d.Height=1447;
+        auto& x=t.p.values[NVSDK_NGX_Parameter_DLSS_Output_Subrect_Base_X];
+        auto& y=t.p.values[NVSDK_NGX_Parameter_DLSS_Output_Subrect_Base_Y];
+        x=11; y=7;
+        assert(t.draw(1280,720) && last.output.x==11 && last.output.y==7);
+        x=UINT32_MAX;
+        assert(!t.draw(1280,720));
+        x=11; y=8;
+        assert(!t.draw(1280,720));
+        t.sr._intermediateOutput=true;
+        t.out.d.Width=2560;
+        t.out.d.Height=1440;
+        assert(t.draw(1280,720) && !last.output.x && !last.output.y && last.flags==OSR_FRAME_RESET);
+    }
+    puts("PASS OpenSR exact output subrect, overflow, intermediate origin and reset");
     puts("PASS OpenSR two signal refusals, empty inputs, output alias and missing UAV flag");
     { // Delayed GPU work, delayed release and poll. No user thread is slept.
         Trial t;

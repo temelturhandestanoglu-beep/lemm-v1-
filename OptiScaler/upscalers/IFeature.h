@@ -83,6 +83,7 @@ class IFeature
     bool _accessToReactiveMask = false;
     bool _hasExposure = false;
     bool _hasOutput = false;
+    bool _intermediateOutput = false; // the game owns subrect origins only on its final target
     bool _depthLinear = false;
     bool _fgLinearDepth = false;
 

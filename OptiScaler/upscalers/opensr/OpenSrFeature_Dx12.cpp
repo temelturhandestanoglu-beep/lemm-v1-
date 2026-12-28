@@ -836,8 +836,12 @@ bool OpenSrFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandLis
     subrect(frame.motion, NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_X,
             NVSDK_NGX_Parameter_DLSS_Input_MV_SubrectBase_Y);
     frame.exposure = { exposure, (uint32_t) read };
-    // Output may be OptiScaler's own buffer ahead of RCAS or output scaling, so it is written from its origin (as FSR).
     frame.output = { output, (uint32_t) uav };
+
+    // RCAS, output scaling and other intermediate targets start at (0, 0).
+    if (!_intermediateOutput)
+        subrect(frame.output, NVSDK_NGX_Parameter_DLSS_Output_Subrect_Base_X,
+                NVSDK_NGX_Parameter_DLSS_Output_Subrect_Base_Y);
 
     // Validate the actual rectangle, including offsets, before allocating a new
     // context or recording any barriers. A malformed frame must not poison the
