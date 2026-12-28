@@ -17,7 +17,8 @@ def portable(tmp):
     assert frame.count('MochizukiStabilizerStrength.value_or_default()') == 1
     assert frame.count('MochizukiBoilFilter.value_or_default()') == 1
     assert frame.index('MochizukiStabilizerStrength.') < frame.index('MochizukiBoilFilter.') < frame.index(
-        'in.frameReuseEligible && strength <= 0.f && boilStrength <= 0.f;') < frame.index(
+        'in.frameReuseEligible && strength <= 0.f && boilStrength <= 0.f &&') < frame.index(
+        '!ghost503Requested;') < frame.index(
         'result = mochizuki->Record(') < frame.index('result = boil.Record(') < frame.index('if (strength > 0)')
     assert frame.index('if (!WaitForFrame())') < frame.index('references.Rotate(input)') < frame.index(
         'FlowView(0, input.Get(), format, false);') < frame.index('CopyResource(input.Get(), back)')

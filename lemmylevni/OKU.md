@@ -40,6 +40,14 @@ Ayrı elle görünüm ayarlarında hale sürgülerini değiştirdiyseniz Orijina
 
 Hareket verisi yoksa uygulanmaz. Özellikle hızlı kamera dönüşlerinde kenarları ve ince ayrıntıları kontrol edin. Güç arttıkça iz veya yumuşama görebilirsiniz. Filtre iki ek GPU işlemi ve altı doku kullanır. Gecikmeli kare yeniden kullanımını sınırlayabilir.
 
+### Hareket izi azaltma (#503)
+
+**NR → Gelişmiş → Mochizuki → Zamansal** altında Titreşim filtresinin yanındaki kutuyu işaretleyin. Varsayılan olarak kapalıdır. Kalıcı olması için **Ayarları kaydet** düğmesine basın. Kutuyu temizlemek ve yeniden kaydetmek seçimi kaldırır.
+
+Yalnızca Silver Optimized çalışırken, zamansal geçmiş ve derinlik kullanımı açıkken etkilidir. Güncel hareket verisi ve oyundan gerçek derinlik gerekir. Filtre, hareket eden bir nesnenin arkasında yeni görünen yüzeylerde NR etkisini birkaç kare azaltır. Sade 2,00 değerini değiştirmeden aynı kamera hareketini önce tek başına, sonra Titreşim filtresi 0,20 ile deneyin. Ayrıntı kaybı veya parıldama görürseniz kutuyu kapatın.
+
+Bir ek GPU işlemi ve üç doku kullanır. Güncel kare gerektiği için gecikmeli kare yeniden kullanımını sınırlayabilir. Modeli veya gecikme ayarlarını kendiliğinden değiştirmez.
+
 ## Geçiş modu
 
 **Insert → NR → Geçiş modu** listesinden bir yöntem seçin. Kalıcı olması için **Ayarları kaydet** düğmesine basın. Temel ve gelişmiş menüler aynı seçimi gösterir.

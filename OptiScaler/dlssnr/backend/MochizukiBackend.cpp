@@ -1086,7 +1086,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_CONTINUITY;
     if (!frame.fastMotionAvailable)
         fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION;
-    if (frame.frameReuseEligible && api->getFeatures && (api->getFeatures() & MOCHIZUKI_NR_FEATURE_FRAME_REUSE))
+    const uint32_t features = frame.frameReuseEligible && api->getFeatures ? api->getFeatures() : 0u;
+    if (features & MOCHIZUKI_NR_FEATURE_FRAME_REUSE)
     {
         fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID;
         if (frame.terminalImage)
@@ -1205,6 +1206,12 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         }
         fi.reset = reset ? 1u : 0u;
     }
+
+    // Reuse the feature read above. Older runtimes leave job padding unspecified.
+    if (frame.ghost503Ready && (features & MOCHIZUKI_NR_FEATURE_CURRENT_SILVER) && temporal &&
+        !frame.terminalImage && !frame.continuityCrop && !fi.reset && frame.fastMotionAvailable &&
+        (fi.flags & MZ_NR_FRAME_FLAG_INT4) && api->controlsSentValid && accepted.apply_model && accepted.reno_nr_enabled)
+        fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_CHECK_SILVER;
 
     // Person protection's first pass. A runtime from before it refuses the flag; the frame then goes again without.
     const bool wantFirst = settings.firstPass && fi.passes > 1 && !firstPassRefused;
@@ -1342,6 +1349,10 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         }
     }
 
+#if UINTPTR_MAX == UINT64_MAX
+    if (frame.ghost503Ready)
+        *frame.ghost503Ready = (fi.flags & MOCHIZUKI_NR_FRAME_FLAG_CHECK_SILVER) && job.current_silver == 1u;
+#endif
     if (ownLists)
         return RecordProducer(cmd, job.handle, job.private_output);
     ID3D12Resource* result = FinishRecord(cmd, job.handle, job.private_output);

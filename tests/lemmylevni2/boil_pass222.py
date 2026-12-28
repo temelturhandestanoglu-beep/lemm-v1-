@@ -51,12 +51,15 @@ struct ID3D12Resource {} input, motion, output, filtered;
 namespace AmdPreSr {
 struct Frame {
     ID3D12Resource *colour=&input, *motion=&::motion;
+    bool* ghost503Ready=nullptr;
     bool fastMotionAvailable=true, reset=false, terminalImage=false, frameReuseEligible=true, postMotionConfirmed=true;
 };
 int constructed=0, destroyed=0, calls=0, forwarded=0, warnings=0, error=0;
 bool history=false;
 struct BoilFilter {
-    bool tracked;
+    bool tracked, usedGhost=false;
+    bool GhostActive() const {return usedGhost;}
+    bool GhostFailed() const {return false;}
     std::atomic<bool> invalid{};
     BoilFilter(ID3D12Device* d, bool sr): tracked(sr) {
         assert(d==&device);
@@ -71,8 +74,9 @@ struct BoilFilter {
         ++forwarded;
     }
     ID3D12Resource* Record(ID3D12GraphicsCommandList* cmd, const Frame&, ID3D12Resource* answer,
-                           bool keep, float strength) {
-        assert(cmd==&list && answer==&output && strength>0 && strength<=1);
+                           bool keep, float strength, bool ghost) {
+        usedGhost=ghost;
+        assert(cmd==&list && answer==&output && (strength>0 || ghost) && strength<=1);
         ++calls;
         history = !invalid.exchange(false) && keep;
         if(error==2) throw std::runtime_error("texture failed");
@@ -94,10 +98,12 @@ template<class T> struct Option {
 struct Config {
     Option<float> MochizukiBoilFilter{.5f};
     Option<bool> MochizukiApplyModel{true};
+    Option<bool> MochizukiGhost503{false},MochizukiUseDepth{true},MochizukiInt4{true},MochizukiTemporal{true};
     static Config* Instance(){static Config c;return &c;}
 };
 struct Stable {int breaks=0;void Invalidate(){++breaks;}} anchor;
 struct Motion {
+    bool ghost503Ready=false;
     bool scaleXKnown=true, scaleYKnown=true, haveFlags=true, displayMotionDeclared=false;
     UINT flags=1;
     Frame f;
@@ -119,7 +125,7 @@ struct Motion {
 struct Present {
     BoilPass boil{&device,false};
     bool flowValid=true, gridChanged=false, flowJustValid=false, restarted220=false, stableLast=true;
-    bool current=true, cut=false;
+    bool current=true, cut=false, realDepth=true, foveated=false, actualSilver=true;
     float strength=0;
     bool frame(float setting, float edit, bool expectedTerminal) {
         Config::Instance()->MochizukiBoilFilter.value=setting;
@@ -131,6 +137,7 @@ struct Present {
         @POWER@
         @TERMINAL@
         assert(in.terminalImage==expectedTerminal);
+        if (in.ghost503Ready) *in.ghost503Ready=actualSilver;
         Config::Instance()->MochizukiBoilFilter.value=edit;
         auto& cmd=list;
         auto* result=&output;
@@ -225,6 +232,29 @@ int main() {
         p.boil.Release();
     }
     assert(p.frame(1,1,false) && !history);
+    Config::Instance()->MochizukiGhost503.value=true;
+    assert(p.frame(0,0,false) && p.boil.Changed() && !history);
+    assert(p.frame(0,0,false) && !p.boil.Changed() && history);
+    m.ghost503Ready=true;
+    assert(m.sr()==&filtered && m.pass.Changed());
+    m.ghost503Ready=false;
+    assert(m.sr()==&output && m.pass.Changed());
+    p.actualSilver=false;
+    assert(!p.frame(0,0,false) && p.boil.Changed());
+    assert(p.frame(.2f,.2f,false) && !history);
+    p.actualSilver=true;
+    assert(p.frame(.2f,.2f,false) && p.boil.Changed() && history);
+    assert(p.frame(.2f,.2f,false) && !p.boil.Changed() && history);
+    Config::Instance()->MochizukiGhost503.value=false;
+    assert(p.frame(.2f,.2f,false) && p.boil.Changed() && history);
+    Config::Instance()->MochizukiGhost503.value=true;
+    p.realDepth=false;
+    assert(!p.frame(0,0,true));
+    p.realDepth=true;
+    p.foveated=true;
+    assert(!p.frame(0,0,true));
+    p.foveated=false;
+    assert(p.frame(.2f,.2f,false) && !history);
     Config::Instance()->MochizukiApplyModel.value=false;
     assert(!p.frame(1,1,true) && m.sr()==&output);
     std::puts("PASS BoilPass: 100000 disabled calls, SR/Present history, setting edits, submission, teardown, errors");

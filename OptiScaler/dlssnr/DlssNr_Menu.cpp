@@ -777,7 +777,7 @@ static void ResetMochizuki(Config* c)
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
-    Unset(c->MochizukiContinuity, c->MochizukiBoilFilter);
+    Unset(c->MochizukiContinuity, c->MochizukiBoilFilter, c->MochizukiGhost503);
     Unset(c->LemmyLookProfile, c->LemmyLookStrength, c->LemmyDualHalo, c->LemmySkinGuard, c->LemmyAutoPostDetail);
     Unset(c->MochizukiAco, c->MochizukiRdna2Int8, c->MochizukiPlacement, c->NrFoveation, c->LemmyGuardHalo,
           c->LemmyLevelMatch, c->LemmyHudGuard, c->LemmyDither, c->LemmyGuardTemporal);
@@ -1360,6 +1360,12 @@ void RenderMenu(Config* config, float menuResScale)
                 ImGui::SameLine();
                 if (ImGui::SmallButton("Reset##boil"))
                     config->MochizukiBoilFilter.reset();
+                bool ghost503 = config->MochizukiGhost503.value_or_default();
+                if (ImGui::Checkbox("Reduce motion trails (#503)", &ghost503))
+                    config->MochizukiGhost503 = ghost503;
+                HelpMarker("Only works while Silver Optimized is running. Requires current motion vectors and real"
+                           "\ndepth from the game. Can be used with the Boiling Filter. The NR effect may be weaker"
+                           "\nwhere the filter detects trails.");
                 liveSlider("Stabilizer", config->MochizukiStabilizerStrength, 0.0f, 1.0f);
                 HelpMarker("Smooths small frame-to-frame changes of the neural effect along the game's motion"
                            "\nvectors, after the runtime and before the upscaler. Changes larger than the threshold"

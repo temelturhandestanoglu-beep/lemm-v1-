@@ -6610,6 +6610,11 @@ int32_t PrepareSession(void* context)
                  });
 }
 
+#if UINTPTR_MAX == UINT64_MAX
+static_assert(sizeof(MochizukiNrJob) == 32 && offsetof(MochizukiNrJob, current_silver) == 4 &&
+              offsetof(MochizukiNrJob, handle) == 8 && offsetof(MochizukiNrJob, private_output) == 16 &&
+              offsetof(MochizukiNrJob, first_pass_output) == 24);
+#endif
 int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiNrJob* job)
 {
     auto* s = static_cast<Session*>(context);
@@ -7044,6 +7049,15 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                 job->first_pass_output = s->firstResult;
                 s->job.firstPass = true;
             }
+#if UINTPTR_MAX == UINT64_MAX
+            // A pending rebuild can serve an older network. A completed optimized build may itself
+            // have fallen back to standard weights. Check the installed runtime for this job only.
+            if (info->flags & MOCHIZUKI_NR_FRAME_FLAG_CHECK_SILVER)
+                job->current_silver = key.int4 && s->net == key && s->ActiveModel() == 3 &&
+                                      s->net.renodx && s->job.reno.nr_enabled && s->job.controls.enabled &&
+                                      s->job.controls.apply_model && s->job.motion && s->job.fastMotionAvailable &&
+                                      !s->job.reset && !s->job.terminalImage && !s->job.continuity;
+#endif
             SetError("");
             return int32_t(MZ_NR_OK);
         });
@@ -7639,5 +7653,6 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrDestroyAtExit(void* context)
 // ANY_QUEUE: a frame may come from any game queue (Session::Follow), so the host keeps the session on a queue change.
 extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(void)
 {
-    return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_RESERVE | MOCHIZUKI_NR_FEATURE_FRAME_REUSE;
+    return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_RESERVE | MOCHIZUKI_NR_FEATURE_FRAME_REUSE |
+           MOCHIZUKI_NR_FEATURE_CURRENT_SILVER;
 }

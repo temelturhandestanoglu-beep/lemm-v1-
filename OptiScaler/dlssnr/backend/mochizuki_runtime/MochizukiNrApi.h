@@ -134,6 +134,8 @@ extern "C"
 #define MOCHIZUKI_NR_FRAME_FLAG_NEUTRAL_MOTION (1u << 21)
 /* Opt in to automatic detail stability on a post-SR frame with usable game vectors. */
 #define MOCHIZUKI_NR_FRAME_FLAG_POST_DETAIL (1u << 22)
+/* Only with MOCHIZUKI_NR_FEATURE_CURRENT_SILVER. Request a job-local verdict for the optional #503 pass. */
+#define MOCHIZUKI_NR_FRAME_FLAG_CHECK_SILVER (1u << 23)
 
     typedef struct MochizukiNrFrameInfo
     {
@@ -180,6 +182,11 @@ extern "C"
     typedef struct MochizukiNrJob
     {
         uint32_t struct_size;
+#if UINTPTR_MAX == UINT64_MAX
+        /* Former x64 padding, only written for CHECK_SILVER and valid after successful PrepareFrame.
+           1 means a current Silver Optimized job with continuous motion history. */
+        uint32_t current_silver;
+#endif
         void* handle;
         void* private_output; /* ID3D12Resource* for SR; null until PrepareFrame succeeds */
         /* ID3D12Resource*, with MZ_NR_FRAME_FLAG_FIRST_PASS. A host without it sends the struct_size up to here. */

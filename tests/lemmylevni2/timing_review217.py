@@ -1221,19 +1221,19 @@ def undo_additions222(records):
 # 2.1.22 against 9532cdcd. Only listed edits may be undone before the historical locks.
 REVIEW_222 = {
     "OptiScaler/Config.cpp": (
-        "97371453b6356550756d4d10fc2149f62d6b40fa", "ba432db7a2cf9b5b72a5d57b78f945cb79ce5581", [
+        "97371453b6356550756d4d10fc2149f62d6b40fa", "c1db6b877506a4271da3c8634cb108072333f448", [
         (11, 12, b''),
         (13, 15, b''),
         (47, 85, b''),
         (384, 386, b''),
-        (671, 673, b''),
-        (1626, 1628, b''),
-        (2044, 2045, b''),
+        (671, 674, b''),
+        (1627, 1629, b''),
+        (2045, 2050, b''),
     ]),
     "OptiScaler/Config.h": (
-        "7b3acea451b9b2da8f224e23ca445fb5441944e3", "4da8e03717a31ab6831bca50c72504586def8d26", [
-        (359, 361, b''),
-        (1523, 1524, b''),
+        "7b3acea451b9b2da8f224e23ca445fb5441944e3", "f86629809540aeae1687689605585cf13640e27b", [
+        (359, 362, b''),
+        (1524, 1525, b''),
     ]),
     "OptiScaler/Logger.cpp": (
         "70fa8a62a79870036d7ffd362f57ec0c9edf9af1", "2637ec6184502f6d769b41e654b15c8432fe9311", [
@@ -1278,16 +1278,16 @@ REVIEW_222 = {
         (2340, 2349, b'        spdlog::info("");\n        spdlog::info("DLL_PROCESS_DETACH");\n        spdlog::info("Unloading OptiScaler");\n        CloseLogger();\n'),
     ]),
     "OptiScaler/dlssnr/DlssNr_Menu.cpp": (
-        "daa3a5801404f0027d7cb3b960dfd1f31ecbf242", "4ed6295f4961261ee6c51c29f70802f7028691c2", [
+        "daa3a5801404f0027d7cb3b960dfd1f31ecbf242", "0cbf93d0df90e778792f9a03729febd76b0e2bd7", [
         (26, 27, b''),
         (33, 34, b''),
         (779, 780, b'    Unset(c->MochizukiContinuity);\n'),
         (972, 973, b''),
         (1057, 1059, b''),
-        (1350, 1362, b''),
+        (1350, 1368, b''),
     ]),
     "OptiScaler/dlssnr/amd/AmdBridge.cpp": (
-        "7c29d63331595c7979ca0f5dcae610b99fe7fbb0", "9376ec72cc561cdc3ab93e676c2938965d3c7691", [
+        "7c29d63331595c7979ca0f5dcae610b99fe7fbb0", "19a7d97be04dff306e65c35a4ddb3a758cf66b4f", [
         (3, 5, b''),
         (13, 14, b''),
         (110, 115, b''),
@@ -1298,9 +1298,14 @@ REVIEW_222 = {
         (567, 571, b''),
         (1234, 1235, b''),
         (1283, 1284, b''),
-        (1373, 1395, b''),
-        (1485, 1487, b''),
-        (1530, 1531, b''),
+        (1336, 1346, b''),
+        (1383, 1405, b''),
+        (1495, 1497, b''),
+        (1540, 1541, b''),
+    ]),
+    "OptiScaler/dlssnr/amd/AmdPreSr.h": (
+        "505f11683338fc9969ae6bc8972a271853f30949", "8b8d52efe00cc2b4f31c3fd016f2f04ad425fe6c", [
+        (45, 47, b''),
     ]),
     "OptiScaler/dlssnr/amd/GraphicsSnapshot.h": (
         "523a5acae579b528f39a08ffba8a3ea4e3891e46", "a92ce300003f3b8b496a03d36c3e1b43b4c37d5d", [
@@ -1308,7 +1313,7 @@ REVIEW_222 = {
         (423, 425, b'        snap = GraphicsSnapshot {};\n'),
     ]),
     "OptiScaler/dlssnr/amd/PresentExperimental.h": (
-        "d26a88d2348ca81e01ce53d040d3df513605fdca", "5c61293d873538f89efd2bd97ef9a37e5ba37149", [
+        "d26a88d2348ca81e01ce53d040d3df513605fdca", "cbe26b6f05e6148ee7a3bb40cccab2ab0f2a8b12", [
         (19, 20, b''),
         (31, 33, b''),
         (286, 287, b''),
@@ -1320,31 +1325,46 @@ REVIEW_222 = {
         (1175, 1177, b''),
         (1208, 1210, b''),
         (1314, 1315, b''),
-        (1341, 1345, b''),
-        (1352, 1353, b'            in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f;\n'),
-        (1429, 1434, b''),
-        (1448, 1450, b''),
-        (1451, 1452, b''),
-        (1694, 1696, b''),
-        (1699, 1700, b'            if ((trace220 || (gridWatch.pending && gridWatch.selected)) && !ran)\n'),
-        (1702, 1722, b'                                      bindLate ? &BindReference : nullptr, this);\n'),
-        (1729, 1733, b''),
-        (1970, 1971, b''),
+        (1341, 1355, b''),
+        (1362, 1366, b'            in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f;\n'),
+        (1442, 1447, b''),
+        (1461, 1463, b''),
+        (1464, 1465, b''),
+        (1707, 1709, b''),
+        (1712, 1713, b'            if ((trace220 || (gridWatch.pending && gridWatch.selected)) && !ran)\n'),
+        (1715, 1735, b'                                      bindLate ? &BindReference : nullptr, this);\n'),
+        (1742, 1746, b''),
+        (1983, 1984, b''),
     ]),
     "OptiScaler/dlssnr/backend/MochizukiBackend.cpp": (
-        "fad859f7894207d26784f9ab5b020f5dec98469a", "db2b8c7bd930142c57a723f98d377033346d178e", [
+        "fad859f7894207d26784f9ab5b020f5dec98469a", "e7cee5952b2d6aeaaf4a6dfea703dadcae7b470d", [
         (676, 678, b'                                      ExecFn exec, bool* networkRan, BindOrigin bind, void* opaque)\n'),
         (726, 728, b''),
+        (1088, 1090, b'    if (frame.frameReuseEligible && api->getFeatures && (api->getFeatures() & MOCHIZUKI_NR_FEATURE_FRAME_REUSE))\n'),
+        (1208, 1214, b''),
+        (1351, 1355, b''),
     ]),
     "OptiScaler/dlssnr/backend/MochizukiBackend.h": (
         "56c8f22e62b2e6bfecb6abc6ee145313f685b570", "2bda554e3e45934f0d916c20b44c5f98ca4591d4", [
         (158, 159, b'                        void* opaque = nullptr);\n'),
     ]),
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrApi.h": (
+        "6f124e3e9ca94b73cbf8bfbc8870fedb3d9a50e7", "dcc1e5f6ba112af6d4d49cbda7421ee999f772fc", [
+        (136, 138, b''),
+        (184, 189, b''),
+    ]),
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": (
+        "b5a4a751f2dd78b1e60a5061cccd34dfb272fe79", "94bfdc6b7f412e18b300ba07b427ea1c654bd268", [
+        (30, 36, b''),
+    ]),
     "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": (
-        "c798adc1f1bea1db1467675eafd2ae8b86c199ac", "2336d7064b11e878a191871e1f322f19f5911af2", [
+        "c798adc1f1bea1db1467675eafd2ae8b86c199ac", "71dcf02230dbdef5af229f09483190f7d02bffee", [
         (407, 409, b''),
         (1937, 1938, b'// The INT4 converter has already written the candidate pack. Verify its entire contents\n'),
         (2156, 2156, b'    return true;\n}\n\n// An optimized network\'s int4 weights from its FP8 pack, made by the core\'s own decoder with `tables`\' quantisation\n// tables (upstream\'s install.ps1 runs dlssnr-int4-weights.exe the same way) and kept in aco-cache once their SHA-256 is\n// the one in `hash`. False, with the reason logged.\nstatic bool MakeInt4Weights(const char* what, const std::filesystem::path& pack, const std::filesystem::path& tables,\n                            const std::filesystem::path& hash, const std::filesystem::path& out, bool smallFp8 = false,\n                            bool sink = false)\n{\n    namespace fs = std::filesystem;\n    std::error_code ec;\n    if (fs::is_regular_file(out, ec))\n        return true;\n    const fs::path tmp = out.wstring() + L".tmp";\n    const auto t0 = std::chrono::steady_clock::now();\n    std::string why;\n    if (nr::make_int4_weights(pack, tables, tmp, &why, smallFp8, sink))\n    {\n        const std::vector<uint8_t> wanted = ReadWhole(hash);\n        const std::string hex = WeightFileHash(tmp);\n        if (hex.empty())\n            why = "could not read them back";\n        else if (wanted.size() < 64 || hex.compare(0, 64, reinterpret_cast<const char*>(wanted.data()), 64))\n            why = "SHA-256 " + hex + ", not the one in " + hash.parent_path().filename().string();\n    }\n    else if (why.empty())\n        why = "the INT4 conversion failed";\n    if (why.empty())\n    {\n        fs::rename(tmp, out, ec);\n        if (ec)\n            why = "could not write them in aco-cache";\n    }\n    if (!why.empty())\n    {\n        fs::remove(tmp, ec);\n        nr::logf("[mochizuki] %s\'s int4 weights: %s", what, why.c_str());\n        return false;\n    }\n    nr::logf("[mochizuki] %s\'s int4 weights made in %.1f s", what,\n             std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());\n    return true;\n}\n\n// CC_SMALL_FP8_OPTIMIZED\'s weights (CC_SMALL_FP8_EXPERIMENTAL\'s successor, upstream 0.1.0): dlssnr-small.bin with\n// aco\\small-optimized\'s difference (its "performance/" entries added for Performance and Ultra Performance). At Ultra\n// Performance (`layers` 3) also its ViT int4 weights, from those with aco\\small-optimized-ultra\'s tables, and the ones\n// of the 1440p-class frames (vit-sink); `layers` drops to Performance when the int4 ones cannot be made. False when the\n// FP8 weights cannot be made (the core then builds CC_SMALL_FP8).\nstatic bool MakeSmallOptimizedWeights(int& layers)\n{\n    namespace fs = std::filesystem;\n    const fs::path data = fs::path(DataDirectory()) / L"dlssnr-amd", xroot = data / L"aco" / L"small-optimized";\n    const fs::path pack = data / L"aco-cache" / L"dlssnr-small-optimized.nrb";\n    if (!MakeWeights("CC_SMALL_FP8_OPTIMIZED", data / L"dlssnr-small.bin", xroot, L"CC_SMALL_FP8_OPTIMIZED.delta",\n                     L"CC_SMALL_FP8_OPTIMIZED.bin.sha256", pack))\n        return false;\n    if (layers < 3)\n        return true;\n    const fs::path uroot = data / L"aco" / L"small-optimized-ultra";\n    if (!MakeInt4Weights("CC_SMALL_FP8_OPTIMIZED", pack, uroot, uroot / L"CC_SMALL_FP8_OPTIMIZED_INT4.bin.sha256",\n                         data / L"aco-cache" / L"dlssnr-small-optimized-int4.nrb", true))\n    {\n        nr::logf("[mochizuki] CC_SMALL_FP8_OPTIMIZED runs at Performance instead of Ultra Performance");\n        layers = 2;\n        return true;\n    }\n    // without these the core runs Performance at the 1440p-class extents and says so\n    MakeInt4Weights("CC_SMALL_FP8_OPTIMIZED (1440p class)", pack, uroot,\n                    uroot / L"CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin.sha256",\n                    data / L"aco-cache" / L"dlssnr-small-optimized-int4-sink.nrb", true, true);\n    return true;\n}\n\n// CC_SILVER_AARDWOLD_OPTIMIZED\'s weights: dlssnr.bin with aco\\optimized\'s difference (its "performance/" entries added\n// for Performance and Ultra Performance). With `int4`, also its int4 layers\' weights, made from those by the core\'s own\n// decoder with int4-ultra\'s tables, which cover every level\'s (upstream\'s install.ps1 runs dlssnr-int4-weights.exe the\n// same way), checked against the hash in aco\\optimized. Seconds of CPU the first time: the builder thread only. False\n// when the FP8 weights cannot be made (the core then builds CC_SILVER_AARDWOLD); `int4` turns false when the int4 ones\n// cannot (the core then runs Quality).\nstatic bool MakeOptimizedWeights(bool& int4)\n{\n    namespace fs = std::filesystem;\n    const fs::path data = fs::path(DataDirectory()) / L"dlssnr-amd", oroot = data / L"aco" / L"optimized";\n    const fs::path pack = data / L"aco-cache" / L"dlssnr-optimized.nrb";\n    if (!MakeWeights("CC_SILVER_AARDWOLD_OPTIMIZED", data / L"dlssnr.bin", oroot, L"dlssnr-optimized.delta",\n                     L"dlssnr-optimized.sha256", pack))\n        return int4 = false;\n    const fs::path out = data / L"aco-cache" / L"dlssnr-optimized-int4.nrb";\n    std::error_code ec;\n    if (!int4 || fs::is_regular_file(out, ec))\n        return true;\n    const fs::path tmp = out.wstring() + L".tmp";\n    const auto t0 = std::chrono::steady_clock::now();\n    std::string why;\n    if (nr::make_int4_weights(pack, data / L"int4-ultra", tmp, &why))\n    {\n        const std::vector<uint8_t> wanted = ReadWhole(oroot / L"dlssnr-optimized-int4.sha256");\n        const std::string hash = WeightFileHash(tmp);\n        if (hash.empty())\n            why = "could not read them back";\n        else if (wanted.size() < 64 || hash.compare(0, 64, reinterpret_cast<const char*>(wanted.data()), 64))\n            why = "SHA-256 " + hash + ", not the one in aco\\\\optimized";\n    }\n    else if (why.empty())\n        why = "the INT4 conversion failed";\n    if (why.empty())\n    {\n        fs::rename(tmp, out, ec);\n        if (ec)\n            why = "could not write them in aco-cache";\n    }\n    if (!why.empty())\n    {\n        fs::remove(tmp, ec);\n        nr::logf("[mochizuki] CC_SILVER_AARDWOLD_OPTIMIZED\'s int4 weights: %s; its Optimized layers run at Quality",\n                 why.c_str());\n        int4 = false;\n        return true;\n    }\n    nr::logf("[mochizuki] CC_SILVER_AARDWOLD_OPTIMIZED\'s int4 weights made in %.1f s",\n             std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());\n'),
+        (6612, 6617, b''),
+        (7051, 7060, b''),
+        (7655, 7657, b'    return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_RESERVE | MOCHIZUKI_NR_FEATURE_FRAME_REUSE;\n'),
     ]),
     "OptiScaler/framegen/ffx/FSRFG_Vk.cpp": (
         "2be2148c981c04af76ae0284b269e9b7c7402c9a", "2de8685fbd7c12859a1a77d59e5136ab1b283324", [
@@ -1626,7 +1646,7 @@ REVIEW_222 = {
         (1281, 1290, b''),
     ]),
     "OptiScaler/menu/i18n/keys.inl": (
-        "b64c3b72e441cefb2eb9073cc027d3086a5056c2", "55afe9f08df4ae1a8974020174bb1c537546facf", [
+        "b64c3b72e441cefb2eb9073cc027d3086a5056c2", "a5035b4ca868c43436f5c98b584b893237d73f04", [
         (183, 184, b''),
         (211, 212, b''),
         (244, 245, b''),
@@ -1635,17 +1655,18 @@ REVIEW_222 = {
         (928, 929, b''),
         (988, 989, b''),
         (1025, 1026, b''),
-        (1089, 1090, b''),
-        (1274, 1275, b''),
-        (1370, 1371, b''),
-        (1382, 1383, b''),
-        (1523, 1524, b''),
-        (1626, 1627, b''),
-        (1635, 1636, b''),
-        (1708, 1709, b''),
+        (1066, 1067, b''),
+        (1090, 1091, b''),
+        (1275, 1277, b''),
+        (1372, 1373, b''),
+        (1384, 1385, b''),
+        (1525, 1526, b''),
+        (1628, 1629, b''),
+        (1637, 1638, b''),
+        (1710, 1711, b''),
     ]),
     "OptiScaler/menu/i18n/tr.inl": (
-        "f5361c344d7da0904e9f8ea280acf2ee346eab35", "848b81a0958c94bbfa03de8a2a33bcc5d4a224a4", [
+        "f5361c344d7da0904e9f8ea280acf2ee346eab35", "f3bce9b83612deffa3252b3886a3500e1f33cc34", [
         (182, 183, b''),
         (210, 211, b''),
         (213, 214, b''),
@@ -1654,14 +1675,15 @@ REVIEW_222 = {
         (925, 926, b''),
         (985, 986, b''),
         (1022, 1023, b''),
-        (1086, 1087, b''),
-        (1271, 1272, b''),
-        (1367, 1368, b''),
-        (1379, 1380, b''),
-        (1520, 1521, b''),
-        (1599, 1600, b''),
-        (1632, 1633, b''),
-        (1705, 1706, b''),
+        (1063, 1064, b''),
+        (1087, 1088, b''),
+        (1272, 1274, b''),
+        (1369, 1370, b''),
+        (1381, 1382, b''),
+        (1522, 1523, b''),
+        (1601, 1602, b''),
+        (1634, 1635, b''),
+        (1707, 1708, b''),
     ]),
     "OptiScaler/menu/menu_common.cpp": (
         "0a95553d395d75c47c69d4342ab82250e1e412a4", "cafab5c417ba13049b3cc05aef568781c410be8d", [

@@ -671,6 +671,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             MochizukiHistoryStrength.set_from_config(readFloat("DlssNr", "MochizukiHistoryStrength"));
             MochizukiBoilFilter.set_from_config(
                 ParseOverride(readString("DlssNr", "MochizukiBoilFilter"), BoilEnabled));
+            MochizukiGhost503.set_from_config(readBool("DlssNr", "MochizukiGhost503"));
             MochizukiStabilizerStrength.set_from_config(readFloat("DlssNr", "MochizukiStabilizerStrength"));
             MochizukiStabilizerThreshold.set_from_config(readFloat("DlssNr", "MochizukiStabilizerThreshold"));
             NrFoveation.set_from_config(readInt("DlssNr", "Foveation"));
@@ -2043,6 +2044,10 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "MochizukiHistoryStrength",
                      GetFloatValue(Instance()->MochizukiHistoryStrength.value_for_config()).c_str());
         SaveOverride("DlssNr", "MochizukiBoilFilter", Instance()->MochizukiBoilFilter.value_for_config(), BoilEnabled);
+        if (Instance()->MochizukiGhost503.value_for_config().value_or(false))
+            ini.SetValue("DlssNr", "MochizukiGhost503", "true");
+        else
+            ini.Delete("DlssNr", "MochizukiGhost503");
         ini.SetValue("DlssNr", "MochizukiStabilizerStrength",
                      GetFloatValue(Instance()->MochizukiStabilizerStrength.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiStabilizerThreshold",

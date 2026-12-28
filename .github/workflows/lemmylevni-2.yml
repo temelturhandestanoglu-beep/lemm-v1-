@@ -20,7 +20,7 @@ jobs:
       - name: 2.1.22 dynamic traces, hot path, startup, telemetry and runtime checks
         run: |
           set -euo pipefail
-          for test in retry222 stability222 age502 benchmark222 runtime222 boil_filter222 boil_pass222 aco_recovery222; do
+          for test in retry222 stability222 age502 benchmark222 runtime222 boil_filter222 boil_pass222 aco_recovery222 ghost503_runtime; do
             python3 -IB "tests/lemmylevni2/$test.py"
           done
       - name: 2.1.17 XeLL marker identity, single-frame fallback and XeFG projection and subrects
@@ -604,7 +604,7 @@ jobs:
           copy /y "%WARP214_AGILITY_DIR%\*.dll" "%RUNNER_TEMP%\divider222\D3D12\" || exit /b 1
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\divider222_warp.cpp /Fe:"%RUNNER_TEMP%\divider222\divider222.exe" || exit /b 1
           "%RUNNER_TEMP%\divider222\divider222.exe" || exit /b 1
-      - name: 2.1.22 optional Boiling Filter, actual host and shaders under GPU validation
+      - name: 2.1.22 optional Boiling Filter and Silver 503, actual host and shaders under GPU validation
         shell: cmd
         env:
           WARP214_REQUIRE_GBV: '1'
@@ -613,6 +613,8 @@ jobs:
           copy /y "%WARP214_AGILITY_DIR%\*.dll" "%RUNNER_TEMP%\boil222\D3D12\" || exit /b 1
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_BOIL_PRODUCT tests\lab222\boil.cpp /Fe:"%RUNNER_TEMP%\boil222\boil.exe" || exit /b 1
           "%RUNNER_TEMP%\boil222\boil.exe" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\lab222\ghost503.cpp /Fe:"%RUNNER_TEMP%\boil222\ghost503.exe" || exit /b 1
+          "%RUNNER_TEMP%\boil222\ghost503.exe" || exit /b 1
       - name: 2.1.17 frame generation's motion repair under the debug layer and GPU-based validation
         if: ${{ !cancelled() }}
         shell: cmd

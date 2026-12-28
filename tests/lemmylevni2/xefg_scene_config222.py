@@ -1,4 +1,4 @@
-"""Exercise the real XeFG and Boiling Filter INI options, including a return to defaults."""
+"""Exercise the real XeFG, Boiling Filter and #503 INI options, including a return to defaults."""
 from pathlib import Path
 import re
 import subprocess
@@ -11,6 +11,7 @@ opti = root / 'OptiScaler'
 config = (opti / 'Config.cpp').read_text(encoding='utf-8-sig')
 header = (opti / 'Config.h').read_text(encoding='utf-8-sig')
 assert 'SceneChangeThreshold' not in (root / 'OptiScaler.ini').read_text(encoding='utf-8-sig')
+assert 'MochizukiGhost503' not in (root / 'OptiScaler.ini').read_text(encoding='utf-8-sig')
 assert 'MochizukiBoilFilter' not in (root / 'OptiScaler.ini').read_text(encoding='utf-8-sig')
 reader = function(config, 'std::optional<std::string> Config::readString')
 reader = re.sub(r'    _log\.push_back\(.*\);', '', reader)
@@ -20,6 +21,7 @@ src = '\n'.join((
     'static CSimpleIniA ini;',
     section(header, 'enum HasDefaultValue', 'constexpr inline int UnboundKey'),
     reader.replace('Config::', '').replace('bool lowercase)', 'bool lowercase = false)'),
+    function(config, 'std::optional<bool> Config::readBool').replace('Config::', ''),
     function(config, 'static constexpr bool BoilEnabled('),
     function(config, 'static std::optional<float> ParseOverride('),
     function(config, 'static void SaveOverride('),
@@ -36,6 +38,41 @@ src = '\n'.join((
 ))
 test = r"""
 int main() {
+    auto ghost = [](const char* raw, bool initial) {
+        ini.Reset();
+        assert(ini.LoadData("[DlssNr]\nMochizukiBoilFilter=0.2\nMochizukiRenoFastStrength=2.00\nMochizukiInt4=true\n"
+                            "[XeFG]\nInterpolationCount=3\nExtraPacing=true\n")>=0);
+        if(raw) assert(ini.SetValue("DlssNr","MochizukiGhost503",raw)>=0);
+        Config c;
+        c.Load();
+        auto& option=c.MochizukiGhost503;
+        assert(option.value_or_default()==initial);
+        auto save = [&](bool enabled) {
+            c.Save();
+            std::string saved;
+            assert(ini.Save(saved)>=0);
+            ini.Reset();
+            assert(ini.LoadData(saved)>=0);
+            const char* key=ini.GetValue("DlssNr","MochizukiGhost503",nullptr);
+            assert(enabled ? (key && std::string(key)=="true") : !key);
+            assert(std::string(ini.GetValue("DlssNr","MochizukiRenoFastStrength",""))=="2.00");
+            assert(std::string(ini.GetValue("DlssNr","MochizukiInt4",""))=="true");
+            assert(std::string(ini.GetValue("XeFG","InterpolationCount",""))=="3");
+            assert(std::string(ini.GetValue("XeFG","ExtraPacing",""))=="true");
+            Config next;
+            next.Load();
+            assert(next.MochizukiGhost503.value_or_default()==enabled);
+            assert(next.MochizukiBoilFilter.value_or_default()==.2f);
+        };
+        save(initial);
+        option=true; save(true);
+        option=false; save(false);
+        option=true; option.reset(); save(false);
+    };
+    ghost(nullptr,false);
+    for(const char* raw:{"false","FALSE","auto","0","1","invalid",""}) ghost(raw,false);
+    for(const char* raw:{"true","TRUE","TrUe"}) ghost(raw,true);
+    std::cout << "PASS #503 SimpleIni off by default, independent from Boiling Filter, save and reset\n";
     auto boil = [](const char* text, std::optional<float> expected) {
         ini.Reset();
         assert(ini.LoadData("[XeFG]\nSceneChangeThreshold=0\nExtraPacing=true\nInterpolationCount=3\n"

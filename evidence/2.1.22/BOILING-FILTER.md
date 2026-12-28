@@ -14,7 +14,7 @@ Sabit gölgede zamanla değişen NR gürültüsünü azaltmayı amaçlar. Hareke
 - Geçerli hareket, güncel NR yanıtı ve desteklenen renk yüzeyi gerekir. Eksik hareket, uygunsuz yüzey veya geçersiz güç özgün sonucu korur. Kesme, güç veya ızgara değişimi, kapatma ve geçmiş sıfırlamasından sonraki ilk kare eski düzenlemeyi kullanmaz. Renkteki değişim hareket boyunca taşınırken oyuncunun görüntüsündeki değişimden ayrıştırılır. Alfa korunur.
 - Seçildiğinde iki hesaplama geçişi ve altı özel doku kullanılır. Aynı boyutlu dokular için nominal ek maliyet 44 bayt/piksel, 2560×1440 için 154,69 MiB’dir. Fiziksel VRAM veya gecikme ölçülmedi. Boyut değişiminde tüm yeni kaynaklar hazır olmadan öncekiler değiştirilmez. Geçici tepe kullanım daha yüksek olabilir.
 - Sunum bağlamı mevcut kare bitiş işaretini kullanır. Oyuna ait listede kayıt hâlâ gönderim bekliyorsa yeni filtre uygulanmaz. Gerçek liste gönderildiğinde ek bir D3D12 kuyruk sinyali yalnız etkin filtre içindir. Sekiz tanımlayıcı kümesinin yeniden kullanımında ve boyut değişiminde tamamlanma denetlenir. CPU için yeni bekleme yoktur. İşaret reddi veya beklenmeyen kuyruk değişiminde aynı bağlamda tekrar kullanım engellenir. Tamamlanması kanıtlanamayan kaynaklar süreç ömrü boyunca tutulabilir.
-- Ekler yalnız OptiScaler ve test hedeflerindedir. Filtreyi denemek için NVIDIA dosyası, ayrı model, deney uygulaması veya yeni DLL gerekmez. Ürün dışındaki #503 ve #502 kararları aynı kalır.
+- Ekler yalnız OptiScaler ve test hedeflerindedir. Filtreyi denemek için NVIDIA dosyası, ayrı model, deney uygulaması veya yeni DLL gerekmez. [Silver Optimized için #503](GHOST-503.md) ayrıca açılabilir. #502 araştırması ürün dışında kalır.
 
 ## Denetimler
 

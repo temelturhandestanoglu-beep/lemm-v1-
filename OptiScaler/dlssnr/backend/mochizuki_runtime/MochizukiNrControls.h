@@ -28,6 +28,12 @@ extern "C"
 #define MOCHIZUKI_NR_FEATURE_RESERVE 2u
 /* Lemmylevni: Frame Reuse (after OpenNR 0.7.2's RESERVE took 2). */
 #define MOCHIZUKI_NR_FEATURE_FRAME_REUSE 4u
+/* Optional x64 job reply. A host must never read the padding of a legacy runtime. */
+#if UINTPTR_MAX == UINT64_MAX
+#define MOCHIZUKI_NR_FEATURE_CURRENT_SILVER 8u
+#else
+#define MOCHIZUKI_NR_FEATURE_CURRENT_SILVER 0u
+#endif
 
     /* One later pass's model controls (MochizukiNrControls::pass[0] is pass 2, pass[1] is pass 3). */
     typedef struct MochizukiNrPassControls

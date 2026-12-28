@@ -43,6 +43,8 @@ struct Frame
     bool postMotionConfirmed = false;
     // Optional synchronous Record output. Only meaningful with a returned image.
     bool* dualHaloApplied = nullptr;
+    // Optional opt-in for #503. The pointer is local to this synchronous Record, never a queued job.
+    bool* ghost503Ready = nullptr;
 };
 struct LookSettings
 {

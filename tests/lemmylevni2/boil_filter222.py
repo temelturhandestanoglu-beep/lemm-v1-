@@ -17,9 +17,13 @@ def extract(start, end):
 shader = extract('BoilFilterShader[] = R"(', ')";').split('R"(')[1]
 assert sha256(shader.encode()).hexdigest() == 'f81b511958faed80ae5bf598f98122a67e18ea4684fd04d6705eb2cb37974d60'
 assert src.count('c->Dispatch(') == 2 and 'WaitFor' not in src
-assert src.index('if (!Ready(resize))') < src.index('            Build();')
+assert src.index('if (!Ready(resize, &completed))') < src.index('            Build();')
 assert src.index('fresh[Output] = Make') < src.index('std::swap(textures, fresh)')
-assert src.index('c->Dispatch(') < src.index('pending.store(static_cast<ID3D12CommandList*>(c)')
+ghost = (root / 'OptiScaler/dlssnr/amd/Ghost503.h').read_text(encoding='utf-8')
+assert ghost.count('cmd->Dispatch(') == 1 and 'WaitFor' not in ghost
+assert src.count('GetCompletedValue()') == 1
+assert src.index('RecordBoil(c, f, result') < src.index('result = ghost.Record(') < src.index(
+    'pending.store(static_cast<ID3D12CommandList*>(c)')
 source = r"""
 #include <cassert>
 #include <cstdint>
@@ -60,11 +64,12 @@ struct Filter {
     Ref<Fence> textures[6];
     std::atomic<bool> invalid{false};
     unsigned idle=0;
-    bool trackSubmission=true;
+    bool trackSubmission=true, usedGhost=false;
+    struct Ghost { bool set=false; bool allocated() const {return set;} void Retire(){set=false;} } ghost;
 """ + extract('    UINT64 submitted = 0;', '    float jitterX') + extract(
     '    static bool Finite(', '    static bool Colour(') + extract(
-    '    bool Ready(bool drain)', '    Resource Make(') + extract(
-    '    void Submitted(', '    // Records the filter') + extract(
+    '    bool Ready(bool drain,', '    Resource Make(') + extract(
+    '    void Submitted(', '    bool GhostActive()') + extract(
     '    void Invalidate()', '};\n} // namespace AmdPreSr') + r"""
     void Begin(ID3D12CommandList& c) {
         assert(Ready(false));
@@ -96,14 +101,15 @@ int main() {
             assert(f.Ready(false));
         }
     }
+    f.ghost.set=true;
     for(unsigned i=0;i<100;++i) f.Idle();
-    assert(f.invalid && f.textures[5]);
+    assert(f.invalid && f.textures[5] && f.ghost.allocated());
     fence.complete=UINT64_MAX;
     assert(!f.Ready(false) && !f.Ready(true));
     fence.complete=1000;
     f.Idle();
     for(auto& r:f.textures) assert(!r);
-    assert(f.Ready(true));
+    assert(f.Ready(true) && !f.ghost.allocated());
     f.Begin(a);
     q.fail=true;
     f.Submitted(&q,1,batch);

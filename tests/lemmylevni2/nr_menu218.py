@@ -12,7 +12,7 @@ assert menu.count('ImGui::Checkbox("Frame Reuse (experimental)"') == 1
 widgets = menu[menu.index('static void PassStatus217('):menu.index('static void MochizukiRenoTree(')]
 basic = menu[menu.index('static void MotionEngineControls('):menu.index('void RenderMenu(')]
 
-assert 'MochizukiBoilFilter' not in basic
+assert 'MochizukiBoilFilter' not in basic and 'MochizukiGhost503' not in basic
 advanced = menu[menu.index('void RenderMenu('):]
 card = advanced.index('if (DlssNr::AmdBridge::HasFiles() &&')
 temporal = advanced.index('ScopedCollapsingHeader("Temporal##mzsection")', card)
@@ -490,7 +490,12 @@ bool SmallButton(const char* text) {
     if(std::string(text)=="Reset##boil") return resetBoil;
     return turnOff && std::string(text)=="Turn off previous colour corrections";
 }
-bool Checkbox(const char*,bool*) { return false; }
+std::optional<bool> ghostEdit;
+bool Checkbox(const char* label,bool* value) {
+    if(std::string(label)!="Reduce motion trails (#503)" || !ghostEdit) return false;
+    *value=*ghostEdit;
+    return true;
+}
 std::string message;
 void TextWrapped(const char* text) { message += text; }
 float edit = -1.f;
@@ -523,11 +528,16 @@ void BoilMenu() {
 ''' + boil + r'''
     };
     auto& option=c.MochizukiBoilFilter;
+    auto& ghost=c.MochizukiGhost503;
+    c.MochizukiInt4=true;
     c.MochizukiRenoFastStrength=2.f;
     c.MochizukiFrameReuse=true;
     c.MochizukiStabilizerStrength=.2f;
     draw();
     assert(!option.has_value() && option.value_or_default()==0.f);
+    assert(!ghost.has_value() && !ghost.value_or_default());
+    ImGui::ghostEdit=true; draw(); assert(ghost.value_for_config()==true && !option.has_value());
+    ImGui::ghostEdit.reset();
     for(float v:{1.f,0.f,.75f}) {
         ImGui::boilEdit=v; draw(); assert(option.value_or_default()==v);
         ImGui::boilEdit.reset(); draw(); assert(option.value_or_default()==v);
@@ -535,7 +545,12 @@ void BoilMenu() {
     for(float v:{1.01f,-.01f,std::numeric_limits<float>::infinity(),std::numeric_limits<float>::quiet_NaN()}) {
         ImGui::boilEdit=v; draw(); assert(option.value_or_default()==.75f);
     }
-    ImGui::boilEdit.reset(); ImGui::resetBoil=true; draw();
+    assert(ghost.value_or_default());
+    ImGui::boilEdit.reset();
+    ImGui::ghostEdit=false; draw(); assert(!ghost.value_for_config() && option==.75f);
+    ImGui::ghostEdit=true; draw(); assert(ghost.value_or_default() && option==.75f);
+    ImGui::ghostEdit.reset(); ImGui::resetBoil=true; draw();
+    assert(ghost.value_or_default() && c.MochizukiInt4.value_or_default());
     assert(!option.has_value() && option.value_or_default()==0.f);
     assert(c.MochizukiRenoFastStrength==2.f && c.MochizukiFrameReuse==true && c.MochizukiStabilizerStrength==.2f);
     ImGui::resetBoil=false;
@@ -601,6 +616,7 @@ int main() {
     BoilMenu();
     Config c;
     c.MochizukiBoilFilter=.8f;
+    c.MochizukiGhost503=true;
     c.LemmyMatchMigrated = true;
     c.LemmyGuardHalo = c.LemmyDither = c.LemmyGuardTemporal = true;
     c.LemmyLookProfile = 2u;
@@ -619,6 +635,7 @@ int main() {
     c.MochizukiAco = c.MochizukiRdna2Int8 = false;
     for (int i = 0; i < 2; ++i) {
         ResetMochizuki(&c);
+        assert(!c.MochizukiGhost503.has_value() && !c.MochizukiGhost503.value_or_default());
         assert(!c.MochizukiBoilFilter.has_value() && c.MochizukiBoilFilter.value_or_default()==0.f);
         assert(!c.LemmyGuardHalo && !c.LemmyDither && !c.LemmyGuardTemporal);
         assert(!c.LemmyLookProfile && !c.LemmyLookStrength && !c.LemmyDualHalo && !c.LemmySkinGuard &&
@@ -642,4 +659,4 @@ with tempfile.TemporaryDirectory() as tmp:
                     '-fno-sanitize-recover=all', '-I', str(nr), '-I', str(nr.parent), '-x', 'c++', '-', '-o', str(exe)],
                    input=reset, text=True, check=True)
     subprocess.run([str(exe)], check=True)
-print('PASS advanced Boiling Filter, NR page reset, repeated reset, RGB10 legacy choice, eligibility, delayed warning and unrelated settings')
+print('PASS advanced Boiling Filter and independent #503, NR page reset, repeated reset, RGB10 legacy choice, eligibility, delayed warning and unrelated settings')

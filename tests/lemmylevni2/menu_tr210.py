@@ -24,6 +24,8 @@ assert '2.00 keeps the original Sade look. Lower values soften the second stage.
 missing = sorted(reno - main.keys() - extra.keys())
 assert not missing, f'{len(missing)} missing RenoDX strings, e.g. {missing[:4]}'
 assert not set(main).intersection(extra)
+ghost_help = next(main[key] for key in main if key.startswith("Only works while Silver Optimized is running."))
+assert all(term in ghost_help for term in ("güncel hareket", "gerçek derinlik", "Boiling Filter", "NR etkisi"))
 for key, text in {**main, **extra}.items():
     assert text.strip() and not i18n.problems(key, text), (key, text, i18n.problems(key, text))
 for key in reno | {'Upscaler', 'Paper white', 'Floor Filter', 'Frame Reuse mode', 'Preset', 'ON', 'OFF',
@@ -229,6 +231,7 @@ int main() {
     assert(std::string(Text("Real passes")) == "Gerçek geçişler");
     assert(std::string(Text("Sade")) == "Sade");
     assert(std::string(Text("Boiling Filter")) == "Titreşim filtresi (Boiling Filter)");
+    assert(std::string(Text("Reduce motion trails (#503)")) == "Hareket izi azaltma (#503)");
     assert(std::string(Text("Feedback")) == "Geri besleme");
     assert(std::string(Text("Hybrid")) == "Karma");
     assert(std::string(Text("Edit strength")) == "Düzenleme gücü");

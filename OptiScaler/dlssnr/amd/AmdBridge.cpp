@@ -1334,6 +1334,16 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     ID3D12Resource* replacement = nullptr;
     bool dualHaloApplied = false;
     in.dualHaloApplied = &dualHaloApplied;
+    // #503 samples the game's original guides after NR. A guessed/padded render extent, warped
+    // input, stale crop or reset cannot seed it. Keep the runtime's own depth routing unchanged.
+    bool ghost503Ready = false;
+    if (mochizuki && cfg.MochizukiGhost503.value_or_default() && cfg.MochizukiInt4.value_or_default() &&
+        cfg.MochizukiUseDepth.value_or_default() && cfg.MochizukiApplyModel.value_or_default() &&
+        renderWidth && renderHeight && haveFlags && !foveated && !continuity.keep && !f.reset && f.motion &&
+        f.depth && f.depth != f.colour && f.depth != f.motion && scaleXKnown && scaleYKnown &&
+        f.motionScaleX && f.motionScaleY && (afterUpscale ? f.postMotionConfirmed :
+            (flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared))
+        in.ghost503Ready = &ghost503Ready;
     if (!continuity.keep || in.continuityCrop)
     {
         DlssNr::Perf212::Scope record212(DlssNr::Perf212::Stage::Record);
@@ -1374,7 +1384,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // Filter the restored grid once, after the person mask and before any optional residual smoothing.
     // Keep the runtime's fallback guides unchanged; a guessed or padded field cannot reproject history.
     const float boilStrength = boil->Strength(cfg.MochizukiBoilFilter.value_or_default());
-    if (boilStrength > 0 && replacement && mochizuki && cfg.MochizukiApplyModel.value_or_default())
+    if ((boilStrength > 0 || ghost503Ready) && replacement && mochizuki && cfg.MochizukiApplyModel.value_or_default())
     {
         AmdPreSr::Frame guides = f;
         guides.fastMotionAvailable = afterUpscale
@@ -1382,7 +1392,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                                          : scaleXKnown && scaleYKnown && haveFlags &&
                                                ((flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared);
         const bool continuous = lastBoilSerial == runSerial - 1 && now - lastBoilTick < 250;
-        replacement = boil->Record(cmd, guides, replacement, continuous, boilStrength);
+        replacement = boil->Record(cmd, guides, replacement, continuous, boilStrength, ghost503Ready);
         if (boil->Active())
         {
             lastBoilSerial = runSerial;

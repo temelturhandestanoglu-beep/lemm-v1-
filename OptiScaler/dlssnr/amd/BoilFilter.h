@@ -4,6 +4,7 @@
 #include <bit>
 #include <cstdint>
 #include "AmdPreSr.h"
+#include "Ghost503.h"
 #include <d3d12.h>
 #include <d3dcompiler.h>
 #include <wrl/client.h>
@@ -105,6 +106,9 @@ class BoilFilter
     UINT activeW = 0, activeH = 0, vectorW = 0, vectorH = 0;
     float lastStrength = 0;
     bool post = false;
+    Ghost503 ghost;
+    bool usedGhost = false, ghostFailed = false;
+    UINT64 lastBoilUse = 0, lastGhostUse = 0;
 
     // Present already waits for its own submission fence before reusing the command allocator.
     // For lists supplied by the game, only the queue which actually executed the list can retire it.
@@ -158,13 +162,15 @@ class BoilFilter
             return false;
         }
     }
-    bool Ready(bool drain) const
+    bool Ready(bool drain, UINT64* completedValue = nullptr) const
     {
         if (!trackSubmission)
             return true;
         if (pending.load(std::memory_order_acquire))
             return false;
         const auto completed = fence ? fence->GetCompletedValue() : 0;
+        if (completedValue)
+            *completedValue = completed;
         return completed != UINT64_MAX && (drain ? completed == submitted : submitted - completed < kSets);
     }
     Resource Make(UINT w, UINT h, DXGI_FORMAT format)
@@ -187,8 +193,6 @@ class BoilFilter
     }
     void Build()
     {
-        if (trackSubmission)
-            Check(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)));
         D3D12_DESCRIPTOR_RANGE ranges[2] = { { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 7, 0, 0, 0 },
                                              { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 4, 0, 0, 7 } };
         D3D12_ROOT_PARAMETER params[2] {};
@@ -251,11 +255,14 @@ class BoilFilter
         }
     }
 
+    bool GhostActive() const { return usedGhost; }
+    bool GhostFailed() const { return ghostFailed; }
+
     // Records the filter over result (NON_PIXEL_SHADER_RESOURCE, the frame at its top left) and returns an FP16 texture
     // of result's size in the same state; result itself without motion vectors. strength 0..1: how much of a change is
     // held back. Throws before recording anything on failure.
     ID3D12Resource* Record(ID3D12GraphicsCommandList* c, const Frame& f, ID3D12Resource* result, bool continuous,
-                           float strength)
+                           float strength, bool reduceGhost = false)
     {
         const UINT w = f.width, h = f.height;
         const UINT mvW = f.motionWidth ? f.motionWidth : w, mvH = f.motionHeight ? f.motionHeight : h;
@@ -265,7 +272,7 @@ class BoilFilter
         };
         if (!c || !device || !result || !f.colour || !f.motion || !f.fastMotionAvailable ||
             f.colour == f.motion || f.motion == result || f.colour == result ||
-            !Finite(strength) || strength <= 0 || strength > 1 ||
+            f.terminalImage || !Finite(strength) || strength < 0 || (!reduceGhost && strength == 0) || strength > 1 ||
             !Finite(f.motionScaleX) || !Finite(f.motionScaleY) || !f.motionScaleX || !f.motionScaleY ||
             (!f.afterUpscale && (!Finite(f.jitterX) || !Finite(f.jitterY))) ||
             !Finite(f.preExposure) || f.preExposure <= 0)
@@ -279,11 +286,15 @@ class BoilFilter
              fmt != DXGI_FORMAT_R32G32B32A32_FLOAT))
             return bypass();
 
-        const bool resize = !textures[Output] || w != activeW || h != activeH ||
-                            size.Width != textures[Output]->GetDesc().Width || size.Height != textures[Output]->GetDesc().Height;
-        if (!Ready(resize))
+        const bool boil = strength > 0;
+        const bool resize = boil && (!textures[Output] || w != activeW || h != activeH ||
+                             size.Width != textures[Output]->GetDesc().Width || size.Height != textures[Output]->GetDesc().Height);
+        UINT64 completed = 0;
+        if (!Ready(resize, &completed))
             return bypass();
-        if (!heap)
+        if (trackSubmission && !fence)
+            Check(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)));
+        if (boil && !heap)
             Build();
         if (resize)
         {
@@ -298,18 +309,76 @@ class BoilFilter
             activeW = w;
             activeH = h;
         }
-        continuous = !invalid.exchange(false) && continuous && !f.reset && lastStrength == strength &&
-                     vectorW == mvW && vectorH == mvH && post == f.afterUpscale;
+        // One fence and one ring index for whichever passes recorded work on this list.
+        // A disabled pass may retire its own resources even while the other pass keeps submitting.
+        auto retired = [&](UINT64 usage) { return !trackSubmission || (completed != UINT64_MAX && completed >= usage); };
+        bool history = !invalid.exchange(false) && continuous && !f.reset && lastStrength == strength &&
+                       vectorW == mvW && vectorH == mvH && post == f.afterUpscale;
+        bool ghostHistory = history && usedGhost;
+        bool runGhost = false;
+        if (reduceGhost && !ghostFailed)
+        {
+            try
+            {
+                runGhost = ghost.Prepare(device.Get(), f, result, kSets, retired(lastGhostUse), ghostHistory,
+                                         [this](UINT x, UINT y, DXGI_FORMAT fmt) { return Make(x, y, fmt); });
+            }
+            catch (const std::exception&)
+            {
+                // Keep the independent Boiling Filter usable if #503 cannot be allocated.
+                ghostFailed = true;
+            }
+        }
+        if (!boil && !runGhost)
+            return bypass();
+        if (!runGhost && ghost.allocated() && retired(lastGhostUse))
+            ghost.Retire();
+        if (!boil && textures[Output] && retired(lastBoilUse))
+            for (auto& texture : textures)
+                texture.Reset();
+        usedGhost = runGhost;
         lastStrength = strength;
         vectorW = mvW;
         vectorH = mvH;
         post = f.afterUpscale;
+        const float jx = f.afterUpscale ? 0.f : f.jitterX, jy = f.afterUpscale ? 0.f : f.jitterY;
+        const auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+        Barrier(c, f.colour, f.colourState, read);
+        Barrier(c, f.motion, f.motionState, read);
+        if (boil)
+        {
+            RecordBoil(c, f, result, mvW, mvH, jx, jy, strength, history);
+            lastBoilUse = submitted + 1;
+            result = textures[Output].Get();
+        }
+        if (runGhost)
+        {
+            result = ghost.Record(device.Get(), c, f, result, set, mvW, mvH, jitterX - jx, jitterY - jy,
+                                  ghostHistory, Barrier);
+            lastGhostUse = submitted + 1;
+        }
+        Barrier(c, f.motion, read, f.motionState);
+        Barrier(c, f.colour, read, f.colourState);
+        set = (set + 1) % kSets;
+        jitterX = jx;
+        jitterY = jy;
+        idle = 0;
+        if (trackSubmission)
+            pending.store(static_cast<ID3D12CommandList*>(c), std::memory_order_release);
+        return result;
+    }
+
+  private:
+    void RecordBoil(ID3D12GraphicsCommandList* c, const Frame& f, ID3D12Resource* result, UINT mvW, UINT mvH,
+                    float jx, float jy, float strength, bool continuous)
+    {
+        const UINT w = f.width, h = f.height;
+        const auto size = result->GetDesc();
         const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
         auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
         cpu.ptr += SIZE_T(set) * kViews * stride;
         gpu.ptr += UINT64(set) * kViews * stride;
-        set = (set + 1) % kSets;
         for (auto* r : { f.colour, result, f.motion, textures[LastIn].Get(), textures[LastEdit].Get(),
                          textures[NextIn].Get(), textures[Change].Get() })
         {
@@ -329,7 +398,6 @@ class BoilFilter
             device->CreateUnorderedAccessView(textures[t].Get(), nullptr, &u, cpu);
             cpu.ptr += stride;
         }
-        const float jx = f.afterUpscale ? 0.f : f.jitterX, jy = f.afterUpscale ? 0.f : f.jitterY;
         struct
         {
             UINT w, h, mvW, mvH;
@@ -349,8 +417,6 @@ class BoilFilter
               0u };
         static_assert(sizeof(k) == 12 * sizeof(UINT));
         const auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-        Barrier(c, f.colour, f.colourState, read);
-        Barrier(c, f.motion, f.motionState, read);
         auto hh = heap.Get();
         c->SetDescriptorHeaps(1, &hh);
         c->SetComputeRootSignature(root.Get());
@@ -368,25 +434,21 @@ class BoilFilter
         c->Dispatch((static_cast<UINT>(size.Width) + 7) / 8, (size.Height + 7) / 8, 1);
         for (int t : { Output, NextEdit })
             Barrier(c, textures[t].Get(), write, read);
-        Barrier(c, f.motion, read, f.motionState);
-        Barrier(c, f.colour, read, f.colourState);
         std::swap(textures[LastIn], textures[NextIn]);
         std::swap(textures[LastEdit], textures[NextEdit]);
-        jitterX = jx;
-        jitterY = jy;
-        idle = 0;
-        if (trackSubmission)
-            pending.store(static_cast<ID3D12CommandList*>(c), std::memory_order_release);
-        return textures[Output].Get();
     }
+
+  public:
     // Any thread: the next Record starts without history.
     void Invalidate() { invalid = true; }
     // An idle period invalidates the previous edit immediately. Only retire resources after proof of completion.
     void Idle()
     {
         Invalidate();
-        if (!textures[Output] || idle++ < kSets || !Ready(true))
+        usedGhost = false;
+        if ((!textures[Output] && !ghost.allocated()) || idle++ < kSets || !Ready(true))
             return;
+        ghost.Retire();
         for (auto& r : textures)
             r.Reset();
     }

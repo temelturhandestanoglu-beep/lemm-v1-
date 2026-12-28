@@ -1343,6 +1343,16 @@ struct Context
         const float boilStrength = record && flowValid && Config::Instance()->MochizukiApplyModel.value_or_default()
                                        ? boil.Strength(Config::Instance()->MochizukiBoilFilter.value_or_default())
                                        : 0.f;
+        // depth.Get() can contain the synthetic 0.5 clear. Only this frame's successful real
+        // depth copy may opt in. Freeze the request before admitting delayed Frame Reuse.
+        bool ghost503Ready = false;
+        const bool ghost503Requested = record && realDepth && flowValid && !f.reset && stableLast &&
+                                       !flowJustValid && !gridChanged && !restarted220 && !foveated &&
+                                       Config::Instance()->MochizukiGhost503.value_or_default() &&
+                                       Config::Instance()->MochizukiInt4.value_or_default() &&
+                                       Config::Instance()->MochizukiUseDepth.value_or_default() &&
+                                       Config::Instance()->MochizukiApplyModel.value_or_default() &&
+                                       Config::Instance()->MochizukiTemporal.value_or_default();
         bool refusedConsumer = false;
         bool dualHaloApplied = false;
         if (record && mochizuki)
@@ -1350,7 +1360,10 @@ struct Context
             in.dualHaloApplied = &dualHaloApplied;
             in.frameReuseEligible = flowValid && !foveated;
             in.fastMotionAvailable = flowValid;
-            in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f && boilStrength <= 0.f;
+            in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f && boilStrength <= 0.f &&
+                               !ghost503Requested;
+            if (ghost503Requested)
+                in.ghost503Ready = &ghost503Ready;
             DlssNr::Perf212::Scope record212(DlssNr::Perf212::Stage::Record);
             if (takeoverPending.load(std::memory_order_relaxed))
                 takeoverPending = false;
@@ -1429,7 +1442,7 @@ struct Context
             const auto& cfg = *Config::Instance();
             const bool continuous = stableLast && now - lastModifiedTick < 250 && !flowJustValid &&
                                     !gridChanged && !restarted220;
-            result = boil.Record(cmd.Get(), f, result, continuous, boilStrength);
+            result = boil.Record(cmd.Get(), f, result, continuous, boilStrength, ghost503Ready && continuous);
             if (boil.Changed())
                 stabilizer->Invalidate();
             // 0.8 here smeared its edit along the optical flow's misses (foliage).

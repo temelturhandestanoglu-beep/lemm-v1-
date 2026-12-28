@@ -359,6 +359,7 @@ class Config
     CustomOptional<float> MochizukiHistoryStrength { 1.0f };
     // Optional NR flicker suppression. Zero and an absent key are both off.
     CustomOptional<float> MochizukiBoilFilter { 0.0f };
+    CustomOptional<bool> MochizukiGhost503 { false };
     CustomOptional<float> MochizukiStabilizerStrength { 0.0f };
     CustomOptional<float> MochizukiStabilizerThreshold { 2.0f };
     // Foveated NR (dlssnr/amd/Foveation.h), before SR (mochizuki) and NR without upscaling: the network on a smaller

@@ -244,6 +244,7 @@ copy NUL "$(SolutionDir)x64\Release\a\!! EXTRACT ALL FILES TO GAME FOLDER !!" /Y
     <ClInclude Include="dlssnr\submission\ResourceStateBook.h" />
     <ClInclude Include="dlssnr\amd\AmdPreSr.h" />
     <ClInclude Include="dlssnr\amd\BoilFilter.h" />
+    <ClInclude Include="dlssnr\amd\Ghost503.h" />
     <ClInclude Include="dlssnr\amd\BoilPass.h" />
     <ClInclude Include="dlssnr\amd\ResidualStabilizer.h" />
     <ClInclude Include="dlssnr\amd\SubmissionState.h" />
