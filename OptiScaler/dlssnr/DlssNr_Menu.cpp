@@ -24,6 +24,7 @@
 #include <string>
 #include <unordered_map>
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -776,7 +777,7 @@ static void ResetMochizuki(Config* c)
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
-    Unset(c->MochizukiContinuity);
+    Unset(c->MochizukiContinuity, c->MochizukiBoilFilter);
     Unset(c->LemmyLookProfile, c->LemmyLookStrength, c->LemmyDualHalo, c->LemmySkinGuard, c->LemmyAutoPostDetail);
     Unset(c->MochizukiAco, c->MochizukiRdna2Int8, c->MochizukiPlacement, c->NrFoveation, c->LemmyGuardHalo,
           c->LemmyLevelMatch, c->LemmyHudGuard, c->LemmyDither, c->LemmyGuardTemporal);
@@ -1347,6 +1348,18 @@ void RenderMenu(Config* config, float menuResScale)
                 HelpMarker("Frames without motion vectors (or with temporal history off): the network's noise seed"
                            "\nmoves every frame, as NVIDIA's DLL does. Off keeps it still, since without a history to"
                            "\naverage it a moving seed shimmers on a still picture.");
+                float boil = config->MochizukiBoilFilter.value_or_default();
+                ImGui::SetNextItemWidth(150.0f * menuResScale);
+                if (ImGui::SliderFloat("Boiling Filter", &boil, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp) &&
+                    std::bit_cast<uint32_t>(boil) <= 0x3f800000u)
+                    config->MochizukiBoilFilter = boil;
+                HelpMarker("Reduces flicker added by NR in still scenes. Zero turns it off. Higher values filter more."
+                           "\nMoving edges may change. Without valid motion vectors the filter skips the frame."
+                           "\nIt needs the current frame and may limit delayed Frame Reuse."
+                           "\nUses two extra GPU passes and six textures. Save Settings keeps your choice.");
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Reset##boil"))
+                    config->MochizukiBoilFilter.reset();
                 liveSlider("Stabilizer", config->MochizukiStabilizerStrength, 0.0f, 1.0f);
                 HelpMarker("Smooths small frame-to-frame changes of the neural effect along the game's motion"
                            "\nvectors, after the runtime and before the upscaler. Changes larger than the threshold"

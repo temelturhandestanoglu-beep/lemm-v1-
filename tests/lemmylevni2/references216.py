@@ -15,7 +15,10 @@ def portable(tmp):
     methods = present[present.index('    void ReferenceBarriers('):present.index('    bool FlowReady()')]
     frame = present[present.index('    bool Frame(ID3D12Resource* back'):]
     assert frame.count('MochizukiStabilizerStrength.value_or_default()') == 1
-    assert frame.index('MochizukiStabilizerStrength.') < frame.index('in.frameReuseEligible && strength <= 0.f;') < frame.index('if (strength > 0)')
+    assert frame.count('MochizukiBoilFilter.value_or_default()') == 1
+    assert frame.index('MochizukiStabilizerStrength.') < frame.index('MochizukiBoilFilter.') < frame.index(
+        'in.frameReuseEligible && strength <= 0.f && boilStrength <= 0.f;') < frame.index(
+        'result = mochizuki->Record(') < frame.index('result = boil.Record(') < frame.index('if (strength > 0)')
     assert frame.index('if (!WaitForFrame())') < frame.index('references.Rotate(input)') < frame.index(
         'FlowView(0, input.Get(), format, false);') < frame.index('CopyResource(input.Get(), back)')
     assert frame.index('ReferenceBarriers(D3D12_RESOURCE_STATE_COMMON,') < frame.index(

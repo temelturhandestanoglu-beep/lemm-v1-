@@ -9,7 +9,7 @@
 | 54 eski ACO kaydı | aco/records içindeki 120 anahtarı arşivdeki kaynaklarına çözülmüş SPIR-V dosyalarının FNV anahtarları ile eşleştirdik. 54 anahtar yalnız eski ağaçta bulunuyor. 66 kayıt kaldı. | Aynı toplama dahil. |
 | 863 kopya hedefi ve kurulum yardımcısı | Eski kaynaklara bağımlı 27 etkin hedefi artık fiziksel saklıyoruz. 836 hedef emekli yolların içinde. Artık dolaylı hedef yok. Kurulum için NrCopies.ps1 ve nr-copies.txt gerekmiyor. Eski arşiv okuyucuları tutuldu. | Kopyalar için ikinci kez tasarruf sayılmadı. |
 | Dokuz x86 bağımlılığının ikinci yerleşimi | OptiScaler64 ile altındaki OptiScaler dizininin arama sırası ve tüm API başlangıçlarında eşdeğerlik kanıtı yok. Sürücü kütüphanelerini yerinde tuttuk. | Eski 207.033.336 bayt için tasarruf iddiası yok. |
-| Menü ve geliştirici kaynakları | Eski çalışma zamanı seçimlerini sabitleyen üretim ve test yolları ile INI geçişleri ayrı tutuldu. Deneysel filtreler, otomatik #502 ve Superior menüye girmedi. Çeviri anahtarları üretilip Türkçe kapsamı sınandı. Güvenle kaldırılabilecek ek bir kullanıcı seçimi saptanmadı. | Görüntü profili veya varsayılan değişikliği yok. |
+| Menü ve geliştirici kaynakları | Eski çalışma zamanı seçimlerini sabitleyen üretim ve test yolları ile INI geçişleri ayrı tutuldu. Otomatik #502 ve Superior menüye girmedi. Boiling Filter yalnız isteğe bağlı gelişmiş bir ayardır. Çeviri anahtarları üretilip Türkçe kapsamı sınandı. Güvenle kaldırılabilecek ek bir kullanıcı seçimi saptanmadı. | Görüntü profili veya varsayılan değişikliği yok. |
 
 ## Doğrulama
 

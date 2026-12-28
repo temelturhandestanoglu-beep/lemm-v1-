@@ -90,10 +90,12 @@ struct Present {
         const unsigned old=model.n;
         const bool want = sceneCut || flowJustValid || gridChanged || (!lastNeural && neural);
         @reset@
-        struct {bool reset;} f{};
+        const bool flowValid = !sceneCut || flowJustValid;
+        struct {bool reset,fastMotionAvailable;} f{};
         @bits@
         assert(model.n==old+want && references.n==model.n && stab.n==model.n && guard.n==model.n);
         assert(f.reset==sceneCut && lastReset==sceneCut && lastNeural==neural);
+        assert(f.fastMotionAvailable==flowValid);
     }
 };
 constexpr int N=48;

@@ -5,7 +5,7 @@ Taban [2.1.21](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/953
 ## Kaynaklar ve kapsam
 
 - [Çalışma zamanları](RUNTIME.md) OpenNR 1.0.0, OpenSR 0.1.6 ve OpenFG 0.1.5 kimliklerini, lisansları, AMD uyumluluğunu ve yerel Vulkan yolunu kapsar. [Kararlılık](KARARLILIK.md) açılış, aygıt kaybı, günlük ve yığın çalışmasını açıklar.
-- [Janblade başvuru kaydı](https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass/tree/9947f0b532a5b78ec2145d617aff97de6cc37a75) topluca taşınmadı. [#496](https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass/commit/8ac0b2e743ff7860220d0443aa62646aa907fc53) yalnız en az hedefli dinamik XeFG seçiminde uyarlandı. [#502](JANBLADE-502.md) araştırması ile [#503 ve Boiling Filter](DENEYLER.md) ayrı tutuldu.
+- [Janblade başvuru kaydı](https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass/tree/9947f0b532a5b78ec2145d617aff97de6cc37a75) topluca taşınmadı. [#496](https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass/commit/8ac0b2e743ff7860220d0443aa62646aa907fc53) yalnız en az hedefli dinamik XeFG seçiminde uyarlandı. [#502](JANBLADE-502.md) araştırması ile [#503](DENEYLER.md) ayrı tutuldu. İlk ayrı ölçümden sonra kullanıcı talebiyle [Boiling Filter](BOILING-FILTER.md) kapalı varsayılanla eklendi.
 - [XeFG sahne değişimi duyarlılığı](XEFG-SAHNE.md) son kullanıcı onayıyla yalnız Gelişmiş menüye eklendi. Otomatik seçimde eşik yazılmaz. Elle seçilen değer sonraki başarılı XeFG oluşturmasında kullanılır.
 - [Sahne ölçümü ve çizgi](OLCUM.md) kapalı başlar. [Temizlik ve yükseltme](TEMIZLIK.md) iki kurulum mimarisinde dosya sahipliğini, korunanları ve boyutları ayırır. Önceki sürümlerdeki #500, #501, FFX liste ve kullanıcı DLL denetimlerini yeniden uygulamadık.
 

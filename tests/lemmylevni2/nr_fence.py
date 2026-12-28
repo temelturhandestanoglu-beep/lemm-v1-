@@ -73,6 +73,11 @@ struct Context {
     Resource olderGuides[2];
     Resource heldBack, device, mochizuki, koruma, stabilizer, foveation, neuralTimer, meter;
     Item references;
+    struct {
+        unsigned invalidated=0, released=0;
+        void Invalidate(){++invalidated;}
+        void Release(){++released;}
+    } boil;
     Resource f5, flowInput, flowSparse, flowScd, flowHeld, flowScdReadback, input, output, motion, depth, retired[2];
     void OptiFfxOpticalflowContextDestroy(int*) {}
     Context* fence = this;
@@ -188,7 +193,7 @@ int main() {
     assert(c.Resume() && !c.stopped && !c.timedOut && !c.heldBack);
     assert(c.Resume() && c.waited == 1 && c.created == c.closed);
     assert(c.input && c.width == 2560 && c.motion && c.flowFrames == 99);
-    assert(c.references.invalidated == 1);
+    assert(c.references.invalidated == 1 && c.boil.invalidated == 1 && !c.boil.released);
     bool stale = c.stableLast || c.lastFlowValid || c.mochizuki->invalidated != 1 ||
                  c.stabilizer->invalidated != 1 || c.koruma->invalidated != 1;
     if (stale) std::puts("FAIL: old NR history survived timeout recovery");
@@ -201,7 +206,7 @@ int main() {
     assert(resize.Resume() && !resize.input && !resize.width && !resize.resizeMissed);
     assert(!resize.motion && resize.retired[0] && resize.retiredUntil == resize.serial + 2);
     assert(!resize.depthHalf); // a new depth texture is cleared again (2.1.14)
-    assert(resize.references.invalidated == 1);
+    assert(resize.references.invalidated == 1 && resize.boil.invalidated == 1 && !resize.boil.released);
     assert(resize.mochizuki->invalidated == 1 && resize.stabilizer->invalidated == 1);
     // Repeated one-submit resizes must retain BOTH motion/depth pairs until two new frames complete.
     for (int i = 0; i < 6000; ++i) {
@@ -241,6 +246,7 @@ int main() {
     contexts = { &disabled, &fatal, &removedDevice };
     for (int i = 0; i < 10000; ++i) ReleaseDisabledPresent();
     assert(disabled.mochizuki && disabled.heldBack && holdsNetwork && runtimeLoaded);
+    assert(!disabled.boil.released && !removedDevice.boil.released);
     disabled.completed = disabled.serial;
     pin = false;
     ReleaseDisabledPresent();
@@ -259,6 +265,7 @@ int main() {
     contexts = { &disabled };
     for (int i = 0; i < 10000; ++i) ReleaseDisabledPresent();
     assert(!disabled.waited && !fatal.waited && !removedDevice.waited);
+    assert(disabled.boil.released == 1 && !removedDevice.boil.released);
     bool pinned = disabled.mochizuki || disabled.heldBack || holdsNetwork || runtimeLoaded ||
                   DeferredRelease::calls != 1;
     if (pinned) std::puts("FAIL: completed timeout held disabled NR resources");

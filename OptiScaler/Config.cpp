@@ -11,6 +11,7 @@
 
 #include <framegen/xefg/XeFG_SceneThreshold.h>
 #include <SimpleIni.h>
+#include <bit>
 #include <charconv>
 
 static CSimpleIniA ini;
@@ -46,8 +47,16 @@ static inline bool isFloat(const std::string& str, float& value)
     return (iss >> value) && iss.eof();
 }
 
-// Keep this optional override independent of the host game's numeric locale.
-static std::optional<float> ParseXeFGThreshold(std::optional<std::string> text)
+// Zero is an explicit choice for XeFG but means off (no key) for the Boiling Filter.
+// Check the positive IEEE 754 range by bits so /fp:fast cannot admit NaN or infinity.
+static constexpr bool BoilEnabled(float value)
+{
+    const auto bits = std::bit_cast<uint32_t>(value);
+    return bits > 0 && bits <= 0x3f800000u;
+}
+
+// Keep optional numeric overrides independent of the host game's numeric locale.
+static std::optional<float> ParseOverride(std::optional<std::string> text, bool (*valid)(float))
 {
     if (!text || text->empty())
         return std::nullopt;
@@ -56,24 +65,24 @@ static std::optional<float> ParseXeFGThreshold(std::optional<std::string> text)
     const char* end = text->data() + text->size();
     float value = 0.0f;
     const auto result = std::from_chars(text->data(), end, value);
-    if (result.ec != std::errc {} || result.ptr != end || !XeFGScene::Valid(value))
+    if (result.ec != std::errc {} || result.ptr != end || !valid(value))
         return std::nullopt;
 
     return value;
 }
 
-static void SaveXeFGThreshold(std::optional<float> value)
+static void SaveOverride(const char* section, const char* key, std::optional<float> value, bool (*valid)(float))
 {
-    if (!value || !XeFGScene::Valid(*value))
+    if (!value || !valid(*value))
     {
-        ini.Delete("XeFG", "SceneChangeThreshold");
+        ini.Delete(section, key);
         return;
     }
 
     char buffer[32] {};
     const auto result = std::to_chars(buffer, buffer + sizeof(buffer) - 1, *value);
     if (result.ec == std::errc {})
-        ini.SetValue("XeFG", "SceneChangeThreshold", buffer);
+        ini.SetValue(section, key, buffer);
 }
 
 // Where a save goes when OptiScaler.ini cannot be overwritten. It counts until the ini is newer, so a hand edit or the
@@ -373,7 +382,8 @@ bool Config::Reload(std::filesystem::path iniPath)
                 (FGXeFGOverrideInterpolationCount.value() < 0 || FGXeFGOverrideInterpolationCount.value() > 5))
                 FGXeFGOverrideInterpolationCount.reset();
 
-            XeFGSceneChangeThreshold.set_from_config(ParseXeFGThreshold(readString("XeFG", "SceneChangeThreshold")));
+            XeFGSceneChangeThreshold.set_from_config(
+                ParseOverride(readString("XeFG", "SceneChangeThreshold"), XeFGScene::Valid));
             FGXeFGIgnoreInitChecks.set_from_config(readBool("XeFG", "IgnoreInitChecks"));
             FGXeFGUIComposition.set_from_config(readBool("XeFG", "UIComposition"));
             FGXeFGDepthInverted.set_from_config(readBool("XeFG", "DepthInverted"));
@@ -659,6 +669,8 @@ bool Config::Reload(std::filesystem::path iniPath)
                                                                                                         : "mochizuki"));
             MochizukiTemporal.set_from_config(readBool("DlssNr", "MochizukiTemporal"));
             MochizukiHistoryStrength.set_from_config(readFloat("DlssNr", "MochizukiHistoryStrength"));
+            MochizukiBoilFilter.set_from_config(
+                ParseOverride(readString("DlssNr", "MochizukiBoilFilter"), BoilEnabled));
             MochizukiStabilizerStrength.set_from_config(readFloat("DlssNr", "MochizukiStabilizerStrength"));
             MochizukiStabilizerThreshold.set_from_config(readFloat("DlssNr", "MochizukiStabilizerThreshold"));
             NrFoveation.set_from_config(readInt("DlssNr", "Foveation"));
@@ -1612,7 +1624,8 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->FGXeFGTargetAsCapDMFG.value_for_config()).c_str());
         ini.SetValue("XeFG", "OverrideInterpolationCount",
                      GetIntValue(Instance()->FGXeFGOverrideInterpolationCount.value_for_config()).c_str());
-        SaveXeFGThreshold(Instance()->XeFGSceneChangeThreshold.value_for_config());
+        SaveOverride("XeFG", "SceneChangeThreshold", Instance()->XeFGSceneChangeThreshold.value_for_config(),
+                     XeFGScene::Valid);
         ini.SetValue("XeFG", "IgnoreInitChecks",
                      GetBoolValue(Instance()->FGXeFGIgnoreInitChecks.value_for_config()).c_str());
         ini.SetValue("XeFG", "UIComposition", GetBoolValue(Instance()->FGXeFGUIComposition.value_for_config()).c_str());
@@ -2029,6 +2042,7 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->MochizukiTemporal.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiHistoryStrength",
                      GetFloatValue(Instance()->MochizukiHistoryStrength.value_for_config()).c_str());
+        SaveOverride("DlssNr", "MochizukiBoilFilter", Instance()->MochizukiBoilFilter.value_for_config(), BoilEnabled);
         ini.SetValue("DlssNr", "MochizukiStabilizerStrength",
                      GetFloatValue(Instance()->MochizukiStabilizerStrength.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiStabilizerThreshold",

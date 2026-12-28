@@ -1,4 +1,4 @@
-"""Exercise the real XeFG INI option and SimpleIni, including a return to SDK defaults."""
+"""Exercise the real XeFG and Boiling Filter INI options, including a return to defaults."""
 from pathlib import Path
 import re
 import subprocess
@@ -11,26 +11,73 @@ opti = root / 'OptiScaler'
 config = (opti / 'Config.cpp').read_text(encoding='utf-8-sig')
 header = (opti / 'Config.h').read_text(encoding='utf-8-sig')
 assert 'SceneChangeThreshold' not in (root / 'OptiScaler.ini').read_text(encoding='utf-8-sig')
+assert 'MochizukiBoilFilter' not in (root / 'OptiScaler.ini').read_text(encoding='utf-8-sig')
 reader = function(config, 'std::optional<std::string> Config::readString')
 reader = re.sub(r'    _log\.push_back\(.*\);', '', reader)
 src = '\n'.join((
     HEAD.split('struct Ini {')[0],
-    '#include <charconv>\n#include <SimpleIni.h>\n#include <framegen/xefg/XeFG_SceneThreshold.h>',
+    '#include <bit>\n#include <limits>\n#include <charconv>\n#include <SimpleIni.h>\n#include <framegen/xefg/XeFG_SceneThreshold.h>',
     'static CSimpleIniA ini;',
     section(header, 'enum HasDefaultValue', 'constexpr inline int UnboundKey'),
     reader.replace('Config::', '').replace('bool lowercase)', 'bool lowercase = false)'),
-    function(config, 'static std::optional<float> ParseXeFGThreshold('),
-    function(config, 'static void SaveXeFGThreshold('),
+    function(config, 'static constexpr bool BoilEnabled('),
+    function(config, 'static std::optional<float> ParseOverride('),
+    function(config, 'static void SaveOverride('),
     'struct Config { Config* Instance() { return this; }',
     section(header, '    CustomOptional<float, NoDefault> XeFGScene', '    CustomOptional<bool> FGXeFGUI'),
+    section(header, '    CustomOptional<float> MochizukiBoilFilter', '    CustomOptional<float> MochizukiStabilizerStrength'),
     'void Load() {',
+    section(config, '            MochizukiBoilFilter.set_from_config', '            MochizukiStabilizerStrength.'),
     section(config, '            XeFGSceneChangeThreshold.set_from_config', '            FGXeFGIgnoreInitChecks.'),
     '} void Save() {',
-    section(config, '        SaveXeFGThreshold(Instance()', '        ini.SetValue("XeFG", "IgnoreInitChecks"'),
+    section(config, '        SaveOverride("DlssNr"', '        ini.SetValue("DlssNr", "MochizukiStabilizerStrength"'),
+    section(config, '        SaveOverride("XeFG"', '        ini.SetValue("XeFG", "IgnoreInitChecks"'),
     '} };',
 ))
 test = r"""
 int main() {
+    auto boil = [](const char* text, std::optional<float> expected) {
+        ini.Reset();
+        assert(ini.LoadData("[XeFG]\nSceneChangeThreshold=0\nExtraPacing=true\nInterpolationCount=3\n"
+                            "[DlssNr]\nMochizukiRenoFastStrength=2.00\nMochizukiHistoryStrength=0.8\n")>=0);
+        if(text) assert(ini.SetValue("DlssNr","MochizukiBoilFilter",text)>=0);
+        Config c;
+        c.Load();
+        auto& option=c.MochizukiBoilFilter;
+        assert(option.has_value()==expected.has_value() && option.value_or_default()==expected.value_or(0.f));
+        auto save = [&](std::optional<float> wanted) {
+            c.Save();
+            std::string saved;
+            assert(ini.Save(saved)>=0);
+            ini.Reset();
+            assert(ini.LoadData(saved)>=0);
+            assert(bool(ini.GetValue("DlssNr","MochizukiBoilFilter",nullptr))==wanted.has_value());
+            assert(std::string(ini.GetValue("DlssNr","MochizukiRenoFastStrength",""))=="2.00");
+            assert(std::string(ini.GetValue("DlssNr","MochizukiHistoryStrength",""))=="0.8");
+            assert(std::string(ini.GetValue("XeFG","ExtraPacing",""))=="true");
+            assert(std::string(ini.GetValue("XeFG","InterpolationCount",""))=="3");
+            Config next;
+            next.Load();
+            assert(next.MochizukiBoilFilter.value_for_config()==wanted);
+            assert(next.XeFGSceneChangeThreshold.value_for_config()==0.f);
+        };
+        save(expected);
+        option=.71428573f; save(.71428573f);
+        option=0.f; save({});
+        option=1.f; save(1.f);
+        option.reset(); save({});
+        for(float bad:{-0.01f,1.01f,std::numeric_limits<float>::infinity(),std::numeric_limits<float>::quiet_NaN()}) {
+            option=bad; save({});
+        }
+    };
+    boil(nullptr,{});
+    for(const char* bad:{"","auto","0","-0","0,00","-0.001","1.01","nan","Inf","0.3junk","0,4.2","1e40"})
+        boil(bad,{});
+    boil("1",1.f);
+    boil("0,70",.7f);
+    boil("0.3",.3f);
+    boil("1e-3",.001f);
+    std::cout << "PASS Boiling Filter SimpleIni defaults, invalid inputs, exact reloads and resets\n";
     const auto key = "SceneChangeThreshold";
     unsigned cases = 0;
     auto roundtrip = [&](const char* text, std::optional<float> expected) {

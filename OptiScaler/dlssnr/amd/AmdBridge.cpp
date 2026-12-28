@@ -11,6 +11,7 @@
 #include "StallWatch.h"
 #include "Foveation.h"
 #include "ResidualStabilizer.h"
+#include "BoilPass.h"
 #include "GoruntuKoruma.h"
 #include "DynamicScale.h"
 #include "PresentExperimental.h"
@@ -107,6 +108,11 @@ auto& stabilizer = Kept<AmdPreSr::ResidualStabilizer>();
 uint64_t lastStabilizedSerial = 0;
 ULONGLONG lastStabilizedTick = 0;
 bool stabilizerFailed = false;
+// Before and after SR share one stream. The GPU filter itself is lazy and its list tracking
+// survives renderer shutdown, just like the backend that owns the device.
+auto& boil = Kept<AmdPreSr::BoilPass>();
+uint64_t lastBoilSerial = 0;
+ULONGLONG lastBoilTick = 0;
 auto& edgeGuard = Kept<AmdPreSr::GoruntuKoruma>();
 bool edgeGuardFailed = false, edgeGuardReported = false;
 // Person protection (NrPersonPartition) between the runtime and the stabilizer, mochizuki before SR, made
@@ -215,7 +221,10 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
     if (b && person)
         person->Submitted(q, n, c);
     if (b)
+    {
+        boil->Submitted(q, n, c);
         b->Submitted(q, n, c);
+    }
 }
 void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
 {
@@ -468,6 +477,7 @@ static DlssNr::Backend::Host* StartBackend(ID3D12Device* device, ID3D12CommandQu
     backendAdapter = adapter;
     // Before the backend is published: InvalidateHistory reaches the stabilizer through it.
     stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(device);
+    boil = std::make_unique<AmdPreSr::BoilPass>(device, true);
     edgeGuard = std::make_unique<AmdPreSr::GoruntuKoruma>(device);
     if (Config::Instance()->LemmyGuardHalo.value_or_default() && !Util::IsWine())
         edgeGuard->PrepareSurface();
@@ -1222,6 +1232,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         {
             person->Invalidate();
             stabilizer->Invalidate();
+            boil->Invalidate();
         }
         lastSettings = personSettings;
         lastModel = personModel;
@@ -1270,6 +1281,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         foveationJitter = false;
         b->InvalidateHistory();
         stabilizer->Invalidate();
+        boil->Invalidate();
     }
     if (neuralTimer)
         neuralTimer->StartTagged(cmd, DlssNr::Events213::Ticket());
@@ -1359,6 +1371,28 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     else
         person->Idle();
+    // Filter the restored grid once, after the person mask and before any optional residual smoothing.
+    // Keep the runtime's fallback guides unchanged; a guessed or padded field cannot reproject history.
+    const float boilStrength = boil->Strength(cfg.MochizukiBoilFilter.value_or_default());
+    if (boilStrength > 0 && replacement && mochizuki && cfg.MochizukiApplyModel.value_or_default())
+    {
+        AmdPreSr::Frame guides = f;
+        guides.fastMotionAvailable = afterUpscale
+                                         ? f.postMotionConfirmed
+                                         : scaleXKnown && scaleYKnown && haveFlags &&
+                                               ((flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared);
+        const bool continuous = lastBoilSerial == runSerial - 1 && now - lastBoilTick < 250;
+        replacement = boil->Record(cmd, guides, replacement, continuous, boilStrength);
+        if (boil->Active())
+        {
+            lastBoilSerial = runSerial;
+            lastBoilTick = now;
+        }
+    }
+    else
+        boil->Idle();
+    if (boil->Changed())
+        stabilizer->Invalidate();
     const float stabilizerStrength = cfg.MochizukiStabilizerStrength.value_or_default();
     const float stabilizerThreshold = cfg.MochizukiStabilizerThreshold.value_or_default();
     if (replacement && !afterUpscale && stabilizerStrength > 0 && !stabilizerFailed)
@@ -1494,6 +1528,7 @@ void InvalidateHistory()
     {
         b->InvalidateHistory();
         stabilizer->Invalidate();
+        boil->Invalidate();
         person->Invalidate();
     }
 }

@@ -136,6 +136,10 @@ struct Person {
 } p;
 atomic<Host*> backend{&h};
 Person* person=&p;
+struct BoilPass {
+    bool published=false;
+    void Submitted(Q q,UINT n,L c){if(published)emit('F',q,n,c);}
+} pass, *boil=&pass;
 struct Confirmed {
     void Set(Q q){emit('Q',q,0,nullptr);}
 } s_confirmedRenderQueue;
@@ -201,6 +205,16 @@ void verify(){
         ++trials;
     }
     s_awaitingTracker.Clear();
+    // Off preserves every baseline event above. When enabled the tracked pass sees precisely
+    // the list batch that ran, after person capture and before model retirement.
+    ID3D12CommandQueue submitted;
+    backend=&h; person=&p; expanded=false; exiting=false; pass.published=true;
+    trace.clear();
+    new_impl::ExecuteBatch(&submitted,2,lists.data());
+    const vector<Event> active{{'B',&submitted,2,lists.data()},{'R',&submitted,2,lists.data()},
+        {'P',&submitted,2,lists.data()},{'F',&submitted,2,lists.data()},{'A',&submitted,2,lists.data()}};
+    assert(trace == active);
+    pass.published=false;
     printf("PASS %d exact event traces, %zu queue confirmations including %zu via proxy\n",trials,matched,proxy);
 }
 #ifndef VERIFY

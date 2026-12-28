@@ -17,6 +17,7 @@
 #include "F5Flow.h"
 #include "GuideRepair.h"
 #include "ResidualStabilizer.h"
+#include "BoilPass.h"
 #include "StallWatch.h"
 #include <framegen/openfg/OpenFG_Bridge.h>
 #include <Config.h>
@@ -285,6 +286,7 @@ struct Context
     ComPtr<ID3D12GraphicsCommandList> cmd2;
     Divider222::Copy divider;
     std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
+    AmdPreSr::BoilPass boil { device.Get(), false };
     // Lemmylevni 2.1 image guard (GoruntuKoruma.h), after the stabilizer.
     std::unique_ptr<AmdPreSr::GoruntuKoruma> koruma;
     // Lemmylevni 2.1.4 passive colour measurement (PassiveSdr.h): always on, read-only, one sample every 30 s.
@@ -533,6 +535,7 @@ struct Context
             mochizuki->InvalidateHistory();
         if (stabilizer)
             stabilizer->Invalidate();
+        boil.Invalidate();
         if (koruma)
             koruma->Invalidate();
         stableLast = false;
@@ -551,6 +554,7 @@ struct Context
         ResetSize();
         mochizuki.reset();
         stabilizer.reset();
+        boil.Release();
         koruma.reset();
         meter.reset();
         foveation.reset();
@@ -1308,6 +1312,7 @@ struct Context
         f.width = width;
         f.height = height;
         f.reset = sceneCut;
+        f.fastMotionAvailable = flowValid;
         lastFlowValid = flowValid;
         // Frame generation resets on scene cuts only: a runtime that never records a frame must not reset it.
         lastReset = sceneCut;
@@ -1334,6 +1339,10 @@ struct Context
             foveation->Idle();
         // A live setting change must not enable the stabilizer on an already delayed answer.
         const float strength = record ? Config::Instance()->MochizukiStabilizerStrength.value_or_default() : 0.f;
+        // Freeze the choice before Record. A temporal filter needs this input and this answer together.
+        const float boilStrength = record && flowValid && Config::Instance()->MochizukiApplyModel.value_or_default()
+                                       ? boil.Strength(Config::Instance()->MochizukiBoilFilter.value_or_default())
+                                       : 0.f;
         bool refusedConsumer = false;
         bool dualHaloApplied = false;
         if (record && mochizuki)
@@ -1341,7 +1350,7 @@ struct Context
             in.dualHaloApplied = &dualHaloApplied;
             in.frameReuseEligible = flowValid && !foveated;
             in.fastMotionAvailable = flowValid;
-            in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f;
+            in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f && boilStrength <= 0.f;
             DlssNr::Perf212::Scope record212(DlssNr::Perf212::Stage::Record);
             if (takeoverPending.load(std::memory_order_relaxed))
                 takeoverPending = false;
@@ -1418,6 +1427,11 @@ struct Context
                 references.Invalidate();
             }
             const auto& cfg = *Config::Instance();
+            const bool continuous = stableLast && now - lastModifiedTick < 250 && !flowJustValid &&
+                                    !gridChanged && !restarted220;
+            result = boil.Record(cmd.Get(), f, result, continuous, boilStrength);
+            if (boil.Changed())
+                stabilizer->Invalidate();
             // 0.8 here smeared its edit along the optical flow's misses (foliage).
             const float threshold = cfg.MochizukiStabilizerThreshold.value_or_default();
             if (strength > 0)
@@ -1432,7 +1446,10 @@ struct Context
             lastModifiedTick = now;
         }
         else
+        {
+            boil.Idle();
             stabilizer->Invalidate();
+        }
         stableLast = modified;
         bool sampling = false;
         bool bindLate = false;
@@ -1680,10 +1697,16 @@ struct Context
         if (producer)
         {
             ran = attempt.BeginSubmit();
-            if ((split || trace220 || (gridWatch.pending && gridWatch.selected)) && !ran)
+            if ((split || trace220 || boil.Active() || (gridWatch.pending && gridWatch.selected)) && !ran)
                 ran = &confirmed;
             mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get(), nullptr, ran,
                                       bindLate ? &BindReference : nullptr, this, split ? &splitOrigin : nullptr);
+            if (boil.Active() && (!ran || !*ran))
+            {
+                // A recorded consumer can be a pass-through. Never carry that edit into a later image.
+                boil.Invalidate();
+                stabilizer->Invalidate();
+            }
             // Only after the runtime identifies what it actually submitted. The unmodified input
             // and the fully composed output are both available, in the same format, on this queue.
             if (split && Divider222::control.Read() == split)
@@ -1945,6 +1968,7 @@ inline bool Follow(ID3D12Device* device, ID3D12CommandQueue* queue)
         context->TimedOut("before moving to the game's new queue");
         return false;
     }
+    context->boil.Invalidate();
     context->queue = queue;
     if (++moves <= 3 || moves % 300 == 0)
         LOG_INFO("NR without upscaling: the game presents from another D3D12 queue ({})", moves);

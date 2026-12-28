@@ -201,6 +201,7 @@ using IDXGISwapChain3=IDXGISwapChain;
 bool runtimeLoaded=true;
 struct Context {
     ComPtr<ID3D12Device> device;ComPtr<ID3D12CommandQueue> queue;
+    struct {unsigned resets=0;void Invalidate(){++resets;}} boil;
     bool mochizuki=true,stopped=false,lastFlowValid=true,lastReset=true,pipelined=false,complete=true;
     UINT width=1920,height=1080,waits=0,frames=0;
     ID3D12Resource mv,z;
@@ -229,9 +230,11 @@ void queues(){
     context->complete=false;
     expect(!attempt(&b)&&empty()&&context->queue.Get()==&a&&context->waits==1&&context->frames==4,
            "no publication on pending producer");
+    assert(!context->boil.resets);
     context->complete=true;context->stopped=false;
     assert(attempt(&b)&&context->queue.Get()==&b&&context->waits==2);
     for(int i=0;i<1000;++i)assert(attempt(&b)&&context->waits==2);
+    assert(context->boil.resets==1);
     delete context;context=nullptr;contexts.clear();
 }
 void evaluations(){

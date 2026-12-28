@@ -1221,16 +1221,19 @@ def undo_additions222(records):
 # 2.1.22 against 9532cdcd. Only listed edits may be undone before the historical locks.
 REVIEW_222 = {
     "OptiScaler/Config.cpp": (
-        "97371453b6356550756d4d10fc2149f62d6b40fa", "7d2694784b8a440d14b2465f24f1d38bb22c5a95", [
+        "97371453b6356550756d4d10fc2149f62d6b40fa", "ba432db7a2cf9b5b72a5d57b78f945cb79ce5581", [
         (11, 12, b''),
-        (13, 14, b''),
-        (46, 76, b''),
-        (375, 376, b''),
-        (1614, 1615, b''),
+        (13, 15, b''),
+        (47, 85, b''),
+        (384, 386, b''),
+        (671, 673, b''),
+        (1626, 1628, b''),
+        (2044, 2045, b''),
     ]),
     "OptiScaler/Config.h": (
-        "7b3acea451b9b2da8f224e23ca445fb5441944e3", "c77b69e38be931e581937402bf1565566e6a2d16", [
-        (1521, 1522, b''),
+        "7b3acea451b9b2da8f224e23ca445fb5441944e3", "4da8e03717a31ab6831bca50c72504586def8d26", [
+        (359, 361, b''),
+        (1523, 1524, b''),
     ]),
     "OptiScaler/Logger.cpp": (
         "70fa8a62a79870036d7ffd362f57ec0c9edf9af1", "2637ec6184502f6d769b41e654b15c8432fe9311", [
@@ -1275,17 +1278,29 @@ REVIEW_222 = {
         (2340, 2349, b'        spdlog::info("");\n        spdlog::info("DLL_PROCESS_DETACH");\n        spdlog::info("Unloading OptiScaler");\n        CloseLogger();\n'),
     ]),
     "OptiScaler/dlssnr/DlssNr_Menu.cpp": (
-        "daa3a5801404f0027d7cb3b960dfd1f31ecbf242", "6cc794e6e4bd5ea6f884ab461fb95247dac828c8", [
-        (32, 33, b''),
-        (971, 972, b''),
-        (1056, 1058, b''),
+        "daa3a5801404f0027d7cb3b960dfd1f31ecbf242", "4ed6295f4961261ee6c51c29f70802f7028691c2", [
+        (26, 27, b''),
+        (33, 34, b''),
+        (779, 780, b'    Unset(c->MochizukiContinuity);\n'),
+        (972, 973, b''),
+        (1057, 1059, b''),
+        (1350, 1362, b''),
     ]),
     "OptiScaler/dlssnr/amd/AmdBridge.cpp": (
-        "7c29d63331595c7979ca0f5dcae610b99fe7fbb0", "572378714dc355ef3038584d1ce1b80bebaa326f", [
+        "7c29d63331595c7979ca0f5dcae610b99fe7fbb0", "9376ec72cc561cdc3ab93e676c2938965d3c7691", [
         (3, 5, b''),
-        (219, 224, b'void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c) { ExecuteBatch(q, n, c); }\n'),
-        (557, 561, b''),
-        (1451, 1453, b''),
+        (13, 14, b''),
+        (110, 115, b''),
+        (223, 225, b''),
+        (226, 227, b''),
+        (228, 233, b'void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c) { ExecuteBatch(q, n, c); }\n'),
+        (479, 480, b''),
+        (567, 571, b''),
+        (1234, 1235, b''),
+        (1283, 1284, b''),
+        (1373, 1395, b''),
+        (1485, 1487, b''),
+        (1530, 1531, b''),
     ]),
     "OptiScaler/dlssnr/amd/GraphicsSnapshot.h": (
         "523a5acae579b528f39a08ffba8a3ea4e3891e46", "a92ce300003f3b8b496a03d36c3e1b43b4c37d5d", [
@@ -1293,17 +1308,28 @@ REVIEW_222 = {
         (423, 425, b'        snap = GraphicsSnapshot {};\n'),
     ]),
     "OptiScaler/dlssnr/amd/PresentExperimental.h": (
-        "d26a88d2348ca81e01ce53d040d3df513605fdca", "a68cab8e0eff5baf855c4278ab0c38589acf2e93", [
-        (30, 32, b''),
-        (285, 286, b''),
-        (1092, 1096, b''),
-        (1149, 1151, b''),
-        (1171, 1173, b''),
-        (1204, 1206, b''),
-        (1677, 1679, b''),
-        (1682, 1683, b'            if ((trace220 || (gridWatch.pending && gridWatch.selected)) && !ran)\n'),
-        (1685, 1699, b'                                      bindLate ? &BindReference : nullptr, this);\n'),
-        (1706, 1710, b''),
+        "d26a88d2348ca81e01ce53d040d3df513605fdca", "5c61293d873538f89efd2bd97ef9a37e5ba37149", [
+        (19, 20, b''),
+        (31, 33, b''),
+        (286, 287, b''),
+        (288, 289, b''),
+        (537, 538, b''),
+        (556, 557, b''),
+        (1096, 1100, b''),
+        (1153, 1155, b''),
+        (1175, 1177, b''),
+        (1208, 1210, b''),
+        (1314, 1315, b''),
+        (1341, 1345, b''),
+        (1352, 1353, b'            in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f;\n'),
+        (1429, 1434, b''),
+        (1448, 1450, b''),
+        (1451, 1452, b''),
+        (1694, 1696, b''),
+        (1699, 1700, b'            if ((trace220 || (gridWatch.pending && gridWatch.selected)) && !ran)\n'),
+        (1702, 1722, b'                                      bindLate ? &BindReference : nullptr, this);\n'),
+        (1729, 1733, b''),
+        (1970, 1971, b''),
     ]),
     "OptiScaler/dlssnr/backend/MochizukiBackend.cpp": (
         "fad859f7894207d26784f9ab5b020f5dec98469a", "db2b8c7bd930142c57a723f98d377033346d178e", [
@@ -1599,38 +1625,42 @@ REVIEW_222 = {
         (1281, 1290, b''),
     ]),
     "OptiScaler/menu/i18n/keys.inl": (
-        "b64c3b72e441cefb2eb9073cc027d3086a5056c2", "6751fcccd0cea4bb55287ac77eb4027f9e7dc1d2", [
+        "b64c3b72e441cefb2eb9073cc027d3086a5056c2", "55afe9f08df4ae1a8974020174bb1c537546facf", [
         (183, 184, b''),
-        (243, 244, b''),
-        (247, 248, b''),
-        (314, 315, b''),
-        (927, 928, b''),
-        (987, 988, b''),
-        (1024, 1025, b''),
-        (1088, 1089, b''),
-        (1368, 1369, b''),
-        (1380, 1381, b''),
-        (1521, 1522, b''),
-        (1624, 1625, b''),
-        (1633, 1634, b''),
-        (1706, 1707, b''),
+        (211, 212, b''),
+        (244, 245, b''),
+        (248, 249, b''),
+        (315, 316, b''),
+        (928, 929, b''),
+        (988, 989, b''),
+        (1025, 1026, b''),
+        (1089, 1090, b''),
+        (1274, 1275, b''),
+        (1370, 1371, b''),
+        (1382, 1383, b''),
+        (1523, 1524, b''),
+        (1626, 1627, b''),
+        (1635, 1636, b''),
+        (1708, 1709, b''),
     ]),
     "OptiScaler/menu/i18n/tr.inl": (
-        "f5361c344d7da0904e9f8ea280acf2ee346eab35", "12742a0a72687813d0aa98fbbe1b65af4121d9cc", [
+        "f5361c344d7da0904e9f8ea280acf2ee346eab35", "848b81a0958c94bbfa03de8a2a33bcc5d4a224a4", [
         (182, 183, b''),
-        (212, 213, b''),
-        (244, 245, b''),
-        (314, 315, b''),
-        (924, 925, b''),
-        (984, 985, b''),
-        (1021, 1022, b''),
-        (1085, 1086, b''),
-        (1365, 1366, b''),
-        (1377, 1378, b''),
-        (1518, 1519, b''),
-        (1597, 1598, b''),
-        (1630, 1631, b''),
-        (1703, 1704, b''),
+        (210, 211, b''),
+        (213, 214, b''),
+        (245, 246, b''),
+        (315, 316, b''),
+        (925, 926, b''),
+        (985, 986, b''),
+        (1022, 1023, b''),
+        (1086, 1087, b''),
+        (1271, 1272, b''),
+        (1367, 1368, b''),
+        (1379, 1380, b''),
+        (1520, 1521, b''),
+        (1599, 1600, b''),
+        (1632, 1633, b''),
+        (1705, 1706, b''),
     ]),
     "OptiScaler/menu/menu_common.cpp": (
         "0a95553d395d75c47c69d4342ab82250e1e412a4", "cafab5c417ba13049b3cc05aef568781c410be8d", [

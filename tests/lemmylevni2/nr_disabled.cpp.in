@@ -9,8 +9,9 @@ struct Context {
         bool valid = true;
         void Reset() { valid=false; }
         void reset() { Reset(); }
+        void Release() { Reset(); }
         explicit operator bool() const { return valid; }
-    } heldBack, mochizuki, stabilizer, koruma, meter, foveation, neuralTimer;
+    } heldBack, mochizuki, stabilizer, koruma, meter, foveation, neuralTimer, boil;
     struct Fence {
         uint64_t completed=1;
         uint64_t GetCompletedValue() { return completed; }
@@ -25,15 +26,15 @@ struct Context {
 };
 int main() {
     Context legacy;
-    assert(!legacy.ReleaseNetwork() && legacy.waited);
+    assert(!legacy.ReleaseNetwork() && legacy.waited && legacy.boil);
     Context c;
     assert(!c.ReleaseNetwork(false));
-    assert(!c.waited && !c.dropped && c.mochizuki);
+    assert(!c.waited && !c.dropped && c.mochizuki && c.boil);
     c.tracker.completed=UINT64_MAX;
-    assert(!c.ReleaseNetwork(false) && !c.waited && c.mochizuki);
+    assert(!c.ReleaseNetwork(false) && !c.waited && c.mochizuki && c.boil);
     c.tracker.completed=2;
     assert(c.collected == 0);
-    assert(c.ReleaseNetwork(false) && !c.mochizuki && !c.heldBack && c.dropped);
+    assert(c.ReleaseNetwork(false) && !c.mochizuki && !c.heldBack && c.dropped && !c.boil);
     assert(!c.ReleaseNetwork(false));
     assert(c.collected == 1);
 }

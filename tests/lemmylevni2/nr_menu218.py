@@ -12,6 +12,14 @@ assert menu.count('ImGui::Checkbox("Frame Reuse (experimental)"') == 1
 widgets = menu[menu.index('static void PassStatus217('):menu.index('static void MochizukiRenoTree(')]
 basic = menu[menu.index('static void MotionEngineControls('):menu.index('void RenderMenu(')]
 
+assert 'MochizukiBoilFilter' not in basic
+advanced = menu[menu.index('void RenderMenu('):]
+card = advanced.index('if (DlssNr::AmdBridge::HasFiles() &&')
+temporal = advanced.index('ScopedCollapsingHeader("Temporal##mzsection")', card)
+assert 'ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki' in advanced[card:temporal]
+assert temporal < advanced.index('float boil = config->MochizukiBoilFilter') < advanced.index('liveSlider("Stabilizer"')
+boil = advanced[advanced.index('float boil = config->MochizukiBoilFilter'):advanced.index('liveSlider("Stabilizer"')]
+
 # Count assignments rather than comparing resolved values: assigning the default is observable on the next save.
 driver = r'''
 #include <string_view>
@@ -433,6 +441,8 @@ with tempfile.TemporaryDirectory() as tmp:
 # Use the actual options here: the edit counters above cannot distinguish an unset value from a saved default.
 header = (nr.parent / 'Config.h').read_text(encoding='utf-8')
 reset = r'''
+#include <bit>
+#include <limits>
 #include <cassert>
 #include <algorithm>
 #include <cstdint>
@@ -475,7 +485,11 @@ void BeginDisabled(bool) {}
 void EndDisabled() {}
 void TextDisabled(const char*) {}
 bool turnOff = false;
-bool SmallButton(const char* text) { return turnOff && std::string(text) == "Turn off previous colour corrections"; }
+bool resetBoil = false;
+bool SmallButton(const char* text) {
+    if(std::string(text)=="Reset##boil") return resetBoil;
+    return turnOff && std::string(text)=="Turn off previous colour corrections";
+}
 bool Checkbox(const char*,bool*) { return false; }
 std::string message;
 void TextWrapped(const char* text) { message += text; }
@@ -489,6 +503,43 @@ bool SliderFloat(const char* name,float* value,float,float,const char*) {
 }
 }
 ''' + menu[menu.index('static void GoruntuKorumaControls('):menu.index('// Person protection (NrPersonPartition')] + r'''
+constexpr int ImGuiSliderFlags_AlwaysClamp = 1;
+namespace ImGui {
+void SameLine() {}
+void SetNextItemWidth(float width) { assert(width>0); }
+std::optional<float> boilEdit;
+bool SliderFloat(const char* name,float* value,float lo,float hi,const char*,int flags) {
+    assert(std::string(name)=="Boiling Filter" && lo==0.f && hi==1.f && flags==ImGuiSliderFlags_AlwaysClamp);
+    if(!boilEdit) return false;
+    *value=*boilEdit;
+    return true;
+}
+}
+void BoilMenu() {
+    Config c;
+    auto* config=&c;
+    constexpr float menuResScale=1.f;
+    auto draw=[&](){
+''' + boil + r'''
+    };
+    auto& option=c.MochizukiBoilFilter;
+    c.MochizukiRenoFastStrength=2.f;
+    c.MochizukiFrameReuse=true;
+    c.MochizukiStabilizerStrength=.2f;
+    draw();
+    assert(!option.has_value() && option.value_or_default()==0.f);
+    for(float v:{1.f,0.f,.75f}) {
+        ImGui::boilEdit=v; draw(); assert(option.value_or_default()==v);
+        ImGui::boilEdit.reset(); draw(); assert(option.value_or_default()==v);
+    }
+    for(float v:{1.01f,-.01f,std::numeric_limits<float>::infinity(),std::numeric_limits<float>::quiet_NaN()}) {
+        ImGui::boilEdit=v; draw(); assert(option.value_or_default()==.75f);
+    }
+    ImGui::boilEdit.reset(); ImGui::resetBoil=true; draw();
+    assert(!option.has_value() && option.value_or_default()==0.f);
+    assert(c.MochizukiRenoFastStrength==2.f && c.MochizukiFrameReuse==true && c.MochizukiStabilizerStrength==.2f);
+    ImGui::resetBoil=false;
+}
 void GuardMenu() {
     Config c;
     auto show = [&]() { ImGui::message.clear(); GoruntuKorumaControls(&c); return ImGui::message; };
@@ -547,7 +598,9 @@ void GuardMenu() {
 }
 int main() {
     GuardMenu();
+    BoilMenu();
     Config c;
+    c.MochizukiBoilFilter=.8f;
     c.LemmyMatchMigrated = true;
     c.LemmyGuardHalo = c.LemmyDither = c.LemmyGuardTemporal = true;
     c.LemmyLookProfile = 2u;
@@ -566,6 +619,7 @@ int main() {
     c.MochizukiAco = c.MochizukiRdna2Int8 = false;
     for (int i = 0; i < 2; ++i) {
         ResetMochizuki(&c);
+        assert(!c.MochizukiBoilFilter.has_value() && c.MochizukiBoilFilter.value_or_default()==0.f);
         assert(!c.LemmyGuardHalo && !c.LemmyDither && !c.LemmyGuardTemporal);
         assert(!c.LemmyLookProfile && !c.LemmyLookStrength && !c.LemmyDualHalo && !c.LemmySkinGuard &&
                !c.LemmyAutoPostDetail && c.LemmyLookProfile.value_or_default() == 0u &&
@@ -588,4 +642,4 @@ with tempfile.TemporaryDirectory() as tmp:
                     '-fno-sanitize-recover=all', '-I', str(nr), '-I', str(nr.parent), '-x', 'c++', '-', '-o', str(exe)],
                    input=reset, text=True, check=True)
     subprocess.run([str(exe)], check=True)
-print('PASS NR page reset, repeated reset, RGB10 legacy choice, eligibility, delayed warning and unrelated settings')
+print('PASS advanced Boiling Filter, NR page reset, repeated reset, RGB10 legacy choice, eligibility, delayed warning and unrelated settings')

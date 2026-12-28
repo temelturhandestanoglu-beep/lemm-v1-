@@ -228,6 +228,7 @@ int main() {
     assert(std::string(Text("Passes mode")) == "Geçiş modu");
     assert(std::string(Text("Real passes")) == "Gerçek geçişler");
     assert(std::string(Text("Sade")) == "Sade");
+    assert(std::string(Text("Boiling Filter")) == "Titreşim filtresi (Boiling Filter)");
     assert(std::string(Text("Feedback")) == "Geri besleme");
     assert(std::string(Text("Hybrid")) == "Karma");
     assert(std::string(Text("Edit strength")) == "Düzenleme gücü");

@@ -34,6 +34,12 @@ Mevcut Sade 2,00 görünümünü korumak için kendi ağ ve geçiş seçiminizi 
 
 Ayrı elle görünüm ayarlarında hale sürgülerini değiştirdiyseniz Orijinal bu değerleri korur. İki ana kutuyu kıyaslarken sürgüleri sabit tutun.
 
+### Titreşim filtresi (Boiling Filter)
+
+**NR → Gelişmiş → Mochizuki → Zamansal** altında yer alır. Varsayılan 0,00 ile kapalıdır. Sabit bir sahnede NR kaynaklı titreşim varsa önce 0,20 gücü deneyin. Kalıcı olması için ayarları kaydedin. Kaydırıcıyı sıfıra getirmek veya yanındaki sıfırlama düğmesini kullanmak filtreyi kapatır.
+
+Hareket verisi yoksa uygulanmaz. Özellikle hızlı kamera dönüşlerinde kenarları ve ince ayrıntıları kontrol edin. Güç arttıkça iz veya yumuşama görebilirsiniz. Filtre iki ek GPU işlemi ve altı doku kullanır. Gecikmeli kare yeniden kullanımını sınırlayabilir.
+
 ## Geçiş modu
 
 **Insert → NR → Geçiş modu** listesinden bir yöntem seçin. Kalıcı olması için **Ayarları kaydet** düğmesine basın. Temel ve gelişmiş menüler aynı seçimi gösterir.

@@ -1,0 +1,109 @@
+#pragma once
+
+#include "BoilFilter.h"
+#include <Logger.h>
+#include <atomic>
+#include <bit>
+#include <cstdint>
+#include <exception>
+#include <memory>
+
+namespace AmdPreSr
+{
+// Owned by the same renderer as the residual stabilizer. A game list can be submitted by another
+// thread. Only the SR instance publishes its filter and it retains that object for process life.
+class BoilPass
+{
+    ID3D12Device* const device; // The host retains the device throughout this object's lifetime.
+    const bool tracked;
+    std::unique_ptr<BoilFilter> filter;
+    std::atomic<BoilFilter*> published { nullptr };
+    float active = 0;
+    bool changed = false, failed = false;
+
+  public:
+    BoilPass(ID3D12Device* d, bool gameLists) : device(d), tracked(gameLists) {}
+
+    float Strength(float request) const noexcept
+    {
+        // Reject non-finite values even with /fp:fast. A disabled pass cannot affect Frame Reuse.
+        const auto bits = std::bit_cast<std::uint32_t>(request);
+        return !failed && bits && bits <= 0x3f800000u ? request : 0.f;
+    }
+
+    bool Active() const noexcept { return active > 0.f; }
+    bool Changed() const noexcept { return changed; }
+
+    void Submitted(ID3D12CommandQueue* queue, UINT count, ID3D12CommandList* const* lists)
+    {
+        if (auto* pass = published.load(std::memory_order_acquire))
+            pass->Submitted(queue, count, lists);
+    }
+
+    // May arrive on another thread in the SR bridge. Present serializes all access.
+    void Invalidate()
+    {
+        if (auto* pass = tracked ? published.load(std::memory_order_acquire) : filter.get())
+            pass->Invalidate();
+    }
+
+    // Present only, after the existing frame fence has completed.
+    void Release()
+    {
+        if (!tracked)
+        {
+            filter.reset();
+            active = 0;
+            changed = failed = false;
+        }
+    }
+
+    void Idle()
+    {
+        changed = Active();
+        active = 0;
+        if (filter)
+            filter->Idle();
+    }
+
+    ID3D12Resource* Record(ID3D12GraphicsCommandList* cmd, const Frame& frame, ID3D12Resource* result,
+                           bool continuous, float request)
+    {
+        const float strength = Strength(request);
+        if (!(strength > 0.f) || !result || !cmd || !device || !frame.colour || !frame.motion ||
+            !frame.fastMotionAvailable || frame.terminalImage)
+        {
+            Idle();
+            return result;
+        }
+        try
+        {
+            if (!filter)
+            {
+                filter = std::make_unique<BoilFilter>(device, tracked);
+                if (tracked)
+                    published.store(filter.get(), std::memory_order_release);
+            }
+            const bool keep = continuous && active == strength && !frame.reset;
+            auto* next = filter->Record(cmd, frame, result, keep, strength);
+            if (next && next != result)
+            {
+                changed = active != strength;
+                active = strength;
+                return next;
+            }
+            // The GPU pass declines unsafe resources or busy descriptors without recording any work.
+            changed = Active();
+            active = 0;
+            filter->Invalidate();
+        }
+        catch (const std::exception& e)
+        {
+            failed = true;
+            Idle();
+            LOG_WARN("NR boiling filter disabled for this context: {}", e.what());
+        }
+        return result;
+    }
+};
+} // namespace AmdPreSr
