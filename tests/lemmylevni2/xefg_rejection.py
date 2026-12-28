@@ -81,6 +81,10 @@ struct Feature {
     @ACTIVE@
     @TARGET@
     bool IsPaused() { return false; }
+    // tests/lab222/xefg_scene.py covers the actual SDK setter.
+    void ApplySceneChangeThreshold(void* context) {
+        assert(context == _swapChainContext && !_countNeedsReinit);
+    }
     bool init(int intTarget, bool nr = false, int result = 0) {
         Config::Instance()->DlssNrPresent.nr = nr;
         int* swapChain = nullptr;

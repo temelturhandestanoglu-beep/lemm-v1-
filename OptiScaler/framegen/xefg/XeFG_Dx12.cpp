@@ -1,6 +1,7 @@
 #include "pch.h"
 #include <misc/FrameAudit221.h>
 #include "XeFG_Dx12.h"
+#include "XeFG_SceneThreshold.h"
 #include <dlssnr/FrameEvents213.h>
 
 #include <hudfix/Hudfix_Dx11.h>
@@ -574,6 +575,7 @@ bool XeFG_Dx12::DestroySwapchainContext()
         }
         else
         {
+            XeFGScene::Publish();
             State::Instance().currentFGSwapchain = nullptr;
 
             // A new context starts at XeFG's maximum count, so Dispatch sets the configured one again. The D3D9
@@ -639,6 +641,49 @@ xefg_swapchain_d3d12_resource_data_t XeFG_Dx12::GetResourceData(FG_ResourceType 
     }
 
     return resourceParam;
+}
+
+// Only for a successfully initialized output chain. Leaving the setting unset preserves
+// the loaded DLL's own default, even if that changes in another SDK version.
+static void ApplySceneChangeThreshold(xefg_swapchain_handle_t context)
+{
+    using XeFGScene::Status;
+    const auto& setting = Config::Instance()->XeFGSceneChangeThreshold;
+    if (!setting.has_value() || State::Instance().activeFgOutput != FGOutput::XeFG ||
+        State::Instance().activeFgInput == FGInput::ForceXeLL || Config::Instance()->ForceXeLL.value_or_default())
+    {
+        XeFGScene::Publish();
+        return;
+    }
+
+    const auto value = setting.value_or(-1.0f);
+    if (!context || !XeFGScene::Valid(value))
+    {
+        XeFGScene::Publish({ Status::Rejected, value });
+        LOG_WARN("XeFG scene threshold ignored due to an invalid value or context");
+        return;
+    }
+
+    const auto set = XeFGProxy::SetSceneChangeThreshold();
+    if (!set)
+    {
+        XeFGScene::Publish({ Status::Unsupported, value });
+        LOG_WARN("XeFG scene threshold unavailable in the loaded DLL");
+        return;
+    }
+
+    const auto result = set(context, value);
+    if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+    {
+        const bool unsupported = result == XEFG_SWAPCHAIN_RESULT_ERROR_NOT_IMPLEMENTED ||
+                                 result == XEFG_SWAPCHAIN_RESULT_ERROR_UNSUPPORTED;
+        XeFGScene::Publish({ unsupported ? Status::Unsupported : Status::Rejected, value });
+        LOG_WARN("XeFG scene threshold {} not confirmed by the SDK (result {})", value, static_cast<int>(result));
+        return;
+    }
+
+    XeFGScene::Publish({ Status::Applied, value });
+    LOG_INFO("XeFG scene threshold applied: {}", value);
 }
 
 bool XeFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueue* cmdQueue, DXGI_SWAP_CHAIN_DESC* desc,
@@ -803,6 +848,7 @@ bool XeFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueu
     }
 
     BeginCountSession(intTarget, Config::Instance()->DlssNrPresent.value_or_default());
+    ApplySceneChangeThreshold(_swapChainContext);
 
     // When forcing XeLL, always tell XeFG that FG is active, even tho we don't send anything
     if (State::Instance().activeFgInput == FGInput::ForceXeLL)
@@ -944,6 +990,7 @@ bool XeFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQue
     }
 
     BeginCountSession(intTarget, Config::Instance()->DlssNrPresent.value_or_default());
+    ApplySceneChangeThreshold(_swapChainContext);
 
     // When forcing XeLL, always tell XeFG that FG is active, even tho we don't send anything
     if (State::Instance().activeFgInput == FGInput::ForceXeLL)

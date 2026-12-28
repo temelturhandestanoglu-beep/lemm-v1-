@@ -89,7 +89,112 @@ bool EnsureFonts(ImFontAtlas*, const LanguageRow&) { return true; }
 """
 program += cut(cpp, 'void Request(', 'const char* ActiveCode()')
 program += cut(cpp, 'const char* ActiveCode()', '} // namespace MenuLocale')
+# Real XeFG visibility gates, option and controls. The SDK reports the current
+# session independently of edits intended for the next initialization.
+menu = (root / 'OptiScaler/menu/menu_common.cpp').read_text(encoding='utf-8')
+guard = cut(menu, 'if (ScopedCard::Shows("fg_xefg")', 'ScopedCard card { "XeFG Settings"')
+scene = cut(menu, 'if (!basic && !XeFGInputs::Passthrough())', 'if (config->IsFGEnabled() && FGHooks::RtssLoaded())')
+assert guard and scene and menu.index(guard) < menu.index(scene) < menu.index('ScopedCollapsingHeader("Extended XeFG')
+assert menu.count('config->XeFGSceneChangeThreshold') == 1 and 'SetSceneChangeThreshold(' not in menu
+option = cut((root / 'OptiScaler/Config.h').read_text(encoding='utf-8'), 'enum HasDefaultValue', 'constexpr inline int UnboundKey')
 program += r'''
+}
+#include <framegen/xefg/XeFG_SceneThreshold.h>
+#include <limits>
+#include <optional>
+''' + option + r'''
+namespace SceneTest {
+struct Config { CustomOptional<float, NoDefault> XeFGSceneChangeThreshold; } settings;
+enum class FGInput { NoFG, ForceXeLL, Upscaler };
+enum class FGOutput { FSRFG, XeFG };
+struct {
+    FGInput activeFgInput = FGInput::Upscaler;
+    FGOutput activeFgOutput = FGOutput::XeFG;
+    void* currentFGSwapchain = &settings;
+} state;
+namespace ScopedCard { bool Shows(const char* name) {return std::string_view(name)=="fg_xefg";} }
+namespace XeFGProxy { bool InitXeFG() {return true;} }
+namespace XeFGInputs { bool passthrough=false; bool Passthrough() {return passthrough;} }
+std::string note, status, help;
+int choice = -1, shown = -1;
+bool slider = false;
+std::optional<float> edit;
+constexpr int ImGuiSliderFlags_AlwaysClamp = 1;
+#define IM_ARRAYSIZE(x) std::size(x)
+void ShowHelpMarker(const char* tip) {help=MenuLocale::Text(tip);}
+int StatusWarn() {return 1;}
+namespace ImGui {
+    void SetNextItemWidth(float w) {assert(w>0);}
+    bool Combo(const char* label,int* mode,const char* const items[],int count) {
+        assert(std::string_view(MenuLocale::Label(label))=="Sahne değişimi algılama###Scene change detection##xefg");
+        assert(count==2 && std::string_view(MenuLocale::Text(items[0]))=="Otomatik");
+        assert(std::string_view(MenuLocale::Text(items[1]))=="Elle");
+        shown=*mode;
+        if(choice==-1) return false;
+        *mode=choice;
+        return true;
+    }
+    bool SliderFloat(const char* label,float* x,float lo,float hi,const char*,int flags) {
+        assert(std::string_view(MenuLocale::Label(label))=="Duyarlılık###Sensitivity##xefgScene");
+        assert(lo==0 && hi==1 && flags==ImGuiSliderFlags_AlwaysClamp);
+        assert(*x==settings.XeFGSceneChangeThreshold.value());
+        slider=true;
+        if(!edit) return false;
+        *x=*edit;
+        return true;
+    }
+    void TextDisabled(const char* fmt) {
+        (note.empty()?note:status)=MenuLocale::Text(fmt);
+    }
+    void TextDisabled(const char* fmt,float value) {status=MenuLocale::Printf(fmt,value);}
+    void TextColored(int color,const char* text) {assert(color==StatusWarn());status=MenuLocale::Text(text);}
+}
+void Draw(bool basic=false, bool fgOutput=true) {
+    Config* config=&settings;
+    constexpr float menuResScale=1;
+    shown=-1; slider=false;
+    note.clear(); status.clear(); help.clear();
+''' + guard + scene + r'''
+    }
+}
+void Check() {
+    auto& pref=settings.XeFGSceneChangeThreshold;
+    choice=1;
+    Draw(true); assert(shown==-1);
+    Draw(false,false); assert(shown==-1);
+    for(auto input:{FGInput::NoFG,FGInput::ForceXeLL}) {
+        state.activeFgInput=input; Draw(); assert(shown==-1);
+    }
+    state.activeFgInput=FGInput::Upscaler;
+    state.activeFgOutput=FGOutput::FSRFG; Draw(); assert(shown==-1);
+    state.activeFgOutput=FGOutput::XeFG;
+    state.currentFGSwapchain=nullptr; Draw(); assert(shown==-1);
+    state.currentFGSwapchain=&settings;
+    XeFGInputs::passthrough=true; Draw(); assert(shown==-1 && !pref);
+    XeFGInputs::passthrough=false;
+    choice=-1; Draw();
+    assert(shown==0 && !slider && !pref.value_for_config());
+    assert(note.find("yeniden başlatıldığında")!=note.npos && status.find("uygulanmıyor")!=status.npos);
+    assert(help.find("0,70")!=help.npos && help.find("ara kare üretimini daha sık atlayabilir")!=help.npos);
+    choice=1; Draw(); assert(slider && pref.value_for_config()==0.7f);
+    choice=-1;
+    for(float value:{0.f,0.5f,1.f}) {edit=value; Draw(); assert(shown==1 && pref==value);}
+    for(float value:{-0.01f,1.01f,std::numeric_limits<float>::quiet_NaN(),std::numeric_limits<float>::infinity()}) {
+        edit=value; Draw(); assert(pref==1.f);
+    }
+    edit=0.3f;
+    XeFGScene::Publish({XeFGScene::Status::Applied,0.9f}); Draw();
+    assert(pref==0.3f && status=="Geçerli sahne duyarlılığı 0.9");
+    edit.reset();
+    XeFGScene::Publish({XeFGScene::Status::Unsupported,0.9f}); Draw();
+    assert(status.find("desteklemiyor")!=status.npos && pref==0.3f);
+    XeFGScene::Publish({XeFGScene::Status::Rejected,0.9f}); Draw();
+    assert(status.find("kabul etmedi")!=status.npos && pref==0.3f);
+    XeFGScene::Publish({XeFGScene::Status::Applied,0.9f});
+    choice=0; Draw(true); assert(shown==-1 && pref==0.3f);
+    Draw(); assert(!slider && !pref.value_for_config() && status=="Geçerli sahne duyarlılığı 0.9");
+    std::cout<<"PASS advanced XeFG scene control, visibility, automatic, manual, next session and Turkish feedback\n";
+}
 }
 int main() {
     using namespace MenuLocale;
@@ -100,6 +205,7 @@ int main() {
     };
     const auto* en = select("en");
     const auto* tr = select("tr");
+    SceneTest::Check();
     const char* original = Label("Reduce bright edge halos");
     for (int i = 0; i < 128; ++i) {
         assert(select(("unknown-" + std::to_string(i)).c_str()) == en);
@@ -166,6 +272,6 @@ with tempfile.TemporaryDirectory() as d:
     path = base / 'menu.cpp'
     path.write_text(program, encoding='utf-8')
     exe = base / 'menu'
-    subprocess.run([*CXX, '-no-pie', '-Werror', '-I', str(i18n.I18N), str(path), '-o', str(exe)], check=True)
+    subprocess.run([*CXX, '-no-pie', '-Werror', '-I', str(i18n.I18N), '-I', str(root/'OptiScaler'), str(path), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 print(f'PASS {len(reno)} unique RenoDX macro labels and help strings')

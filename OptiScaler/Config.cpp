@@ -9,7 +9,9 @@
 #include <dlssnr/amd/AmdBridge.h>
 #include <menu/input/shortcut_keys.h>
 
+#include <framegen/xefg/XeFG_SceneThreshold.h>
 #include <SimpleIni.h>
+#include <charconv>
 
 static CSimpleIniA ini;
 
@@ -42,6 +44,36 @@ static inline bool isFloat(const std::string& str, float& value)
 {
     std::istringstream iss(str);
     return (iss >> value) && iss.eof();
+}
+
+// Keep this optional override independent of the host game's numeric locale.
+static std::optional<float> ParseXeFGThreshold(std::optional<std::string> text)
+{
+    if (!text || text->empty())
+        return std::nullopt;
+
+    std::replace(text->begin(), text->end(), ',', '.');
+    const char* end = text->data() + text->size();
+    float value = 0.0f;
+    const auto result = std::from_chars(text->data(), end, value);
+    if (result.ec != std::errc {} || result.ptr != end || !XeFGScene::Valid(value))
+        return std::nullopt;
+
+    return value;
+}
+
+static void SaveXeFGThreshold(std::optional<float> value)
+{
+    if (!value || !XeFGScene::Valid(*value))
+    {
+        ini.Delete("XeFG", "SceneChangeThreshold");
+        return;
+    }
+
+    char buffer[32] {};
+    const auto result = std::to_chars(buffer, buffer + sizeof(buffer) - 1, *value);
+    if (result.ec == std::errc {})
+        ini.SetValue("XeFG", "SceneChangeThreshold", buffer);
 }
 
 // Where a save goes when OptiScaler.ini cannot be overwritten. It counts until the ini is newer, so a hand edit or the
@@ -341,6 +373,7 @@ bool Config::Reload(std::filesystem::path iniPath)
                 (FGXeFGOverrideInterpolationCount.value() < 0 || FGXeFGOverrideInterpolationCount.value() > 5))
                 FGXeFGOverrideInterpolationCount.reset();
 
+            XeFGSceneChangeThreshold.set_from_config(ParseXeFGThreshold(readString("XeFG", "SceneChangeThreshold")));
             FGXeFGIgnoreInitChecks.set_from_config(readBool("XeFG", "IgnoreInitChecks"));
             FGXeFGUIComposition.set_from_config(readBool("XeFG", "UIComposition"));
             FGXeFGDepthInverted.set_from_config(readBool("XeFG", "DepthInverted"));
@@ -1579,6 +1612,7 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->FGXeFGTargetAsCapDMFG.value_for_config()).c_str());
         ini.SetValue("XeFG", "OverrideInterpolationCount",
                      GetIntValue(Instance()->FGXeFGOverrideInterpolationCount.value_for_config()).c_str());
+        SaveXeFGThreshold(Instance()->XeFGSceneChangeThreshold.value_for_config());
         ini.SetValue("XeFG", "IgnoreInitChecks",
                      GetBoolValue(Instance()->FGXeFGIgnoreInitChecks.value_for_config()).c_str());
         ini.SetValue("XeFG", "UIComposition", GetBoolValue(Instance()->FGXeFGUIComposition.value_for_config()).c_str());

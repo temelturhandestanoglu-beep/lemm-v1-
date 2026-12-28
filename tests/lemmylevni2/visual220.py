@@ -40,6 +40,7 @@ tree = git("write-tree", "--missing-ok").strip().decode()
 records = git("ls-tree", "-rz", tree, "--", *paths)
 # Verify each reviewed 2.1.21 delta, then apply the older checks to the exact parent.
 review = runpy.run_path(str(Path(__file__).with_name("timing_review217.py")))
+records = review["undo_additions222"](records)
 parents = {}
 for version in ("222", "221"):
     for path, delta in review["REVIEW_" + version].items():

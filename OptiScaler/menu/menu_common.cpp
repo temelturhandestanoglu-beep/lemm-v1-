@@ -20,6 +20,7 @@
 #include "UpscaleWatch.h"
 #include "HwMonitor.h"
 #include <inputs/FG/XeFG_Inputs_Dx12.h>
+#include <framegen/xefg/XeFG_SceneThreshold.h>
 
 #include "input/input_system.h"
 #include "input/shortcut_keys.h"
@@ -8082,6 +8083,52 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
                         "frames over at once and only spaces out the last one, which\n"
                         "reads as judder at 4X and above\n\n"
                         "NEEDS GAME RESTART TO BE ACTIVE!");
+        }
+
+        // The choice is read when XeFG creates its next swapchain. Do not restart it from the menu.
+        if (!basic && !XeFGInputs::Passthrough())
+        {
+            auto& sceneThreshold = config->XeFGSceneChangeThreshold;
+            const char* modes[] = { "Auto", "Manual" };
+            int mode = sceneThreshold.has_value() ? 1 : 0;
+            ImGui::SetNextItemWidth(150.0f * menuResScale);
+            if (ImGui::Combo("Scene change detection##xefg", &mode, modes, IM_ARRAYSIZE(modes)))
+            {
+                if (mode == 0)
+                    sceneThreshold.reset();
+                else if (!sceneThreshold.has_value())
+                    sceneThreshold = 0.7f;
+            }
+            ShowHelpMarker("Auto leaves the choice to XeFG. Manual starts at 0.70,\n"
+                           "the default documented by Intel. Zero is the lowest sensitivity.\n"
+                           "Higher values detect scene changes more readily and\n"
+                           "may cause XeFG to skip generating frames more often.");
+
+            if (sceneThreshold.has_value())
+            {
+                float value = sceneThreshold.value_or(0.7f);
+                ImGui::SetNextItemWidth(150.0f * menuResScale);
+                if (ImGui::SliderFloat("Sensitivity##xefgScene", &value, 0.0f, 1.0f, "%.2f",
+                                       ImGuiSliderFlags_AlwaysClamp) && XeFGScene::Valid(value))
+                    sceneThreshold = value;
+            }
+            ImGui::TextDisabled("Changes take effect the next time XeFG starts.\nSave before leaving the game.");
+            const auto current = XeFGScene::Current();
+            switch (current.status)
+            {
+            case XeFGScene::Status::Applied:
+                ImGui::TextDisabled("Current scene sensitivity %.3g", current.value);
+                break;
+            case XeFGScene::Status::Unsupported:
+                ImGui::TextColored(StatusWarn(), "This XeFG version cannot set scene sensitivity.");
+                break;
+            case XeFGScene::Status::Rejected:
+                ImGui::TextColored(StatusWarn(), "XeFG did not accept the sensitivity setting.");
+                break;
+            case XeFGScene::Status::Automatic:
+                ImGui::TextDisabled("No manual sensitivity is in effect.");
+                break;
+            }
         }
 
         if (config->IsFGEnabled() && FGHooks::RtssLoaded())

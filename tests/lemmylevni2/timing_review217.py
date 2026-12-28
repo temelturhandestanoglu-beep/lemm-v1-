@@ -1209,8 +1209,29 @@ for file, (before, after, edits) in REVIEW_221.items():
     REVIEW[file] = (before, after, edits)
 
 
+def undo_additions222(records):
+    # This exact new header only carries the opt-in scene setting's status and range check.
+    entry = (b"100644 blob c67de3097fc8d20845183b53a7b2f337c0972fc4\t"
+             b"OptiScaler/framegen/xefg/XeFG_SceneThreshold.h\0")
+    if records.count(entry) != 1:
+        raise ValueError("Missing or modified 2.1.22 XeFG scene header")
+    return records.replace(entry, b"")
+
+
 # 2.1.22 against 9532cdcd. Only listed edits may be undone before the historical locks.
 REVIEW_222 = {
+    "OptiScaler/Config.cpp": (
+        "97371453b6356550756d4d10fc2149f62d6b40fa", "7d2694784b8a440d14b2465f24f1d38bb22c5a95", [
+        (11, 12, b''),
+        (13, 14, b''),
+        (46, 76, b''),
+        (375, 376, b''),
+        (1614, 1615, b''),
+    ]),
+    "OptiScaler/Config.h": (
+        "7b3acea451b9b2da8f224e23ca445fb5441944e3", "c77b69e38be931e581937402bf1565566e6a2d16", [
+        (1521, 1522, b''),
+    ]),
     "OptiScaler/Logger.cpp": (
         "70fa8a62a79870036d7ffd362f57ec0c9edf9af1", "2637ec6184502f6d769b41e654b15c8432fe9311", [
         (138, 141, b'                auto file_sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(logPath, true);\n'),
@@ -1453,6 +1474,14 @@ REVIEW_222 = {
         (166, 171, b''),
         (225, 229, b''),
     ]),
+    "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": (
+        "35d00df737c7e1ecdae77a82e796b74c47b58fff", "b079038feec43d17c52910b53659bb834e780dee", [
+        (3, 4, b''),
+        (577, 578, b''),
+        (643, 686, b''),
+        (850, 851, b''),
+        (992, 993, b''),
+    ]),
     "OptiScaler/framegen/xefg/XeFG_DynamicCount.h": (
         "00fca4352b3f86f4b8f3613320fab56cae4c87ca", "a9efafb855deea61f795904ee70a1933e8417d28", [
         (1, 5, b''),
@@ -1570,38 +1599,58 @@ REVIEW_222 = {
         (1281, 1290, b''),
     ]),
     "OptiScaler/menu/i18n/keys.inl": (
-        "b64c3b72e441cefb2eb9073cc027d3086a5056c2", "ee97bb3f7afe922450264e7db0b893d7ff9aca24", [
-        (245, 246, b''),
-        (983, 984, b''),
-        (1083, 1084, b''),
-        (1616, 1617, b''),
-        (1625, 1626, b''),
+        "b64c3b72e441cefb2eb9073cc027d3086a5056c2", "6751fcccd0cea4bb55287ac77eb4027f9e7dc1d2", [
+        (183, 184, b''),
+        (243, 244, b''),
+        (247, 248, b''),
+        (314, 315, b''),
+        (927, 928, b''),
+        (987, 988, b''),
+        (1024, 1025, b''),
+        (1088, 1089, b''),
+        (1368, 1369, b''),
+        (1380, 1381, b''),
+        (1521, 1522, b''),
+        (1624, 1625, b''),
+        (1633, 1634, b''),
+        (1706, 1707, b''),
     ]),
     "OptiScaler/menu/i18n/tr.inl": (
-        "f5361c344d7da0904e9f8ea280acf2ee346eab35", "392064f94b873c0d169588f5f41448f659c60a4a", [
-        (211, 212, b''),
-        (980, 981, b''),
-        (1080, 1081, b''),
-        (1589, 1590, b''),
-        (1622, 1623, b''),
+        "f5361c344d7da0904e9f8ea280acf2ee346eab35", "12742a0a72687813d0aa98fbbe1b65af4121d9cc", [
+        (182, 183, b''),
+        (212, 213, b''),
+        (244, 245, b''),
+        (314, 315, b''),
+        (924, 925, b''),
+        (984, 985, b''),
+        (1021, 1022, b''),
+        (1085, 1086, b''),
+        (1365, 1366, b''),
+        (1377, 1378, b''),
+        (1518, 1519, b''),
+        (1597, 1598, b''),
+        (1630, 1631, b''),
+        (1703, 1704, b''),
     ]),
     "OptiScaler/menu/menu_common.cpp": (
-        "0a95553d395d75c47c69d4342ab82250e1e412a4", "a637ce4ddb47bffbe074e11794ccb03a5608cb2c", [
-        (38, 39, b''),
-        (80, 82, b''),
-        (1071, 1075, b''),
-        (1190, 1193, b''),
-        (2488, 2489, b'        NrBadgeShown() ||\n'),
-        (2688, 2699, b'    if (mode == 0 || !config->DlssNrCompareTags.value_or_default())\n'),
-        (2706, 2724, b'    const bool swap = config->DlssNrCompareSwap.value_or_default();\n    const float split = mode == 1 ? 0.5f : std::clamp(config->DlssNrCompareSplit.value_or_default(), 0.0f, 1.0f);\n    const float splitX = split * screen.x;\n'),
-        (2729, 2731, b'    const char* leftText = MenuLocale::Text(swap ? "DLSS NR : ON" : "DLSS NR : OFF");\n    const char* rightText = MenuLocale::Text(swap ? "DLSS NR : OFF" : "DLSS NR : ON");\n'),
-        (3640, 3642, b'    if (state.api == DX12 && !usesRr && primaryGpu.vendorId != VendorId::Nvidia && currentBackend != Upscaler::OpenSr)\n'),
-        (3643, 3646, b'        if (std::string openSrReason; !OpenSrOffered(&openSrReason))\n'),
-        (3649, 3656, b''),
-        (3915, 3919, b''),
-        (12274, 12277, b'    const float right = ImGui::GetContentRegionAvail().x;\n'),
-        (12372, 12420, b''),
-        (13355, 13356, b''),
+        "0a95553d395d75c47c69d4342ab82250e1e412a4", "cafab5c417ba13049b3cc05aef568781c410be8d", [
+        (22, 23, b''),
+        (39, 40, b''),
+        (81, 83, b''),
+        (1072, 1076, b''),
+        (1191, 1194, b''),
+        (2489, 2490, b'        NrBadgeShown() ||\n'),
+        (2689, 2700, b'    if (mode == 0 || !config->DlssNrCompareTags.value_or_default())\n'),
+        (2707, 2725, b'    const bool swap = config->DlssNrCompareSwap.value_or_default();\n    const float split = mode == 1 ? 0.5f : std::clamp(config->DlssNrCompareSplit.value_or_default(), 0.0f, 1.0f);\n    const float splitX = split * screen.x;\n'),
+        (2730, 2732, b'    const char* leftText = MenuLocale::Text(swap ? "DLSS NR : ON" : "DLSS NR : OFF");\n    const char* rightText = MenuLocale::Text(swap ? "DLSS NR : OFF" : "DLSS NR : ON");\n'),
+        (3641, 3643, b'    if (state.api == DX12 && !usesRr && primaryGpu.vendorId != VendorId::Nvidia && currentBackend != Upscaler::OpenSr)\n'),
+        (3644, 3647, b'        if (std::string openSrReason; !OpenSrOffered(&openSrReason))\n'),
+        (3650, 3657, b''),
+        (3916, 3920, b''),
+        (8085, 8131, b''),
+        (12321, 12324, b'    const float right = ImGui::GetContentRegionAvail().x;\n'),
+        (12419, 12467, b''),
+        (13402, 13403, b''),
     ]),
     "OptiScaler/menu/menu_common.h": (
         "c081bdf168e77ab79683975fdf7cd0879306b7b8", "26b7b0e8648fcfe5e11257609db7b7ab38326926", [

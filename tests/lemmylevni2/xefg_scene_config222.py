@@ -1,0 +1,82 @@
+"""Exercise the real XeFG INI option and SimpleIni, including a return to SDK defaults."""
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+from case218 import HEAD, function, section
+
+root = Path(__file__).resolve().parents[2]
+opti = root / 'OptiScaler'
+config = (opti / 'Config.cpp').read_text(encoding='utf-8-sig')
+header = (opti / 'Config.h').read_text(encoding='utf-8-sig')
+assert 'SceneChangeThreshold' not in (root / 'OptiScaler.ini').read_text(encoding='utf-8-sig')
+reader = function(config, 'std::optional<std::string> Config::readString')
+reader = re.sub(r'    _log\.push_back\(.*\);', '', reader)
+src = '\n'.join((
+    HEAD.split('struct Ini {')[0],
+    '#include <charconv>\n#include <SimpleIni.h>\n#include <framegen/xefg/XeFG_SceneThreshold.h>',
+    'static CSimpleIniA ini;',
+    section(header, 'enum HasDefaultValue', 'constexpr inline int UnboundKey'),
+    reader.replace('Config::', '').replace('bool lowercase)', 'bool lowercase = false)'),
+    function(config, 'static std::optional<float> ParseXeFGThreshold('),
+    function(config, 'static void SaveXeFGThreshold('),
+    'struct Config { Config* Instance() { return this; }',
+    section(header, '    CustomOptional<float, NoDefault> XeFGScene', '    CustomOptional<bool> FGXeFGUI'),
+    'void Load() {',
+    section(config, '            XeFGSceneChangeThreshold.set_from_config', '            FGXeFGIgnoreInitChecks.'),
+    '} void Save() {',
+    section(config, '        SaveXeFGThreshold(Instance()', '        ini.SetValue("XeFG", "IgnoreInitChecks"'),
+    '} };',
+))
+test = r"""
+int main() {
+    const auto key = "SceneChangeThreshold";
+    unsigned cases = 0;
+    auto roundtrip = [&](const char* text, std::optional<float> expected) {
+        ini.Reset();
+        assert(ini.LoadData("[XeFG]\nInterpolationCount=3\nExtraPacing=true\nDynamicMFG=false\n"
+                            "[DlssNr]\nMochizukiRenoFastStrength=2.00\n") >= 0);
+        if (text) assert(ini.SetValue("XeFG", key, text) >= 0);
+        Config first;
+        first.Load();
+        assert(first.XeFGSceneChangeThreshold.value_for_config() == expected);
+        for (int pass=0; pass<3; ++pass) {
+            if (pass==1) first.XeFGSceneChangeThreshold = expected = .71428573f;
+            if (pass==2) { first.XeFGSceneChangeThreshold.reset(); expected.reset(); }
+            first.Save();
+            std::string saved;
+            assert(ini.Save(saved) >= 0);
+            ini.Reset();
+            assert(ini.LoadData(saved) >= 0);
+            assert(bool(ini.GetValue("XeFG", key, nullptr)) == expected.has_value());
+            assert(std::string(ini.GetValue("XeFG", "InterpolationCount", "")) == "3");
+            assert(std::string(ini.GetValue("XeFG", "ExtraPacing", "")) == "true");
+            assert(std::string(ini.GetValue("XeFG", "DynamicMFG", "")) == "false");
+            assert(std::string(ini.GetValue("DlssNr", "MochizukiRenoFastStrength", "")) == "2.00");
+            Config next;
+            next.Load();
+            assert(next.XeFGSceneChangeThreshold.value_for_config() == expected);
+            ++cases;
+        }
+    };
+    roundtrip(nullptr, {});
+    for (const char* bad : {"", "auto", "AUTO", "nAn", "nan(4)", "inf", "-Infinity", "-0.001",
+                            "1.0001", "1e40", "1e-99", ".9junk", "0,4.5", "0.5 0.1", "0x1"})
+        roundtrip(bad, {});
+    roundtrip("0", 0.f);
+    roundtrip("1", 1.f);
+    roundtrip("0.70", .7f);
+    roundtrip("0,70", .7f);
+    roundtrip("9e-1", .9f);
+    roundtrip(".000000001", .000000001f);
+    std::cout << "PASS " << cases << " XeFG SimpleIni save/reload cycles, manual and automatic\n";
+}
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    exe = Path(tmp) / 'scene'
+    subprocess.run(['g++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-O2', '-ffast-math', '-no-pie',
+                    '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-isystem', root / 'external/simpleini',
+                    '-I', opti, '-I', opti / 'dlssnr/backend', '-x', 'c++', '-', '-o', exe],
+                   input=src + test, text=True, check=True)
+    subprocess.run([exe], check=True)
