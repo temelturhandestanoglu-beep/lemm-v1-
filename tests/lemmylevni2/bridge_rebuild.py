@@ -52,7 +52,9 @@ struct Build {
     uintptr_t handle;
 };
 }
+constexpr unsigned D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION=16384;
 struct DXGI_SWAP_CHAIN_DESC1 {
+    unsigned ArraySize=1,MipLevels=1;
     unsigned Width, Height;
     DXGI_FORMAT Format;
     struct { unsigned Count; } SampleDesc;
@@ -118,6 +120,10 @@ void UnmapViewOfFile(const void*) { assert(activeViews == 1); --activeViews; }
 struct Host {
     HWND window = nullptr, surface = nullptr;
     uint32_t (*overlayState)() = nullptr;
+    bool dx9Game = false;
+    struct Context { void ClearState() { assert(false); } };
+    Context* context = nullptr;
+    void (*resetHistory)() = nullptr;
     Factory factory{};
     ComPtr<Device> device;
     ComPtr<Swap> swap;
@@ -146,6 +152,7 @@ int main() {
             assert(!host.built && !host.shared && !host.section.value && !host.view && !activeViews);
             ++req.generation;
             auto& d = device.tex.desc;
+            d.SampleDesc.Count = 1;
             d.Width = req.width;
             d.Height = req.height;
             d.Format = static_cast<DXGI_FORMAT>(req.format);

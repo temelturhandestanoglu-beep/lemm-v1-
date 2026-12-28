@@ -361,8 +361,10 @@ int main() {
 }
 """
 with tempfile.TemporaryDirectory() as tmp:
+    if 'DlssNr::Status222' in wait:
+        source = '#include <dlssnr/Status222.h>\n' + source
     exe = Path(tmp) / 'test'
-    subprocess.run(CXX + ['-no-pie', '-x', 'c++', '-', '-o', str(exe)], check=True, text=True,
+    subprocess.run(CXX + ['-I', str(root), '-no-pie', '-x', 'c++', '-', '-o', str(exe)], check=True, text=True,
                    input=source.replace('@DONE@', done).replace('@WAIT@', wait).replace('@RETIRE@', retire)
                        .replace('@TAKEOVER@', takeover).replace('@CLAIM@', claim))
     subprocess.run([str(exe)], check=True, timeout=10)
