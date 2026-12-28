@@ -339,6 +339,53 @@ def compare(expected, actual):
         raise ValueError(f"source/stage mismatch {errors}")
 
 
+def abi_probes(sr, fg):
+    import ctypes as ct
+
+    class Api(ct.Structure):
+        _fields_ = [("version", ct.c_uint32), ("fn", ct.c_void_p * 8)]
+
+    fg.OfgGetAbiVersion.restype = ct.c_uint32
+    fg.OfgGetAbiVersion.argtypes = []
+    assert fg.OfgGetAbiVersion() == 2
+    sr.OsrGetApi.restype = ct.c_int32
+    sr.OsrGetApi.argtypes = [ct.c_uint32, ct.POINTER(Api)]
+    for abi, count in ((1, 6), (2, 8)):
+        table = Api()
+        assert sr.OsrGetApi(abi, ct.byref(table)) == 0 and table.version == abi
+        assert all(table.fn[:count]) and not any(table.fn[count:])
+    assert sr.OsrGetApi(0, ct.byref(Api())) == -2
+    print("PASS loaded OpenFG ABI 2 and OpenSR ABI 1/2, incomplete and invalid table checks")
+
+
+def check_build(sr, fg, out):
+    import ctypes as ct
+
+    # The CMake generator and tools are read from both build trees, independent of the YAML labels.
+    sdk = Path(os.environ["VULKAN_SDK"])
+    toolchain = None
+    for build in (sr/"out/rt/build", fg/"runtime/build"):
+        cache = dict(re.findall(r"^(\w+):\w+=(.*)$", read(build/"CMakeCache.txt"), re.M))
+        assert cache["CMAKE_GENERATOR"] == "Visual Studio 17 2022" and cache["CMAKE_GENERATOR_PLATFORM"] == "x64"
+        compiler = Path(cache["GLSLANG"])
+        assert compiler.samefile(sdk/"Bin/glslangValidator.exe")
+        versions = tuple(cache[k] for k in ("CMAKE_CACHE_MAJOR_VERSION", "CMAKE_CACHE_MINOR_VERSION",
+                                            "CMAKE_CACHE_PATCH_VERSION"))
+        identity = (versions, sha(compiler.read_bytes()), sha(Path(cache["Vulkan_LIBRARY"]).read_bytes()))
+        assert toolchain is None or identity == toolchain
+        toolchain = identity
+    print("PASS x64 VS 2022, SDK", sdk, "CMake, glslang and Vulkan library", toolchain)
+    print(subprocess.check_output([compiler, "--version"], text=True).splitlines()[0])
+
+    # Never copy a loader into the package. An SDK-only host may lack a Vulkan runtime.
+    loader = next((file for file in (Path(os.environ["SystemRoot"])/"System32/vulkan-1.dll",
+                                     sdk/"Bin/vulkan-1.dll") if file.is_file()), None)
+    if loader is None:
+        raise RuntimeError("Vulkan loader required for dynamic ABI verification")
+    vulkan = ct.WinDLL(str(loader))
+    abi_probes(ct.CDLL(str(out/"OpenSrRuntime.dll")), ct.CDLL(str(out/"OpenFgRuntime.dll")))
+
+
 def stage(sr, fg, kernels, out):
     expected = {}
     for name, folder, dll, shader_root in (
@@ -379,6 +426,8 @@ def stage(sr, fg, kernels, out):
                 assert f in str(err)
             else:
                 raise AssertionError(f"mixed binary accepted {f}")
+    if os.name == "nt":
+        check_build(sr, fg, out)
     print(f"PASS stage {len(actual)} hashes, PE exports, licenses, 4 old and 4 damaged binary rejections")
 
 

@@ -1,13 +1,13 @@
-name: Lemmylevni 2.1.21 - tam test paketi
+name: Lemmylevni 2.1.22 - tam test paketi
 on:
   push:
-    branches: ['work/lemmylevni-2.1', 'work/lemmylevni-mochizuki-only', 'work/lemmylevni-2.1.17', 'work/lemmylevni-2.1.17-ekstrapolasyon', 'work/lemmylevni-2.1.17-sade-test', 'work/lemmylevni-2.1.18', 'work/lemmylevni-2.1.19', 'work/lemmylevni-2.1.21']
+    branches: ['work/lemmylevni-2.1.22']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   # Scope the build queue to this release. Artifacts and comparisons are isolated by run ID.
-  group: ${{ github.workflow }}-${{ github.ref }}-2.1.21
+  group: ${{ github.workflow }}-${{ github.ref }}-2.1.22
   # Keep an in-flight build as evidence when the next integration commit arrives.
   cancel-in-progress: false
 jobs:
@@ -17,6 +17,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: 2.1.22 dynamic traces, hot path, startup, telemetry and runtime checks
+        run: |
+          set -euo pipefail
+          for test in retry222 stability222 age502 benchmark222 runtime222; do
+            python3 -IB "tests/lemmylevni2/$test.py"
+          done
       - name: 2.1.17 XeLL marker identity, single-frame fallback and XeFG projection and subrects
         run: |
           set -euo pipefail
@@ -41,14 +47,14 @@ jobs:
           "$RUNNER_TEMP/latency219"
           if "$RUNNER_TEMP/latency219" answer; then echo 'The answer taken at once must fail' >&2; exit 1; fi
           if "$RUNNER_TEMP/latency219" two; then echo 'The start reckoned from the last answer must fail' >&2; exit 1; fi
-      - name: 2.1.21 optional look, bridge lifetime, HUD, VRAM and measurements
+      - name: 2.1.22 optional look, bridge lifetime, HUD, VRAM and measurements
         run: |
           set -euo pipefail
           python3 -IB tests/lemmylevni2/profile221.py
           SANITIZE=1 python3 -IB tests/lemmylevni2/bridge221.py
           python3 -IB tests/lemmylevni2/fg221.py
           python3 -IB tools/karsilastir221.py --self-test
-      - name: 2.1.21 DX9 early trial across the speed floor
+      - name: 2.1.22 DX9 early trial across the speed floor
         run: |
           set -euo pipefail
           g++ -std=c++20 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/latency220.cpp -o "$RUNNER_TEMP/latency220"
@@ -67,7 +73,7 @@ jobs:
           python3 -I -B tests/lemmylevni2/input_return220.py
           python3 -I -B tests/lemmylevni2/diagnostics220.py
           python3 -I -B tests/lemmylevni2/late220.py
-      - name: 2.1.21 image baseline, menu, traces, scene cuts and extended CPU replay
+      - name: 2.1.22 image baseline, menu, traces, scene cuts and extended CPU replay
         run: |
           set -euo pipefail
           python3 -I -B tests/lemmylevni2/visual220.py
@@ -89,6 +95,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
+      - name: 2.1.22 Windows proxy, crash log, device loss and comparison line
+        shell: cmd
+        run: |
+          python -X utf8 -IB tests/lemmylevni2/stability_win222.py || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\divider222_warp.cpp /Fe:"%RUNNER_TEMP%\divider222.exe" || exit /b 1
+          "%RUNNER_TEMP%\divider222.exe" || exit /b 1
       - name: OptiScaler 1379 - narrow Windows thread and nested fiber
         shell: cmd
         run: python -X utf8 -I -B tests/lemmylevni2/stack218.py || exit /b 1
@@ -288,7 +300,7 @@ jobs:
           git worktree add "$RUNNER_TEMP/base" "$base"
           python3 -B tests/lemmylevni2/run.py --root "$RUNNER_TEMP/base" --expect-fail
 
-  # OpenFG 0.1.4 and OpenSR 0.1.5 (OpenNeuralRendering, GPL-3.0-or-later), built here from their sources at pinned
+  # OpenFG 0.1.5 and OpenSR 0.1.6 (OpenNeuralRendering, GPL-3.0-or-later), built here from their sources at pinned
   # commits. NVIDIA's nvngx_dlssg.dll (Streamline 2.12.0, pinned SHA-256) is read at build time only, to list the
   # network shapes OpenFG's kernels are made for; it never enters the artifact or a package. The runtimes read the
   # weights from the game's own NVIDIA files on the player's PC.
@@ -296,12 +308,12 @@ jobs:
   open-runtimes:
     if: >-
       !contains(github.event.head_commit.message, '[tests only]') &&
-      (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.21')
+      github.ref == 'refs/heads/work/lemmylevni-2.1.22'
     runs-on: windows-2022
     timeout-minutes: 90
     env:
-      OPENFG_SHA: fcb10ea58c360b28fa00697aba4c79db11f03344
-      OPENSR_SHA: c692928016efdf9a438ea34c052ed47355a4f378
+      OPENFG_SHA: 07fbee70d6a9ef66fa28d6396e1ac9fe7e1f769b
+      OPENSR_SHA: 2258f200663f26ff769cd42d044af2fd8c3b83c8
       SL_URL: https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.12.0/streamline-sdk-v2.12.0.zip
       SL_SHA: F5C0A3D870707DDDC3570FB4BCD3655CF48A8A68C3A9D342910CFA21B77DCF48
       DLSSG_SHA: 135EAF0733C1E37381A8C28ABCF7A862404A54132B81787C04E35D09EFC5E36F
@@ -310,7 +322,7 @@ jobs:
       - uses: jakoch/install-vulkan-sdk-action@v1
         with:
           vulkan_version: 1.4.335.0
-          install_runtime: false
+          install_runtime: true
           cache: true
           stripdown: false
       - uses: actions/setup-python@v5
@@ -376,6 +388,7 @@ jobs:
           (cd "$o" && find . -type f | sort | sed 's|^\./||' > "$RUNNER_TEMP/list.txt" && wc -l < "$RUNNER_TEMP/list.txt" && du -sh .)
           head -40 "$RUNNER_TEMP/list.txt"
           printf 'OpenFG %s\nOpenSR %s\n' "$OPENFG_SHA" "$OPENSR_SHA" > "$o/Licenses/OpenFG_OpenSR_KAYNAK.txt"
+          python -X utf8 -IB tests/lemmylevni2/runtime222.py "$RUNNER_TEMP/OpenSR" "$RUNNER_TEMP/OpenFG" "$RUNNER_TEMP/ofg-pkg" "$o"
       - uses: actions/upload-artifact@v4
         with:
           name: open-runtimes
@@ -396,7 +409,7 @@ jobs:
   # Development build of the COMPLETE upstream provider, NOT a Lemmylevni release.
   # Its own OptiScaler/DXVK host must never overwrite Lemmylevni's host automatically.
   mochizuki-kaynak:
-    if: (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.21') && !contains(github.event.head_commit.message, '[tests only]')
+    if: github.ref == 'refs/heads/work/lemmylevni-2.1.22' && !contains(github.event.head_commit.message, '[tests only]')
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
@@ -517,10 +530,15 @@ jobs:
       - name: NR installer migration and disabled settings (PowerShell 5.1)
         shell: powershell
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_migration.ps1
-      - name: 2.1.21 crash recovery on Windows PowerShell
+      - name: 2.1.22 ASCII manifest, tr-TR and en-US, rollback of retired payloads
+        shell: powershell
+        run: |
+          .\tests\lemmylevni2\culture222.ps1
+          .\tests\lemmylevni2\retire222.ps1 -RetiredList lemmylevni/nr-retired.txt
+      - name: 2.1.22 crash recovery on Windows PowerShell
         shell: powershell
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/installer221.ps1
-      - name: 2.1.21 transactional setup, uninstall and cache checks (Windows PowerShell)
+      - name: 2.1.22 transactional setup, uninstall and cache checks (Windows PowerShell)
         shell: powershell
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer220.ps1
       - name: D3D12 yukseltici gecisi ve NR fence kontrolu (WARP)
@@ -822,40 +840,40 @@ jobs:
             Write-Host "PASS $name"
           }
       - uses: actions/upload-artifact@v4
-        if: (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.21') && !contains(github.event.head_commit.message, '[tests only]')
+        if: github.ref == 'refs/heads/work/lemmylevni-2.1.22' && !contains(github.event.head_commit.message, '[tests only]')
         with:
           name: lemmylevni-frame-reuse-runtime-development
           path: |
             exports/mochizuki-runtime/MochizukiNrRuntime.dll
             exports/mochizuki-runtime/dlssnr-amd/shaders/frame-reuse/*.spv
           if-no-files-found: error
-      - name: A broken Sade shader must stop the 2.1.21 package
+      - name: A broken Sade shader must stop the 2.1.22 package
         shell: powershell
         run: tests\lemmylevni2\paket218_bozuk.ps1
       - name: Paket (OpenNR PACKAGE_RELEASE)
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.21')
+          github.ref == 'refs/heads/work/lemmylevni-2.1.22'
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.21-lemmylevni -Name Lemmylevni-2.1.21
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.22-lemmylevni -Name Lemmylevni-2.1.22
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.21')
+          github.ref == 'refs/heads/work/lemmylevni-2.1.22'
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.21.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.22.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          (github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-sade-test' || github.ref == 'refs/heads/work/lemmylevni-2.1.21')
+          github.ref == 'refs/heads/work/lemmylevni-2.1.22'
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.1.21.zip
+            dist/Lemmylevni-2.1.22.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
           retention-days: 30
@@ -871,10 +889,10 @@ jobs:
       needs.test217.result == 'success' && needs.check217.result == 'success' &&
       needs.testler.result == 'success' && needs.karsilastirma.result == 'success' && needs.siyah219.result == 'success' && needs.build.result == 'success' &&
       needs['open-runtimes'].result == 'success' && needs.hareket.result == 'success' && needs['renk-sahne'].result == 'success' &&
-      (github.ref == 'refs/heads/work/lemmylevni-mochizuki-only' || github.ref == 'refs/heads/work/lemmylevni-2.1.17' || github.ref == 'refs/heads/work/lemmylevni-2.1.17-ekstrapolasyon' || ((github.ref == 'refs/heads/work/lemmylevni-2.1' || github.ref == 'refs/heads/work/lemmylevni-2.1.21') && needs['mochizuki-kaynak'].result == 'success'))
+      github.ref == 'refs/heads/work/lemmylevni-2.1.22' && needs['mochizuki-kaynak'].result == 'success'
     needs: [test217, check217, testler, karsilastirma, siyah219, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
@@ -882,9 +900,9 @@ jobs:
       ONCEKI_ZIP: Lemmylevni-2.1.19-Tam-Kurulum.zip
       ONCEKI_SHA: 1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda
       ONCEKI_SURUM: 2.1.19-lemmylevni
-      TEST: Lemmylevni-2.1.21-Tam-Kurulum
-      YENI_SURUM: 2.1.21-lemmylevni
-      AD: Lemmylevni-2.1.21
+      TEST: Lemmylevni-2.1.22-Tam-Kurulum
+      YENI_SURUM: 2.1.22-lemmylevni
+      AD: Lemmylevni-2.1.22
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - uses: actions/checkout@v4
@@ -923,7 +941,7 @@ jobs:
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
           python -B tests/lemmylevni2/sade217.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/open-runtimes" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip"
           { printf '## Tam paket: 2.1.19 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
-          # 2.1.21: each version-specific check rejects a deliberately broken copy of this package.
+          # 2.1.22: each version-specific check rejects a deliberately broken copy of this package.
           python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM"
       - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, yayindaki 2.1.19'dan yukseltme dahil
         shell: pwsh
@@ -936,18 +954,34 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip') -Aday
           if ($LASTEXITCODE -ne 0) { exit 1 }
-      - name: 2.1.20 to 2.1.21 direct upgrade and uninstall (PowerShell 5.1, x86 and x64)
+      - name: Turkish World at War x86 DX9 setup and model repair on the verified full package
+        shell: powershell
+        run: |
+          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
+          .\tests\lemmylevni2\culture222.ps1 -Package $pkg
+          .\tests\lemmylevni2\waw222.ps1 -Package $pkg
+      - name: 2.1.20 and 2.1.21 to 2.1.22 direct upgrade and uninstall (PowerShell 5.1, x86 and x64)
         shell: pwsh
         run: |
-          $zip = Join-Path $env:RUNNER_TEMP 'released220.zip'
-          foreach ($n in 1..4) {
-            gh release download lemmylevni-2.1.20 -R $env:GITHUB_REPOSITORY --pattern 'Lemmylevni-2.1.20-Tam-Kurulum.zip' --output $zip --clobber
-            if ($LASTEXITCODE -eq 0) { break }
-            Start-Sleep -Seconds (10*$n)
+          foreach ($version in '2.1.20','2.1.21') {
+            $zip = Join-Path $env:RUNNER_TEMP "released$version.zip"
+            foreach ($n in 1..4) {
+              gh release download "lemmylevni-$version" -R $env:GITHUB_REPOSITORY --pattern "Lemmylevni-$version-Tam-Kurulum.zip" --output $zip --clobber
+              if ($LASTEXITCODE -eq 0) { break }
+              Start-Sleep -Seconds (10*$n)
+            }
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade220_221.ps1 -PreviousZip $zip -From $version -Package (Join-Path $env:RUNNER_TEMP 'pkg')
+            if ($LASTEXITCODE -ne 0) { exit 1 }
           }
+          python -X utf8 -B tests/lemmylevni2/inventory222.py "$env:RUNNER_TEMP/released2.1.21.zip" "$env:RUNNER_TEMP/out/$env:TEST.zip" "$env:RUNNER_TEMP/inventory"
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade220_221.ps1 -PreviousZip $zip -Package (Join-Path $env:RUNNER_TEMP 'pkg')
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inventory-222
+          path: ${{ runner.temp }}/inventory
+          if-no-files-found: error
+          retention-days: 14
       - name: Verify installed archive manifest for independent packaging
         shell: bash
         run: |
@@ -1004,7 +1038,7 @@ jobs:
       contents: read
       actions: read
     if: >-
-      always() && !cancelled() && needs['tam-paket'].result == 'success' && github.ref == 'refs/heads/work/lemmylevni-2.1.21' &&
+      always() && !cancelled() && needs['tam-paket'].result == 'success' && github.ref == 'refs/heads/work/lemmylevni-2.1.22' &&
       !contains(github.event.head_commit.message, '[tests only]')
     needs: [tam-paket]
     runs-on: windows-2022
@@ -1015,7 +1049,7 @@ jobs:
         kip: [sistem, katman, kopru32]
     name: acilis (${{ matrix.kip }})
     env:
-      TEST: Lemmylevni-2.1.21-Tam-Kurulum
+      TEST: Lemmylevni-2.1.22-Tam-Kurulum
     steps:
       - uses: actions/checkout@v4
         with:
