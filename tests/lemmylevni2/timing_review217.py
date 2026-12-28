@@ -2109,7 +2109,7 @@ REVIEW_222 = {
         (1607, 1607, b'{ "libxess_fg.dll is missing", "\xe0\xb9\x84\xe0\xb8\xa1\xe0\xb9\x88\xe0\xb8\x9e\xe0\xb8\x9a libxess_fg.dll" },\n'),
     ]),
     "OptiScaler/menu/i18n/tr.inl": (
-        "f5361c344d7da0904e9f8ea280acf2ee346eab35", "2db39e55abd24c9318d09f14f5dcaa364d4adb0a", [
+        "f5361c344d7da0904e9f8ea280acf2ee346eab35", "a327282638b433eba1e63dbad10faf465200e125", [
         (170, 171, b''),
         (174, 174, b'{ "Auto detail after upscaling", "Y\xc3\xbckseltme sonras\xc4\xb1 otomatik ayr\xc4\xb1nt\xc4\xb1" },\n'),
         (180, 182, b''),

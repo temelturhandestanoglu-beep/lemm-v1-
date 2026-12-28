@@ -639,7 +639,7 @@
 { "Falling back to FSR 2.2", "FSR 2.2'ye geri dönülüyor" },
 { "Falling back to XeSS", "XeSS'e geri dönülüyor" },
 { "Fast (experimental)", "Hızlı (deneysel)" },
-{ "Fast extrapolation", "Hızlı ekstrapolasyon" },
+{ "Fast extrapolation", "Ekstrapolasyon" },
 { "Fast mode", "Hızlı mod" },
 { "Fast modes pause Frame Reuse and keep its settings.", "Hızlı yöntemler sırasında kare yeniden kullanımı durur. Ayarları korunur." },
 { "Faster grade", "Daha hızlı renk düzeltmesi" },
