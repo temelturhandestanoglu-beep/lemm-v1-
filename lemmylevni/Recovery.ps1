@@ -42,12 +42,12 @@ function Get-LmPackageIndex([string]$Root) {
             throw "Paket dosyası eksik veya bozuk: $name"
         }
     }
-    # Exact path set of the full 2.1.21 ZIP, excluding SHA256SUMS.txt itself.
+    # Exact path set of the full 2.1.22 ZIP, excluding SHA256SUMS.txt itself.
     # Stable across rebuilds. A truncated map must not silently skip a shader.
     [string[]]$names = @($listed.Keys)
     [Array]::Sort($names,[StringComparer]::Ordinal)
-    $layout = 'de0eaa8ed46c5cd127689ec4457de1ba6fb85878b4952d8fc5950f3844a468c9'
-    if ((Get-LmDigest ($names -join [char]10)) -ne $layout) { throw 'Paket dosya listesi 2.1.21 ile eşleşmiyor.' }
+    $layout = '8bc7407dc63159fb80fdcae6fa68109ff99bfb58e9982e1aa8948cda7867bfb7'
+    if ((Get-LmDigest ($names -join [char]10)) -ne $layout) { throw 'Paket dosya listesi 2.1.22 ile eşleşmiyor.' }
     return $listed
 }
 

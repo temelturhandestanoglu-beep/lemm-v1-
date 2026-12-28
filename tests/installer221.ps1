@@ -335,7 +335,7 @@ if ($Data -like '*|MochizukiNrRuntime.dll') {
     [Array]::Sort($names,[StringComparer]::Ordinal)
     $layout = Get-LmDigest ($names -join [char]10)
     $tinyRecovery = Join-Path $worker 'Recovery.ps1'
-    $stub = [IO.File]::ReadAllText($tinyRecovery).Replace('de0eaa8ed46c5cd127689ec4457de1ba6fb85878b4952d8fc5950f3844a468c9',$layout)
+    $stub = [IO.File]::ReadAllText($tinyRecovery).Replace('8bc7407dc63159fb80fdcae6fa68109ff99bfb58e9982e1aa8948cda7867bfb7',$layout)
     [IO.File]::WriteAllText($tinyRecovery,$stub,[Text.UTF8Encoding]::new($true))
     $extras = @('OptiScaler/stale.dll','dlssnr-amd/old-preset.txt','openfg/extra-scratch.log','opensr/old-config.txt')
     foreach ($rel in $extras) { Put (Join-Path $source $rel) 'not in this archive' }

@@ -1,9 +1,9 @@
-# Lemmylevni 2.1.21
+# Lemmylevni 2.1.22
 
 ## Kurulum ve güncelleme
 
 1. Oyunu kapatın. Kişisel ayarlarınızı yedekleyin. ZIP’in tamamını oyunun dışında boş bir klasöre açın.
-2. **KUR.bat → 1 · Kur / güncelle** ile oyunun asıl EXE dosyasının bulunduğu klasörü seçin. 2.1.20 ve test sürümlerinden geçerken de bu adımları kullanın.
+2. **KUR.bat → 1 · Kur / güncelle** ile oyunun asıl EXE dosyasının bulunduğu klasörü seçin. 2.1.19, 2.1.20, 2.1.21 ve test sürümlerinden geçerken de bu adımları kullanın.
 3. 32 bit oyunda istenirse grafik API’sini seçin. 64 bit oyunda önerilen bağlantı dosyasını Enter ile kabul edin. Başka bir mod kullanıyorsa farklı bir ad seçin.
 4. Mochizuki ve XeFG için NVIDIA dosyası gerekmez. OpenFG veya OpenSR kullanmayacaksanız ilgili soruları Enter ile geçin.
 5. Oyunda **Insert** ile menüyü açın. Seçimlerin kalıcı olması için **Ayarları kaydet** düğmesine basın.

@@ -1,4 +1,4 @@
-"""Audit the standard full 2.1.21 installer and the Actions download, independently of the assembler.
+"""Audit the standard full 2.1.22 installer and the Actions download, independently of the assembler.
 
   python sade217.py PUBLISHED_ZIP CI_ZIP RUNTIMES_FOLDER FULL_ZIP
   python sade217.py --download ACTIONS_ZIP FULL_ZIP
@@ -51,9 +51,9 @@ BRIDGE = {'x86/OptiScalerDx9Host.exe', *PROXIES}
 INSTALLER = {'KUR.bat', 'OKU.md', 'kurulum/Kur.ps1', 'kurulum/Kaldir.ps1', 'kurulum/ONAR.ps1',
              'kurulum/install-amd-presr.ps1', 'kurulum/uninstall-amd-presr.ps1'}
 INI = 'OptiScaler.ini'
-# OpenFG and OpenSR, built from their sources at these commits (the open-runtimes job; upstream's 0.1.4 and 0.1.5).
-RUNTIMES = {'OpenFgRuntime.dll': b'0.1.4', 'OpenSrRuntime.dll': b'0.1.5'}
-SOURCES = 'OpenFG fcb10ea58c360b28fa00697aba4c79db11f03344\nOpenSR c692928016efdf9a438ea34c052ed47355a4f378\n'
+# OpenFG and OpenSR, built from their sources at these commits (the open-runtimes job; upstream's 0.1.5 and 0.1.6).
+RUNTIMES = {'OpenFgRuntime.dll': b'0.1.5', 'OpenSrRuntime.dll': b'0.1.6'}
+SOURCES = 'OpenFG 07fbee70d6a9ef66fa28d6396e1ac9fe7e1f769b\nOpenSR 2258f200663f26ff769cd42d044af2fd8c3b83c8\n'
 SOURCE_LIST = 'Licenses/OpenFG_OpenSR_KAYNAK.txt'
 
 
@@ -89,8 +89,10 @@ def from_runtimes(folder, base):
         data = files.get(name, b'')
         pe = int.from_bytes(data[60:64], 'little')
         require(data[:2] == b'MZ' and data[pe:pe+6] == b'PE\0\0\x64\x86' and version in data, f'Invalid {name}')
-    require(set(files) == old, f'OpenFG / OpenSR layout changed: {sorted(set(files) ^ old)}')
-    for name in sorted(old - set(RUNTIMES)):
+    require(set(files) == old | full.NEW_TILES, f'OpenFG / OpenSR layout changed: {sorted(set(files) ^ old)}')
+    for name in sorted(old - set(RUNTIMES) - {SOURCE_LIST}):
+        if name.endswith('.spv'):
+            continue  # Compared byte for byte to the freshly built runtime below.
         require(files[name] == base.read(name), f'OpenFG / OpenSR asset changed: {name}')
     for part in ('openfg/', 'opensr/'):
         kernels = [n for n in files if n.startswith(part) and n.endswith('.spv')]
@@ -104,7 +106,7 @@ def from_runtimes(folder, base):
 def new_ini(old, new):
     # Only the version line is allowed to change.
     require(old.count(b'; Product 2.1.19-lemmylevni') == 1, 'old product version')
-    old = old.replace(b'; Product 2.1.19-lemmylevni', b'; Product 2.1.21-lemmylevni')
+    old = old.replace(b'; Product 2.1.19-lemmylevni', b'; Product 2.1.22-lemmylevni')
     require(old.replace(b'\r\n', b'\n') == new.replace(b'\r\n', b'\n'), 'OptiScaler.ini: more than the version changed')
 
 
@@ -112,7 +114,7 @@ def from_ci(path, base):
     with zipfile.ZipFile(path) as ci:
         names = ci.namelist()
         require(len(names) == len({n.casefold() for n in names}), 'Ambiguous CI build')
-        shaders = renodx217.ci_pair(ci, version="2.1.21")
+        shaders = renodx217.ci_pair(ci, version="2.1.22")
         for name, published in (renodx217.PUBLISHED | renodx217.GIVEN).items():
             require(digest(shaders[name]) == published and shaders[name] == base.read(name), f'CI changed a published shader: {name}')
         files = {name: ci.read(name) for name in BASE}
@@ -121,7 +123,7 @@ def from_ci(path, base):
             pe = int.from_bytes(data[60:64], 'little')
             require(data[:2] == b'MZ' and data[pe:pe+6] == b'PE\0\0\x64\x86', f'Invalid x64 build: {name}')
             for marker in NEW[name]:
-                require(marker in data and marker not in old_dll, f'{name}: missing 2.1.21 marker, {marker!r}')
+                require(marker in data and marker not in old_dll, f'{name}: missing 2.1.22 marker, {marker!r}')
             for marker in KEPT[name]:
                 require(marker in data and marker in old_dll, f'{name}: missing {marker!r}')
         for marker in GONE:
@@ -175,19 +177,21 @@ def verify(base_path, ci_path, runtimes, out):
         files.update(from_runtimes(runtimes, base))
         require(final.testzip() is None, 'Damaged package')
         check(final.namelist(), final.read)
-        # Only the recovery worker is new. Rebuilt binaries may be identical. Even those must
-        # match this run, and every model, shader and runtime licence must match 2.1.19.
+        # The exact reviewed runtime inventory must match this build, including every shader.
         expected = {}
-        for row in Path(__file__).with_name('delta221.tsv').read_text(encoding='utf8').splitlines():
+        for row in Path(__file__).with_name('delta222.tsv').read_text(encoding='utf8').splitlines():
             kind, value, name = row.split('\t')
-            require(name not in expected and value == 'build' and kind in ('?', '~'), row)
+            require(name not in expected and value == 'build' and kind in ('?', '~', '-', '+'), row)
             expected[name] = kind
-        required = INSTALLER | set(BASE) | {SUMS, INI}
-        optional = BRIDGE | set(RUNTIMES)
-        added = {'kurulum/Recovery.ps1'}
-        require(expected == ({n: '~' for n in required | added} | {n: '?' for n in optional}), 'Invalid 2.1.21 delta list')
+        required = INSTALLER | set(BASE) | {SUMS, INI, SOURCE_LIST} | set(RUNTIMES)
+        optional = BRIDGE | {n for n in names if is_runtime(n) and n.endswith('.spv')}
+        added = {'kurulum/Recovery.ps1'} | full.NEW_TILES
+        removed = full.RETIRED
+        require(expected == ({n: '~' for n in required} | {n: '?' for n in optional} |
+                             {n: '+' for n in added} | {n: '-' for n in removed}), 'Invalid 2.1.22 delta list')
         actual = set(final.namelist())
-        require(actual == names | added and not names & added, f'Unexpected file list change: {sorted(names ^ actual)}')
+        require(actual - names == added and names - actual == removed, f'Unexpected file list change: {sorted(names ^ actual)}')
+        full.verify_layout(actual - {SUMS})
         changed = {n for n in actual if n in added or final.read(n) != base.read(n)}
         require(required <= changed <= set(expected),
                 f'Unexpected or missing differences: {sorted((changed - set(expected)) | (required - changed))}')
@@ -218,7 +222,7 @@ def check(names, read):
     wrong = [n for n in listed if digest(read(n)) != listed[n]]
     require(not wrong, f'{len(wrong)} damaged file(s), first {wrong[:1]}')
     require(all(listed.get(n) == v for n, v in (renodx217.PUBLISHED | renodx217.GIVEN).items()) and
-            all(listed[n] != v for n, v in BASE.items()), 'Not the 2.1.21 package')
+            all(listed[n] != v for n, v in BASE.items()), 'Not the 2.1.22 package')
     print('VERIFIED_FILES', len(listed))
 
 

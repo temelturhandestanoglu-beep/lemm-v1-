@@ -134,6 +134,17 @@ def aliases(z):
     return out
 
 
+# Pinned 2.1.21 path set plus the four K input tiles, minus the two uninstalled CSOs.
+LAYOUT_222 = '8bc7407dc63159fb80fdcae6fa68109ff99bfb58e9982e1aa8948cda7867bfb7'
+NEW_TILES = {'opensr/hl_input_' + part + 't_v.spv' for part in ('', 'ldr_', 'mvhi_', 'mvhi_ldr_')}
+RETIRED = {'experimental_lighting/GatherCS.cso', 'experimental_lighting/ResolveCS.cso'}
+
+
+def verify_layout(names):
+    if sha('\n'.join(sorted(names)).encode('ascii')) != LAYOUT_222:
+        raise ValueError('installed file list changed against the reviewed 2.1.22 layout')
+
+
 def assemble(ci_zip, old_zip, out_zip, runtimes=None):
     with zipfile.ZipFile(old_zip) as old:
         models = {}
@@ -147,7 +158,7 @@ def assemble(ci_zip, old_zip, out_zip, runtimes=None):
         clash = [n for n in names if n in MODELS or FORBIDDEN.search(n)]
         if clash:
             sys.exit(f'CI package already holds {clash}: PACKAGE_RELEASE.ps1 must refuse models')
-        # This checkout builds 2.1.21. A missing, stale or edited guide cannot turn verification off.
+        # This checkout builds 2.1.22. A missing, stale or edited guide cannot turn verification off.
         renodx217.ci_pair(ci)
         rdna4_219.verify_files(names, ci.read)
         contents = {n: ci.read(n) for n in names if n != 'SHA256SUMS.txt'}
@@ -167,6 +178,9 @@ def assemble(ci_zip, old_zip, out_zip, runtimes=None):
         if sha(contents[COPY_MAP]).encode() not in contents['kurulum/NrCopies.ps1']:
             raise ValueError('revalidate the NR file list against the installer before changing the data set')
         check_entry_points(contents)
+        verify_layout(contents)
+        if LAYOUT_222.encode() not in contents['kurulum/Recovery.ps1']:
+            raise ValueError('installer layout mismatch')
         sums = ''.join(f'{sha(contents[n]).upper()} *{n}\n' for n in sorted(contents))
         contents['SHA256SUMS.txt'] = sums.encode('utf-8')
         for n in sorted(contents):
@@ -190,7 +204,7 @@ def check_runtimes(old, new, added, removed, problems):
     # plus the exact open-runtimes artifact and the named new programs.
     folder = _os.environ.get('LEMMY_218_RUNTIMES')
     if not folder or not Path(folder).is_dir() or _os.environ.get('LEMMYLEVNI_RUNTIMES') != '1':
-        raise ValueError('2.1.21 requires LEMMY_218_RUNTIMES and LEMMYLEVNI_RUNTIMES=1')
+        raise ValueError('2.1.22 requires LEMMY_218_RUNTIMES and LEMMYLEVNI_RUNTIMES=1')
     root = Path(folder)
     outputs = {p.relative_to(root).as_posix(): p for p in root.rglob('*') if p.is_file()}
 
@@ -204,7 +218,7 @@ def check_runtimes(old, new, added, removed, problems):
     prior = {n for n in old.namelist() if runtime(n)}
     if not required <= set(outputs) or not all(runtime(n) for n in outputs):
         problems.append('unexpected open-runtimes artifact contents')
-    if added != ['kurulum/Recovery.ps1'] or removed or set(outputs) != prior:
+    if set(added) != NEW_TILES | {'kurulum/Recovery.ps1'} or set(removed) != RETIRED or set(outputs) != prior | NEW_TILES:
         problems.append(f'installed file list changed: {added=} {removed=}')
     names = set(new.namelist())
     for name, path in outputs.items():
@@ -271,6 +285,8 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         listed = {}
         for row in new.read('SHA256SUMS.txt').decode('utf-8').splitlines():
             h, _, p = row.partition(' *')
+            if p in listed or not re.fullmatch('[a-fA-F0-9]{64}', h):
+                problems.append(f'invalid or duplicate manifest row: {p}')
             listed[p] = h.lower()
         for n in b:
             if n != 'SHA256SUMS.txt' and listed.get(n) != sha(new.read(n)):
@@ -288,10 +304,10 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         same, changed = [], []
         for n in sorted(set(a) & set(b)):
             (same if old.read(old_map.get(n, n)) == new.read(new_map.get(n, n)) else changed).append(n)
-        upgrade_2121 = (old_ver, new_ver) == ('2.1.19-lemmylevni', '2.1.21-lemmylevni')
-        if (new_ver.startswith('2.1.21') or new.read('OKU.md').decode('utf-8-sig').startswith('# Lemmylevni 2.1.21')) and not upgrade_2121:
-            problems.append('2.1.21 requires comparison against 2.1.19')
-        runtimes = check_runtimes(old, new, added, removed, problems) if upgrade_2121 else set()
+        upgrade_2122 = (old_ver, new_ver) == ('2.1.19-lemmylevni', '2.1.22-lemmylevni')
+        if (new_ver.startswith('2.1.22') or 'kurulum/Recovery.ps1' in b or renodx217.own(b)) and not upgrade_2122:
+            problems.append('2.1.22 requires comparison against 2.1.19')
+        runtimes = check_runtimes(old, new, added, removed, problems) if upgrade_2122 else set()
         for n in changed:
             if n in runtimes:
                 continue  # Every byte was compared to the build of the open runtimes.
@@ -315,7 +331,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         upgrade_2115 = (old_ver, new_ver) == ('2.1.14-lemmylevni', '2.1.15-lemmylevni')
         upgrade_2116 = (old_ver, new_ver) == ('2.1.15-lemmylevni', '2.1.16-lemmylevni')
         same_files = upgrade_2111 or upgrade_2112 or upgrade_2113 or upgrade_2114 or upgrade_2115 or upgrade_2116
-        if upgrade_2121:
+        if upgrade_2122:
             recovery = Path(__file__).resolve().parents[1] / 'lemmylevni/Recovery.ps1'
             if ('kurulum/Recovery.ps1' not in b or
                     new.read('kurulum/Recovery.ps1').replace(b'\r\n', b'\n') != recovery.read_bytes().replace(b'\r\n', b'\n')):
@@ -330,7 +346,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         scripts_changed = []
         for n, target in SCRIPTS.items():
             previous = target if target in a else n
-            if upgrade_2121:
+            if upgrade_2122:
                 # The six installer entry points now include reviewed fixes. Check every line
                 # against this checkout independently of the ZIP's own regenerated manifest.
                 folder = 'tools' if target.endswith('-amd-presr.ps1') else 'lemmylevni'
@@ -360,14 +376,14 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                 if upstream_ini:   # (the base moved to OpenNR 0.7.2: the installer's banner says so)
                     was = was.replace('(OpenNR v0.7.1 tabanı)'.encode(), '(OpenNR v0.7.2 tabanı)'.encode())
                 if was != new.read(target):
-                    if not (upgrade_2110 or same_files or upgrade_2121) and \
+                    if not (upgrade_2110 or same_files or upgrade_2122) and \
                             n in CHANGED_SCRIPTS:
                         scripts_changed.append(target)
                     else:
                         problems.append(f'installer script differs from the previous full installer: {n}')
         ini_old_text = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
         ini_new_text = new.read('OptiScaler.ini').decode('utf-8')
-        if upgrade_2110 or same_files or upgrade_2121:
+        if upgrade_2110 or same_files or upgrade_2122:
             if ini_old_text.splitlines() != ini_new_text.splitlines() or new_ver not in ini_new_text:
                 problems.append(f'{new_ver} must preserve the complete {old_ver} INI except for the product version')
             if old.read('kurulum/NrCopies.ps1') != new.read('kurulum/NrCopies.ps1'):
@@ -405,7 +421,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
             return keep
         if 'NrBackend=mochizuki' not in ini_new.splitlines() or re.search(r'(?im)^(?:lmxxf|daniel|hostfg|hostcompute)', ini_new):
             problems.append('unexpected NR defaults')
-        expected = 'auto' if upgrade_2121 else 'false'
+        expected = 'auto' if upgrade_2122 else 'false'
         if re.findall(r'(?im)^\s*MochizukiContinuity\s*=\s*([^\r\n]*)', ini_new) != [expected]:
             problems.append(f'continuity must be {expected}')
         for dll in ('OptiScaler.dll', 'MochizukiNrRuntime.dll'):
@@ -434,7 +450,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
              f'({", ".join(ini_removed) or "yok"}); başka anahtar değişmedi'
              if upstream_ini else
              '- `OptiScaler.ini` yalnızca sürüm satırında değişir.'
-             if upgrade_2121 else
+             if upgrade_2122 else
              f'- `OptiScaler.ini` etkin ayarları korunuyor: {"evet" if active_ini(ini_old) == active_ini(ini_new) else "HAYIR"}'),
             f'- Tek giriş KUR.bat. Kurulum bileşenleri ({len(SCRIPTS)}) izin verilen değişikliklere uygun: '
             f'{"evet" if not [p for p in problems if p.startswith("installer script")] else "HAYIR"}'

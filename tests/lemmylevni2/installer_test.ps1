@@ -1,11 +1,11 @@
 # Exercise the single Turkish entry point on Windows PowerShell, on the actual full package.
-#   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.1.21>
+#   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.1.22>
 # Fresh install, a second run, a foreign proxy that must stop the install, an update over an older layout with the
 # user's own files, and KALDIR for both. Exit code 0 only when every check holds.
-# -Aday: the 2.1.21 candidate over the published 2.1.19 installer, and the way back.
+# -Aday: the 2.1.22 candidate over the published 2.1.19 installer, and the way back.
 param([Parameter(Mandatory = $true)][string]$Package, [string]$PreviousZip, [switch]$Aday)
 $ErrorActionPreference = 'Stop'
-if ($Aday -and -not $PreviousZip) { throw 'The 2.1.21 candidate requires the published 2.1.19 ZIP' }
+if ($Aday -and -not $PreviousZip) { throw 'The 2.1.22 candidate requires the published 2.1.19 ZIP' }
 $failures = 0
 function Check([bool]$cond, [string]$what) {
     if ($cond) { Write-Host "  ok   $what" } else { Write-Host "  FAIL $what" -ForegroundColor Red; $script:failures++ }
@@ -369,7 +369,7 @@ if ($PreviousZip) {
         throw 'Expected the published 2.1.19 installer'
     }
     if ($Aday) {
-        Check ([IO.File]::ReadAllLines((Join-Path $Package 'OKU.md'))[0] -eq '# Lemmylevni 2.1.21') '2.1.21 candidate'
+        Check ([IO.File]::ReadAllLines((Join-Path $Package 'OKU.md'))[0] -eq '# Lemmylevni 2.1.22') '2.1.22 candidate'
     }
     $previous = Join-Path $root 'previous'
     Add-Type -AssemblyName System.IO.Compression.FileSystem

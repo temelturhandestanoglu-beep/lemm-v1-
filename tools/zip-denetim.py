@@ -9,6 +9,7 @@ problem. Lemmylevni's own shaders must match the model-free Windows build in LEM
 """
 import hashlib
 import os
+import re
 import sys
 import zipfile
 import rdna4_219
@@ -36,8 +37,8 @@ def main(argv):
         if len(names) != len({n.casefold() for n in names}):
             problems.append('entry names repeat (ignoring case)')
         title = z.read('OKU.md').decode('utf-8-sig').splitlines()[:1] if 'OKU.md' in names else []
-        candidate = title == ['# Lemmylevni 2.1.21']
-        if not candidate and (os.environ.get('LEMMY_217_CI_ZIP') or renodx217.own(names)):
+        candidate = title == ['# Lemmylevni 2.1.22']
+        if not candidate:
             problems.append('missing or unrecognized installer version')
         if candidate:
             renodx217.check_full(z, problems)
@@ -49,10 +50,14 @@ def main(argv):
                 if name in names:
                     print(f'FAST_SHADER {name} SHA256={sha(z.read(name))}')
         listed = {}
-        for row in z.read('SHA256SUMS.txt').decode('utf-8').splitlines():
+        for row in z.read('SHA256SUMS.txt').decode('utf-8-sig').splitlines():
             digest, _, name = row.partition(' *')
+            if name in listed or not re.fullmatch('[0-9a-fA-F]{64}', digest):
+                problems.append(f'invalid or duplicate manifest row: {name}')
             listed[name] = digest.upper()
         files = [n for n in names if not n.endswith('/') and n != 'SHA256SUMS.txt']
+        if sha('\n'.join(sorted(files)).encode('utf-8')).lower() != '8bc7407dc63159fb80fdcae6fa68109ff99bfb58e9982e1aa8948cda7867bfb7':
+            problems.append('unreviewed 2.1.22 path list')
         if set(listed) != set(files):
             problems.append('SHA256SUMS.txt and the ZIP list different files')
         wrong = [n for n in files if listed.get(n) != sha(z.read(n))]

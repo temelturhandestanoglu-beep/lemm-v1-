@@ -1,7 +1,7 @@
 """Compare the real installer against its published predecessor, after intentional corruption.
 Regenerate SHA256SUMS.txt after each mutation to test the independent validation rules.
 
-  python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py OLD.zip NEW.zip 2.1.19-lemmylevni 2.1.21-lemmylevni
+  python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py OLD.zip NEW.zip 2.1.19-lemmylevni 2.1.22-lemmylevni
 """
 import contextlib
 import hashlib
@@ -47,7 +47,7 @@ def main(old, new, old_ver, new_ver):
     def copies(c):
         c['kurulum/NrCopies.ps1'] = c['kurulum/NrCopies.ps1'] + b'\r\n# 2.1.15 test\r\n'
 
-    candidate = (old_ver, new_ver) == ('2.1.19-lemmylevni', '2.1.21-lemmylevni')
+    candidate = (old_ver, new_ver) == ('2.1.19-lemmylevni', '2.1.22-lemmylevni')
     script_error = ('installer script differs from reviewed source: Kur.ps1' if candidate else
                     'installer script differs from the previous full installer: Kur.ps1')
     cases = [('a file added to the installed list', add, 'installed file list changed'),
@@ -104,8 +104,11 @@ def main(old, new, old_ver, new_ver):
             cases.append((f'missing {shader}', lambda c, path=shader: c.pop(path), 'installed file list changed'))
         cases.append(('retired Sade V1', lambda c: c.update({'dlssnr-amd/shaders/renodx/renodx_il_sade1.spv': b'old'}),
                       'installed file list changed'))
+        for name in ('OpenFgRuntime.dll','OpenSrRuntime.dll','opensr/rrl_feat.spv','openfg/blend_lite.spv'):
+            cases.append((f'old runtime file {name}', restore(name), f'differs from open-runtimes: {name}'))
+        cases.append(('old lighting leftover', lambda c: c.update({sorted(tam.RETIRED)[0]: b'stale'}), 'installed file list changed'))
         cases.append(('altered OpenFG', flip_last_bit('OpenFgRuntime.dll'), 'differs from open-runtimes: OpenFgRuntime.dll'))
-        cases.append(('obsolete title', replace('OKU.md', b'# Lemmylevni 2.1.21', b'# Lemmylevni 2.1.19'),
+        cases.append(('obsolete title', replace('OKU.md', b'# Lemmylevni 2.1.22', b'# Lemmylevni 2.1.19'),
                       f'wrong {current} installer guide'))
         other = 'dlssnr-amd/shaders/renodx/renodx_il0.spv'
         cases.append(('unrelated shader', flip_last_bit(other), f'dlssnr-amd changed: {other}'))
@@ -115,7 +118,7 @@ def main(old, new, old_ver, new_ver):
                                                    b'MochizukiNrBadFrameOrigin'),
                       'missing paired API in MochizukiNrRuntime.dll: MochizukiNrGetFrameOrigin'))
         for dll in ('MochizukiNrRuntime.dll', 'OptiScaler.dll'):
-            cases.append((f'missing 2.1.21 grid API in {dll}', replace(dll, b'MochizukiNrHoldGridTyped',
+            cases.append((f'missing 2.1.22 grid API in {dll}', replace(dll, b'MochizukiNrHoldGridTyped',
                                                                       b'MochizukiNrHoldGridBogus'),
                           f'missing paired API in {dll}: MochizukiNrHoldGridTyped'))
         cases.append(('changed license', lambda c: c.update({'Licenses/F5_LICENSE.txt': b'bad'}),
