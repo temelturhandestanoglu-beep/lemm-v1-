@@ -191,17 +191,25 @@ function Get-MochizukiPackageFiles([string]$root) {
     if (!(Test-UninstallPath $manifest) -or !(Test-Path -LiteralPath $manifest -PathType Leaf)) { return }
     $entries = [IO.File]::ReadAllLines($manifest)
     $tracked = $entries -contains '# Lemmylevni-owned-v1'
+    $lineNumber = 0
     foreach ($line in $entries) {
-        # Keep legacy prefix matching, but parse the ASCII path without regional I/i folding.
-        if ($line -notmatch '^([a-f0-9]{64}) \*(MochizukiNrRuntime\.dll|OpenFgRuntime\.dll|OpenSrRuntime\.dll|(dlssnr-amd|openfg|opensr|OptiScaler)[\\/](?-i:[A-Za-z0-9_.\\/-]+))$') { continue }
+        ++$lineNumber
+        if ($line -eq '# Lemmylevni-owned-v1' -or !$line) { continue }
+        # Parse only ASCII. Legacy prefixes and extensions are case-insensitive even on tr-TR.
+        if ($line -cnotmatch '^([a-fA-F0-9]{64}) \*([A-Za-z0-9_.\\/-]+)$') {
+            Write-Warning "Mochizuki-install.sha256: $lineNumber"
+            continue
+        }
         $hash = $Matches[1]
         $rel = $Matches[2]
-        if ($rel -match '(^|[\\/])\.\.([\\/]|$)') { continue }
-        if ($rel -match '^OptiScaler[\\/]') {
+        $key = $rel.Replace('\','/').ToLowerInvariant()
+        if ($key -cnotmatch '^(mochizukinrruntime\.dll|openfgruntime\.dll|opensrruntime\.dll|(dlssnr-amd|openfg|opensr|optiscaler)/.+)$' -or
+            $key -cmatch '(^|/)(\.*|[^/]*\.)(/|$)') { continue }
+        if ($key.StartsWith('optiscaler/',[StringComparison]::Ordinal)) {
             if (-not $tracked -or $dependencyPaths -notcontains $rel.Substring(11).Replace('/','\')) { continue }
         }
-        if ($rel -match '\.bin$') {
-            if (-not $tracked -or $rel -notmatch '^dlssnr-amd[\\/](dlssnr(-small)?|(aco|int4(-ultra|-performance)?)[\\/].+)\.bin$') { continue }
+        if ($key -cmatch '\.bin$') {
+            if (-not $tracked -or $key -cnotmatch '^dlssnr-amd/(dlssnr(-small)?|(aco|int4(-ultra|-performance)?)/.+)\.bin$') { continue }
         }
         $path = Join-Path $root $rel
         if ((Test-UninstallPath $path) -and (Test-Path -LiteralPath $path -PathType Leaf) -and
