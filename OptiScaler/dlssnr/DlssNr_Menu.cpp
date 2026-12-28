@@ -525,11 +525,8 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
         if (key == "MochizukiRenoPassesMode" || key == "MochizukiRenoFastUseExtrapolation" ||
             key == "MochizukiRenoFastVariant")
             return false; // All three settings belong to the single pass-mode picker.
-        if ((key == "MochizukiRenoSkinStructure" && config->MochizukiRenoSkinStructureEngineAuto.value_or_default()) ||
-            (key == "MochizukiRenoPass2Skin" && config->MochizukiRenoPass2SkinEngineAuto.value_or_default()) ||
-            (key == "MochizukiRenoPass3Skin" && config->MochizukiRenoPass3SkinEngineAuto.value_or_default()) ||
-            (key == "MochizukiRenoPass4Skin" && config->MochizukiRenoPass4SkinEngineAuto.value_or_default()))
-            return false;
+        if (key.ends_with("SkinEngineAuto") || key.ends_with("SkinStructureEngineAuto"))
+            return false; // One slider per pass. Negative selects the engine without discarding the manual amount.
         if (!only.empty())
             return key == only;
         if (group != wanted || key == skip || key.starts_with("MochizukiFrameReuse"))
@@ -563,12 +560,30 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
         }
         return true;
     };
+    auto skinMode = [&](std::string_view key) -> CustomOptional<bool>*
+    {
+        if (key == "MochizukiRenoSkinStructure") return &config->MochizukiRenoSkinStructureEngineAuto;
+        if (key == "MochizukiRenoPass2Skin") return &config->MochizukiRenoPass2SkinEngineAuto;
+        if (key == "MochizukiRenoPass3Skin") return &config->MochizukiRenoPass3SkinEngineAuto;
+        if (key == "MochizukiRenoPass4Skin") return &config->MochizukiRenoPass4SkinEngineAuto;
+        return nullptr;
+    };
     const auto rebuilds = [](std::string_view key)
     { return key == "MochizukiRenoResolutionScale" || key == "MochizukiRenoLinearUnitNits"; };
 #define MZR_F(name, def, lo, hi, group, label, member, help)                                                           \
     if (shown(#name, group))                                                                                           \
     {                                                                                                                  \
-        if (rebuilds(#name))                                                                                           \
+        if (auto* automatic = skinMode(#name))  \
+        {  \
+            float v = automatic->value_or_default() ? -1.f : std::clamp(config->name.value_or_default(), 0.f, 1.f);  \
+            if (ImGui::SliderFloat(label, &v, -1.f, 1.f, v < 0.f ? "Auto" : "%.2f"))  \
+            {  \
+                *automatic = v < 0.f;  \
+                if (v >= 0.f)  \
+                    config->name = std::clamp(v, 0.f, 1.f);  \
+            }  \
+        }  \
+        else if (rebuilds(#name))                                                                                           \
             DeferredSlider(label, &config->name, lo, hi, def);                                                         \
         else if (std::string_view(#name).starts_with("MochizukiRenoFast"))                                               \
             FastStrengthSlider(label, config->name, lo, hi, def);                                                      \
