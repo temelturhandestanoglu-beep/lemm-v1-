@@ -2109,7 +2109,7 @@ REVIEW_222 = {
         (1607, 1607, b'{ "libxess_fg.dll is missing", "\xe0\xb9\x84\xe0\xb8\xa1\xe0\xb9\x88\xe0\xb8\x9e\xe0\xb8\x9a libxess_fg.dll" },\n'),
     ]),
     "OptiScaler/menu/i18n/tr.inl": (
-        "f5361c344d7da0904e9f8ea280acf2ee346eab35", "64505097b245a0007f23c973c518d97333e7d9b9", [
+        "f5361c344d7da0904e9f8ea280acf2ee346eab35", "2db39e55abd24c9318d09f14f5dcaa364d4adb0a", [
         (170, 171, b''),
         (174, 174, b'{ "Auto detail after upscaling", "Y\xc3\xbckseltme sonras\xc4\xb1 otomatik ayr\xc4\xb1nt\xc4\xb1" },\n'),
         (180, 182, b''),
@@ -2191,12 +2191,14 @@ REVIEW_222 = {
         (1788, 1788, b'{ "libxess_fg.dll is missing", "libxess_fg.dll eksik" },\n'),
     ]),
     "OptiScaler/menu/i18n/tr_runtime.inl": (
-        "5c78eecfb6e625d80b5dea8f708e1c63544d2492", "834ddf2837d4b249defe51a6b3db5263ce25171b", [
-        (32, 33, b''),
-        (48, 49, b''),
-        (125, 126, b'{ "Structure on skin, 0 to 1 (1 is the model\'s default). Needs the auto mask.", "Cilt \xc3\xbczerindeki yap\xc4\xb1 etkisini 0 ile 1 aras\xc4\xb1nda ayarlar. Varsay\xc4\xb1lan 1\'dir. Otomatik maske gerekir." },\n'),
-        (155, 156, b'{ "The skin structure of pass 4 and later, 0 to 1 (1 is the model\'s default).", "D\xc3\xb6rd\xc3\xbcnc\xc3\xbc ve sonraki ge\xc3\xa7i\xc5\x9flerin cilt ayr\xc4\xb1nt\xc4\xb1lar\xc4\xb1n\xc4\xb1 0 ile 1 aras\xc4\xb1nda ayarlar. Modelin varsay\xc4\xb1lan\xc4\xb1 1\'dir." },\n'),
-        (162, 163, b'{ "This pass\'s skin structure, 0 to 1 (1 is the model\'s default).", "Bu ge\xc3\xa7i\xc5\x9fin cilt ayr\xc4\xb1nt\xc4\xb1lar\xc4\xb1n\xc4\xb1 0 ile 1 aras\xc4\xb1nda ayarlar. Modelin varsay\xc4\xb1lan\xc4\xb1 1\'dir." },\n'),
+        "5c78eecfb6e625d80b5dea8f708e1c63544d2492", "59fdfca41adfb17dfd48ebf86b1333ddb7e18d1c", [
+        (30, 30, b'{ "Edit strength", "D\xc3\xbczenleme g\xc3\xbcc\xc3\xbc" },\n'),
+        (31, 32, b''),
+        (38, 38, b'{ "Fast extrapolation", "Ekstrapolasyon" },\n'),
+        (46, 47, b''),
+        (123, 124, b'{ "Structure on skin, 0 to 1 (1 is the model\'s default). Needs the auto mask.", "Cilt \xc3\xbczerindeki yap\xc4\xb1 etkisini 0 ile 1 aras\xc4\xb1nda ayarlar. Varsay\xc4\xb1lan 1\'dir. Otomatik maske gerekir." },\n'),
+        (153, 154, b'{ "The skin structure of pass 4 and later, 0 to 1 (1 is the model\'s default).", "D\xc3\xb6rd\xc3\xbcnc\xc3\xbc ve sonraki ge\xc3\xa7i\xc5\x9flerin cilt ayr\xc4\xb1nt\xc4\xb1lar\xc4\xb1n\xc4\xb1 0 ile 1 aras\xc4\xb1nda ayarlar. Modelin varsay\xc4\xb1lan\xc4\xb1 1\'dir." },\n'),
+        (160, 161, b'{ "This pass\'s skin structure, 0 to 1 (1 is the model\'s default).", "Bu ge\xc3\xa7i\xc5\x9fin cilt ayr\xc4\xb1nt\xc4\xb1lar\xc4\xb1n\xc4\xb1 0 ile 1 aras\xc4\xb1nda ayarlar. Modelin varsay\xc4\xb1lan\xc4\xb1 1\'dir." },\n'),
     ]),
     "OptiScaler/menu/i18n/uk.inl": (
         "6499d6a6caefa7c42f62d5e25c9bec8b35e9f69f", "f5712936787256a8aa5f3f73220a7faa522c5958", [
