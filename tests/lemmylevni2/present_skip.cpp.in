@@ -1,5 +1,8 @@
 // Drive the real frame admission and return-to-NR logic with mock textures and a successful fence.
 
+#if __has_include(<dlssnr/amd/Divider222.h>)
+#include <dlssnr/amd/Divider222.h>
+#endif
 #include <memory>
 #include <cstdint>
 #include <cstdio>
@@ -115,6 +118,9 @@ struct Context
     void CreateGuideViews() {}
     bool frame(Desc* back, bool neural = true, bool guides = false)
     {
+#if __has_include(<dlssnr/amd/Divider222.h>)
+        const auto split = Divider222::control.Read();
+#endif
 @PRE@
         const bool sceneCut = false, flowJustValid = false, gridChanged = false;
 @HISTORY@
@@ -127,6 +133,22 @@ Context* context;
 @GETTER@
 int main()
 {
+#if __has_include(<dlssnr/amd/Divider222.h>)
+    {
+        Context probe;
+        Desc screen;
+        auto& divider = Divider222::control;
+        divider.Set(true, .5f);
+        screen.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
+        PresentOutput::current.space.dxgiColorSpace = 2;
+        if (probe.frame(&screen) || divider.Consume() || divider.last != Divider222::Status::Colour) return 12;
+        screen = {};
+        screen.Width = 0;
+        if (probe.frame(&screen) || divider.Consume() || divider.last != Divider222::Status::Geometry) return 13;
+        divider.Set(false, .5f);
+        PresentOutput::current.space.dxgiColorSpace = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+    }
+#endif
     int stale = 0, wrongResume = 0, falsePositive = 0, repeated = 0;
     for (int k = 0; k < 10000; ++k)
         for (int scenario = 0; scenario < 9; ++scenario)
