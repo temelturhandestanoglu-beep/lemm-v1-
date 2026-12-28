@@ -405,6 +405,8 @@ NrError::Kind KindOf(const std::exception& e)
 {
     if (const auto* error = dynamic_cast<const NrError*>(&e))
         return error->kind;
+    if (const auto* failure = dynamic_cast<const nr::binary::VkFailure*>(&e))
+        return KindOf(failure->result);
     if (dynamic_cast<const std::bad_alloc*>(&e))
         return NrError::OutOfMemory;
     if (dynamic_cast<const std::invalid_argument*>(&e))

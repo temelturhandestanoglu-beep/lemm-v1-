@@ -20,7 +20,7 @@ jobs:
       - name: 2.1.22 dynamic traces, hot path, startup, telemetry and runtime checks
         run: |
           set -euo pipefail
-          for test in retry222 stability222 age502 benchmark222 runtime222 boil_filter222 boil_pass222; do
+          for test in retry222 stability222 age502 benchmark222 runtime222 boil_filter222 boil_pass222 aco_recovery222; do
             python3 -IB "tests/lemmylevni2/$test.py"
           done
       - name: 2.1.17 XeLL marker identity, single-frame fallback and XeFG projection and subrects
