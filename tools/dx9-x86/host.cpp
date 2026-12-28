@@ -89,6 +89,7 @@ struct Host
     Handle pipe, game;
     HWND window = nullptr, surface = nullptr;
     uint32_t (*overlayState)() = nullptr;
+    void (*resetHistory)() = nullptr;
     void (*frameBeat)(int64_t*, int64_t*) = nullptr;
     void (*addText)(const wchar_t*, uint32_t) = nullptr;
     ComPtr<IDXGIFactory2> factory;
@@ -170,8 +171,19 @@ struct Host
 
     Result Build(const dx9wire::Build& request)
     {
+        if (!request.generation || request.generation <= build.generation)
+            return Result::Failed;
         Release();
         build = request;
+        if (request.transport == Transport::SharedMemory)
+            section.reset(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(request.handle)));
+        // The proxy packs four bytes per pixel, including when it converts XRGB to BGRA.
+        if (!request.handle || !request.width || !request.height ||
+            request.width > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION ||
+            request.height > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION || request.pitch != request.width * 4 ||
+            (request.transport != Transport::SharedMemory && request.transport != Transport::SharedTexture) ||
+            (dx9Game && request.format != DXGI_FORMAT_B8G8R8A8_UNORM))
+            return Result::Failed;
         // One swap chain per host, on the child window it was made for: a game that moves to a new
         // window gets a new host.
         const HWND target = reinterpret_cast<HWND>(static_cast<uintptr_t>(request.window));
@@ -193,7 +205,8 @@ struct Host
             D3D11_TEXTURE2D_DESC desc {};
             shared->GetDesc(&desc);
             if (desc.Width != request.width || desc.Height != request.height ||
-                static_cast<uint32_t>(desc.Format) != request.format)
+                static_cast<uint32_t>(desc.Format) != request.format || desc.ArraySize != 1 || desc.MipLevels != 1 ||
+                desc.SampleDesc.Count != 1)
             {
                 Log("shared texture is %ux%u format %u, expected %ux%u format %u", desc.Width, desc.Height, desc.Format,
                     request.width, request.height, request.format);
@@ -202,7 +215,6 @@ struct Host
         }
         else
         {
-            section.reset(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(request.handle)));
             view = MapViewOfFile(section.value, FILE_MAP_READ, 0, 0, SIZE_T(request.pitch) * request.height);
             if (!view)
                 return Result::Failed;
@@ -260,6 +272,10 @@ struct Host
             if (desc.Width != request.width || desc.Height != request.height || desc.Format != format)
             {
                 const auto next = desc.Format == format ? DXGI_FORMAT_UNKNOWN : format;
+                // Only this host owns its immediate context. Release any bound views of the old
+                // buffer before DXGI checks its references. No GPU wait or queue flush.
+                if (dx9Game)
+                    context->ClearState();
                 const HRESULT hr = swap->ResizeBuffers(0, request.width, request.height, next, desc.Flags);
                 if (FAILED(hr))
                 {
@@ -272,6 +288,12 @@ struct Host
                     Log("Host buffer does not match the new frame after resize");
                     return Result::Failed;
                 }
+            }
+            else if (dx9Game && resetHistory)
+            {
+                // A new D3D9 generation with unchanged wire format and size bypasses the
+                // ResizeBuffers hook. Retain the chain but do not reuse its motion history.
+                resetHistory();
             }
         }
         built = true;
@@ -372,7 +394,6 @@ struct Host
                 ok = Reply(Kind::Hello, Hello(body.hello) ? Result::Ready : Result::Failed);
                 break;
             case Kind::Build:
-                build.generation = body.build.generation;
                 if (dx9Game && body.build.transport == Transport::SharedMemory)
                     transfer.Start(folder.c_str(), dx9Game, true, body.build.width, body.build.height);
                 ok = Reply(Kind::Build, Build(body.build));
@@ -421,6 +442,8 @@ int wmain(int argc, wchar_t** argv)
     host.overlayState = reinterpret_cast<uint32_t (*)()>(GetProcAddress(opti, "OptiScalerOverlayState"));
     host.addText = reinterpret_cast<void (*)(const wchar_t*, uint32_t)>(GetProcAddress(opti, "OptiScalerAddText"));
     host.frameBeat = reinterpret_cast<void (*)(int64_t*, int64_t*)>(GetProcAddress(opti, "OptiScalerFrameBeat"));
+    if (host.dx9Game)
+        host.resetHistory = reinterpret_cast<void (*)()>(GetProcAddress(opti, "OptiScalerDx9ResetHistory"));
     if (const auto hear =
             reinterpret_cast<void (*)(void (*)(int64_t))>(GetProcAddress(opti, "OptiScalerOnFrameBeat")))
     {

@@ -25,11 +25,17 @@ struct FakeCom
 void* resetTable[134] {};
 FakeCom fakeDevice { resetTable };
 D3DPRESENT_PARAMETERS seen {};
+HRESULT resetResult = D3D_OK;
 HRESULT STDMETHODCALLTYPE FakeReset(IDirect3DDevice9*, D3DPRESENT_PARAMETERS* params)
 {
     seen = *params;
     params->BackBufferCount = 1;
-    return D3D_OK;
+    return resetResult;
+}
+HRESULT STDMETHODCALLTYPE FakeResetEx(IDirect3DDevice9Ex* device, D3DPRESENT_PARAMETERS* params, D3DDISPLAYMODEEX* mode)
+{
+    Expect(!mode, "ResetEx windowed conversion omits the fullscreen mode");
+    return FakeReset(device, params);
 }
 HRESULT STDMETHODCALLTYPE FakeCreate(IDirect3D9*, UINT, D3DDEVTYPE, HWND, DWORD, D3DPRESENT_PARAMETERS* params,
                                      IDirect3DDevice9**)
@@ -76,9 +82,24 @@ void Parameters()
     GetWindowRect(GetDesktopWindow(), &whole);
     Expect(EqualRect(&rect, &whole) && bridge.Interval(device) == 2,
            "a second reset with the same struct is still fullscreen, at the same interval");
+    reset9Ex = FakeResetEx;
+    auto* ex = reinterpret_cast<IDirect3DDevice9Ex*>(device);
+    D3DDISPLAYMODEEX mode {};
     params.Windowed = TRUE;
     params.FullScreen_RefreshRateInHz = 0;
-    HookReset(device, &params);
+    params.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
+    resetResult = D3DERR_DEVICELOST;
+    Expect(HookReset(device, &params) == D3DERR_DEVICELOST && bridge.Interval(device) == 2,
+           "lost reset retains the last accepted interval");
+    resetResult = D3DERR_INVALIDCALL;
+    Expect(HookResetEx(ex, &params, &mode) == D3DERR_INVALIDCALL && bridge.Interval(device) == 2,
+           "refused ResetEx retains the last accepted interval");
+    Pump();
+    GetWindowRect(window, &rect);
+    Expect(EqualRect(&rect, &whole), "refused reset does not restyle");
+    resetResult = D3D_OK;
+    Expect(SUCCEEDED(HookResetEx(ex, &params, &mode)) && !bridge.Interval(device),
+           "next successful ResetEx accepts the new interval");
     Pump();
     DestroyWindow(window);
 }

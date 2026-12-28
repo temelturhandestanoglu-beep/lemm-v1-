@@ -67,8 +67,9 @@ struct Api {
     using Stage=::Stage;
     static inline HWND hwnd = &view;
     static inline bool lost = false;
+    static inline unsigned failAt=0;
     static HWND Window(IDirect3DDevice9*,HWND&) { return hwnd; }
-    static bool Lost(IDirect3DDevice9*) { return lost; }
+    static bool Lost(IDirect3DDevice9*) { return lost || (failAt && !--failAt); }
     static bool Describe(IDirect3DSurface9* b, UINT& w, UINT& h, uint32_t& f) {
         w=b->desc.Width; h=b->desc.Height; f=b->desc.Format; return !b->failDesc;
     }
@@ -99,6 +100,7 @@ bool Collect(int,int,Kind,Ack& a,unsigned timeout) {
     assert(timeout==30000 && view==snapshot); // Never overwrite the prior host source before ACK.
     nowTick=std::max(nowTick,hostReady);
     a.frame=sent+(fail==2);
+    if(fail==4) --a.generation; // A real serial on a retired surface is not our answer.
     a.state=stateOnAck; a.freed=freedOnAck;
     if(fail==3) a.result=Result::DeviceLost;
     if(deviceLostOnAck) Api::lost=true;
@@ -178,7 +180,7 @@ int main() {
         assert(call(&d,src,dst)==ok && !inPresent && !d.mem.locked);
         if(ops!=order) std::fprintf(stderr,"expected %s, observed %s\n",order,ops.c_str());
         assert(ops==order);
-        if(!ok || bridge.stage.shared){assert(prior==view);return;}
+        if(!ok || bridge.stage.shared || !d.back.desc.Width){assert(prior==view);return;}
         for(unsigned y=0;y<H;++y) for(unsigned x=0;x<W;++x) {
             if(dst && (int(y)<dst->top || int(y)>=dst->bottom || int(x)<dst->left || int(x)>=dst->right)) continue;
             prior[y*W+x]=d.back.pixels[y*Pitch+x];
@@ -196,12 +198,17 @@ int main() {
     assert(bridge.stage.transfer.received==sent && !bridge.stage.transfer.pending);
     reset(true,true); check("SWT"); check("ASWT");
     reset(true,false,true); check("?DLUT"); check("ADLUT");
-    for(int i=1;i<=3;++i) {
+    for(int i=1;i<=4;++i) {
         reset(); check("SRLUT"); fail=i; check("SRA",false); assert(bridge.faults==1);
         fail=0; check("SRLUT"); // Failed ACK may never feed a later capture.
     }
     reset(); check("SRLUT"); d.failStretch=true; check("SA",false);
     reset(); check("SRLUT"); d.stagedResult=LOST; check("SRA",false);
+    // Device lost during a capture, after the first two cooperative checks.
+    reset(); check("SRLUT"); d.stagedResult=LOST; Api::failAt=3; check("SRA",false);
+    assert(bridge.lost && !bridge.faults && !bridge.pending && !Api::failAt);
+    d.stagedResult=0; check("SRLUT");
+    assert(!bridge.lost && !bridge.faults);
     reset(); check("SRLUT"); d.mem.failLock=true; check("SRAL",false);
     reset(); check("SRLUT"); deviceLostOnAck=true; check("SRA",false);
     reset(); check("SRLUT"); d.back.desc.Width++; check("A",false);
@@ -209,6 +216,16 @@ int main() {
     reset(); check("SRLUT"); Api::hwnd=&d; check("A",false);
     reset(); check("SRLUT"); alive=false; check("A",false);
     reset(); check("SRLUT"); Api::lost=true; check("A",false);
+    assert(bridge.lost && !bridge.faults && !bridge.pending);
+    // First valid input after a reset. No speculative read while the device is lost.
+    Api::lost=false;
+    check("SRLUT");
+    assert(!bridge.lost && !bridge.faults);
+    bridge.stage.Release();
+    assert(!bridge.stage.packedValid && !bridge.stage.overlap && !bridge.stage.early.ready);
+    reset(); check("SRLUT"); d.back.desc.Width=0; check("",true);
+    assert(!bridge.faults && bridge.pending==sent); // provisional buffer cannot post a frame
+    d.back.desc.Width=W; check("SRALUT");
     reset(); check("SRLUT"); bridge.device=nullptr; check("A",false);
     reset(); check("SRLUT"); bridge.built=false; check("A",false);
     for(bool on : {false,true}) for(bool late : {false,true})

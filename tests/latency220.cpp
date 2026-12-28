@@ -38,6 +38,35 @@ int main()
                 if (s.Early() || s.Held() || s.After())
                     return 5;
             }
+    // A confirmed reset does not prescribe a new delay. LetGo detects a long gap
+    // (including an Alt+Tab without input), while rapid changes keep actual periods.
+    for (int64_t gap : { Start::Pause - 1, Start::Pause, Start::Pause + 1 })
+    {
+        Start s;
+        for (int j = 0; j < 240; ++j)
+            s.Frame(9000, 4000, 800, 16667, s.Held() ? s.After() : -1);
+        if (!s.Held())
+            return 6;
+        for (int width : { 1024, 1920, 2560, 2560, 1024 })
+        {
+            if (gap >= Start::Pause)
+                s.Gap();
+            for (int j = 0; j < Start::Window - 1; ++j)
+            {
+                s.Frame(9000, 4000, 800, width == 2560 ? 18000 : 16667, s.Held() ? s.After() : -1);
+                if (gap >= Start::Pause && (s.Held() || s.Early()))
+                    return 7;
+                if (gap < Start::Pause && !s.Held())
+                    return 8;
+            }
+        }
+        s.Miss();
+        const int remaining = s.Remaining();
+        for (int j = 0; j < 3; ++j)
+            s.Gap();
+        if (!remaining || s.Remaining() != remaining)
+            return 9;
+    }
     std::printf("latency220: stuck=%d/%d, simulated frames=%lld\n", stuck, trials, frames);
     return stuck != 0;
 }

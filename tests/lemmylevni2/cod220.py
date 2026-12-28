@@ -79,6 +79,14 @@ struct Present {
     History references,model,stab,guard;
     History *mochizuki=&model,*stabilizer=&stab,*koruma=&guard;
     @ffx@
+    void resize(F5Flow* f5){
+        // Keep the real reset sequence. A zero-size placeholder has no flow input.
+        bool f5WasValid=true;
+        unsigned flowFrames=9;
+        @size@
+        assert(!flowFrames && !f5WasValid && !sceneReadbackPending);
+        assert(!ReadSceneCut() && (!f5 || !f5->ReadSceneCut()));
+    }
     void change(F5Flow* f5,bool lastUsedF5){
         bool usedF5=!lastUsedF5,flowCreated=true,f5WasValid=true;
         unsigned flowFrames=9;
@@ -252,6 +260,17 @@ int main(){
         f.cutRecorded_=true; f.mem.bits=1;
         p.sceneReadbackPending=true; p.mem.bits=bit_cast<unsigned>(1.f);
         p.change(&f,mode);
+        for(unsigned width : {1024,1920,2560,2560,0,1024,1920,1024}){
+            if(!width) continue;
+            if(mode) { f.cutRecorded_=true; f.mem.bits=1; }
+            p.sceneReadbackPending=true;
+            p.resize(mode?&f:nullptr);
+            // First valid motion after the new size must not consume the old cut.
+            unsigned old=p.model.n;
+            p.step(mode ? f.ReadSceneCut() : p.ReadSceneCut(), true);
+            p.step(false);
+            assert(p.model.n==old+1 && !p.lastReset);
+        }
         assert(!p.ReadSceneCut());
     }
     auto a=scene(rng);
@@ -259,11 +278,12 @@ int main(){
     Frame light=a;
     for(auto& tile:light)for(float& x:tile)x*=.9f;
     assert(!compare(a,light).cut);
-    puts("PASS cod220: 500 transient + 500 changed layouts, 32 reset combinations, single-use flags, engine switches, still and exposure controls, threshold edges. CPU only.");
+    puts("PASS cod220: 500 transient + 500 changed layouts, 32 reset combinations, single-use flags, engine switches, reset sizes, still and exposure controls, threshold edges. CPU only.");
 }
 """
 for key, code in {
     "f5": between(f5, "bool F5Flow::ReadSceneCut()", "bool F5Flow::Record("),
+    "size": between(present[present.index("void ResetSize()"):], "flowFrames = 0;", "flowInput.Reset();"),
     "switch": between(present, "if (usedF5 != lastUsedF5)", "// 2.1.14: motion arrives"),
     "ffx": between(present, "bool ReadSceneCut()", "void QueueSceneCut()"),
     "reset": between(present, "if (mochizuki && (sceneCut", "AmdPreSr::Frame f"),

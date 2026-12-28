@@ -165,6 +165,9 @@ struct D3D9
             shared = nullptr;
             width = height = 0;
             format = 0;
+            route = Route::Staged;
+            early = {};
+            overlap = packedValid = false;
         }
         bool Made() const { return texture != nullptr; }
 
@@ -180,6 +183,8 @@ struct D3D9
             early = {};
             overlap = false;
             packedValid = false;
+            if (!w || !h || w > 16384 || h > 16384)
+                return false;
             if (cpu ||
                 FAILED(game->CreateTexture(w, h, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &texture,
                                            &shared)) ||
@@ -329,6 +334,14 @@ struct D3D9
                 return false;
             const auto locked = transfer.Stamp();
             const UINT row = width * 4;
+            // Even a partial update addresses rows of the full back buffer. Accept a
+            // bottom-up lock, but never run across an undersized stride or a null mapping.
+            if (!from.pBits || (from.Pitch > -static_cast<int>(row) && from.Pitch < static_cast<int>(row)))
+            {
+                readback->UnlockRect();
+                packedValid = false;
+                return false;
+            }
             // A successful partial StretchRect leaves every other texel intact. The previous
             // mapping is read-only on the host and its ACK has already been collected.
             if (changed)
@@ -491,16 +504,28 @@ struct Asked
     }
 };
 // The copy of the back buffer belongs to the device the host serves and goes before that device resets.
-void PrepareReset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* params)
+UINT PrepareReset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* params, bool& borderless)
 {
     std::lock_guard guard(lock);
     if (device == bridge.device)
         bridge.Drop();
-    bool borderless = false;
-    bridge.SetInterval(device, Prepare(params, borderless));
-    HWND focus = nullptr;
-    const HWND window = params && params->hDeviceWindow ? params->hDeviceWindow : D3D9::Window(device, focus);
-    Restyle(window, focus, borderless);
+    return Prepare(params, borderless);
+}
+
+// A refused Reset(Ex) has not changed the game's interval or window mode. Do not hold
+// the proxy lock across a driver reset, which can dispatch window messages.
+HRESULT CompleteReset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* params, UINT interval, bool borderless,
+                      HRESULT result)
+{
+    if (SUCCEEDED(result))
+    {
+        std::lock_guard guard(lock);
+        bridge.SetInterval(device, interval);
+        HWND focus = nullptr;
+        const HWND window = params && params->hDeviceWindow ? params->hDeviceWindow : D3D9::Window(device, focus);
+        Restyle(window, focus, borderless);
+    }
+    return result;
 }
 
 // BeginStateBlock and a refused Reset write the runtime's methods over the device's table, and so over every hook in
@@ -521,14 +546,19 @@ template <class Call> HRESULT KeepHooks(IDirect3DDevice9* device, Call call)
 HRESULT STDMETHODCALLTYPE HookReset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* params)
 {
     const Asked asked { params };
-    PrepareReset(device, params);
-    return KeepHooks(device, [&] { return reset9(device, params); });
+    bool borderless = false;
+    const UINT interval = PrepareReset(device, params, borderless);
+    const HRESULT result = KeepHooks(device, [&] { return reset9(device, params); });
+    return CompleteReset(device, params, interval, borderless, result);
 }
 HRESULT STDMETHODCALLTYPE HookResetEx(IDirect3DDevice9Ex* device, D3DPRESENT_PARAMETERS* params, D3DDISPLAYMODEEX* mode)
 {
     const Asked asked { params };
-    PrepareReset(device, params);
-    return KeepHooks(device, [&] { return reset9Ex(device, params, params && params->Windowed ? nullptr : mode); });
+    bool borderless = false;
+    const UINT interval = PrepareReset(device, params, borderless);
+    const HRESULT result =
+        KeepHooks(device, [&] { return reset9Ex(device, params, params && params->Windowed ? nullptr : mode); });
+    return CompleteReset(device, params, interval, borderless, result);
 }
 
 HRESULT STDMETHODCALLTYPE HookBeginBlock(IDirect3DDevice9* device)

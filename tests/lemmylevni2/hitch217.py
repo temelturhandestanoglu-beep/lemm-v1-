@@ -52,6 +52,18 @@ int main(){
  Source(1,&a,stamp+=500000);
  for(unsigned i=2;i<21;++i)Source(i,&a,stamp+=i==2?55000:22000);
  assert(H::journal.Pop(peak) && !peak.active && peak.before.id==1 && peak.after.id==2);
+ // A context change on resize may reuse the same owner and frame number.
+ // Exclude the no-input gap. Keep a subsequent real long interval in the new epoch.
+ for (uint64_t width : {1024,1920,2560,2560,1024}) {
+    const auto old=tracks[0].epoch, series=H::journal.epoch[0];
+    NewContext();
+    Source(1,&a,stamp+=800000);
+    const auto fresh=tracks[0].epoch;
+    assert(fresh!=old && current && Get(current)->gap==0);
+    for(unsigned i=2;i<=20;i++)Source(i,&a,stamp+=i==2?51000+width:16000);
+    assert(H::journal.Pop(peak) && peak.epoch==series+1 && peak.before.id==1 && peak.after.id==2);
+    assert(peak.after.gap==51000+width && !H::journal.count);
+ }
  // A missing lock sample makes the interval uncertain even if no log reports are dropped.
  auto d=drops.load();
  { Try lock; Source(21,&a,stamp+=20000); }

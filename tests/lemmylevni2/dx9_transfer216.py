@@ -73,13 +73,13 @@ struct D3DLOCKED_RECT { int Pitch; const void* pBits; };
 using LONG = int;
 struct RECT { LONG left,top,right,bottom; };
 struct Source {
-    int fail = 0;
+    int fail = 0, pitch=16, locks=0;
     BYTE mem[32] {};
     Source* Get() { return this; }
     Source* operator->() { return this; }
     int GetRenderTargetData(Source*,Source*) { ticks += 20000; return fail == 1 ? -1 : 0; }
-    int LockRect(D3DLOCKED_RECT* p, void*, UINT) { ticks += 500; *p = {16,mem}; return fail == 2 ? -1 : 0; }
-    void UnlockRect() { ticks += 99999; }
+    int LockRect(D3DLOCKED_RECT* p, void*, UINT) { ticks += 500; *p = {pitch,mem}; if(fail==2) return -1; ++locks; return 0; }
+    void UnlockRect() { --locks; ticks += 99999; }
     void UpdateSubresource(Source*, UINT, void*, const void*, UINT, UINT) { ticks += 12340; }
 };
 using IDirect3DDevice9 = Source;
@@ -111,6 +111,21 @@ int main() {
         s.readback.fail = failure; assert(!s.Capture()); assert(!t.samples && !t.invalid);
     }
     s.readback.fail = 0;
+    // A successful lock on a malformed replacement surface may report a short/zero pitch.
+    for (int bad : {0, 12, -12}) {
+        s.readback.pitch=bad;
+        assert(!s.Capture() && !s.readback.locks && !t.samples);
+    }
+    // Run the real readback after a new, narrower generation then restore the old size.
+    s.width=3; s.readback.pitch=16;
+    for (BYTE i=0;i<32;i++) s.readback.mem[i]=i;
+    reset();
+    assert(s.Capture() && !s.readback.locks && t.samples==1);
+    for (unsigned i=0;i<24;i++) assert(s.view[i]==i+(i>=12?4:0));
+    s.width=4; reset();
+    assert(s.Capture() && !s.readback.locks && t.samples==1);
+    for (unsigned i=0;i<32;i++) assert(s.view[i]==i);
+    reset();
     qpc = false; assert(s.Capture()); qpc = true;
     t.Record(12,10,13,14); t.Record(10,11,10,11); t.Record(10,11,12,11);
     assert(!t.samples && t.invalid == 4);

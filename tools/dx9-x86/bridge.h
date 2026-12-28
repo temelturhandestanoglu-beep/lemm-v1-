@@ -1014,8 +1014,9 @@ template <class Api> struct Bridge
         if (built)
         {
             Ack ack;
-            if (!Request(host.pipe.value, host.process.value, Kind::Drop, nullptr, 0, ack))
-                Fault("no answer to a drop");
+            if (!Request(host.pipe.value, host.process.value, Kind::Drop, nullptr, 0, ack) ||
+                ack.result != Result::Ready || ack.generation != generation)
+                Fault("no valid answer to a drop");
         }
         built = false;
         stage.Release();
@@ -1252,6 +1253,12 @@ template <class Api> struct Bridge
             return false;
         if (!Ensure(game, width, height, format))
         {
+            // The device can be lost between TestCooperativeLevel and stage creation.
+            if (link == Link::Up && Api::Lost(game))
+            {
+                lost = true;
+                return false;
+            }
             // A host that cannot resize its swap chain (XeFG refuses while anything holds a back
             // buffer) is replaced by a new one at the new size straight away.
             if (link == Link::Up)
@@ -1260,6 +1267,11 @@ template <class Api> struct Bridge
         }
         if (!stage.Capture(game, back, source, dest, window))
         {
+            if (Api::Lost(game))
+            {
+                lost = true;
+                return false;
+            }
             Fault("the frame could not be handed over");
             return false;
         }
@@ -1386,7 +1398,7 @@ template <class Api> struct Bridge
             Fault("device lost");
             return false;
         }
-        if (ack.result != Result::Presented || ack.frame != id)
+        if (ack.result != Result::Presented || ack.frame != id || ack.generation != generation)
         {
             Fault("the host could not present");
             return false;

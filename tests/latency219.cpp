@@ -429,6 +429,9 @@ int main(int argc, char** argv)
         { "suddenly heavy", 16.5, { { 1000, 32.5 } } },
         { "one beat lost, light", 32.5, { { 1000, 16.5 }, { 1000, 0, 0, 1 } } },
         { "a second of silence", 32.5, { { 1030, 16.5 }, { 1000, 0, 0, 60 } } },
+        // Synthetic reset, then a second size change. A pause is a gap in game input.
+        { "CoD2 reset A-B-A", 16.5, { { 1000, 24.5, 350 }, { 1100, 16.5, 350 } } },
+        { "CoD2 same size reset", 16.5, { { 1000, 0, 300 } } },
         { "NR stumbles once", 16.5, { { 1000, 28.5 }, { 1001, 16.5 } } },
     };
     for (const auto& change : changes)
