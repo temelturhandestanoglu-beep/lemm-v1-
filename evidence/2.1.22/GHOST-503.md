@@ -11,7 +11,7 @@
 - Ana uygulama x64 çalışma zamanından yalnızca uygun karede model doğrulaması ister. Eski sürümlerde kullanılmayan dört baytın anlamı özellik bitiyle belirlenir. Önceki adres alanlarının konumları ve toplam boyut aynıdır. Yetenek biti olmayan DLL ile işlem atlanır.
 - Çalışan ağın isteğe uyması, gerçekten Silver Optimized olması, NR ve modelin uygulanması, zamansal geçmiş, hareket ve gerçek derinlik gerekir. Standart modele geri dönüşte veya eski ağ kullanılarak yeni model hazırlanırken çalışmaz.
 - Doğrulanmamış hareket ölçeği, sahne kesimi, sentetik Present derinliği, uyumsuz kılavuz, değişken merkez çözünürlüğü ve geçmişten kırpılmış kareler elenir. Kesintiden sonraki ilk uygun kare yalnızca geçmişi kurar.
-- Present yolunda istek, kare seçimi öncesinde sabitlenir. Güncel görüntü gerektirdiğinden uygun istek gecikmeli Frame Reuse kullanımını sınırlayabilir. Bu durum model doğrulaması sonradan başarısız olsa da o kareyi etkileyebilir. Gecikme seçeneklerine ve kuyruk bekleme kurallarına yazılmaz.
+- Present yolunda istek, kare seçimi öncesinde sabitlenir. Güncel görüntü gerektirdiğinden uygun istek gecikmeli Frame Reuse kullanımını sınırlayabilir. Yeni x64 çalışma zamanında Silver onayı verilmezse yalnız bu ek istek yüzünden kaybedilecek son görüntü uygunluğu aynı iş içinde, yeniden kullanımdan önce geri verilir. Eski çalışma zamanında bu ek yetenek beklenmez. Sade sırasında Frame Reuse zaten bekler. [Maliyet ölçümleri](GHOST-HIZ.md) ve [birleşik deney](GHOST-LAB.md) ayrı tutulur. Gecikme seçeneklerine ve kuyruk bekleme kurallarına yazılmaz.
 
 ## İşlem ve maliyet
 
