@@ -45,6 +45,10 @@ try {
         foreach ($name in $userFiles) { [IO.File]::WriteAllText((Join-Path $game $name),'keep') }
         & (Join-Path $previous 'KUR.bat') @opts | Out-Host
         if ($LASTEXITCODE -ne 0 -or (Digest $core) -ne $priorHash) { throw "$arch $From install" }
+        if ($From -eq '2.1.21' -and $env:RUNNER_TEMP) {
+            python -X utf8 -B "$PSScriptRoot/inventory222.py" --installed "$game" "221-$arch" "$env:RUNNER_TEMP/inventory"
+            if ($LASTEXITCODE -ne 0) { throw 'Previous inventory' }
+        }
         $ini = Join-Path $live 'OptiScaler.ini'
         [IO.File]::AppendAllLines($ini, [string[]]@('', '[Player]', 'KeepProfile=221'))
         $iniHash = Digest $ini
@@ -55,6 +59,8 @@ try {
         foreach ($name in 'MochizukiNrRuntime.dll','dlssnr-amd/dlssnr.bin','dlssnr-amd/dlssnr-small.bin') {
             if ((Digest (Join-Path $live $name)) -ne (Digest (Join-Path $Package $name))) { throw "$arch $name" }
         }
+        $nr = Join-Path $live 'dlssnr-amd'
+        if (@(Get-ChildItem -LiteralPath $nr -Recurse -File -Force).Count -ne 793) { throw "$arch stale NR files" }
         & (Join-Path $Package 'KUR.bat') -Islem Kaldir -OyunKlasoru $game -Sessiz | Out-Host
         if ($LASTEXITCODE -ne 0 -or [IO.File]::Exists($core) -or [IO.File]::Exists($proxy) -or
             (Digest $ini) -ne $iniHash -or (Digest $testExe) -ne $exeHash -or

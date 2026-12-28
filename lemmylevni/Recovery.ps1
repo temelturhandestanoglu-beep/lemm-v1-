@@ -46,7 +46,7 @@ function Get-LmPackageIndex([string]$Root) {
     # Stable across rebuilds. A truncated map must not silently skip a shader.
     [string[]]$names = @($listed.Keys)
     [Array]::Sort($names,[StringComparer]::Ordinal)
-    $layout = '8bc7407dc63159fb80fdcae6fa68109ff99bfb58e9982e1aa8948cda7867bfb7'
+    $layout = 'd68d7971059346bb1c280c311a6a7ef7092786e9b884007a9cc89ff1a586bfba'
     if ((Get-LmDigest ($names -join [char]10)) -ne $layout) { throw 'Paket dosya listesi 2.1.22 ile eşleşmiyor.' }
     return $listed
 }
@@ -56,6 +56,81 @@ function Get-LmDigest([string]$Text) {
     try { return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Text))).Replace('-','') }
     finally { $sha.Dispose() }
 }
+# A reused extraction directory and even a replacement SHA256SUMS.txt must
+# never be able to nominate files for deletion. The package layout includes
+# this map, while source workers without a package have no retirement plan.
+function Get-LmRetired([string]$Root, $Index) {
+    $key = 'kurulum/nr-retired.txt'
+    $pins = [Collections.Hashtable]::new([StringComparer]::OrdinalIgnoreCase)
+    if ($null -eq $Index -or !$Index.ContainsKey($key)) { return $pins }
+    $pin = '17542cf4f3a1f06f5bc9dbea83f7a20171ec734e0776ad83078f91d5ddd8b5eb'
+    $path = Join-Path $Root $key
+    Assert-LmPath $path $Root
+    $bytes = [IO.File]::ReadAllBytes($path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $actual = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','') }
+    finally { $sha.Dispose() }
+    if ($actual -ne $pin -or $Index[$key] -ne $pin) { throw 'Eski paket dosya listesi doğrulanamadı.' }
+    foreach ($line in [Text.Encoding]::ASCII.GetString($bytes).TrimEnd([char]10).Split([char]10)) {
+        if ($line -cnotmatch '^([a-f0-9]{64}) \*(dlssnr-amd/[A-Za-z0-9_./-]+)$') {
+            throw 'Eski paket dosya özeti geçersiz.'
+        }
+        $name = $Matches[2]
+        $digest = $Matches[1]
+        if ($name -match '(^|/)(\.*|[^/]*\.)(/|$)' -or $Index.ContainsKey($name) -or $pins.ContainsKey($name)) {
+            throw "Geçersiz veya çakışan eski paket yolu: $name"
+        }
+        $pins.Add($name, @{ Name=$name; Hash=$digest })
+    }
+    return $pins
+}
+
+# Only a previous ownership receipt can authorize retirement. Match the
+# entire receipt before the first move. Never build a target from its text.
+function Remove-LmRetired($Pins, [string[]]$Receipt, [switch]$X86) {
+    if (!$Pins.Count -or !$Receipt) { return }
+    if ($X86) {
+        if ($Receipt[0] -cnotmatch '^# Lemmylevni 2\.1\.(19|20|21) kurulumu, son: [0-9]{8}-[0-9]{6}-[0-9]{3}$') { return }
+        $prefix = 'OptiScaler64/'
+        $pattern = '^(?:dosya=|ozet=([a-fA-F0-9]{64}) \*)OptiScaler64/(.+)$'
+    } else {
+        if ($Receipt[0] -cne '# Lemmylevni-owned-v1') { return }
+        $prefix = ''
+        $pattern = '^([a-fA-F0-9]{64}) \*(.+)$'
+    }
+    $parser = [regex]::new($pattern, 'IgnoreCase, CultureInvariant')
+    $seen = [Collections.Hashtable]::new([StringComparer]::OrdinalIgnoreCase)
+    for ($i = 1; $i -lt $Receipt.Length; ++$i) {
+        $row = $Receipt[$i].Replace('\','/')
+        if ($row -like '# Lemmylevni*') { return }
+        $match = $parser.Match($row)
+        if (!$match.Success) { continue }
+        $key = $match.Groups[2].Value
+        $hash = $match.Groups[1].Value
+        if (!$Pins.ContainsKey($key)) { continue }
+        $pin = $Pins[$key]
+        if (!$seen.ContainsKey($key)) { $seen.Add($key, @{ Files=0; Digests=0; Valid=$true }) }
+        $item = $seen[$key]
+        # A duplicate or a case variant is ambiguous even on a case-sensitive volume.
+        if ($row -cnotmatch $pattern -or ![string]::Equals($key, $pin.Name, [StringComparison]::Ordinal)) {
+            $item.Valid = $false
+        }
+        if ($hash) {
+            ++$item.Digests
+            if ($hash -ne $pin.Hash) { $item.Valid = $false }
+        } else { ++$item.Files }
+    }
+    foreach ($key in $seen.Keys) {
+        $item = $seen[$key]
+        if (!$item.Valid -or $item.Digests -ne 1 -or ($X86 -and $item.Files -ne 1)) { continue }
+        $pin = $Pins[$key]
+        $target = Get-LmTarget (($prefix + $pin.Name).Replace('/',[IO.Path]::DirectorySeparatorChar))
+        if ([IO.File]::Exists($target) -and (Get-LmHash $target) -eq $pin.Hash) {
+            Set-LmTarget $target -Remove -Expected $pin.Hash
+        }
+    }
+}
+
 function Assert-LmPath([string]$Path, [string]$Base) {
     $full = [IO.Path]::GetFullPath($Path)
     if (!$full.StartsWith($Base + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {

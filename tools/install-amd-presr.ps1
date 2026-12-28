@@ -366,10 +366,7 @@ foreach ($item in @('MochizukiNrRuntime.dll','dlssnr-amd','OptiScaler.ini')) {
     if (-not (Test-Path -LiteralPath (Join-Path $release $item))) { Fail "Missing $item" }
 }
 $packageIndex = Get-LmPackageIndex $release
-$nrCopies = @()
-if ((Split-Path -Leaf $PSScriptRoot) -eq 'kurulum') {
-    $nrCopies = @(& (Join-Path $PSScriptRoot 'NrCopies.ps1') -PackageRoot $release)
-}
+$retiredNr = Get-LmRetired $release $packageIndex
 $oldIni = Join-Path $game 'OptiScaler.ini'
 $existingIni = Test-Path -LiteralPath $oldIni -PathType Leaf
 $iniOwned = -not $existingIni
@@ -546,12 +543,12 @@ foreach ($f in $toMove) {
 }
 
 # Do not truncate an active file if the copy or write fails (e.g. full disk).
-function Write-Staged([string]$path, [scriptblock]$writer, [string]$hash = '') {
+function Write-Staged([string]$path, [scriptblock]$writer, [string]$hash = '', [string]$previous = '') {
     Assert-InstallPath $path
     $tempFile = New-LmStage
     try {
         & $writer $tempFile
-        Set-LmTarget $path -Expected $hash
+        Set-LmTarget $path -Expected $hash -Previous $previous
     } finally { if ([IO.File]::Exists($tempFile)) { [IO.File]::Delete($tempFile) } }
 }
 
@@ -662,20 +659,23 @@ if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
     $mzData = Join-Path $release 'dlssnr-amd'
     $mzManifest = Join-Path $game 'Mochizuki-install.sha256'
     $mzOwned = [ordered]@{}
+    $manifestHash = '-'
     if (Test-Path -LiteralPath $mzManifest -PathType Leaf) {
         # Old installers could list an identical model even if it predated the install.
+        $manifestHash = Get-LmHash $mzManifest
         $priorFiles = [IO.File]::ReadAllLines($mzManifest)
+        Remove-LmRetired $retiredNr $priorFiles
         $tracked = $priorFiles -contains '# Lemmylevni-owned-v1'
         foreach ($line in $priorFiles) {
             if ($line -notmatch '^([a-f0-9]{64}) \*(.+)$') { continue }
             $oldRel = $Matches[2]
             $oldHash = $Matches[1]
+            if ($retiredNr.ContainsKey($oldRel.Replace('\','/'))) { continue }
             if (-not $tracked -and $oldRel -match '(?i)^dlssnr-amd[\\/]dlssnr(-small)?\.bin$|^OptiScaler[\\/]') { continue }
             $mzOwned[$oldRel] = $oldHash
         }
     }
     function Install-MochizukiFile([string]$src, [string]$rel) {
-        # Alias targets use a listed source, even when the target is absent from the ZIP.
         $sourceName = $src.Substring($release.Length + 1).Replace('\','/')
         if ($null -ne $packageIndex -and !$packageIndex.ContainsKey($sourceName)) { return }
         $dest = Join-Path $game $rel
@@ -703,7 +703,6 @@ if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
         $rel = Join-Path 'dlssnr-amd' $_.FullName.Substring($mzData.Length).TrimStart('\','/')
         Install-MochizukiFile $_.FullName $rel
     }
-    foreach ($copy in $nrCopies) { Install-MochizukiFile $copy.Source $copy.Target }
     # Lemmylevni: OpenFG and OpenSR (OpenNeuralRendering, built from source) beside OptiScaler, in the same manifest so
     # the uninstaller takes back exactly what this put there.
     foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'opensr'))) {
@@ -716,7 +715,7 @@ if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
         }
     }
     $ownedFiles = @('# Lemmylevni-owned-v1') + @($mzOwned.GetEnumerator() | ForEach-Object { '{0} *{1}' -f $_.Value, $_.Key })
-    Write-Staged $mzManifest { param($target) [IO.File]::WriteAllLines($target, [string[]]$ownedFiles, [Text.UTF8Encoding]::new($true)) }
+    Write-Staged $mzManifest { param($target) [IO.File]::WriteAllLines($target, [string[]]$ownedFiles, [Text.UTF8Encoding]::new($true)) } -previous $manifestHash
 }
 
 $settings = [ordered]@{ NrBackend = $activeBackend }

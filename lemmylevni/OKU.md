@@ -10,7 +10,7 @@
 
 Kurucu, paket listesinin dışındaki eski dosyaları oyun klasörüne taşımaz. Eksik veya bozuk dosya uyarısı alırsanız ZIP’in tamamını yeni bir klasöre açın. 32 bit oyunda API değiştirdiğinizde kurucu önceki köprüyü yalnızca kayıtlı dosyayla içeriği eşleşiyorsa kaldırır. Başka bir moda ait dosyayı değiştirmeden önce o modun kurulumunu kontrol edin.
 
-İki standart Mochizuki modeli dahildir. Kurucu 863 kopyayı doğrulanmış kaynaklardan oluşturur. Temiz kurulumda NR klasöründe 2.324 dosya bulunur. 32 bit oyunların 64 bit bileşenleri `OptiScaler64` altına kurulur.
+İki standart Mochizuki modeli dahildir. Temiz kurulumda NR klasöründe 793 dosya bulunur. Güncelleme eski ağırlık ve shader dosyalarını yalnızca önceki kurulum kaydı ve doğrulanmış içerik eşleşirse kaldırır. Değiştirilmiş dosyaları saklar. 32 bit oyunların 64 bit bileşenleri `OptiScaler64` altına kurulur.
 
 ## Onarım ve kaldırma
 

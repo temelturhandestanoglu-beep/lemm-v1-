@@ -421,7 +421,8 @@ foreach ($rel in $mzFiles) {
 $reuse = @(Get-ChildItem (Join-Path $mz 'dlssnr-amd/shaders/frame-reuse') -Filter '*.spv' -File)
 if ($reuse.Count -ne 32) { throw "Expected 32 Frame Reuse shaders, got $($reuse.Count)" }
 Copy-Item -LiteralPath (Join-Path $mz 'MochizukiNrRuntime.dll') -Destination $stage
-Copy-Item -LiteralPath (Join-Path $mz 'dlssnr-amd') -Destination $stage -Recurse
+python -I -B (Join-Path $PSScriptRoot 'layout222.py') $mz $stage
+if ($LASTEXITCODE -ne 0) { throw 'Legacy shader inventory mismatch' }
 # The staged RenoDX programs must match a fresh compile, independently of the package label.
 $compiler = Join-Path $root 'third_party/mochizuki/toolchain/glslang/bin/glslang.exe'
 python -I -B (Join-Path $PSScriptRoot 'renodx217.py') $stage $compiler
@@ -456,7 +457,7 @@ foreach ($name in @('KUR.bat', 'OKU.md')) {
 }
 $helpers = Join-Path $stage 'kurulum'
 [void][IO.Directory]::CreateDirectory($helpers)
-foreach ($name in @('Kur.ps1', 'Kaldir.ps1', 'ONAR.ps1', 'NrCopies.ps1', 'Recovery.ps1')) {
+foreach ($name in @('Kur.ps1', 'Kaldir.ps1', 'ONAR.ps1', 'nr-retired.txt', 'Recovery.ps1')) {
     Copy-Item -LiteralPath (Join-Path $lemmy $name) -Destination $helpers -Force
 }
 foreach ($name in @('install-amd-presr.ps1', 'uninstall-amd-presr.ps1')) {

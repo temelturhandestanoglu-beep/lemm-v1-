@@ -201,7 +201,6 @@ if ($Data -like '*|MochizukiNrRuntime.dll') {
         'dlssnr-amd/shaders/frame-reuse/guides.spv','dlssnr-amd/dlssnr-small.bin','dlssnr-amd/dlssnr.bin','OptiScaler/libxess.dll') {
         Put (Join-Path $source $rel) 'tiny'
     }
-    Put (Join-Path $worker 'NrCopies.ps1') 'param($PackageRoot)'
     $tiny = (Get-FileHash -LiteralPath (Join-Path $source 'dlssnr-amd/dlssnr.bin')).Hash
     $control = [IO.File]::ReadAllText((Join-Path $root 'lemmylevni/Kur.ps1'))
     $repair = [IO.File]::ReadAllText((Join-Path $root 'lemmylevni/ONAR.ps1'))
@@ -235,7 +234,7 @@ if ($Data -like '*|MochizukiNrRuntime.dll') {
     $record = [IO.File]::ReadAllText($marker)
     Put $cfg 'user settings'
     Put (Join-Path $source 'OptiScaler.dll') 'proxy3'
-    Break-Worker 'Kur.ps1' 'DosyaYaz $kayit { param($yol) [IO.File]::WriteAllLines($yol, $icerik, [Text.UTF8Encoding]::new($false)) }'
+    Break-Worker 'Kur.ps1' 'DosyaYaz $kayit { param($yol) [IO.File]::WriteAllLines($yol, $icerik, [Text.UTF8Encoding]::new($false)) } -once $kayitOzeti'
     Run 'Kur.ps1' $cli -Reject
     Expect $hostDll 'proxy3'
     Run 'resume.ps1' @($x86)
@@ -318,7 +317,7 @@ if ($Data -like '*|MochizukiNrRuntime.dll') {
     $worker = Join-Path $source 'kurulum'
     [void][IO.Directory]::CreateDirectory($worker)
     foreach ($file in $install,$remove) { Copy-Item -LiteralPath (Join-Path $root "tools/$file") -Destination $worker }
-    foreach ($file in 'Kur.ps1','Kaldir.ps1','Recovery.ps1','NrCopies.ps1') {
+    foreach ($file in 'Kur.ps1','Kaldir.ps1','Recovery.ps1') {
         Copy-Item -LiteralPath (Join-Path $base "source/workers/$file") -Destination $worker
     }
     foreach ($rel in 'OpenFgRuntime.dll','OpenSrRuntime.dll','openfg/keep.spv','opensr/keep.spv',
@@ -335,7 +334,7 @@ if ($Data -like '*|MochizukiNrRuntime.dll') {
     [Array]::Sort($names,[StringComparer]::Ordinal)
     $layout = Get-LmDigest ($names -join [char]10)
     $tinyRecovery = Join-Path $worker 'Recovery.ps1'
-    $stub = [IO.File]::ReadAllText($tinyRecovery).Replace('8bc7407dc63159fb80fdcae6fa68109ff99bfb58e9982e1aa8948cda7867bfb7',$layout)
+    $stub = [IO.File]::ReadAllText($tinyRecovery).Replace('d68d7971059346bb1c280c311a6a7ef7092786e9b884007a9cc89ff1a586bfba',$layout)
     [IO.File]::WriteAllText($tinyRecovery,$stub,[Text.UTF8Encoding]::new($true))
     $extras = @('OptiScaler/stale.dll','dlssnr-amd/old-preset.txt','openfg/extra-scratch.log','opensr/old-config.txt')
     foreach ($rel in $extras) { Put (Join-Path $source $rel) 'not in this archive' }

@@ -26,6 +26,7 @@ import sys
 import zipfile
 import rdna4_219
 import renodx217
+import layout222
 
 MODELS = {
     'dlssnr-amd/dlssnr.bin': '2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd',
@@ -40,7 +41,7 @@ SCRIPTS = {
     'Setup.ps1': 'kurulum/install-amd-presr.ps1',
     'Uninstall_OptiScaler_NR.ps1': 'kurulum/uninstall-amd-presr.ps1',
 }
-REQUIRED = [*SCRIPTS.values(), 'kurulum/NrCopies.ps1', 'kurulum/nr-copies.txt', 'OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll',
+REQUIRED = [*SCRIPTS.values(), layout222.RECEIPT, 'OptiScaler.dll', 'OptiScaler.ini', 'MochizukiNrRuntime.dll',
             'OKU.md', 'Licenses/OpenNR_README.md', 'SHA256SUMS.txt',
             'x86/dxgi.dll', 'x86/d3d9.dll', 'x86/opengl32.dll', 'x86/OptiScalerDx9Host.exe',
             'Licenses/F5_LICENSE.txt', 'Licenses/Mochizuki-LICENSE.txt',
@@ -95,25 +96,6 @@ COPY_MAP = 'kurulum/nr-copies.txt'
 COPY_PATH = re.compile(r'(?:aco|int4(?:-ultra|-performance)?)/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\.(?:spv|bin)')
 
 
-def compact(contents):
-    seen, rows = {}, []
-    for n in sorted(contents):
-        # Keep each reviewed RDNA4 asset explicit, preserving the 863 published copy targets.
-        if n in rdna4_219.FILES:
-            continue
-        if not n.startswith('dlssnr-amd/') or not COPY_PATH.fullmatch(n[11:]):
-            continue
-        h = sha(contents[n])
-        first = seen.setdefault(h, n)
-        if first == n:
-            continue
-        if contents[first] != contents[n]:
-            raise ValueError('unequal files share a digest')
-        rows.append(f'{h}\t{first[11:]}\t{n[11:]}\n')
-        del contents[n]
-    contents[COPY_MAP] = ''.join(rows).encode('ascii')
-
-
 def aliases(z):
     if COPY_MAP not in z.namelist():
         return {}
@@ -134,10 +116,10 @@ def aliases(z):
     return out
 
 
-# Pinned 2.1.21 path set plus the four K input tiles, minus the two uninstalled CSOs.
-LAYOUT_222 = '8bc7407dc63159fb80fdcae6fa68109ff99bfb58e9982e1aa8948cda7867bfb7'
-NEW_TILES = {'opensr/hl_input_' + part + 't_v.spv' for part in ('', 'ldr_', 'mvhi_', 'mvhi_ldr_')}
-RETIRED = {'experimental_lighting/GatherCS.cso', 'experimental_lighting/ResolveCS.cso'}
+# Expanded 2.1.21 tree minus retired payloads, plus four K input tiles and the migration index.
+LAYOUT_222 = 'd68d7971059346bb1c280c311a6a7ef7092786e9b884007a9cc89ff1a586bfba'
+NEW_TILES = layout222.TILES
+RETIRED = layout222.OLD | set(layout222.retired())
 
 
 def verify_layout(names):
@@ -174,9 +156,8 @@ def assemble(ci_zip, old_zip, out_zip, runtimes=None):
                     if rel in contents:
                         sys.exit(f'runtimes would replace a package file: {rel}')
                     contents[rel] = open(full, 'rb').read()
-        compact(contents)
-        if sha(contents[COPY_MAP]).encode() not in contents['kurulum/NrCopies.ps1']:
-            raise ValueError('revalidate the NR file list against the installer before changing the data set')
+        if sha(contents[layout222.RECEIPT]) != layout222.PIN:
+            raise ValueError('unreviewed retirement list')
         check_entry_points(contents)
         verify_layout(contents)
         if LAYOUT_222.encode() not in contents['kurulum/Recovery.ps1']:
@@ -218,7 +199,7 @@ def check_runtimes(old, new, added, removed, problems):
     prior = {n for n in old.namelist() if runtime(n)}
     if not required <= set(outputs) or not all(runtime(n) for n in outputs):
         problems.append('unexpected open-runtimes artifact contents')
-    if set(added) != NEW_TILES | {'kurulum/Recovery.ps1'} or set(removed) != RETIRED or set(outputs) != prior | NEW_TILES:
+    if set(added) != NEW_TILES | {'kurulum/Recovery.ps1', layout222.RECEIPT} or set(removed) != RETIRED or set(outputs) != prior | NEW_TILES:
         problems.append(f'installed file list changed: {added=} {removed=}')
     names = set(new.namelist())
     for name, path in outputs.items():
@@ -320,7 +301,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
             elif n.startswith('OptiScaler/') and not BUILT.match(n):
                 problems.append(f'prebuilt dependency changed: {n}')
         for n in removed:
-            if n.startswith('dlssnr-amd/') or FG.search(n):
+            if (n.startswith('dlssnr-amd/') or FG.search(n)) and not (upgrade_2122 and n in RETIRED):
                 problems.append(f'removed: {n}')
         short_old, short_new = old_ver.split('-')[0], new_ver.split('-')[0]
         upgrade_2110 = (old_ver, new_ver) == ('2.1.9-lemmylevni', '2.1.10-lemmylevni')
@@ -386,7 +367,13 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         if upgrade_2110 or same_files or upgrade_2122:
             if ini_old_text.splitlines() != ini_new_text.splitlines() or new_ver not in ini_new_text:
                 problems.append(f'{new_ver} must preserve the complete {old_ver} INI except for the product version')
-            if old.read('kurulum/NrCopies.ps1') != new.read('kurulum/NrCopies.ps1'):
+            if upgrade_2122:
+                if layout222.RECEIPT not in b or sha(new.read(layout222.RECEIPT)) != layout222.PIN:
+                    problems.append('installer retirement list changed')
+                for path, expected in layout222.retired().items():
+                    if path not in a or sha(old.read(old_map.get(path, path))) != expected:
+                        problems.append('unverified retirement: ' + path)
+            elif old.read('kurulum/NrCopies.ps1') != new.read('kurulum/NrCopies.ps1'):
                 problems.append('installer script changed: NrCopies.ps1')
         ini_added, ini_removed = [], []
         if upstream_ini:
@@ -438,7 +425,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
         lines += [
             f'- ZIP içinde {packed_count} dosya. {len(new_map)} kopya kurulum sırasında oluşturulur.',
             f'- Dosya: {len(a)} -> {len(b)}; aynı {len(same)}, değişen {len(changed)}, eklenen {len(added)}, çıkan {len(removed)}',
-            (f'- `dlssnr-amd/`: {len(dl)} dosya, öncekiyle birebir aynı: '
+            (f'- `dlssnr-amd/`: {len(dl)} dosya, korunan içerikler öncekiyle birebir aynı: '
              f'{"evet" if not [n for n in changed if n.startswith("dlssnr-amd/")] else "HAYIR"} '
              f'(iki model, {len(reuse)} Frame Reuse shader, ağ/RenoDX shader, ACO kayıtları)'),
             f'- Kare üretimi dosyaları ({len(fg)}) birebir aynı: '

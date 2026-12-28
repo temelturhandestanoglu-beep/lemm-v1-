@@ -45,7 +45,7 @@ def main(old, new, old_ver, new_ver):
         c['OptiScaler.ini'] = c['OptiScaler.ini'] + b'\r\n; 2.1.15 test\r\n'
 
     def copies(c):
-        c['kurulum/NrCopies.ps1'] = c['kurulum/NrCopies.ps1'] + b'\r\n# 2.1.15 test\r\n'
+        c['kurulum/nr-retired.txt'] = c['kurulum/nr-retired.txt'] + b'\r\n# 2.1.15 test\r\n'
 
     candidate = (old_ver, new_ver) == ('2.1.19-lemmylevni', '2.1.22-lemmylevni')
     script_error = ('installer script differs from reviewed source: Kur.ps1' if candidate else
@@ -53,7 +53,7 @@ def main(old, new, old_ver, new_ver):
     cases = [('a file added to the installed list', add, 'installed file list changed'),
              ('an executable line of Kur.ps1', script, script_error),
              ('an OptiScaler.ini line beyond the version', ini, f'{new_ver} must preserve the complete {old_ver} INI'),
-             ('kurulum/NrCopies.ps1', copies, 'installer script changed: NrCopies.ps1')]
+             ('kurulum/nr-retired.txt', copies, 'installer retirement list changed')]
     if candidate:
         cases.append(('recovery script changed', lambda c: c.update({'kurulum/Recovery.ps1': b'# wrong'}), 'installer recovery script differs'))
         previous, current = old_ver.split('-')[0], new_ver.split('-')[0]

@@ -439,7 +439,7 @@ $kopru = "$secilenApi.dll"
 Yaz "Köprü: x86\$kopru -> oyun klasörü, 64-bit taraf: OptiScaler64\" 'Green'
 
 $paketDizini = Get-LmPackageIndex $paket
-$nrCopies = @(& (Join-Path $PSScriptRoot 'NrCopies.ps1') -PackageRoot $paket)
+$eskiNr = Get-LmRetired $paket $paketDizini
 $h = 'OptiScaler64'
 # Kayıt, önceki kurulumların kaydıyla birleşir: KALDIR ilk kurulumun yedeğini ve INI'yi kimin oluşturduğunu bilmeli.
 $kayit = Join-Path $oyun "$h\Lemmylevni-kurulum.txt"
@@ -451,17 +451,28 @@ $onceki = @{}
 $ozetler = @{}
 $guncellemeler = [System.Collections.Generic.List[string]]::new()
 $yedekAdi = Split-Path -Leaf $yedek
+$kayitOzeti = '-'
+$satirlar = @()
 if (Test-Path -LiteralPath $kayit -PathType Leaf) {
-    foreach ($s in [IO.File]::ReadAllLines($kayit)) {
+    $kayitOzeti = Get-LmHash $kayit
+    $satirlar = [IO.File]::ReadAllLines($kayit)
+    $yedekVar = $satirlar -like 'yedek=?*'
+    foreach ($s in $satirlar) {
         if ($s -like 'yedek=?*') { $yedekler.Add($s.Substring(6)) }
         elseif ($s -like 'yedekozet=?*') { $yedekOzetleri.Add($s) }
         elseif ($s -eq 'ini=yeni') { $iniBizim = $true }
         elseif ($s -like 'dosya=?*') {
+            # Eski yedeklerin geri yüklenmesi için dosya adları gereklidir.
+            $ad = $s.Substring(6).Replace('\','/')
+            if (!$yedekVar -and $ad -match '^OptiScaler64/(.+)$' -and $eskiNr.ContainsKey($Matches[1])) { continue }
             $onceki[$s.Substring(6)] = $true
             $kurulanlar.Add($s.Substring(6))
         }
         elseif ($s -like 'guncelleme=?*') { $guncellemeler.Add($s.Substring(11)) }
         elseif ($s -match '^ozet=([a-f0-9]{64}) \*(.+)$') {
+            $ad = $Matches[2].Replace('\','/')
+            if ($ad.StartsWith('OptiScaler64/', [StringComparison]::OrdinalIgnoreCase) -and
+                $eskiNr.ContainsKey($ad.Substring('OptiScaler64/'.Length))) { continue }
             if ($ozetler.ContainsKey($Matches[2])) { Hata 'Aynı dosya için birden fazla kurulum özeti var.' }
             $ozetler.Add($Matches[2], $Matches[1])
         }
@@ -495,7 +506,6 @@ Get-ChildItem -LiteralPath (Join-Path $paket 'OptiScaler') -Filter '*.dll' -File
 
 Kopyala (Join-Path $paket 'MochizukiNrRuntime.dll') "$h\MochizukiNrRuntime.dll"
 KlasorKopyala (Join-Path $paket 'dlssnr-amd') "$h\dlssnr-amd"
-foreach ($copy in $nrCopies) { Kopyala $copy.Source (Join-Path $h $copy.Target) }
 # OpenFG ve OpenSR (OpenNeuralRendering, kaynaktan derlendi): 64-bit OptiScaler'ın yanına.
 foreach ($rt in @(@('OpenFgRuntime.dll', 'openfg'), @('OpenSrRuntime.dll', 'opensr'))) {
     $rtDll = Join-Path $paket $rt[0]
@@ -543,6 +553,7 @@ foreach ($eski in 'd3d9.dll','dxgi.dll','opengl32.dll') {
     }
     $ozetler.Remove($eski)
 }
+Remove-LmRetired $eskiNr $satirlar -X86
 # Activate the bridge only after the matching host and runtime have been verified.
 Kopyala (Join-Path $paket "x86\$kopru") $kopru
 # Preserve the original digest across later user edits. Upgrading must not claim those edits.
@@ -555,7 +566,7 @@ $icerik = @("# Lemmylevni 2.1.22 kurulumu, son: $tarih", "ini=$(if ($iniBizim) {
           ($kurulanlar | Sort-Object -Unique | ForEach-Object { "dosya=$_" }) +
           ($guncellemeler | Sort-Object -Unique | ForEach-Object { "guncelleme=$_" }) +
           ($ozetler.Keys | Sort-Object | ForEach-Object { "ozet=$($ozetler[$_]) *$_" })
-DosyaYaz $kayit { param($yol) [IO.File]::WriteAllLines($yol, $icerik, [Text.UTF8Encoding]::new($false)) }
+DosyaYaz $kayit { param($yol) [IO.File]::WriteAllLines($yol, $icerik, [Text.UTF8Encoding]::new($false)) } -once $kayitOzeti
 Complete-LmChanges
 
 Yaz ''

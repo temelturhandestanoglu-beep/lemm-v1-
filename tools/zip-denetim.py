@@ -56,7 +56,7 @@ def main(argv):
                 problems.append(f'invalid or duplicate manifest row: {name}')
             listed[name] = digest.upper()
         files = [n for n in names if not n.endswith('/') and n != 'SHA256SUMS.txt']
-        if sha('\n'.join(sorted(files)).encode('utf-8')).lower() != '8bc7407dc63159fb80fdcae6fa68109ff99bfb58e9982e1aa8948cda7867bfb7':
+        if sha('\n'.join(sorted(files)).encode('utf-8')).lower() != 'd68d7971059346bb1c280c311a6a7ef7092786e9b884007a9cc89ff1a586bfba':
             problems.append('unreviewed 2.1.22 path list')
         if set(listed) != set(files):
             problems.append('SHA256SUMS.txt and the ZIP list different files')

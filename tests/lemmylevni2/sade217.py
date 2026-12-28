@@ -128,6 +128,8 @@ def from_ci(path, base):
                 require(marker in data and marker in old_dll, f'{name}: missing {marker!r}')
         for marker in GONE:
             require(all(marker not in data for data in files.values()), f'Removed marker: {marker!r}')
+        files[full.layout222.RECEIPT] = ci.read(full.layout222.RECEIPT)
+        require(digest(files[full.layout222.RECEIPT]) == full.layout222.PIN, 'retirement pin')
         for name in INSTALLER | {'kurulum/Recovery.ps1'}:
             files[name] = ci.read(name)
             folder = TOOLS if name.endswith('amd-presr.ps1') else TOOLS.parent / 'lemmylevni'
@@ -147,6 +149,7 @@ def from_ci(path, base):
         # The published package holds identical shaders once, the installer writes the copies its index lists.
         old, copies, same, wrong = set(base.namelist()), full.aliases(base), 0, []
         for name in names:
+            require(name not in full.RETIRED, f'obsolete CI file: {name}')
             if name in files or name == SUMS:
                 continue
             source = name if name in old else copies.get(name)
@@ -156,7 +159,7 @@ def from_ci(path, base):
                 wrong.append(f'CI file differs from the published one: {name}')
             else:
                 same += 1
-        network = {n for n in old | set(copies) if n.startswith('dlssnr-amd/')} - set(full.MODELS)
+        network = {n for n in old | set(copies) if n.startswith('dlssnr-amd/')} - set(full.MODELS) - full.RETIRED
         wrong += [f'CI did not make a published network file: {n}' for n in sorted(network - set(names))]
         for line in wrong[:40]:
             print(line)
@@ -185,8 +188,13 @@ def verify(base_path, ci_path, runtimes, out):
             expected[name] = kind
         required = INSTALLER | set(BASE) | {SUMS, INI, SOURCE_LIST} | set(RUNTIMES)
         optional = BRIDGE | {n for n in names if is_runtime(n) and n.endswith('.spv')}
-        added = {'kurulum/Recovery.ps1'} | full.NEW_TILES
-        removed = full.RETIRED
+        aliases = full.aliases(base)
+        active_targets = set(aliases) - full.RETIRED
+        require(len(active_targets) == 27, 'unexpected number of resolved shader dependencies')
+        added = {'kurulum/Recovery.ps1', full.layout222.RECEIPT} | full.NEW_TILES | active_targets
+        for target in active_targets:
+            files[target] = base.read(aliases[target])
+        removed = full.RETIRED & names
         require(expected == ({n: '~' for n in required} | {n: '?' for n in optional} |
                              {n: '+' for n in added} | {n: '-' for n in removed}), 'Invalid 2.1.22 delta list')
         actual = set(final.namelist())
@@ -215,6 +223,8 @@ def download(copy, full_path):
 
 
 def check(names, read):
+    full.verify_layout(set(names) - {SUMS})
+    require(digest(read(full.layout222.RECEIPT)) == full.layout222.PIN, 'retirement index changed')
     rdna4_219.verify_files(names, read)
     require(len(names) == len({n.casefold() for n in names}), "Ambiguous entry")
     listed = rows(read(SUMS))

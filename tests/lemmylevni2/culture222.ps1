@@ -34,10 +34,10 @@ try {
         if ([cultureinfo]::CurrentCulture.Name -cne $culture -or [cultureinfo]::CurrentUICulture.Name -cne $culture) { throw 'Culture not set' }
         if ($Package) {
             $full = Get-LmPackageIndex (Resolve-Path -LiteralPath $Package).ProviderPath
-            if ($full.Count -ne 2005) { throw "Wrong 2.1.22 file count $($full.Count)" }
+            if ($full.Count -ne 1336) { throw "Wrong 2.1.22 file count $($full.Count)" }
         }
         # Only this disposable one-file fixture uses a different pin.
-        . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $repo 'lemmylevni/Recovery.ps1')).Replace('8bc7407dc63159fb80fdcae6fa68109ff99bfb58e9982e1aa8948cda7867bfb7',$pin)))
+        . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $repo 'lemmylevni/Recovery.ps1')).Replace('d68d7971059346bb1c280c311a6a7ef7092786e9b884007a9cc89ff1a586bfba',$pin)))
         foreach ($h in $hash,$hash.ToLowerInvariant()) {
             $row = "$h *dlssnr-amd/MIXi.spv"
             [IO.File]::WriteAllText($idx, "$row`r`n",$utf)

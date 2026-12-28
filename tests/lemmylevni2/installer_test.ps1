@@ -15,30 +15,24 @@ function RunInstaller([string[]]$arguments) {
     & (Join-Path $Package 'KUR.bat') @arguments | Out-Host
     return $LASTEXITCODE
 }
-function CheckNrCopies([string]$base, [string]$arch) {
+function CheckNrPayload([string]$base, [string]$arch) {
     $nr = Join-Path $base 'dlssnr-amd'
     foreach ($shader in $verifiedShaders) {
         Check ((Hash (Join-Path $nr $shader)) -eq (Hash (Join-Path $packageNr $shader))) "$arch verified $shader"
     }
     $total = @(Get-ChildItem -LiteralPath $nr -Recurse -File -Force).Count
-    $wanted = 2324   # 2090 published + 2 black-level + 232 reviewed RDNA4 files
+    $wanted = 793   # 561 standard + 232 RDNA4
     Check ($total -eq $wanted) "$arch NR tree contains $wanted files (found $total)"
     $seen = @{}
-    $bad = @()
-    foreach ($line in [IO.File]::ReadAllLines($copyList)) {
-        $fields = $line -split '\t'
-        if ($fields.Count -ne 3 -or $fields[0] -notmatch '^[a-f0-9]{64}$') { throw "Invalid NR copy row: $line" }
-        $target = $fields[2]
-        $installed = Join-Path $nr $target
-        if ($seen.ContainsKey($target) -or
-            -not (Test-Path -LiteralPath (Join-Path $packageNr $fields[1]) -PathType Leaf) -or
-            (Test-Path -LiteralPath (Join-Path $packageNr $target)) -or
-            -not (Test-Path -LiteralPath $installed -PathType Leaf) -or
-            (Hash $installed) -ne $fields[0]) { $bad += $target }
-        $seen[$target] = $true
+    foreach ($file in Get-ChildItem -LiteralPath $packageNr -Recurse -File) {
+        $relative = $file.FullName.Substring($packageNr.Length + 1)
+        $installed = Join-Path $nr $relative
+        if ($seen.ContainsKey($relative) -or (Hash $installed) -ne (Hash $file.FullName)) {
+            throw "Missing, duplicate or damaged $arch NR payload $relative"
+        }
+        $seen[$relative] = $true
     }
-    Check ($seen.Count -eq 863 -and $bad.Count -eq 0) "$arch reconstructed NR files: $($seen.Count) distinct targets, $($bad.Count) invalid (expected 863 verified SHA256)"
-    if ($bad.Count) { Write-Host "First invalid target: $($bad[0])" }
+    Check ($seen.Count -eq $wanted) "$arch all $wanted NR files verified, including 27 former aliases"
 }
 function Ini([string]$path, [string]$section, [string]$key) {
     $in = $false
@@ -58,7 +52,7 @@ Check ($launchers.Count -eq 1 -and $launchers[0].Name -eq 'KUR.bat') 'one KUR.ba
 Check (-not (Get-ChildItem -LiteralPath $Package -File -Recurse -Filter 'Setup.*')) 'no duplicate Setup files'
 $rc = RunInstaller @('-OyunKlasoru', $root, '-Islem', 'Kaldir', '-Sessiz')
 Check ($rc -ne 0) 'unknown directory cannot be uninstalled'
-$copyList = Join-Path $Package 'kurulum\nr-copies.txt'
+$copyList = Join-Path $Package 'kurulum\nr-retired.txt'
 $packageNr = Join-Path $Package 'dlssnr-amd'
 $verifiedShaders = @('shaders\renodx\renodx_il.spv', 'shaders\renodx\renodx_il_ga.spv')   # as published
 # No shader changes since 2.1.19. Check all eight against the published package on both architectures.
@@ -79,7 +73,7 @@ foreach ($fault in @('missing', 'modified')) {
         if ($fault -eq 'missing') {
             Remove-Item -LiteralPath $copyList -Force
         } else {
-            # Keep valid TSV, line endings and length. Change a single checksum digit.
+            # Keep valid hash syntax, line endings and length. Change a single checksum digit.
             $mutated = $listBytes.Clone()
             $offset = if ($mutated[0] -eq 0xef) { 3 } else { 0 }
             $mutated[$offset] = if ($mutated[$offset] -eq 48) { 49 } else { 48 }
@@ -100,7 +94,7 @@ Copy-Item $x86 (Join-Path $game 'Game.exe')
 $rc = RunInstaller @('-OyunKlasoru', $game, '-Exe', 'Game.exe', '-Api', 'dxgi', '-Motor', 'koru', '-Sessiz')
 Check ($rc -eq 0) 'Kur.ps1 exit 0'
 $h = Join-Path $game 'OptiScaler64'
-CheckNrCopies $h 'x86'
+CheckNrPayload $h 'x86'
 Check ((Hash (Join-Path $game 'dxgi.dll')) -eq (Hash $x86)) 'proxy dxgi.dll beside the game'
 Check ((Hash (Join-Path $h 'OptiScaler.dll')) -eq (Hash (Join-Path $Package 'OptiScaler.dll'))) 'OptiScaler64\OptiScaler.dll'
 Check ((Hash (Join-Path $h 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'x86 host gets matching Mochizuki runtime'
@@ -175,7 +169,11 @@ $otherUninstaller = Join-Path $game64 'Uninstall_OptiScaler_NR.bat'
 $otherHash = Hash $otherUninstaller
 $rc = RunInstaller @('-OyunKlasoru', $game64, '-Exe', 'Game.exe', '-Motor', 'mochizuki', '-Sessiz')
 Check ($rc -eq 0) 'x64 installer exit 0'
-CheckNrCopies $game64 'x64'
+CheckNrPayload $game64 'x64'
+if ($env:RUNNER_TEMP) {
+    python -X utf8 -B "$PSScriptRoot/inventory222.py" --installed "$game64" "222-x64" "$env:RUNNER_TEMP/inventory"
+    if ($LASTEXITCODE -ne 0) { throw 'Clean inventory' }
+}
 Check ((Hash (Join-Path $game64 'MochizukiNrRuntime.dll')) -eq (Hash (Join-Path $Package 'MochizukiNrRuntime.dll'))) 'x64 game gets matching Mochizuki runtime'
 Check (@(Get-ChildItem (Join-Path $game64 'dlssnr-amd\shaders\frame-reuse') -Filter '*.spv').Count -eq 32) 'x64 game gets all Frame Reuse shaders'
 foreach ($m in @('dlssnr.bin', 'dlssnr-small.bin')) {
@@ -417,7 +415,7 @@ if ($PreviousZip) {
         $rc = RunInstaller $opts
         Check ($rc -eq 0 -and (Hash $core) -eq $newCoreHash) "$arch upgrade installed new core"
         Check ((Hash $settings) -eq $settingsHash) "$arch upgrade preserved the entire previous INI byte for byte"
-        CheckNrCopies $live "$arch upgrade"
+        CheckNrPayload $live "$arch upgrade"
         foreach ($item in @('MochizukiNrRuntime.dll', 'dlssnr-amd\dlssnr.bin', 'dlssnr-amd\dlssnr-small.bin')) {
             Check ((Hash (Join-Path $live $item)) -eq (Hash (Join-Path $Package $item))) "$arch upgraded $item"
         }
@@ -435,7 +433,7 @@ if ($PreviousZip) {
             $rc = RunInstaller $opts
             Check ($rc -eq 0 -and (Hash $core) -eq $newCoreHash) "$arch candidate installed again"
             Check ((Hash $settings) -eq $settingsHash) "$arch repeated upgrade preserved the INI"
-            CheckNrCopies $live "$arch repeated upgrade"
+            CheckNrPayload $live "$arch repeated upgrade"
         }
         # All three families of auxiliary assets must be restored through the real entry point.
         $recordPath = if ($arch -eq 'x86') { Join-Path $live 'Lemmylevni-kurulum.txt' } else { Join-Path $live 'Mochizuki-install.sha256' }
