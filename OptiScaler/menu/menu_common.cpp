@@ -3649,10 +3649,10 @@ void MenuCommon::RenderUpscalerPicker(RenderMenuContext& ctx)
             ImGui::TextDisabled("OpenSR: %s", MenuLocale::StatusText(openSrReason).c_str());
             if (state.api == API::Vulkan && !OpenSr::VkSession())
             {
-                if (ImGui::Button("Sonraki açılışta yerel OpenSR Vulkan kullan"))
+                if (ImGui::Button("Use native Vulkan for OpenSR on next launch"))
                     config->VulkanUpscaler = Upscaler::OpenSr;
             }
-            else if (ImGui::Button("OpenSR dosyalarını yeniden denetle"))
+            else if (ImGui::Button("Check OpenSR files again"))
                 OpenSr::Usable(primaryGpu.luid, true);
         }
     }
@@ -3914,9 +3914,9 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
             if (OsrInfo info {}; OpenSr::Info(info))
             {
                 if (const auto want = OpenSr::PresetFromConfig(); want != OSR_PRESET_K && info.preset == OSR_PRESET_K)
-                    ImGui::TextWrapped("Tercih %s, çalışan K. Bu dosyada istenen ağırlıklar doğrulanamadı.",
+                    ImGui::TextWrapped("Using K. The file lacks verified weights for the selected preset %s.",
                                        want == OSR_PRESET_L ? "L" : "M");
-                ImGui::TextDisabled("%s", info.backend == OSR_BACKEND_VULKAN_HOST ? "Yerel Vulkan" : "D3D12");
+                ImGui::TextDisabled("%s", info.backend == OSR_BACKEND_VULKAN_HOST ? "Native Vulkan" : "D3D12");
                 ImGui::Text("Preset %s, network %ux%u",
                             info.preset == OSR_PRESET_M   ? "M"
                             : info.preset == OSR_PRESET_L ? "L"

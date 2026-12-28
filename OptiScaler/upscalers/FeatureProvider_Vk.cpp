@@ -338,7 +338,7 @@ bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, V
             else if (state.newBackend == Upscaler::OpenSr)
             {
                 state.newBackend = Upscaler::FSR22;
-                ImGui::InsertNotification({ ImGuiToastType::Warning, 10000, "OpenSR Vulkan başlatılamadı. FSR 2.2 seçildi." });
+                ImGui::InsertNotification({ ImGuiToastType::Warning, 10000, "OpenSR could not start on Vulkan. Switched to FSR 2.2." });
             }
             else if (state.newBackend == Upscaler::OpenNrRr)
             {
