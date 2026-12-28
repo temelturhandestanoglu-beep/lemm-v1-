@@ -1,0 +1,368 @@
+// WARP comparison of the old and new post-NR filters and a test-only joint pass.
+// Inputs stand in for model output. GPU timestamps below are diagnostics on the test adapter only.
+#include "warp_history.h"
+#include <d3d12shader.h>
+#include <DirectXPackedVector.h>
+#include <array>
+#include <atomic>
+#include <bit>
+#include <chrono>
+#include <fstream>
+#include <limits>
+#include <stdexcept>
+#include <utility>
+#include "AmdPreSr.h"
+#include "joint_source.h"
+#ifdef LEMMY_GUARD_DXBC
+#include "LemmyGuardDxbc.h"
+#include "reference_dxbc.h"
+#endif
+#include "before.hpp"
+#include "current.hpp"
+#include "joined.hpp"
+
+namespace
+{
+using namespace Warp214;
+using namespace DirectX::PackedVector;
+using Bytes = std::vector<unsigned char>;
+using Clock = std::chrono::steady_clock;
+constexpr auto readState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+constexpr UINT width=144, height=56;
+
+void Programs()
+{
+    // Produce the baseline and experimental DXBC in a temporary directory only.
+#ifndef LEMMY_GUARD_DXBC
+    std::ofstream generated("reference_dxbc.h");
+    generated << "namespace ReferenceDxbc {\n";
+#endif
+    auto compile = [&](const char* symbol, const char* src, SIZE_T length, const char* title, const char* entry)
+    {
+        ComPtr<ID3DBlob> code, errors;
+        const HRESULT hr=D3DCompile(src,length,title,nullptr,nullptr,entry,"cs_5_0",0,0,&code,&errors);
+        if (FAILED(hr) && errors)
+            std::fprintf(stderr,"%s\n",static_cast<const char*>(errors->GetBufferPointer()));
+        Check(hr,title);
+        ComPtr<ID3D12ShaderReflection> reflection;
+        Check(D3DReflect(code->GetBufferPointer(),code->GetBufferSize(),IID_PPV_ARGS(&reflection)),"reflection");
+        D3D12_SHADER_DESC desc {};
+        Check(reflection->GetDesc(&desc),"program metadata");
+        std::printf("%s DXBC instructions=%u temp registers=%u (compiler metadata, not physical occupancy)\n",
+                    symbol,desc.InstructionCount,desc.TempRegisterCount);
+#ifndef LEMMY_GUARD_DXBC
+        auto data=static_cast<const unsigned char*>(code->GetBufferPointer());
+        generated << "inline constexpr unsigned char " << symbol << "[] = {";
+        for(size_t i=0;i<code->GetBufferSize();++i)
+            generated << (i%32?"":"\n") << unsigned(data[i]) << ",";
+        generated << "};\n";
+#endif
+        return code;
+    };
+    compile("GhostReduce503",Before::GhostShader503,sizeof(Before::GhostShader503)-1,"Silver #503","ReduceGhost503");
+    compile("BoilPrepare",Before::BoilFilterShader,sizeof(Before::BoilFilterShader),"NR boiling filter","Prepare");
+    compile("BoilFilter",Before::BoilFilterShader,sizeof(Before::BoilFilterShader),"NR boiling filter","Filter");
+    compile("CurrentGhost",Current::GhostShader503,sizeof(Current::GhostShader503)-1,"Silver #503","ReduceGhost503");
+    auto combined=compile("JoinedFilter",JointShader,sizeof(JointShader)-1,"joint test","Filter");
+#ifdef LEMMY_GUARD_DXBC
+    if(combined->GetBufferSize()!=sizeof(ReferenceDxbc::JoinedFilter) ||
+       std::memcmp(combined->GetBufferPointer(),ReferenceDxbc::JoinedFilter,sizeof(ReferenceDxbc::JoinedFilter)))
+        Fail("joint embedded program");
+#else
+    generated << "}\n";
+    generated.close();
+    if(!generated)Fail("write reference bytecode");
+#endif
+}
+
+struct Timing
+{
+    ComPtr<ID3D12QueryHeap> stamps;
+    ComPtr<ID3D12Resource> buffer;
+    UINT64 frequency=0, *ticks=nullptr, serial=0;
+    double gpuMs[3]{}, cpuMs[3]{};
+    unsigned samples=0;
+    void Init(Gpu& g)
+    {
+        D3D12_QUERY_HEAP_DESC d {};
+        d.Type=D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
+        d.Count=6;
+        if(FAILED(g.queue->GetTimestampFrequency(&frequency)) || !frequency)return;
+        Check(g.device->CreateQueryHeap(&d,IID_PPV_ARGS(&stamps)),"timestamps");
+        buffer=g.Buffer(6*sizeof(UINT64),D3D12_HEAP_TYPE_READBACK,D3D12_RESOURCE_STATE_COPY_DEST);
+        Check(buffer->Map(0,nullptr,reinterpret_cast<void**>(&ticks)),"timestamp map");
+    }
+    void Mark(Gpu& g,UINT index) { if(stamps)g.cmd->EndQuery(stamps.Get(),D3D12_QUERY_TYPE_TIMESTAMP,index); }
+    void Resolve(Gpu& g)
+    {
+        if(!stamps)return;
+        g.cmd->ResolveQueryData(stamps.Get(),D3D12_QUERY_TYPE_TIMESTAMP,0,6,buffer.Get(),0);
+        serial=g.value+1;
+    }
+    void Collect(Gpu& g)
+    {
+        // Check the existing validation ticket once. No extra wait, signal, flush or per-frame map.
+        const auto done=g.fence->GetCompletedValue();
+        if(!serial || done==UINT64_MAX || done<serial)return;
+        for(int i=0;i<3;++i)if(ticks[2*i+1]<ticks[2*i])return;
+        for(int i=0;i<3;++i)gpuMs[i]+=1000.*double(ticks[2*i+1]-ticks[2*i])/frequency;
+        ++samples;
+        serial=0;
+    }
+    ~Timing() { if(ticks) { D3D12_RANGE none{}; buffer->Unmap(0,&none); } }
+};
+
+struct Snapshot
+{
+    Readback rb[5];
+    std::array<Bytes,5> bytes;
+    bool used[5]{};
+    void Add(Gpu& g, UINT i, ID3D12Resource* r)
+    {
+        used[i]=r!=nullptr;
+        if(r)g.Record(g.cmd.Get(),r,readState,rb[i]);
+    }
+    template<class Filter>
+    void Capture(Gpu& g,Filter& pass,ID3D12Resource* out,bool boil)
+    {
+        Add(g,0,out);
+        Add(g,1,boil?pass.textures[Filter::LastIn].Get():nullptr);
+        Add(g,2,boil?pass.textures[Filter::LastEdit].Get():nullptr);
+        Add(g,3,boil?pass.textures[Filter::Change].Get():nullptr);
+        Add(g,4,pass.GhostActive()?pass.ghost.last.Get():nullptr);
+    }
+    void Read(Gpu& g)
+    {
+        for(UINT i=0;i<5;++i)bytes[i]=used[i]?g.Bytes(rb[i]):Bytes{};
+    }
+    bool Equal(const Snapshot& rhs,UINT frame,const char* path) const
+    {
+        constexpr const char* names[]={"output","Boiling input history","Boiling edit history","change","guide"};
+        for(UINT stage=0;stage<5;++stage)
+        {
+            const auto& a=bytes[stage];
+            const auto& b=rhs.bytes[stage];
+            if(a==b)continue;
+            if(a.size()!=b.size())Fail("stage sizes differ");
+            UINT first=0, maxByte=0;
+            double maxValue=0;
+            while(a[first]==b[first])++first;
+            for(size_t j=0;j<a.size();++j)maxByte=std::max(maxByte,UINT(std::abs(int(a[j])-int(b[j]))));
+            if(stage!=4)
+                for(size_t j=0;j<a.size();j+=2)
+                {
+                    HALF x,y;
+                    std::memcpy(&x,&a[j],2);
+                    std::memcpy(&y,&b[j],2);
+                    maxValue=std::max(maxValue,std::abs(double(XMConvertHalfToFloat(x))-XMConvertHalfToFloat(y)));
+                }
+            const UINT p=first/rb[stage].texel;
+            if(path)std::printf("DIFF %s frame=%u stage=%s x=%u y=%u byte=%u maxByte=%u maxFP16=%g\n",
+                                path,frame,names[stage],p%rb[stage].width,p/rb[stage].width,first%rb[stage].texel,
+                                maxByte,maxValue);
+            return false;
+        }
+        return true;
+    }
+};
+
+struct Scene
+{
+    ComPtr<ID3D12Resource> colour,answer,motion,depth;
+    std::vector<HALF> rgb, nr, mv;
+    std::vector<float> z;
+    void Init(Gpu& g)
+    {
+        auto make=[&](DXGI_FORMAT fmt){return g.Texture(width,height,fmt,D3D12_RESOURCE_FLAG_NONE,readState);};
+        colour=make(DXGI_FORMAT_R16G16B16A16_FLOAT);
+        answer=make(DXGI_FORMAT_R16G16B16A16_FLOAT);
+        motion=make(DXGI_FORMAT_R16G16_FLOAT);
+        depth=make(DXGI_FORMAT_R32_FLOAT);
+        rgb.resize(width*height*4); nr.resize(rgb.size()); mv.resize(width*height*2); z.resize(width*height);
+    }
+    AmdPreSr::Frame Load(Gpu& g,UINT frame)
+    {
+        AmdPreSr::Frame f {};
+        f.colour=colour.Get();
+        f.depth=frame==20?nullptr:depth.Get();
+        f.motion=frame==21?nullptr:motion.Get();
+        f.width=frame>=10 && frame<=15?119:131;
+        f.height=frame>=10 && frame<=15?43:47;
+        const bool scaled=frame>=10 && frame<=15;
+        f.afterUpscale=scaled;
+        f.guideWidth=f.motionWidth=scaled?60:f.width;
+        f.guideHeight=f.motionHeight=scaled?22:f.height;
+        f.motionScaleX=scaled?-.5f:1.f;
+        f.motionScaleY=scaled?.25f:1.f;
+        f.depthInverted=frame>=8;
+        f.jitterX=frame==18?.25f:0.f;
+        f.jitterY=-f.jitterX;
+        f.reset=frame==7 || frame==16;
+        for(UINT i=0;i<width*height;++i)
+        {
+            const UINT x=i%width,y=i/width;
+            const UINT sx=scaled?x*2:x;
+            const bool box=sx>=32 && sx<64;
+            const float ground=.1f*float(1+(y%3));
+            const float nearZ=box?.2f:ground;
+            z[i]=f.depthInverted?nearZ:1.f-nearZ;
+            if(frame==9 && sx==56)z[i]=std::numeric_limits<float>::quiet_NaN();
+            const float step=frame<8?4.f:16.f;
+            mv[2*i]=XMConvertFloatToHalf(box || frame==19?0.f:-step/f.motionScaleX*f.motionWidth/f.width);
+            mv[2*i+1]=XMConvertFloatToHalf(frame==18?1.5f:0.f);
+            if(frame==17 && x==89)mv[2*i]=0x7c00;
+            for(UINT c=0;c<3;++c)
+            {
+                const float light=frame==6?2.f:1.f;
+                const float value=light*(y<4?.025f:x==93 || y==19?.93f:x>=32 && x<64?.6f:.2f);
+                const int noise=int((7*i+11*frame+c)%5)-2;
+                rgb[4*i+c]=XMConvertFloatToHalf(value);
+                nr[4*i+c]=XMConvertFloatToHalf(value+.2f+noise*.003f);
+            }
+            rgb[4*i+3]=0x3c00;
+            nr[4*i+3]=HALF(0x3800+(i%256));
+        }
+        auto cmd=g.cmd.Get();
+        g.Upload(cmd,colour.Get(),readState,rgb.data());
+        g.Upload(cmd,answer.Get(),readState,nr.data());
+        g.Upload(cmd,motion.Get(),readState,mv.data());
+        g.Upload(cmd,depth.Get(),readState,z.data());
+        return f;
+    }
+};
+
+std::array<double,3> Replay(Gpu& g,Scene& scene,UINT mode)
+{
+    Before::BoilFilter a(g.device.Get(),true);
+    Current::BoilFilter b(g.device.Get(),true);
+    Joined::BoilFilter e(g.device.Get(),true);
+    Snapshot snapshots[3];
+    UINT* counts[]={&Before::dispatches,&Current::dispatches,&Joined::dispatches};
+    unsigned differs=0, joinedFrames=0, measured=0, changed=0;
+    unsigned ages[5]{};
+    Timing time;
+    time.Init(g);
+    // 0..3: A..D, 4: injected allocation failure before joint PSO creation, 5: switches.
+    e.injectFailure=mode==4;
+    const UINT frames=mode<4?25:12;
+    for(UINT t=0;t<frames;++t)
+    {
+        const auto f=scene.Load(g,t);
+        const UINT selection=mode==5?(t==2?0:t==4?1:t==6?2:3):std::min(mode,3u);
+        const bool ghost=(selection&1)!=0, boil=(selection&2)!=0;
+        const bool realMotion=f.motion!=nullptr;
+        const bool runGhost=realMotion && f.depth && ghost;
+        const bool runBoil=realMotion && boil;
+        e.forceSeparate=mode==5 && (t==8 || t==9);
+        const bool wantJoint=runBoil && runGhost && !e.forceSeparate && !e.injectFailure;
+        auto cmd=g.cmd.Get();
+        // Exclude initial allocation, cuts, new sizes, interruptions and switches from warm diagnostics.
+        const bool warm=mode<4 && t>=2 && t<=5;
+        auto record=[&](auto& pass,UINT i)
+        {
+            *counts[i]=0;
+            if(warm)time.Mark(g,2*i);
+            const auto start=Clock::now();
+            auto* out=pass.Record(cmd,f,scene.answer.Get(),t!=0,boil?.2f:0.f,ghost);
+            const auto elapsed=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+            if(warm)
+            {
+                time.Mark(g,2*i+1);
+                time.cpuMs[i]+=elapsed;
+            }
+            if(!t)std::printf("mode=%u route=%u first record including setup %.3f ms\n",mode,i,elapsed);
+            const UINT expected=2*UINT(runBoil)+UINT(runGhost)-UINT(i==2 && wantJoint);
+            if(*counts[i]!=expected || pass.GhostActive()!=runGhost || pass.GhostFailed() ||
+               (out==scene.answer.Get())!=(expected==0))
+                Fail("dispatch count, fallback or actual eligibility");
+            snapshots[i].Capture(g,pass,out,runBoil);
+        };
+        record(a,0);
+        record(b,1);
+        record(e,2);
+        if(wantJoint)++joinedFrames;
+        if(warm){ time.Resolve(g); ++measured; }
+        g.Run();
+        if(warm)time.Collect(g);
+        if(runBoil || runGhost)
+        {
+            ID3D12CommandList* lists[]={cmd};
+            a.Submitted(g.queue.Get(),1,lists);
+            b.Submitted(g.queue.Get(),1,lists);
+            e.Submitted(g.queue.Get(),1,lists);
+            g.Wait(); // Test fixture releases the list and its readbacks before reuse.
+        }
+        for(auto& snap:snapshots)snap.Read(g);
+        if(!snapshots[0].Equal(snapshots[1],t,"independent"))
+            Fail("regression against d0cff78");
+        if(!snapshots[1].Equal(snapshots[2],t,differs?nullptr:"joint"))
+        {
+            if(!wantJoint && !differs)Fail("fallback differs");
+            ++differs;
+        }
+        if(mode==0 && t==0)
+        {
+            snapshots[1].bytes[0][2]^=1;
+            if(snapshots[0].Equal(snapshots[1],t,nullptr))Fail("undetected one-byte fault");
+            snapshots[1].bytes[0][2]^=1;
+        }
+        const auto& output=snapshots[1].bytes[0];
+        const auto& packed=snapshots[1].bytes[4];
+        for(UINT y=0;y<height;++y)for(UINT x=0;x<width;++x)
+        {
+            const UINT pixel=y*width+x;
+            if(std::memcmp(output.data()+8*pixel+6,&scene.nr[4*pixel+3],2))Fail("alpha");
+            const bool different=std::memcmp(output.data()+8*pixel,&scene.nr[4*pixel],8)!=0;
+            if(x>=f.width || y>=f.height)
+            {
+                if(different)Fail("padding changed");
+                continue;
+            }
+            if(runGhost)
+            {
+                const auto age=packed[8*(y*f.width+x)]&7;
+                if(age>4)Fail("age outside 0..4");
+                ++ages[age];
+                if(mode==1 && t<6 && bool(age)!=different)Fail("age/change mask");
+            }
+            changed+=different;
+        }
+    }
+    if((mode==0 && changed) || (mode==4 && !e.jointFailed) || (mode==3 && !joinedFrames))
+        Fail("incomplete replay");
+    if(mode==1)for(auto n:ages)if(!n)Fail("missing timer phase");
+    std::printf("mode=%u frames=%u old/current bit exact, alpha and padding retained, changed=%u "
+                "ages=%u/%u/%u/%u/%u joint=%u mismatched=%u %s\n",mode,frames,changed,
+                ages[0],ages[1],ages[2],ages[3],ages[4],joinedFrames,differs,
+                differs?"joint rejected":"comparison passed");
+    std::array<double,3> means;
+    means.fill(std::numeric_limits<double>::quiet_NaN());
+    if(measured && time.samples)
+        for(int i=0;i<3;++i)
+        {
+            means[i]=time.gpuMs[i]/time.samples;
+            std::printf("WARP diagnostic only mode=%u route=%d warm CPU record %.4f ms GPU interval %.4f ms n=%u\n",
+                        mode,i,time.cpuMs[i]/measured,means[i],time.samples);
+        }
+    return means;
+}
+} // namespace
+
+int main()
+{
+    Programs();
+    Gpu g;
+    g.Init(true,true);
+    if(!g.gpuBased)Fail("GPU-based validation unavailable");
+    Scene scene;
+    scene.Init(g);
+    std::array<double,3> times[6];
+    for(UINT i=0;i<6;++i)times[i]=Replay(g,scene,i);
+    if(std::isfinite(times[3][2]))
+        std::printf("WARP diagnostic GPU intervals ms, no game or FPS inference. A change=%.5f B change=%.5f "
+                    "B-A=%.5f D-C=%.5f E-D=%.5f\n",times[0][1]-times[0][0],times[1][1]-times[1][0],
+                    times[1][1]-times[0][1],times[3][1]-times[2][1],times[3][2]-times[3][1]);
+    g.Messages();
+    if(g.warnings)Fail("D3D12 warning");
+    std::puts("PASS WARP independent chain and fallback. Joint results are experimental only.");
+}
