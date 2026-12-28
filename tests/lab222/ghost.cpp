@@ -3,9 +3,18 @@
 #include "tests/superior_ghost_field.cpp"
 #undef main
 
-int main()
+int main(int argc, char** argv)
 {
-    const int upstream = upstream_main();
+    // Never leave a Windows error dialog waiting for the unattended runner.
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    if (argc != 2)
+        return 3;
+    if (std::strcmp(argv[1], "upstream") == 0)
+        return upstream_main(); // untouched pinned harness, one WARP device per process
+    if (std::strcmp(argv[1], "road") != 0)
+        return 3;
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    std::puts("Initializing WARP for road scenes");
     Gpu g;
     g.Init();
     Size(640,360);
@@ -21,6 +30,7 @@ int main()
                     p.mx = p.box ? 0.f : float(-speed);
                     return p;
                 };
+                std::printf("Start reverse=%d z=%.3f step=%d, 22 frames\n", reverse, depth, speed);
                 const auto r = Run(g, road, 22, reverse);
                 int marked = 0, truth = 0, stray = 0, persistence = 0;
                 for (int y = 0; y < QH; ++y)
@@ -42,6 +52,5 @@ int main()
                 std::printf("ROAD reverse=%d z=%.3f step=%d truth=%d marked=%d stray=%d age_samples=%d\n",
                             reverse, depth, speed, truth, marked, stray, persistence);
             }
-    if (g.Errors() || g_fail != 0 && !upstream) return 3;
-    return upstream;
+    return g.Errors() || g_fail ? 3 : 0;
 }
