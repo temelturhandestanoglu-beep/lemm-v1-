@@ -15,8 +15,10 @@ for api in ('dx', 'dx9', 'vk', 'gl'):
     assert 'LemmyBench222::GamePresent(' in (opti / f'menu/menu_overlay_{api}.cpp').read_text()
 assert present.index('Compose(back, backState, result') < present.index('mochizuki->SubmitOwnLists(') < present.index(
     'Divider222::CheckFrame(') < present.index('divider.Submit(') < present.index('Check(queue->Signal(fence.Get(), ++serial))')
-assert 'LemmyBench222::ModelReady(bench)' in present
-assert 'LemmyBench222::ModelReady(bench)' in (opti/'dlssnr/amd/AmdBridge.cpp').read_text()
+backend=(opti/'dlssnr/backend/MochizukiBackend.cpp').read_text()
+assert present.index('LemmyBench222::ModelResult(bench') > present.index('mochizuki->SubmitOwnLists(')
+assert 'LemmyBench222::ModelReady(bench)' not in (opti/'dlssnr/amd/AmdBridge.cpp').read_text()
+assert backend.index('LemmyBench222::ModelResult(observation.bench') > backend.index('retireRc = api->retireOnQueue')
 assert (opti/'dlssnr/DlssNr_Menu.cpp').read_text().count('Divider222::Controls();') == 2
 vk = (opti / "hooks/Vulkan_Hooks.cpp").read_text()
 hook = vk[vk.index("VALIDATE_HOOK(hkvkQueuePresentKHR,"):vk.index("VALIDATE_HOOK(hkvkCreateSwapchainKHR,")]
@@ -192,7 +194,31 @@ int main(){
         assert(m.Finish(&s) && s.run.generated==2*s.run.count);
     }
     std::cout<<"PASS exact source/stage, 90s, model warm-up, real/generated, low 1%, P99, top 3, pauses, clock, loss, dynamic, concurrency\n";
+    Report invalid{};
+    invalid.count=1800; invalid.elapsed=Duration; invalid.fps=20;
+    invalid.changed=true;
+    assert(Text(invalid).find("Gerçek FPS")==std::string::npos);
+    for(unsigned test=0;test<8;test++){
+        assert(m.Begin(Source::Base,100,false,false,true));
+        auto token=m.Token();
+        m.Model(old,200,true,false,1,100,80,0);
+        m.Reject(token);
+        assert(!m.Start());
+        m.Model(token,300,true,true,1,100,80,0);
+        assert(m.Start()==300+Settle);
+        m.Model(token,m.Start(),true,true,1,100,80,0);
+        if(test==1)m.Reject(token);
+        else m.Model(token,m.Start()+7,test!=2,false,test==3?2:1,test==4?110:100,test==5?40:80,test==6?1:0);
+        assert(m.Finish(&s));
+        assert(s.run.changed==(test>=1&&test<=6) && s.run.delayed==1);
+    }
     Setup setup{}; setup.source=Source::Base;
+    auto changed=setup;
+    changed.ghost=true;assert(changed!=setup);changed=setup;
+    changed.boiling=.2f;assert(changed!=setup);changed=setup;
+    changed.temporal=true;assert(changed!=setup);changed=setup;
+    changed.grid=1;assert(changed!=setup);changed=setup;
+    changed.int4=true;assert(changed!=setup);
     panel.phase=Phase::Armed;
     panel.Update(setup,true,100);
     assert(!meter.Active());

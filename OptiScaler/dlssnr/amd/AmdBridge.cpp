@@ -1327,7 +1327,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // input, stale crop or reset cannot seed it. Keep the runtime's own depth routing unchanged.
     bool ghost503Ready = false;
     const bool ghost503Enabled = mochizuki && cfg.MochizukiGhost503.value_or_default();
-    if (ghost503Enabled && cfg.MochizukiInt4.value_or_default() &&
+    if (ghost503Enabled && cfg.MochizukiTemporal.value_or_default() && cfg.MochizukiInt4.value_or_default() &&
         cfg.MochizukiUseDepth.value_or_default() && cfg.MochizukiApplyModel.value_or_default() &&
         renderWidth && renderHeight && haveFlags && !foveated && !continuity.keep && !f.reset && f.motion &&
         f.depth && f.depth != f.colour && f.depth != f.motion && scaleXKnown && scaleYKnown &&
@@ -1395,15 +1395,33 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if (boil->Changed())
         stabilizer->Invalidate();
     const float stabilizerStrength = cfg.MochizukiStabilizerStrength.value_or_default();
-    DlssNr::Status222::monitor.Publish(statusTicket, [&] {
+    if (ghost503Enabled)
+        DlssNr::Status222::monitor.Cover(statusTicket, false, boil->LastCompleted());
+    if (bench || DlssNr::Status222::monitor.Wanted())
+    {
         using namespace DlssNr::Status222;
         Sample entry { afterUpscale ? Path::After : Path::Before, f.width, f.height, replacement != nullptr,
                        f.depth != nullptr, f.motion && (afterUpscale ? f.postMotionConfirmed : (scaleXKnown && scaleYKnown && haveFlags &&
                            ((flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared))), foveated, false, ghost503Enabled,
                        in.ghost503Ready != nullptr, ghost503Ready, boil->GhostActive(), boil->GhostHistory(),
                        boil->GhostActive() && boilStrength > 0, runSerial };
-        return View { entry, GetTickCount64() };
-    });
+        entry.barriers = Blockers(cfg.MochizukiTemporal.value_or_default(), cfg.MochizukiApplyModel.value_or_default(),
+            cfg.MochizukiInt4.value_or_default(), cfg.MochizukiUseDepth.value_or_default(), continuity.keep,
+            f.reset, boil->GhostFailed(), false);
+        entry.Confirm({ replacement ? Output::Recorded : Output::Failed });
+        entry.fenceValue = boil->GhostTicket();
+        View view { entry, GetTickCount64(), statusTicket };
+        if (replacement && mochizuki)
+        {
+            // StartBackend installs only Mochizuki. SR records a split list and submits it later.
+            static_cast<DlssNr::Backend::MochizukiBackend*>(b)->ObserveRecord(cmd, view, bench);
+        }
+        else
+        {
+            monitor.Publish(statusTicket, [&] { return view; });
+            if (bench) LemmyBench222::meter.Reject(bench);
+        }
+    }
     const float stabilizerThreshold = cfg.MochizukiStabilizerThreshold.value_or_default();
     if (replacement && !afterUpscale && stabilizerStrength > 0 && !stabilizerFailed)
     {
@@ -1493,8 +1511,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     uint64_t missedCalls = 0;
     if (replacement && trace.Result(runSerial, missedCalls))
         LOG_INFO("NR continuity: bridge calls without replacement before first result={}", missedCalls);
-    if (bench && replacement)
-        LemmyBench222::ModelReady(bench);
     if (replacement && afterUpscale)
     {
         // Nothing is substituted here: the upscaler has already run. The caller writes this into

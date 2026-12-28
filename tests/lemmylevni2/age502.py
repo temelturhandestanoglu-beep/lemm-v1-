@@ -37,7 +37,7 @@ logical = (nr/'submission/LogicalList.h').read_text(encoding='utf-8-sig')
 cut_src = (nr/'backend/MochizukiEvaluateCut.h').read_text(encoding='utf-8-sig')
 cpp = mocks + logical[logical.index('namespace DlssNr::Submission'):] + '\n#include <mutex>\n'
 cpp += cut(cut_src, 'using EnqueueNetworkFn', '// QI for ILogicalCommandList')
-cpp += cut(cut_src, 'inline void SetPendingEnqueue(', 'struct EnqueueDiagnostic')
+cpp += cut(cut_src, 'inline uint64_t SetPendingEnqueue(', 'struct EnqueueDiagnostic')
 cpp += r"""
 #include "dlssnr/backend/Continuity.h"
 using namespace DlssNr::Submission;
@@ -67,7 +67,8 @@ int main() {
         auto ticket=std::make_shared<ReadbackTicket>();
         assert(first.TrackReadback(ticket,&device.ring));
         Trace t {++serial,0,0,0,0,unsigned(first.Generation()),++cases,0};
-        SetPendingEnqueue(&device,&t,enqueue,nullptr,&a,&q);
+        const auto reservation=SetPendingEnqueue(&device,&t,enqueue,nullptr,&a,&q);
+        assert(reservation && Pending().receipt.load()!=reservation+2);
         assert(other.Close()==S_OK && first.Close()==S_OK);
         t.close=++serial;
         assert(!ticket->Ready(true) && !ticket->Ready(false));
@@ -89,6 +90,7 @@ int main() {
         } else {
             t.submit=++serial;
             assert(first.Execute(&q,between,static_cast<ID3D12CommandList*>(&a))==S_OK);
+            assert(Pending().receipt.load()==reservation+2); // submitted but no GetLastError proof
             assert(t.calls==1 && !ticket->Ready(true));
             ++submits;
             if(reuse) {

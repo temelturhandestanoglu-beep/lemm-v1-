@@ -119,6 +119,7 @@ class BoilFilter
     Microsoft::WRL::ComPtr<ID3D12Fence> fence;
     Microsoft::WRL::ComPtr<ID3D12CommandQueue> owner;
     UINT64 submitted = 0;
+    mutable UINT64 observedFence = 0; // renderer only, the same value already read for slot retirement
     // nullptr = safe to inspect the fence. The callback claims a matching list by replacing it with
     // this object's address. A failed signal leaves the slot claimed, so no unproven reuse is possible.
     std::atomic<void*> pending { nullptr };
@@ -174,6 +175,7 @@ class BoilFilter
         const auto completed = fence ? fence->GetCompletedValue() : 0;
         if (completedValue)
             *completedValue = completed;
+        observedFence = completed;
         return completed != UINT64_MAX && (drain ? completed == submitted : submitted - completed < kSets);
     }
     Resource Make(UINT w, UINT h, DXGI_FORMAT format)
@@ -268,6 +270,8 @@ class BoilFilter
         }
     }
 
+    UINT64 LastCompleted() const noexcept { return observedFence; }
+    UINT64 GhostTicket() const noexcept { return usedGhost ? lastGhostUse : 0; }
     bool GhostActive() const { return usedGhost; }
     bool GhostHistory() const { return usedHistory503; }
     bool GhostFailed() const { return ghostFailed; }

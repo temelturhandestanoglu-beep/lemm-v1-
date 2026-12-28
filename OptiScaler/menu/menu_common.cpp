@@ -12355,7 +12355,7 @@ void MenuCommon::TickBenchmark222(RenderMenuContext& ctx)
             source = Source::Base;
     }
     const auto* f = ctx.currentFeature;
-    const bool neural = c->DlssNrEnabled.value_or_default() &&
+    const bool neural = c->DlssNrEnabled.value_or_default() && c->MochizukiApplyModel.value_or_default() &&
                         DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki;
     LemmyBench222::panel.Update({
         source, f ? unsigned(f->DisplayWidth()) : unsigned(std::max(0.f, ctx.io.DisplaySize.x)),
@@ -12369,7 +12369,13 @@ void MenuCommon::TickBenchmark222(RenderMenuContext& ctx)
                                source == Source::Open && OpenFG::PacerDynamic(), neural,
         c->DlssNrPresent.value_or_default(), c->MochizukiOriginalModel.value_or_default(),
         c->MochizukiExperimental.value_or_default(), c->MochizukiRenoFastUseExtrapolation.value_or_default(),
-        Divider222::control.Enabled()
+        Divider222::control.Enabled(), c->MochizukiGhost503.value_or_default(), c->MochizukiApplyModel.value_or_default(),
+        c->MochizukiTemporal.value_or_default(), c->MochizukiInt4.value_or_default(), c->MochizukiAco.value_or_default(),
+        c->MochizukiJitterHistory.value_or_default(), c->MochizukiUseDepth.value_or_default(),
+        c->MochizukiFrameReuse.value_or_default(), c->DlssNrEnabled.value_or_default(),
+        c->MochizukiBoilFilter.value_or_default(), c->MochizukiHistoryStrength.value_or_default(),
+        c->MochizukiStabilizerStrength.value_or_default(), c->NrFoveation.value_or_default(),
+        c->MochizukiHistoryPrecision.value_or_default(), c->MochizukiRenoPasses.value_or_default()
     }, _isVisible, LemmyBench222::Now());
 }
 

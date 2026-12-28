@@ -107,6 +107,24 @@ int main(){
    io.AddKeyEvent(ImGuiKey_Tab,true); draw(true);io.AddKeyEvent(ImGuiKey_Tab,false);draw(false);
    assert(c.OpenFGEnabled.value_as_chosen()==false && c.OpenFGEnabled.value()==true);
  }
+ // Real depth and motion but temporal disabled is actionable on every path.
+ for(auto path : {Path::Present,Path::Before,Path::After}){
+   s.path=path;s.realDepth=true;s.motion=true;s.foveated=false;
+   s.eligible=path!=Path::Present;s.accepted=false;s.recorded=false;
+   c.MochizukiTemporal=false;
+   tick+=250;monitor.Read(tick);
+   monitor.Publish(epoch,[&]{return View{s,tick};});
+   monitor.Observe({epoch,tick,120,1,0,4,2,3,false});
+   for(auto locale:{"en","tr"})for(bool basic:{true,false})for(float scale:{1.f,1.75f}){
+      io.FontGlobalScale=scale;
+      MenuLocale::code=locale;
+      const auto output=draw(basic);
+      contains(output,locale[0]=='e'?"Enable temporal history for #503.":"#503 için Zamansal geçmişi açın.");
+      for(const char* generic:{"#503 waiting","#503 doğrulanmış","#503 was not accepted","#503 kabul edilmedi"})
+          assert(output.find(generic)==output.npos);
+   }
+ }
+ MenuLocale::code="en";c.MochizukiTemporal=true;
  st.openFgActive=true;contains(draw(false),"A  ->  C 2160p");
  st.activeFgInput=FGInput::NvngxFG; st.activeFgNvngx=FGNvngxReplacement::OpenFG;
  contains(draw(false),"Real FPS 74.5"); st.activeFgInput=FGInput::Upscaler;
@@ -115,10 +133,34 @@ int main(){
  c.DlssNrEnabled=false; contains(draw(false),"NR off");
  MenuLocale::code="tr";contains(draw(false),"Etkin ayarlar");
  ImGui::DestroyContext();
- assert(!monitor.Read(2600).valid && !monitor.Read(2600).modelKnown);
+ tick=1600;
+ assert(!monitor.Read(3600).valid && !monitor.Read(3600).modelKnown);
  s.realDepth=true;s.eligible=true;s.accepted=true;s.recorded=true;
+ s.Confirm(Result(true,true,false,701,701,701,0));s.fenceValue=321;
+ assert(s.receipt.Valid());
+ for(unsigned pass=0;pass<3;++pass) {
+    auto test=s;test.path=static_cast<Path>(pass);test.history=true;
+    auto reasons=[&](){auto view=View{test,0,epoch,true};return GhostReasons(view);};
+    test.barriers=Blockers(false,true,true,true,false,false,false,false);
+    assert(reasons()==TemporalOff);
+    test.barriers=Blockers(false,false,false,false,true,true,true,true);
+    assert(reasons()==(TemporalOff|ModelOff|NoSilver|DisabledDepth|Cropped|Cut|ResourceError|DirectionUnknown));
+    test.barriers=0;
+    test.Confirm(Result(true,false,true,1,1,0,0)); assert(reasons()==Bypassed);
+    test.Confirm(Result(true,false,false,1,1,1,0)); assert(reasons()==Unverified);
+    test.Confirm(Result(true,true,false,2,1,1,0)); assert(reasons()==Unverified);
+    test.Confirm(Result(true,true,false,2,2,1,1)); assert(reasons()==Delayed && test.result);
+    test.Confirm(Result(false,false,false,1,1,1,0)); assert(reasons()==NoResult);
+    test.Confirm(Result(true,true,false,3,3,3,0)); assert(reasons()==0);
+    test.recorded=false; assert(reasons()==Busy);
+    test.accepted=false; assert(reasons()==Unconfirmed);
+ }
+ s.path=Path::Present;
  monitor.Publish(epoch,[&]{return View{s,2700};});
  assert(GhostReasons(monitor.Read(2900))==FirstFrame);
+ monitor.Cover(epoch,false,321);monitor.Cover(epoch,true,UINT64_MAX);monitor.Cover(epoch,true,320);
+ monitor.Cover(epoch-1,true,322);assert(!monitor.Read(2900).frame.completed);
+ monitor.Cover(epoch,true,321);assert(monitor.Read(2900).frame.completed);
  s.history=true;s.combined=true;
  monitor.Publish(epoch,[&]{return View{s,3000};});
  assert(!GhostReasons(monitor.Read(3001)));

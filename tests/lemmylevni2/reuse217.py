@@ -25,6 +25,9 @@ cpp = r"""
 #include "MochizukiNrApi.h"
 #include "MochizukiNrControls.h"
 #include "Continuity.h"
+#include "../Status222.h"
+#include "../../misc/Benchmark222.h"
+namespace Status222=DlssNr::Status222;
 #include <cassert>
 #include <cstring>
 #include <memory>
@@ -44,6 +47,8 @@ using ID3D12CommandList=ID3D12GraphicsCommandList;
 struct ID3D12CommandQueue { void AddRef(){} void Release(){} };
 bool SameObject(void* a,void* b){return a==b;}
 namespace MochizukiCut {
+    struct Proof { std::atomic<uint64_t> receipt{0}; };
+    Proof& Pending(){static Proof p;return p;}
     void ClearPendingEnqueueIf(void*,void*){}
     void ClearPendingEnqueueIfSubmitted(UINT,ID3D12CommandList* const*){}
 }
@@ -76,6 +81,7 @@ struct Backend {
     DlssNr::Continuity::Monitor continuity;
     struct Api {
         MochizukiNrApi table{};
+        PFN_MochizukiNrGetFrameOrigin getFrameOrigin=nullptr;
         unsigned exposureMask=0;
         bool anyQueue=false;
         std::atomic<bool> discardExposure=false;
@@ -120,6 +126,7 @@ struct Backend {
     ID3D12Resource* RecordProducer(void*,void*,void*){std::abort();}
     ID3D12Resource* FinishRecord(void*,void*,void*){return failedSplit?nullptr:&game;}
     void SetStatus(const char*){}
+    @origin@
     @hooks@
     void arm(){pendingJobInfo={this,cmd};pendingList=cmd;}
     ID3D12Resource* record(const AmdPreSr::Frame& frame){
@@ -350,14 +357,54 @@ int main(){
     b.api->table.Retire=[](void*,void*)->int32_t{return MZ_NR_OK;};
     b.arm();b.Submitted(nullptr,2,lists);
     assert(!b.pendingJobInfo.job && b.record(f) && !b.info.reset);
+    for(int fault=0;fault<10;++fault) {
+        using namespace DlssNr::Status222;
+        static int test;
+        test=fault;
+        Backend probe;
+        probe.api->table.Retire=[](void*,void*)->int32_t{return test==7 ? MZ_NR_FAILED : MZ_NR_OK;};
+        if(fault!=5)probe.api->getFrameOrigin=[](void*,void*,MochizukiNrFrameOrigin* out){
+            out->current_id=test==6?40:41;
+            out->source_id=test==1?40:41;out->age=test==1?1:0;return 0;
+        };
+        monitor.Clear();
+        auto epoch=monitor.Ticket();
+        auto& meter=LemmyBench222::meter;
+        assert(meter.Begin(LemmyBench222::Source::Base,10,false,false,true));
+        probe.arm();probe.pendingJobInfo.inputId=41;probe.pendingJobInfo.modelEnabled=test!=8;
+        probe.pendingJobInfo.reservation=8;
+        MochizukiCut::Pending().receipt=test==2?8+3:test==3?8+1:test==4?16+4:8+4;
+        auto stamp=GetTickCount64();monitor.Read(stamp);
+        Sample row;row.width=100;row.height=50;
+        probe.ObserveRecord(&list,View{row,stamp,epoch},meter.Token());
+        probe.Submitted(nullptr,1,lists);
+        assert(!meter.Start() && !monitor.Read(stamp).valid);
+        if(test==9)monitor.Clear();
+        probe.Submitted(nullptr,2,lists);
+        const auto state=monitor.Read(GetTickCount64());
+        assert(state.valid==(test!=9));
+        assert((meter.Start()!=0)==(test<2));
+        if(test!=9){
+            const auto &r=state.frame.receipt;
+            assert(r.Valid()==(test<2));
+            if(test==0) assert(r.output==Output::Current);
+            if(test==1) assert(r.output==Output::Delayed && r.source==40);
+            if(test==2||test==8)assert(r.output==Output::Bypass);
+        }
+        assert(meter.Finish(nullptr));
+    }
+    std::puts("PASS SR submitted vs recorded, ten source, diagnostic, retire and generation cases");
     std::puts("PASS reuse217: 57344 recordings, 2 uni modes, all 7 periods, 4K motion, crop/guide resets and failed jobs");
 }
 """
-hooks = (cut(host, 'void MochizukiBackend::Submitted(', '// Any thread, from inside a proxy')
+hooks = (cut(host, 'void MochizukiBackend::ObserveRecord(', '// Any thread, from inside a proxy')
          + cut(host, 'void MochizukiBackend::ListRecycled(', '// Stops OnListRecycled')
          + cut(host, 'void MochizukiBackend::ResetHistoryNow()', 'std::string MochizukiBackend::Status()'))
 cpp = (cpp.replace('@helpers@', cut(fixture, '#include "nr_frame_pair.hpp"', 'Outcome run('))
        .replace('@pending@', cut(header, '    struct PendingJobInfo', '    // mochizuki\'s guides'))
+       .replace('@origin@',cut(header,'    struct FrameOrigin','    FrameOrigin ReadOrigin()')+
+                cut(host,'MochizukiBackend::FrameOrigin MochizukiBackend::ReadOrigin()', 'void MochizukiBackend::SubmitOwnLists(').replace(
+                    'MochizukiBackend::',''))
        .replace('@hooks@', hooks.replace('void MochizukiBackend::', 'void '))
        .replace('@pending_reset@', cut(host, '    bool previousPending = false;', '    if (sameList)'))
        .replace('@frame@', cut(frame, 'struct Frame\n', 'struct LookSettings'))

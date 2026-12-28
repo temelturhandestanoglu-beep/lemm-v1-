@@ -88,7 +88,7 @@ struct MochizukiBackend {
 """ + interface[interface.index('    struct FrameOrigin'):interface.index('    // Own lists that will not')] + r"""
 };
 """ + backend[backend.index('ID3D12Resource* MochizukiBackend::RecordProducer('):backend.index(
-    'bool MochizukiBackend::RecordConsumer(')] + backend[backend.index('void MochizukiBackend::SubmitOwnLists('):backend.index(
+    'bool MochizukiBackend::RecordConsumer(')] + backend[backend.index('MochizukiBackend::FrameOrigin MochizukiBackend::ReadOrigin('):backend.index(
     'void MochizukiBackend::CancelOwnLists(')] + r"""
 void TestFailures() {
     // A failed SetControls leaves the old accepted values. A later reservation may change those
@@ -196,6 +196,29 @@ void TestFailures() {
             capture.SubmitOwnLists(&cq,nullptr,nullptr,nullptr,&ran);
             assert(cq.calls==2 && ran==(scenario==0 || scenario==4));
         }
+    }
+    // Observation only. A source is needed even if no capture is active.
+    {
+        MochizukiBackend host;
+        host.runtime.getFrameOrigin=[](void*,void*,MochizukiNrFrameOrigin* o){
+            o->current_id=41;o->source_id=40;o->age=1;return 0;};
+        host.prepare(); mode=0; ID3D12CommandQueue inspectQueue;
+        MochizukiBackend::FrameOrigin observed;
+        host.SubmitOwnLists(&inspectQueue,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,&observed);
+        assert(observed.valid && observed.sourceId==40 && observed.age==1);
+        assert(observed.submitted && observed.clean && !observed.bypass);
+        for(int failure : {1,2,3,4}) {
+            ID3D12CommandQueue local;
+            mode=failure<3 ? failure : 0;
+            if(failure==3) host.runtime.getFrameOrigin=nullptr;
+            if(failure==4) host.runtime.controlsSent.apply_model=0;
+            host.prepare();
+            host.SubmitOwnLists(&local,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,&observed);
+            if(failure==1 || failure==4) assert(observed.bypass && !observed.clean);
+            if(failure==2) assert(!observed.submitted);
+            if(failure==3) assert(observed.submitted && !observed.valid);
+        }
+        mode=0;
     }
     // Close/start signal failure, final signal failure on a live device, device removal during signal.
     for (int scenario : {0,1,2}) {

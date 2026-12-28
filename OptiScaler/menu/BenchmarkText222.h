@@ -48,7 +48,16 @@ inline std::string Text(const Report& r)
         return out;
     }
     if (r.first > Break || Duration - r.finalTime > Break)
-        line(u8"Kaynak geç başladı veya erken kesildi. Yalnız izlenen bölüm hesaplandı.");
+        line(u8"Kaynak geç başladı veya erken kesildi. Bu kayıt karşılaştırılamaz.");
+    if (r.validModel)
+        line(u8"Doğrulanmış NR çıktısı %u • Gecikmeli kaynak %u", r.validModel, r.delayed);
+    if (r.unknown)
+        line(u8"Üretilen kare sayısı belirsiz olan aralıklar var.");
+    if (!r.usable || r.changed || r.waiting)
+    {
+        line(u8"Geçersiz ölçüm. Kesintisiz aynı sahnede tekrar deneyin.");
+        return out;
+    }
     line(u8"Gerçek FPS %.2f • Ortalama %.3f ms", r.fps, r.elapsed / (1000.0 * r.count));
     if (r.kind != Source::Base)
     {

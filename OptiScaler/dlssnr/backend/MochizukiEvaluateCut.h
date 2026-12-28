@@ -30,6 +30,8 @@ struct PendingNetwork
     ID3D12CommandQueue* expectedQueue = nullptr;
     std::array<char, 256> lastEnqueueError {};
     ID3D12CommandQueue* lastEnqueueQueue = nullptr;
+    uint64_t reserved = 0; // protected by mutex, low three bits reserved for outcome
+    std::atomic<uint64_t> receipt { 0 };
     std::atomic<int> betweenHits { 0 };
     std::atomic<int> enqueueCalls { 0 };
     std::atomic<int> skippedHits { 0 };
@@ -110,6 +112,7 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
     void* job;
     EnqueueNetworkFn fn;
     GetLastErrorFn getLastError = nullptr;
+    uint64_t reserved = 0;
     bool match = true;
     {
         std::lock_guard lock(p.mutex);
@@ -148,6 +151,7 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
         // Consume before call so a nested submission cannot enqueue twice.
         session = p.session;
         job = p.job;
+        reserved = p.reserved;
         fn = p.enqueueNetwork;
         getLastError = p.getLastError;
         p.session = nullptr;
@@ -161,8 +165,9 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
     p.enqueueCalls.fetch_add(1, std::memory_order_relaxed);
     const int32_t rc = fn ? fn(session, job, queue) : -1;
     std::array<char, 256> error {};
-    if (getLastError)
-        getLastError(error.data(), static_cast<uint32_t>(error.size()));
+    const bool known = getLastError && getLastError(error.data(), static_cast<uint32_t>(error.size())) == 0;
+    // An ANY_QUEUE session can succeed despite a different queue. Keep its real return code.
+    p.receipt.store(reserved | (rc ? 1u : !known ? 2u : error[0] ? 3u : 4u), std::memory_order_release);
     error.back() = 0;
     {
         std::lock_guard lock(p.mutex);
@@ -220,7 +225,7 @@ inline HRESULT TrySplitAtEvaluate(ID3D12GraphicsCommandList* cmd)
     return hr;
 }
 
-inline void SetPendingEnqueue(void* session, void* job, EnqueueNetworkFn enqueueNetwork, GetLastErrorFn getLastError,
+inline uint64_t SetPendingEnqueue(void* session, void* job, EnqueueNetworkFn enqueueNetwork, GetLastErrorFn getLastError,
                               ID3D12CommandList* targetList, ID3D12CommandQueue* expectedQueue = nullptr)
 {
     auto& p = Pending();
@@ -231,6 +236,7 @@ inline void SetPendingEnqueue(void* session, void* job, EnqueueNetworkFn enqueue
     p.getLastError = getLastError;
     p.targetList = targetList;
     p.expectedQueue = expectedQueue;
+    return p.reserved += 8;
 }
 
 struct EnqueueDiagnostic

@@ -1,5 +1,6 @@
 #pragma once
 #include "Host.h"
+#include "../Status222.h"
 #include "MochizukiEvaluateCut.h"
 #include <atomic>
 #include <filesystem>
@@ -40,12 +41,18 @@ class MochizukiBackend final : public Host
     {
         void* job = nullptr;
         ID3D12CommandList* cmd = nullptr;
-        uint64_t inputId = 0; // Own lists only, paired with PrepareFrame's frame_id.
+        uint64_t inputId = 0; // Paired with PrepareFrame's frame_id.
+        uint64_t reservation = 0;
         bool mayShowDelayed = true, modelEnabled = false;
     };
     mutable std::mutex recordMutex; // The runtime session has one active job.
     mutable std::mutex jobMutex;
     PendingJobInfo pendingJobInfo;
+    struct Observation
+    {
+        uint64_t reservation = 0, bench = 0;
+        Status222::View view {};
+    } observation;
     // pendingJobInfo.cmd, written under jobMutex and read without it: every proxy Reset and final Release reaches
     // ListRecycled, and one on a list without the job must cost a load, not the lock.
     std::atomic<ID3D12CommandList*> pendingList { nullptr };
@@ -121,6 +128,7 @@ class MochizukiBackend final : public Host
     int PendingListIndex(UINT, ID3D12CommandList* const*) const override;
     void Submitting(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*) override;
     void TraceBoundary(const std::string&) override;
+    void ObserveRecord(ID3D12CommandList* list, const Status222::View& view, uint64_t bench) noexcept;
     void Submitted(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*) override;
     bool Shutdown() override;
     void OnProcessExit() override;
@@ -152,7 +160,10 @@ class MochizukiBackend final : public Host
         uint64_t currentId = 0, sourceId = 0;
         uint32_t age = 0;
         bool valid = false;
+        bool submitted = false, clean = false, bypass = false;
+        uint64_t inputId = 0;
     };
+    FrameOrigin ReadOrigin() const;
     using BindOrigin = void (*)(void*, const FrameOrigin&) noexcept;
     void SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
                         ExecFn exec = nullptr, bool* networkRan = nullptr, BindOrigin bind = nullptr,

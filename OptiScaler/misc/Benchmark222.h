@@ -45,7 +45,8 @@ struct Gap
 struct Report
 {
     unsigned count = 0, generated = 0, unknown = 0, dropped = 0, breaks = 0, gaps = 0;
-    unsigned p99 = 0;
+    unsigned p99 = 0, validModel = 0, delayed = 0;
+    bool usable = false;
     bool changed = false, dynamic = false, host = false, waiting = false;
     Source kind = Source::Off;
     Tick elapsed = 0, first = 0, finalTime = 0;
@@ -62,6 +63,8 @@ struct Samples
     Report Summarize()
     {
         Report r = run;
+        r.usable = r.count >= 100 && !r.changed && !r.waiting && !r.dropped && !r.breaks &&
+                   r.first <= Break && Duration - r.finalTime <= Break;
         if (!r.count)
             return r;
         const auto n = (r.count + 99u) / 100u;
@@ -89,6 +92,9 @@ class Meter
     const void* owner = nullptr;
     unsigned mode = 0, observedLoss = 0;
     Tick last = 0;
+    Ticket epoch = 0;
+    unsigned width = 0, height = 0, path = 0;
+    bool trackModel = false;
 
     bool Enter(Ticket id) noexcept
     {
@@ -138,7 +144,8 @@ class Meter
         samples.run.kind = selected;
         samples.run.dynamic = dynamic;
         samples.run.host = host;
-        samples.run.waiting = waitModel;
+        samples.run.waiting = trackModel = waitModel;
+        epoch = 0;
         owner = nullptr;
         last = 0;
         observedLoss = 0;
@@ -161,6 +168,40 @@ class Meter
         }
         writing.clear(std::memory_order_release);
     }
+
+    // Before the first valid output, refused frames leave the meter waiting. Once started, a
+    // missing source or changed configuration invalidates this run, never a newer one.
+    void Model(Ticket id, Tick now, bool valid, bool old, Ticket generationId,
+               unsigned w, unsigned h, unsigned route) noexcept
+    {
+        if (!Enter(id)) return;
+        auto& r = samples.run;
+        if (trackModel)
+        {
+            if (!valid || !w || !h || !generationId)
+                r.changed |= !r.waiting;
+            else
+            {
+                if (r.waiting)
+                {
+                    r.waiting = false;
+                    epoch = generationId;
+                    width = w;
+                    height = h;
+                    path = route;
+                    start.store(now + Settle, std::memory_order_release);
+                }
+                r.changed |= epoch != generationId || width != w || height != h || path != route;
+                if (now >= Start() && now <= Start() + Duration)
+                {
+                    ++r.validModel;
+                    r.delayed += old;
+                }
+            }
+        }
+        writing.clear(std::memory_order_release);
+    }
+    void Reject(Ticket id) noexcept { Model(id, 0, false, false, 0, 0, 0, 0); }
 
     void Add(Ticket id, Source kind, const void* producer, Tick now, int extra, unsigned target) noexcept
     {
@@ -253,9 +294,10 @@ inline void GamePresent(const void* producer, unsigned api) noexcept
         meter.Add(id, Source::Base, producer, Now(), 0, api);
 }
 
-inline void ModelReady(Ticket id) noexcept
+inline void ModelResult(Ticket id, bool valid, bool delayed, Ticket epoch,
+                        unsigned width, unsigned height, unsigned path) noexcept
 {
-    if (id && !meter.Start())
-        meter.Ready(id, Now());
+    if (id)
+        meter.Model(id, Now(), valid, delayed, epoch, width, height, path);
 }
 } // namespace LemmyBench222

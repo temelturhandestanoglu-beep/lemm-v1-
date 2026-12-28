@@ -88,6 +88,11 @@ struct Setup
     float strength, profileStrength, target;
     int limit;
     bool dynamic, neural, present, original, experiment, extrapolate, divider;
+    bool ghost = false, apply = false, temporal = false, int4 = false, aco = false;
+    bool jitter = false, depth = false, reuse = false, enabled = false;
+    float boiling = 0, history = 0, stabilizer = 0;
+    int grid = 0;
+    unsigned precision = 0, passCount = 0;
     bool operator==(const Setup&) const = default;
 };
 
@@ -130,9 +135,9 @@ struct Panel
         else if (phase == Phase::Running)
         {
             const auto start = meter.Start();
+            changed |= visible || setup != initial;
             if (now < (start ? start : launched) + Duration)
             {
-                changed |= visible || setup != initial;
                 if (setup.source == initial.source)
                     return;
             }

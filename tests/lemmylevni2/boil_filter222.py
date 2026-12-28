@@ -64,6 +64,7 @@ struct Filter {
     Ref<Fence> textures[6];
     std::atomic<bool> invalid{false};
     unsigned idle=0;
+    UINT64 lastGhostUse=0;
     bool trackSubmission=true, usedGhost=false, usedHistory503=false;
     struct Ghost { bool set=false; bool allocated() const {return set;} void Retire(){set=false;} } ghost;
 """ + extract('    UINT64 submitted = 0;', '    float jitterX') + extract(
@@ -95,6 +96,10 @@ int main() {
             for(auto& t:workers) t.join();
         } else f.Submitted(&q,3,batch);
         assert(q.calls==n+1 && !f.Ready(true));
+        assert(f.LastCompleted()==fence.complete && !f.GhostTicket());
+        f.usedGhost=true;f.lastGhostUse=n+1;
+        assert(f.GhostTicket()==n+1 && f.LastCompleted()<f.GhostTicket());
+        f.usedGhost=false;
         if(n>=7) {
             assert(!f.Ready(false));
             ++fence.complete;

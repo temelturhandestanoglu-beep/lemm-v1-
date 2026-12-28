@@ -69,6 +69,8 @@ struct BoilFilter {
     bool tracked, usedGhost=false, initialized=false;
     bool GhostActive() const {return usedGhost;}
     bool GhostHistory() const {return usedGhost && history && initialized;}
+    uint64_t LastCompleted() const { return 0; }
+    uint64_t GhostTicket() const { return 0; }
     bool broken=false;
     bool GhostFailed() const {return broken;}
     std::atomic<bool> invalid{};

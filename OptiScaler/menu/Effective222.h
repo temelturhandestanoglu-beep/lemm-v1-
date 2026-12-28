@@ -136,18 +136,44 @@ inline void Draw(Config& c, State& state, bool basic)
     if (confirmed && silver && !n.optimized) warn(T("Silver Optimized was requested but was not accepted.",u8"Silver Optimized istendi, ağ kabul etmedi."));
     if (nr && c.MochizukiGhost503.value_or_default())
     {
-        const unsigned reasons = GhostReasons(v);
-        if (!silver || (confirmed && !n.optimized)) warn(T("#503 requires Silver Optimized.",u8"#503 için Silver Optimized gerekir."));
-        if (!c.MochizukiUseDepth.value_or_default() || (reasons & MissingDepth))
+        unsigned reasons = GhostReasons(v);
+        if (!c.MochizukiTemporal.value_or_default()) reasons |= TemporalOff;
+        if (!c.MochizukiApplyModel.value_or_default()) reasons |= ModelOff;
+        if (!c.MochizukiUseDepth.value_or_default()) reasons |= DisabledDepth;
+        if (!silver) reasons |= NoSilver;
+        if (reasons & TemporalOff) warn(T("Enable temporal history for #503.",u8"#503 için Zamansal geçmişi açın."));
+        if (reasons & DirectionUnknown) warn(T("#503 depth direction unverified.",u8"#503 derinlik yönü doğrulanamadı."));
+        if (reasons & Cut) warn(T("#503 history reset or scene cut.",u8"#503 geçmiş sıfırlaması veya sahne kesimi."));
+        if (reasons & Cropped) warn(T("#503 blocked by continuity crop.",u8"Süreklilik kırpması #503'ü engelliyor."));
+        if (reasons & ResourceError) warn(T("#503 resource setup failed.",u8"#503 kaynağı oluşturulamadı."));
+        if (reasons & Delayed) warn(T("#503 needs the current frame.",u8"#503 güncel kare gerektirir."));
+        if (reasons & Bypassed) warn(T("Original input passed through.",u8"Özgün girdi doğrudan geçirildi."));
+        if (reasons & Busy) warn(T("#503 commands unavailable for this frame.",u8"Bu karede #503 komutu kaydedilemedi."));
+        if ((reasons & NoSilver) || (confirmed && !n.optimized)) warn(T("#503 requires Silver Optimized.",u8"#503 için Silver Optimized gerekir."));
+        if (reasons & (DisabledDepth | MissingDepth))
             warn(T("#503 needs real depth.",u8"#503 gerçek derinlik bekliyor."));
-        if (!c.MochizukiApplyModel.value_or_default() || (reasons & NoResult))
+        if (reasons & (ModelOff | NoResult))
             warn(T("#503 needs model output.",u8"#503 model çıktısı bekliyor."));
         if (reasons & NoMotion) warn(T("#503 needs current motion.",u8"#503 güncel hareket bekliyor."));
         if (reasons & Warped) warn(T("#503 blocked by foveation.",u8"Merkez ağırlıklı çözünürlük #503'ü engelliyor."));
-        if (reasons & Unconfirmed) warn(T("#503 was not accepted.",u8"#503 kabul edilmedi."));
-        if (reasons & Pending) warn(T("#503 waiting for a verified frame.",u8"#503 doğrulanmış kare bekliyor."));
-        if (reasons & FirstFrame) warn(T("#503 initializing history.",u8"#503 geçmişi hazırlanıyor."));
+        if (reasons == Unconfirmed) warn(T("#503 was not accepted.",u8"#503 kabul edilmedi."));
+        if (reasons == Unverified) warn(T("NR source unverified.",u8"NR kaynak karesi doğrulanamadı."));
+        if (reasons == Pending) warn(T("#503 waiting for a verified frame.",u8"#503 doğrulanmış kare bekliyor."));
+        if (reasons == FirstFrame) warn(T("#503 initializing history.",u8"#503 geçmişi hazırlanıyor."));
         if (!reasons) warn(f.combined ? "#503 + Boiling" : "#503");
+    }
+    if (nr && v.valid && more)
+    {
+        const char* from = f.receipt.output == Output::Current ? T("Current", u8"Güncel") :
+                           f.receipt.output == Output::Delayed ? T("Delayed", u8"Gecikmeli") :
+                           f.receipt.output == Output::Bypass ? T("Original", u8"Özgün") :
+                           f.receipt.output == Output::Failed ? T("Unavailable",u8"Kullanılamıyor") : Unknown();
+        ImGui::TextWrapped("%s %s  ·  %llu / %llu", T("NR input / source",u8"NR girdi / kaynak"), from,
+                           (unsigned long long)f.receipt.input, (unsigned long long)f.receipt.source);
+        if (f.recorded)
+            warn(f.completed ? T("#503 GPU work completed", u8"#503 GPU işlemi tamamlandı") :
+                 f.receipt.submitted ? T("#503 commands submitted",u8"#503 komutları gönderildi") :
+                                       T("#503 commands recorded",u8"#503 komutları kaydedildi"));
     }
     if (nr && confirmed && n.pass == 7 && c.MochizukiFrameReuse.value_or_default())
         warn(T("Sade suspends Frame Reuse.",u8"Sade sırasında Frame Reuse beklemede."));

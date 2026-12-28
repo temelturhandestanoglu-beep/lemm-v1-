@@ -50,6 +50,8 @@ class BoilPass
     const Stats503& GetStats503() const noexcept { return stats; }
     bool GhostActive() const noexcept { return ghostActive; }
     bool GhostHistory() const noexcept { return ghostActive && filter->GhostHistory(); }
+    uint64_t GhostTicket() const noexcept { return ghostActive ? filter->GhostTicket() : 0; }
+    uint64_t LastCompleted() const noexcept { return filter ? filter->LastCompleted() : 0; }
     bool GhostFailed() const noexcept { return failed || (filter && filter->GhostFailed()); }
 
     // Render thread only. Counts commands recorded, never GPU completion or changed pixels.

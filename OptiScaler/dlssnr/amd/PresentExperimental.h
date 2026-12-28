@@ -229,6 +229,8 @@ struct Context
     ComPtr<ID3D12GraphicsCommandList> cmd;
     ComPtr<ID3D12Fence> fence;
     UINT64 serial = 0;
+    const uint64_t statusStream = DlssNr::Status222::NewStream();
+    uint64_t observedSubmission = 0;
     // Signalled just before each frame's list: the stall watch times NR's job from there (StallWatch.h, Start).
     ComPtr<ID3D12Fence> started;
     UINT64 startSerial = 0;
@@ -1135,6 +1137,11 @@ struct Context
             return false;
         }
         DlssNr::Beat219::Tell(ready219);
+        if (observedSubmission)
+        {
+            DlssNr::Status222::monitor.Cover(observedSubmission, true, serial, statusStream);
+            observedSubmission = 0;
+        }
         heldBack.Reset();
         if (!koruma)
             koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(device.Get());
@@ -1732,13 +1739,15 @@ struct Context
         bool* ran = nullptr;
         DlssNr::Backend::MochizukiBackend::FrameOrigin splitOrigin;
         auto splitStatus = Divider222::Status::Unverified;
+        const bool observe = bench || DlssNr::Status222::monitor.Wanted();
+        const bool identify = observe || (gridWatch.pending && gridWatch.selected);
         if (producer)
         {
             ran = attempt.BeginSubmit();
             if ((split || trace220 || boil.Active() || (gridWatch.pending && gridWatch.selected)) && !ran)
                 ran = &confirmed;
             mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get(), nullptr, ran,
-                                      bindLate ? &BindReference : nullptr, this, split ? &splitOrigin : nullptr);
+                                      bindLate ? &BindReference : nullptr, this, (split || identify) ? &splitOrigin : nullptr);
             if (boil.Active() && (!ran || !*ran))
             {
                 // A recorded consumer can be a pass-through. Never carry that edit into a later image.
@@ -1767,16 +1776,27 @@ struct Context
         Check(queue->Signal(fence.Get(), ++serial));
         if (split)
             Divider222::control.Publish(split, splitStatus);
-        if (bench && modified)
-            LemmyBench222::ModelReady(bench);
         // A successful Record alone can still mean pass-through, or output from a previous frame.
         const bool current220 = trace220 && ran && *ran;
-        gridWatch.Acknowledge(modified && ran && *ran);
-        DlssNr::Status222::monitor.Publish(statusTicket, [&] {
+        const auto proof = DlssNr::Status222::Result(modified && splitOrigin.submitted, splitOrigin.clean,
+            splitOrigin.bypass, splitOrigin.inputId, splitOrigin.currentId, splitOrigin.sourceId, splitOrigin.age);
+        gridWatch.Acknowledge(modified && ran && *ran && proof.output == DlssNr::Status222::Output::Current);
+        if (bench)
+            LemmyBench222::ModelResult(bench, proof.Valid(), proof.output == DlssNr::Status222::Output::Delayed,
+                                        statusTicket, in.width, in.height, unsigned(DlssNr::Status222::Path::Present));
+        if (observe) DlssNr::Status222::monitor.Publish(statusTicket, [&] {
             using namespace DlssNr::Status222;
             Sample entry { Path::Present, width, height, modified, realDepth != nullptr, flowValid, foveated, usedF5,
                            ghost503Enabled, ghost503Requested, ghost503Ready, boil.GhostActive(), boil.GhostHistory(),
                            boil.GhostActive() && boilStrength > 0, gridSerial };
+            const auto& c = *Config::Instance();
+            entry.barriers = Blockers(c.MochizukiTemporal.value_or_default(), c.MochizukiApplyModel.value_or_default(),
+                c.MochizukiInt4.value_or_default(), c.MochizukiUseDepth.value_or_default(), false, f.reset,
+                boil.GhostFailed(), false);
+            entry.Confirm(proof);
+            entry.fenceValue = serial;
+            entry.stream = statusStream;
+            observedSubmission = statusTicket;
             return View { entry, GetTickCount64() };
         });
         attempt.Covered(serial);

@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "MochizukiBackend.h"
 #include "../Status222.h"
+#include <misc/Benchmark222.h>
 #include "MochizukiQueueDrain.h"
 #include "../../../third_party/mochizuki/windows/src/core/nr_frame_reuse_policy.hpp"
 #include <cstring>
@@ -629,13 +630,16 @@ ID3D12Resource* MochizukiBackend::FinishRecord(ID3D12GraphicsCommandList* record
         SetStatus("mochizuki: RecordOutputs failed");
         return nullptr;
     }
-    MochizukiCut::SetPendingEnqueue(session, jobHandle, api->table.EnqueueNetwork, api->table.GetLastError, recordCmd,
+    const auto reservation = MochizukiCut::SetPendingEnqueue(session, jobHandle, api->table.EnqueueNetwork, api->table.GetLastError, recordCmd,
                                     queue);
     MochizukiCut::ArmBetweenSlot();
     {
         std::lock_guard lock(jobMutex);
         pendingJobInfo.job = jobHandle;
         pendingJobInfo.cmd = recordCmd;
+        pendingJobInfo.reservation = reservation;
+        pendingJobInfo.inputId = frameId;
+        pendingJobInfo.modelEnabled = api->controlsSentValid && api->controlsSent.apply_model;
         pendingList.store(recordCmd, std::memory_order_release);
     }
     SetStatus("mochizuki: Record ok (pending EnqueueNetwork)");
@@ -691,6 +695,23 @@ bool MochizukiBackend::RecordConsumer(ID3D12GraphicsCommandList* consumer)
     return false;
 }
 
+MochizukiBackend::FrameOrigin MochizukiBackend::ReadOrigin() const
+{
+    FrameOrigin origin;
+    if (api->getFrameOrigin)
+    {
+        MochizukiNrFrameOrigin out {};
+        out.struct_size = sizeof(out);
+        if (api->getFrameOrigin(session, pendingJobInfo.job, &out) == MZ_NR_OK &&
+            out.struct_size >= sizeof(out) && out.current_id && out.current_id == pendingJobInfo.inputId &&
+            out.age <= 2 && out.current_id > out.age &&
+            (!out.source_id || out.source_id == out.current_id - out.age))
+            origin = { out.current_id, out.source_id, out.age, out.source_id != 0 };
+    }
+    origin.inputId = pendingJobInfo.inputId;
+    return origin;
+}
+
 void MochizukiBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
                                       ExecFn exec, bool* networkRan, BindOrigin bind, void* opaque,
                                       FrameOrigin* reported)
@@ -721,21 +742,20 @@ void MochizukiBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* 
         }
         else
         {
-            if (networkRan && pendingJobInfo.modelEnabled && api->table.GetLastError)
+            bool known = false, clean = false;
+            if ((networkRan || reported) && pendingJobInfo.modelEnabled && api->table.GetLastError)
             {
                 char diagnostic[2] {};
-                *networkRan = api->table.GetLastError(diagnostic, sizeof diagnostic) == MZ_NR_OK && !diagnostic[0];
+                known = api->table.GetLastError(diagnostic, sizeof diagnostic) == MZ_NR_OK;
+                clean = known && !diagnostic[0];
+                if (networkRan)
+                    *networkRan = clean;
             }
-            if ((bind || networkRan) && api->getFrameOrigin)
-            {
-                MochizukiNrFrameOrigin out {};
-                out.struct_size = sizeof(out);
-                if (api->getFrameOrigin(session, pendingJobInfo.job, &out) == MZ_NR_OK &&
-                    out.struct_size >= sizeof(out) && out.current_id && out.current_id == pendingJobInfo.inputId &&
-                    out.age <= 2 && out.current_id > out.age &&
-                    (!out.source_id || out.source_id == out.current_id - out.age))
-                    origin = { out.current_id, out.source_id, out.age, out.source_id != 0 };
-            }
+            if (bind || networkRan || reported)
+                origin = ReadOrigin();
+            origin.submitted = true;
+            origin.clean = clean;
+            origin.bypass = !pendingJobInfo.modelEnabled || (known && !clean);
         }
     }
     // Capture always reads this frame's input. On an older DLL retain the existing aligned-only
@@ -1527,6 +1547,16 @@ void MochizukiBackend::TraceBoundary(const std::string& reason)
         LOG_INFO("{}: {} (#{})", "mochizuki", reason, n);
 }
 
+// Observation is optional. Contention never delays recording or authorizes an unverified run.
+void MochizukiBackend::ObserveRecord(ID3D12CommandList* list, const Status222::View& view, uint64_t bench) noexcept
+{
+    std::unique_lock lock(jobMutex, std::try_to_lock);
+    if (lock && pendingJobInfo.cmd == list && pendingJobInfo.job && pendingJobInfo.reservation)
+        observation = { pendingJobInfo.reservation, bench, view };
+    else if (bench)
+        LemmyBench222::meter.Reject(bench);
+}
+
 void MochizukiBackend::Submitted(ID3D12CommandQueue* q, UINT count, ID3D12CommandList* const* lists)
 {
     if (exiting.load(std::memory_order_acquire))
@@ -1556,8 +1586,41 @@ void MochizukiBackend::Submitted(ID3D12CommandQueue* q, UINT count, ID3D12Comman
         {
             if (session && pendingJobInfo.job && api && api->table.Retire)
             {
+                const bool observe = observation.reservation && observation.reservation == pendingJobInfo.reservation;
+                if (observe)
+                {
+                    const auto receipt = MochizukiCut::Pending().receipt.load(std::memory_order_acquire);
+                    const unsigned code = (receipt & ~uint64_t(7)) == observation.reservation ? unsigned(receipt & 7) : 0;
+                    const auto origin = code == 4 && pendingJobInfo.modelEnabled ? ReadOrigin() : FrameOrigin {};
+                    observation.view.frame.Confirm(Status222::Result(code >= 2, code == 4,
+                        !pendingJobInfo.modelEnabled || code == 3, pendingJobInfo.inputId, origin.currentId,
+                        origin.sourceId, origin.age));
+                }
                 retireRc = api->retireOnQueue ? api->retireOnQueue(session, pendingJobInfo.job, q)
                                               : api->table.Retire(session, pendingJobInfo.job);
+                if (observe)
+                {
+                    auto& v = observation.view;
+                    if (retireRc != MZ_NR_OK)
+                        v.frame.Confirm({ Status222::Output::Failed });
+                    if (v.generation == Status222::monitor.Ticket())
+                    {
+                        // Use the record timestamp. A late submission must not refresh a stale frame.
+                        const auto now = GetTickCount64();
+                        if (now >= v.stamp && now - v.stamp < 1000)
+                        {
+                            Status222::monitor.Publish(v.generation, [&] { return v; });
+                            LemmyBench222::ModelResult(observation.bench, v.frame.receipt.Valid(),
+                                v.frame.receipt.output == Status222::Output::Delayed, v.generation, v.frame.width,
+                                v.frame.height, unsigned(v.frame.path));
+                        }
+                        else if (observation.bench)
+                            LemmyBench222::meter.Reject(observation.bench);
+                    }
+                    else if (observation.bench)
+                        LemmyBench222::meter.Reject(observation.bench);
+                    observation.reservation = 0;
+                }
                 if (retireRc != MZ_NR_OK)
                 {
                     api->discardExposure.store(true, std::memory_order_relaxed);
