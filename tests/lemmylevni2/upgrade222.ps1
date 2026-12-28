@@ -31,6 +31,7 @@ function Assert-Installed([string]$root) {
     if (![IO.File]::Exists($receipt) -or [IO.Directory]::Exists($stage)) { throw "$arch unfinished transaction" }
 }
 function Assert-Player {
+    if ((Digest $external) -ne $externalHash) { throw "$arch external person-model file changed" }
     if ((Digest $ini) -ne $profileHash -or (Digest $gameExe) -ne $exeHash -or (Digest $save) -ne $saveHash) {
         throw "$arch changed a player file"
     }
@@ -119,6 +120,13 @@ try {
         $ini = Join-Path $live 'OptiScaler.ini'
         Invoke-Entry $old $install
         Assert-Installed $old
+        # The optional model is owned by the player. This is inert test data, never opened by a runtime.
+        $person = Join-Path $live 'person-model'
+        [void][IO.Directory]::CreateDirectory($person)
+        $external = Join-Path $person 'pphumanseg.onnx'
+        if ([IO.File]::Exists($external)) { throw 'Unexpected bundled third-party model' }
+        [IO.File]::WriteAllText($external, 'preserve my independent file')
+        $externalHash = Digest $external
         Set-PlayerProfile $ini
         $profileHash = Digest $ini
 
