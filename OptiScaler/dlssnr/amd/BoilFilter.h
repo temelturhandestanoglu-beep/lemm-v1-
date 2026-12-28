@@ -89,7 +89,7 @@ class BoilFilter
 {
     using Resource = Microsoft::WRL::ComPtr<ID3D12Resource>;
     // Descriptor sets in flight: the game's resources rotate and a pending list reads its descriptors when it runs.
-    static constexpr UINT kSets = 8, kViews = 11;
+    static constexpr UINT kSets = Ghost503::capacity, kViews = 11;
     enum
     {
         LastIn,
@@ -306,8 +306,6 @@ class BoilFilter
         UINT64 completed = 0;
         if (!Ready(resize, &completed))
             return bypass();
-        if (trackSubmission && !fence)
-            Check(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)));
         if (boil && !heap)
             Build();
         if (resize)
@@ -334,7 +332,7 @@ class BoilFilter
         {
             try
             {
-                runGhost = ghost.Prepare(device.Get(), f, result, kSets, retired(lastGhostUse), ghostHistory,
+                runGhost = ghost.Prepare(device.Get(), f, result, size, retired(lastGhostUse), ghostHistory,
                                          [this](UINT x, UINT y, DXGI_FORMAT fmt) { return Make(x, y, fmt); });
             }
             catch (const std::exception&)
@@ -345,6 +343,8 @@ class BoilFilter
         }
         if (!boil && !runGhost)
             return bypass();
+        if (trackSubmission && !fence)
+            Check(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)));
         if (!runGhost && ghost.allocated() && retired(lastGhostUse))
             ghost.Retire();
         if (!boil && textures[Output] && retired(lastBoilUse))
@@ -369,7 +369,8 @@ class BoilFilter
         if (runGhost)
         {
             result = ghost.Record(device.Get(), c, f, result, set, mvW, mvH, jitterX - jx, jitterY - jy,
-                                  ghostHistory, Barrier);
+                                  ghostHistory, ReadFormat(colour.Format),
+                                  boil ? DXGI_FORMAT_R16G16B16A16_FLOAT : ReadFormat(size.Format), fmt);
             lastGhostUse = submitted + 1;
         }
         Barrier(c, f.motion, read, f.motionState);

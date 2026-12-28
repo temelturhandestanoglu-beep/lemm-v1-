@@ -59,7 +59,9 @@ int constructed=0, destroyed=0, calls=0, forwarded=0, warnings=0, error=0;
 bool history=false;
 unsigned messages=0, observed=0, eligible=0, silver=0, recorded=0, reused=0, together=0, depth=0;
 void report(const char*, const char*, unsigned n, unsigned ready, unsigned confirmed,
-            unsigned submitted, unsigned kept, unsigned both, unsigned real) {
+            unsigned submitted, unsigned kept, unsigned both, unsigned real, unsigned blocked, unsigned unconfirmed,
+            unsigned declined, unsigned cut, unsigned gap, unsigned setting, unsigned rebuild) {
+    assert(n==kept+blocked+unconfirmed+declined+cut+gap+setting+rebuild);
     ++messages; observed=n; eligible=ready; silver=confirmed;
     recorded=submitted; reused=kept; together=both; depth=real;
 }
@@ -284,13 +286,27 @@ int main() {
     for(int k=2;k<4096;++k) check.sr();
     assert(messages==6 && observed==4096 && eligible==4095 && silver==4095 && recorded==4095);
     assert(reused==4094 && together==4095 && depth==4095);
+    assert(check.pass.GhostActive() && check.pass.GhostHistory() && !check.pass.GhostFailed());
+    assert(check.pass.GetStats503().blocked==1 && check.pass.GetStats503().gap==1);
     cfg.MochizukiGhost503.value=false;
     check.ghost503Ready=false;
     for(int k=0;k<4096;++k) check.sr();
-    assert(messages==6);
+    assert(messages==6 && !check.pass.GhostActive() && !check.pass.GhostHistory());
+    assert(check.pass.GetStats503().calls==0);
     cfg.MochizukiGhost503.value=true;
     check.sr();
     assert(messages==7 && observed==1 && eligible==1 && !silver && !reused && !recorded);
+    assert(check.pass.GetStats503().unconfirmed==1);
+    check.ghost503Ready=true;
+    check.pass.Invalidate();
+    check.sr();
+    cfg.MochizukiBoilFilter.value=.2f;
+    check.sr();
+    check.pass.Idle();
+    check.pass.Observe503(true,false,false,true,true);
+    check.pass.Observe503(true,true,true,true);
+    const auto stats=check.pass.GetStats503();
+    assert(stats.calls==5 && stats.cut==1 && stats.changed==1 && stats.rebuild==1 && stats.declined==1);
     std::puts("PASS #503 counters: first, recorded, history, combined, 2048 period, off and reset");
     std::puts("PASS BoilPass: 100000 disabled calls, SR/Present history, setting edits, submission, teardown, errors");
 }

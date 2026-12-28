@@ -1402,7 +1402,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     else
         boil->Idle();
-    boil->Observe503(ghost503Enabled, in.ghost503Ready != nullptr, ghost503Ready, f.depth != nullptr);
+    boil->Observe503(ghost503Enabled, in.ghost503Ready != nullptr, ghost503Ready, f.depth != nullptr, f.reset);
     if (boil->Changed())
         stabilizer->Invalidate();
     const float stabilizerStrength = cfg.MochizukiStabilizerStrength.value_or_default();

@@ -1482,7 +1482,7 @@ struct Context
             boil.Idle();
             stabilizer->Invalidate();
         }
-        boil.Observe503(ghost503Enabled, ghost503Requested, ghost503Ready, realDepth != nullptr);
+        boil.Observe503(ghost503Enabled, ghost503Requested, ghost503Ready, realDepth != nullptr, f.reset);
         stableLast = modified;
         bool sampling = false;
         bool bindLate = false;

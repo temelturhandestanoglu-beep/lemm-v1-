@@ -8,6 +8,7 @@
 #include "AmdPreSr.h"
 #include <d3dcompiler.h>
 #include <wrl/client.h>
+#include <array>
 #include <utility>
 #include <stdexcept>
 
@@ -34,11 +35,18 @@ bool guide503(int2 p, out float z, out float2 mv)
 {
     z=0; mv=0;
     if (!inside503(p)) return false;
-    float2 uv=(float2(p)+.5)/float2(size);
-    float d=Depth.Load(int3(min(uint2(uv*depthSize),depthSize-1),0));
+    // Uniform flag for one-to-one guide grids. Keep the original UV arithmetic for scaled guides.
+    uint2 dp=uint2(p), mp=uint2(p);
+    [branch] if ((history & 2u)==0)
+    {
+        float2 uv=(float2(p)+.5)/float2(size);
+        dp=min(uint2(uv*depthSize),depthSize-1);
+        mp=min(uint2(uv*mvSize),mvSize-1);
+    }
+    float d=Depth.Load(int3(dp,0));
     if (!valid503(d) || d<=0 || d>=1) return false;
     z=inverted!=0 ? d : 1-d;
-    mv=Flow.Load(int3(min(uint2(uv*mvSize),mvSize-1),0))*mvScale;
+    mv=Flow.Load(int3(mp,0))*mvScale;
     return valid503(mv.x) && valid503(mv.y) && all(abs(mv)<min(float2(size),65504.0));
 }
 float2 unpack503(uint bits)
@@ -51,7 +59,7 @@ float square503(float2 v) { return dot(v,v); }
 // the uncovered surface can be nearer, at the same depth or farther away. Never seed on an unread span.
 uint age503(int2 p, float z, float2 mv)
 {
-    if (history==0) return 0;
+    if ((history & 1u)==0) return 0;
     float2 back=float2(p)+mv+jitter;
     int2 q=int2(round(back));
     if (!inside503(q)) return 0;
@@ -121,13 +129,23 @@ void ReduceGhost503(uint3 id:SV_DispatchThreadID)
 // The owning BoilFilter uses one submission fence and descriptor slot index for the entire chain.
 class Ghost503
 {
+  public:
+    static constexpr UINT capacity = 8;
+
+  private:
     using Resource = Microsoft::WRL::ComPtr<ID3D12Resource>;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> root;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipeline;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
     Resource last, next, output;
     static constexpr UINT views = 7;
-    UINT w = 0, h = 0, dw = 0, dh = 0;
+    UINT w = 0, h = 0, dw = 0, dh = 0, outputW = 0, outputH = 0, stride = 0;
+    D3D12_CPU_DESCRIPTOR_HANDLE cpuBase {};
+    D3D12_GPU_DESCRIPTOR_HANDLE gpuBase {};
+    // 0 = stale, 1/2 = which of our two guides is last. A Boiling-only frame may advance
+    // the shared slot without advancing these guides, so slot parity alone is insufficient.
+    std::array<unsigned char, capacity> bound {};
+    unsigned char direction = 1;
     bool reverse = false;
     DXGI_FORMAT depthFormat = DXGI_FORMAT_UNKNOWN;
 
@@ -167,12 +185,16 @@ class Ghost503
         hd.NumDescriptors = views * slots;
         hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
         Check(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)));
+        stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        cpuBase = heap->GetCPUDescriptorHandleForHeapStart();
+        gpuBase = heap->GetGPUDescriptorHandleForHeapStart();
     }
 
   public:
     bool allocated() const { return output.Get() != nullptr; }
     void Retire()
     {
+        bound.fill(0);
         output.Reset();
         last.Reset();
         next.Reset();
@@ -180,7 +202,8 @@ class Ghost503
 
     // All creation is transactional and happens before either effect records its first command.
     template<class Make>
-    bool Prepare(ID3D12Device* d, const Frame& f, ID3D12Resource* answer, UINT slots, bool drained,
+    bool Prepare(ID3D12Device* d, const Frame& f, ID3D12Resource* answer, const D3D12_RESOURCE_DESC& size,
+                 bool drained,
                  bool& continuous, Make make)
     {
         if (!f.depth || f.depth == f.motion || f.depth == f.colour || f.depth == answer || f.continuityCrop ||
@@ -193,20 +216,21 @@ class Ghost503
             depth.DepthOrArraySize != 1 || depth.SampleDesc.Count != 1 || depth.Width < x || depth.Height < y ||
             (depth.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE))
             return false;
-        const auto size = answer->GetDesc();
-        if (!output || w != f.width || h != f.height || size.Width != output->GetDesc().Width ||
-            size.Height != output->GetDesc().Height)
+        if (!output || w != f.width || h != f.height || size.Width != outputW || size.Height != outputH)
         {
             if (output && !drained)
                 return false;
             if (!heap)
-                Build(d, slots);
+                Build(d, capacity);
             auto a = make(f.width, f.height, DXGI_FORMAT_R32G32_UINT);
             auto b = make(f.width, f.height, DXGI_FORMAT_R32G32_UINT);
             auto c = make(UINT(size.Width), size.Height, DXGI_FORMAT_R16G16B16A16_FLOAT);
             last = std::move(a);
             next = std::move(b);
             output = std::move(c);
+            bound.fill(0);
+            outputW = UINT(size.Width);
+            outputH = size.Height;
             w = f.width;
             h = f.height;
             continuous = false;
@@ -219,57 +243,71 @@ class Ghost503
         return true;
     }
 
-    template<class Barrier>
     ID3D12Resource* Record(ID3D12Device* d, ID3D12GraphicsCommandList* cmd, const Frame& f, ID3D12Resource* answer,
-                           UINT slot, UINT mvW, UINT mvH, float jx, float jy, bool continuous, Barrier barrier)
+                           UINT slot, UINT mvW, UINT mvH, float jx, float jy, bool continuous,
+                           DXGI_FORMAT colourFmt, DXGI_FORMAT answerFmt, DXGI_FORMAT motionFmt)
     {
-        const UINT stride = d->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-        auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
-        auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
+        auto cpu = cpuBase;
+        auto gpu = gpuBase;
         cpu.ptr += SIZE_T(slot) * views * stride;
         gpu.ptr += UINT64(slot) * views * stride;
-        for (auto* r : { f.colour, answer, f.motion, f.depth, last.Get() })
+        D3D12_SHADER_RESOURCE_VIEW_DESC view {};
+        view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+        view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+        view.Texture2D.MipLevels = 1;
+        auto srv = [&](ID3D12Resource* resource, DXGI_FORMAT format)
         {
-            D3D12_SHADER_RESOURCE_VIEW_DESC view {};
-            view.Format = r == f.depth ? depthFormat : ReadFormat(r->GetDesc().Format);
-            view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-            view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-            view.Texture2D.MipLevels = 1;
-            d->CreateShaderResourceView(r, &view, cpu);
+            view.Format = format;
+            d->CreateShaderResourceView(resource, &view, cpu);
             cpu.ptr += stride;
-        }
-        for (auto* r : { output.Get(), next.Get() })
+        };
+        // Never infer the lifetime of a game or model resource from its pointer.
+        srv(f.colour, colourFmt);
+        srv(answer, answerFmt);
+        srv(f.motion, motionFmt);
+        srv(f.depth, depthFormat);
+        if (bound[slot] != direction)
         {
-            D3D12_UNORDERED_ACCESS_VIEW_DESC view {};
-            view.Format = r->GetDesc().Format;
-            view.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
-            d->CreateUnorderedAccessView(r, nullptr, &view, cpu);
+            srv(last.Get(), DXGI_FORMAT_R32G32_UINT);
+            D3D12_UNORDERED_ACCESS_VIEW_DESC uav {};
+            uav.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+            uav.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+            d->CreateUnorderedAccessView(output.Get(), nullptr, &uav, cpu);
             cpu.ptr += stride;
+            uav.Format = DXGI_FORMAT_R32G32_UINT;
+            d->CreateUnorderedAccessView(next.Get(), nullptr, &uav, cpu);
+            bound[slot] = direction;
         }
+        const bool direct = dw == w && dh == h && mvW == w && mvH == h;
         struct
         {
             UINT width, height, mvWidth, mvHeight;
             float sx, sy, jx, jy;
             UINT depthW, depthH, history, inverted;
         } k { w, h, mvW, mvH, f.motionScaleX * w / mvW, f.motionScaleY * h / mvH, jx, jy,
-              dw, dh, UINT(continuous), UINT(reverse) };
+              dw, dh, UINT(continuous) | (UINT(direct) << 1), UINT(reverse) };
         static_assert(sizeof(k) == 12 * sizeof(UINT));
         const auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-        barrier(cmd, f.depth, f.depthState, read);
-        barrier(cmd, output.Get(), read, write);
-        barrier(cmd, next.Get(), read, write);
+        D3D12_RESOURCE_BARRIER transitions[3] {};
+        for (auto& t : transitions)
+            t.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+        transitions[0].Transition = { output.Get(), D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, read, write };
+        transitions[1].Transition = { next.Get(), D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, read, write };
+        transitions[2].Transition = { f.depth, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, f.depthState, read };
+        const UINT count = f.depthState == read ? 2u : 3u;
+        cmd->ResourceBarrier(count, transitions);
         auto hh = heap.Get();
         cmd->SetDescriptorHeaps(1, &hh);
         cmd->SetComputeRootSignature(root.Get());
         cmd->SetComputeRootDescriptorTable(0, gpu);
         cmd->SetComputeRoot32BitConstants(1, 12, &k, 0);
         cmd->SetPipelineState(pipeline.Get());
-        const auto size = output->GetDesc();
-        cmd->Dispatch((UINT(size.Width) + 7) / 8, (size.Height + 7) / 8, 1);
-        barrier(cmd, next.Get(), write, read);
-        barrier(cmd, output.Get(), write, read);
-        barrier(cmd, f.depth, read, f.depthState);
+        cmd->Dispatch((outputW + 7) / 8, (outputH + 7) / 8, 1);
+        for (UINT i = 0; i < count; ++i)
+            std::swap(transitions[i].Transition.StateBefore, transitions[i].Transition.StateAfter);
+        cmd->ResourceBarrier(count, transitions);
         std::swap(last, next);
+        direction = 3 - direction;
         return output.Get();
     }
 };

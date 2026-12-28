@@ -20,10 +20,18 @@ class BoilPass
     std::atomic<BoilFilter*> published { nullptr };
     float active = 0;
     bool changed = false, failed = false, ghostActive = false;
-    struct GhostStats
+    bool gap503 = false, setting503 = false;
+
+  public:
+    struct Stats503
     {
         unsigned calls = 0, eligible = 0, silver = 0, recorded = 0, history = 0, combined = 0, depth = 0;
-    } stats;
+        // These seven exclusive reasons account for all observations without usable history.
+        unsigned blocked = 0, unconfirmed = 0, declined = 0, cut = 0, gap = 0, changed = 0, rebuild = 0;
+    };
+
+  private:
+    Stats503 stats;
 
   public:
     BoilPass(ID3D12Device* d, bool gameLists) : device(d), tracked(gameLists) {}
@@ -38,8 +46,14 @@ class BoilPass
     bool Active() const noexcept { return active > 0.f || ghostActive; }
     bool Changed() const noexcept { return changed; }
 
+    // Read or copy on the render thread only. Never hand out a mutable counter to the UI.
+    const Stats503& GetStats503() const noexcept { return stats; }
+    bool GhostActive() const noexcept { return ghostActive; }
+    bool GhostHistory() const noexcept { return ghostActive && filter->GhostHistory(); }
+    bool GhostFailed() const noexcept { return failed || (filter && filter->GhostFailed()); }
+
     // Render thread only. Counts commands recorded, never GPU completion or changed pixels.
-    void Observe503(bool enabled, bool eligible, bool confirmed, bool depth) noexcept
+    void Observe503(bool enabled, bool eligible, bool confirmed, bool depth, bool cut = false) noexcept
     {
         if (!enabled)
         {
@@ -51,7 +65,24 @@ class BoilPass
         stats.eligible += eligible;
         stats.silver += confirmed;
         stats.depth += depth;
-        const bool kept = ghostActive && filter->GhostHistory();
+        const bool kept = GhostHistory();
+        if (!kept)
+        {
+            if (cut)
+                ++stats.cut;
+            else if (!eligible)
+                ++stats.blocked;
+            else if (!confirmed)
+                ++stats.unconfirmed;
+            else if (!ghostActive)
+                ++stats.declined;
+            else if (gap503)
+                ++stats.gap;
+            else if (setting503)
+                ++stats.changed;
+            else
+                ++stats.rebuild;
+        }
         stats.recorded += ghostActive;
         stats.history += kept;
         stats.combined += ghostActive && active > 0.f;
@@ -60,9 +91,11 @@ class BoilPass
         {
             try
             {
-                LOG_INFO("LemmyGhost503 path={} calls={} eligible={} silver={} recorded={} history={} with_boil={} depth={}",
+                LOG_INFO("LemmyGhost503 path={} calls={} eligible={} silver={} recorded={} history={} with_boil={} depth={} "
+                         "blocked={} unconfirmed={} declined={} cut={} gap={} setting={} rebuild={}",
                          tracked ? "SR" : "Present", stats.calls, stats.eligible, stats.silver, stats.recorded,
-                         stats.history, stats.combined, stats.depth);
+                         stats.history, stats.combined, stats.depth, stats.blocked, stats.unconfirmed,
+                         stats.declined, stats.cut, stats.gap, stats.changed, stats.rebuild);
             }
             catch (...)
             {
@@ -130,6 +163,11 @@ class BoilPass
                 LOG_WARN("Silver #503 disabled for this context after a D3D12 setup failure");
             if (next && next != result)
             {
+                if (ghost)
+                {
+                    gap503 = !continuous;
+                    setting503 = active != strength;
+                }
                 changed = active != strength || ghostActive != filter->GhostActive();
                 ghostActive = filter->GhostActive();
                 active = strength;

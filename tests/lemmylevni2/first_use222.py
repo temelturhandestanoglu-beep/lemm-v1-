@@ -88,6 +88,24 @@ code += '}\n'
 for file, (shader, digest, entries) in fixtures.items():
     src = (amd/(file+'.h')).read_text(encoding='utf-8')
     hlsl = re.search(r'char '+shader+r'\[\] = R"\((.*?)\)";', src, re.S)[1]
+    if file == 'Ghost503':
+        # Reverse ONLY the reviewed grid-index fast path, then verify the unchanged d0cff78 hash.
+        for now, before in (
+            ("""    // Uniform flag for one-to-one guide grids. Keep the original UV arithmetic for scaled guides.
+    uint2 dp=uint2(p), mp=uint2(p);
+    [branch] if ((history & 2u)==0)
+    {
+        float2 uv=(float2(p)+.5)/float2(size);
+        dp=min(uint2(uv*depthSize),depthSize-1);
+        mp=min(uint2(uv*mvSize),mvSize-1);
+    }
+    float d=Depth.Load(int3(dp,0));""", """    float2 uv=(float2(p)+.5)/float2(size);
+    float d=Depth.Load(int3(min(uint2(uv*depthSize),depthSize-1),0));"""),
+            ('Flow.Load(int3(mp,0))', 'Flow.Load(int3(min(uint2(uv*mvSize),mvSize-1),0))'),
+            ('if ((history & 1u)==0)', 'if (history==0)'),
+        ):
+            assert hlsl.count(now) == 1
+            hlsl = hlsl.replace(now, before)
     assert hashlib.sha256(hlsl.encode()).hexdigest() == digest
     if file == 'GuideRepair':
         begin = src.index('            return false;', src.index('device->CreateRootSignature('))
