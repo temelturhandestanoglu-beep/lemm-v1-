@@ -1,0 +1,47 @@
+// Test-only extension of Janblade's GPL-3.0 #503 WARP harness. Same harness and extra scenes for both blobs.
+#define main upstream_main
+#include "tests/superior_ghost_field.cpp"
+#undef main
+
+int main()
+{
+    const int upstream = upstream_main();
+    Gpu g;
+    g.Init();
+    Size(640,360);
+    for (bool reverse : {false,true})
+        for (float depth : {.01f, .02f, .03f})
+            for (int speed : {4, 16})
+            {
+                // Fixed subject. Ground moves right. Truth is a strip exactly 'speed' pixels wide.
+                Scene road = [=](int, int x, int y) {
+                    Pixel p;
+                    p.box = x >= 160 && x < 320 && y >= 100 && y < 260;
+                    p.inverseDepth = p.box ? .02f : depth;
+                    p.mx = p.box ? 0.f : float(-speed);
+                    return p;
+                };
+                const auto r = Run(g, road, 22, reverse);
+                int marked = 0, truth = 0, stray = 0, persistence = 0;
+                for (int y = 0; y < QH; ++y)
+                    for (int x = 0; x < QW; ++x)
+                    {
+                        const int i = y * QW + x;
+                        const bool row = y >= 25 && y < 65;
+                        if (row && x >= 80 && x < 80 + speed/4)
+                        {
+                            ++truth;
+                            marked += r.field[i] > 0;
+                        }
+                        if ((!row || x < 40) && r.age[i] == kFullAge)
+                            ++stray;
+                        // Sample the centre of the wake at integer frame distances.
+                        if (y == 45 && x >= 80 && (x-80) % (speed/4) == 0 && r.age[i] > 0)
+                            ++persistence;
+                    }
+                std::printf("ROAD reverse=%d z=%.3f step=%d truth=%d marked=%d stray=%d age_samples=%d\n",
+                            reverse, depth, speed, truth, marked, stray, persistence);
+            }
+    if (g.Errors() || g_fail != 0 && !upstream) return 3;
+    return upstream;
+}

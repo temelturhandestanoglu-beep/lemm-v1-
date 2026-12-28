@@ -1,0 +1,21 @@
+name: Lemmylevni 2.1.22 izole WARP deneyleri
+on:
+  push:
+    branches: ['work/lemmylevni-2.1.22']
+permissions:
+  contents: read
+jobs:
+  lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [ghost503, boil]
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Yalnız geçici dizinde doğrulanmış üst kaynak ve WARP
+        run: python -IB tests/lab222/run.py ${{ matrix.case }}
