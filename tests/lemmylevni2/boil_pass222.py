@@ -52,6 +52,7 @@ namespace AmdPreSr {
 struct Frame {
     ID3D12Resource *colour=&input, *motion=&::motion, *depth=&input;
     bool* ghost503Ready=nullptr;
+    bool terminalFallback503=false;
     bool fastMotionAvailable=true, reset=false, terminalImage=false, frameReuseEligible=true, postMotionConfirmed=true;
 };
 int constructed=0, destroyed=0, calls=0, forwarded=0, warnings=0, error=0;

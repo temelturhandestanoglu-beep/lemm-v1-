@@ -1377,12 +1377,17 @@ struct Context
             in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f && boilStrength <= 0.f &&
                                !ghost503Requested;
             if (ghost503Requested)
+            {
+                in.terminalFallback503 = terminal && strength <= 0.f && boilStrength <= 0.f;
                 in.ghost503Ready = &ghost503Ready;
+            }
             DlssNr::Perf212::Scope record212(DlssNr::Perf212::Stage::Record);
             if (takeoverPending.load(std::memory_order_relaxed))
                 takeoverPending = false;
             holdsNetwork = true;
             result = mochizuki->Record(cmd.Get(), in, settings);
+            if (in.terminalFallback503 && !ghost503Ready)
+                in.terminalImage = true; // A rejected job may have a delayed reference.
             record212.Stop();
             if (result)
             {

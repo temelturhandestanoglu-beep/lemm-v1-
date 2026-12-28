@@ -45,6 +45,7 @@ struct Frame
     bool* dualHaloApplied = nullptr;
     // Optional opt-in for #503. The pointer is local to this synchronous Record, never a queued job.
     bool* ghost503Ready = nullptr;
+    bool terminalFallback503 = false; // Permit delayed Present only if this very job rejects Silver.
 };
 struct LookSettings
 {

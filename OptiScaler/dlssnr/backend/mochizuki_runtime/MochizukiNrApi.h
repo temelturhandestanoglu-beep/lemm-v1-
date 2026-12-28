@@ -136,6 +136,8 @@ extern "C"
 #define MOCHIZUKI_NR_FRAME_FLAG_POST_DETAIL (1u << 22)
 /* Only with MOCHIZUKI_NR_FEATURE_CURRENT_SILVER. Request a job-local verdict for the optional #503 pass. */
 #define MOCHIZUKI_NR_FRAME_FLAG_CHECK_SILVER (1u << 23)
+/* Only when the runtime advertises TERMINAL_FALLBACK. Never valid for SR. */
+#define MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_FALLBACK (1u << 24)
 
     typedef struct MochizukiNrFrameInfo
     {

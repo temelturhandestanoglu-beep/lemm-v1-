@@ -1227,6 +1227,13 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         !frame.terminalImage && !frame.continuityCrop && !fi.reset && frame.fastMotionAvailable &&
         (fi.flags & MZ_NR_FRAME_FLAG_INT4) && api->controlsSentValid && accepted.apply_model && accepted.reno_nr_enabled)
         fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_CHECK_SILVER;
+    if (frame.terminalFallback503 && (features & MOCHIZUKI_NR_FEATURE_FRAME_REUSE))
+    {
+        if (!(fi.flags & MOCHIZUKI_NR_FRAME_FLAG_CHECK_SILVER))
+            fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_IMAGE;
+        else if (features & MOCHIZUKI_NR_FEATURE_TERMINAL_FALLBACK)
+            fi.flags |= MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_FALLBACK;
+    }
 
     // Person protection's first pass. A runtime from before it refuses the flag; the frame then goes again without.
     const bool wantFirst = settings.firstPass && fi.passes > 1 && !firstPassRefused;

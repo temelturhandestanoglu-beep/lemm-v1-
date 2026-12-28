@@ -31,8 +31,10 @@ extern "C"
 /* Optional x64 job reply. A host must never read the padding of a legacy runtime. */
 #if UINTPTR_MAX == UINT64_MAX
 #define MOCHIZUKI_NR_FEATURE_CURRENT_SILVER 8u
+#define MOCHIZUKI_NR_FEATURE_TERMINAL_FALLBACK 16u
 #else
 #define MOCHIZUKI_NR_FEATURE_CURRENT_SILVER 0u
+#define MOCHIZUKI_NR_FEATURE_TERMINAL_FALLBACK 0u
 #endif
 
     /* One later pass's model controls (MochizukiNrControls::pass[0] is pass 2, pass[1] is pass 3). */

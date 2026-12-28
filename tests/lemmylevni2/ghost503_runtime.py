@@ -144,6 +144,13 @@ int main() {
         Trial t;
         t.session.installed.model=m;
         assert(t.sr()==(m==3) && t.present(true)==(m==3));
+        // Refused Silver on a terminal Present must not change the reuse decision.
+        assert(t.session.job.terminalImage == (m!=3));
+        t.session.job.terminalImage=false;
+        ++t.session.net.generation;
+        assert(!t.present(true) && t.session.job.terminalImage);
+        t.session.job.terminalImage=false;
+        assert(!t.sr() && !t.session.job.terminalImage);
     }
     auto decline=[](auto modify) {
         Trial t;

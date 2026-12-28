@@ -7116,6 +7116,11 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                                       s->net.renodx && s->job.reno.nr_enabled && s->job.controls.enabled &&
                                       s->job.controls.apply_model && s->job.motion && s->job.fastMotionAvailable &&
                                       !s->job.reset && !s->job.terminalImage && !s->job.continuity;
+            // Decide before SelectFrameReuse records any work, using only the installed model and
+            // reset state of this job. Never relax the current-image requirement for an admitted job.
+            if ((info->flags & MOCHIZUKI_NR_FRAME_FLAG_TERMINAL_FALLBACK) &&
+                (info->flags & MOCHIZUKI_NR_FRAME_FLAG_CHECK_SILVER) && !job->current_silver)
+                s->job.terminalImage = true;
 #endif
             SetError("");
             return int32_t(MZ_NR_OK);
@@ -7713,5 +7718,5 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrDestroyAtExit(void* context)
 extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(void)
 {
     return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_RESERVE | MOCHIZUKI_NR_FEATURE_FRAME_REUSE |
-           MOCHIZUKI_NR_FEATURE_CURRENT_SILVER;
+           MOCHIZUKI_NR_FEATURE_CURRENT_SILVER | MOCHIZUKI_NR_FEATURE_TERMINAL_FALLBACK;
 }
