@@ -1210,6 +1210,12 @@ for file, (before, after, edits) in REVIEW_221.items():
 
 
 def undo_additions222(records):
+    # Validate the complete new routing table before comparing pre-existing timing paths.
+    route = (b"100644 blob d899434b121875cf600068127a9bc9ccda4d02bb\t"
+             b"OptiScaler/framegen/openfg/OpenFG_Route.h\0")
+    if records.count(route) != 1:
+        raise ValueError("Missing or modified 2.1.22 OpenFG routing table")
+    records = records.replace(route, b"")
     # This exact new header only carries the opt-in scene setting's status and range check.
     entry = (b"100644 blob c67de3097fc8d20845183b53a7b2f337c0972fc4\t"
              b"OptiScaler/framegen/xefg/XeFG_SceneThreshold.h\0")
@@ -2489,8 +2495,548 @@ for file, (before, after, edits) in REVIEW_222.items():
     REVIEW[file] = (before, after, edits)
 
 
+# Review of the eight fixes on top of 61846f32. Restore this exact tree first.
+# Never replace the existing 2.1.22 -> 2.1.21 pins. See evidence/2.1.22/SEKIZ.md.
+REVIEW_FIXES222 = {
+    "OptiScaler/Config.cpp": (
+        "acf55e972233148e6fa4c299e7bb3bff09ef3a44", "caf948b54f5489e140ce1392a1bfa2a0066168f3", [
+        (1506, 1507, b'        ini.SetValue("FrameGen", "OpenFGVulkan", GetBoolValue(Instance()->OpenFGVulkan.value_for_config()).c_str());\n'),
+        (1508, 1509, b'                     GetBoolValue(Instance()->OpenFGVulkanFinalImage.value_for_config()).c_str());\n'),
+        (1510, 1511, b'                     GetBoolValue(Instance()->OpenFGVulkanNative.value_for_config()).c_str());\n'),
+        (1514, 1515, b'            Instance()->FGInput.value_for_config().transform(EnumToCode<enum FGInput>).value_or("auto");\n'),
+        (1518, 1519, b'            Instance()->FGOutput.value_for_config().transform(EnumToCode<enum FGOutput>).value_or("auto");\n'),
+        (1945, 1946, b'                     GetBoolValue(Instance()->DlssNrPresent.value_for_config()).c_str());\n'),
+    ]),
+    "OptiScaler/dllmain.cpp": (
+        "6eeea48d64f4047fc41bceee1e09f6830b8bc747", "0ccc14460c50969e894608c9a4a745ea7e7e1635", [
+        (1936, 1936, b'        if (!Config::Instance()->OpenFGFinalImage.has_value() &&\n            GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr))\n            Config::Instance()->OpenFGFinalImage.set_volatile_value(true);\n\n'),
+        (1937, 1940, b'        const auto fgRoute = OpenFG::Resolve(fgConfig->FGInput.value_or_default(), fgConfig->FGOutput.value_or_default(),\n                                             fgConfig->FGNvngxReplacement.value_or_default(),\n                                             fgConfig->DlssNrPresent.value_or_default(),\n                                             fgConfig->OpenFGFinalImage.value_or_default());\n'),
+        (1942, 1943, b'            fgConfig->FGInput.set_volatile_value(FGInput::NoFG);\n            fgConfig->FGOutput.set_volatile_value(FGOutput::NoFG);\n            fgConfig->FGEnabled.set_volatile_value(false);\n'),
+    ]),
+    "OptiScaler/dlssnr/DlssNr_Menu.cpp": (
+        "0aec74e8ed13014dcb8c384e84264574acc5dc56", "39aac5a84c83ec2256cb46f0acf821a708abe412", [
+        (10, 11, b''),
+        (18, 19, b''),
+        (325, 330, b'    const bool refresh = ImGui::Button("Check person files again");\n    const auto health = DlssNr::AmdBridge::PersonAvailability(model, refresh);\n    const bool blocked = health != Availability::Installed && health != Availability::Ready;\n    switch (health)\n    {\n    case Availability::MissingWorker: ImGui::TextWrapped("Missing person-model/person-worker.exe."); break;\n    case Availability::MissingRuntime: ImGui::TextWrapped("Missing person-model/onnxruntime.dll."); break;\n    case Availability::MissingModel: ImGui::TextWrapped("The selected person model is missing."); break;\n    case Availability::ReadError: ImGui::TextWrapped("Cannot read person files. Check access and retry."); break;\n    case Availability::Failed: ImGui::TextWrapped("Person worker stopped. Check files and retry."); break;\n    case Availability::Loading: ImGui::TextWrapped("Preparing person protection."); break;\n    case Availability::Ready: ImGui::TextWrapped("Person model ready."); break;\n    default: break;\n    }\n    ImGui::BeginDisabled(!on && blocked);\n'),
+        (333, 334, b'        DlssNr::AmdBridge::InvalidateHistory();\n'),
+        (335, 335, b'    ImGui::EndDisabled();\n'),
+        (340, 342, b'    if (ImGui::Combo("Person model", &model, "PP-HumanSeg\\0YOLO11n-seg\\0YuNet (faces only)\\0"))\n'),
+        (344, 345, b'        DlssNr::AmdBridge::InvalidateHistory();\n'),
+        (350, 364, b''),
+        (365, 367, b''),
+        (368, 369, b''),
+        (377, 378, b'            DlssNr::AmdBridge::InvalidateHistory();\n'),
+        (400, 406, b'    if (passes < 2 && strength == 1.f && detail == 1.f && !overlay)\n        ImGui::TextWrapped("One pass: lower the strength or the detail for the protection to do anything.");\n    if (const auto status = DlssNr::AmdBridge::PersonStatus(); !status.empty())\n        ImGui::TextDisabled("%s", status.c_str());\n'),
+        (1088, 1089, b'    bool present = config->DlssNrPresent.value_or_default();\n'),
+        (1090, 1091, b'        config->DlssNrPresent = present;\n'),
+        (1098, 1102, b''),
+        (1161, 1162, b'        bool present = config->DlssNrPresent.value_or_default();\n'),
+        (1163, 1164, b'            config->DlssNrPresent = present;\n'),
+        (1171, 1175, b''),
+    ]),
+    "OptiScaler/dlssnr/Status222.h": (
+        "57f194ca4a18f901215cf50ab307f89c84489f96", "1de2b9ad4368e0c2deb7069a3e3bad8f814d5384", [
+        (9, 26, b''),
+        (33, 45, b''),
+        (65, 66, b''),
+        (72, 86, b''),
+        (96, 97, b''),
+        (120, 125, b''),
+        (126, 136, b'                         FirstFrame=32, Pending=64 };\n'),
+        (140, 141, b'    unsigned reasons = 0;\n'),
+        (144, 155, b'    if (!f.result) reasons |= NoResult;\n    if (f.eligible && !f.accepted) reasons |= Unconfirmed;\n    if (!f.recorded && !reasons) reasons |= Pending;\n    if (f.recorded && !f.history) reasons |= FirstFrame;\n'),
+    ]),
+    "OptiScaler/dlssnr/amd/AmdBridge.cpp": (
+        "a3830a4d9376d4e2ac962ec34d817005411b6e0f", "85b66321443794700a19e8bbfd682e18163b587a", [
+        (377, 378, b'Person::Availability PersonAvailability(int model, bool refresh)\n'),
+        (379, 392, b'    const auto installed = PersonInstalled(model, refresh);\n    return installed == Person::Availability::Installed ? Person::Worker().Health() : installed;\n'),
+        (1206, 1209, b'    const UINT personPasses = !mochizuki                                              ? s.passes\n                              : cfg.MochizukiRenoPassesMode.value_or_default() != 0u ? 1u // Fast runs one\n                              : std::clamp(cfg.MochizukiRenoPasses.value_or_default(), 1u,\n                                           cfg.MochizukiRenoUnlockPasses.value_or_default() ? 30u : 4u);\n    const bool personWanted = cfg.NrPersonPartition.value_or_default() && !afterUpscale &&\n                              (personPasses > 1 || personSettings.ChangesSinglePass());\n'),
+        (1219, 1224, b'            stabilizer->Invalidate();\n            boil->Invalidate();\n'),
+        (1340, 1341, b'    if (ghost503Enabled && cfg.MochizukiInt4.value_or_default() &&\n'),
+        (1370, 1371, b''),
+        (1377, 1378, b'                                     DlssNr::Person::Worker().Latest(), personSettings);\n'),
+        (1409, 1413, b'    DlssNr::Status222::monitor.Publish(statusTicket, [&] {\n'),
+        (1419, 1438, b'        return View { entry, GetTickCount64() };\n    });\n'),
+        (1527, 1527, b'    if (bench && replacement)\n        LemmyBench222::ModelReady(bench);\n'),
+    ]),
+    "OptiScaler/dlssnr/amd/AmdBridge.h": (
+        "7898356bff700cc83317b9f32de1fefba7314056", "ee137d694a86ad501191bd82b0bd9f8791a6c9c7", [
+        (34, 36, b'Person::Availability PersonAvailability(int model, bool refresh = false);\n'),
+    ]),
+    "OptiScaler/dlssnr/amd/AmdPreSr.h": (
+        "9cc0f7523479f9b3e841f3c02517688f4c4dfcec", "b5132c279e278ac399c2f7ecb84070c23ad83607", [
+        (47, 57, b''),
+    ]),
+    "OptiScaler/dlssnr/amd/BoilFilter.h": (
+        "c9f5d250c198b46a4e9948f7c3b4b5d9284137f2", "9223462d81f43c36c49afba8bb1643bd3d378660", [
+        (107, 115, b''),
+        (129, 130, b''),
+        (149, 173, b''),
+        (209, 210, b''),
+        (276, 279, b''),
+        (307, 309, b''),
+        (343, 344, b'                             size.Width != textures[Output]->GetDesc().Width || size.Height != textures[Output]->GetDesc().Height);\n'),
+        (354, 357, b'            for (int t : { LastIn, NextIn, LastEdit, NextEdit })\n                fresh[t] = Make(w, h, DXGI_FORMAT_R16G16B16A16_FLOAT);\n            fresh[Change] = Make(w, h, DXGI_FORMAT_R16G16_FLOAT);\n            fresh[Output] = Make(static_cast<UINT>(size.Width), size.Height, DXGI_FORMAT_R16G16B16A16_FLOAT);\n'),
+        (358, 360, b''),
+        (399, 400, b'        const auto read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;\n        Barrier(c, f.colour, f.colourState, read);\n        Barrier(c, f.motion, f.motionState, read);\n'),
+        (402, 403, b'            RecordBoil(c, f, result, mvW, mvH, jx, jy, strength, history);\n'),
+        (410, 411, b'                                  boil ? DXGI_FORMAT_R16G16B16A16_FLOAT : ReadFormat(size.Format), fmt);\n'),
+        (413, 414, b'        Barrier(c, f.motion, read, f.motionState);\n        Barrier(c, f.colour, read, f.colourState);\n'),
+        (425, 427, b'                    float jx, float jy, float strength, bool continuous)\n'),
+        (429, 431, b'        const auto size = result->GetDesc();\n        const UINT stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);\n        auto cpu = heap->GetCPUDescriptorHandleForHeapStart();\n        auto gpu = heap->GetGPUDescriptorHandleForHeapStart();\n'),
+        (433, 435, b'        for (auto* r : { f.colour, result, f.motion, textures[LastIn].Get(), textures[LastEdit].Get(),\n                         textures[NextIn].Get(), textures[Change].Get() })\n'),
+        (437, 438, b'            v.Format = ReadFormat(r->GetDesc().Format);\n'),
+        (443, 449, b'        }\n'),
+        (452, 453, b'            u.Format = textures[t]->GetDesc().Format;\n'),
+    ]),
+    "OptiScaler/dlssnr/amd/BoilPass.h": (
+        "93ea7b842323b296810089697b821629f2b41a86", "1270a39451d14d6115d37518db23a8ff33b8521e", [
+        (52, 54, b''),
+    ]),
+    "OptiScaler/dlssnr/amd/Foveation.h": (
+        "7a9f056a22dd64926e6cc9af6c2271fa0c185fa1", "6cf81be67ef2af97bc2ac07f045baacf4909e030", [
+        (362, 379, b''),
+    ]),
+    "OptiScaler/dlssnr/amd/Ghost503.h": (
+        "96ae1787a604b987ccd421aba406fce833a552da", "206366bd6e73a40da84c27f082afe67313457cda", [
+        (150, 151, b''),
+        (238, 241, b'        continuous = continuous && f.depthInverted == reverse && dw == x && dh == y && depthFormat == format;\n'),
+    ]),
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": (
+        "fc11d8f88bb88f9f6e0f04454e95cf1a850565be", "cc53d30a18a956ca8f4584fd85c8aa18c8e14eb9", [
+        (149, 179, b''),
+        (261, 263, b''),
+        (1129, 1130, b'               bool guides = false, bool terminal = false)\n'),
+        (1169, 1174, b''),
+        (1324, 1328, b'        if (record && lastNeural && (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM) &&\n            foveationGrid.width == width &&\n            foveationGrid.height == height &&\n            (grid.workWidth != foveationGrid.workWidth || grid.workHeight != foveationGrid.workHeight) &&\n            mochizuki->HoldPresentGrid(foveationGrid.workWidth, foveationGrid.workHeight, grid.workWidth,\n                                       grid.workHeight,\n                                       grid.Active() && !foveationGrid.Active() ? UINT64(width) * height * 8 : 0,\n                                       format == DXGI_FORMAT_B8G8R8A8_UNORM\n                                           ? (grid.Active() ? DXGI_FORMAT_R8G8B8A8_UNORM : format)\n                                           : DXGI_FORMAT_UNKNOWN))\n'),
+        (1329, 1361, b''),
+        (1420, 1421, b''),
+        (1424, 1425, b''),
+        (1432, 1434, b'        const bool ghost503Requested = record && realDepth && flowValid && !f.reset && stableLast &&\n'),
+        (1445, 1448, b'            in.frameReuseEligible = flowValid && !foveated;\n'),
+        (1534, 1542, b''),
+        (1544, 1545, b'            result = boil.Record(cmd.Get(), f, result, continuous, boilStrength, ghost503Ready && continuous);\n'),
+        (1810, 1812, b''),
+        (1818, 1819, b'                                      bindLate ? &BindReference : nullptr, this, split ? &splitOrigin : nullptr);\n'),
+        (1847, 1847, b'        if (bench && modified)\n            LemmyBench222::ModelReady(bench);\n'),
+        (1849, 1856, b'        gridWatch.Acknowledge(modified && ran && *ran);\n        DlssNr::Status222::monitor.Publish(statusTicket, [&] {\n'),
+        (1860, 1868, b''),
+        (2417, 2418, b'    bool CaptureDepth(UINT w, UINT h)\n'),
+        (2503, 2517, b''),
+        (2518, 2519, b''),
+        (2592, 2594, b'        const bool realDepth = captureDepth && CaptureDepth(desc.Width, desc.Height);\n'),
+        (2600, 2601, b'                                                realDepth ? sharedDepth12.Get() : nullptr, true, false, terminal);\n'),
+        (2616, 2617, b'                                            realDepth ? sharedDepth12.Get() : nullptr, true, false, terminal);\n'),
+    ]),
+    "OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp": (
+        "5a79b1bf77748cc6bd62d4d6c2c69857ba8e8afb", "30a70489442af50dc915252b16309ca6b787fd57", [
+        (562, 564, b'    return config->OpenFGVulkanFinalImage.value_or_default() && !config->OpenFGVulkanNative.value_or_default() &&\n'),
+    ]),
+    "OptiScaler/dlssnr/backend/MochizukiBackend.cpp": (
+        "03d24ad84d39bdd19ad31877af9d61006eb014b5", "b35bd518ca8fd927c849a315b826f435b8f6e3e1", [
+        (3, 4, b''),
+        (33, 35, b''),
+        (320, 322, b'                                        DXGI_FORMAT targetColour)\n'),
+        (326, 327, b'    if (!ownLists || !sessionReady || !session || !api || !api->holdPresentGrid || exiting.load())\n'),
+        (328, 371, b'    if (targetColour != DXGI_FORMAT_UNKNOWN)\n        return api->holdGridTyped &&\n               api->holdGridTyped(session, oldWidth, oldHeight, width, height, extraBytes, targetColour) == 1;\n    return api->holdPresentGrid(session, oldWidth, oldHeight, width, height, extraBytes) == 1;\n'),
+        (373, 374, b'void MochizukiBackend::SendControls()\n'),
+        (376, 377, b'        return;\n'),
+        (384, 385, b'        return;\n'),
+        (398, 399, b'        return;\n'),
+        (415, 416, b''),
+        (499, 501, b''),
+        (677, 678, b'    MochizukiCut::SetPendingEnqueue(session, jobHandle, api->table.EnqueueNetwork, api->table.GetLastError, recordCmd,\n'),
+        (684, 687, b''),
+        (742, 759, b''),
+        (789, 791, b'            if (networkRan && pendingJobInfo.modelEnabled && api->table.GetLastError)\n'),
+        (793, 797, b'                *networkRan = api->table.GetLastError(diagnostic, sizeof diagnostic) == MZ_NR_OK && !diagnostic[0];\n'),
+        (798, 803, b'            if ((bind || networkRan) && api->getFrameOrigin)\n            {\n                MochizukiNrFrameOrigin out {};\n                out.struct_size = sizeof(out);\n                if (api->getFrameOrigin(session, pendingJobInfo.job, &out) == MZ_NR_OK &&\n                    out.struct_size >= sizeof(out) && out.current_id && out.current_id == pendingJobInfo.inputId &&\n                    out.age <= 2 && out.current_id > out.age &&\n                    (!out.source_id || out.source_id == out.current_id - out.age))\n                    origin = { out.current_id, out.source_id, out.age, out.source_id != 0 };\n            }\n'),
+        (1154, 1156, b'        SendControls();\n'),
+        (1197, 1200, b'        const MochizukiFrameSettings mz = MochizukiFrame(*Config::Instance());\n'),
+        (1205, 1207, b'    const bool temporalOn = Config::Instance()->MochizukiTemporal.value_or_default();\n'),
+        (1254, 1256, b'            const bool jitterOn = Config::Instance()->MochizukiJitterHistory.value_or_default();\n'),
+        (1599, 1609, b''),
+        (1638, 1648, b''),
+        (1650, 1673, b''),
+    ]),
+    "OptiScaler/dlssnr/backend/MochizukiBackend.h": (
+        "2bda554e3e45934f0d916c20b44c5f98ca4591d4", "433a3705b3760922f8484e134ab70ad06d99438f", [
+        (2, 3, b''),
+        (43, 45, b"        uint64_t inputId = 0; // Own lists only, paired with PrepareFrame's frame_id.\n"),
+        (50, 55, b''),
+        (105, 106, b'    void SendControls();\n'),
+        (126, 128, b'                         DXGI_FORMAT targetColour = DXGI_FORMAT_UNKNOWN);\n'),
+        (131, 132, b''),
+        (163, 165, b''),
+        (166, 167, b''),
+    ]),
+    "OptiScaler/dlssnr/backend/MochizukiEvaluateCut.h": (
+        "5838c38952b31dab61fa90f717c93f85d051dca9", "4a3cb77d95faaf28e2fa16b2131006fe9b1e2692", [
+        (32, 34, b''),
+        (114, 115, b''),
+        (153, 154, b''),
+        (167, 170, b'    if (getLastError)\n        getLastError(error.data(), static_cast<uint32_t>(error.size()));\n'),
+        (227, 228, b'inline void SetPendingEnqueue(void* session, void* job, EnqueueNetworkFn enqueueNetwork, GetLastErrorFn getLastError,\n'),
+        (238, 239, b''),
+    ]),
+    "OptiScaler/dlssnr/backend/MochizukiGuides.h": (
+        "060a82a771e7ad113131d6ead9befd382667677e", "33743887fc2054c0b7fe55e5355380f73aba66b0", [
+        (35, 36, b'    Resource motionOut, depthOut;\n'),
+        (132, 141, b''),
+        (162, 163, b'        if (!pipeline)\n'),
+        (170, 172, b''),
+        (173, 174, b'            motionOut = Make(mw, mh, DXGI_FORMAT_R32G32_FLOAT);\n'),
+        (175, 177, b''),
+    ]),
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": (
+        "f5db2e0164c6abb1c9b1bef70225f401de1655d2", "35d03f7c3463c23775d30d0f4f4bb550166c0dce", [
+        (2587, 2590, b'    bool gridStale = false; // settings changed on the running grid while its replacement was being built\n'),
+        (2655, 2656, b''),
+        (4723, 4756, b''),
+        (4759, 4761, b'                   DXGI_FORMAT target = DXGI_FORMAT_UNKNOWN)\n'),
+        (4763, 4766, b'        const bool hold = HoldPresentGrid(oldW, oldH, w, h, extraBytes, target, &reason);\n        // The host serializes the optional request with Record. Log after leaving the build lock.\n        // A transient try-lock miss does not change the previous decision.\n'),
+        (4777, 4822, b''),
+        (4825, 4827, b'                         DXGI_FORMAT requestedFormat = DXGI_FORMAT_UNKNOWN, const char** reason = nullptr)\n'),
+        (4828, 4829, b'        const auto decision = [reason](bool hold, const char* why)\n'),
+        (4832, 4835, b'            return hold;\n'),
+        (4836, 4840, b"        // The legacy export admits RGBA -> RGBA only. DX9's native BGRA becomes RGBA\n        // on the warped grid, and returns to BGRA when the warp is removed.\n"),
+        (4843, 4844, b'            return decision(false, "format");\n'),
+        (4848, 4849, b'            return true;\n'),
+        (4853, 4860, b'                                   buildKey.format == ColourFormat(targetColour).vk;\n'),
+        (4861, 4867, b'            return decision(!requested || !buildDone || !built || !builtBuffers,\n                            !requested ? "superseded" : !buildDone ? "building" :\n                            !built || !builtBuffers ? "incomplete" : "ready");\n'),
+        (4869, 4873, b'            return decision(true, "another_build");\n'),
+        (4877, 4878, b'            geometry.width != oldW || geometry.height != oldH || geometry.bucketed || geometry.firstPass ||\n'),
+        (4881, 4881, b'            // The typed Present bridge can run its jitter correction on both sides of a BGRA/RGBA\n            // switch. Keep its full RG32F precision. FrameBytes and the builder use the copied\n            // geometry below, and installation still requires an exact match to the current guides.\n'),
+        (4882, 4888, b'             !(typed && geometry.motionFormat == DXGI_FORMAT_R32G32_FLOAT)) || geometry.motionWidth != oldW ||\n            geometry.motionHeight != oldH || std::abs(double(w) / h - double(oldW) / oldH) < .02)\n            return decision(false, vk.buildQueue == vk.queue ? "single_queue" :\n'),
+        (4896, 4896, b'        if (buildHold.Holds(target, GetTickCount64()))\n            return decision(true, "previous_refusal");\n'),
+        (4900, 4909, b''),
+        (4910, 4915, b'        // Both complete networks, the new colour, motion and depth warp targets, and the usual safety margin.\n        // First enable also allocates a full-resolution FP16 unwarp output.\n        const UINT64 need =\n            NetworkBytes(target) + FrameBytes(next) + UINT64(w) * h * 12 + extraBytes + kVramMarginBytes;\n'),
+        (4916, 4922, b'            return decision(false, buildBaseUsage ? "vram_low" : "vram_unknown");\n'),
+        (4924, 4925, b'        buffers->resultDesc = ResultDesc(result, next);\n'),
+        (4929, 4930, b''),
+        (4933, 4934, b'        return decision(true, "building");\n'),
+        (4938, 4939, b''),
+        (4940, 4943, b''),
+        (4944, 4948, b'        // A model change must first be applied at the current extent. Do not commit a grid for the old model.\n        if (Serves(key) && (!(net == key) || !(geometry == g)))\n'),
+        (4961, 4962, b'        if (built && builtBuffers && buildKey == key && builtBuffers->geometry == g &&\n'),
+        (4983, 4985, b''),
+        (4993, 4995, b''),
+        (7052, 7053, b'            {\n                key.renodx = true;\n                nr::renodx::working_resolution(reno, g.width, g.height, motionW, motionH, &key.renoWidth,\n                                               &key.renoHeight);\n                key.sourceEncoding = reno.source_encoding;\n                key.linearNits = reno.linear_unit_nits;\n                key.maxPasses = nr::renodx::stack_passes(reno);\n                key.scale = 1.f;\n                key.prep = key.cascade = false;\n            }\n'),
+        (7573, 7574, b''),
+        (7680, 7698, b''),
+    ]),
+    "OptiScaler/dlssnr/person/PersonFiles.h": (
+        "85f3c53bb88784ba303962cfd767834b3c0b399c", "ca5c7c4beac31d77ea09939beabb9c9544d9275d", [
+        (3, 4, b''),
+        (5, 6, b''),
+        (9, 14, b'enum class Availability : unsigned { Unknown, MissingWorker, MissingRuntime, MissingModel, ReadError, Installed, Loading, Ready, Failed };\n'),
+        (15, 34, b'inline Availability InspectFiles(const std::filesystem::path& folder, const std::wstring& model)\n'),
+        (36, 47, b'    const auto probe = [&](const auto& name, Availability missing) {\n        const auto file = folder / name;\n        const auto info = std::filesystem::status(file, ec);\n        if (ec && ec != std::errc::no_such_file_or_directory)\n            return Availability::ReadError;\n        if (!std::filesystem::is_regular_file(info))\n            return missing;\n        const auto size = std::filesystem::file_size(file, ec);\n        return ec ? Availability::ReadError : size ? Availability::Installed : missing;\n    };\n    auto state = probe(L"person-worker.exe", Availability::MissingWorker);\n    if (state == Availability::Installed)\n        state = probe(L"onnxruntime.dll", Availability::MissingRuntime);\n    if (state == Availability::Installed)\n        state = probe(model, Availability::MissingModel);\n    return state;\n'),
+        (49, 64, b'// A fixed DLL folder per process. Invalidate a probe explicitly after repairing the optional files.\n// In particular the frame path never waits for a menu probe.\n'),
+        (66, 67, b'    std::atomic<Availability> cached[3] {};\n'),
+        (68, 73, b''),
+        (78, 85, b'        auto state = slot.load();\n        if (!refresh && state != Availability::Unknown)\n            return state;\n        if (state == Availability::Loading || !slot.compare_exchange_strong(state, Availability::Loading))\n            return state;\n        try { state = inspect(); }\n        catch (...) { state = Availability::ReadError; }\n        slot.store(state);\n'),
+        (86, 88, b'        return state;\n'),
+    ]),
+    "OptiScaler/dlssnr/person/PersonInference.h": (
+        "7f29684dbd0cfae9731702fb09ee45b782bb73ff", "3fdc593ea08c954f836764a07fadc07ab61b7239", [
+        (74, 75, b'            throw std::runtime_error("missing person-model/person-worker.exe; install the complete package");\n'),
+        (143, 144, b'                        Fail("person worker protocol mismatch; install the complete package");\n'),
+        (264, 265, b'    Availability Health()\n'),
+        (267, 269, b''),
+    ]),
+    "OptiScaler/dlssnr/person/PersonModel.h": (
+        "c68d9ae0ab1f9f72442361744fbc4899282142db", "84512961404a5f0d891b9d8cedc5e7ac99c11c2d", [
+        (16, 17, b''),
+        (21, 21, b'inline std::wstring ModelFileName(int modelIndex)\n{\n    if (modelIndex == 2)\n        return L"yunet.onnx";\n    return modelIndex == 1 ? L"yolo11n-seg.onnx" : L"pphumanseg.onnx";\n}\n'),
+    ]),
+    "OptiScaler/dlssnr/person/PersonPartition.h": (
+        "fa5499feeff57309de8a9bab2d617e35d312aedd", "954b166e4a2218449d85296ce6b5388e908994fd", [
+        (285, 286, b'                           std::shared_ptr<const Mask> mask, Settings settings)\n'),
+        (287, 288, b''),
+        (345, 349, b'            unsigned age = 0;\n            bool accepted = mask && mask->values.size() == MaskSize * MaskSize && mask->epoch == epoch &&\n                            mask->width == w && mask->height == h && now - mask->tick <= 250 && mask->frame <= frame &&\n                            frame - mask->frame <= HistoryCount;\n            if (accepted)\n            {\n                age = unsigned(frame - mask->frame);\n                for (unsigned i = 1; i <= age && accepted; ++i)\n                    accepted = GuideFor(frame - i) != nullptr;\n            }\n            if (!accepted)\n                age = 0;\n'),
+        (491, 492, b'                accepted ? (std::min) (MaskFreshness(now - mask->tick), age <= 20 ? 1.f : float(24 - age) / 4.f) : 0.f,\n'),
+        (532, 534, b'            SetStatus(accepted ? "Person protection active" : "Person protection: waiting for a current mask");\n'),
+    ]),
+    "OptiScaler/dlssnr/person/PersonSettings.h": (
+        "047852f95d1c2fe8b4ec33682bba753eb312c507", "bc359386781e16bf262b0a30833f03d6eb3dbcbd", [
+        (27, 39, b''),
+        (50, 68, b''),
+    ]),
+    "OptiScaler/framegen/ffx/FSRFG_Vk.cpp": (
+        "2de8685fbd7c12859a1a77d59e5136ab1b283324", "58fbbfe91e3758fb79063ff485ecb1c0b6b6e319", [
+        (216, 219, b''),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_Bridge.cpp": (
+        "a4e07a7f293e668de74e90a933248605c3bdb86a", "5b4f9fc62400e74f0b4cf5a9b21f2b5c962dab80", [
+        (2, 3, b''),
+        (845, 851, b'        return "Vulkan native off (" + reason + "), D3D12 window: " + StatusD3D12();\n'),
+        (1120, 1120, b"    // the INI keeps the key; this run goes on as with it off: OpenFGVulkanFinalImage's D3D12 window takes OpenFG\n"),
+        (1126, 1130, b'    LOG_WARN("OpenFG Vulkan native: off on this device ({}), the D3D12 window (OpenFGVulkanFinalImage) takes OpenFG",\n             reason);\n'),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_Bridge.h": (
+        "f42a68880cc35cc84812bbf38f57dc3558feac39", "c4f530d3fe490e2d5202b184bd0205d783cc0692", [
+        (16, 17, b''),
+        (58, 58, b"\n// FGOutput=OpenFG with this input runs under the game's DLSS-FG (Streamline) as its provider\ninline bool OnGameDlssg(FGInput input) { return input == FGInput::DLSSG || input == FGInput::NvngxFG; }\n\n// Profile values are preferences. Resolve them once for startup or after an explicit edit.\n// Never mutate the profile, the live backend or an existing restart warning during a preview.\nstruct Route\n{\n    FGInput input;\n    FGOutput output;\n    FGNvngxReplacement provider;\n    bool open;\n    bool blocked;\n};\n\ninline Route Resolve(FGInput input, FGOutput output, FGNvngxReplacement provider, bool present, bool finalImage)\n{\n    if (input > FGInput::ForceXeLL || output > FGOutput::OpenFG || provider > FGNvngxReplacement::OpenFG)\n        return { FGInput::NoFG, FGOutput::NoFG, FGNvngxReplacement::None, false, true };\n\n    const bool openOutput = output == FGOutput::OpenFG;\n    const bool guides = output == FGOutput::XeFG || output == FGOutput::DLSSG || (openOutput && finalImage);\n    if (present && guides && input == FGInput::NoFG)\n        input = FGInput::Upscaler;\n    if (present && !guides && input == FGInput::Upscaler)\n        return { FGInput::NoFG, FGOutput::NoFG, FGNvngxReplacement::None, false, true };\n\n    if (openOutput && OnGameDlssg(input))\n    {\n        input = FGInput::NvngxFG;\n        provider = FGNvngxReplacement::OpenFG;\n    }\n    else if (openOutput)\n        output = FGOutput::FSRFG;\n\n    if (output == FGOutput::NoFG && input != FGInput::NvngxFG && input != FGInput::ForceXeLL)\n        input = FGInput::NoFG;\n    if (input == FGInput::NvngxFG || (input == FGInput::NoFG && output == FGOutput::DLSSG) ||\n        (input == FGInput::XeFG && output == FGOutput::XeFG))\n        output = FGOutput::NoFG;\n    if (input != FGInput::NvngxFG && output != FGOutput::DLSSG)\n        provider = FGNvngxReplacement::None;\n    return { input, output, provider, openOutput || provider == FGNvngxReplacement::OpenFG, false };\n}\n"),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_VkNative.cpp": (
+        "a8ded3072ad5204cbd7ca764467966a901e339f7", "8b76d7a8eb4eb056b1fcdd3d274576d3dd3547c1", [
+        (234, 240, b''),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_VkNative.h": (
+        "63813f7b485a91a2e1bea976c646ea703644d7d4", "2226e7760a1190bf1839708bd6cb5a3a6a4c14f2", [
+        (13, 14, b''),
+    ]),
+    "OptiScaler/hooks/FG_Hooks.cpp": (
+        "a58e92b759b77fdf3371ce52e18fd639e5fe0a0e", "002dec0fc371785bc2fbb149d11a645b0d5966c9", [
+        (5, 6, b''),
+        (105, 112, b''),
+        (440, 443, b''),
+    ]),
+    "OptiScaler/hooks/GL_Hooks.cpp": (
+        "1810e40d72389d87d69f05d165713907b8a7d55f", "dfc213b5833b66a6b840d285938c30555a6fcb84", [
+        (5, 7, b''),
+        (172, 174, b''),
+    ]),
+    "OptiScaler/hooks/Vulkan_Hooks.cpp": (
+        "948f718d23098870c81f77b3543bdc07b7c50c58", "da869af85a4a05c34f17e3907c858844f4fe6912", [
+        (32, 33, b''),
+        (534, 538, b"    // OpenFG on the final image presents in a D3D12 window of its own; the game's swapchain stays the game's. The\n    // native route ([FrameGen] OpenFGVulkanNative) takes it instead.\n    if (state.openFgActive && Config::Instance()->OpenFGVulkanFinalImage.value_or_default() &&\n        Config::Instance()->DlssNrPresent.value_or_default() && !OpenFG::VkNative())\n"),
+        (1420, 1428, b''),
+    ]),
+    "OptiScaler/menu/BenchmarkPanel222.h": (
+        "ed1ba9e9ca24a0b77d7176359fe40acea9bb1acd", "8832c05227a321d4cc04e5f2f0d790219086dc45", [
+        (90, 95, b''),
+        (137, 138, b''),
+        (140, 140, b'                changed |= visible || setup != initial;\n'),
+    ]),
+    "OptiScaler/menu/BenchmarkText222.h": (
+        "22390f8b178d7f267bdea22978fdaae665e23f0a", "be1e9bb615fdb5ac50814fa67f0778750ab1ec74", [
+        (50, 60, b'        line(u8"Kaynak ge\xc3\xa7 ba\xc5\x9flad\xc4\xb1 veya erken kesildi. Yaln\xc4\xb1z izlenen b\xc3\xb6l\xc3\xbcm hesapland\xc4\xb1.");\n'),
+    ]),
+    "OptiScaler/menu/Effective222.h": (
+        "d7b87e9a94a09e420af55cc8163768f6f88c95ab", "aabba5f8c4ccbe20e9c4a11adcfd44aa021c53f7", [
+        (3, 5, b''),
+        (104, 106, b'    const auto v = monitor.Read(GetTickCount64());\n'),
+        (111, 111, b'    const bool open = state.openFgActive || state.activeFgNvngx == FGNvngxReplacement::OpenFG;\n'),
+        (112, 114, b''),
+        (138, 155, b''),
+        (159, 174, b'        const unsigned reasons = GhostReasons(v);\n        if (!silver || (confirmed && !n.optimized)) warn(T("#503 requires Silver Optimized.",u8"#503 i\xc3\xa7in Silver Optimized gerekir."));\n        if (!c.MochizukiUseDepth.value_or_default() || (reasons & MissingDepth))\n'),
+        (175, 176, b'        if (!c.MochizukiApplyModel.value_or_default() || (reasons & NoResult))\n'),
+        (179, 183, b'        if (reasons & Unconfirmed) warn(T("#503 was not accepted.",u8"#503 kabul edilmedi."));\n        if (reasons & Pending) warn(T("#503 waiting for a verified frame.",u8"#503 do\xc4\x9frulanm\xc4\xb1\xc5\x9f kare bekliyor."));\n        if (reasons & FirstFrame) warn(T("#503 initializing history.",u8"#503 ge\xc3\xa7mi\xc5\x9fi haz\xc4\xb1rlan\xc4\xb1yor."));\n'),
+        (184, 197, b''),
+        (203, 209, b'    if (nr && c.NrPersonPartition.value_or_default() && !DlssNr::AmdBridge::PersonRunning())\n        warn(T("Person protection unavailable. Check the NR page.",u8"Ki\xc5\x9fi korumas\xc4\xb1 haz\xc4\xb1r de\xc4\x9fil. NR sayfas\xc4\xb1n\xc4\xb1 kontrol edin."));\n'),
+    ]),
+    "OptiScaler/menu/i18n/cs.inl": (
+        "b6f6bddf944f852a670ed9a1ced72c2c87d5da65", "613612f2c491b4d3a1ed9645baf3deaecdc3ab82", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "Hry D3D12 a D3D11, Vulkan s [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "Jeden pr\xc5\xafchod: aby ochrana n\xc4\x9bco d\xc4\x9blala, sni\xc5\xbe s\xc3\xadlu nebo detail." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "S NR bez upscalingu b\xc4\x9b\xc5\xbe\xc3\xad OptiFG jen na XeFG nebo DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/de.inl": (
+        "3df8bfb7e15a11541dfa382c5adfdc1846d2a711", "3f9794f6bc0dac065770534499b63ba99e775eb6", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "D3D12- und D3D11-Spiele, Vulkan mit [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "Ein Durchlauf: Senke St\xc3\xa4rke oder Detail, damit der Schutz etwas bewirkt." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "Mit NR ohne Upscaling l\xc3\xa4uft OptiFG nur \xc3\xbcber XeFG oder DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/es.inl": (
+        "a60846e93b8f2c2d9748d4481a40fc52b6120d19", "6639000759c31d24c4419024a06a31b4da7170d0", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "Juegos D3D12 y D3D11, Vulkan con [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "Una pasada: baja la intensidad o el detalle para que la protecci\xc3\xb3n haga algo." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "Con NR sin escalado, OptiFG solo funciona con XeFG o DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/fr.inl": (
+        "97a3e74fdf5e86dd405d34be00476656a04d6366", "f0d5e6b3971d9a580f2a4208bfad1e629717586c", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "Jeux D3D12 et D3D11, Vulkan avec [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "Une seule passe : baisser la force ou le d\xc3\xa9tail pour que la protection ait un effet." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "Avec NR sans upscaling, OptiFG ne tourne que sur XeFG ou DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/hr.inl": (
+        "433ab85f375dabfd583b1d4817646a248bd80516", "d96aa42f46517eed4981088517d1629b3a170c91", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "Igre D3D12 i D3D11, Vulkan uz [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "Jedan prolaz: smanji ja\xc4\x8dinu ili detalje da za\xc5\xa1tita i\xc5\xa1ta u\xc4\x8dini." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "Uz NR bez upscalinga OptiFG radi samo na XeFG ili DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/hu.inl": (
+        "70f30bb2d9e2d088685350e916aabeef8e304683", "221adaf239cbf301649b260b6fb6b973614f76a7", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "D3D12 \xc3\xa9s D3D11 j\xc3\xa1t\xc3\xa9kok, Vulkan a [FrameGen] OpenFGVulkan kulccsal" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "Egy menet: cs\xc3\xb6kkentsd az er\xc5\x91ss\xc3\xa9get vagy a r\xc3\xa9szletet, hogy a v\xc3\xa9delem b\xc3\xa1rmit is csin\xc3\xa1ljon." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "Felsk\xc3\xa1l\xc3\xa1z\xc3\xa1s n\xc3\xa9lk\xc3\xbcli NR-rel az OptiFG csak XeFG-n vagy DLSSG-n fut" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/id.inl": (
+        "521d60d59324cbe9f4fd28870de97c5d94aeec25", "0caacd18deed99cb53181693be6a626a15fc3eb2", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "Game D3D12 dan D3D11, Vulkan dengan [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "Satu pass: turunkan kekuatan atau detail supaya proteksinya berpengaruh." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "Dengan NR tanpa upscaling, OptiFG hanya berjalan di XeFG atau DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/it.inl": (
+        "e65b069229b5d3b2a9919f0e117d78aa11e650d8", "58498d84e6f9bdf1b2f1bc6efbf5268281a7dd10", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "Giochi D3D12 e D3D11, Vulkan con [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "Una passata: abbassa l\'intensit\xc3\xa0 o il dettaglio perch\xc3\xa9 la protezione faccia qualcosa." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "Con l\'NR senza upscaling, OptiFG gira solo su XeFG o DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/ja.inl": (
+        "82fd7577f772bddaafe1791b845b47809f511a4c", "93ff44b9d53dcde3db3ec19f19c80452a0fcd631", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "D3D12 \xe3\x81\xa8 D3D11 \xe3\x81\xae\xe3\x82\xb2\xe3\x83\xbc\xe3\x83\xa0\xe3\x80\x81Vulkan \xe3\x81\xaf [FrameGen] OpenFGVulkan \xe3\x81\x8c\xe5\xbf\x85\xe8\xa6\x81" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "1 \xe3\x83\x91\xe3\x82\xb9\xef\xbc\x9a\xe4\xbf\x9d\xe8\xad\xb7\xe3\x82\x92\xe5\x8a\xb9\xe3\x81\x8b\xe3\x81\x9b\xe3\x82\x8b\xe3\x81\xab\xe3\x81\xaf\xe3\x80\x81\xe5\xbc\xb7\xe3\x81\x95\xe3\x81\x8b\xe3\x83\x87\xe3\x82\xa3\xe3\x83\x86\xe3\x83\xbc\xe3\x83\xab\xe3\x82\x92\xe4\xb8\x8b\xe3\x81\x92\xe3\x81\xa6\xe3\x81\x8f\xe3\x81\xa0\xe3\x81\x95\xe3\x81\x84\xe3\x80\x82" },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "\xe3\x82\xa2\xe3\x83\x83\xe3\x83\x97\xe3\x82\xb9\xe3\x82\xb1\xe3\x83\xbc\xe3\x83\xaa\xe3\x83\xb3\xe3\x82\xb0\xe3\x81\xaa\xe3\x81\x97\xe3\x81\xae NR \xe3\x81\xa7\xe3\x81\xaf\xe3\x80\x81OptiFG \xe3\x81\xaf XeFG \xe3\x81\x8b DLSSG \xe3\x81\xa7\xe3\x81\xae\xe3\x81\xbf\xe5\x8b\x95\xe3\x81\x8d\xe3\x81\xbe\xe3\x81\x99" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/keys.inl": (
+        "3ff4af3de0c8bfe0a23b952fcb850c762899e5cf", "83772dd85b27c00e3d66ebae1b178ce5ca10c027", [
+        (99, 100, b''),
+        (250, 250, b'"Cannot read person files. Check access and retry.",\n'),
+        (338, 338, b'"D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan",\n'),
+        (975, 975, b'"Missing person-model/onnxruntime.dll.",\n"Missing person-model/person-worker.exe.",\n'),
+        (1082, 1082, b'"One pass: lower the strength or the detail for the protection to do anything.",\n'),
+        (1132, 1133, b''),
+        (1197, 1197, b'"Person model ready.",\n'),
+        (1200, 1200, b'"Person worker stopped. Check files and retry.",\n'),
+        (1214, 1214, b'"Preparing person protection.",\n'),
+        (1547, 1547, b'"The selected person model is missing.",\n'),
+        (1731, 1731, b'"With NR without upscaling, OptiFG runs on XeFG or DLSSG only",\n'),
+        (1743, 1743, b'"XeFG requires NR without upscaling on Mochizuki on Vulkan and OpenGL",\n'),
+        (1799, 1800, b''),
+        (1801, 1802, b''),
+    ]),
+    "OptiScaler/menu/i18n/ko.inl": (
+        "d259558b4879abeb3a6d8cd2d2873441da29f878", "fdaf268d3898ce7e6b3a342f141cbc1e3c5c7a33", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "D3D12 \xeb\xb0\x8f D3D11 \xea\xb2\x8c\xec\x9e\x84, Vulkan\xec\x9d\x80 [FrameGen] OpenFGVulkan \xed\x95\x84\xec\x9a\x94" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "\xed\x8c\xa8\xec\x8a\xa4 1\xea\xb0\x9c: \xeb\xb3\xb4\xed\x98\xb8\xea\xb0\x80 \xec\x9e\x91\xeb\x8f\x99\xed\x95\x98\xeb\xa0\xa4\xeb\xa9\xb4 \xea\xb0\x95\xeb\x8f\x84\xeb\x82\x98 \xeb\x94\x94\xed\x85\x8c\xec\x9d\xbc\xec\x9d\x84 \xeb\x82\xae\xec\xb6\x94\xec\x84\xb8\xec\x9a\x94." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "\xec\x97\x85\xec\x8a\xa4\xec\xbc\x80\xec\x9d\xbc\xeb\xa7\x81 \xec\x97\x86\xeb\x8a\x94 NR\xec\x97\x90\xec\x84\x9c\xeb\x8a\x94 OptiFG\xea\xb0\x80 XeFG\xeb\x82\x98 DLSSG\xec\x97\x90\xec\x84\x9c\xeb\xa7\x8c \xec\x9e\x91\xeb\x8f\x99" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/lt.inl": (
+        "3687e39aa06f2c71111c5e24aa23d9f698be489b", "24daca73e5a2dd7bc9ed578f25eb30ec6497ea41", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "D3D12 ir D3D11 \xc5\xbeaidimai, Vulkan su [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "Vienas pra\xc4\x97jimas: suma\xc5\xbeinkite stiprum\xc4\x85 arba detales, kad apsauga k\xc4\x85 nors daryt\xc5\xb3." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "Su NR be upscalinimo OptiFG veikia tik su XeFG arba DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/nl.inl": (
+        "26fd2c85e2afd0c594a3f098b52800ac0c8fd05b", "3249ef2c4ebfe7c7b0532dd3b9777d1bbe53d4d4", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "D3D12- en D3D11-games, Vulkan met [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "E\xc3\xa9n pass: verlaag de sterkte of het detail, anders doet de bescherming niets." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "Met NR zonder upscaling draait OptiFG alleen op XeFG of DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/pl.inl": (
+        "bc32c8c100526f1fe19a76fcc5d486becbf6e6bf", "a858ea906a0c3101b964e8d5a4597a43fe187420", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "Gry D3D12 i D3D11, Vulkan z [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "Jeden przebieg: obni\xc5\xbc si\xc5\x82\xc4\x99 albo detale, \xc5\xbceby ochrona cokolwiek robi\xc5\x82a." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "Przy NR bez upscalingu OptiFG dzia\xc5\x82a tylko na XeFG lub DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/pt-BR.inl": (
+        "7d44f27064a3598ab2d8fb990955f95762b7ed98", "9f614d6607f8b4cbeae8027e787876c22d492d37", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "Jogos D3D12 e D3D11, Vulkan com [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "Um passe: reduza a for\xc3\xa7a ou o detalhe para a prote\xc3\xa7\xc3\xa3o fazer algo." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "Com NR sem upscaling, o OptiFG s\xc3\xb3 roda em XeFG ou DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/ro.inl": (
+        "e3cb581c3f5f0fd8a682fabe72bd7f5c4ee31522", "2b06cbb73a8c7a2df35ee702c0c7effc1259b1e3", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "Jocuri D3D12 \xc8\x99i D3D11, Vulkan cu [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "O singur\xc4\x83 trecere: scade intensitatea sau detaliul ca protec\xc8\x9bia s\xc4\x83 fac\xc4\x83 ceva." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "Cu NR f\xc4\x83r\xc4\x83 upscaling, OptiFG ruleaz\xc4\x83 doar pe XeFG sau DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/ru.inl": (
+        "36bc7a60825298d1bd8d6b36e63fa5f66ffd0d77", "092fde08754ab13b59b3e68ead9432df0eca549f", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "\xd0\x98\xd0\xb3\xd1\x80\xd1\x8b D3D12 \xd0\xb8 D3D11, Vulkan \xd1\x81 [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "\xd0\x9e\xd0\xb4\xd0\xb8\xd0\xbd \xd0\xbf\xd1\x80\xd0\xbe\xd1\x85\xd0\xbe\xd0\xb4: \xd1\x87\xd1\x82\xd0\xbe\xd0\xb1\xd1\x8b \xd0\xb7\xd0\xb0\xd1\x89\xd0\xb8\xd1\x82\xd0\xb0 \xd1\x87\xd1\x82\xd0\xbe-\xd1\x82\xd0\xbe \xd0\xb4\xd0\xb5\xd0\xbb\xd0\xb0\xd0\xbb\xd0\xb0, \xd1\x83\xd0\xbc\xd0\xb5\xd0\xbd\xd1\x8c\xd1\x88\xd0\xb8\xd1\x82\xd0\xb5 \xd1\x81\xd0\xb8\xd0\xbb\xd1\x83 \xd0\xb8\xd0\xbb\xd0\xb8 \xd0\xb4\xd0\xb5\xd1\x82\xd0\xb0\xd0\xbb\xd0\xb8." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "\xd0\xa1 NR \xd0\xb1\xd0\xb5\xd0\xb7 \xd0\xb0\xd0\xbf\xd1\x81\xd0\xba\xd0\xb5\xd0\xb9\xd0\xbb\xd0\xb8\xd0\xbd\xd0\xb3\xd0\xb0 OptiFG \xd1\x80\xd0\xb0\xd0\xb1\xd0\xbe\xd1\x82\xd0\xb0\xd0\xb5\xd1\x82 \xd1\x82\xd0\xbe\xd0\xbb\xd1\x8c\xd0\xba\xd0\xbe \xd0\xbd\xd0\xb0 XeFG \xd0\xb8\xd0\xbb\xd0\xb8 DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/th.inl": (
+        "25cc48234978641f02f70b93ca43356b91b9ee9d", "b96a3a4e5332b09e6f1527f3323decc645dad61f", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "\xe0\xb9\x80\xe0\xb8\x81\xe0\xb8\xa1 D3D12 \xe0\xb9\x81\xe0\xb8\xa5\xe0\xb8\xb0 D3D11, Vulkan \xe0\xb8\x95\xe0\xb9\x89\xe0\xb8\xad\xe0\xb8\x87\xe0\xb8\xa1\xe0\xb8\xb5 [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "\xe0\xb8\xa3\xe0\xb8\xad\xe0\xb8\x9a\xe0\xb9\x80\xe0\xb8\x94\xe0\xb8\xb5\xe0\xb8\xa2\xe0\xb8\xa7: \xe0\xb8\xa5\xe0\xb8\x94\xe0\xb8\x84\xe0\xb8\xa7\xe0\xb8\xb2\xe0\xb8\xa1\xe0\xb9\x81\xe0\xb8\xa3\xe0\xb8\x87\xe0\xb8\xab\xe0\xb8\xa3\xe0\xb8\xb7\xe0\xb8\xad\xe0\xb8\xa3\xe0\xb8\xb2\xe0\xb8\xa2\xe0\xb8\xa5\xe0\xb8\xb0\xe0\xb9\x80\xe0\xb8\xad\xe0\xb8\xb5\xe0\xb8\xa2\xe0\xb8\x94\xe0\xb9\x80\xe0\xb8\x9e\xe0\xb8\xb7\xe0\xb9\x88\xe0\xb8\xad\xe0\xb9\x83\xe0\xb8\xab\xe0\xb9\x89\xe0\xb8\x81\xe0\xb8\xb2\xe0\xb8\xa3\xe0\xb8\x9b\xe0\xb8\x81\xe0\xb8\x9b\xe0\xb9\x89\xe0\xb8\xad\xe0\xb8\x87\xe0\xb8\xa1\xe0\xb8\xb5\xe0\xb8\x9c\xe0\xb8\xa5" },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "\xe0\xb8\x81\xe0\xb8\xb1\xe0\xb8\x9a NR \xe0\xb9\x81\xe0\xb8\x9a\xe0\xb8\x9a\xe0\xb9\x84\xe0\xb8\xa1\xe0\xb9\x88 upscale \xe0\xb8\x99\xe0\xb8\xb1\xe0\xb9\x89\xe0\xb8\x99 OptiFG \xe0\xb8\xa3\xe0\xb8\xb1\xe0\xb8\x99\xe0\xb8\x9a\xe0\xb8\x99 XeFG \xe0\xb8\xab\xe0\xb8\xa3\xe0\xb8\xb7\xe0\xb8\xad DLSSG \xe0\xb9\x80\xe0\xb8\x97\xe0\xb9\x88\xe0\xb8\xb2\xe0\xb8\x99\xe0\xb8\xb1\xe0\xb9\x89\xe0\xb8\x99" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/tr.inl": (
+        "a327282638b433eba1e63dbad10faf465200e125", "a943c795e17d6f0beef086f700be4df8d6499c77", [
+        (98, 99, b''),
+        (249, 249, b'{ "Cannot read person files. Check access and retry.", "Ki\xc5\x9fi dosyalar\xc4\xb1 okunamad\xc4\xb1. Eri\xc5\x9fimi kontrol edip tekrar deneyin." },\n'),
+        (337, 337, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "D3D12 ve D3D11 oyunlar\xc4\xb1, Vulkan i\xc3\xa7in [FrameGen] OpenFGVulkan" },\n'),
+        (974, 974, b'{ "Missing person-model/onnxruntime.dll.", "person-model/onnxruntime.dll eksik." },\n{ "Missing person-model/person-worker.exe.", "person-model/person-worker.exe eksik." },\n'),
+        (1081, 1081, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "Tek ge\xc3\xa7i\xc5\x9f: koruman\xc4\xb1n bir \xc5\x9fey yapmas\xc4\xb1 i\xc3\xa7in g\xc3\xbcc\xc3\xbc veya detay\xc4\xb1 d\xc3\xbc\xc5\x9f\xc3\xbcr\xc3\xbcn." },\n'),
+        (1131, 1132, b''),
+        (1196, 1196, b'{ "Person model ready.", "Ki\xc5\x9fi modeli haz\xc4\xb1r." },\n'),
+        (1199, 1199, b'{ "Person worker stopped. Check files and retry.", "Ki\xc5\x9fi koruma i\xc5\x9flemi durdu. Dosyalar\xc4\xb1 kontrol edip tekrar deneyin." },\n'),
+        (1213, 1213, b'{ "Preparing person protection.", "Ki\xc5\x9fi korumas\xc4\xb1 haz\xc4\xb1rlan\xc4\xb1yor." },\n'),
+        (1546, 1546, b'{ "The selected person model is missing.", "Se\xc3\xa7ilen ki\xc5\x9fi modeli eksik." },\n'),
+        (1730, 1730, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "Y\xc3\xbckseltmesiz NR kullan\xc4\xb1rken OptiFG yaln\xc4\xb1zca XeFG veya DLSSG ile \xc3\xa7al\xc4\xb1\xc5\x9f\xc4\xb1r" },\n'),
+        (1742, 1742, b'{ "XeFG requires NR without upscaling on Mochizuki on Vulkan and OpenGL", "Vulkan ve OpenGL\xe2\x80\x99de XeFG i\xc3\xa7in Mochizuki ile y\xc3\xbckseltmesiz NR a\xc3\xa7\xc4\xb1k olmal\xc4\xb1." },\n'),
+        (1798, 1799, b''),
+        (1800, 1801, b''),
+    ]),
+    "OptiScaler/menu/i18n/uk.inl": (
+        "f5712936787256a8aa5f3f73220a7faa522c5958", "5bf328a0ec9a117adc878bd7daa22a766c433a31", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "\xd0\x86\xd0\xb3\xd1\x80\xd0\xb8 D3D12 \xd1\x96 D3D11, Vulkan \xd0\xb7 [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "\xd0\x9e\xd0\xb4\xd0\xb8\xd0\xbd \xd0\xbf\xd1\x80\xd0\xbe\xd1\x85\xd1\x96\xd0\xb4: \xd0\xb7\xd0\xbc\xd0\xb5\xd0\xbd\xd1\x88\xd1\x82\xd0\xb5 \xd1\x81\xd0\xb8\xd0\xbb\xd1\x83 \xd1\x87\xd0\xb8 \xd0\xb4\xd0\xb5\xd1\x82\xd0\xb0\xd0\xbb\xd1\x96, \xd1\x89\xd0\xbe\xd0\xb1 \xd0\xb7\xd0\xb0\xd1\x85\xd0\xb8\xd1\x81\xd1\x82 \xd1\x89\xd0\xbe\xd1\x81\xd1\x8c \xd1\x80\xd0\xbe\xd0\xb1\xd0\xb8\xd0\xb2." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "\xd0\x97 NR \xd0\xb1\xd0\xb5\xd0\xb7 \xd0\xb0\xd0\xbf\xd1\x81\xd0\xba\xd0\xb5\xd0\xb9\xd0\xbb\xd1\x96\xd0\xbd\xd0\xb3\xd1\x83 OptiFG \xd0\xbf\xd1\x80\xd0\xb0\xd1\x86\xd1\x8e\xd1\x94 \xd0\xbb\xd0\xb8\xd1\x88\xd0\xb5 \xd0\xbd\xd0\xb0 XeFG \xd0\xb0\xd0\xb1\xd0\xbe DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/vi.inl": (
+        "7e55251c372982b12a7dfb85df3cfa65115f4831", "6db425d50d75a9a5a946a21fbe51e335a948d0f1", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "Game D3D12 v\xc3\xa0 D3D11, Vulkan c\xe1\xba\xa7n [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "M\xe1\xbb\x99t l\xc6\xb0\xe1\xbb\xa3t: h\xe1\xba\xa1 c\xc6\xb0\xe1\xbb\x9dng \xc4\x91\xe1\xbb\x99 ho\xe1\xba\xb7c chi ti\xe1\xba\xbft th\xc3\xac ph\xe1\xba\xa7n b\xe1\xba\xa3o v\xe1\xbb\x87 m\xe1\xbb\x9bi c\xc3\xb3 t\xc3\xa1c d\xe1\xbb\xa5ng." },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "V\xe1\xbb\x9bi NR kh\xc3\xb4ng upscaling, OptiFG ch\xe1\xbb\x89 ch\xe1\xba\xa1y tr\xc3\xaan XeFG ho\xe1\xba\xb7c DLSSG" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/zh-CN.inl": (
+        "e9875a8939f47a75718695466d0f83d4e5058204", "1a6bf55fc48659a74d4db2569a3d9574777f9170", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "D3D12 \xe5\x92\x8c D3D11 \xe6\xb8\xb8\xe6\x88\x8f\xef\xbc\x8cVulkan \xe9\x9c\x80 [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "\xe5\x8f\xaa\xe6\x9c\x89\xe4\xb8\x80\xe9\x81\x8d\xef\xbc\x9a\xe8\xa6\x81\xe8\xae\xa9\xe4\xbf\x9d\xe6\x8a\xa4\xe8\xb5\xb7\xe4\xbd\x9c\xe7\x94\xa8\xef\xbc\x8c\xe8\xaf\xb7\xe8\xb0\x83\xe4\xbd\x8e\xe5\xbc\xba\xe5\xba\xa6\xe6\x88\x96\xe7\xbb\x86\xe8\x8a\x82\xe3\x80\x82" },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "\xe4\xbd\xbf\xe7\x94\xa8\xe4\xb8\x8d\xe5\xb8\xa6\xe8\xb6\x85\xe5\x88\x86\xe7\x9a\x84 NR \xe6\x97\xb6\xef\xbc\x8cOptiFG \xe5\x8f\xaa\xe8\x83\xbd\xe5\x9c\xa8 XeFG \xe6\x88\x96 DLSSG \xe4\xb8\x8a\xe8\xbf\x90\xe8\xa1\x8c" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/zh-TW.inl": (
+        "a5e7119fc706b2ba94ec635d93358ffd04d59c12", "347c3d7acf2f2d08b32bfb58e2e558b64558cb3f", [
+        (302, 302, b'{ "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan", "D3D12 \xe5\x92\x8c D3D11 \xe9\x81\x8a\xe6\x88\xb2\xef\xbc\x8cVulkan \xe9\x9c\x80 [FrameGen] OpenFGVulkan" },\n'),
+        (979, 979, b'{ "One pass: lower the strength or the detail for the protection to do anything.", "\xe5\x8f\xaa\xe6\x9c\x89\xe4\xb8\x80\xe9\x81\x8d\xef\xbc\x9a\xe8\xa6\x81\xe8\xae\x93\xe4\xbf\x9d\xe8\xad\xb7\xe6\x9c\x89\xe4\xbd\x9c\xe7\x94\xa8\xef\xbc\x8c\xe8\xab\x8b\xe8\xaa\xbf\xe4\xbd\x8e\xe5\xbc\xb7\xe5\xba\xa6\xe6\x88\x96\xe7\xb4\xb0\xe7\xaf\x80\xe3\x80\x82" },\n'),
+        (1559, 1559, b'{ "With NR without upscaling, OptiFG runs on XeFG or DLSSG only", "\xe4\xbd\xbf\xe7\x94\xa8\xe7\x84\xa1\xe5\x8d\x87\xe9\xa0\xbb\xe7\x9a\x84 NR \xe6\x99\x82\xef\xbc\x8cOptiFG \xe5\x8f\xaa\xe8\x83\xbd\xe5\x9c\xa8 XeFG \xe6\x88\x96 DLSSG \xe4\xb8\x8a\xe5\x9f\xb7\xe8\xa1\x8c" },\n'),
+    ]),
+    "OptiScaler/menu/menu_common.cpp": (
+        "dc5ab14f79091bc4bfb66957bfe65b8b0769c115", "459996e20f83d09c4a35dc27d424b47f2a208d50", [
+        (6645, 6650, b''),
+        (6651, 6652, b'    const bool childWindowFinalImageFg =\n        childWindowFgApi && config->DlssNrPresent.value_or_default() && DlssNr::Backend::PresentRuntimeSupported();\n'),
+        (6654, 6659, b'    const auto chosenInput = config->FGInput.value_as_chosen().value_or(FGInput::NoFG);\n    const auto chosenOutput = config->FGOutput.value_as_chosen().value_or(FGOutput::NoFG);\n    const auto chosenProvider = config->FGNvngxReplacement.value_as_chosen().value_or(\n        config->FGNvngxReplacement.value_or_default());\n    const auto route = OpenFG::Resolve(chosenInput, chosenOutput, chosenProvider,\n                                       config->DlssNrPresent.value_or_default(),\n                                       config->OpenFGFinalImage.value_or_default());\n    const bool finalImageOptiFg = config->DlssNrPresent.value_or_default() &&\n                                  (chosenInput == FGInput::Upscaler || route.input == FGInput::Upscaler);\n'),
+        (6719, 6721, b'    // XeFG output requirements\n    auto constexpr xefgOutputIndex = (uint32_t) FGOutput::XeFG;\n    outputOptions[xefgOutputIndex].set_disabled(childWindowFgApi && !childWindowFinalImageFg,\n                                                "XeFG requires NR without upscaling on Mochizuki on Vulkan and OpenGL");\n\n    // FSR FG output requirements\n    auto constexpr fsrfgOutputIndex = (uint32_t) FGOutput::FSRFG;\n    outputOptions[fsrfgOutputIndex].set_disabled(state.swapchainApi == API::OpenGL, "Unsupported API");\n\n    // D3D9 presents generated frames through its XeFG presenter only\n    const bool d3d9Route = state.swapchainApi == API::DX9 || state.swapchainInteropApi == SwapchainInteropApi::Dx9wDx12;\n    outputOptions[fsrfgOutputIndex].set_disabled(d3d9Route, "Unsupported API");\n\n    // OpenFG output requirements: D3D12, or D3D11 on the D3D11 -> D3D12 bridge, through the FSR FG output, or Vulkan\n    // with [FrameGen] OpenFGVulkan (experimental)\n    auto constexpr openfgOutputIndex = (uint32_t) FGOutput::OpenFG;\n    const bool openFgVulkan = state.swapchainApi == API::Vulkan && (config->OpenFGVulkan.value_or_default() ||\n                                                                    config->OpenFGVulkanFinalImage.value_or_default() ||\n                                                                    config->OpenFGVulkanNative.value_or_default());\n    const bool openFgDx11 =\n        state.swapchainApi == API::DX11 || state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12;\n    outputOptions[openfgOutputIndex].set_disabled((state.swapchainApi != API::DX12 && !openFgDx11 && !openFgVulkan) ||\n                                                      d3d9Route,\n                                                  "D3D12 and D3D11 games, Vulkan with [FrameGen] OpenFGVulkan");\n    outputOptions[dlssgOutputIndex].set_disabled(d3d9Route, "Unsupported API");\n\n    if (finalImageOptiFg)\n'),
+        (6722, 6727, b'        const std::string xefgOnly = "With NR without upscaling, OptiFG runs on XeFG or DLSSG only";\n        outputOptions[fsrfgOutputIndex].set_disabled(true, xefgOnly);\n        // OpenFG takes the same guides on D3D12 and on the D3D11 -> D3D12 bridge with [FrameGen] OpenFGFinalImage\n        // (experimental), and on Vulkan in the D3D12 child window with OpenFGVulkanFinalImage or on the game\'s\n        // swapchain with OpenFGVulkanNative\n        const bool openFgFinalImage =\n            (config->OpenFGFinalImage.value_or_default() &&\n             (((state.swapchainApi == API::DX12 || state.swapchainApi == API::DX11) &&\n               state.swapchainInteropApi == SwapchainInteropApi::None) ||\n              state.swapchainInteropApi == SwapchainInteropApi::Dx11wDx12 ||\n              (state.swapchainApi == API::Vulkan && config->OpenFGVulkanFinalImage.value_or_default()))) ||\n            (state.swapchainApi == API::Vulkan && config->OpenFGVulkanNative.value_or_default());\n        outputOptions[openfgOutputIndex].set_disabled(!openFgFinalImage, xefgOnly);\n\n'),
+        (6784, 6788, b'    nvngxOptions[fgNvngxOpenFgIndex].set_disabled(state.swapchainApi == API::Vulkan, "Unsupported API");\n'),
+        (6791, 6793, b'    const auto displayedProvider = replaceFgOutputWithNvngx ? route.provider : chosenProvider;\n'),
+        (6847, 6848, b'            const auto next = OpenFG::Resolve(input, output, provider != displayedProvider ? provider : chosenProvider,\n                                               config->DlssNrPresent.value_or_default(),\n                                               config->OpenFGFinalImage.value_or_default());\n            state.fgSettingsChanged = next.input != state.activeFgInput || next.output != state.activeFgOutput ||\n                                      next.provider != state.activeFgNvngx || next.open != state.openFgActive;\n'),
+        (6865, 6867, b''),
+        (6872, 6876, b''),
+        (12329, 12330, b'    const bool neural = c->DlssNrEnabled.value_or_default() &&\n'),
+        (12343, 12350, b'        Divider222::control.Enabled()\n'),
+    ]),
+    "OptiScaler/misc/Benchmark222.h": (
+        "29a6f323077c52b8f07fc277f386cec963429486", "881cc7ebc7a89c0d94d10ae697cb776a61807dc4", [
+        (47, 50, b'    unsigned p99 = 0;\n'),
+        (66, 69, b''),
+        (96, 99, b''),
+        (148, 150, b'        samples.run.waiting = waitModel;\n'),
+        (161, 165, b'    void Ready(Ticket id, Tick now) noexcept\n'),
+        (166, 169, b'        if (!Enter(id))\n            return;\n        if (samples.run.waiting)\n'),
+        (170, 193, b'            samples.run.waiting = false;\n            start.store(now + Settle, std::memory_order_release);\n'),
+        (196, 197, b''),
+        (289, 291, b'inline void ModelReady(Ticket id) noexcept\n'),
+        (292, 294, b'    if (id && !meter.Start())\n        meter.Ready(id, Now());\n'),
+    ]),
+    "OptiScaler/with_dx12/dx9_with_dx12.cpp": (
+        "c150afb4f6272890e26cbc61f8b2c6ced73b3730", "fb9a76c3a9bad344cbe90faa27bfa9b34c12c6b1", [
+        (5, 6, b''),
+        (953, 955, b''),
+    ]),
+    "OptiScaler/wrapped/wrapped_swapchain.cpp": (
+        "11850025cc6291c7051d51ce4248d4a72558e690", "35317c5a1d707cbc4fb5cab8c1e7a3af4b50e097", [
+        (8, 9, b''),
+        (429, 431, b''),
+        (445, 447, b''),
+    ]),
+}
+for file, (before, after, edits) in REVIEW_FIXES222.items():
+    if file in REVIEW:
+        if before != REVIEW[file][1]:
+            raise ValueError("Unexpected parent of the 2.1.22 follow-up " + file)
+        before = REVIEW[file][0]
+    REVIEW[file] = (before, after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_FIXES222, REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

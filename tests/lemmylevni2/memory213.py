@@ -383,7 +383,8 @@ if len(sys.argv) == 1:
     import runpy
     review = runpy.run_path(str(Path(__file__).with_name("timing_review217.py")))
     name = runtime.relative_to(root).as_posix()
-    legacy = review["undo"](name, src.encode(), review["REVIEW_222"][name]).decode()
+    current = review["undo"](name, src.encode(), review["REVIEW_FIXES222"][name])
+    legacy = review["undo"](name, current, review["REVIEW_222"][name]).decode()
     assert not any(key in src for key in ("MakeInt4Weights(", "MakeSmallOptimizedWeights(", "MakeOptimizedWeights("))
     assert src.count("WeightFileHash(tmp)") == 1 and "written && pinned && WeightFileHash(tmp) != pinned" in src
 else:

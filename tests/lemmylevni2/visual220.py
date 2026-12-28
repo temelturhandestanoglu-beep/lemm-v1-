@@ -42,7 +42,7 @@ records = git("ls-tree", "-rz", tree, "--", *paths)
 review = runpy.run_path(str(Path(__file__).with_name("timing_review217.py")))
 records = review["undo_additions222"](records)
 parents = {}
-for version in ("222", "221"):
+for version in ("FIXES222", "222", "221"):
     for path, delta in review["REVIEW_" + version].items():
         if not any(path == part or path.startswith(part + "/") for part in paths):
             continue
