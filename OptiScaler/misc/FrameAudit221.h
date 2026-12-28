@@ -1,4 +1,5 @@
 #pragma once
+#include "Benchmark222.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -106,6 +107,7 @@ class Window
             wchar_t value[2] {};
             return GetEnvironmentVariableW(L"LEMMY_221_COMPARE", value, 2) == 1 && value[0] == L'1';
         }();
+        LemmyBench222::Feed(producer, provider, extra, mode);
         if (!enabled)
             return;
         const auto stamp = std::chrono::steady_clock::now().time_since_epoch();
