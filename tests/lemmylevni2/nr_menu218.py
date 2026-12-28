@@ -21,7 +21,11 @@ assert temporal < advanced.index('float boil = config->MochizukiBoilFilter') < a
 boil = advanced[advanced.index('float boil = config->MochizukiBoilFilter'):advanced.index('liveSlider("Stabilizer"')]
 
 # Count assignments rather than comparing resolved values: assigning the default is observable on the next save.
+header = (nr.parent / 'Config.h').read_text(encoding='utf-8')
+memory = header[header.index('    static float PassStrength('):header.index('    // End pass memory')]
 driver = r'''
+#include <bit>
+#include <optional>
 #include <string_view>
 #include <cstddef>
 #include <cstdlib>
@@ -48,6 +52,17 @@ struct Config{
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
+std::optional<float> MochizukiRenoSadeStrength,MochizukiRenoExtrapolationStrength;
+@memory@
+CustomOptional<float> LemmyHudGuard{0.f},MochizukiPreprocessBias{0.f},MochizukiPreprocessContrast{1.f},
+                      MochizukiPreprocessSaturation{1.f};
+CustomOptional<uint32_t> MochizukiPreprocessCurve{3};
+CustomOptional<bool> MochizukiPreprocessInverse{true};
+struct HudPreference {
+    std::optional<bool> saved; int writes=0;
+    std::optional<bool> value_as_chosen(){return saved;}
+    void operator=(std::optional<bool> next){saved=next;++writes;}
+} OpenFGUiRecompose;
 CustomOptional<bool> DlssNrEnabled{true},DlssNrPresent{true},MochizukiPreprocess{false},LegacyFlowCamera{true},LegacyFlowEdges{true},LegacyFlowStillHud{true},LegacyFlowBackground{true},LegacyFlowRepair{false};
 CustomOptional<bool> MochizukiTemporal{true},NrPersonPartition{false},MochizukiJitterHistory{false};
 CustomOptional<int> NrFoveation{0};
@@ -56,7 +71,10 @@ CustomOptional<uint32_t> LegacyFlowEngine{1},MochizukiPreprocessExposure{1};
 };
 int GetModuleHandleW(const wchar_t*) { return 1; } // Simulate the DX9 host.
 namespace LemmyHud213{std::atomic<uint64_t> session{};}
-struct State { bool openFgActive=false; static State& Instance(){static State st;return st;} };
+enum class FGOutput { NoFG,XeFG };
+namespace AmdPresentExperimental { std::string note; std::string Status(){return note;} }
+struct MenuCommon { static void OpenFrameGenerationPage() { std::abort(); } };
+struct State { FGOutput activeFgOutput=FGOutput::XeFG; bool openFgActive=false; static State& Instance(){static State st;return st;} };
 int opaqueHudCount=0;
 namespace MenuLocale { std::string StatusText(std::string_view note) { return std::string(note); } }
 namespace DlssNr {
@@ -67,6 +85,9 @@ namespace Backend { struct MochizukiBackend {
 }; enum class Kind { Off, Mochizuki }; Kind ActiveKindFromConfig() { return Kind::Mochizuki; } }
 namespace AmdBridge{bool PersonRunning(){return true;} std::string StandDownNote(){return "";}}
 bool edit=false,lock=false,edited=false; int motion=0,details=0,model=0,iv=3;float fv=3.75f;
+int requestedPass=0,editedPass=-1;
+int requestedExposure=-1,shownExposure=-1,hudEdit=-1,shownHud=-1,choiceCount=0;
+std::string lastNote;
 int requestedMode=-1, shownMode=-1, modeDraws=0, legacyBoxes=0;
 bool modeLabels=true;
 int controls = 0;
@@ -77,9 +98,12 @@ int hints = 0; const char* notice = nullptr;
 const char* observed = nullptr;
 namespace ImGui{
 void TextDisabled(const char* text){ observed = text; }
+void TextWrapped(const char*,const char* message){lastNote=message;}
+void BeginDisabled(bool){} void EndDisabled(){}
+bool SmallButton(const char*){return false;}
 void TextWrapped(const char* msg){ ++hints; notice = msg; }
 bool TreeNode(const char*){return expand;}
-void TreePop(){} void PushID(const char*){} void PopID(){} void Spacing(){} void Indent(){} void Unindent(){}
+void TreePop(){} void PushID(const char*){} void PushID(int value){editedPass=value;} void PopID(){} void Spacing(){} void Indent(){} void Unindent(){}
 template<class... A>void TextColored(A...){}
 template<class... A>void TextWrapped(A...){}
 template<class... A>void TextDisabled(A...){}
@@ -90,16 +114,23 @@ template<class T> bool Combo(const char* n,int*,T,int) {
 }
 template<class T> bool Combo(const char* n,int* v,const T& items) {
     ++controls;
+    if(!strcmp(n,"Edit pass")){*v=requestedPass;return true;}
+    if(!strcmp(n,"Exposure")) { shownExposure=*v; if(requestedExposure>=0) { *v=requestedExposure; return true; } }
+    if(!strcmp(n,"OpenFG HUD recompose")) { shownHud=*v; if(hudEdit>=0) { *v=hudEdit; return true; } }
     if (strcmp(n,"Passes mode")) return false;
     ++modeDraws;
     shownMode=*v;
-    // Require the exact items and the second NUL which ends the list.
-    constexpr char choices[]="Real passes\0Sade\0Fast extrapolation\0Feedback\0Hybrid\0Edit strength\0Interleaved\0";
-    if constexpr (sizeof(items)==sizeof(choices))
-        modeLabels=modeLabels && !memcmp(items,choices,sizeof(choices));
-    else
-        modeLabels=false;
-    if (requestedMode<0 || requestedMode==*v) return false;
+    constexpr const char* names[]={"Real passes","Sade","Fast extrapolation","Feedback","Hybrid","Edit strength","Interleaved"};
+    choiceCount=0;
+    int fourth=-1;
+    for(const char* text=items;*text;text+=strlen(text)+1,++choiceCount) {
+        if(choiceCount==3) for(int i=3;i<7;++i) if(!strcmp(text,names[i])) fourth=i;
+        if(choiceCount>=7 || (choiceCount!=3 && strcmp(text,names[choiceCount]))) modeLabels=false;
+    }
+    if(choiceCount==4 && *v==3) shownMode=fourth;
+    else if(choiceCount==7 && fourth==3) {}
+    else if(choiceCount!=3 || *v>2) modeLabels=false;
+    if (requestedMode<0 || requestedMode==shownMode || requestedMode>=choiceCount) return false;
     *v=requestedMode;
     return true;
 }
@@ -110,14 +141,14 @@ bool SliderInt(const char*,int*v,int lo,int hi,const char* = "%d"){++controls;if
 bool IsItemActive(){return false;} bool IsItemDeactivatedAfterEdit(){return edited;}
 bool SliderFloat(const char*n,float*v,float lo,float hi,const char* fmt ="%.2f"){
     ++controls;
-    if (!strcmp(n, "Pass strength")) {
+    if (!strcmp(n, "Sade strength") || !strcmp(n, "Extrapolation strength")) {
         if (lo != 1.f || hi != 3.f || strcmp(fmt, "%.2f")) std::abort();
         ++strengthDraws;
         strengthShown = *v;
         if (edit) *v = fv;  // Ctrl+click can supply a value outside the slider bounds.
         return edit;
     }
-    if(edit&&strcmp(n,"Intensity")){*v=std::clamp(fv,lo,hi);return true;}return false;
+    if(edit&&strcmp(n,"Network intensity")){*v=std::clamp(fv,lo,hi);return true;}return false;
 }
 }
 template<class... A> void DeferredSlider(A...){}
@@ -143,12 +174,64 @@ int run()
             std::cerr << "FAIL " << name << "\n";
         }
     };
+    Config ev;
+    ev.MochizukiPreprocess.v=true;
+    ev.MochizukiPreprocessExposure.v=1;
+    requestedExposure=0;
+    expand=true;
+    RenderBasicMenu(&ev);
+    check(ev.MochizukiPreprocess.v && !ev.MochizukiPreprocess.writes &&
+          ev.MochizukiPreprocessExposure.v==0 && ev.MochizukiPreprocessExposure.writes==1,
+          "game exposure must leave the preprocessing master switch alone");
+    expand=false;
+    requestedExposure=-1;
     for (bool open : {false,true,false,true,false}) {
         State::Instance().openFgActive=open;
         Config cfg;
         opaqueHudCount=0;
+        AmdPresentExperimental::note="NR without upscaling (FidelityFX Optical Flow, real depth)";
         MotionEngineControls(&cfg,true);
+        check(lastNote==AmdPresentExperimental::note, "F5 requested, FidelityFX supplied motion");
+        HudControls(&cfg);
         check(opaqueHudCount == (open ? 0 : 1), "only XeFG has the legacy opaque HUD layer");
+    }
+    State::Instance().activeFgOutput=FGOutput::NoFG;
+    for (int from=0;from<3;++from) for(int to=-1;to<3;++to) {
+        Config c;
+        if (from) c.OpenFGUiRecompose.saved=from==2;
+        hudEdit=to;
+        opaqueHudCount=0;
+        HudControls(&c);
+        check(!opaqueHudCount && shownHud==from && c.OpenFGUiRecompose.writes==int(to>=0) &&
+              !c.LegacyFlowStillHud.writes && !c.LemmyHudGuard.writes && !LemmyHud213::session,
+              "HUD choices independent, opaque layer needs live XeFG");
+        hudEdit=-1;
+        HudControls(&c);
+        check(shownHud==(to>=0?to:from), "HUD tri-state editing");
+    }
+    for(int flags=0;flags<64;++flags) for(unsigned from=0;from<3;++from) for(int to=-1;to<3;++to) {
+        Config c;
+        c.MochizukiPreprocess.v=flags&1;
+        c.MochizukiPreprocessExposure.v=from;
+        c.MochizukiPreprocessBias.v=(flags&2)?-.25f:0;
+        c.MochizukiPreprocessCurve.v=(flags&4)?5u:3u;
+        c.MochizukiPreprocessContrast.v=(flags&8)?1.1f:1;
+        c.MochizukiPreprocessSaturation.v=(flags&16)?.9f:1;
+        c.MochizukiPreprocessInverse.v=!(flags&32);
+        expand=true;
+        requestedExposure=to;
+        RenderBasicMenu(&c);
+        requestedExposure=-1;
+        const int expected=(flags&1) && to>=0 ? to : int(from);
+        check(shownExposure==int(from) && ExposureControls(&c)==bool(flags&1) && shownExposure==expected,
+              "basic exposure and advanced master agree");
+        RenderBasicMenu(&c);
+        check(shownExposure==expected && !c.MochizukiPreprocess.writes && !c.MochizukiPreprocessBias.writes &&
+              !c.MochizukiPreprocessCurve.writes && !c.MochizukiPreprocessContrast.writes &&
+              !c.MochizukiPreprocessSaturation.writes && !c.MochizukiPreprocessInverse.writes &&
+              c.MochizukiPreprocessExposure.writes==int((flags&1) && to>=0),
+              "return to Basic without touching any other preprocessing choice");
+        expand=false;
     }
     motion = details = controls = 0;
     for (int bits=0; bits < 1024; ++bits)
@@ -212,6 +295,23 @@ int run()
         controls=0;
         MochizukiRenoGroup(&c,p);
         if (controls!=9) return 6;
+    }
+    for (unsigned count:{1u,2u,3u,4u,30u}) for(int pass:{2,3,4,3,2}) {
+        Config c;
+        c.MochizukiRenoPasses.v=count;
+        requestedPass=pass-2;
+        controls=0;
+        PassEditor(&c);
+        check(controls==5 && editedPass==pass-2 && !c.MochizukiRenoPasses.writes &&
+              c.MochizukiRenoPasses.v==count,"view a dormant pass without changing pass count");
+        edit=true;
+        fv=.4f;
+        PassEditor(&c);
+        edit=false;
+        check(c.MochizukiRenoPass2Transfer.writes==(pass==2) && c.MochizukiRenoPass3Transfer.writes==(pass==3) &&
+              c.MochizukiRenoPass4Transfer.writes==(pass==4) && !c.MochizukiRenoPasses.writes &&
+              !c.MochizukiRenoPass2Structure.writes && !c.MochizukiRenoPass3Structure.writes &&
+              !c.MochizukiRenoPass4Structure.writes, "only the selected pass, no writes to inherited structure");
     }
     Config ui;
     const char* paths[] = {"Waiting", "real passes", "with motion", "current frame only", "Frame Reuse",
@@ -294,7 +394,7 @@ int run()
             requestedMode=request;
             if (detailed) MochizukiRenoGroup(&c,2); else BasicPasses(&c);
             requestedMode=-1;
-            check(modeLabels && modeDraws==1 && !legacyBoxes && shownMode==before,"one selector, current mode and exact choices");
+            check(choiceCount==(detailed?7:3) && modeLabels && modeDraws==1 && !legacyBoxes && shownMode==before,"one selector, current mode and exact choices");
             const int visible=request<0 ? before : request;
             check(strengthDraws==(visible!=0) && (!visible || (controls==2 && strengthShown==2.45f)),
                   "both Fast methods share one strength slider");
@@ -331,12 +431,19 @@ int run()
         c.MochizukiRenoFastMethod.v=3;
         c.MochizukiRenoFastStrength.v=2.45f;
         auto draw=[&](bool detailed,int current,int target) {
+            if(!detailed && target>=3 && current!=target) {
+                // Switching to a different advanced method requires the Advanced picker.
+                requestedMode=-1;
+                BasicPasses(&c);
+                check(choiceCount==(current>=3?4:3) && shownMode==current,"basic only lists the active advanced method");
+                detailed=true;
+            }
             requestedMode=target;
             modeDraws=controls=strengthDraws=0;
             if (detailed) MochizukiRenoGroup(&c,2); else BasicPasses(&c);
             requestedMode=-1;
             int after=target<0 ? current : target;
-            check(modeDraws==1 && modeLabels && shownMode==current, "current Fast mode");
+            check(choiceCount==(detailed?7:current>=3?4:3) && modeDraws==1 && modeLabels && shownMode==current, "current Fast mode");
             if (after) check(controls==((detailed && (after==3||after==4))?4:2), "active controls only");
             check(strengthDraws==(after==1||after==2), "strength belongs to Sade and extrapolation");
             check(c.MochizukiRenoFastMethod.v==3 && c.MochizukiRenoFastStrength.v==2.45f,
@@ -435,7 +542,7 @@ with tempfile.TemporaryDirectory() as tmp:
     test = pathlib.Path(tmp) / 'nr-menu'
     subprocess.run(['g++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-fsanitize=undefined',
                     '-fno-sanitize-recover=all', '-I', str(nr), '-x', 'c++', '-', '-o', str(test)],
-                   input=driver, text=True, check=True)
+                   input=driver.replace("@memory@",memory), text=True, check=True)
     subprocess.run([str(test)], check=True)
 
 # Use the actual options here: the edit counters above cannot distinguish an unset value from a saved default.
@@ -626,6 +733,8 @@ int main() {
     c.NrFoveation = 4;
     c.MochizukiContinuity = false;
     c.MochizukiFrameReuse = true;
+    c.MochizukiRenoSadeStrength=1.9f;
+    c.MochizukiRenoExtrapolationStrength=2.2f;
     c.MochizukiRenoFastStrength = 2.35f;
     c.MochizukiRenoFastUseExtrapolation = true;
     c.MochizukiRenoPassesMode = 1u;
@@ -647,6 +756,7 @@ int main() {
         assert(!c.MochizukiFrameReuse.value_or_default());
         assert(!c.MochizukiRenoFastUseExtrapolation.has_value() && !c.MochizukiRenoFastUseExtrapolation.value_or_default());
         assert(!c.MochizukiRenoPassesMode.has_value() && c.MochizukiRenoPassesMode.value_or_default() == 0u);
+        assert(!c.MochizukiRenoSadeStrength && !c.MochizukiRenoExtrapolationStrength);
         assert(!c.MochizukiRenoFastStrength.has_value() && c.MochizukiRenoFastStrength.value_or_default() == 2.f);
         assert(c.LegacyFlowEngine == 1u && c.AmdGraphicsWait == 3);
         assert(!c.MochizukiPlacement && !c.MochizukiAco && !c.MochizukiRdna2Int8);

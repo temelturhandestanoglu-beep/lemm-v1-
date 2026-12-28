@@ -4,6 +4,7 @@
 #include "State.h"
 
 #include <optional>
+#include <bit>
 #include <filesystem>
 
 enum HasDefaultValue
@@ -497,6 +498,42 @@ class Config
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
+    // Pass memory: only an explicit strength edit splits the old shared preference.
+    CustomOptional<float, NoDefault> MochizukiRenoSadeStrength;
+    CustomOptional<float, NoDefault> MochizukiRenoExtrapolationStrength;
+
+    static float PassStrength(float value)
+    {
+        // /fp:fast may assume all values are finite. Test the exponent before clamping typed input.
+        if ((std::bit_cast<uint32_t>(value) & 0x7f800000u) == 0x7f800000u)
+            return 2.f;
+        return value < 1.f ? 1.f : value > 3.f ? 3.f : value;
+    }
+
+    void RestorePassStrength()
+    {
+        if (!MochizukiRenoPassesMode.value_or_default())
+            return;
+        const bool extrap = MochizukiRenoFastUseExtrapolation.value_or_default();
+        const auto variant = MochizukiRenoFastVariant.value_or_default();
+        if (!extrap && variant >= 1 && variant <= 4)
+            return;
+        const auto& selected = extrap ? MochizukiRenoExtrapolationStrength : MochizukiRenoSadeStrength;
+        if (selected.has_value())
+            MochizukiRenoFastStrength = PassStrength(selected.value());
+    }
+
+    void EditPassStrength(float value)
+    {
+        const float old = PassStrength(MochizukiRenoFastStrength.value_or_default());
+        const bool extrap = MochizukiRenoFastUseExtrapolation.value_or_default();
+        const float strength = PassStrength(value);
+        MochizukiRenoSadeStrength = extrap ? MochizukiRenoSadeStrength.value_or(old) : strength;
+        MochizukiRenoExtrapolationStrength = extrap ? strength : MochizukiRenoExtrapolationStrength.value_or(old);
+        MochizukiRenoFastStrength = strength;
+    }
+    // End pass memory
+
     // Experimental dirty insert: request SpinDraw=1 even when freeze/admission fails.
     CustomOptional<int> AmdGraphicsUnsafe { 0 };
     CustomOptional<bool> AmdRtgiEnabled { false };

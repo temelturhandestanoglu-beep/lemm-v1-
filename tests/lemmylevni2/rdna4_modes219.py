@@ -94,7 +94,7 @@ namespace ImGui {
     void SetTooltip(const char*, const char*) {}
     void EndCombo() {}
 }
-""" + part(menu, 'static void MochizukiNetworkControls(', '    bool haloGuard =') + '}\n' + part(
+""" + part(menu, 'static void MochizukiNetworkControls(', '    static const char* const profiles[] =') + '}\n' + part(
     backend, 'float MzSetting(', "// mochizuki's controls from its Mochizuki*") + r"""
 void fill(const Config& cfg, MochizukiNrControls& c) {
 """ + part(backend[backend.index('void FillMochizukiControls('):], '#define MZR_F', '// The live mochizuki session') + r"""

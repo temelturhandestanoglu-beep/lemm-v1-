@@ -282,7 +282,7 @@ std::vector<GpuInformation> IdentifyGpu::checkGpuInfo()
             if (gpuInfo.nvidiaArchInfo.architecture_id >= NV_GPU_ARCHITECTURE_AD100 &&
                 !Config::Instance()->FGNvngxReplacement.has_value())
             {
-                Config::Instance()->FGNvngxReplacement = FGNvngxReplacement::None;
+                Config::Instance()->FGNvngxReplacement.set_volatile_value(FGNvngxReplacement::None);
 
                 if (State::Instance().activeFgOutput == FGOutput::DLSSG)
                     State::Instance().activeFgNvngx = FGNvngxReplacement::None;

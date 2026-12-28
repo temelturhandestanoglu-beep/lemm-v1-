@@ -290,6 +290,7 @@ class MenuCommon
     static void UpdateManualInput(HWND targetHwnd);
 
   public:
+    static void OpenFrameGenerationPage();
     static void Dx11Inited() { _dx11Ready = true; }
     static void Dx12Inited() { _dx12Ready = true; }
     static void VulkanInited() { _vulkanReady = true; }

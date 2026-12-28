@@ -59,6 +59,47 @@ std::filesystem::path DumpFolder();
 // FGOutput=OpenFG with this input runs under the game's DLSS-FG (Streamline) as its provider
 inline bool OnGameDlssg(FGInput input) { return input == FGInput::DLSSG || input == FGInput::NvngxFG; }
 
+// Profile values are preferences. Resolve them once for startup or after an explicit edit.
+// Never mutate the profile, the live backend or an existing restart warning during a preview.
+struct Route
+{
+    FGInput input;
+    FGOutput output;
+    FGNvngxReplacement provider;
+    bool open;
+    bool blocked;
+};
+
+inline Route Resolve(FGInput input, FGOutput output, FGNvngxReplacement provider, bool present, bool finalImage)
+{
+    if (input > FGInput::ForceXeLL || output > FGOutput::OpenFG || provider > FGNvngxReplacement::OpenFG)
+        return { FGInput::NoFG, FGOutput::NoFG, FGNvngxReplacement::None, false, true };
+
+    const bool openOutput = output == FGOutput::OpenFG;
+    const bool guides = output == FGOutput::XeFG || output == FGOutput::DLSSG || (openOutput && finalImage);
+    if (present && guides && input == FGInput::NoFG)
+        input = FGInput::Upscaler;
+    if (present && !guides && input == FGInput::Upscaler)
+        return { FGInput::NoFG, FGOutput::NoFG, FGNvngxReplacement::None, false, true };
+
+    if (openOutput && OnGameDlssg(input))
+    {
+        input = FGInput::NvngxFG;
+        provider = FGNvngxReplacement::OpenFG;
+    }
+    else if (openOutput)
+        output = FGOutput::FSRFG;
+
+    if (output == FGOutput::NoFG && input != FGInput::NvngxFG && input != FGInput::ForceXeLL)
+        input = FGInput::NoFG;
+    if (input == FGInput::NvngxFG || (input == FGInput::NoFG && output == FGOutput::DLSSG) ||
+        (input == FGInput::XeFG && output == FGOutput::XeFG))
+        output = FGOutput::NoFG;
+    if (input != FGInput::NvngxFG && output != FGOutput::DLSSG)
+        provider = FGNvngxReplacement::None;
+    return { input, output, provider, openOutput || provider == FGNvngxReplacement::OpenFG, false };
+}
+
 // On a list that runs while the game still owns the inputs: makes sure a context for this frame size exists (built
 // in the background), then copies this frame's inputs into slot `slot`. False while not ready or after a failure.
 bool RecordInputs(ID3D12Device* device, ID3D12GraphicsCommandList* list, uint32_t slot, uint32_t width, uint32_t height,

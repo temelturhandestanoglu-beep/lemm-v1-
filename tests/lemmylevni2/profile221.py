@@ -184,7 +184,7 @@ struct Config {
     static Config* Instance() { static Config cfg; return &cfg; }
     Option<unsigned> LemmyLookProfile{0};
     Option<float> LemmyLookStrength{1.f};
-    Option<bool> LemmyDualHalo{}, LemmySkinGuard{}, LemmyAutoPostDetail{};
+    Option<bool> LemmyGuardHalo{}, LemmyDualHalo{}, LemmySkinGuard{}, LemmyAutoPostDetail{};
 };
 using namespace DlssNr;
 constexpr int MZ_NR_OK = 0;
@@ -204,7 +204,15 @@ void send() """ + send + r"""
 }
 void HelpMarker(const char*) {}
 namespace ImGui {
-int selection=-1, shown=-1, sliders=0;
+int selection=-1, shown=-1, sliders=0, halo=-1,preview=-1;
+bool Combo(const char* name,int* v,const char* choices) {
+    constexpr char labels[]="Off\0Bright\0Both sides\0Both sides + bright fallback\0";
+    assert(!strcmp(name,"Halo protection") && !memcmp(choices,labels,sizeof(labels)));
+    preview=*v;
+    if(halo<0) return false;
+    *v=halo;
+    return true;
+}
 bool Combo(const char*, int* v, const char* const choices[], int n) {
     assert(n==3 && !std::strcmp(choices[2],"Full N"));
     shown=*v;
@@ -279,6 +287,16 @@ int main() {
     send();
     assert(api->dualHaloAccepted);
     Config cfg;
+    for(int old=0;old<4;++old) for(int edit=-1;edit<4;++edit) {
+        Config c;
+        c.LemmyGuardHalo.value=old&1;
+        c.LemmyDualHalo.value=old&2;
+        ImGui::halo=edit;
+        show(&c);
+        assert(ImGui::preview==old && c.LemmyGuardHalo.writes==int(edit>=0) && c.LemmyDualHalo.writes==int(edit>=0));
+        assert(int(c.LemmyGuardHalo.value)+2*int(c.LemmyDualHalo.value)==(edit<0?old:edit));
+    }
+    ImGui::halo=-1;
     cfg.LemmyLookProfile.value=99;
     show(&cfg);
     assert(ImGui::shown==0 && !ImGui::sliders && !cfg.LemmyLookProfile.writes);
@@ -287,7 +305,10 @@ int main() {
     show(&cfg);
     assert(ImGui::sliders==1 && !cfg.LemmyLookStrength.writes && !cfg.LemmyDualHalo.writes);
     ImGui::selection=2;
+    ImGui::halo=2;
     show(&cfg);
+    assert(!cfg.LemmyAutoPostDetail.writes);
+    TemporalDetail(&cfg);
     assert(cfg.LemmyLookStrength.value==.4f && cfg.LemmyLookProfile.value==2 && cfg.LemmyAutoPostDetail.value);
     MochizukiNrControls c{};
     c.struct_size=sizeof(c);

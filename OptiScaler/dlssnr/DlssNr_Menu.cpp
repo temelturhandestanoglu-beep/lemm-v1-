@@ -246,12 +246,6 @@ static void GoruntuKorumaControls(Config* config)
 {
     if (!ImGui::TreeNode("Lemmylevni image guard (old games)"))
         return;
-    const auto slider = [](const char* label, CustomOptional<float>& option)
-    {
-        float value = std::clamp(option.value_or_default(), 0.f, 1.f);
-        if (ImGui::SliderFloat(label, &value, 0.f, 1.f, "%.2f"))
-            option = value;
-    };
     // The new slider replaces the old controls, but must not opt an existing profile into a new shader.
     const bool canMatch = DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki &&
                           AmdPresentExperimental::IsTarget() && !State::Instance().currentFeature &&
@@ -305,9 +299,6 @@ static void GoruntuKorumaControls(Config* config)
         else if (capture == LemmyCapture216::Error)
             ImGui::TextWrapped("Could not save the comparison. Check disk space and permissions.");
     }
-    slider("HUD guard", config->LemmyHudGuard);
-    HelpMarker("While the camera moves, pixels on edges that never change are taken for the HUD (map, ammo,"
-               "\ntext) and get the game's own pixels back, without NR. Builds up over a few frames of motion.");
     bool dither = config->LemmyDither.value_or_default();
     if (ImGui::Checkbox("Dither (no banding)", &dither))
         config->LemmyDither = dither;
@@ -504,15 +495,30 @@ static void FastStrengthSlider(const char* label, CustomOptional<float>& option,
 }
 
 // Both menus share one explicit choice. Viewing old INI files must never migrate their hidden FastMethod.
-static int PassMode217(Config* config)
+static int PassMode217(Config* config, bool basic = false)
 {
     const bool fast = config->MochizukiRenoPassesMode.value_or_default() != 0;
     const bool extrapolate = config->MochizukiRenoFastUseExtrapolation.value_or_default();
     const auto variant = config->MochizukiRenoFastVariant.value_or_default();
     const int choice = variant >= 1u && variant <= 4u ? int(variant) + 2 : 1;
     int mode = !fast ? 0 : extrapolate ? 2 : choice;
-    if (ImGui::Combo("Passes mode", &mode, "Real passes\0Sade\0Fast extrapolation\0Feedback\0Hybrid\0Edit strength\0Interleaved\0"))
+    int index = basic && mode >= 3 ? 3 : mode;
+    const char* options = "Real passes\0Sade\0Fast extrapolation\0Feedback\0Hybrid\0Edit strength\0Interleaved\0";
+    if (basic)
     {
+        // Keep an active advanced choice visible without offering the other advanced modes.
+        switch (mode)
+        {
+        case 3: options = "Real passes\0Sade\0Fast extrapolation\0Feedback\0"; break;
+        case 4: options = "Real passes\0Sade\0Fast extrapolation\0Hybrid\0"; break;
+        case 5: options = "Real passes\0Sade\0Fast extrapolation\0Edit strength\0"; break;
+        case 6: options = "Real passes\0Sade\0Fast extrapolation\0Interleaved\0"; break;
+        default: options = "Real passes\0Sade\0Fast extrapolation\0"; break;
+        }
+    }
+    if (ImGui::Combo("Passes mode", &index, options) && (!basic || index < 3))
+    {
+        mode = index;
         const auto selected = mode >= 3 ? uint32_t(mode - 2) : 0u;
         if (variant != selected)
             config->MochizukiRenoFastVariant = selected;
@@ -520,6 +526,7 @@ static int PassMode217(Config* config)
             config->MochizukiRenoFastUseExtrapolation = (mode == 2);
         if (fast != (mode != 0))
             config->MochizukiRenoPassesMode = mode == 0 ? 0u : 1u;
+        config->RestorePassStrength();
     }
     if (mode >= 3)
         HelpMarker("Feedback, Hybrid and Interleaved require motion vectors. Without them only one plain pass runs. Edit strength scales the current edit.");
@@ -587,6 +594,19 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
     };
     const auto rebuilds = [](std::string_view key)
     { return key == "MochizukiRenoResolutionScale" || key == "MochizukiRenoLinearUnitNits"; };
+    const auto caption = [&](std::string_view key, const char* label)
+    {
+        if (key == "MochizukiRenoFastStrength")
+            return config->MochizukiRenoFastUseExtrapolation.value_or_default() ? "Extrapolation strength"
+                                                                               : "Sade strength";
+        if (key == "MochizukiRenoFastEditStrength")
+            return "Single-pass effect";
+        if (key == "MochizukiRenoLookStrength")
+            return "Look contribution";
+        if (key == "MochizukiRenoIntensity")
+            return "Network intensity";
+        return label;
+    };
 #define MZR_F(name, def, lo, hi, group, label, member, help)                                                           \
     if (shown(#name, group))                                                                                           \
     {                                                                                                                  \
@@ -602,9 +622,16 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
         }  \
         else if (rebuilds(#name))                                                                                           \
             DeferredSlider(label, &config->name, lo, hi, def);                                                         \
-        else if (std::string_view(#name).starts_with("MochizukiRenoFast"))                                               \
-            FastStrengthSlider(label, config->name, lo, hi, def);                                                      \
-        else if (float v = config->name.value_or_default(); ImGui::SliderFloat(label, &v, lo, hi, "%.2f"))             \
+        else if (std::string_view(#name) == "MochizukiRenoFastStrength")                                               \
+        {                                                                                                              \
+            float strength = Config::PassStrength(config->name.value_or_default());                                    \
+            if (ImGui::SliderFloat(caption(#name, label), &strength, lo, hi, "%.2f"))                                 \
+                config->EditPassStrength(strength);                                                                    \
+        }                                                                                                              \
+        else if (std::string_view(#name).starts_with("MochizukiRenoFast"))                                             \
+            FastStrengthSlider(caption(#name, label), config->name, lo, hi, def);                                      \
+        else if (float v = config->name.value_or_default();                                                            \
+                 ImGui::SliderFloat(caption(#name, label), &v, lo, hi, "%.2f"))                                        \
             config->name = v;                                                                                          \
         if (std::string_view(#name) == "MochizukiRenoFastStrength" &&                                                  \
             config->MochizukiRenoFastUseExtrapolation.value_or_default())                                              \
@@ -636,6 +663,20 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
     if (unlock && !config->MochizukiRenoUnlockPasses.value_or_default() &&
         config->MochizukiRenoPasses.value_or_default() > 4)
         config->MochizukiRenoPasses = 4u;
+}
+
+static void PassEditor(Config* config)
+{
+    const auto renoPasses = config->MochizukiRenoPasses.value_or_default();
+    static int editPass = 0;
+    ImGui::Combo("Edit pass", &editPass, "Pass 2\0Pass 3\0Pass 4 and later\0");
+    HelpMarker("Editing a pass does not change the pass count. Following pass 1 links style, local tone,"
+               "\nstructure, skin and mask. Transfer, colour and intensity remain independent.");
+    if (renoPasses < uint32_t(editPass + 2))
+        ImGui::TextDisabled("Saved for a later pass count.");
+    ImGui::PushID(editPass);
+    MochizukiRenoGroup(config, 3 + editPass);
+    ImGui::PopID();
 }
 
 // A group in a tree node of its own, closed until opened.
@@ -764,12 +805,6 @@ static void MochizukiNetworkControls(Config* config)
     HelpMarker("CC_SMALL_FP8 is the default. On RX 9000, OPTIMIZED requires ACO."
                "\nThe first use builds weights locally. Image detail may differ from the standard network.");
 
-    bool haloGuard = config->LemmyGuardHalo.value_or_default();
-    if (ImGui::Checkbox("Reduce bright edge halos", &haloGuard))
-        config->LemmyGuardHalo = haloGuard;
-    HelpMarker("Targets bright lines added by NR while trying to preserve the game's own lighting."
-               "\nWhile Sade is chosen, its own rule takes back the white line between a character and the world.");
-
     static const char* const profiles[] = { "Original", "Balanced Cinema", "Full N" };
     const auto selectedProfile = config->LemmyLookProfile.value_or_default();
     int profile = selectedProfile < uint32_t(IM_ARRAYSIZE(profiles)) ? int(selectedProfile) : 0;
@@ -783,22 +818,33 @@ static void MochizukiNetworkControls(Config* config)
         if (ImGui::SliderFloat("Profile strength", &strength, 0.f, 100.f, "%.0f%%"))
             config->LemmyLookStrength = std::clamp(strength, 0.f, 100.f) / 100.f;
     }
-    bool dualHalo = config->LemmyDualHalo.value_or_default();
-    if (ImGui::Checkbox("Reduce halos on both sides", &dualHalo))
-        config->LemmyDualHalo = dualHalo;
+    int halo = int(config->LemmyGuardHalo.value_or_default()) | (int(config->LemmyDualHalo.value_or_default()) << 1);
+    if (ImGui::Combo("Halo protection", &halo, "Off\0Bright\0Both sides\0Both sides + bright fallback\0"))
+    {
+        config->LemmyGuardHalo = (halo & 1) != 0;
+        config->LemmyDualHalo = (halo & 2) != 0;
+    }
+    HelpMarker("Both sides limits bright and dark edges inside the model. With fallback, the outer bright filter"
+               "\nonly runs if the model did not take over this frame. Sade keeps its own white-edge rule.");
     bool skinGuard = config->LemmySkinGuard.value_or_default();
     if (ImGui::Checkbox("Protect skin and highlights", &skinGuard))
         config->LemmySkinGuard = skinGuard;
     HelpMarker("Uses the model's skin mask and limits highlight edits. May change the model history.");
+}
+
+static void TemporalDetail(Config* config)
+{
     bool autoDetail = config->LemmyAutoPostDetail.value_or_default();
     if (ImGui::Checkbox("Auto detail after upscaling", &autoDetail))
         config->LemmyAutoPostDetail = autoDetail;
-    HelpMarker("Only in Auto mode with valid motion vectors after upscaling. Manual stabilization takes priority.");
+    HelpMarker("Look stabilization takes priority, then manual Detail stability. Auto can engage after upscaling"
+               "\nonly with confirmed motion vectors. These are independent of the Stabilizer below.");
 }
 
 static void ResetMochizuki(Config* c)
 {
     // The keys the page no longer shows (no effect in the RenoDX stage) go back to their defaults too.
+    Unset(c->MochizukiRenoSadeStrength, c->MochizukiRenoExtrapolationStrength);
     Unset(c->MochizukiHistoryStrength, c->MochizukiStabilizerStrength, c->MochizukiStabilizerThreshold,
           c->MochizukiInt4, c->MochizukiOptimizedLayers, c->MochizukiOriginalModel, c->MochizukiExperimental,
           c->MochizukiSmallOptimizedLayers, c->MochizukiCascadeDetail, c->MochizukiAntiHalo, c->MochizukiJitterHistory,
@@ -912,26 +958,16 @@ static void MotionEngineControls(Config* config, bool advanced)
                "\nFidelityFX Optical Flow: OpenNR's default."
                "\nF5: janblade's block matching with a camera model, still-HUD and"
                "\nuncovered-background handling. If F5 cannot start, FidelityFX is used.");
-    bool repair = config->LegacyFlowRepair.value_or_default();
-    if (ImGui::Checkbox("Repair motion at edges (test)", &repair))
-        config->LegacyFlowRepair = repair;
-    HelpMarker("Frame generation only: the ground beside a weapon, a subtitle or a post gets its own motion back."
-               "\nNR, real frames and latency settings stay as they are. Costs some GPU time.");
+    // Only a published status can identify the engine that actually supplied the last frame.
+    const auto status = AmdPresentExperimental::Status();
+    if (status.starts_with("NR without upscaling ("))
+        ImGui::TextWrapped("%s", MenuLocale::StatusText(status).c_str());
+    else
+        ImGui::TextDisabled("Motion source: unconfirmed");
     if (!advanced)
         return;
-    // Lemmylevni 2.1.3: XeFG's opaque HUD layer (framegen/xefg/XeFG_Dx12.cpp, LEMMY_HUD213), the 32-bit bridge only.
-    // The experimental motion corrections of 2.1.2/2.1.3 were removed: on WARP none of them took away a measurable
-    // share of the trails.
-    static const bool bridge = GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr);
-    if (bridge && !State::Instance().openFgActive)
-    {
-        auto hudVersion = LemmyHud213::session.load(std::memory_order_relaxed);
-        bool restoreHud = (hudVersion & 1) != 0;
-        if (ImGui::Checkbox("Restore opaque HUD on generated frames (experimental)", &restoreHud))
-            LemmyHud213::session.compare_exchange_strong(hudVersion, hudVersion + 1);
-        HelpMarker("This session only. Still, opaque HUD parts go to XeFG as a separate layer, so generated frames"
-                   "\nkeep them sharp. Repeating world patterns (fences, tiles) can be taken for HUD.");
-    }
+    if (ImGui::SmallButton("Motion repair in FG"))
+        MenuCommon::OpenFrameGenerationPage();
     if (engine != 1 || !ImGui::TreeNode("F5 (janblade)##details"))
         return;
     bool camera = config->LegacyFlowCamera.value_or_default();
@@ -940,23 +976,74 @@ static void MotionEngineControls(Config* config, bool advanced)
     bool edges = config->LegacyFlowEdges.value_or_default();
     if (ImGui::Checkbox("F5 edge-aware matching", &edges))
         config->LegacyFlowEdges = edges;
-    bool stillHud = config->LegacyFlowStillHud.value_or_default();
-    if (ImGui::Checkbox("F5 still HUD", &stillHud))
-        config->LegacyFlowStillHud = stillHud;
     bool background = config->LegacyFlowBackground.value_or_default();
     if (ImGui::Checkbox("F5 uncovered background", &background))
         config->LegacyFlowBackground = background;
     HelpMarker("Camera model: the whole picture's camera motion is tried for every block."
                "\nEdge-aware matching: depth and brightness keep blocks on their own surface."
-               "\nStill HUD: pixels that stay the same keep zero motion."
                "\nUncovered background: newly visible background takes its surface's motion.");
     ImGui::TreePop();
+}
+
+static void HudControls(Config* config)
+{
+    float guard = std::clamp(config->LemmyHudGuard.value_or_default(), 0.f, 1.f);
+    if (ImGui::SliderFloat("HUD guard", &guard, 0.f, 1.f, "%.2f"))
+        config->LemmyHudGuard = std::clamp(guard, 0.f, 1.f);
+    HelpMarker("Real frames without upscaling: restore the game's HUD where edges stay still as the camera moves.");
+    bool stillHud = config->LegacyFlowStillHud.value_or_default();
+    if (ImGui::Checkbox("F5 still HUD", &stillHud))
+        config->LegacyFlowStillHud = stillHud;
+    HelpMarker("F5 only: keep zero motion on stationary HUD pixels. Does not restore colour.");
+    static const bool bridge = GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr);
+    if (bridge && !State::Instance().openFgActive && State::Instance().activeFgOutput == FGOutput::XeFG)
+    {
+        auto hudVersion = LemmyHud213::session.load(std::memory_order_relaxed);
+        bool restoreHud = (hudVersion & 1) != 0;
+        if (ImGui::Checkbox("Restore opaque HUD on generated frames (experimental)", &restoreHud))
+            LemmyHud213::session.compare_exchange_strong(hudVersion, hudVersion + 1);
+        HelpMarker("This session only. Still, opaque HUD parts go to XeFG as a separate layer, so generated frames"
+                   "\nkeep them sharp. Repeating world patterns (fences, tiles) can be taken for HUD.");
+    }
+    else
+        ImGui::TextDisabled("Opaque HUD requires XeFG on the 32-bit bridge.");
+    const auto saved = config->OpenFGUiRecompose.value_as_chosen();
+    int value = !saved ? 0 : *saved ? 2 : 1;
+    if (ImGui::Combo("OpenFG HUD recompose", &value, "Auto\0Off\0On\0"))
+        config->OpenFGUiRecompose = value == 0 ? std::optional<bool>{} : std::optional<bool>{ value == 2 };
+    HelpMarker("OpenFG generated frames: Auto recomposes the HUD when the game supplies a separate UI and HUD-less frame.");
+}
+
+static bool ExposureControls(Config* config)
+{
+    bool prep = config->MochizukiPreprocess.value_or_default();
+    const bool custom = config->MochizukiPreprocessBias.value_or_default() != 0.f ||
+                        config->MochizukiPreprocessCurve.value_or_default() != 3u ||
+                        config->MochizukiPreprocessContrast.value_or_default() != 1.f ||
+                        config->MochizukiPreprocessSaturation.value_or_default() != 1.f ||
+                        !config->MochizukiPreprocessInverse.value_or_default();
+    if (!prep)
+        ImGui::TextWrapped(custom ? "Preprocessing off. Enabling it will also apply saved custom image settings."
+                                  : "Preprocessing off. Enabling it applies the saved exposure and curve.");
+    else if (custom)
+        ImGui::TextDisabled("Custom preprocessing");
+    if (ImGui::Checkbox("Preprocessing", &prep))
+        config->MochizukiPreprocess = prep;
+    HelpMarker("Changes the input to the network and reverses the transform on its result. May rebuild the network."
+               "\nExposure alone leaves the curve, EV, contrast, saturation and inverse unchanged.");
+    ImGui::BeginDisabled(!prep);
+    int exposure = int(std::min(config->MochizukiPreprocessExposure.value_or_default(), 2u));
+    if (ImGui::Combo("Exposure", &exposure, "Game\0Auto\0Fixed (bias only)\0") && prep)
+        config->MochizukiPreprocessExposure = uint32_t(exposure);
+    ImGui::EndDisabled();
+    HelpMarker("Game uses the game's exposure. Auto measures the frame. Fixed uses the EV bias.");
+    return prep;
 }
 
 // Preserve both the real pass count and all older Fast preferences on disk.
 static void BasicPasses(Config* config)
 {
-    const int mode = PassMode217(config);
+    const int mode = PassMode217(config, true);
     if (mode == 0)
     {
         const int top = config->MochizukiRenoUnlockPasses.value_or_default() ? 30 : 4;
@@ -1018,23 +1105,11 @@ void RenderBasicMenu(Config* config)
     }
     if (ImGui::TreeNode("Image##nrBasic"))
     {
-        bool automatic = config->MochizukiPreprocess.value_or_default() &&
-                         config->MochizukiPreprocessExposure.value_or_default() == 1u;
-        int exposure = automatic ? 1 : 0;
-        if (ImGui::Combo("Exposure", &exposure, "Game\0Auto\0"))
-        {
-            if (kind == Kind::Mochizuki)
-            {
-                config->MochizukiPreprocess = exposure == 1;
-                if (exposure == 1)
-                    config->MochizukiPreprocessExposure = 1u;
-            }
-        }
-        HelpMarker("The brightness the network sees the frame at. Game uses the exposure the game"
-                   "\nhands over; Auto measures it from the frame. If the picture turns green, grainy,"
-                   "\ntoo dark or too bright, try the other one.");
         if (kind == Kind::Mochizuki)
+        {
+            ExposureControls(config);
             DeferredSlider("Model resolution", &config->MochizukiRenoResolutionScale, 0.33f, 1.0f, 1.0f);
+        }
         ImGui::TreePop();
     }
     ImGui::Spacing();
@@ -1081,6 +1156,11 @@ void RenderMenu(Config* config, float menuResScale)
                    "\nScene cuts reset history; the runtime noise seed is fixed on supported versions.");
         if (present)
             MotionEngineControls(config, true);
+        if (ImGui::TreeNode("HUD controls"))
+        {
+            HudControls(config);
+            ImGui::TreePop();
+        }
         if (!DlssNr::Backend::PresentRuntimeSupported())
             ImGui::TextDisabled("NrBackend=off");
         if (present && State::Instance().currentFeature != nullptr &&
@@ -1278,17 +1358,24 @@ void RenderMenu(Config* config, float menuResScale)
                 ScopedIndent indent {};
                 MochizukiRenoGroup(config, 2);
                 PassStatus217(config);
-                if (!config->MochizukiRenoPassesMode.value_or_default() && renoPasses >= 2)
-                    MochizukiRenoTree(config, "Pass 2", 3);
-                if (!config->MochizukiRenoPassesMode.value_or_default() && renoPasses >= 3)
-                    MochizukiRenoTree(config, "Pass 3", 4);
-                if (!config->MochizukiRenoPassesMode.value_or_default() && renoPasses >= 4)
-                    MochizukiRenoTree(config, "Pass 4 and later", 5, "Passes 5 and later take these controls too.");
+                if (config->MochizukiRenoSadeStrength.has_value())
+                {
+                    if (ImGui::SmallButton("Use shared strength again"))
+                    {
+                        config->MochizukiRenoSadeStrength.reset();
+                        config->MochizukiRenoExtrapolationStrength.reset();
+                    }
+                    HelpMarker("Both methods will keep the last active strength. Save to remove the two separate values.");
+                }
+                if (!config->MochizukiRenoPassesMode.value_or_default())
+                {
+                    PassEditor(config);
+                }
             }
             if (auto section = ScopedCollapsingHeader("Composition##mzsection"); section.IsHeaderOpen())
             {
                 ScopedIndent indent {};
-                MochizukiRenoGroup(config, 6);
+                MochizukiRenoGroup(config, 6, {}, "MochizukiRenoDetailStability");
                 MochizukiRenoGroup(config, 8, "MochizukiRenoLookMode");
                 if (ImGui::TreeNode("Look details"))
                 {
@@ -1310,21 +1397,8 @@ void RenderMenu(Config* config, float menuResScale)
                 MochizukiRenoTree(config, "Encoding", 9);
                 if (ImGui::TreeNode("Preprocess"))
                 {
-                    bool prep = config->MochizukiPreprocess.value_or_default();
-                    if (ImGui::Checkbox("Enable##prep", &prep))
-                        config->MochizukiPreprocess = prep;
-                    HelpMarker(
-                        "Changes the picture the network is shown (exposure, display curve, contrast,"
-                        "\nsaturation) and takes every change back out of its answer, so it changes how"
-                        "\nthe network edits the frame, not the frame itself."
-                        "\n\nAuto exposure helps games that do not hand their exposure to the upscaler"
-                        "\n(a frame that turns green or grainy). The first time it is on the network is"
-                        "\nrebuilt once. Auto or fixed exposure replaces the RenoDX stage's divisor, and a curve its"
-                        "\nencoding curve. mochizuki0323's Preprocess.");
+                    const bool prep = ExposureControls(config);
                     ImGui::BeginDisabled(!prep);
-                    int exposure = int(std::min(config->MochizukiPreprocessExposure.value_or_default(), 2u));
-                    if (ImGui::Combo("Exposure##prep", &exposure, "Off\0Auto\0Fixed (bias only)\0"))
-                        config->MochizukiPreprocessExposure = uint32_t(exposure);
                     // -3..3 here: far from 0 the network sees a frame near black or white and its answer comes back
                     // blotchy. MochizukiPreprocessBias in the INI still takes -8..8.
                     DeferredSlider("Exposure bias (EV)##prep", &config->MochizukiPreprocessBias, -3.0f, 3.0f, 0.0f);
@@ -1373,6 +1447,11 @@ void RenderMenu(Config* config, float menuResScale)
                            "\nfetched where the last frame's sample really was: finer detail may hold steadier."
                            "\nNeeds Temporal history. No effect without an upscaler.");
                 ImGui::EndDisabled();
+                MochizukiRenoGroup(config, 6, "MochizukiRenoDetailStability");
+                TemporalDetail(config);
+                ImGui::TextWrapped("Boiling and #503 need continuous frames and valid motion before or after upscaling."
+                                   " After upscaling, motion must be confirmed. Without an upscaler the final image"
+                                   " path requires SDR. HDR needs a supported upscaler path.");
                 bool hist16 = config->MochizukiHistoryPrecision.value_or_default() != 32;
                 if (ImGui::Checkbox("16-bit history", &hist16))
                     config->MochizukiHistoryPrecision = hist16 ? 16u : 32u;
@@ -1403,9 +1482,11 @@ void RenderMenu(Config* config, float menuResScale)
                 HelpMarker("Only works while Silver Optimized is running. Requires current motion vectors and real"
                            "\ndepth from the game. Can be used with the Boiling Filter. The NR effect may be weaker"
                            "\nwhere the filter detects trails.");
+                HelpMarker("Use depth and temporal history for newly revealed surfaces. Synthetic depth is insufficient."
+                           "\nA delayed frame cannot use the current frame's guides. Keep Sade at 2.00.");
                 liveSlider("Stabilizer", config->MochizukiStabilizerStrength, 0.0f, 1.0f);
                 HelpMarker("Smooths small frame-to-frame changes of the neural effect along the game's motion"
-                           "\nvectors, after the runtime and before the upscaler. Changes larger than the threshold"
+                           "\nvectors before upscaling or on the SDR final image. Changes larger than the threshold"
                            "\npass through, and the game's own image is untouched. 0 turns it off; higher values can"
                            "\nsoften fine detail in motion.");
                 float stabilizerThreshold = config->MochizukiStabilizerThreshold.value_or_default();

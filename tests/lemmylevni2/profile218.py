@@ -19,7 +19,7 @@ menu = (opti / 'dlssnr/DlssNr_Menu.cpp').read_text(encoding='utf-8-sig')
 
 def table(text, name):
     start = text.index('#define MZR_F', text.index(name))
-    return text[start:text.index('#undef MZR_B', start) + len('#undef MZR_B')]
+    return text[start:text.index('// End pass memory', start)]
 
 
 def reader(name):
@@ -30,7 +30,7 @@ def reader(name):
 
 # The only substitutes here are the two ImGui calls. No user input, no menu side effects.
 src = '\n'.join((
-    HEAD.split('struct Ini {')[0], '#include <SimpleIni.h>\nCSimpleIniA ini;',
+    HEAD.split('struct Ini {')[0], '#include <bit>\n#include <SimpleIni.h>\nCSimpleIniA ini;',
     '#include "dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"',
     section(header, 'enum HasDefaultValue', 'constexpr inline int UnboundKey'),
     function(config, 'static inline bool isFloat('),

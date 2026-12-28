@@ -16,6 +16,8 @@
 #include <dlssnr/amd/AmdPreSr.h>
 #include <dlssnr/amd/ChildFgSettings.h>
 #include <dlssnr/backend/Selector.h>
+#include <dlssnr/backend/MochizukiBackend.h>
+#include <dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h>
 #include "PresentRateMeter.h"
 #include "UpscaleWatch.h"
 #include "HwMonitor.h"
@@ -111,8 +113,6 @@ static uint64_t lastInputTick = 0;
 constexpr uint64_t debounceThreshold = 1000;
 
 static bool hasGamepad = false;
-static bool ffxInitTried = false;
-static bool xefgInitTried = false;
 static std::string windowTitle;
 static std::string selectedUpscalerName = "";
 static Upscaler currentBackend = Upscaler::Reset;
@@ -6647,25 +6647,15 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         childWindowFgApi && config->DlssNrPresent.value_or_default() && DlssNr::Backend::PresentRuntimeSupported();
     inputOptions[optiFgIndex].set_disabled(state.swapchainApi == API::OpenGL && !childWindowFinalImageFg,
                                            "XeFG on OpenGL requires NR without upscaling on Mochizuki");
-    // NR without upscaling feeds OptiFG to XeFG or the DLSSG output only; any other output switches to XeFG below.
-    const bool finalImageOptiFg =
-        config->DlssNrPresent.value_or_default() && config->FGInput.value_or_default() == FGInput::Upscaler;
-
-    // FSR FG's Vulkan dll is loaded with the device
-    if (state.swapchainApi != API::Vulkan && !inputOptions[optiFgIndex].disabled &&
-        state.activeFgOutput == FGOutput::FSRFG && !FfxApiProxy::IsFGReady() && !ffxInitTried)
-    {
-        ffxInitTried = true;
-        FfxApiProxy::InitFfxDx12();
-        inputOptions[optiFgIndex].set_disabled(!FfxApiProxy::IsFGReady(), "amd_fidelityfx_dx12.dll is missing");
-    }
-    else if (!inputOptions[optiFgIndex].disabled && state.activeFgOutput == FGOutput::XeFG && !xefgInitTried &&
-             XeFGProxy::Module() == nullptr)
-    {
-        xefgInitTried = true;
-        XeFGProxy::InitXeFG();
-        inputOptions[optiFgIndex].set_disabled(XeFGProxy::Module() == nullptr, "libxess_fg.dll is missing");
-    }
+    const auto chosenInput = config->FGInput.value_as_chosen().value_or(FGInput::NoFG);
+    const auto chosenOutput = config->FGOutput.value_as_chosen().value_or(FGOutput::NoFG);
+    const auto chosenProvider = config->FGNvngxReplacement.value_as_chosen().value_or(
+        config->FGNvngxReplacement.value_or_default());
+    const auto route = OpenFG::Resolve(chosenInput, chosenOutput, chosenProvider,
+                                       config->DlssNrPresent.value_or_default(),
+                                       config->OpenFGFinalImage.value_or_default());
+    const bool finalImageOptiFg = config->DlssNrPresent.value_or_default() &&
+                                  (chosenInput == FGInput::Upscaler || route.input == FGInput::Upscaler);
 
     // DLSSG inputs requirements
     auto constexpr dlssgInputIndex = (uint32_t) FGInput::DLSSG;
@@ -6679,9 +6669,6 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     // FSRFG30 inputs requirements
     auto constexpr fsrfg30InputIndex = (uint32_t) FGInput::FSRFG30;
     inputOptions[fsrfg30InputIndex].set_disabled(state.swapchainApi != API::DX12, "Unsupported API");
-
-    if (!config->FGInput.has_value())
-        config->FGInput = config->FGInput.value_or_default(); // need to have a value before combo
 
     /// FG OUTPUTS
 
@@ -6771,38 +6758,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             (state.swapchainApi == API::Vulkan && config->OpenFGVulkanNative.value_or_default());
         outputOptions[openfgOutputIndex].set_disabled(!openFgFinalImage, xefgOnly);
 
-        const auto output = config->FGOutput.value_or_default();
-        const bool finalImageOutput = output == FGOutput::XeFG ||
-                                      (output == FGOutput::DLSSG && !outputOptions[dlssgOutputIndex].disabled) ||
-                                      (output == FGOutput::OpenFG && !outputOptions[openfgOutputIndex].disabled);
-        if (!finalImageOutput && !outputOptions[xefgOutputIndex].disabled)
-            config->FGOutput = FGOutput::XeFG;
     }
-    // Unsupported FG input selected
-    const auto currentInputIndex = (uint32_t) state.activeFgInput;
-    if (config->FGInput != FGInput::NoFG && inputOptions.size() > currentInputIndex &&
-        inputOptions[currentInputIndex].disabled && state.activeFgInput == config->FGInput)
-    {
-        LOG_WARN("Resetting FGInput to NoFG: {}", inputOptions[currentInputIndex].label);
-        config->FGInput = FGInput::NoFG;
-
-        // Changing active can be dangerous but we are talking about an unsupported mode
-        // which shouldn't even actually have taken affect
-        state.activeFgInput = FGInput::NoFG;
-    }
-
-    // Unsupported FG output selected
-    const auto currentOutputIndex = (uint32_t) state.activeFgOutput;
-    if (config->FGOutput != FGOutput::NoFG && outputOptions.size() > currentOutputIndex &&
-        outputOptions[currentOutputIndex].disabled && state.activeFgOutput == config->FGOutput)
-    {
-        LOG_WARN("Resetting FGOutput to NoFG: {}", outputOptions[currentOutputIndex].label);
-        config->FGOutput = FGOutput::NoFG;
-        state.activeFgOutput = FGOutput::NoFG;
-    }
-
-    if (!config->FGOutput.has_value())
-        config->FGOutput = config->FGOutput.value_or_default(); // need to have a value before combo
 
     /// FG NVNGX REPLACEMENT
 
@@ -6828,18 +6784,8 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
 
     // clang-format on
 
-    bool replaceFgOutputWithNvngx = false;
-    bool showNvngxFgDowndown = false;
-
-    if (config->FGInput == FGInput::NvngxFG)
-    {
-        config->FGOutput = FGOutput::NoFG;
-        replaceFgOutputWithNvngx = true;
-    }
-    else if (config->FGOutput == FGOutput::DLSSG)
-    {
-        showNvngxFgDowndown = true;
-    }
+    const bool replaceFgOutputWithNvngx = chosenInput == FGInput::NvngxFG;
+    const bool showNvngxFgDowndown = !replaceFgOutputWithNvngx && chosenOutput == FGOutput::DLSSG;
 
     auto constexpr fgNvngxNoneIndex = (uint32_t) FGNvngxReplacement::None;
     nvngxOptions[fgNvngxNoneIndex].set_disabled(!maySupportDlssg, "Unsupported hardware");
@@ -6871,10 +6817,10 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     auto constexpr fgNvngxOpenFgIndex = (uint32_t) FGNvngxReplacement::OpenFG;
     nvngxOptions[fgNvngxOpenFgIndex].set_disabled(state.swapchainApi == API::Vulkan, "Unsupported API");
 
-    // TODO: Automatically switch to any other option
-
-    if (!config->FGNvngxReplacement.has_value())
-        config->FGNvngxReplacement = config->FGNvngxReplacement.value_or_default(); // need to have a value before combo
+    auto input = chosenInput;
+    auto output = chosenOutput;
+    const auto displayedProvider = replaceFgOutputWithNvngx ? route.provider : chosenProvider;
+    auto provider = displayedProvider;
 
     if (state.activeFgInput != FGInput::ForceXeLL)
     {
@@ -6885,7 +6831,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         {
             ImGui::TableNextColumn();
 
-            PopulateCombo("FG Input", config->FGInput, inputOptions);
+            PopulateCombo("FG Input", input, inputOptions);
             ShowTooltip("The data source to be used for FG\n"
                         "The native FG which the game supports");
 
@@ -6894,12 +6840,12 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             if (replaceFgOutputWithNvngx)
             {
                 // Disable None?
-                PopulateCombo("FG Nvngx", config->FGNvngxReplacement, nvngxOptions);
+                PopulateCombo("FG Nvngx", provider, nvngxOptions);
                 ShowTooltip("What backend to use instead of the real DLSSG");
             }
             else
             {
-                PopulateCombo("FG Output", config->FGOutput, outputOptions);
+                PopulateCombo("FG Output", output, outputOptions);
                 ShowTooltip("The FG that you will actually be using");
             }
 
@@ -6907,75 +6853,53 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             {
                 ImGui::TableNextColumn();
 
-                PopulateCombo("FG Nvngx Replacement", config->FGNvngxReplacement, nvngxOptions);
+                PopulateCombo("FG Nvngx Replacement", provider, nvngxOptions);
                 ShowTooltip("What backend to use instead of the real DLSSG");
             }
 
             ImGui::EndTable();
         }
 
-        // Try to avoid having None selected when the gpu doesn't support DLSSG + some fallbacks
-        if (!maySupportDlssg && (replaceFgOutputWithNvngx || showNvngxFgDowndown) &&
-            config->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::None)
+        if (input != chosenInput || output != chosenOutput || provider != displayedProvider)
         {
-            if (state.nukemsFgFileAvailable)
-                config->FGNvngxReplacement.set_volatile_value(FGNvngxReplacement::Nukems);
-
-            else if (state.artursFgFileAvailable)
-                config->FGNvngxReplacement.set_volatile_value(FGNvngxReplacement::Arturs);
-
-            else if (FfxApiProxy::IsFGReady(false))
-                config->FGNvngxReplacement.set_volatile_value(FGNvngxReplacement::FFX);
-        }
-
-        const bool nvngxFgChanged = (replaceFgOutputWithNvngx || showNvngxFgDowndown) &&
-                                    state.activeFgNvngx != config->FGNvngxReplacement.value_or_default();
-        // XeFG input to XeFG output runs without OptiScaler's FG output
-        auto configFgOutput = config->FGOutput.value_or_default();
-
-        if (config->FGInput.value_or_default() == FGInput::XeFG && configFgOutput == FGOutput::XeFG)
-            configFgOutput = FGOutput::NoFG;
-
-        // So does the DLSSG output without an FG input (the game's own DLSSG)
-        if (config->FGInput.value_or_default() == FGInput::NoFG && configFgOutput == FGOutput::DLSSG &&
-            state.activeFgInput == FGInput::NoFG)
-            configFgOutput = FGOutput::NoFG;
-
-        // OpenFG runs as the game's DLSS-FG provider (NvngxFG input) or on the FSR FG output, as DllMain sets it
-        auto configFgInput = config->FGInput.value_or_default();
-        bool configNvngxChanged = nvngxFgChanged;
-        bool configOpenFg = (replaceFgOutputWithNvngx || showNvngxFgDowndown) &&
-                            config->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::OpenFG;
-
-        if (configFgOutput == FGOutput::OpenFG)
-        {
-            configOpenFg = true;
-
-            if (OpenFG::OnGameDlssg(configFgInput))
+            if (input != chosenInput)
+                config->FGInput = input;
+            if (provider != displayedProvider)
             {
-                configFgInput = FGInput::NvngxFG;
-                configFgOutput = FGOutput::NoFG;
-                configNvngxChanged = state.activeFgNvngx != FGNvngxReplacement::OpenFG;
+                config->FGNvngxReplacement = provider;
+                // The legacy Nvngx + OpenFG pair aliases the OpenFG provider; an explicit change replaces it.
+                if (replaceFgOutputWithNvngx && output == FGOutput::OpenFG)
+                    output = FGOutput::NoFG;
             }
-            else
-            {
-                configFgOutput = FGOutput::FSRFG;
+            if (output != chosenOutput)
+                config->FGOutput = output;
 
-                // As DllMain sets it: without an upscaler the final image's own motion is the input
-                if (configFgInput == FGInput::NoFG && config->DlssNrPresent.value_or_default() &&
-                    config->OpenFGFinalImage.value_or_default())
-                    configFgInput = FGInput::Upscaler;
-            }
+            const auto next = OpenFG::Resolve(input, output, provider != displayedProvider ? provider : chosenProvider,
+                                               config->DlssNrPresent.value_or_default(),
+                                               config->OpenFGFinalImage.value_or_default());
+            state.fgSettingsChanged = next.input != state.activeFgInput || next.output != state.activeFgOutput ||
+                                      next.provider != state.activeFgNvngx || next.open != state.openFgActive;
         }
-
-        state.fgSettingsChanged = state.activeFgOutput != configFgOutput || state.openFgActive != configOpenFg ||
-                                  state.activeFgInput != configFgInput || configNvngxChanged;
 
         if (state.fgSettingsChanged)
         {
             ImGui::Spacing();
             ImGui::TextColored(StatusError(), "Save Settings and restart to apply the changes");
             ImGui::Spacing();
+        }
+
+        // OpenFG final-image support must be selectable before the OpenFG route is active.
+        if (!config->MenuBasic.value_or_default())
+        {
+            const auto saved = config->OpenFGFinalImage.value_as_chosen();
+            int value = !saved ? 0 : *saved ? 2 : 1;
+            if (ImGui::Combo("OpenFG final image", &value, "Auto\0Off\0On\0"))
+            {
+                config->OpenFGFinalImage = value == 0 ? std::optional<bool>{} : std::optional<bool>{ value == 2 };
+                state.fgSettingsChanged = true;
+            }
+            ShowTooltip("Auto enables the final-image path on the 32-bit host. Save and restart to change the route."
+                        "\nHUD recomposition is under NR, HUD controls.");
         }
 
         if (state.openFgActive)
@@ -7001,9 +6925,6 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                     { 2, "2X", "" }, { 3, "3X", "" }, { 4, "4X", "" }, { 5, "5X", "" }, { 6, "6X", "" }
                 };
 
-                if (!config->OpenFGMultiplier.has_value())
-                    config->OpenFGMultiplier = config->OpenFGMultiplier.value_or_default();
-
                 ImGui::SameLine(0.0f, 12.0f);
                 ImGui::PushItemWidth(80.0f * menuResScale);
                 PopulateCombo("Multiplier", config->OpenFGMultiplier, multiplierOptions);
@@ -7024,9 +6945,6 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                               { 1, "Full (A)",
                                 "Second network on top, better quality, about 4x the cost per generated frame" } };
 
-            if (!config->OpenFGPreset.has_value())
-                config->OpenFGPreset = config->OpenFGPreset.value_or_default();
-
             ImGui::PushItemWidth(150.0f * menuResScale);
             PopulateCombo("Quality", config->OpenFGPreset, presetOptions);
             ImGui::PopItemWidth();
@@ -7035,15 +6953,6 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             ConfigCheckbox("Sharper warp (experimental)", config->OpenFGSharpWarp,
                            "Sharper with a high base frame rate\n"
                            "Can leave trails in fast motion or with a low base frame rate");
-            ImGui::SameLine(0.0f, 6.0f);
-            // unset = auto: the box shows what the runtime does (on when the game gives a HUD-less and a UI texture)
-            bool hudRecompose =
-                config->OpenFGUiRecompose.has_value() ? config->OpenFGUiRecompose.value() : OpenFG::UiRecomposeActive();
-
-            if (ImGui::Checkbox("HUD recompose", &hudRecompose))
-                config->OpenFGUiRecompose = hudRecompose;
-
-            ShowTooltip("Keeps the HUD from ghosting");
             ConfigCheckbox("Even spacing", config->OpenFGEvenSpacing,
                            "4X and up: keeps the frames evenly spaced\n"
                            "With the GPU at its limit the real frame shows a few ms later");
@@ -7534,6 +7443,15 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
 
     const bool basic = config->MenuBasic.value_or_default();
 
+    if (!basic)
+    {
+        bool repair = config->LegacyFlowRepair.value_or_default();
+        if (ImGui::Checkbox("Repair motion at edges (test)", &repair))
+            config->LegacyFlowRepair = repair;
+        ShowTooltip("Frame generation only: the ground beside a weapon, a subtitle or a post gets its own motion back."
+                    "\nNR, real frames and latency settings stay as they are. Costs some GPU time.");
+    }
+
     // FSR FG controls
     if (ScopedCard::Shows("fg_fsrfg") && state.activeFgOutput == FGOutput::FSRFG &&
         state.activeFgInput != FGInput::NoFG && state.FGSwapchainExists())
@@ -7846,7 +7764,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
     // XeFG controls
     if (ScopedCard::Shows("fg_xefg") && state.activeFgOutput == FGOutput::XeFG &&
         state.activeFgInput != FGInput::NoFG && state.activeFgInput != FGInput::ForceXeLL &&
-        state.currentFGSwapchain != nullptr && XeFGProxy::InitXeFG() && fgOutput)
+        state.currentFGSwapchain != nullptr && XeFGProxy::Module() != nullptr && fgOutput)
     {
         ScopedCard card { "XeFG Settings" };
 
@@ -7860,12 +7778,6 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
                                     state.activeFgInput == FGInput::Upscaler && currentFeature == nullptr;
         const bool correctMVs = fgOutput->IsLowResMV() || nativeAA || finalImageFlow ||
                                 (State::Instance().gameQuirks & GameQuirk::ForceFGRenderSizeMVs) || ignoreChecks;
-
-        if (!correctMVs || state.realExclusiveFullscreen)
-        {
-            config->FGEnabled.set_volatile_value(false);
-            config->FGXeFGDebugView.reset();
-        }
 
         // The final image hands XeFG its own optical-flow motion and depth, whatever these keys say.
         const bool restartNeeded =
@@ -8343,11 +8255,10 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
         };
         // clang-format on
 
-        // need to have a value before combo
-        if (!config->ReprojectionFillMode.has_value())
-            config->ReprojectionFillMode = config->ReprojectionFillMode.value_or_default();
-
-        PopulateCombo("Edge fill mode", config->ReprojectionFillMode, fillModes);
+        auto fill = config->ReprojectionFillMode.value_or_default();
+        PopulateCombo("Edge fill mode", fill, fillModes);
+        if (fill != config->ReprojectionFillMode.value_or_default())
+            config->ReprojectionFillMode = fill;
         ShowTooltip("Soft edge and strech fill the screen edges with the edge pixels,\n"
                     "soft edge blurs them more the further out it goes\n"
                     "Dither and noise use the unprojected image as fill\n"
@@ -9243,11 +9154,6 @@ void MenuCommon::RenderFsrCommonSettings(RenderMenuContext& ctx)
                 float vfov = config->FsrVerticalFov.value_or_default();
                 float hfov = config->FsrHorizontalFov.value_or(90.0f);
 
-                if (useVFov && !config->FsrVerticalFov.has_value())
-                    config->FsrVerticalFov = vfov;
-                else if (!useVFov && !config->FsrHorizontalFov.has_value())
-                    config->FsrHorizontalFov = hfov;
-
                 if (ImGui::RadioButton("Use Vert. Fov", useVFov))
                 {
                     config->FsrHorizontalFov.reset();
@@ -9957,49 +9863,25 @@ void MenuCommon::RenderUpscaleRatioSettings(RenderMenuContext& ctx)
 
     SectionTitle("Upscale Ratio Override");
 
-    if (ImGui::BeginTable("ratioOverride", 2, ImGuiTableFlags_SizingFixedFit))
+    // Legacy profiles may enable both. The inputs use the common ratio only when it meets the lower limit.
+    const bool single = config->UpscaleRatioOverrideEnabled.value_or_default() &&
+                        config->UpscaleRatioOverrideValue.value_or_default() >= minSliderLimit;
+    int mode = single ? 1 : config->QualityRatioOverrideEnabled.value_or_default() ? 2 : 0;
+    if (ImGui::Combo("Ratio source", &mode, "Game\0Single ratio\0Per quality\0"))
     {
-        ImGui::TableNextColumn();
-
-        if (bool upOverride = config->UpscaleRatioOverrideEnabled.value_or_default();
-            ImGui::Checkbox("Override all", &upOverride))
-        {
-            config->UpscaleRatioOverrideEnabled = upOverride;
-
-            if (upOverride)
-                config->QualityRatioOverrideEnabled = false;
-        }
-        ShowTooltip("Overrides every upscaler preset with the set value\n\n"
-                    "1.5x on a 1080p screen means an internal res of 720p\n"
-                    "1080 / 1.5 = 720");
-
-        ImGui::TableNextColumn();
-
-        if (bool qOverride = config->QualityRatioOverrideEnabled.value_or_default();
-            ImGui::Checkbox("Override per quality preset", &qOverride))
-        {
-            config->QualityRatioOverrideEnabled = qOverride;
-
-            if (qOverride)
-                config->UpscaleRatioOverrideEnabled = false;
-        }
-
-        ShowTooltip("Lets you override each preset's ratio individually\n"
-                    "Note that not every game supports every quality preset\n\n"
-                    "1.5x on a 1080p screen means internal resolution of 720p\n"
-                    "1080 / 1.5 = 720");
-
-        ImGui::EndTable();
+        config->UpscaleRatioOverrideEnabled = mode == 1;
+        config->QualityRatioOverrideEnabled = mode == 2;
+        if (mode == 1 && !(config->UpscaleRatioOverrideValue.value_or_default() >= minSliderLimit))
+            config->UpscaleRatioOverrideValue = minSliderLimit;
     }
-
-    if (config->UpscaleRatioOverrideEnabled.value_or_default())
+    ShowTooltip("At 1.5x, 1080p output uses a 720p render. Some games ignore quality overrides.");
+    if (mode == 1)
     {
-        float urOverride = config->UpscaleRatioOverrideValue.value_or_default();
-        ImGui::SliderFloat("All Ratios", &urOverride, minSliderLimit, maxSliderLimit, "%.3f");
-        config->UpscaleRatioOverrideValue = urOverride;
+        float ratio = config->UpscaleRatioOverrideValue.value_or_default();
+        if (ImGui::SliderFloat("All Ratios", &ratio, minSliderLimit, maxSliderLimit, "%.3f"))
+            config->UpscaleRatioOverrideValue = std::clamp(ratio, minSliderLimit, maxSliderLimit);
     }
-
-    if (config->QualityRatioOverrideEnabled.value_or_default())
+    else if (mode == 2)
     {
         float qDlaa = config->QualityRatio_DLAA.value_or_default();
         if (ImGui::SliderFloat("DLAA", &qDlaa, minSliderLimit, maxSliderLimit, "%.3f"))
@@ -10024,6 +9906,22 @@ void MenuCommon::RenderUpscaleRatioSettings(RenderMenuContext& ctx)
         float qUp = config->QualityRatio_UltraPerformance.value_or_default();
         if (ImGui::SliderFloat("Ultra Performance", &qUp, minSliderLimit, maxSliderLimit, "%.3f"))
             config->QualityRatio_UltraPerformance = qUp;
+    }
+
+    // Actual dimensions, independent of the requested ratios and the nominal output scale.
+    if (currentFeature)
+    {
+        ImGui::TextDisabled("Game render: %u x %u", currentFeature->RenderWidth(), currentFeature->RenderHeight());
+        MochizukiNrInfo info {};
+        if (config->DlssNrEnabled.value_or_default() &&
+            DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki &&
+            DlssNr::Backend::MochizukiBackend::MochizukiInfo(info) &&
+            info.struct_size >= offsetof(MochizukiNrInfo, failed) + sizeof info.failed && !info.failed && !info.building &&
+            info.model_w && info.model_h && info.frames)
+            ImGui::TextDisabled("NR model: %u x %u", info.model_w, info.model_h);
+        else
+            ImGui::TextDisabled("NR model: unconfirmed");
+        ImGui::TextDisabled("Final output: %u x %u", currentFeature->DisplayWidth(), currentFeature->DisplayHeight());
     }
 }
 
@@ -11814,6 +11712,11 @@ void MenuCommon::RenderMainMenuStatusPills(RenderMenuContext& ctx)
 static constexpr const char* kTabShort[] = { "NR", "UP", "FG", "IMG", "UI", "ADV" };
 static constexpr const char* kTabName[] = { "Neural", "Upscaling", "Frame Gen", "Image", "Interface", "Advanced" };
 static int selectedTab = 0;
+void MenuCommon::OpenFrameGenerationPage()
+{
+    selectedTab = 2;
+}
+
 // The side bar's order, positions to sections, as MenuSectionOrder last gave it (tabOrderFrom).
 static std::array<int, std::size(kTabShort)> tabOrder {};
 static std::optional<std::string> tabOrderFrom;

@@ -1938,81 +1938,30 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
             GetModuleHandleW(L"OptiScalerDx9Host.exe") == GetModuleHandleW(nullptr))
             Config::Instance()->OpenFGFinalImage.set_volatile_value(true);
 
-        // image's optical-flow guides as their input.
-        const auto finalImageFgOutput = Config::Instance()->FGOutput.value_or_default();
-        const bool finalImageFgCapable =
-            finalImageFgOutput == FGOutput::XeFG || finalImageFgOutput == FGOutput::DLSSG ||
-            (finalImageFgOutput == FGOutput::OpenFG && Config::Instance()->OpenFGFinalImage.value_or_default());
-        if (Config::Instance()->DlssNrPresent.value_or_default() && finalImageFgCapable &&
-            Config::Instance()->FGInput.value_or_default() == FGInput::NoFG)
+        auto* const fgConfig = Config::Instance();
+        const auto fgRoute = OpenFG::Resolve(fgConfig->FGInput.value_or_default(), fgConfig->FGOutput.value_or_default(),
+                                             fgConfig->FGNvngxReplacement.value_or_default(),
+                                             fgConfig->DlssNrPresent.value_or_default(),
+                                             fgConfig->OpenFGFinalImage.value_or_default());
+        if (fgRoute.blocked)
         {
-            Config::Instance()->FGInput.set_volatile_value(FGInput::Upscaler);
-            LOG_INFO("Final-image NR: using optical-flow guides as {} input",
-                     magic_enum::enum_name(finalImageFgOutput));
+            fgConfig->FGInput.set_volatile_value(FGInput::NoFG);
+            fgConfig->FGOutput.set_volatile_value(FGOutput::NoFG);
+            fgConfig->FGEnabled.set_volatile_value(false);
+            LOG_WARN("Incompatible frame generation settings; FG disabled for this session");
         }
-        // XeFG keeps the INI's motion vector and depth setup, the one a game's upscaler needs: the final image's
-        // optical flow is at output size, which is its render size (as under native AA), and its synthetic depth is a
-        // constant 0.5 either way round. Forcing high-res MVs here locked XeFG out once the game turned an upscaler on.
-        if (Config::Instance()->DlssNrPresent.value_or_default() &&
-            Config::Instance()->FGInput.value_or_default() == FGInput::Upscaler && !finalImageFgCapable)
+        else if (fgRoute.input == FGInput::Upscaler && fgConfig->FGInput.value_or_default() == FGInput::NoFG)
         {
-            // Final-image NR has no upscaler evaluation to supply OptiFG's motion/depth inputs.
-            Config::Instance()->FGInput.set_volatile_value(FGInput::NoFG);
-            Config::Instance()->FGOutput.set_volatile_value(FGOutput::NoFG);
-            Config::Instance()->FGEnabled.set_volatile_value(false);
-            LOG_WARN("Final-image NR: OptiFG Upscaler input requires a game upscaler; FG disabled for this session");
+            // Leave the game's MV and depth preferences intact if an upscaler starts later.
+            fgConfig->FGInput.set_volatile_value(FGInput::Upscaler);
+            LOG_INFO("Final-image NR: using optical-flow guides as FG input");
         }
-        State::Instance().activeFgInput = Config::Instance()->FGInput.value_or_default();
-        State::Instance().activeFgOutput = Config::Instance()->FGOutput.value_or_default();
-
-        // OpenFG: on the game's DLSS-FG it serves Streamline's DLSS-FG calls as the NGX provider (the game's own
-        // switch and multiplier, Streamline's pacing, MFG), anywhere else it rides on the FSR FG swapchain (2X)
-        const bool openFgOutput = State::Instance().activeFgOutput == FGOutput::OpenFG;
-
-        if (openFgOutput && OpenFG::OnGameDlssg(State::Instance().activeFgInput))
-        {
-            State::Instance().activeFgInput = FGInput::NvngxFG;
-            State::Instance().activeFgOutput = FGOutput::NoFG;
-        }
-        else if (openFgOutput)
-        {
-            State::Instance().activeFgOutput = FGOutput::FSRFG;
-        }
-
-        State::Instance().activeFgNvngx = Config::Instance()->FGNvngxReplacement.value_or_default();
-
-        // Ensure valid FG configuration
-        if (State::Instance().activeFgOutput == FGOutput::NoFG && State::Instance().activeFgInput != FGInput::NoFG &&
-            State::Instance().activeFgInput != FGInput::NvngxFG &&
-            State::Instance().activeFgInput != FGInput::ForceXeLL)
-        {
-            spdlog::warn("FG Input {} without an FG Output, using none",
-                         magic_enum::enum_name(State::Instance().activeFgInput));
-            State::Instance().activeFgInput = FGInput::NoFG;
-        }
-
-        // The DLSSG output without an FG input has no instance of ours: the game's DLSS-FG runs as with no output
-        if (State::Instance().activeFgOutput == FGOutput::DLSSG && State::Instance().activeFgInput == FGInput::NoFG)
-        {
-            spdlog::info("FG Output DLSSG without an FG Input, the game's DLSSG runs as with no output");
-            State::Instance().activeFgOutput = FGOutput::NoFG;
-        }
-
-        if (State::Instance().activeFgInput != FGInput::NvngxFG && State::Instance().activeFgOutput != FGOutput::DLSSG)
-            State::Instance().activeFgNvngx = FGNvngxReplacement::None;
-
-        if (openFgOutput && State::Instance().activeFgInput == FGInput::NvngxFG)
-            State::Instance().activeFgNvngx = FGNvngxReplacement::OpenFG;
-
-        State::Instance().openFgActive = (openFgOutput && State::Instance().activeFgOutput == FGOutput::FSRFG) ||
-                                         State::Instance().activeFgNvngx == FGNvngxReplacement::OpenFG;
-
-        if (State::Instance().activeFgInput == FGInput::NvngxFG)
-            State::Instance().activeFgOutput = FGOutput::NoFG;
-
-        // XeFG input to XeFG output runs the game's own XeFG, without OptiScaler's FG pipeline
-        if (XeFGInputs::Passthrough())
-            State::Instance().activeFgOutput = FGOutput::NoFG;
+        State::Instance().activeFgInput = fgRoute.input;
+        State::Instance().activeFgOutput = fgRoute.output;
+        State::Instance().activeFgNvngx = fgRoute.provider;
+        State::Instance().openFgActive = fgRoute.open;
+        // Cache the game's own XeFG passthrough decision before any menu edits.
+        XeFGInputs::Passthrough();
 
         // Init Kernel proxies
         NtdllProxy::Init();

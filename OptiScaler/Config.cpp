@@ -236,11 +236,9 @@ bool Config::Reload(std::filesystem::path iniPath)
             FGInput.set_from_config(readString("FrameGen", "FGInput").transform(CodeToEnum<enum FGInput>));
             FGOutput.set_from_config(readString("FrameGen", "FGOutput").transform(CodeToEnum<enum FGOutput>));
 
-            const bool canUseNvngxReplacement =
-                FGInput.value_or_default() == FGInput::NvngxFG || FGOutput.value_or_default() == FGOutput::DLSSG;
-
+            // Preserve a dormant provider across profile saves. OpenFG::Resolve decides when it is used.
             if (auto FGNvngxReplacementString = readString("FrameGen", "FGNvngxReplacement");
-                canUseNvngxReplacement && FGNvngxReplacementString.has_value())
+                FGNvngxReplacementString.has_value())
             {
                 if (lstrcmpiA(FGNvngxReplacementString.value().c_str(), "none") == 0)
                     FGNvngxReplacement.set_from_config(FGNvngxReplacement::None);
@@ -763,6 +761,17 @@ bool Config::Reload(std::filesystem::path iniPath)
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
+            // Pass memory: a missing pair means an unedited legacy profile. Keep both methods linked.
+            const auto sade = readFloat("DlssNr", "MochizukiRenoSadeStrength");
+            const auto extrapolation = readFloat("DlssNr", "MochizukiRenoExtrapolationStrength");
+            if (sade || extrapolation)
+            {
+                const float oldStrength = MochizukiRenoFastStrength.value_or_default();
+                MochizukiRenoSadeStrength.set_from_config(PassStrength(sade.value_or(oldStrength)));
+                MochizukiRenoExtrapolationStrength.set_from_config(PassStrength(extrapolation.value_or(oldStrength)));
+                RestorePassStrength();
+            }
+            // End pass memory
             AmdGraphicsUnsafe.set_from_config(readInt("DlssNr", "AmdGraphicsUnsafe"));
             AmdRtgiEnabled.set_from_config(readBool("AmdRtgi", "Enabled"));
             AmdRtgiQuality.set_from_config(readUInt("AmdRtgi", "Quality"));
@@ -1483,7 +1492,7 @@ bool Config::SaveIni()
         ini.SetValue("FrameGen", "OpenFGSharpWarp",
                      GetBoolValue(Instance()->OpenFGSharpWarp.value_for_config()).c_str());
         ini.SetValue("FrameGen", "OpenFGUiRecompose",
-                     GetBoolValue(Instance()->OpenFGUiRecompose.value_for_config()).c_str());
+                     GetBoolValue(Instance()->OpenFGUiRecompose.value_as_chosen()).c_str());
         ini.SetValue("FrameGen", "OpenFGHdrPQ", GetBoolValue(Instance()->OpenFGHdrPQ.value_for_config()).c_str());
         ini.SetValue("FrameGen", "OpenFGEstimateCamera",
                      GetBoolValue(Instance()->OpenFGEstimateCamera.value_for_config()).c_str());
@@ -1494,7 +1503,7 @@ bool Config::SaveIni()
         ini.SetValue("FrameGen", "OpenFGReflectionGuard",
                      GetBoolValue(Instance()->OpenFGReflectionGuard.value_for_config()).c_str());
         ini.SetValue("FrameGen", "OpenFGFinalImage",
-                     GetBoolValue(Instance()->OpenFGFinalImage.value_for_config()).c_str());
+                     GetBoolValue(Instance()->OpenFGFinalImage.value_as_chosen()).c_str());
         ini.SetValue("FrameGen", "OpenFGVulkan", GetBoolValue(Instance()->OpenFGVulkan.value_for_config()).c_str());
         ini.SetValue("FrameGen", "OpenFGVulkanFinalImage",
                      GetBoolValue(Instance()->OpenFGVulkanFinalImage.value_for_config()).c_str());
@@ -1511,7 +1520,7 @@ bool Config::SaveIni()
         ini.SetValue("FrameGen", "FGOutput", FGOutputString.c_str());
 
         std::string FGNvngxReplacementString = "auto";
-        if (auto FGNvngxReplacementHeld = Instance()->FGNvngxReplacement.value_for_config();
+        if (auto FGNvngxReplacementHeld = Instance()->FGNvngxReplacement.value_as_chosen();
             FGNvngxReplacementHeld.has_value())
         {
             if (FGNvngxReplacementHeld.value() == FGNvngxReplacement::None)
@@ -2143,6 +2152,22 @@ bool Config::SaveIni()
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
+        // Pass memory: older versions can read the currently selected strength, including an explicit 2.00.
+        if (MochizukiRenoSadeStrength.has_value() && MochizukiRenoExtrapolationStrength.has_value())
+        {
+            ini.SetValue("DlssNr", "MochizukiRenoSadeStrength",
+                         GetFloatValue(MochizukiRenoSadeStrength.value_as_chosen()).c_str());
+            ini.SetValue("DlssNr", "MochizukiRenoExtrapolationStrength",
+                         GetFloatValue(MochizukiRenoExtrapolationStrength.value_as_chosen()).c_str());
+            ini.SetValue("DlssNr", "MochizukiRenoFastStrength",
+                         GetFloatValue(MochizukiRenoFastStrength.value_as_chosen()).c_str());
+        }
+        else
+        {
+            ini.Delete("DlssNr", "MochizukiRenoSadeStrength", false);
+            ini.Delete("DlssNr", "MochizukiRenoExtrapolationStrength", false);
+        }
+        // End pass memory
         // RE9's quirk acts on auto (GameQuirk::MochizukiGameExposureFeed): the player's Auto stays 0
         ini.SetValue("DlssNr", "MochizukiRenoFeedMode",
                      GetIntValue(Instance()->MochizukiRenoFeedMode.value_as_chosen()).c_str());

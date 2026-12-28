@@ -8,7 +8,7 @@ def cut(path, start, end):
     s = path.read_text(encoding='utf8')
     i = s.index(start)
     return s[i:s.index(end, i)]
-menu = cut(nr/'DlssNr_Menu.cpp', 'static void MochizukiNetworkControls(', '    bool haloGuard =')
+menu = cut(nr/'DlssNr_Menu.cpp', 'static void MochizukiNetworkControls(', '    static const char* const profiles[] =')
 assert 'Optimized layers' not in menu
 host = runtime / 'MochizukiNrRuntime.cpp'
 assert 'key.layers = 0;' in host.read_text()

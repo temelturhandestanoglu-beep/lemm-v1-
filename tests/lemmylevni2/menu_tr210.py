@@ -115,7 +115,7 @@ struct {
     void* currentFGSwapchain = &settings;
 } state;
 namespace ScopedCard { bool Shows(const char* name) {return std::string_view(name)=="fg_xefg";} }
-namespace XeFGProxy { bool InitXeFG() {return true;} }
+namespace XeFGProxy { void* Module() {return &state;} }
 namespace XeFGInputs { bool passthrough=false; bool Passthrough() {return passthrough;} }
 std::string note, status, help;
 int choice = -1, shown = -1;
@@ -208,11 +208,11 @@ int main() {
     const auto* en = select("en");
     const auto* tr = select("tr");
     SceneTest::Check();
-    const char* original = Label("Reduce bright edge halos");
+    const char* original = Label("Halo protection");
     for (int i = 0; i < 128; ++i) {
         assert(select(("unknown-" + std::to_string(i)).c_str()) == en);
         assert(select(i % 2 ? "auto" : "tr-TR") == tr);
-        assert(Label("Reduce bright edge halos") == original);
+        assert(Label("Halo protection") == original);
         assert(std::string(Text("Frame Reuse mode")) != "Frame Reuse mode");
     }
     const auto check = [](const auto& entries) {
@@ -234,6 +234,12 @@ int main() {
     assert(std::string(Text("Reduce motion trails (#503)")) == "Hareket izi azaltma (#503)");
     assert(std::string(Text("Feedback")) == "Geri besleme");
     assert(std::string(Text("Hybrid")) == "Karma");
+    assert(std::string(Text("Look contribution")) == "Görünüm katkısı");
+    assert(std::string(Text("Single-pass effect")) == "Tek geçiş etkisi");
+    assert(std::string(Text("Sade strength")) == "Sade gücü");
+    assert(std::string(Text("Extrapolation strength")) == "Ekstrapolasyon gücü");
+    assert(std::string(Text("Network intensity")) == "Ağ yoğunluğu");
+    assert(std::string(Text("Both sides + bright fallback")) == "Çift taraflı + gerektiğinde Parlak");
     assert(std::string(Text("Edit strength")) == "Düzenleme gücü");
     assert(std::string(Text("Interleaved")) == "Dönüşümlü");
     assert(std::string(Text("Fast extrapolation")) == "Ekstrapolasyon");
