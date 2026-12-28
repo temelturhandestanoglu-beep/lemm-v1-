@@ -1651,3 +1651,9 @@ std::string RuntimeStatus()
     return {};
 }
 } // namespace DlssNr::AmdBridge
+
+// Called by OptiScalerDx9Host before the first frame of a same-size D3D9 Reset.
+extern "C" __declspec(dllexport) void OptiScalerDx9ResetHistory()
+{
+    AmdPresentExperimental::resetHistoryDx9.store(true, std::memory_order_release);
+}

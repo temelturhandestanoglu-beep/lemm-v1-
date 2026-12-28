@@ -37,7 +37,7 @@ src = r"""
 using UINT = unsigned;
 using UINT64 = uint64_t;
 constexpr UINT64 kVramMarginBytes = 64ull<<20;
-constexpr UINT DXGI_FORMAT_UNKNOWN=0, DXGI_FORMAT_R8G8B8A8_UNORM=28, DXGI_FORMAT_R16G16_FLOAT=34;
+constexpr UINT DXGI_FORMAT_R32G32_FLOAT=16, DXGI_FORMAT_UNKNOWN=0, DXGI_FORMAT_R8G8B8A8_UNORM=28, DXGI_FORMAT_R16G16_FLOAT=34;
 using DXGI_FORMAT=unsigned;
 constexpr UINT DXGI_FORMAT_B8G8R8A8_UNORM=87;
 struct Format{UINT vk;};
@@ -118,6 +118,31 @@ struct Session {
  bool request(UINT w=2240,UINT h=1344) { return HoldPresentGrid(net.width,net.height,w,h,net.width==2560 ? 2560ull*1440*8 : 0); }
 };
 int main(){
+ // CoD2, single BGRA swapchain. A jitter-adjusted guide is RG32F on BOTH sides of the warp.
+ // Replay the actual build lengths without waiting on wall clocks. No padding or stale image reuse.
+ Session cod;
+ cod.geometry.colourFormat=87; cod.net.format=44; cod.geometry.motionFormat=16;
+ for(int i=0;i<2;++i){
+    const UINT target=i ? 87 : 28, w=i ? 2560 : 2240, h=i ? 1440 : 1344;
+    auto req=[&](){return cod.HoldPresentGrid(cod.net.width,cod.net.height,w,h,i ? 0 : 2560ull*1440*8,target);};
+    const auto old=cod.runtime.get();
+    for(int n=0;n<(i ? 140 : 136);++n) assert(req() && cod.frame() && cod.runtime.get()==old);
+    cod.done();
+    assert(cod.builtBuffers->geometry.motionFormat==16);
+    assert(!req() && cod.frame(w,h,false,target) && cod.runtime.get()!=old);
+    assert(cod.geometry.motionFormat==16 && cod.geometry.motionWidth==w && cod.geometry.motionHeight==h);
+ }
+ assert(cod.installed==2 && !cod.retired && cod.launches==2);
+ for(int i=0;i<5;i++){
+    Session no; no.geometry.motionFormat=16;
+    if(i==0) no.geometry.motionFormat=41;
+    if(i==1) no.geometry.motionWidth--;
+    if(i==2) no.known=false;
+    if(i==3) no.vk.buildQueue=no.vk.queue;
+    if(i==4) no.geometry.bucketed=true;
+    assert(!no.HoldPresentGrid(2560,1440,2240,1344,0,28) && !no.launches);
+ }
+ std::puts("CoD2 typed RG32F: 276 fresh old-grid frames, 2 switches, no missing results (builder replay)");
  // DX9 swaps the native BGRA8 input for the warped RGBA8 image. Never exchange red and blue.
  Session dx;
  dx.geometry.colourFormat=87;dx.net.format=44;

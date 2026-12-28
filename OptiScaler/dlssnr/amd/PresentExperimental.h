@@ -73,6 +73,8 @@ using Microsoft::WRL::ComPtr;
 inline bool IsTarget() { return Config::Instance()->DlssNrPresent.value_or_default(); }
 inline std::string status = "NR without upscaling: waiting for a D3D9, D3D11, D3D12, Vulkan or OpenGL frame";
 inline std::mutex mutex;
+// Only set by the 32-bit game's local host on a confirmed same-size surface generation.
+inline std::atomic<bool> resetHistoryDx9 { false };
 // The runtime loads once per process and stays on the device it was built on, until the upscaler path takes NR over
 // from a mochizuki network (ReleaseForUpscaler); the next frame without an upscaler builds it again.
 inline bool runtimeLoaded = false;
@@ -1210,6 +1212,17 @@ struct Context
                 Divider222::control.Publish(split, Divider222::Status::Geometry);
             status = "NR without upscaling: output size changed; waiting for swapchain reset";
             return skipped();
+        }
+        // The existing WaitForFrame has retired the previous use. Consume a reset only on a
+        // drawable, matching surface. A new generation is not a size change or a new model.
+        if (resetHistoryDx9.load(std::memory_order_acquire) && resetHistoryDx9.exchange(false))
+        {
+            flowFrames = 0;
+            sceneReadbackPending = false;
+            f5WasValid = false;
+            if (f5)
+                f5->Reset();
+            InvalidateNrHistory();
         }
         if (neural && !mochizuki && !runtimeLoaded &&
             DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki)

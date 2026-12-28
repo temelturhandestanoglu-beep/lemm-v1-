@@ -4780,7 +4780,11 @@ struct Session
             (geometry.colourFormat != DXGI_FORMAT_R8G8B8A8_UNORM &&
              (!typed || geometry.colourFormat != DXGI_FORMAT_B8G8R8A8_UNORM)) ||
             geometry.depthFormat != DXGI_FORMAT_UNKNOWN ||
-            geometry.motionFormat != DXGI_FORMAT_R16G16_FLOAT || geometry.motionWidth != oldW ||
+            // The typed Present bridge can run its jitter correction on both sides of a BGRA/RGBA
+            // switch. Keep its full RG32F precision. FrameBytes and the builder use the copied
+            // geometry below, and installation still requires an exact match to the current guides.
+            (geometry.motionFormat != DXGI_FORMAT_R16G16_FLOAT &&
+             !(typed && geometry.motionFormat == DXGI_FORMAT_R32G32_FLOAT)) || geometry.motionWidth != oldW ||
             geometry.motionHeight != oldH || std::abs(double(w) / h - double(oldW) / oldH) < .02)
             return decision(false, vk.buildQueue == vk.queue ? "single_queue" :
                             geometry.bucketed ? "drs_bucket" :
