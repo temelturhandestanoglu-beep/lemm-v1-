@@ -1365,7 +1365,7 @@ struct Context
         // depth copy may opt in. Freeze the request before admitting delayed Frame Reuse.
         bool ghost503Ready = false;
         const bool ghost503Enabled = Config::Instance()->MochizukiGhost503.value_or_default();
-        const bool ghost503Requested = record && realDepth && flowValid && !f.reset && stableLast &&
+        const bool ghost503Requested = record && !boil.GhostFailed() && realDepth && flowValid && !f.reset && stableLast &&
                                        !flowJustValid && !gridChanged && !restarted220 && !foveated &&
                                        ghost503Enabled &&
                                        Config::Instance()->MochizukiInt4.value_or_default() &&

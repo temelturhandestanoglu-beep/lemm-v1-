@@ -90,6 +90,8 @@ struct Config {
     static Config* Instance() { static Config c; return &c; }
 };
 struct Trial {
+    struct Filter { bool failed=false; bool GhostFailed() const {return failed;} } boil;
+    bool depthDirectionKnown=true;
     Session session;
     Key key;
     Frame f{&colour,&motion,&depth};
@@ -178,6 +180,15 @@ int main() {
     }
     for (auto cut : { &Trial::gridChanged, &Trial::flowJustValid, &Trial::restarted220, &Trial::foveated }) {
         Trial t; t.*cut=true; assert(!t.present(false));
+    }
+    {
+        Trial fresh;
+        fresh.session.installed.model=3;
+        assert(fresh.present(true));
+        fresh.boil.failed=true;
+        for(int n=0;n<256;++n) assert(!fresh.present(false));
+        fresh.boil.failed=false;
+        assert(fresh.present(true));
     }
     Trial t;
     t.f.reset=true; assert(!t.sr() && !t.present(false)); t.f.reset=false;

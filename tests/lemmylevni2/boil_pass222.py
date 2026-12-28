@@ -66,10 +66,11 @@ void report(const char*, const char*, unsigned n, unsigned ready, unsigned confi
     recorded=submitted; reused=kept; together=both; depth=real;
 }
 struct BoilFilter {
-    bool tracked, usedGhost=false;
+    bool tracked, usedGhost=false, initialized=false;
     bool GhostActive() const {return usedGhost;}
-    bool GhostHistory() const {return usedGhost && history;}
-    bool GhostFailed() const {return false;}
+    bool GhostHistory() const {return usedGhost && history && initialized;}
+    bool broken=false;
+    bool GhostFailed() const {return broken;}
     std::atomic<bool> invalid{};
     BoilFilter(ID3D12Device* d, bool sr): tracked(sr) {
         assert(d==&device);
@@ -85,7 +86,10 @@ struct BoilFilter {
     }
     ID3D12Resource* Record(ID3D12GraphicsCommandList* cmd, const Frame&, ID3D12Resource* answer,
                            bool keep, float strength, bool ghost) {
-        usedGhost=ghost;
+        if (ghost && error==5) broken=true; // one setup failure, local to this context
+        initialized=usedGhost;
+        usedGhost=ghost && !broken;
+        if (ghost && broken && !strength) return answer;
         assert(cmd==&list && answer==&output && (strength>0 || ghost) && strength<=1);
         ++calls;
         history = !invalid.exchange(false) && keep;
@@ -142,7 +146,7 @@ struct Present {
     float strength=0;
     bool frame(float setting, float edit, bool expectedTerminal) {
         Config::Instance()->MochizukiBoilFilter.value=setting;
-        bool record=true,terminal=true;
+        bool record=true,terminal=true; [[maybe_unused]] bool depthDirectionKnown=true;
         Frame f,in;
         f.reset=cut;
         f.fastMotionAvailable=flowValid;
@@ -156,6 +160,7 @@ struct Present {
         auto* result=&output;
         auto* stabilizer=&anchor;
         unsigned now=1000, lastModifiedTick=980;
+        [[maybe_unused]] Frame filterFrame=f;
         @PRESENT@
         bool* ran=&current;
         @CONFIRM@
@@ -307,6 +312,32 @@ int main() {
     check.pass.Observe503(true,true,true,true);
     const auto stats=check.pass.GetStats503();
     assert(stats.calls==5 && stats.cut==1 && stats.changed==1 && stats.rebuild==1 && stats.declined==1);
+    {
+        Present live;
+        cfg.MochizukiGhost503.value=true;
+        auto before=warnings;
+        assert(live.frame(0,0,false) && live.boil.GhostActive());
+        assert(live.frame(0,0,false) && live.boil.GhostHistory());
+        error=3; // temporary busy slot must not latch failure
+        assert(!live.frame(0,0,false) && !live.boil.GhostFailed());
+        error=0;
+        assert(live.frame(0,0,false));
+        error=5;
+        assert(!live.frame(0,0,false) && live.boil.GhostFailed());
+        error=0;
+        const int frozen=calls;
+        for (int i=0;i<1024;++i) assert(!live.frame(0,0,true));
+        assert(calls==frozen && !live.boil.GhostActive() && !live.boil.GhostHistory());
+        live.strength=.2f;
+        assert(!live.frame(0,0,false)); // another consumer still owns the current frame
+        live.strength=0;
+        assert(live.frame(.2f,.2f,false) && !live.boil.GhostActive());
+        assert(warnings==before+1 && cfg.MochizukiGhost503.value);
+        live.boil.Release();
+        assert(live.frame(0,0,false) && live.boil.GhostActive() && !live.boil.GhostHistory());
+        assert(live.frame(0,0,false) && live.boil.GhostHistory());
+        std::puts("PASS #503 one failure, 1024 terminal frames, independent Boiling, new context");
+    }
     std::puts("PASS #503 counters: first, recorded, history, combined, 2048 period, off and reset");
     std::puts("PASS BoilPass: 100000 disabled calls, SR/Present history, setting edits, submission, teardown, errors");
 }
