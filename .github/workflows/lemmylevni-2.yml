@@ -220,11 +220,13 @@ jobs:
         run: |
           set -euo pipefail
           git cat-file -e d0cff7863364c86dece00a3cd44921d6da5492aa^{commit} || git fetch -q --no-tags --depth 1 origin d0cff7863364c86dece00a3cd44921d6da5492aa
+          git cat-file -e 61846f325a507993dc4e08cc1cfc097a398b3105^{commit} || git fetch -q --no-tags --depth 1 origin 61846f325a507993dc4e08cc1cfc097a398b3105
           python3 -B tests/lemmylevni2/menu_round222.py
           python3 -B tests/lemmylevni2/menu_routes222.py
           python3 -B tests/lemmylevni2/skin222.py
           python3 -B tests/lemmylevni2/person222.py
           python3 -B tests/lemmylevni2/dx9_reset222.py
+          python3 -B tests/lemmylevni2/depth503.py
           python3 -B tests/lemmylevni2/cleanup222.py
           python3 -B tests/lemmylevni2/inventory_status222.py
           python3 -B tests/lemmylevni2/status222.py
@@ -547,10 +549,14 @@ jobs:
         run: |
           set -euo pipefail
           git cat-file -e d0cff7863364c86dece00a3cd44921d6da5492aa^{commit} || git fetch -q --no-tags --depth 1 origin d0cff7863364c86dece00a3cd44921d6da5492aa
+          git cat-file -e 61846f325a507993dc4e08cc1cfc097a398b3105^{commit} || git fetch -q --no-tags --depth 1 origin 61846f325a507993dc4e08cc1cfc097a398b3105
           git submodule update --init --depth=1 external/simpleini
       - name: Real SimpleIni disk round trips on Windows (MSVC x64)
         shell: cmd
         run: python -X utf8 -B tests\lemmylevni2\menu_round222.py || exit /b 1
+      - name: Optional person worker lifecycle and IPC with a controlled child (MSVC x64)
+        shell: cmd
+        run: python -X utf8 -B tests\lemmylevni2\person222.py || exit /b 1
       - name: DX9 host x64 UpdateSubresource (D3D11 WARP, 1440p, 4K)
         shell: cmd
         run: >-

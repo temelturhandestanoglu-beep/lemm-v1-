@@ -4,6 +4,7 @@ import hashlib, json, os, subprocess, tempfile
 root = Path(__file__).resolve().parents[2]
 baseline = json.loads((Path(__file__).parent / 'fps/reference.json').read_text())
 old = baseline['sha']
+review = '61846f325a507993dc4e08cc1cfc097a398b3105'
 released = '9532cdcd5d791e10b106ff6b1c886a3a044bd35a'
 
 
@@ -11,7 +12,7 @@ def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
-def compare(a, b, mode):
+def compare(a, b, mode, source):
     size, i = 128 * 72, 0
     for strength in (1, 2, 3):
         for setup, count in [('base', 72), ('loss', 72), ('grade', 72), ('light', 12), ('running', 12)]:
@@ -36,7 +37,7 @@ def compare(a, b, mode):
                     chunk(f'input {k}', size * 8, 8)
                 chunk('RGBA', size * 4, 4)
     assert i == len(a) == len(b)
-    print('PASS d0cff78 vs HEAD', mode, '1/2/3, 720 frames, inputs, restarts, RGBA exact', hashlib.sha256(b).hexdigest())
+    print('PASS', source[:7], 'vs HEAD', mode, '1/2/3, 720 frames, inputs, restarts, RGBA exact', hashlib.sha256(b).hexdigest())
 
 
 def one(src, key, val):
@@ -53,13 +54,15 @@ def main():
               'tools/build-mochizuki-renodx.py','tests/sade217.cpp','tests/fast217.cpp','tests/fast217.comp',
               'tests/reno_gpu216_vk.cpp']
     run('git','diff','--exit-code',released,old,'--',*frozen)
+    run('git','diff','--exit-code',old,review,'--',*frozen)
     run('git','diff','--exit-code',old,'HEAD','--',*frozen,'OptiScaler/low_latency','OptiScaler/legacy_motion',
         'OptiScaler/framegen/xefg','OptiScaler/misc/FrameLimit.cpp','OptiScaler/inputs/FG')
     print('PASS 2.1.21 and d0cff78 RenoDX + fixture identity, unchanged latency and XeFG inputs', flush=True)
     # Use the exact same build flags and driver as the historical comparison. Keep its original RGB tests intact.
     shell = Path('tests/compare218.sh').read_text().split('if [[ ${1:-} == --compile-only ]]; then exit 0; fi')[0]
-    shell = one(shell,'for build in released tested candidate','for build in pre222 candidate')
+    shell = one(shell,'for build in released tested candidate','for build in pre222 tested candidate')
     shell = one(shell,'470134b9f015f512f67a7b077c7961140f268a57',old)
+    shell = one(shell,'5dba0cd57ce243dc2ac42d4a2297559881c7886e',review)
     shell = one(shell,'tmp=$(mktemp -d)', 'tmp="$PAIR_ROOT"')
     shell = one(shell, 'trap \'rm -rf -- "$tmp"\' EXIT','')
     shell = one(shell, 'tests/sade217.cpp >', '"$tmp/stage.cpp" >')
@@ -78,7 +81,8 @@ def main():
         (tmp/'compare.inc').write_text(program)
         (tmp/'build.sh').write_text(shell)
         run('bash',str(tmp/'build.sh'),env={**os.environ,'PAIR_ROOT':folder})
-        compare(*((tmp/p/'Sade.bin').read_bytes() for p in ('pre222','candidate')), 'Sade')
+        for path, sha in [('pre222', old), ('tested', review)]:
+            compare((tmp/path/'Sade.bin').read_bytes(), (tmp/'candidate'/'Sade.bin').read_bytes(), 'Sade', sha)
 
 
 if __name__ == '__main__':
