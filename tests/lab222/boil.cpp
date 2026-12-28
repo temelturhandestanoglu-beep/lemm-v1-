@@ -1,4 +1,5 @@
 // Isolated OpenNR 1.0.0 D3D12 experiment. The compiler sees only the pinned upstream headers.
+#define NOMINMAX
 #define WARP214_NO_AGILITY
 #include "../warp214.h"
 #include <DirectXPackedVector.h>
