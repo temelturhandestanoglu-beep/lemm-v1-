@@ -184,7 +184,7 @@ struct Panel
                 ImGui::Separator();
             }
             ImGui::TextUnformatted(Tr(u8"Menü kapanır. NR açıksa ilk çıktı beklenir. 3 saniye sonra ölçüm başlar.\n"
-                                       "90 saniye boyunca aynı sahnede kalın. Sonuç için bu menüyü açın."));
+                                       u8"90 saniye boyunca aynı sahnede kalın. Sonuç için bu menüyü açın."));
             if (ImGui::Button(phase == Phase::Idle ? Tr(u8"Ölçümü başlat") : Tr(u8"Tekrar başlat")) &&
                 !worker.busy.load(std::memory_order_acquire))
             {
