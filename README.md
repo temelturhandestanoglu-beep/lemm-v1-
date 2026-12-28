@@ -1,35 +1,45 @@
-# Lemmylevni 2.1.20
+# Lemmylevni 2.1.21
 
-**[Lemmylevni-2.1.20-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.20/Lemmylevni-2.1.20-Tam-Kurulum.zip)** · 425.753.596 bayt · 64 bit Windows
+**[Lemmylevni-2.1.21-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.21/Lemmylevni-2.1.21-Tam-Kurulum.zip)** · 425.775.609 bayt · 64 bit Windows
 
-[Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.20) · [Kurulum](#kurulum) · [Geçiş modu](#geçiş-modu) · [Ayar kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/lemmylevni/OKU.md) · [Test raporu](evidence/2.1.20/README.md) · [Çalışmalar ve araştırmalar](DAL-ENVANTERI.md#çalışma-dizini)
+[Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.21) · [Kurulum](#kurulum) · [Geçiş modu](#geçiş-modu) · [Ayar kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/lemmylevni/OKU.md) · [Test raporu](evidence/2.1.21/README.md) · [Çalışmalar ve araştırmalar](DAL-ENVANTERI.md#çalışma-dizini)
 
 Lemmylevni, AMD Radeon kartlarda Mochizuki ile DLSS 5 Neural Rendering (NR) görüntü işlemesini ve Intel XeFG ile ara kare üretimini bir araya getirir. Türkçe menü ve kurucu içerir. *Call of Duty: World at War* gibi DLSS veya FSR desteği olmayan 32 bit oyunlarda da kullanabilirsiniz.
 
 > **Çevrim içi veya hile korumalı oyunlarda kullanmayın.** Hile koruma yazılımı modu algılarsa hesabınız yasaklanabilir.
 
-ZIP dosyasının SHA-256 özeti `1ca186d8aa2aed118312197b65b6da8bc6e0b7cde96f9a0e506f4729ddf3f90c`
+ZIP dosyasının SHA-256 özeti `c210936074d3862b5467ac905cf892b50c9c170ef94438c749040bacc885feea`
 
-## 2.1.20’de neler değişti?
+## 2.1.21’de neler değişti?
 
-- **Test 3 üzerine dört Fast Pass yöntemi** eklendi. Geri besleme, Karma, Düzenleme gücü ve Dönüşümlü hem temel hem gelişmiş menüde bulunuyor. Sade V3 ve Ekstrapolasyon aynı güç ayarını kullanmaya devam ediyor. Ortak Hızlı listede yok.
-- **Mochizuki v0.1.2-alpha-hotfix** ile aygıt kaybı, DX11 kopyası, geçersiz hareket ve derinlik verileri, 10 bit SDR ve DX12 menüsü ele alındı. Ağ kurulumu yarıda kalırsa geçici görüntüler serbest bırakılıyor.
-- **Pencere ve menü** geçişlerinde GPU’nun kullandığı kaynaklar korunuyor. Menü çizimi durduğunda klavye ve fare denetimi oyuna dönüyor.
-- **32 bit oyunlarda** düşük gecikme açıksa ortalama kare süresi 12 ms altına indiğinde erken bekleme denemesi temizleniyor. OpenSR, DX12’de art arda üç geçersiz boyut bildirimi alırsa FSR’ye dönüyor.
-- **Kurucu ve onarım** eski 64 bit kurulumların kaldırılmasını ve 232 OPTIMIZED dosyasının denetimini kapsıyor. Yeni süre kayıtları ağ maliyeti ile toplam Vulkan süresini ayırıyor.
+- **Görüntü** için Dengeli Sinema ve Full N profilleri eklendi. Çift taraflı hale azaltma, ten ve parlak alan koruması, yükseltme sonrası otomatik ayrıntı ayrı ayrı açılabilir.
+- **OpenFG** sabit 2× ve 3× kullanırken yüksek çarpan korumasının sürekli yenilenmesi düzeltildi. 32 bit oyunlarda menü açıkken geçen süre artık ölçüme girmiyor. Düşük gecikme ekranı Anti-Lag 2 sürücü yanıtını gösteriyor.
+- **Kare üretimi** sırasında OpenFG ve XeFG’nin arayüzsüz görüntü geçmişi, XeFG ve FSR FG menülerinde sağlayıcı değişimi düzeltildi. DX11 ve Vulkan köprülerinde üç sınırsız bekleme kaldırıldı. OpenSR, Unreal Engine’in salt okunur dokularını ayırt ediyor.
+- **Kurucu** kesilen işlemleri geri alabiliyor. Paket listesi dışındaki eski dosyaları taşımıyor. 32 bit köprü değişimi ve ayar koruması, 64 bit kaldırma ve model onarımı düzeltildi.
+- **Ölçüm** için gerçek ve üretilen kareler ayrı kaydedilebiliyor. Eski Call of Duty oyunlarında sahne kesintisinin öncesi ve sonrası izlenebiliyor.
 
-[Değişikliklerin tamamı ve bilinen sınırlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.20) · [Test 3’ten sonraki kod farkları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/f94347547fea396495eaa083221f0afca5b5f3f4...ad0e36ff6a0ab158e46c557c46843413590fe635)
+[Tüm yenilikler, düzeltmeler ve bilinen sınırlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.21) · [2.1.20’den bu yana kod değişiklikleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/ad0e36ff6a0ab158e46c557c46843413590fe635...9532cdcd5d791e10b106ff6b1c886a3a044bd35a)
 
 ## Kurulum
 
 1. Oyunu kapatın. Ayarlarınızı yedekleyin. ZIP’in tamamını oyun klasörünün dışında boş bir klasöre çıkarın. Dosyaları oyuna elle kopyalamayın.
-2. **KUR.bat → 1 · Kur / güncelle** yolunu izleyin. Oyunun kendi EXE dosyasının bulunduğu klasörü seçin. Kurucu 32 veya 64 bit olduğunu belirler. 2.1.20 Test 1, 2 veya 3 kuruluysa aynı yolu izleyin.
+2. **KUR.bat → 1 · Kur / güncelle** yolunu izleyin. Oyunun kendi EXE dosyasının bulunduğu klasörü seçin. Kurucu 32 veya 64 bit olduğunu belirler. 2.1.19 veya 2.1.20 kuruluysa aynı yolu izleyin. Temiz kurulum için önceki bir sürüm gerekmez.
 3. İki Mochizuki modeli pakette. Yalnız NR ve XeFG kullanacaksanız NVIDIA dosyaları sorulduğunda **Enter** ile atlayın. OpenFG ve OpenSR kendi NVIDIA dosyalarınızı gerektirir.
 4. Oyunu açın. **Insert → NR** sayfasında **NR’yi aç** seçeneğini etkinleştirin. Seçimlerinizi korumak için **Ayarları kaydet** düğmesine basın.
 
-Paketi saklayın. **KUR.bat** içindeki **2 · Mochizuki modellerini onar** eksik veya bozuk modelleri yeniler. **3 · Kaldır** modu kaldırır. **2.1.19’a dönmek için** oyunu kapatıp [önceki paketin](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.19) **KUR.bat** dosyasında aynı oyunu seçin.
+Paketi saklayın. **KUR.bat** içindeki **2 · Mochizuki modellerini onar** eksik veya bozuk modelleri yeniler. **3 · Kaldır** modu kaldırır. Kesilmiş bir işlemi geri almak için aynı oyun klasörünü yeniden seçin.
 
-**2.2’den dönüyorsanız** önce `OptiScaler.ini` dosyasını oyun klasörü dışına yedekleyin. 32 bit oyunlarda dosya `OptiScaler64` içindedir. 2.2’nin kendi paketinden **KUR.bat → 3 · Kaldır** yolunu izleyin. Kaldırma bitince 2.1.20’yi kurup yedeğinize bakarak ayarlarınızı yeniden seçin.
+**2.2’den dönüyorsanız** önce `OptiScaler.ini` dosyasını oyun klasörü dışına yedekleyin. 32 bit oyunlarda dosya `OptiScaler64` içindedir. 2.2’nin kendi paketinden **KUR.bat → 3 · Kaldır** yolunu izleyin. Kaldırma bitince 2.1.21’i kurup yedeğinize bakarak ayarlarınızı yeniden seçin.
+
+## Görüntü profili
+
+**Sade V3 2,00 görünümünü korumak için** mevcut ağ ve geçiş seçiminizi koruyun. **Insert → NR → NR görüntü profili** içinde **Orijinal** seçili kalsın. Üç yeni seçenek ilk kurulumda kapalıdır.
+
+**Dengeli Sinema** kontrast değişimini yumuşatır. **Full N** renk ve ince doku katkısını artırır. Profil gücü %0–100 aralığındadır. Orijinal’e dönmek veya gücü sıfırlamak bağımsız seçenekleri kapatmaz.
+
+- **Çift taraflı haleyi azalt** etkinken eski parlak kenar filtresi aynı kareye ikinci kez uygulanmaz. Kayıtlı tercih korunur.
+- **Ten tonlarını ve parlak alanları koru** ten maskesini kullanır ve parlak bölgelere yapılan müdahaleyi sınırlar.
+- **Yükseltme sonrası otomatik ayrıntı** yerel DX12, etkin yükseltici ve geçerli hareket verisi gerektirir. Ayrıntı kararlılığını Otomatik seçin. İşleme noktasını Yükseltmeden sonra olarak kaydedip oyunu yeniden başlatın.
 
 ## Geçiş modu
 
@@ -48,7 +58,7 @@ Paketi saklayın. **KUR.bat** içindeki **2 · Mochizuki modellerini onar** eksi
 - Geri besleme ve Karma için **ince ayrıntı** ile **hale sınırı** gelişmiş menüde ayrı ayrı ayarlanır. Güç değerleri, her karede o sayıda ağ çalıştırıldığı anlamına gelmez.
 - Geri besleme, Karma ve Dönüşümlü geçerli hareket verisi alamadığında o karede tek normal geçiş kullanır. Dönüşümlü’de aşama sayısı yükseldikçe bellek ve ilk kare maliyeti artabilir. Yüksek çözünürlükte 2–3 ile başlayın.
 - Hızlı yöntemlerde kare yeniden kullanımı durur. Gerçek geçişlere dönünce kayıtlı tercihiniz yeniden geçerli olur.
-- 2.1.18, 2.1.19 ve 2.1.20 test profillerindeki Gerçek geçişler, Sade ve Ekstrapolasyon seçimleri korunur. Eski profillerde gizli kalmış yöntemler kendiliğinden açılmaz. Yalnız menüyü görüntülemek ayarları değiştirmez.
+- 2.1.18, 2.1.19 ve 2.1.20 profillerindeki Gerçek geçişler, Sade ve Ekstrapolasyon seçimleri korunur. Eski profillerde gizli kalmış yöntemler kendiliğinden açılmaz. Yalnız menüyü görüntülemek ayarları değiştirmez.
 
 ## Bilinen sınırlar
 
@@ -87,10 +97,10 @@ OptiScaler, OpenNR ve Mochizuki başta olmak üzere aşağıdaki projelerin geli
 
 ## Lisans
 
-Lemmylevni [GPL-3.0](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.20/LICENSE), [Mochizuki](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.20/third_party/mochizuki/LICENSE) MIT, [F5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.20/OptiScaler/legacy_motion/LICENSE) GPL-3.0 lisanslıdır. Diğer lisans ve atıflar kaynakta ve paketin `Licenses` klasöründedir.
+Lemmylevni [GPL-3.0](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.21/LICENSE), [Mochizuki](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.21/third_party/mochizuki/LICENSE) MIT, [F5](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/lemmylevni-2.1.21/OptiScaler/legacy_motion/LICENSE) GPL-3.0 lisanslıdır. Diğer lisans ve atıflar kaynakta ve paketin `Licenses` klasöründedir.
 
 Lemmylevni’nin NVIDIA, AMD veya Intel ile resmî bağlantısı yoktur. DLSS, FSR ve XeSS ilgili şirketlerin ticari markalarıdır.
 
 ## Geliştirme
 
-[Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.20) · [Proje rehberi](docs/PROJE-REHBERI.md) · [Dal envanteri](DAL-ENVANTERI.md)
+[Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.21) · [Proje rehberi](docs/PROJE-REHBERI.md) · [Dal envanteri](DAL-ENVANTERI.md)

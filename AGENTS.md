@@ -43,16 +43,16 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Oyunda denenmeyen bir şey "çalışıyor" diye işaretlenmez. Oyun kabul matrisini depo sahibi doldurur.
 - Bir test geçmezse sürüm üretilmez.
 
-## 4b. Güncel temel · 2.1.20
+## 4b. Güncel temel · 2.1.21
 
-[Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.20) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.20) · [15 test işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52145065267) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52162654903)
+[Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.21) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.21) · [15 test işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52257634392) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52271901720)
 
-`kaynak/2.1.20` ve `lemmylevni-2.1.20` aynı [`ad0e36ff6a0ab158e46c557c46843413590fe635`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ad0e36ff6a0ab158e46c557c46843413590fe635) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.20`. Test 3 üzerine dört Fast Pass yöntemi getirildi. Temiz kurulum standart Small ve Gerçek geçişlerle başlar. Sade V3, Ekstrapolasyon ve eski profiller korunur. Ortak Hızlı menüde yoktur.
+`kaynak/2.1.21` ve `lemmylevni-2.1.21` aynı [`9532cdcd5d791e10b106ff6b1c886a3a044bd35a`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/9532cdcd5d791e10b106ff6b1c886a3a044bd35a) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.21`. Temiz kurulum standart Small, tek gerçek geçiş ve Orijinal profil ile başlar. Yedi geçiş yöntemi korunur. Üç yeni görüntü seçeneği kapalıdır.
 
-- Sonraki çalışmaya sabit kaynaktan başlayın. [Test raporu ve açık bulgular](evidence/2.1.20/README.md), [dal envanteri](DAL-ENVANTERI.md) ve [elenen yöntemler](evidence/2.1.17-sade/ARASTIRMA.md#elenen-yöntemler) başvuru kayıtlarıdır.
-- Dört ek seçim yalnız `MochizukiRenoFastVariant` ile etkinleşir. Eski `MochizukiRenoFastMethod` değerini otomatik etkinleştirmeyin. Dönüşümlü birinci ön ayarı kullanır. [Ayar kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/lemmylevni/OKU.md)
-- 2.1.19 paketi iki standart modelin doğrulanmış kaynağıdır. CPU, WARP ve yazılımsal Vulkan sonuçlarıyla fiziksel kart, oyun ve Silver OPTIMIZED kalitesi hakkında karar verilmez.
-- Depo sahibi yalnız 2.1.20 yayını için [tek seferlik başlatmaya](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/d7315f0000654dc5fca084f44788862f6c3bf25f) izin verdi. Otomatik tetikleyici kaldırıldı. Sonraki sürümlerde yayın yine depo sahibinin elle başlatmasıyla yapılır.
+- Sonraki çalışmaya sabit kaynaktan başlayın. [Test raporu ve açık bulgular](evidence/2.1.21/README.md), [dal envanteri](DAL-ENVANTERI.md) ve [elenen yöntemler](evidence/2.1.17-sade/ARASTIRMA.md#elenen-yöntemler) başvuru kayıtlarıdır.
+- Dört ek seçim yalnız `MochizukiRenoFastVariant` ile etkinleşir. Eski `MochizukiRenoFastMethod` değerini otomatik etkinleştirmeyin. Dönüşümlü birinci ön ayarı kullanır. [Ayar kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/lemmylevni/OKU.md)
+- 2.1.19 paketi iki standart modelin doğrulanmış kaynağıdır. 2.1.20’den yükseltme ayrıca sınandı. CPU, WARP ve yazılımsal Vulkan sonuçlarıyla fiziksel kart, oyun ve Silver OPTIMIZED kalitesi hakkında karar verilmez.
+- Depo sahibinin 2.1.21 yayın talebi için kullanılan [tek seferlik başlangıç](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/dbdf1e335a3484d13b5ee48798d1ce68bb79e1ad) yalnızca 52257634392 numaralı test kaydına bağlandı. Otomatik tetikleyici kaldırıldı. Sonraki sürümlerde yayın yine depo sahibinin elle başlatmasıyla yapılır.
 
 ### 17 Aralık 2026’daki işleyiş ve geçmiş denetimler
 - **O tarihteki geliştirme dalı** `work/lemmylevni-mochizuki-only` (kaldırıldı). 2.1.15’in sabit kaynağı `kaynak/2.1.15`, commit `263491d175b034449427062ef6c476620940c03a`.

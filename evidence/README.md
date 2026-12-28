@@ -1,12 +1,16 @@
 # Lemmylevni · Testler ve oyun analizleri
 
-[2.1.20 test sırası](../DAL-ENVANTERI.md#2120) · [Sade, V4 ve ASD araştırmaları](../DAL-ENVANTERI.md#ayrı-tutulan-araştırmalar)
+[2.1.21 test sırası](../DAL-ENVANTERI.md#2121) · [2.1.20 test sırası](../DAL-ENVANTERI.md#2120) · [Sade, V4 ve ASD araştırmaları](../DAL-ENVANTERI.md#ayrı-tutulan-araştırmalar)
 
-## 2.1.20 · Ana paket
+## 2.1.21 · Ana paket
+
+[Yayın ve test raporu](2.1.21/README.md) · [Görüntü, gecikme ve ölçüm](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/evidence/2.1.21/README.md) · [Paket taraması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/evidence/2.1.21/PAKET-TARAMASI.md) · [Sürüm notları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.21)
+
+## 2.1.20 · Önceki paket
 
 [Geçişler, kurulum ve test sonuçları](2.1.20/README.md) · [Geliştirme ölçümleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/evidence/2.1.20/README.md) · [Mochizuki hotfix](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/evidence/2.1.20/mochi/README.md) · [Temizlik listesi](2.1.20/gecici-dosyalar.tsv)
 
-## 2.1.19 · Önceki paket
+## 2.1.19
 
 [Kurulum ve test sonuçları](2.1.19/README.md) · [Mochizuki ve Sade](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/evidence/2.1.19/mochi/SONUC.md) · [İz denemesi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/08e6440e1a0250d5216ef05683cd36f4d92cb896/evidence/2.1.19/hayalet/SONUC.md) · [Temizlik listesi](2.1.19/gecici-dosyalar.tsv)
 

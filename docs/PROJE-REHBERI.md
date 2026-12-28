@@ -2,7 +2,19 @@
 
 [Geliştirme sırası, kaynaklar ve araştırmalar](../DAL-ENVANTERI.md#çalışma-dizini) · [Oyun analizleri](../evidence/README.md)
 
-## Güncel temel · 2.1.20
+## Güncel temel · 2.1.21
+
+[Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.21) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.21) · [15 test işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52257634392) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52271901720)
+
+`kaynak/2.1.21` ve `lemmylevni-2.1.21` aynı [`9532cdcd5d791e10b106ff6b1c886a3a044bd35a`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/9532cdcd5d791e10b106ff6b1c886a3a044bd35a) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.21`. Temiz kurulum standart Small, tek gerçek geçiş ve Orijinal profil ile başlar. Yedi geçiş yöntemi korunur. Üç yeni görüntü seçeneği kapalıdır.
+
+[Kurulum](../README.md#kurulum) · [Ayarlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/lemmylevni/OKU.md) · [Test raporu](../evidence/2.1.21/README.md) · [Geliştirme ölçümleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/evidence/2.1.21/README.md) · [Paket incelemesi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/evidence/2.1.21/PAKET-TARAMASI.md)
+
+Görüntü profili elle girilen değerlerin bir kopyasını değiştirir. Orijinal ve %0 profil gücü bağımsız korumaları kapatmaz. Çift taraflı hale koruması gerçekten etkinleştiğinde eski parlak kenar filtresi aynı karede atlanır. Sade V3 korunur. V4 denemeleri pakete alınmadı.
+
+Windows denetimleri 2.1.19’u model ve karşılaştırma kaynağı olarak kullanır. [2.1.20’den doğrudan yükseltme ve kaldırma](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/tests/lemmylevni2/upgrade220_221.ps1) ayrıca sınanır. Yayın, test edilen ZIP’i bağımsız kurulumla dosya dosya karşılaştırır. CPU, WARP ve yazılımsal Vulkan sonuçları fiziksel kartta oyun içi görüntü, FPS veya gecikme ölçümü sağlamaz.
+
+## Önceki temel · 2.1.20
 
 [Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.20) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.20) · [15 test işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52145065267) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52162654903)
 
@@ -14,7 +26,7 @@
 
 [İki menünün testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/tests/lemmylevni2/nr_menu218.py) · [Profil geçişleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/tests/lemmylevni2/profile218.py) · [Görüntü koruma denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/tests/lemmylevni2/visual220.py)
 
-## Önceki temel · 2.1.19
+## 2.1.19
 
 [Kurulum](../README.md#kurulum) · [Kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.19) · [Testler ve açık bulgular](../evidence/2.1.19/README.md)
 
