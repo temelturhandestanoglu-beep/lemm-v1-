@@ -1211,15 +1211,242 @@ for file, (before, after, edits) in REVIEW_221.items():
 
 # 2.1.22 against 9532cdcd. Only listed edits may be undone before the historical locks.
 REVIEW_222 = {
+    "OptiScaler/Logger.cpp": (
+        "70fa8a62a79870036d7ffd362f57ec0c9edf9af1", "2637ec6184502f6d769b41e654b15c8432fe9311", [
+        (138, 141, b'                auto file_sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(logPath, true);\n'),
+    ]),
+    "OptiScaler/Util.cpp": (
+        "fce85fc42aa91e04dbca5e0aac12a7c6347520e2", "238496fcca91ba3278d3e75c8ca095deb41151f8", [
+        (1, 2, b''),
+        (835, 846, b'    auto reason = pDevice->GetDeviceRemovedReason();\n'),
+        (880, 891, b'    auto reason = pDevice->GetDeviceRemovedReason();\n'),
+        (1162, 1162, b'    size_t remainingKB;\n'),
+        (1165, 1186, b''),
+        (1188, 1189, b'    auto* call = static_cast<StackSwitch*>(param);\n\n    try\n    {\n        spdlog::info("Util::RunWithStackHeadroom Only {} KB of stack left, continuing on a bigger one",\n                     call->remainingKB);\n        call->fn(call->context);\n    }\n    catch (...)\n    {\n        call->exception = std::current_exception();\n    }\n'),
+        (1191, 1206, b'    SwitchToFiber(call->returnFiber);\n'),
+        (1209, 1210, b'void Util::RunWithStackHeadroom(void (*fn)(void*), void* context)\n'),
+        (1211, 1211, b'    constexpr size_t headroom = 512 * 1024;\n'),
+        (1241, 1246, b''),
+        (1250, 1251, b'    StackSwitch call { fn, context, returnFiber, remaining / 1024, nullptr };\n    void* fiber = returnFiber != nullptr\n                      ? CreateFiberEx(fiberCommit, fiberStack, FIBER_FLAG_FLOAT_SWITCH, StackSwitchProc, &call)\n                      : nullptr;\n'),
+        (1252, 1256, b'    if (fiber == nullptr)\n'),
+        (1269, 1272, b'    SwitchToFiber(fiber);\n    DeleteFiber(fiber);\n'),
+    ]),
+    "OptiScaler/Util.h": (
+        "a99db3ac4b98166d12ed2d6822e62e18c1c7cee7", "b19d6f73fa625c810da5befb82f0b0c6b08f8e34", [
+        (60, 61, b''),
+        (62, 63, b''),
+        (79, 85, b"// Calls fn on a stack that has at least 512 KB left. Some games make their render calls on threads with ~180 KB of\n// stack (e.g. Naughty Dog's job threads) and NGX/upscalers with everything hooked into them can need more than that.\n// A short stack gets swapped for a temporary fiber on the same thread, so thread_local/TLS, owned mutexes and the\n// thread id stay intact. Fiber-local storage (e.g. CRT errno / FlsAlloc slots) starts empty on the temporary fiber\n// and is freed by DeleteFiber, and SEH handlers / stack traces on the original stack do not cross the fiber boundary.\nvoid RunWithStackHeadroom(void (*fn)(void*), void* context);\n"),
+        (86, 90, b'template <typename F> std::invoke_result_t<F&> RunWithStackHeadroom(F&& fn)\n'),
+        (97, 98, b'        RunWithStackHeadroom([](void* context) { (*static_cast<decltype(wrapper)*>(context))(); }, &wrapper);\n'),
+        (103, 104, b'        RunWithStackHeadroom([](void* context) { (*static_cast<decltype(wrapper)*>(context))(); }, &wrapper);\n'),
+    ]),
     "OptiScaler/dllmain.cpp": (
-        "23ff570c7fe6ebaa8558e13b0b1fe71825e6bbfb", "6557018feaea4dec92f2306b8eb570d964505c82", [
-        (2, 4, b''),
-        (149, 150, b'        LOG_INFO("Agility SDK Path: {}", *path);\n'),
-        (239, 255, b''),
-        (1336, 1340, b'        RunAgilityUpgrade(GetDllNameWModule(&dx12NamesW));\n'),
-        (1626, 1646, b''),
-        (1869, 1871, b''),
-        (2336, 2338, b''),
+        "23ff570c7fe6ebaa8558e13b0b1fe71825e6bbfb", "44148ef48747739feea5f4ccbd2afac6f27e9dc3", [
+        (1, 2, b''),
+        (3, 5, b''),
+        (150, 151, b'        LOG_INFO("Agility SDK Path: {}", *path);\n'),
+        (240, 256, b''),
+        (1337, 1341, b'        RunAgilityUpgrade(GetDllNameWModule(&dx12NamesW));\n'),
+        (1627, 1652, b''),
+        (1875, 1877, b''),
+        (1897, 1898, b''),
+        (2310, 2311, b''),
+        (2340, 2349, b'        spdlog::info("");\n        spdlog::info("DLL_PROCESS_DETACH");\n        spdlog::info("Unloading OptiScaler");\n        CloseLogger();\n'),
+    ]),
+    "OptiScaler/dlssnr/DlssNr_Menu.cpp": (
+        "daa3a5801404f0027d7cb3b960dfd1f31ecbf242", "6cc794e6e4bd5ea6f884ab461fb95247dac828c8", [
+        (32, 33, b''),
+        (971, 972, b''),
+        (1056, 1058, b''),
+    ]),
+    "OptiScaler/dlssnr/amd/AmdBridge.cpp": (
+        "7c29d63331595c7979ca0f5dcae610b99fe7fbb0", "572378714dc355ef3038584d1ce1b80bebaa326f", [
+        (3, 5, b''),
+        (219, 224, b'void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c) { ExecuteBatch(q, n, c); }\n'),
+        (557, 561, b''),
+        (1451, 1453, b''),
+    ]),
+    "OptiScaler/dlssnr/amd/GraphicsSnapshot.h": (
+        "523a5acae579b528f39a08ffba8a3ea4e3891e46", "a92ce300003f3b8b496a03d36c3e1b43b4c37d5d", [
+        (342, 344, b'        snap = GraphicsSnapshot {};\n'),
+        (423, 425, b'        snap = GraphicsSnapshot {};\n'),
+    ]),
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": (
+        "d26a88d2348ca81e01ce53d040d3df513605fdca", "a68cab8e0eff5baf855c4278ab0c38589acf2e93", [
+        (30, 32, b''),
+        (285, 286, b''),
+        (1092, 1096, b''),
+        (1149, 1151, b''),
+        (1171, 1173, b''),
+        (1204, 1206, b''),
+        (1677, 1679, b''),
+        (1682, 1683, b'            if ((trace220 || (gridWatch.pending && gridWatch.selected)) && !ran)\n'),
+        (1685, 1699, b'                                      bindLate ? &BindReference : nullptr, this);\n'),
+        (1706, 1710, b''),
+    ]),
+    "OptiScaler/dlssnr/backend/MochizukiBackend.cpp": (
+        "fad859f7894207d26784f9ab5b020f5dec98469a", "db2b8c7bd930142c57a723f98d377033346d178e", [
+        (676, 678, b'                                      ExecFn exec, bool* networkRan, BindOrigin bind, void* opaque)\n'),
+        (726, 728, b''),
+    ]),
+    "OptiScaler/dlssnr/backend/MochizukiBackend.h": (
+        "56c8f22e62b2e6bfecb6abc6ee145313f685b570", "2bda554e3e45934f0d916c20b44c5f98ca4591d4", [
+        (158, 159, b'                        void* opaque = nullptr);\n'),
+    ]),
+    "OptiScaler/framegen/ffx/FSRFG_Vk.cpp": (
+        "2be2148c981c04af76ae0284b269e9b7c7402c9a", "2de8685fbd7c12859a1a77d59e5136ab1b283324", [
+        (237, 241, b'        _retiredSwapchain = _swapchain;\n        ReleaseSwapchainContext();\n'),
+        (380, 381, b''),
+        (419, 420, b'void FSRFG_Vk::ReleaseSwapchainContext()\n'),
+        (423, 426, b''),
+        (427, 427, b"    // its views are of FFX's images\n    OpenFG::VkNativeRelease(false);\n"),
+        (432, 437, b''),
+        (440, 447, b"    // OpenFG's recordings ran on the game's queue, which FFX waited for above\n    OpenFG::VkMultiRelease(false);\n    OpenFG::ShutdownVk();\n"),
+        (455, 456, b''),
+        (460, 461, b'    ReleaseSwapchainContext();\n    return true;\n'),
+        (465, 467, b'    ReleaseSwapchainContext();\n    OpenFG::VkMultiRelease(true);\n    OpenFG::VkNativeRelease(true);\n'),
+        (1088, 1090, b'    const bool hdr10 = _swapchainFormat == VK_FORMAT_A2B10G10R10_UNORM_PACK32 &&\n'),
+    ]),
+    "OptiScaler/framegen/ffx/FSRFG_Vk.h": (
+        "6ecacdb2b88139b78f8785bd20043583306d5815", "f2fa02ed5e313b48631bbbbfe58f4c7b7f28724b", [
+        (67, 68, b'    void ReleaseSwapchainContext();\n'),
+    ]),
+    "OptiScaler/framegen/nvngx/Nvngx_FG.cpp": (
+        "5640dbd9a7c9c50fd97e527e2c6d5847eea9cebc", "9f64673284f606e1b804eb64ee5e52f0f74a36b4", [
+        (291, 292, b'    auto proxyHandle = new Nvngx_FG_Handle(lastIdCreated++ + NVNGX_PROVIDER_ID_OFFSET);\n\n    std::scoped_lock lock(proxyHandle->handleMutex);\n'),
+        (295, 300, b'    *OutHandle = (NVSDK_NGX_Handle*) proxyHandle;\n'),
+        (319, 325, b'    // LOG_TRACE("Handle received from the game: {:X}", (uint64_t) InHandle);\n\n    std::scoped_lock lock(((Nvngx_FG_Handle*) InHandle)->handleMutex);\n\n    auto result = provider->D3D12_ReleaseFeature(((Nvngx_FG_Handle*) InHandle)->nativeHandle);\n\n'),
+        (326, 330, b'        delete InHandle;\n'),
+        (414, 419, b'    std::shared_lock lock(((Nvngx_FG_Handle*) InFeatureHandle)->handleMutex);\n'),
+        (471, 472, b'    return provider->D3D12_EvaluateFeature(InCmdList, ((Nvngx_FG_Handle*) InFeatureHandle)->nativeHandle, InParameters,\n'),
+        (582, 583, b'    auto proxyHandle = new Nvngx_FG_Handle(lastIdCreated++ + NVNGX_PROVIDER_ID_OFFSET);\n'),
+        (585, 590, b'    *OutHandle = (NVSDK_NGX_Handle*) proxyHandle;\n'),
+        (611, 612, b'    auto proxyHandle = new Nvngx_FG_Handle(lastIdCreated++ + NVNGX_PROVIDER_ID_OFFSET);\n'),
+        (615, 620, b'    *OutHandle = (NVSDK_NGX_Handle*) proxyHandle;\n'),
+        (639, 645, b'    // LOG_TRACE("Handle received from the game: {:X}", (uint64_t) InHandle);\n\n    Nvngx_FG_Handle* ourHandle = (Nvngx_FG_Handle*) InHandle;\n    std::scoped_lock lock(ourHandle->handleMutex);\n\n    auto result = provider->VULKAN_ReleaseFeature(ourHandle->nativeHandle);\n\n'),
+        (646, 650, b'        delete InHandle;\n'),
+        (682, 684, b'    Nvngx_FG_Handle* ourHandle = (Nvngx_FG_Handle*) InFeatureHandle;\n'),
+        (685, 687, b''),
+    ]),
+    "OptiScaler/framegen/nvngx/Nvngx_FG.h": (
+        "0982f60ef22e219af633c4a95aad7c7849f04961", "43506e0093ea605072224421a3866965e9c183d2", [
+        (15, 16, b'    struct Nvngx_FG_Handle\n'),
+        (17, 37, b'        unsigned int id;\n'),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_Bridge.cpp": (
+        "d450e2c77d10097add91dedc7883f4d1391a66e6", "a4e07a7f293e668de74e90a933248605c3bdb86a", [
+        (5, 8, b''),
+        (52, 62, b''),
+        (194, 203, b''),
+        (249, 259, b''),
+        (435, 436, b''),
+        (451, 452, b'                    s_reason = s_error(nullptr);\n'),
+        (618, 620, b'        s_setOptions(s_ctx, sharp ? 0.25f : 0.f, uiRecompose);\n'),
+        (927, 929, b''),
+        (945, 947, b''),
+        (955, 956, b'                  uint32_t width, uint32_t height, VkFormat format, bool hdr10)\n'),
+        (957, 958, b'    if (s_vk.ctx != nullptr)\n'),
+        (959, 961, b'        s_destroy(s_vk.ctx); // released two seconds later, or with ShutdownVk\n'),
+        (963, 964, b''),
+        (1010, 1023, b'    std::thread(\n        [physicalDevice, device, getDeviceProcAddr, width, height, format, dlssg, id, shaderDir, preset = s_vk.preset,\n'),
+        (1025, 1027, b'            OfgCreateInfo ci {};\n'),
+        (1046, 1048, b''),
+        (1053, 1054, b''),
+        (1059, 1060, b'            if (id != s_vkBuildId.load() || result != OFG_OK)\n'),
+        (1061, 1062, b'                if (result != OFG_OK && id == s_vkBuildId.load())\n'),
+        (1064, 1065, b'                    s_vk.reason = s_error(nullptr);\n'),
+        (1069, 1070, b'                    (s_destroyNow ? s_destroyNow : s_destroy)(ctx); // never recorded\n'),
+        (1077, 1088, b'        })\n        .detach();\n'),
+        (1100, 1101, b''),
+        (1165, 1166, b'    if (!Load() || s_prepareVk == nullptr || s_finishVk == nullptr || s_createVk == nullptr)\n'),
+        (1229, 1231, b'    if (!Load() || s_createVk == nullptr || device == VK_NULL_HANDLE || cmd == VK_NULL_HANDLE)\n'),
+        (1242, 1244, b''),
+        (1252, 1253, b'        StartBuildVk(physicalDevice, device, getDeviceProcAddr, width, height, format, hdr10);\n'),
+        (1261, 1263, b'        s_setOptions(s_vk.ctx, sharp ? 0.25f : 0.f, uiRecompose);\n'),
+        (1274, 1276, b'        images[i] = { (uint64_t) x.image, (uint32_t) x.format, x.width, x.height };\n'),
+        (1283, 1286, b'    fi.hudless = tex(2, in.hudless);\n'),
+        (1303, 1308, b''),
+        (1329, 1331, b'    OfgVkImage bb { (uint64_t) backbuffer.image, (uint32_t) backbuffer.format, backbuffer.width, backbuffer.height };\n'),
+        (1338, 1345, b'        out[i] = { (uint64_t) outputs[i].image, (uint32_t) outputs[i].format, outputs[i].width, outputs[i].height };\n'),
+        (1380, 1392, b''),
+        (1395, 1397, b'    ++s_vkBuildId;\n'),
+        (1398, 1407, b'    if (s_vk.ctx != nullptr)\n        (s_destroyNow ? s_destroyNow : s_destroy)(s_vk.ctx);\n\n    s_vk.ctx = nullptr;\n    s_vk.phase = Phase::Idle;\n    s_vk.width = 0;\n'),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_Bridge.h": (
+        "b799cac77122f5cd99b190c957306e169a921d49", "1af8e2bebd0522307236b8fb38f8b0818430f8bc", [
+        (128, 131, b''),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_VkGuides.cpp": (
+        "6e2dc7cd55d59c93384ad33a58e0be731a95f1e2", "3da0419b327c2f38669f6913856569ff93ece2f4", [
+        (9, 10, b''),
+        (307, 309, b''),
+        (311, 314, b'    *s = {};\n'),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_VkMulti.cpp": (
+        "9f47a58077725c46c77aea5d976cfd3cf707d992", "cbced2548e8ff9ece8c22692683de75662ae2a55", [
+        (60, 61, b''),
+        (251, 252, b'void FinishCurrent()\n'),
+        (254, 255, b'        return;\n'),
+        (260, 267, b"        vkWaitForFences(s_device, entry.own != VK_NULL_HANDLE ? 2 : 1, fences, VK_TRUE, 200'000'000ull);\n"),
+        (272, 273, b''),
+        (279, 282, b'    entryIndex = s_ringNext++ % kRing;\n    auto& entry = s_ring[entryIndex];\n'),
+        (284, 287, b"    vkWaitForFences(s_device, fenceCount, fences, VK_TRUE, 1'000'000'000ull);\n"),
+        (291, 293, b'        getImages(s_device, swapchain, &count, nullptr);\n'),
+        (294, 297, b'        getImages(s_device, swapchain, &count, s_swapchainImages.data());\n'),
+        (303, 308, b'    if ((result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) || index >= s_swapchainImages.size())\n        return result == VK_SUCCESS ? VK_ERROR_OUT_OF_DATE_KHR : result;\n'),
+        (312, 315, b'    vkResetFences(s_device, fenceCount, fences);\n    vkResetCommandBuffer(entry.copy, 0);\n'),
+        (317, 319, b'    vkBeginCommandBuffer(entry.copy, &begin);\n'),
+        (331, 333, b'    vkEndCommandBuffer(entry.copy);\n'),
+        (349, 352, b'        vkResetCommandBuffer(entry.own, 0);\n        vkBeginCommandBuffer(entry.own, &begin);\n'),
+        (354, 356, b'        vkEndCommandBuffer(entry.own);\n'),
+        (487, 488, b'    if (s_queue == VK_NULL_HANDLE)\n'),
+        (520, 521, b'void VkMultiRelease(bool device)\n'),
+        (526, 527, b'        return;\n'),
+        (528, 533, b'    if (s_queue != VK_NULL_HANDLE)\n        vkQueueWaitIdle(s_queue);\n'),
+        (555, 556, b'        return;\n'),
+        (573, 576, b''),
+        (583, 584, b''),
+        (586, 587, b''),
+        (728, 730, b'        FinishCurrent();\n'),
+        (740, 742, b'    FinishCurrent();\n'),
+        (788, 790, b'        s_currentEntries[s_currentPresented++] = entry;\n'),
+        (794, 799, b''),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_VkMulti.h": (
+        "fe37969d85f80e0553a39e7ce21eddac31ab697c", "4bd475db50241771a5f0274f43cb65dfdcde59fa", [
+        (34, 35, b'void VkMultiRelease(bool device);\n'),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_VkNative.cpp": (
+        "3ca3038172f3ed5dad5701980bc35bf27073d800", "a8ded3072ad5204cbd7ca764467966a901e339f7", [
+        (69, 70, b'void ReleaseSwapchain()\n'),
+        (71, 73, b'    Settle();\n'),
+        (87, 88, b''),
+        (93, 95, b'    ReleaseSwapchain();\n'),
+        (187, 188, b'    valid = s_guides.Record(s_cmd, s_views[index], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);\n'),
+        (212, 213, b''),
+        (238, 239, b'    if (!VkNative() || device == VK_NULL_HANDLE || gameQueue == VK_NULL_HANDLE || s_device != VK_NULL_HANDLE)\n'),
+        (240, 250, b''),
+        (280, 281, b'void VkNativeRelease(bool device)\n'),
+        (285, 288, b'        return;\n\n    ReleaseSwapchain();\n\n'),
+        (289, 290, b'        return;\n'),
+        (300, 301, b''),
+        (326, 332, b'        ReleaseSwapchain(), s_swapchain = present.pSwapchains[0];\n'),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_VkNative.h": (
+        "7aab33c6242af211bca4fc81270395e8a3b15acc", "63813f7b485a91a2e1bea976c646ea703644d7d4", [
+        (15, 16, b'void VkNativeRelease(bool device);\n'),
+    ]),
+    "OptiScaler/framegen/openfg/openfg_api.h": (
+        "1b83d632f4a585c743a6ccac9a5b5e5bb9a914b9", "fa5e56ffcada5ab497053849b60f294409f02d16", [
+        (7, 9, b' *      while the game still owns them, e.g. where an FG prepare pass runs).\n'),
+        (35, 37, b''),
+        (44, 45, b'#define OFG_RUNTIME_VERSION "0.1.4"\n'),
+        (73, 86, b''),
+        (93, 94, b''),
+        (145, 146, b''),
+        (147, 149, b''),
+        (166, 171, b''),
+        (225, 229, b''),
     ]),
     "OptiScaler/framegen/xefg/XeFG_DynamicCount.h": (
         "00fca4352b3f86f4b8f3613320fab56cae4c87ca", "a9efafb855deea61f795904ee70a1933e8417d28", [
@@ -1237,16 +1464,159 @@ REVIEW_222 = {
         (655, 657, b''),
         (668, 671, b'        step.backoffMs = std::min(step.backoffMs * (farShort ? 4.0 : 2.0), kMaxBackoffMs);\n'),
     ]),
+    "OptiScaler/hooks/D3D11_Hooks.cpp": (
+        "a6f16adad1d09ca0c76174185255c99f160dd386", "b159d5a1809d0d8ba70250cb129d64d1cdc35fbe", [
+        (1, 2, b''),
+        (97, 98, b''),
+    ]),
     "OptiScaler/hooks/D3D12_Hooks.cpp": (
-        "dfd2e5c8108d4d6be1993ab5af91e01d50e154bd", "1aa242e261720b8acbd7145a7c4ad9f3378c6060", [
-        (2155, 2156, b''),
+        "dfd2e5c8108d4d6be1993ab5af91e01d50e154bd", "dfc98508088565d9007ed054e13f0023b4eb42df", [
+        (1, 2, b''),
+        (2156, 2157, b''),
+        (3071, 3072, b''),
     ]),
     "OptiScaler/hooks/D3D12_Hooks.h": (
         "9975931f9a7c0d9531f1815bf7d16ac8f5a3f8a6", "a7abee0d29b0e51a517b52a174a5d786b1189e64", [
         (3, 5, b''),
     ]),
+    "OptiScaler/hooks/FG_Hooks.cpp": (
+        "1744119aafeb5b897f37deea4c8238c187a04399", "a58e92b759b77fdf3371ce52e18fd639e5fe0a0e", [
+        (1, 2, b''),
+        (1175, 1178, b'    auto result = FGPresent(This, SyncInterval, Flags, nullptr);\n'),
+        (1211, 1214, b'    auto result = FGPresent(This, SyncInterval, Flags, pPresentParameters);\n'),
+        (1473, 1476, b''),
+        (1486, 1488, b'        if (result == DXGI_ERROR_DEVICE_REMOVED && state.currentD3D12Device != nullptr)\n            Util::GetDeviceRemovedReason(state.currentD3D12Device);\n'),
+    ]),
+    "OptiScaler/hooks/Vulkan_Hooks.cpp": (
+        "b71c9354b7dee4634012e7544049c150dee83092", "4148d019565e733bb5ad5d94b26f9cac52e1dbfc", [
+        (34, 35, b''),
+        (68, 69, b''),
+        (618, 622, b'static bool IsForeignCreate() { return State::Instance().vulkanSkipHooks && State::Instance().creatingD3DDevice; }\n'),
+        (784, 796, b''),
+        (800, 805, b''),
+        (847, 858, b''),
+        (1038, 1047, b"        // OpenRR in a Vulkan game: the runtime's kernels run on this device, so what they need goes in now (the\n        // runtime names it: extensions, features, one queue of its own). A device that refuses it is made again\n        // without, and Ray Reconstruction then stays with the other providers.\n"),
+        (1049, 1050, b'        if (Config::Instance()->OpenNrRrEnabled.value_or_default() && !State::Instance().vulkanSkipHooks &&\n            !State::Instance().creatingD3DDevice && !IsDxgiBackedCaller(_ReturnAddress()) &&\n            IdentifyGpu::getPrimaryGpu().vendorId == VendorId::AMD &&\n'),
+        (1051, 1055, b''),
+        (1056, 1087, b'            result = o_vkCreateDevice(physicalDevice, &openRrInfo, pAllocator, pDevice);\n'),
+        (1094, 1095, b'                result = o_vkCreateDevice(physicalDevice, createInfo, pAllocator, pDevice);\n'),
+        (1096, 1096, b'        }\n        else\n        {\n            result = o_vkCreateDevice(physicalDevice, createInfo, pAllocator, pDevice);\n'),
+        (1101, 1103, b''),
+        (1743, 1746, b''),
+        (1786, 1789, b''),
+        (1794, 1797, b''),
+        (1926, 1927, b''),
+        (1963, 1966, b''),
+        (1998, 1999, b''),
+        (2051, 2054, b''),
+        (2092, 2093, b''),
+    ]),
+    "OptiScaler/inputs/FG/FSR3_Dx12_FG.cpp": (
+        "ca42ad00c89b882ad9e7d34a911e09e2e93d125e", "34c1b7b78796b6451a92b857cdf102ceab55286b", [
+        (1, 2, b''),
+        (596, 597, b'    *context = {};\n'),
+    ]),
+    "OptiScaler/inputs/NVNGX_DLSS_Dx11.cpp": (
+        "29cd43de6e95b135b6e5d55f46328e2f8c00ed26", "29fb18939a8882e2a63aac0cfa34cc52bef8f108", [
+        (1, 2, b''),
+        (561, 562, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_CreateFeature(ID3D11DeviceContext* InDevCtx,\n'),
+        (566, 572, b''),
+        (673, 686, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_ReleaseFeature(NVSDK_NGX_Handle* InHandle)\n'),
+        (745, 755, b''),
+        (790, 791, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D11_EvaluateFeature(ID3D11DeviceContext* InDevCtx,\n'),
+        (919, 928, b''),
+    ]),
+    "OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp": (
+        "7528feec73a971a60a433e8ffa24e059435568eb", "9b741bf68a950438e1464136a4723c100b0a1f51", [
+        (1, 2, b''),
+        (746, 747, b'    if (!OpenSr::Usable(D3D12Device->GetAdapterLuid()))\n'),
+        (954, 955, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsCommandList* InCmdList,\n'),
+        (973, 974, b''),
+        (989, 990, b'        if (*OutHandle)\n'),
+        (1009, 1010, b'            if (*OutHandle)\n'),
+        (1061, 1073, b''),
+        (1115, 1116, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)\n'),
+        (1237, 1247, b''),
+        (1487, 1488, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InCmdList,\n'),
+        (1704, 1713, b''),
+    ]),
+    "OptiScaler/inputs/NVNGX_DLSS_Vk.cpp": (
+        "c7c639b44646ca78fff55f1a644d8568189b7dd0", "0e9c60b686280c2369a95f5b792ed3b7ec1f2ea4", [
+        (1, 2, b''),
+        (15, 16, b''),
+        (795, 796, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice, VkCommandBuffer InCmdList,\n'),
+        (921, 932, b''),
+        (963, 982, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature(VkCommandBuffer InCmdBuffer,\n'),
+        (997, 998, b'        return result;\n'),
+        (1008, 1009, b'            return result;\n'),
+        (1012, 1013, b''),
+        (1016, 1026, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)\n'),
+        (1064, 1066, b''),
+        (1076, 1081, b''),
+        (1103, 1114, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_EvaluateFeature(VkCommandBuffer InCmdList,\n'),
+        (1257, 1261, b''),
+        (1281, 1290, b''),
+    ]),
+    "OptiScaler/menu/i18n/keys.inl": (
+        "b64c3b72e441cefb2eb9073cc027d3086a5056c2", "ee97bb3f7afe922450264e7db0b893d7ff9aca24", [
+        (245, 246, b''),
+        (983, 984, b''),
+        (1083, 1084, b''),
+        (1616, 1617, b''),
+        (1625, 1626, b''),
+    ]),
+    "OptiScaler/menu/i18n/tr.inl": (
+        "f5361c344d7da0904e9f8ea280acf2ee346eab35", "392064f94b873c0d169588f5f41448f659c60a4a", [
+        (211, 212, b''),
+        (980, 981, b''),
+        (1080, 1081, b''),
+        (1589, 1590, b''),
+        (1622, 1623, b''),
+    ]),
+    "OptiScaler/menu/menu_common.cpp": (
+        "0a95553d395d75c47c69d4342ab82250e1e412a4", "a637ce4ddb47bffbe074e11794ccb03a5608cb2c", [
+        (38, 39, b''),
+        (80, 82, b''),
+        (1071, 1075, b''),
+        (1190, 1193, b''),
+        (2488, 2489, b'        NrBadgeShown() ||\n'),
+        (2688, 2699, b'    if (mode == 0 || !config->DlssNrCompareTags.value_or_default())\n'),
+        (2706, 2724, b'    const bool swap = config->DlssNrCompareSwap.value_or_default();\n    const float split = mode == 1 ? 0.5f : std::clamp(config->DlssNrCompareSplit.value_or_default(), 0.0f, 1.0f);\n    const float splitX = split * screen.x;\n'),
+        (2729, 2731, b'    const char* leftText = MenuLocale::Text(swap ? "DLSS NR : ON" : "DLSS NR : OFF");\n    const char* rightText = MenuLocale::Text(swap ? "DLSS NR : OFF" : "DLSS NR : ON");\n'),
+        (3640, 3642, b'    if (state.api == DX12 && !usesRr && primaryGpu.vendorId != VendorId::Nvidia && currentBackend != Upscaler::OpenSr)\n'),
+        (3643, 3646, b'        if (std::string openSrReason; !OpenSrOffered(&openSrReason))\n'),
+        (3649, 3656, b''),
+        (3915, 3919, b''),
+        (12274, 12277, b'    const float right = ImGui::GetContentRegionAvail().x;\n'),
+        (12372, 12420, b''),
+        (13355, 13356, b''),
+    ]),
+    "OptiScaler/menu/menu_common.h": (
+        "c081bdf168e77ab79683975fdf7cd0879306b7b8", "26b7b0e8648fcfe5e11257609db7b7ab38326926", [
+        (279, 281, b''),
+    ]),
+    "OptiScaler/menu/menu_overlay_dx.cpp": (
+        "4439945ca0fe7ecb4a90b5925bccc06d798e600a", "33396ed0005a9665d3291446d24517c950de74ff", [
+        (1, 2, b''),
+        (989, 991, b''),
+    ]),
+    "OptiScaler/menu/menu_overlay_dx9.cpp": (
+        "dbf6212a13734b1b0f5194a3439128da6cb44fe8", "e8be70a8b502c848a78612ab887c585f25c82429", [
+        (1, 2, b''),
+        (41, 42, b''),
+    ]),
+    "OptiScaler/menu/menu_overlay_gl.cpp": (
+        "8448a2647477444f24bf1ca4c4d68467d10e2704", "f9f180c451957c25968550efd34c0824001e560d", [
+        (1, 2, b''),
+        (66, 68, b''),
+    ]),
+    "OptiScaler/menu/menu_overlay_vk.cpp": (
+        "91aea00a9b7d458112fe174b756f98cdbdd0d9c8", "1d040a74f88af54d399e0f7e69a42fa13c11ff47", [
+        (1, 2, b''),
+        (661, 662, b''),
+    ]),
     "OptiScaler/misc/FrameAudit221.h": (
-        "fabe38bb85b166b2e61acff0a613862e4c331ae9", "35d258bdacd896d7f14a9d839fb25b2b4687d182", [
+        "fabe38bb85b166b2e61acff0a613862e4c331ae9", "964dd0242ec07d263ab466bd944174a01454fc23", [
         (1, 2, b''),
         (109, 110, b''),
     ]),
@@ -1255,11 +1625,94 @@ REVIEW_222 = {
         (32, 33, b'#define VER_LEMMYLEVNI_VERSION "2.1.21"\n'),
         (34, 35, b'#define VER_FORK_TAG "-opennr+lemmylevni-2.1.21"\n'),
     ]),
+    "OptiScaler/shaders/dlssnr/DlssNr_Dx12.cpp": (
+        "b767d7395ffee20b3e335397d43d1d13b16845b1", "2b1645ad004e49b457128314494d1b2205a979ce", [
+        (5, 7, b''),
+        (1785, 1787, b'    std::unique_ptr<AmdPreSr::GraphicsSnap::ScopedCaptureSuppression> suppression;\n    AmdPreSr::GraphicsSnap::GraphicsSnapshot frozen {};\n    AmdPreSr::GraphicsSnap::RestorePlan restorePlan {};\n'),
+        (1799, 1808, b'        AmdPreSr::GraphicsSnap::GraphicsSnapshot candidate {};\n'),
+        (1839, 1840, b'            froze = AmdPreSr::GraphicsSnap::BuildRestorePlan(frozen, restorePlan);\n'),
+        (1849, 1850, b'        suppression = std::make_unique<AmdPreSr::GraphicsSnap::ScopedCaptureSuppression>(listId, froze);\n'),
+        (1855, 1856, b'        const bool restoredGraphics = replay && froze && restorePlan.count;\n'),
+        (1857, 1858, b'            AmdPreSr::GraphicsSnap::ApplyRestorePlan(cmd, frozen, restorePlan);\n'),
+    ]),
+    "OptiScaler/upscalers/FeatureProvider_Vk.cpp": (
+        "5b4102ca95f896d53cf24b192ff40a3819587b32", "8ed796f3dc6070f8322f7e2986a0903b6fd3c6a2", [
+        (21, 22, b''),
+        (86, 90, b''),
+        (119, 120, b''),
+        (135, 136, b'    if (upscaler != Upscaler::OpenNrRr)\n'),
+        (207, 214, b''),
+        (337, 342, b''),
+    ]),
+    "OptiScaler/upscalers/IFeature_VkwDx12.cpp": (
+        "02b3ba022c92253caa6c23247e650679904fd1a8", "b3c3c9d885ec82be84349844cd928dea87ecf485", [
+        (279, 285, b''),
+        (674, 675, b'        imageCreateInfo.format = !isDepthFormat ? InParam->Resource.ImageViewInfo.Format : VK_FORMAT_R32_SFLOAT;\n'),
+        (703, 720, b''),
+        (852, 853, b'                dstViewInfo.format = InParam->Resource.ImageViewInfo.Format;\n'),
+        (864, 866, b'                if (!Config::Instance()->VulkanUseCopyForInputs.value_or_default())\n'),
+        (1568, 1569, b'    if (!Config::Instance()->VulkanUseCopyForOutput.value_or_default())\n'),
+        (1603, 1604, b'            srcViewInfo.format = vkOut.Format;\n'),
+    ]),
+    "OptiScaler/upscalers/opensr/OpenSrFeature_Dx12.cpp": (
+        "0611afee6e7eb3900c1030489e6b6125f612bde7", "07032ed5a9eeda6804f2accd25e733164e05682a", [
+        (13, 14, b''),
+        (20, 21, b''),
+        (28, 29, b''),
+        (55, 64, b''),
+        (98, 103, b''),
+        (184, 185, b'bool Usable(LUID adapter)\n'),
+        (191, 192, b'    if (s_checked && IsEqualLUID(adapter, s_luid))\n'),
+        (194, 196, b''),
+        (266, 269, b'        s_reason = firstReason;\n'),
+        (274, 275, b'        s_reason = "no nvngx_dlss.dll found, the weights are built from it (one of 310.5 or newer, as most recent games "\n                   "ship; or put one in the opensr folder)";\n'),
+        (348, 419, b''),
+        (456, 461, b'            if (item->queue.Get() && item->device.Get() &&\n                !item->marker.Arm(item->device.Get(), item->queue.Get()) &&\n'),
+        (466, 467, b''),
+        (518, 519, b'    if (!OpenSr::Usable(Device->GetAdapterLuid()))\n'),
+        (570, 571, b'    // the runtime reads its L / M history filter from the process environment at Create\n    SetEnvironmentVariableA("OSR_RRL_FILTER", Config::Instance()->OpenSrHistoryFilter.value_or_default() ? "1" : "0");\n    SetEnvironmentVariableA("OSR_RRL_FAST", Config::Instance()->OpenSrFast.value_or_default() ? "1" : "0");\n    SetEnvironmentVariableA("OSR_RRL_TEX", Config::Instance()->OpenSrHistoryTexture.value_or_default() ? "1" : "0");\n'),
+        (579, 581, b'        rc = s_api.Create(&info, &_context);\n'),
+        (583, 584, b'    LOG_INFO("OpenSR: Create preset {} at {}x{} took {} ms, rc={}", preset, info.max_render_width,\n'),
+        (590, 592, b"        // A preset the runtime does not build is the INI's choice, not a broken runtime\n        if (!(rc == OSR_INVALID_ARGUMENT && preset != OSR_PRESET_K))\n"),
+        (608, 609, b'             preset == OSR_PRESET_M ? "M" : preset == OSR_PRESET_L ? "L" : "K", _maxRenderWidth, _maxRenderHeight,\n'),
+    ]),
+    "OptiScaler/upscalers/opensr/OpenSrFeature_Dx12.h": (
+        "f72c9126b9b82fc17dedeadab9a7865cabfe199c", "b27d672582794e830030619df06c64793a2e8c43", [
+        (10, 17, b'bool Usable(LUID adapter);\n'),
+        (40, 41, b'    feature_version Version() override { return { 0, 1, 5 }; } // OSR_RUNTIME_VERSION\n'),
+    ]),
+    "OptiScaler/upscalers/opensr/opensr_api.h": (
+        "cb4127f9efc7f4aca744330cdfea6964a3d67cf0", "aa14077903bf1fdb7fc78c62663afaddab934477", [
+        (17, 18, b'#define OSR_RUNTIME_VERSION "0.1.5"\n'),
+        (63, 66, b''),
+        (76, 78, b''),
+        (79, 83, b'// GENERAL go to TRANSFER_SRC / TRANSFER_DST and back). Inputs and output are copied (usage TRANSFER_SRC / TRANSFER_DST).\n'),
+        (91, 92, b'    uint64_t view;             // VkImageView, may be 0 (then the runtime makes one)\n'),
+        (94, 95, b'    uint32_t usage;            // VkImageUsageFlags known to the host (0: unknown)\n'),
+    ]),
+    "OptiScaler/wrapped/wrapped_swapchain.cpp": (
+        "8e163a2018efbf5b6048957e24fa57a3c338a447", "11850025cc6291c7051d51ce4248d4a72558e690", [
+        (739, 740, b'        if (presentResult == DXGI_ERROR_DEVICE_REMOVED)\n'),
+        (744, 745, b'                    Util::GetDeviceRemovedReason(State::Instance().currentD3D11Device);\n'),
+        (748, 749, b'                Util::GetDeviceRemovedReason(State::Instance().currentD3D12Device);\n'),
+        (1221, 1224, b'        result = LocalPresent(_real, SyncInterval, Flags, nullptr, _device, _handle, _uwp, _singlePresentQueue);\n'),
+        (1438, 1440, b'    if (result == DXGI_ERROR_DEVICE_REMOVED && State::Instance().currentD3D12Device != nullptr)\n        Util::GetDeviceRemovedReason(State::Instance().currentD3D12Device);\n'),
+        (1601, 1604, b'        result = LocalPresent(_real1, SyncInterval, Flags, pPresentParameters, _device, _handle, _uwp, _singlePresentQueue);\n'),
+        (1929, 1931, b'    if (result == DXGI_ERROR_DEVICE_REMOVED && State::Instance().currentD3D12Device != nullptr)\n        Util::GetDeviceRemovedReason(State::Instance().currentD3D12Device);\n'),
+    ]),
     "lemmylevni/Kur.ps1": (
-        "49ec405a881ed9a7c4ab692aa821d6c04930e497", "78604eac24a059b9d9aa0b7bb9a2e81140cc1027", [
+        "49ec405a881ed9a7c4ab692aa821d6c04930e497", "655fc4b6a6c8fb143a6b7e7b055a95e19de07272", [
         (2, 3, b'  Lemmylevni 2.1.21 \xe2\x80\x94 tek kurulum ve bak\xc4\xb1m men\xc3\xbcs\xc3\xbc.\n'),
         (173, 174, b"Yaz 'Lemmylevni 2.1.21' 'Cyan'\n"),
-        (551, 552, b'$icerik = @("# Lemmylevni 2.1.21 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { \'yeni\' } else { \'korundu\' })") +\n'),
+        (441, 442, b"$nrCopies = @(& (Join-Path $PSScriptRoot 'NrCopies.ps1') -PackageRoot $paket)\n"),
+        (453, 455, b''),
+        (456, 460, b'    foreach ($s in [IO.File]::ReadAllLines($kayit)) {\n'),
+        (464, 467, b''),
+        (472, 475, b''),
+        (508, 508, b'foreach ($copy in $nrCopies) { Kopyala $copy.Source (Join-Path $h $copy.Target) }\n'),
+        (555, 556, b''),
+        (562, 563, b'$icerik = @("# Lemmylevni 2.1.21 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { \'yeni\' } else { \'korundu\' })") +\n'),
+        (568, 569, b'DosyaYaz $kayit { param($yol) [IO.File]::WriteAllLines($yol, $icerik, [Text.UTF8Encoding]::new($false)) }\n'),
     ]),
 }
 for file, (before, after, edits) in REVIEW_222.items():
