@@ -3,6 +3,9 @@
 #include "openfg_api.h"
 
 #include <Config.h>
+#include <upscalers/opensr/OpenSrFeature_Vk.h>
+#include <condition_variable>
+#include <cstring>
 #include <State.h>
 #include <Util.h>
 #include <misc/SkipSpoof.h>
@@ -47,6 +50,16 @@ enum class Phase
     Building,
     Ready,
     Failed
+};
+
+// OpenNR-OptiScaler 4865ca776168f9d9ecab3a7151ba009a911f0a85 Vulkan host (GPL-3.0-or-later).
+// The worker may create an independent Vulkan device even during a D3D12 build.
+thread_local bool s_compiling = false;
+struct CompilerScope
+{
+    bool previous = s_compiling;
+    CompilerScope() { s_compiling = true; }
+    ~CompilerScope() { s_compiling = previous; }
 };
 
 std::mutex s_mutex;
@@ -179,6 +192,15 @@ bool Load()
         return s_module != nullptr;
 
     s_loadTried = true;
+    char driverPath[8] {};
+    if (GetEnvironmentVariableA("OPENNR_DRIVER_PATH", driverPath, sizeof driverPath) == 5 &&
+        std::strcmp(driverPath, "trust") == 0)
+    {
+        s_reason = "Sürücü biçimi denetimi zorla kapatılamaz. OPENNR_DRIVER_PATH=trust ayarını kaldırın.";
+        LOG_WARN("OpenFG: {}", s_reason);
+        return false;
+    }
+
     const auto path = Util::DllPath().parent_path() / L"OpenFgRuntime.dll";
     std::error_code ec;
 
@@ -225,6 +247,16 @@ bool Load()
 
     LOG_INFO("OpenFG: runtime loaded ({})", wstring_to_string(path.wstring()));
     return true;
+}
+
+std::string BuildError()
+{
+    const char* error = s_error(nullptr);
+    std::string reason = error ? error : "çalışma zamanı bilgi vermedi";
+    if (reason.find("PAL metadata") != std::string::npos || reason.find("ELF:") != std::string::npos ||
+        reason.find("amdpal.version") != std::string::npos)
+        return "OpenFG kapalı. AMD sürücüsünün kod nesnesi biçimi doğrulanamadı. " + reason;
+    return reason;
 }
 
 std::wstring FindDlssg()
@@ -401,6 +433,7 @@ void StartBuild(ID3D12Device* device, uint32_t width, uint32_t height, DXGI_FORM
                 ScopedNoReShadeLayer noReShadeLayer {};
                 // on Proton the runtime checks the GPU through Vulkan: the real one, on this thread only
                 ScopedSkipSpoofingThread skipSpoofing {};
+                CompilerScope compiler;
                 result = s_create(&ci, &ctx);
             }
             const LUID luid = device->GetAdapterLuid();
@@ -416,7 +449,7 @@ void StartBuild(ID3D12Device* device, uint32_t width, uint32_t height, DXGI_FORM
                 if (result != OFG_OK && id == s_buildId.load())
                 {
                     s_phase = Phase::Failed;
-                    s_reason = s_error(nullptr);
+                    s_reason = BuildError();
                     LOG_ERROR("OpenFG: not running: {}", s_reason);
                 }
 
@@ -583,7 +616,8 @@ bool RecordInputs(ID3D12Device* device, ID3D12GraphicsCommandList* list, uint32_
             return false;
         }
 
-        s_setOptions(s_ctx, sharp ? 0.25f : 0.f, uiRecompose);
+        if (s_setOptions(s_ctx, sharp ? 0.25f : 0.f, uiRecompose) != OFG_OK)
+            return false;
         s_sharp = sharp;
         s_uiRecompose = uiRecompose;
         LOG_INFO("OpenFG: sharp warp {}, UI recompose {}", sharp, uiRecompose);
@@ -891,6 +925,8 @@ namespace
 
 struct VkSide
 {
+    OfgContext* retired = nullptr; // previous recordings, until FFX has drained their queue
+    HudlessHistory hudless {};
     OfgContext* ctx = nullptr;
     Phase phase = Phase::Idle;
     std::string reason;
@@ -907,6 +943,8 @@ struct VkSide
     double sumReal = 0.0, sumGenerated = 0.0;
 };
 
+std::condition_variable s_buildFinished;
+VkDevice s_buildingDevice = VK_NULL_HANDLE;
 VkSide s_vk;                                    // under s_mutex
 std::atomic<uint64_t> s_vkBuildId { 0 };
 std::atomic<VkDevice> s_vkDevice { VK_NULL_HANDLE }; // made with the runtime's additions
@@ -915,13 +953,15 @@ std::string s_nativeOff;                        // under s_mutex: why the native
 
 // Caller holds s_mutex
 void StartBuildVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetDeviceProcAddr getDeviceProcAddr,
-                  uint32_t width, uint32_t height, VkFormat format, bool hdr10)
+                  uint32_t width, uint32_t height, VkFormat format, bool hdr10, const VkFrameInputs& in)
 {
-    if (s_vk.ctx != nullptr)
+    if (s_vk.ctx)
     {
-        s_destroy(s_vk.ctx); // released two seconds later, or with ShutdownVk
+        // Never give the runtime a timer for recordings which might still run. At most one old context.
+        s_vk.retired = s_vk.ctx;
         s_vk.ctx = nullptr;
     }
+    s_vk.hudless = {};
 
     for (auto& r : s_vk.slotReady)
         r = false;
@@ -968,11 +1008,23 @@ void StartBuildVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetDev
             shaderDir = dir.wstring();
     }
 
-    std::thread(
-        [physicalDevice, device, getDeviceProcAddr, width, height, format, dlssg, id, shaderDir, preset = s_vk.preset,
+    // Only capture dimensions and formats. A worker cannot borrow the frame's pointers or command buffer.
+    OfgCreateInfo initial {};
+    const VkImageIn* textures[] { &in.depth, &in.motionVectors, &in.hudless, &in.ui };
+    for (size_t i = 0; i < 4; ++i)
+        if (const auto& t = *textures[i]; t.image)
+            initial.inputs[i] = { (uint32_t) t.format, t.width, t.height };
+    initial.render_width = in.renderWidth;
+    initial.render_height = in.renderHeight;
+    s_buildingDevice = device;
+    try
+    {
+        std::thread(
+        [initial, physicalDevice, device, getDeviceProcAddr, width, height, format, dlssg, id, shaderDir, preset = s_vk.preset,
          guard = s_vk.guard, hdr10, sharp = s_vk.sharp, uiRecompose = s_vk.uiRecompose]()
         {
-            OfgCreateInfo ci {};
+            CompilerScope compiler;
+            OfgCreateInfo ci = initial;
             ci.size = sizeof(ci);
             ci.width = width;
             ci.height = height;
@@ -992,27 +1044,30 @@ void StartBuildVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetDev
             ci.candidate_pick = guard ? 0.2f : 0.f;
 
             OfgVkDevice vd { sizeof(vd), physicalDevice, device, (void*) getDeviceProcAddr };
+            vd.own_instance = 1;
+            vd.image_usage = 1;
             OfgContext* ctx = nullptr;
             OfgResult result;
             {
                 // the runtime checks the GPU's vendor and name: the real ones, on this thread only
                 ScopedSkipSpoofingThread skipSpoofing {};
+                ScopedNoReShadeLayer noReShadeLayer {};
                 result = s_createVk(&ci, &vd, &ctx);
             }
 
             std::lock_guard<std::mutex> lock(s_mutex);
 
-            if (id != s_vkBuildId.load() || result != OFG_OK)
+            if (id != s_vkBuildId.load() || result != OFG_OK || !ctx)
             {
-                if (result != OFG_OK && id == s_vkBuildId.load())
+                if (id == s_vkBuildId.load())
                 {
                     s_vk.phase = Phase::Failed;
-                    s_vk.reason = s_error(nullptr);
+                    s_vk.reason = BuildError();
                     LOG_ERROR("OpenFG Vulkan: not running, FSR FG goes on: {}", s_vk.reason);
                 }
 
                 if (ctx != nullptr)
-                    (s_destroyNow ? s_destroyNow : s_destroy)(ctx); // never recorded
+                    s_destroyNow(ctx); // never recorded
             }
             else
             {
@@ -1020,8 +1075,17 @@ void StartBuildVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetDev
                 s_vk.phase = Phase::Ready;
                 LOG_INFO("OpenFG Vulkan: running");
             }
-        })
-        .detach();
+            s_buildingDevice = VK_NULL_HANDLE;
+            s_buildFinished.notify_all();
+        }).detach();
+    }
+    catch (const std::exception& error)
+    {
+        s_buildingDevice = VK_NULL_HANDLE;
+        s_vk.phase = Phase::Failed;
+        s_vk.reason = error.what();
+        LOG_ERROR("OpenFG Vulkan: {}", s_vk.reason);
+    }
 }
 
 // Caller holds s_mutex: a failure turns the Vulkan side off until its setup changes
@@ -1034,6 +1098,7 @@ void FailVk(const char* what)
 
 } // namespace
 
+bool CompilingVk() { return s_compiling; }
 bool VkUsed() { return s_vkUsed.load(); }
 
 std::string VkNativeOffReason()
@@ -1098,7 +1163,7 @@ bool PrepareVkDevice(VkPhysicalDevice physicalDevice, uint32_t instanceApiVersio
     // the menu speaks of the Vulkan side from here on, a refusal's reason included
     s_vkUsed = true;
 
-    if (!Load() || s_prepareVk == nullptr || s_finishVk == nullptr || s_createVk == nullptr)
+    if (!Load() || s_prepareVk == nullptr || s_finishVk == nullptr || s_createVk == nullptr || !s_destroyNow)
     {
         s_vk.reason = s_module == nullptr ? s_reason : "OpenFgRuntime.dll has no Vulkan host";
         LOG_INFO("OpenFG Vulkan: not offered: {}", s_vk.reason);
@@ -1162,7 +1227,8 @@ bool RecordInputsVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetD
     slot %= OFG_SLOTS;
     s_vk.slotReady[slot] = false;
 
-    if (!Load() || s_createVk == nullptr || device == VK_NULL_HANDLE || cmd == VK_NULL_HANDLE)
+    if (device == VK_NULL_HANDLE || device != s_vkDevice.load() || cmd == VK_NULL_HANDLE ||
+        s_buildingDevice || (s_vk.device && s_vk.device != device) || !Load() || !s_createVk || !s_destroyNow)
         return false;
 
     const bool sameSetup = PresetFor(height) == s_vk.preset && ConfigGuard() == s_vk.guard && device == s_vk.device &&
@@ -1174,6 +1240,8 @@ bool RecordInputsVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetD
 
     if (s_vk.ctx == nullptr || !sameSetup)
     {
+        if (s_vk.ctx && s_vk.retired)
+            return false; // FSR FG until a swapchain drain; never grow an unbounded retire list.
         // what a new game shows first: its inputs as the runtime will read them
         LOG_INFO("OpenFG Vulkan inputs: depth VkFormat {} {}x{} layout {}, MVs VkFormat {} {}x{} layout {}, render {}x{}, "
                  "MV scale {:.6f} {:.6f}, inverted depth {}, HUD-less {}, UI {}",
@@ -1182,7 +1250,7 @@ bool RecordInputsVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetD
                  (int) in.motionVectors.layout, in.renderWidth, in.renderHeight, in.mvScale[0], in.mvScale[1],
                  in.invertedDepth, in.hudless.image != VK_NULL_HANDLE ? (int) in.hudless.format : -1,
                  in.ui.image != VK_NULL_HANDLE ? (int) in.ui.format : -1);
-        StartBuildVk(physicalDevice, device, getDeviceProcAddr, width, height, format, hdr10);
+        StartBuildVk(physicalDevice, device, getDeviceProcAddr, width, height, format, hdr10, in);
         return false;
     }
 
@@ -1191,7 +1259,8 @@ bool RecordInputsVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetD
 
     if ((sharp != s_vk.sharp || uiRecompose != s_vk.uiRecompose) && s_setOptions != nullptr)
     {
-        s_setOptions(s_vk.ctx, sharp ? 0.25f : 0.f, uiRecompose);
+        if (s_setOptions(s_vk.ctx, sharp ? 0.25f : 0.f, uiRecompose) != OFG_OK)
+            return false;
         s_vk.sharp = sharp;
         s_vk.uiRecompose = uiRecompose;
         LOG_INFO("OpenFG Vulkan: sharp warp {}, UI recompose {}", sharp, uiRecompose);
@@ -1203,7 +1272,8 @@ bool RecordInputsVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetD
         if (x.image == VK_NULL_HANDLE)
             return {};
 
-        images[i] = { (uint64_t) x.image, (uint32_t) x.format, x.width, x.height };
+        images[i] = { (uint64_t) x.image, (uint32_t) x.format, x.width, x.height,
+                      OpenSr::ImageUsage(device, x.image, x.format, x.width, x.height) };
         return { &images[i], (uint32_t) x.layout };
     };
 
@@ -1211,7 +1281,9 @@ bool RecordInputsVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetD
     fi.size = sizeof(fi);
     fi.depth = tex(0, in.depth);
     fi.motion_vectors = tex(1, in.motionVectors);
-    fi.hudless = tex(2, in.hudless);
+    const bool useHudless = in.hudless.image && s_vk.hudless.wait <= 1;
+    if (useHudless)
+        fi.hudless = tex(2, in.hudless);
     fi.ui = tex(3, in.ui);
     fi.render_width = in.renderWidth;
     fi.render_height = in.renderHeight;
@@ -1229,6 +1301,11 @@ bool RecordInputsVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetD
 
     if (const auto result = s_inputs(s_vk.ctx, cmd, slot, &fi); result == OFG_OK)
     {
+        if (!in.hudless.image && (s_vk.hudless.used || s_vk.hudless.wait))
+            s_vk.hudless.wait = HudlessSteady;
+        else if (s_vk.hudless.wait)
+            --s_vk.hudless.wait;
+        s_vk.hudless.used = useHudless;
         s_vk.slotReady[slot] = true;
         return true;
     }
@@ -1250,7 +1327,8 @@ uint32_t GenerateVk(VkCommandBuffer cmd, uint32_t slot, const VkImageIn& backbuf
 
     s_vk.slotReady[slot] = false;
 
-    OfgVkImage bb { (uint64_t) backbuffer.image, (uint32_t) backbuffer.format, backbuffer.width, backbuffer.height };
+    OfgVkImage bb { (uint64_t) backbuffer.image, (uint32_t) backbuffer.format, backbuffer.width, backbuffer.height,
+                    OpenSr::ImageUsage(s_vk.device, backbuffer.image, backbuffer.format, backbuffer.width, backbuffer.height) };
     OfgVkImage out[MaxGenerated] {};
     OfgGenerateDesc d {};
     d.size = sizeof(d);
@@ -1258,7 +1336,13 @@ uint32_t GenerateVk(VkCommandBuffer cmd, uint32_t slot, const VkImageIn& backbuf
 
     for (uint32_t i = 0; i < count; i++)
     {
-        out[i] = { (uint64_t) outputs[i].image, (uint32_t) outputs[i].format, outputs[i].width, outputs[i].height };
+        const auto& o = outputs[i];
+        // Extra outputs are the images we created in VkMulti::GrowSlot. FFX's output is opaque unless tracked.
+        const uint32_t usage = i == 0 ? OpenSr::ImageUsage(s_vk.device, o.image, o.format, o.width, o.height)
+                                      : VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+                                            VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT |
+                                            VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        out[i] = { (uint64_t) o.image, (uint32_t) o.format, o.width, o.height, usage };
         d.outputs[i] = { &out[i], (uint32_t) outputs[i].layout };
     }
 
@@ -1294,17 +1378,33 @@ uint32_t GenerateVk(VkCommandBuffer cmd, uint32_t slot, const VkImageIn& backbuf
     return interpolated != 0 ? count : 0;
 }
 
+// Caller holds s_mutex, FFX drained its queues or the game is destroying its idle device.
+static void ClearVk()
+{
+    ++s_vkBuildId;
+    CompilerScope compiler;
+    if (s_vk.ctx)
+        s_destroyNow(s_vk.ctx);
+    if (s_vk.retired)
+        s_destroyNow(s_vk.retired);
+    s_vk = {};
+}
+
 void ShutdownVk()
 {
     std::lock_guard<std::mutex> lock(s_mutex);
-    ++s_vkBuildId;
+    ClearVk();
+}
 
-    if (s_vk.ctx != nullptr)
-        (s_destroyNow ? s_destroyNow : s_destroy)(s_vk.ctx);
-
-    s_vk.ctx = nullptr;
-    s_vk.phase = Phase::Idle;
-    s_vk.width = 0;
+void ForgetVkDevice(VkDevice device)
+{
+    std::unique_lock lock(s_mutex);
+    if (s_vkDevice.load() == device)
+        s_vkDevice = VK_NULL_HANDLE;
+    if (s_vk.device == device)
+        ClearVk();
+    // Only at vkDestroyDevice, never on the recording path. An invalidated worker still uses the device.
+    s_buildFinished.wait(lock, [device] { return s_buildingDevice != device; });
 }
 
 } // namespace OpenFG

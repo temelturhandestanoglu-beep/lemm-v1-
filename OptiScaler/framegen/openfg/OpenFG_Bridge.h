@@ -126,6 +126,9 @@ bool PrepareVkDevice(VkPhysicalDevice physicalDevice, uint32_t instanceApiVersio
 void FinishVkDevice(void* setup, VkDevice device);
 // VkWanted and `device` was made with the runtime's additions
 bool VkEnabled(VkDevice device);
+// Exclude the compiler's private device from game hooks. Stop its work before the game destroys its device.
+bool CompilingVk();
+void ForgetVkDevice(VkDevice device);
 // On the command buffer of the FG prepare (the game's queue), while the inputs are valid: a context for this frame size
 // (built in the background), then this frame's inputs into slot `slot`
 bool RecordInputsVk(VkPhysicalDevice physicalDevice, VkDevice device, PFN_vkGetDeviceProcAddr getDeviceProcAddr,

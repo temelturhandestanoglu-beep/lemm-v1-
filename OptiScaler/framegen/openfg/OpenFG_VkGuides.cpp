@@ -7,6 +7,7 @@
 #include <opti_vk_guides_spirv.h>
 
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -304,9 +305,13 @@ void VkGuides::Destroy()
         vkDestroyDescriptorPool(s->device, s->pool, nullptr);
     if (s->scdReadback)
         vkDestroyBuffer(s->device, s->scdReadback, nullptr);
+    if (s->scdMapped)
+        vkUnmapMemory(s->device, s->scdMemory);
     if (s->scdMemory)
         vkFreeMemory(s->device, s->scdMemory, nullptr);
-    *s = {};
+    // The FFX context takes hundreds of KiB. Reset on its heap allocation, never on the game's stack.
+    std::destroy_at(s.get());
+    std::construct_at(s.get());
 }
 
 bool VkGuides::Record(VkCommandBuffer cmd, VkImageView color, VkImageLayout layout)

@@ -36,6 +36,7 @@
 #include <upscalers/opennr_rr/OpenNrRrFeature_Dx12.h>
 #include <upscalers/opennr_rr/OpenNrRrFeature_Vk.h>
 #include <upscalers/opensr/OpenSrFeature_Dx12.h>
+#include <upscalers/opensr/OpenSrFeature_Vk.h>
 #include <fsr4/FSR4Models.h>
 #include <fsr4/AutoProvider.h>
 #include <fsr4/FSR4DriverProviderDx12.h>
@@ -1068,6 +1069,10 @@ void MenuCommon::RenderUpscalerCombo(const API api, Upscaler currentUpscaler, co
         if (ImGui::Selectable(label.c_str(), selected))
         {
             State::Instance().newBackend = entry.upscaler;
+            // Only a selection by the user may persist a switch away from native SR.
+            if (api == API::Vulkan && !rrFeature && (entry.upscaler == Upscaler::OpenSr ||
+                                                      config->VulkanUpscaler.value_or_default() == Upscaler::OpenSr))
+                config->VulkanUpscaler = entry.upscaler;
 
             // Switching to FFX starts with the newest one; with WrongGPU each entry is its own FFX version
             if (byIndex && !selected)
@@ -1183,6 +1188,9 @@ void MenuCommon::AddVulkanBackends(Upscaler upscaler)
     std::string reason;
     if (upscaler == Upscaler::OpenNrRr || (rr && OpenNrRrOfferedVk(&reason)))
         options.push_back(Upscaler::OpenNrRr);
+
+    if (!rr && (upscaler == Upscaler::OpenSr || OpenSr::VkUsable(VK_NULL_HANDLE, VK_NULL_HANDLE, &reason)))
+        options.push_back(Upscaler::OpenSr);
 
     RenderUpscalerCombo(API::Vulkan, upscaler, options, rr);
 }
@@ -3630,12 +3638,22 @@ void MenuCommon::RenderUpscalerPicker(RenderMenuContext& ctx)
         ImGui::TextDisabled("OpenRR: %s", MenuLocale::StatusText(openNrRrReason).c_str());
     }
 
-    if (state.api == DX12 && !usesRr && primaryGpu.vendorId != VendorId::Nvidia && currentBackend != Upscaler::OpenSr)
+    if ((state.api == DX12 || state.api == API::Vulkan) && !usesRr && !vkRr &&
+        primaryGpu.vendorId != VendorId::Nvidia && currentBackend != Upscaler::OpenSr)
     {
-        if (std::string openSrReason; !OpenSrOffered(&openSrReason))
+        std::string openSrReason;
+        if (!(state.api == DX12 ? OpenSrOffered(&openSrReason) :
+                                   OpenSr::VkUsable(VK_NULL_HANDLE, VK_NULL_HANDLE, &openSrReason)))
         {
             ImGui::Spacing();
             ImGui::TextDisabled("OpenSR: %s", MenuLocale::StatusText(openSrReason).c_str());
+            if (state.api == API::Vulkan && !OpenSr::VkSession())
+            {
+                if (ImGui::Button("Sonraki açılışta yerel OpenSR Vulkan kullan"))
+                    config->VulkanUpscaler = Upscaler::OpenSr;
+            }
+            else if (ImGui::Button("OpenSR dosyalarını yeniden denetle"))
+                OpenSr::Usable(primaryGpu.luid, true);
         }
     }
 
@@ -3895,6 +3913,10 @@ void MenuCommon::RenderActiveUpscalerSettings(RenderMenuContext& ctx)
 
             if (OsrInfo info {}; OpenSr::Info(info))
             {
+                if (const auto want = OpenSr::PresetFromConfig(); want != OSR_PRESET_K && info.preset == OSR_PRESET_K)
+                    ImGui::TextWrapped("Tercih %s, çalışan K. Bu dosyada istenen ağırlıklar doğrulanamadı.",
+                                       want == OSR_PRESET_L ? "L" : "M");
+                ImGui::TextDisabled("%s", info.backend == OSR_BACKEND_VULKAN_HOST ? "Yerel Vulkan" : "D3D12");
                 ImGui::Text("Preset %s, network %ux%u",
                             info.preset == OSR_PRESET_M   ? "M"
                             : info.preset == OSR_PRESET_L ? "L"

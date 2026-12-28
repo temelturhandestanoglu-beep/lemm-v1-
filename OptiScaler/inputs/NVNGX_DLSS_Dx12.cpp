@@ -744,7 +744,7 @@ static Upscaler OpenSrBackend(NVSDK_NGX_Parameter* params, Upscaler fallback)
     if (!wanted || IdentifyGpu::getPrimaryGpu().vendorId == VendorId::Nvidia || D3D12Device == nullptr)
         return fallback;
 
-    if (!OpenSr::Usable(D3D12Device->GetAdapterLuid()))
+    if (!OpenSr::Usable(D3D12Device->GetAdapterLuid(), true))
     {
         LOG_INFO("OpenSR not used: {}", OpenSr::Reason());
         return fallback;

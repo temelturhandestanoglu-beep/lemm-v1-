@@ -8,7 +8,13 @@
 namespace OpenSr
 {
 // Loads the runtime and asks it once whether this adapter and an nvngx_dlss.dll it knows can run the network.
-bool Usable(LUID adapter);
+bool Usable(LUID adapter, bool refresh = false);
+const OsrApi2* Api2();
+std::string LastError();
+void SetInfoContext(void* context);
+void ClearInfoContext(void* context);
+uint32_t Options();
+int32_t Create(const OsrApi& api, OsrCreateInfo& info, void** context);
 // Whether Usable has run, and why OpenSR is not offered (empty while it is).
 bool Checked();
 std::string Reason();
@@ -32,7 +38,7 @@ class OpenSrFeatureDx12 : public IFeature_Dx12
     OpenSrFeatureDx12(unsigned int InHandleId, NVSDK_NGX_Parameter* InParameters);
     ~OpenSrFeatureDx12();
 
-    feature_version Version() override { return { 0, 1, 5 }; } // OSR_RUNTIME_VERSION
+    feature_version Version() override { return { 0, 1, 6 }; } // OSR_RUNTIME_VERSION
     Upscaler GetUpscalerType() const override { return Upscaler::OpenSr; }
     bool IsWithDx12() final { return false; }
 

@@ -271,7 +271,12 @@ int main(){
         DlssNr::AmdBridge::confirmed=nullptr;
         assert(t.draw(1920,1080));
         DeferredRelease::tick(1999);assert(!retired);
-        DeferredRelease::tick(2000);assert(retired==1 && !queue.signals);
+        DeferredRelease::tick(2000);assert(!retired && !queue.signals && "a missing queue is not GPU completion");
+        DeferredRelease::tick(65000);assert(!retired && !queue.signals);
+        DlssNr::AmdBridge::confirmed=&queue;
+        DeferredRelease::tick(69000);assert(!retired && queue.signals==1);
+        queue.pending=false;
+        DeferredRelease::tick(71000);assert(retired==1 && DeferredRelease::tasks.empty());
     }
     {
         Trial t;

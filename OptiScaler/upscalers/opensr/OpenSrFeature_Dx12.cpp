@@ -11,12 +11,14 @@
 #include <dlssnr/amd/AmdBridge.h>
 
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <memory>
 #include <mutex>
 #include <utility>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -24,6 +26,7 @@ namespace
 std::mutex s_mutex;
 HMODULE s_module = nullptr;
 OsrApi s_api {};
+OsrApi2 s_api2 {};
 bool s_loadTried = false;
 bool s_checked = false;
 bool s_usable = false;
@@ -50,6 +53,15 @@ bool Load()
         return s_module != nullptr;
 
     s_loadTried = true;
+    char driverPath[8] {};
+    if (GetEnvironmentVariableA("OPENNR_DRIVER_PATH", driverPath, sizeof driverPath) == 5 &&
+        std::strcmp(driverPath, "trust") == 0)
+    {
+        s_reason = "Sürücü biçimi denetimi zorla kapatılamaz. OPENNR_DRIVER_PATH=trust ayarını kaldırın.";
+        LOG_WARN("OpenSR: {}", s_reason);
+        return false;
+    }
+
 
     const auto path = Util::DllPath().parent_path() / L"OpenSrRuntime.dll";
     std::error_code ec;
@@ -84,6 +96,11 @@ bool Load()
         return false;
     }
 
+    // ABI 2 is a separate table. Never call a partial Vulkan table.
+    if (OsrApi2 vk {}; getApi(OSR_ABI_VERSION_VK, &vk.v1) == OSR_OK && vk.v1.abi_version == OSR_ABI_VERSION_VK &&
+        vk.v1.Check && vk.v1.Create && vk.v1.Destroy && vk.v1.Evaluate && vk.v1.GetInfo && vk.v1.GetLastError &&
+        vk.PrepareVkDevice && vk.FinishVkDevice)
+        s_api2 = vk;
     s_module = module;
     s_api = api;
     LOG_INFO("OpenSR: runtime loaded from {} (ABI {})", wstring_to_string(path.wstring()), api.abi_version);
@@ -165,16 +182,18 @@ D3D12_RESOURCE_STATES Barrier(const CustomOptional<int32_t, NoDefault>& value, D
 
 namespace OpenSr
 {
-bool Usable(LUID adapter)
+bool Usable(LUID adapter, bool refresh)
 {
     std::lock_guard lock(s_mutex);
 
     if (!s_blocked.empty())
         return false;
 
-    if (s_checked && IsEqualLUID(adapter, s_luid))
+    if (!refresh && s_checked && IsEqualLUID(adapter, s_luid))
         return s_usable;
 
+    if (refresh && !s_module)
+        s_loadTried = false;
     s_checked = true;
     s_luid = adapter;
     s_usable = false;
@@ -245,14 +264,15 @@ bool Usable(LUID adapter)
 
     if (rc != OSR_OK)
     {
-        s_reason = firstReason;
+        s_reason = firstReason.find("nvngx_dlss") != std::string::npos
+                       ? "nvngx_dlss.dll içinde doğrulanmış K modeli bulunamadı. " + firstReason
+                       : firstReason;
         return false;
     }
 
     if (s_dlssPath.empty())
     {
-        s_reason = "no nvngx_dlss.dll found, the weights are built from it (one of 310.5 or newer, as most recent games "
-                   "ship; or put one in the opensr folder)";
+        s_reason = "nvngx_dlss.dll bulunamadı. Oyununuzdaki geçerli bir kopyayı opensr klasörüne ekleyip yeniden denetleyin.";
         LOG_INFO("OpenSR: {}", s_reason);
         return false;
     }
@@ -326,6 +346,77 @@ uint32_t PresetFromConfig()
     const auto preset = Config::Instance()->OpenSrPreset.value_or_default();
     return _stricmp(preset.c_str(), "M") == 0 ? OSR_PRESET_M : _stricmp(preset.c_str(), "L") == 0 ? OSR_PRESET_L : OSR_PRESET_K;
 }
+// Model choice and the runtime's actual preset are distinct. Upstream OpenNR-OptiScaler
+// 4865ca776168f9d9ecab3a7151ba009a911f0a85 (GPL-3.0), adjusted for the local INI and retry policy.
+uint32_t Options()
+{
+    const auto& cfg = *Config::Instance();
+    // Per-context flags: two simultaneous builds must not change one another's process environment.
+    // The runtime also understands OSR_RRL_TEX=0 as an explicit diagnostic override.
+    char diagnostic[2] {};
+    if (GetEnvironmentVariableA("OSR_RRL_TEX", diagnostic, sizeof diagnostic) == 1 && diagnostic[0] == '0')
+        LOG_INFO("OpenSR: OSR_RRL_TEX=0, geçmiş dokuları kapalı");
+    return OSR_OPTION_GIVEN | (cfg.OpenSrFast.value_or_default() ? OSR_OPTION_FAST : 0) |
+           (cfg.OpenSrHistoryFilter.value_or_default() ? 0 : OSR_OPTION_FILTER_FAST) |
+           (cfg.OpenSrHistoryTexture.value_or_default() ? OSR_OPTION_HISTORY_TEX : 0);
+}
+
+int32_t Create(const OsrApi& api, OsrCreateInfo& info, void** context)
+{
+    int32_t rc = api.Create(&info, context);
+    if (rc != OSR_FAILED || *context || (info.preset != OSR_PRESET_L && info.preset != OSR_PRESET_M))
+        return rc;
+
+    // 0.1.6 Check verifies K by content. Confirm K again by actually creating it.
+    // OOM, an invalid DLL, driver and device errors are not "K only".
+    char error[512] {};
+    api.GetLastError(error, sizeof error);
+    error[sizeof error - 1] = 0;
+    const std::string_view reason(error);
+    const bool isL = info.preset == OSR_PRESET_L;
+    if (!reason.starts_with("nvngx_dlss.dll: the weights of 310.9.16 were not found in this file: ") ||
+        (reason.find(isL ? "preset L" : "preset M") == std::string_view::npos &&
+         !reason.ends_with("the noise table")))
+        return rc;
+
+    OsrCreateInfo k = info;
+    k.preset = OSR_PRESET_K;
+    rc = api.Create(&k, context);
+    if (rc == OSR_OK && *context)
+    {
+        info.preset = OSR_PRESET_K;
+        LOG_WARN("OpenSR: tercih {}, nvngx_dlss.dll bu modelin ağırlıklarını taşımıyor. Doğrulanan K çalışıyor.",
+                 isL ? "L" : "M");
+    }
+    else
+        LOG_ERROR("OpenSR: K modeli de başlatılamadı, FSR kullanılacak");
+    return rc;
+}
+
+const OsrApi2* Api2()
+{
+    std::lock_guard lock(s_mutex);
+    return Load() && s_api2.PrepareVkDevice != nullptr ? &s_api2 : nullptr;
+}
+
+std::string LastError()
+{
+    std::lock_guard lock(s_mutex);
+    return RuntimeError();
+}
+
+void SetInfoContext(void* context)
+{
+    std::lock_guard lock(s_mutex);
+    s_infoContext = context;
+}
+
+void ClearInfoContext(void* context)
+{
+    std::lock_guard lock(s_mutex);
+    if (s_infoContext == context)
+        s_infoContext = nullptr;
+}
 } // namespace OpenSr
 
 OpenSrFeatureDx12::OpenSrFeatureDx12(unsigned int InHandleId, NVSDK_NGX_Parameter* InParameters)
@@ -363,13 +454,17 @@ void CollectOpenSr(std::shared_ptr<OpenSrRetirement> item)
         }
         if (!item->checked)
         {
-            if (item->queue.Get() && item->device.Get() &&
-                !item->marker.Arm(item->device.Get(), item->queue.Get()) &&
+            // A missing queue is not a completed fence. The first present may establish
+            // its identity later. Marker::Arm also checks that both devices are identical.
+            if (!item->queue.Get())
+                item->queue.Attach(DlssNr::AmdBridge::AcquireConfirmedRenderQueue());
+            if (item->device.Get() && !item->marker.Arm(item->device.Get(), item->queue.Get()) &&
                 SUCCEEDED(item->device.Get()->GetDeviceRemovedReason()))
             {
                 if (!item->warned)
                     LOG_WARN("OpenSR: queue marker refused, deferring release until confirmed");
                 item->warned = true;
+                item->queue = nullptr; // reacquire in case the first queue belonged to another device
                 CollectOpenSr(item);
                 return;
             }
@@ -421,7 +516,7 @@ bool OpenSrFeatureDx12::InitInternal(ID3D12GraphicsCommandList* InCommandList, N
     if (!_initParameters)
         return false;
 
-    if (!OpenSr::Usable(Device->GetAdapterLuid()))
+    if (!OpenSr::Usable(Device->GetAdapterLuid(), true))
     {
         LOG_ERROR("OpenSR: not usable: {}", OpenSr::Reason());
         return false;
@@ -473,10 +568,7 @@ bool OpenSrFeatureDx12::InitInternal(ID3D12GraphicsCommandList* InCommandList, N
     if (OsrAutoExposure())
         info.flags |= OSR_CREATE_AUTO_EXPOSURE;
 
-    // the runtime reads its L / M history filter from the process environment at Create
-    SetEnvironmentVariableA("OSR_RRL_FILTER", Config::Instance()->OpenSrHistoryFilter.value_or_default() ? "1" : "0");
-    SetEnvironmentVariableA("OSR_RRL_FAST", Config::Instance()->OpenSrFast.value_or_default() ? "1" : "0");
-    SetEnvironmentVariableA("OSR_RRL_TEX", Config::Instance()->OpenSrHistoryTexture.value_or_default() ? "1" : "0");
+    info.options = OpenSr::Options();
 
     const auto createStart = GetTickCount64();
     int32_t rc;
@@ -485,18 +577,19 @@ bool OpenSrFeatureDx12::InitInternal(ID3D12GraphicsCommandList* InCommandList, N
         ScopedNoReShadeLayer noReShadeLayer {};
         ScopedCreatingD3DDevice creatingDevice {};
         ScopedSkipSpoofingGlobal skipSpoofing {};
-        rc = s_api.Create(&info, &_context);
+        rc = OpenSr::Create(s_api, info, &_context);
+        _preset = info.preset;
     }
 
-    LOG_INFO("OpenSR: Create preset {} at {}x{} took {} ms, rc={}", preset, info.max_render_width,
+    LOG_INFO("OpenSR: Create preset {} at {}x{} took {} ms, rc={}", _preset, info.max_render_width,
              info.max_render_height, GetTickCount64() - createStart, rc);
 
     if (rc != OSR_OK || _context == nullptr)
     {
         const auto error = RuntimeError();
         LOG_ERROR("OpenSR: Create rc={}: {}", rc, error);
-        // A preset the runtime does not build is the INI's choice, not a broken runtime
-        if (!(rc == OSR_INVALID_ARGUMENT && preset != OSR_PRESET_K))
+        // A new request or an explicit menu rescan can follow a repaired model.
+        if (rc == OSR_DEVICE_LOST || FAILED(Device->GetDeviceRemovedReason()))
             OpenSr::Block(std::format("Create failed ({})", error));
         _context = nullptr;
         return false;
@@ -513,7 +606,7 @@ bool OpenSrFeatureDx12::InitInternal(ID3D12GraphicsCommandList* InCommandList, N
 
     LOG_INFO("OpenSR: created, preset {}, render {}x{} -> output {}x{} (display {}x{}), colour {}, depth {}, MV {} {}, "
              "exposure {}, weights from {}",
-             preset == OSR_PRESET_M ? "M" : preset == OSR_PRESET_L ? "L" : "K", _maxRenderWidth, _maxRenderHeight,
+             _preset == OSR_PRESET_M ? "M" : _preset == OSR_PRESET_L ? "L" : "K", _maxRenderWidth, _maxRenderHeight,
              TargetWidth(), TargetHeight(), DisplayWidth(), DisplayHeight(), IsHdr() ? "HDR" : "LDR",
              DepthInverted() ? "reversed Z" : "standard Z", LowResMV() ? "render-size" : "display-size",
              JitteredMV() ? "jittered" : "not jittered", OsrAutoExposure() ? "auto" : "the game's texture",

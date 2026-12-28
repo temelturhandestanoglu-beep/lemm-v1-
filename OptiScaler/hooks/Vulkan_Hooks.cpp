@@ -32,6 +32,7 @@
 #include <dlssnr/amd/AmdBridge.h>
 #include <upscalers/opennr_rr/OpenNrRrFeature_Vk.h>
 #include <framegen/openfg/OpenFG_Bridge.h>
+#include <upscalers/opensr/OpenSrFeature_Vk.h>
 #include <framegen/openfg/OpenFG_VkMulti.h>
 #include <framegen/openfg/OpenFG_VkNative.h>
 
@@ -65,6 +66,7 @@ static std::unordered_map<VkSurfaceKHR, HWND> _surfaceWindows;
 static std::mutex _vkPresentMutex;
 
 PFN_vkCreateDevice o_vkCreateDevice = nullptr;
+static PFN_vkDestroyDevice o_vkDestroyDevice = nullptr;
 PFN_vkCreateInstance o_vkCreateInstance = nullptr;
 PFN_vkCreateWin32SurfaceKHR o_vkCreateWin32SurfaceKHR = nullptr;
 static PFN_vkDestroyInstance o_vkDestroyInstance = nullptr;
@@ -614,7 +616,10 @@ static VkResult hkvkCreateWin32SurfaceKHR(VkInstance instance, const VkWin32Surf
 //    Under Proton these are the instances and devices DXVK and vkd3d-proton create for them.
 // A create made with only vulkanSkipHooks set still takes the full hook: hkD3D12CreateDevice leaves
 // creatingD3DDevice unset for Intel adapters, and AntiLag 2's init sets only vulkanSkipHooks.
-static bool IsForeignCreate() { return State::Instance().vulkanSkipHooks && State::Instance().creatingD3DDevice; }
+static bool IsForeignCreate()
+{
+    return OpenFG::CompilingVk() || (State::Instance().vulkanSkipHooks && State::Instance().creatingD3DDevice);
+}
 
 static void TrackPhysicalDevice(VkInstance instance, VkPhysicalDevice physicalDevice)
 {
@@ -777,10 +782,27 @@ static VkResult hkvkCreateInstance(const VkInstanceCreateInfo* pCreateInfo, cons
         }
     }
 
+    // OpenNR-OptiScaler 4865ca776. Preserve the original instance if the driver refuses 1.3.
+    const auto* previous = localCreateInfo.pApplicationInfo;
+    VkApplicationInfo srInfo { VK_STRUCTURE_TYPE_APPLICATION_INFO };
+    if (!State::Instance().creatingD3DDevice && !State::Instance().vulkanSkipHooks && OpenSr::VkSession() &&
+        (!previous || previous->apiVersion < VK_API_VERSION_1_3))
+    {
+        if (previous)
+            srInfo = *previous;
+        srInfo.apiVersion = VK_API_VERSION_1_3;
+        localCreateInfo.pApplicationInfo = &srInfo;
+    }
+
     VkResult result;
     {
         ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
         result = o_vkCreateInstance(&localCreateInfo, pAllocator, pInstance);
+        if (result != VK_SUCCESS && localCreateInfo.pApplicationInfo == &srInfo)
+        {
+            localCreateInfo.pApplicationInfo = previous;
+            result = o_vkCreateInstance(&localCreateInfo, pAllocator, pInstance);
+        }
     }
 
     // OptiScaler's own Streamline only makes short lived ones
@@ -823,6 +845,17 @@ static void hkvkDestroyInstance(VkInstance instance, const VkAllocationCallbacks
 {
     UntrackInstance(instance);
     o_vkDestroyInstance(instance, pAllocator);
+}
+
+VALIDATE_HOOK(hkvkDestroyDevice, PFN_vkDestroyDevice)
+static void hkvkDestroyDevice(VkDevice device, const VkAllocationCallbacks* pAllocator)
+{
+    if (device && !IsForeignCreate())
+    {
+        OpenSr::ForgetVkDevice(device);
+        OpenFG::ForgetVkDevice(device);
+    }
+    o_vkDestroyDevice(device, pAllocator);
 }
 
 VALIDATE_HOOK(hkvkCreateDevice, PFN_vkCreateDevice)
@@ -1003,17 +1036,55 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
                 createInfo = &openFgInfo;
         }
 
-        // OpenRR in a Vulkan game: the runtime's kernels run on this device, so what they need goes in now (the
-        // runtime names it: extensions, features, one queue of its own). A device that refuses it is made again
-        // without, and Ray Reconstruction then stays with the other providers.
+        // OpenRR and then OpenSR in a Vulkan game: the runtimes' kernels run on this device, so what they need goes in
+        // now (each runtime names it: extensions, features, one queue of its own), OpenSR's on top of OpenRR's. A
+        // device that refuses the additions is made again without the last ones, and Ray Reconstruction or Super
+        // Resolution then stays with the other providers.
+        const bool gameDevice = !State::Instance().vulkanSkipHooks && !State::Instance().creatingD3DDevice &&
+                                (OpenSr::VkSession() || Config::Instance()->OpenNrRrEnabled.value_or_default()) &&
+                                !IsDxgiBackedCaller(_ReturnAddress()) &&
+                                IdentifyGpu::getPrimaryGpu().vendorId == VendorId::AMD;
+        const VkDeviceCreateInfo* withoutRr = createInfo;
         VkDeviceCreateInfo openRrInfo {};
         void* openRrSetup = nullptr;
-        if (Config::Instance()->OpenNrRrEnabled.value_or_default() && !State::Instance().vulkanSkipHooks &&
-            !State::Instance().creatingD3DDevice && !IsDxgiBackedCaller(_ReturnAddress()) &&
-            IdentifyGpu::getPrimaryGpu().vendorId == VendorId::AMD &&
+        if (gameDevice && Config::Instance()->OpenNrRrEnabled.value_or_default() &&
             OpenNrRr::PrepareVkDevice(physicalDevice, createInfo, &openRrInfo, &openRrSetup))
+            createInfo = &openRrInfo;
+
+        // the instance's version as the driver got it (raised above for OpenSR or FG); 0 when not tracked
+        uint32_t instanceApiVersion = 0;
         {
-            result = o_vkCreateDevice(physicalDevice, &openRrInfo, pAllocator, pDevice);
+            std::scoped_lock lock(_vkApiVersionMutex);
+            if (auto it = _instanceDriverApiVersions.find(physicalDeviceInstance); it != _instanceDriverApiVersions.end())
+                instanceApiVersion = it->second;
+        }
+        const VkDeviceCreateInfo* withoutSr = createInfo;
+        VkDeviceCreateInfo openSrInfo {};
+        void* openSrSetup = nullptr;
+        if (gameDevice && OpenSr::VkSession() && OpenSr::PrepareVkDevice(physicalDevice, instanceApiVersion, createInfo, &openSrInfo, &openSrSetup))
+            createInfo = &openSrInfo;
+
+        result = o_vkCreateDevice(physicalDevice, createInfo, pAllocator, pDevice);
+
+        if (result == VK_SUCCESS)
+        {
+            OpenSr::ForgetVkDevice(*pDevice);
+        }
+
+        if (openSrSetup != nullptr)
+        {
+            OpenSr::FinishVkDevice(openSrSetup, physicalDevice, result == VK_SUCCESS ? *pDevice : VK_NULL_HANDLE);
+
+            if (result != VK_SUCCESS)
+            {
+                LOG_WARN("OpenSR Vulkan: vkCreateDevice with the runtime's additions returned {}, again without them",
+                         (int) result);
+                result = o_vkCreateDevice(physicalDevice, withoutSr, pAllocator, pDevice);
+            }
+        }
+
+        if (openRrSetup != nullptr)
+        {
             OpenNrRr::FinishVkDevice(openRrSetup, physicalDevice, result == VK_SUCCESS ? *pDevice : VK_NULL_HANDLE,
                                      requestedApiVersion);
 
@@ -1021,17 +1092,15 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
             {
                 LOG_WARN("OpenRR Vulkan: vkCreateDevice with the runtime's additions returned {}, again without them",
                          (int) result);
-                result = o_vkCreateDevice(physicalDevice, createInfo, pAllocator, pDevice);
+                result = o_vkCreateDevice(physicalDevice, withoutRr, pAllocator, pDevice);
             }
-        }
-        else
-        {
-            result = o_vkCreateDevice(physicalDevice, createInfo, pAllocator, pDevice);
         }
 
         if (openFgSetup != nullptr)
         {
             OpenFG::FinishVkDevice(openFgSetup, result == VK_SUCCESS ? *pDevice : VK_NULL_HANDLE);
+            if (result == VK_SUCCESS && OpenFG::VkEnabled(*pDevice))
+                OpenSr::TrackDevice(physicalDevice, *pDevice, false);
 
             if (result != VK_SUCCESS)
             {
@@ -1672,6 +1741,9 @@ PFN_vkVoidFunction hkvkGetInstanceProcAddr(VkInstance instance, const char* pNam
         return (PFN_vkVoidFunction) hkvkCreateDevice;
     }
 
+    if (procName == "vkDestroyDevice" && o_vkDestroyDevice)
+        return (PFN_vkVoidFunction) hkvkDestroyDevice;
+
     if (auto direct = StreamlineSwapchainFunction(pName, _ReturnAddress()))
         return direct;
 
@@ -1712,11 +1784,17 @@ PFN_vkVoidFunction hkvkGetDeviceProcAddr(VkDevice device, const char* pName)
         return (PFN_vkVoidFunction) hkvkCreateDevice;
     }
 
+    if (procName == "vkDestroyDevice" && o_vkDestroyDevice)
+        return (PFN_vkVoidFunction) hkvkDestroyDevice;
+
     if (auto direct = StreamlineSwapchainFunction(pName, _ReturnAddress()))
         return direct;
 
     if (auto lowLatencyInput = LowLatencyInputHook(pName, orgFunc, _ReturnAddress()))
         return lowLatencyInput;
+
+    if (auto tracked = OpenSr::TrackVkFunction(device, pName))
+        return tracked;
 
     auto result = VulkanSpoofing::hkvkGetDeviceProcAddr(orgFunc, pName);
     if (result != VK_NULL_HANDLE)
@@ -1846,6 +1924,7 @@ void VulkanHooks::Hook(HMODULE vulkan1)
     FARPROC address = nullptr;
 
     o_vkCreateDevice = (PFN_vkCreateDevice) KernelBaseProxy::GetProcAddress_()(vulkan1, "vkCreateDevice");
+    o_vkDestroyDevice = (PFN_vkDestroyDevice) KernelBaseProxy::GetProcAddress_()(vulkan1, "vkDestroyDevice");
     o_vkCreateInstance = (PFN_vkCreateInstance) KernelBaseProxy::GetProcAddress_()(vulkan1, "vkCreateInstance");
     o_vkDestroyInstance = (PFN_vkDestroyInstance) KernelBaseProxy::GetProcAddress_()(vulkan1, "vkDestroyInstance");
 
@@ -1882,6 +1961,9 @@ void VulkanHooks::Hook(HMODULE vulkan1)
     if (o_vkCreateDevice != nullptr)
         DetourAttach(&(PVOID&) o_vkCreateDevice, hkvkCreateDevice);
 
+    if (o_vkDestroyDevice != nullptr)
+        DetourAttach(&(PVOID&) o_vkDestroyDevice, hkvkDestroyDevice);
+
     if (o_vkGetInstanceProcAddr != nullptr)
         DetourAttach(&(PVOID&) o_vkGetInstanceProcAddr, hkvkGetInstanceProcAddr);
 
@@ -1914,6 +1996,7 @@ void VulkanHooks::Hook(HMODULE vulkan1)
     {
         LOG_ERROR("Failed to hook Vulkan, error code: {:X}", detourResult);
         o_vkCreateDevice = nullptr;
+        o_vkDestroyDevice = nullptr;
         o_vkCreateInstance = nullptr;
         o_vkDestroyInstance = nullptr;
         o_vkGetInstanceProcAddr = nullptr;
@@ -1966,6 +2049,9 @@ void VulkanHooks::Unhook()
     if (o_vkCreateDevice != nullptr)
         DetourDetach(&(PVOID&) o_vkCreateDevice, hkvkCreateDevice);
 
+    if (o_vkDestroyDevice != nullptr)
+        DetourDetach(&(PVOID&) o_vkDestroyDevice, hkvkDestroyDevice);
+
     if (o_vkEnumeratePhysicalDevices != nullptr)
         DetourDetach(&(PVOID&) o_vkEnumeratePhysicalDevices, hkvkEnumeratePhysicalDevices);
 
@@ -2004,6 +2090,7 @@ void VulkanHooks::Unhook()
         o_WaitForPresentKHR = nullptr;
         o_WaitForPresent2KHR = nullptr;
         o_vkCreateDevice = nullptr;
+        o_vkDestroyDevice = nullptr;
         o_vkCreateInstance = nullptr;
         o_vkDestroyInstance = nullptr;
         o_vkGetInstanceProcAddr = nullptr;

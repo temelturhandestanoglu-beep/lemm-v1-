@@ -19,6 +19,7 @@
 #include <dlssnr/amd/AmdBridge.h>
 #include "upscalers/opennr_rr/OpenNrRrFeature_Dx12.h"
 #include "upscalers/opennr_rr/OpenNrRrFeature_Vk.h"
+#include "upscalers/opensr/OpenSrFeature_Vk.h"
 
 bool FeatureProvider_Vk::GetFeature(Upscaler upscaler, UINT handleId, NVSDK_NGX_Parameter* parameters,
                                     std::unique_ptr<IFeature_Vk>* feature)
@@ -83,6 +84,10 @@ bool FeatureProvider_Vk::GetFeature(Upscaler upscaler, UINT handleId, NVSDK_NGX_
             break;
         }
 
+    case Upscaler::OpenSr:
+        *feature = std::make_unique<OpenSrFeatureVk>(handleId, parameters);
+        break;
+
     case Upscaler::OpenNrRr:
         *feature = std::make_unique<OpenNrRrFeatureVk>(handleId, parameters);
 
@@ -112,6 +117,7 @@ bool FeatureProvider_Vk::GetFeature(Upscaler upscaler, UINT handleId, NVSDK_NGX_
         break;
     }
 
+    const bool requestedSr = upscaler == Upscaler::OpenSr;
     bool loaded = (*feature)->ModuleLoaded();
 
     if (!loaded)
@@ -127,7 +133,7 @@ bool FeatureProvider_Vk::GetFeature(Upscaler upscaler, UINT handleId, NVSDK_NGX_
     if (upscaler == Upscaler::DLSSD)
         upscaler = Upscaler::DLSS;
 
-    if (upscaler != Upscaler::OpenNrRr)
+    if (upscaler != Upscaler::OpenNrRr && !requestedSr && cfg.VulkanUpscaler.value_or_default() != Upscaler::OpenSr)
         cfg.VulkanUpscaler = upscaler;
 
     return loaded;
@@ -199,6 +205,13 @@ bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, V
 
     if (state.newBackend == Upscaler::Reset || dlssOnNonCapable)
         state.newBackend = cfg.VulkanUpscaler.value_or_default();
+
+    if (state.newBackend == Upscaler::OpenSr && rrFeature)
+    {
+        state.newBackend = Upscaler::Reset;
+        state.changeBackend[handleId] = false;
+        return true;
+    }
 
     // OpenRR only takes a Ray Reconstruction feature on the device made for it
     if (state.newBackend == Upscaler::OpenNrRr && contextData->changeBackendCounter == 0)
@@ -321,6 +334,11 @@ bool FeatureProvider_Vk::ChangeFeature(Upscaler upscaler, VkInstance instance, V
             if (contextData->feature->BridgeFailed())
             {
                 state.newBackend = Upscaler::FSR22;
+            }
+            else if (state.newBackend == Upscaler::OpenSr)
+            {
+                state.newBackend = Upscaler::FSR22;
+                ImGui::InsertNotification({ ImGuiToastType::Warning, 10000, "OpenSR Vulkan başlatılamadı. FSR 2.2 seçildi." });
             }
             else if (state.newBackend == Upscaler::OpenNrRr)
             {

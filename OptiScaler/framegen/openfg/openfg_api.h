@@ -5,7 +5,8 @@
  *
  * Per real frame, two recordings with the same slot (0..OFG_SLOTS-1, e.g. frame id % 4):
  *   1. OfgRecordFrameInputs: depth, motion vectors, HUD-less and UI are copied into the slot (on a list that runs
- *      while the game still owns them, e.g. where an FG prepare pass runs).
+ *      while the game still owns them, e.g. where an FG prepare pass runs). With `keep` they are not copied but read in
+ *      place by 2., recorded right after on the same list.
  *   2. OfgRecordGenerate: the backbuffer of the same frame, then the real-frame half of the algorithm and `count`
  *      generated frames between the previous real frame and this one, written to outputs[0..count-1].
  * Texture states are given by the host and left as given. Buffers of the runtime are released late (the runtime
@@ -32,6 +33,8 @@ extern "C" {
 
 #if defined(OPENFG_STATIC)   /* the runtime built into another module (OpenFG.asi) */
 #define OFG_API
+#elif !defined(_WIN32)       /* a shared library outside Windows */
+#define OFG_API __attribute__((visibility("default")))
 #elif defined(OPENFG_BUILD)
 #define OFG_API __declspec(dllexport)
 #else
@@ -39,7 +42,7 @@ extern "C" {
 #endif
 
 #define OFG_ABI_VERSION 2u
-#define OFG_RUNTIME_VERSION "0.1.4"
+#define OFG_RUNTIME_VERSION "0.1.5"
 #define OFG_SLOTS 4u
 #define OFG_MAX_GENERATED 5u   /* up to 6X */
 
@@ -68,6 +71,19 @@ typedef struct OfgVkDevice {
     void* physical_device;       /* VkPhysicalDevice */
     void* device;                /* VkDevice */
     void* get_device_proc_addr;  /* PFN_vkGetDeviceProcAddr for the device's functions; null: the Vulkan loader's */
+    /* optional (in `size`, added 2026-12): a Vulkan layer's chain. The instance-level functions (physical device
+       properties, features, extensions, vkGetDeviceProcAddr) come from get_instance_proc_addr(instance, ...) instead of
+       the loader's exports, which do not take the physical device a layer sees. Null: the loader's. */
+    void* get_instance_proc_addr;   /* PFN_vkGetInstanceProcAddr */
+    void* instance;                 /* VkInstance */
+    /* optional (in `size`, added 2026-12): 1 = the runtime may open a Vulkan instance and device of its own inside
+       OfgCreateVk, on the calling thread, to compile its kernels apart from the driver's profile for the game (the host's
+       Vulkan hooks let that thread's creates and destroys through); gone when it returns */
+    uint32_t own_instance;
+    uint32_t reserved;           /* 0: the tail padding of the struct before the next field, inside its `size` then */
+    uint32_t image_usage;           /* optional (added 2026-12): 1 = OfgVkImage.usage is filled in every image given. The
+                                       ones with SAMPLED (inputs, backbuffer) or STORAGE usage (outputs) are then read and
+                                       written in place through views instead of copied */
 } OfgVkDevice;
 
 /* Vulkan host: OfgTexture.resource (2D, mip 0 of layer 0) */
@@ -75,6 +91,7 @@ typedef struct OfgVkImage {
     uint64_t image;              /* VkImage */
     uint32_t format;             /* VkFormat (depth / stencil formats: the depth plane is read) */
     uint32_t width, height;      /* the image's size */
+    uint32_t usage;              /* VkImageUsageFlags it was made with; read only with OfgVkDevice.image_usage */
 } OfgVkImage;
 
 typedef void (*OfgLogFn)(int level /* 0 info, 1 warn, 2 error */, const char* message);
@@ -126,7 +143,10 @@ typedef struct OfgCreateInfo {
     struct { uint32_t format, width, height; } inputs[4];
     uint32_t render_width, render_height;
     uint32_t inputs_keep;        /* 1: OfgFrameInputs.keep will be 1 (no copies of those inputs made here that it saves) */
+    uint32_t inputs_late;        /* the bits OfgFrameInputs.late will have (the same) */
 } OfgCreateInfo;
+
+enum { OFG_LATE_DEPTH = 1, OFG_LATE_MV = 2, OFG_LATE_HUDLESS = 4, OFG_LATE_UI = 8 };
 
 typedef struct OfgFrameInputs {
     uint32_t size;               /* sizeof(OfgFrameInputs) */
@@ -144,6 +164,11 @@ typedef struct OfgFrameInputs {
                                     comes next on the same recording of command_list and nothing before it writes these
                                     textures or changes their states: they are read there, in place where their format
                                     and flags allow it, and nothing is recorded here. 0 = copied here */
+    uint32_t reserved;           /* 0: the tail padding of the struct before the next field, inside its `size` then */
+    uint32_t late;               /* optional (in `size`, added 2026-12), without keep: OFG_LATE_* bits, the textures nobody
+                                    writes, moves to another state or frees until the GPU is done with the generate of this
+                                    slot, on whatever list that is recorded (a host's own copies, one set per slot): read
+                                    there in place where their format and flags allow it, instead of copied here */
 } OfgFrameInputs;
 
 typedef struct OfgGenerateDesc {
@@ -198,6 +223,10 @@ OFG_API const char* OfgGetLastError(OfgContext* ctx);
  * device or instance (why: OfgGetLastError(null)), *out untouched. create_info / out: VkDeviceCreateInfo. */
 OFG_API OfgResult OfgPrepareVkDevice(void* physical_device, uint32_t instance_api_version, const void* create_info, void* out,
                                      void** setup);
+/* OfgPrepareVkDevice for a Vulkan layer: the physical device and the instance functions from vk (physical_device,
+ * get_instance_proc_addr and instance; device not read). Missing in runtimes before 2026-12 (look it up by name). */
+OFG_API OfgResult OfgPrepareVkDeviceChain(const OfgVkDevice* vk, uint32_t instance_api_version, const void* create_info, void* out,
+                                          void** setup);
 /* after the game's vkCreateDevice with the prepared info (device: the VkDevice, null when the create failed) */
 OFG_API OfgResult OfgFinishVkDevice(void* setup, void* device);
 OFG_API OfgResult OfgCreateVk(const OfgCreateInfo* info, const OfgVkDevice* vk, OfgContext** out);

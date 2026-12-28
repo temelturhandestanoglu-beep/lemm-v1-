@@ -918,6 +918,17 @@ static NVSDK_NGX_Result VULKAN_CreateFeature1Impl(VkDevice InDevice, VkCommandBu
             inited = deviceContext->Init(vkInstance, vkPD, InDevice, InCmdList, vkGIPA, vkGDPA, InParameters);
         }
 
+        // A missing or incompatible adapter, runtime or user DLL must not
+        // replace the user's VulkanUpscaler selection on the next launch.
+        if (!inited && deviceContext->GetUpscalerType() == Upscaler::OpenSr)
+        {
+            LOG_WARN("OpenSR Vulkan başlatılamadı. FSR 2.2 deneniyor.");
+            if (!FeatureProvider_Vk::GetFeature(Upscaler::FSR22, handleId, InParameters, &context.feature))
+                return discard();
+            deviceContext = context.feature.get();
+            inited = deviceContext->Init(vkInstance, vkPD, InDevice, InCmdList, vkGIPA, vkGDPA, InParameters);
+        }
+
         // OpenRR that does not start: Ray Reconstruction goes to what it had without it
         if (!inited && deviceContext->GetUpscalerType() == Upscaler::OpenNrRr)
         {
@@ -1053,6 +1064,11 @@ static NVSDK_NGX_Result VULKAN_ReleaseFeatureImpl(NVSDK_NGX_Handle* InHandle)
         {
             if (vkDeviceWaitIdle(device) == VK_SUCCESS)
                 context.pendingBridges.clear();
+            else if (context.feature && context.feature->GetUpscalerType() == Upscaler::OpenSr)
+            {
+                LOG_ERROR("OpenSR Vulkan: aygıtın boşta olduğu doğrulanamadı, kayıtlar korunuyor");
+                (void) context.feature.release();
+            }
         }
         if (!context.pendingBridges.empty())
         {
@@ -1228,6 +1244,10 @@ static NVSDK_NGX_Result VULKAN_EvaluateFeatureImpl(VkCommandBuffer InCmdList,
 
     auto upscaleResult = deviceContext->Evaluate(upscaleCmd, InParameters);
     DlssNr::VkSeam::After(InParameters);
+
+    // OpenSR tolerates two invalid extents. Only its third rejection requests FSR.
+    if (!upscaleResult && deviceContext->GetUpscalerType() == Upscaler::OpenSr)
+        return NVSDK_NGX_Result_Fail;
 
     if (upscaleResult)
         UpscalerInputsVk::UpscaleEnd(InCmdList, output);
