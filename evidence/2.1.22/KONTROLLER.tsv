@@ -205,10 +205,10 @@ menu/BenchmarkPanel222.h#149	SmallButton	 ButtonLabel	-	Measurement command (Ben
 menu/BenchmarkPanel222.h#168	Button	 Tr(u8"Ölçümü iptal et")	-	Measurement command (Benchmark222)
 menu/BenchmarkPanel222.h#182	Button	 Tr(u8"Sonucu kopyala")	-	Measurement command (Benchmark222)
 menu/BenchmarkPanel222.h#188	Button	 phase == Phase::Idle ? Tr(u8"Ölçümü başlat") : Tr(u8"Tekrar başlat")	-	Measurement command (Benchmark222)
-menu/Effective222.h#65	search.Draw	Inventory T("Find###find222", u8"Ara###find222"), -ImGui::GetFontSize() * 4	-	Read-only status search / pagination
-menu/Effective222.h#78	SmallButton	Inventory "<##prev222"	-	Read-only status search / pagination
-menu/Effective222.h#82	SmallButton	Inventory ">##next222"	-	Read-only status search / pagination
-menu/Effective222.h#115	CollapsingHeader	Draw T("Effective settings###status222",u8"Etkin ayarlar###status222")	-	Navigation only
+menu/Effective222.h#66	search.Draw	Inventory T("Find###find222", u8"Ara###find222"), -ImGui::GetFontSize() * 4	-	Read-only status search / pagination
+menu/Effective222.h#79	SmallButton	Inventory "<##prev222"	-	Read-only status search / pagination
+menu/Effective222.h#83	SmallButton	Inventory ">##next222"	-	Read-only status search / pagination
+menu/Effective222.h#130	CollapsingHeader	Draw T("Effective settings###status222",u8"Etkin ayarlar###status222")	-	Navigation only
 menu/menu_common.cpp#638	Checkbox	ConfigCheckbox label, &value	-	Caller binding via ConfigCheckbox
 menu/menu_common.cpp#663	Button	ShowResetButton buttonName.c_str()	-	One-shot command or navigation
 menu/menu_common.cpp#693	SliderScalar	SliderUInt label, ImGuiDataType_U32, v, &v_min, &v_max, format, flags	-	Caller binding via SliderUInt

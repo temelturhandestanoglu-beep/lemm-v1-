@@ -49,6 +49,7 @@ struct State {
 };
 namespace MenuLocale {const char* code="en"; const char* ActiveCode(){return code;}}
 namespace OpenFG {std::string Status(){return "C 2160p";}}
+namespace Nvngx_OpenFG {bool Generating(){return true;} float RealFps(){return 74.5f;}}
 namespace InputCommon {auto active_output(){return LowLatencyMode::XeLL;}}
 namespace DlssNr::AmdBridge {bool PersonRunning(){return false;}}
 namespace LemmyBench222 {
@@ -104,6 +105,8 @@ int main(){
    assert(c.OpenFGEnabled.value_as_chosen()==false && c.OpenFGEnabled.value()==true);
  }
  st.openFgActive=true;contains(draw(false),"A  ->  C 2160p");
+ st.activeFgInput=FGInput::NvngxFG; st.activeFgNvngx=FGNvngxReplacement::OpenFG;
+ contains(draw(false),"Real FPS 74.5"); st.activeFgInput=FGInput::Upscaler;
  c.MochizukiAco=true; monitor.Observe({epoch,tick,120,1,0,4,2,3,true});
  contains(draw(true),"Preparing (ACO requested)");
  c.DlssNrEnabled=false; contains(draw(false),"NR off");
@@ -138,7 +141,7 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['g++','-std=c++20','-pthread','-I',str(opti),'-I',str(imgui),'-I',str(tmp),'-x','c++','-',
                     *(str(imgui/('imgui'+name+'.cpp')) for name in ('','_widgets','_tables','_draw')),
                     '-o',str(out)],check=True,text=True,input=src.replace('#include "menu/Effective222.h"',
-                    (opti/'menu/Effective222.h').read_text(encoding='utf8').replace('#include <misc/FrameLimit.h>','')
+                    (opti/'menu/Effective222.h').read_text(encoding='utf-8-sig').replace('#include <misc/FrameLimit.h>','')
                      .replace('"Inventory222.inc"','"menu/Inventory222.inc"').replace('#pragma once','')))
     subprocess.run([str(out)],check=True,timeout=40)
 print('PASS actual ImGui 308px, 100/175%, keyboard, TR/EN, 50000 publications, 50000 reads, status and saved overrides')

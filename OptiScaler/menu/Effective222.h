@@ -1,4 +1,5 @@
-#pragma once
+﻿#pragma once
+#include <cstdio>
 #include <dlssnr/Status222.h>
 #include <dlssnr/backend/ContinuityReuse.h>
 #include <misc/FrameLimit.h>
@@ -10,7 +11,7 @@
 namespace Effective222
 {
 inline bool Turkish() { return std::string_view(MenuLocale::ActiveCode()) == "tr"; }
-inline const char* T(const char* english, const char8_t* tr)
+template<class Char> inline const char* T(const char* english, const Char* tr)
 {
     return Turkish() ? reinterpret_cast<const char*>(tr) : english;
 }
@@ -106,14 +107,29 @@ inline void Draw(Config& c, State& state, bool basic)
     const bool silver = c.MochizukiInt4.value_or_default();
     const bool confirmed = nr && v.valid && f.result && v.modelKnown && n.frames && !n.building && !n.failed;
     const bool open = state.openFgActive || state.activeFgNvngx == FGNvngxReplacement::OpenFG;
-    const auto engine = open ? std::string("OpenFG") : Show(state.activeFgOutput);
+    const bool native = state.activeFgInput == FGInput::NvngxFG;
+    std::string engine = open ? std::string("OpenFG") : Show(state.activeFgOutput);
+    if (native)
+    {
+        switch (state.activeFgNvngx)
+        {
+        case FGNvngxReplacement::None: engine = "DLSSG"; break;
+        case FGNvngxReplacement::Nukems: engine = "Nukem"; break;
+        case FGNvngxReplacement::Arturs: engine = "Enabler"; break;
+        case FGNvngxReplacement::FFX: engine = "FFX"; break;
+        case FGNvngxReplacement::Combo: engine = "Combo"; break;
+        case FGNvngxReplacement::OpenFG: engine = "OpenFG"; break;
+        default: engine = Unknown(); break;
+        }
+    }
     const char* model = !nr ? Switch(false) : v.modelKnown && n.building ?
         (c.MochizukiAco.value_or_default() ? T("Preparing (ACO requested)",u8"Hazırlanıyor (ACO istendi)") :
                                             T("Preparing",u8"Hazırlanıyor")) :
         !confirmed ? Unknown() : n.optimized ? "Silver Optimized" : n.small ? "Small Optimized" :
         T("Standard",u8"Standart");
     const bool more = ImGui::CollapsingHeader(T("Effective settings###status222",u8"Etkin ayarlar###status222"));
-    ImGui::TextWrapped("NR %s  /  FG %s  /  %s", model, engine.c_str(), Switch(c.IsFGEnabled()));
+    ImGui::TextWrapped("NR %s  /  FG %s  /  %s %s", model, engine.c_str(),
+                       T("Requested",u8"İstek"), Switch(c.IsFGEnabled()));
     auto warn = [](const char* text) { ImGui::TextWrapped("%s", text); };
     if (state.fgSettingsChanged) warn(T("FG changes require saving and a restart.",u8"FG değişikliği için kaydedip yeniden başlatın."));
     if (nr && v.modelKnown && n.failed) warn(T("NR failed. Check the model files.",u8"NR başarısız. Model dosyalarını kontrol edin."));
@@ -169,8 +185,10 @@ inline void Draw(Config& c, State& state, bool basic)
     ImGui::TextWrapped("%s %.1f  /  %s %.1f  /  %s %.1f", T("XeFG target",u8"XeFG hedefi"),
         c.FGXeFGFramerateTargetDMFG.value_or_default(), T("Global limit",u8"Genel sınır"), c.FramerateLimit.value_or_default(),
         T("Limiter target",u8"Sınırlayıcı hedefi"), FrameLimit::targetFps());
+    const float real = native && open && Nvngx_OpenFG::Generating() ? Nvngx_OpenFG::RealFps() : 0.f;
     auto& p = LemmyBench222::panel;
-    if (p.phase == LemmyBench222::Phase::Done && !p.worker.busy.load(std::memory_order_acquire) &&
+    if (real > 0.f) ImGui::TextWrapped("%s %.1f", T("Real FPS",u8"Gerçek FPS"), real);
+    else if (p.phase == LemmyBench222::Phase::Done && !p.worker.busy.load(std::memory_order_acquire) &&
         (p.worker.copy || p.worker.success))
         ImGui::TextWrapped("%s  %s", T("Last measurement",u8"Son ölçüm"), p.worker.summary.c_str());
     else warn(T("Real FPS unverified. Use Measurement.",u8"Gerçek FPS doğrulanmadı. Ölçüm'ü kullanın."));
