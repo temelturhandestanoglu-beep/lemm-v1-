@@ -18,6 +18,12 @@ assert present.index('Compose(back, backState, result') < present.index('mochizu
 assert 'LemmyBench222::ModelReady(bench)' in present
 assert 'LemmyBench222::ModelReady(bench)' in (opti/'dlssnr/amd/AmdBridge.cpp').read_text()
 assert (opti/'dlssnr/DlssNr_Menu.cpp').read_text().count('Divider222::Controls();') == 2
+vk = (opti / "hooks/Vulkan_Hooks.cpp").read_text()
+hook = vk[vk.index("VALIDATE_HOOK(hkvkQueuePresentKHR,"):vk.index("VALIDATE_HOOK(hkvkCreateSwapchainKHR,")]
+assert "const bool fgPresent = !dxgiBacked" in hook and "fg->OwnsSwapchain(" in hook
+assert hook.index("return FGOutputQueuePresent(") < hook.index("if (fgPresent)")
+vk_submit = hook[hook.index("ScopedFGCall fgCall"):hook.index("\n    }", hook.index("ScopedFGCall fgCall"))]
+assert "LemmyBench222::meter.Add(" in vk_submit, "native Vulkan never reports OpenFG inputs"
 cpp = r'''
 #include <misc/Benchmark222.h>
 #include <dlssnr/amd/Divider222.h>
@@ -42,7 +48,65 @@ bool Button(const char*) { return false; }
 }
 #include <menu/BenchmarkPanel222.h>
 using namespace LemmyBench222;
+// Compile the production Vulkan submission block. Replace only the clock and driver.
+constexpr int VK_SUCCESS = 0, VK_SUBOPTIMAL_KHR = 1, VK_ERROR_OUT_OF_DATE_KHR = -1;
+struct ScopedFGCall { ~ScopedFGCall() {} };
+struct PresentInfo { const void* const* pSwapchains; };
+struct Driver {
+    const char* provider = "OpenFG";
+    int queries=0, calls=0, status=VK_SUCCESS;
+    bool restart=false;
+    const char* Name(){++queries;return provider;}
+    int QueuePresent(int, PresentInfo*){
+        ++calls;
+        if (restart) {
+            assert(meter.Finish(nullptr));
+            assert(meter.Begin(Source::OpenInput,100));
+        }
+        return status;
+    }
+};
+int submit(Driver* fg, const void* handle, Tick stamp) {
+    const int queue=1;
+    PresentInfo localPresentInfo{&handle};
+    int result;
+    ''' + vk_submit.replace('LemmyBench222::Now()', 'stamp') + r'''
+    return result;
+}
+void vulkan(){
+    Driver d;
+    Samples results;
+    Tick t=100+Settle;
+    const auto presentVk=[&]{ t+=10000; assert(submit(&d,&d,t)==d.status); };
+    presentVk();
+    assert(meter.Begin(Source::Open,100));
+    presentVk();
+    assert(!d.queries && d.calls==2 && meter.Finish(&results) && !results.run.count);
+    assert(meter.Begin(Source::OpenInput,100));
+    presentVk();
+    d.status=VK_SUBOPTIMAL_KHR;
+    presentVk();
+    d.status=VK_ERROR_OUT_OF_DATE_KHR;
+    presentVk();
+    d.status=VK_SUCCESS;
+    presentVk();
+    d.provider="FSR-FG";
+    presentVk();
+    d.provider="OpenFG";
+    presentVk();
+    presentVk();
+    assert(meter.Finish(&results) && results.run.count==2 && results.run.unknown==2);
+    assert(results.run.dropped==2 && results.run.elapsed==20000 && !results.Summarize().totalFps);
+    assert(meter.Begin(Source::OpenInput,100));
+    d.restart=true;
+    presentVk();
+    d.restart=false;
+    presentVk();
+    assert(meter.Finish(&results) && !results.run.count);
+    std::cout<<"PASS native Vulkan OpenFG input, no inferred output, provider fallback, failed and late presents\n";
+}
 int main(){
+    vulkan();
     Meter m; Samples s;
     const auto t=Settle+100;
     assert(!m.Active() && Duration==90000000 && Settle==3000000);
@@ -207,7 +271,7 @@ void RunPending(){assert(pending);pending(nullptr,job);pending=nullptr;}
 with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp)/'bench'
     (Path(tmp)/'windows.h').write_text(win)
-    subprocess.run(['g++','-std=c++20','-x','c++','-O2','-Wall','-Wextra','-Werror','-pthread','-no-pie',
+    subprocess.run(['g++','-std=c++20','-x','c++','-O2','-Wall','-Wextra','-Wformat-security','-Werror','-pthread','-no-pie',
                     '-fsanitize=address,undefined','-fno-sanitize-recover=all','-I',tmp,'-I',str(opti),'-','-o',str(exe)],
                     input=cpp,text=True,check=True)
     subprocess.run([exe],check=True,timeout=60)

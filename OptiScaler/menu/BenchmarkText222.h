@@ -13,9 +13,14 @@ inline std::string Text(const Report& r)
     std::string out;
     const auto line = [&](const auto* format, auto... values)
     {
-        char buffer[384];
-        std::snprintf(buffer, sizeof(buffer), Tr(format), values...);
-        out += buffer;
+        if constexpr (sizeof...(values) == 0)
+            out += Tr(format);
+        else
+        {
+            char buffer[384] {};
+            std::snprintf(buffer, sizeof(buffer), Tr(format), values...);
+            out += buffer;
+        }
         out += "\n";
     };
     if (r.host)

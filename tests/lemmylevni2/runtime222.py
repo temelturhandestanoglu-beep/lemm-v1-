@@ -379,7 +379,7 @@ def check_build(sr, fg, out):
 
     # Never copy a loader into the package. An SDK-only host may lack a Vulkan runtime.
     loader = next((file for file in (Path(os.environ["SystemRoot"])/"System32/vulkan-1.dll",
-                                     sdk/"Bin/vulkan-1.dll") if file.is_file()), None)
+                                     sdk/"Bin/vulkan-1.dll", sdk/"runtime/x64/vulkan-1.dll") if file.is_file()), None)
     if loader is None:
         raise RuntimeError("Vulkan loader required for dynamic ABI verification")
     vulkan = ct.WinDLL(str(loader))

@@ -15,6 +15,7 @@
 #include <framegen/reprojection/Reprojection_Vk.h>
 #include <fsr4/FSR4DriverProviderVk.h>
 
+#include <misc/Benchmark222.h>
 #include <misc/FrameLimit.h>
 #include <misc/DeferredRelease.h>
 #include "Reflex_Hooks.h"
@@ -1340,7 +1341,20 @@ static VkResult hkvkQueuePresentKHR(VkQueue queue, const VkPresentInfoKHR* pPres
     if (fgPresent)
     {
         ScopedFGCall fgCall {};
+        // Capture the run before queueing. Vulkan's FFX input is one game frame,
+        // regardless of how many extra presents the output queue might submit.
+        const auto ticket = LemmyBench222::meter.Token();
+        const bool measuring = LemmyBench222::Meter::Kind(ticket) == LemmyBench222::Source::OpenInput;
+        const char* provider = measuring ? fg->Name() : nullptr;
+        const bool open = provider && LemmyBench222::Identify(provider, "input") == LemmyBench222::Source::OpenInput;
         result = fg->QueuePresent(queue, &localPresentInfo);
+        if (measuring)
+        {
+            const bool accepted = open && (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR);
+            const auto* producer = reinterpret_cast<const void*>(localPresentInfo.pSwapchains[0]);
+            LemmyBench222::meter.Add(ticket, LemmyBench222::Source::OpenInput, accepted ? producer : nullptr,
+                                     LemmyBench222::Now(), -1, 3);
+        }
     }
     else
     {

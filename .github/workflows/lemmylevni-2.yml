@@ -95,12 +95,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
-      - name: 2.1.22 Windows proxy, crash log, device loss and comparison line
+      - name: 2.1.22 Windows proxy, crash log and device loss
         shell: cmd
         run: |
           python -X utf8 -IB tests/lemmylevni2/stability_win222.py || exit /b 1
-          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\divider222_warp.cpp /Fe:"%RUNNER_TEMP%\divider222.exe" || exit /b 1
-          "%RUNNER_TEMP%\divider222.exe" || exit /b 1
       - name: OptiScaler 1379 - narrow Windows thread and nested fiber
         shell: cmd
         run: python -X utf8 -I -B tests/lemmylevni2/stack218.py || exit /b 1
@@ -596,6 +594,15 @@ jobs:
       - name: 2.1.14 D3D12 debug katmani (DirectX Agility SDK 1.615.1, imzali, yalniz test)
         shell: pwsh
         run: tools\warp214-agility.ps1
+      - name: 2.1.22 comparison line with Agility debug layer and GPU validation
+        shell: cmd
+        env:
+          WARP214_REQUIRE_GBV: '1'
+        run: |
+          mkdir "%RUNNER_TEMP%\divider222\D3D12" || exit /b 1
+          copy /y "%WARP214_AGILITY_DIR%\*.dll" "%RUNNER_TEMP%\divider222\D3D12\" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\divider222_warp.cpp /Fe:"%RUNNER_TEMP%\divider222\divider222.exe" || exit /b 1
+          "%RUNNER_TEMP%\divider222\divider222.exe" || exit /b 1
       - name: 2.1.17 frame generation's motion repair under the debug layer and GPU-based validation
         if: ${{ !cancelled() }}
         shell: cmd
