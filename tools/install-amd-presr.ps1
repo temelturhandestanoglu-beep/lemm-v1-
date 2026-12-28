@@ -365,6 +365,7 @@ $activeBackend = 'mochizuki'
 foreach ($item in @('MochizukiNrRuntime.dll','dlssnr-amd','OptiScaler.ini')) {
     if (-not (Test-Path -LiteralPath (Join-Path $release $item))) { Fail "Missing $item" }
 }
+$packageIndex = Get-LmPackageIndex $release
 $nrCopies = @()
 if ((Split-Path -Leaf $PSScriptRoot) -eq 'kurulum') {
     $nrCopies = @(& (Join-Path $PSScriptRoot 'NrCopies.ps1') -PackageRoot $release)
@@ -674,6 +675,9 @@ if (Test-Path -LiteralPath $mzDll -PathType Leaf) {
         }
     }
     function Install-MochizukiFile([string]$src, [string]$rel) {
+        # Alias targets use a listed source, even when the target is absent from the ZIP.
+        $sourceName = $src.Substring($release.Length + 1).Replace('\','/')
+        if ($null -ne $packageIndex -and !$packageIndex.ContainsKey($sourceName)) { return }
         $dest = Join-Path $game $rel
         Assert-InstallPath $dest
         $expected = Get-Sha256 $src

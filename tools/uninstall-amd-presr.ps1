@@ -197,7 +197,7 @@ function Get-MochizukiPackageFiles([string]$root) {
         $rel = $Matches[2]
         if ($rel -match '(^|[\\/])\.\.([\\/]|$)') { continue }
         if ($rel -match '^OptiScaler[\\/]') {
-            if (-not $tracked -or $dependencyPaths -notcontains $rel.Substring(11)) { continue }
+            if (-not $tracked -or $dependencyPaths -notcontains $rel.Substring(11).Replace('/','\')) { continue }
         }
         if ($rel -match '\.bin$') {
             if (-not $tracked -or $rel -notmatch '^dlssnr-amd[\\/](dlssnr(-small)?|(aco|int4(-ultra|-performance)?)[\\/].+)\.bin$') { continue }

@@ -322,6 +322,8 @@ function KlasorKopyala([string]$kaynak, [string]$goreliHedef) {
     if (-not (Test-Path -LiteralPath $kaynak -PathType Container)) { return }
     Get-ChildItem -LiteralPath $kaynak -Recurse -File | ForEach-Object {
         $ic = $_.FullName.Substring($kaynak.Length).TrimStart('\', '/')
+        $ad = $_.FullName.Substring($paket.Length + 1).Replace('\','/')
+        if ($null -ne $paketDizini -and !$paketDizini.ContainsKey($ad)) { return }
         if (AktifDosya $ic) { Kopyala $_.FullName (Join-Path $goreliHedef $ic) }
     }
 }
@@ -436,6 +438,7 @@ if (-not $secilenApi) {
 $kopru = "$secilenApi.dll"
 Yaz "Köprü: x86\$kopru -> oyun klasörü, 64-bit taraf: OptiScaler64\" 'Green'
 
+$paketDizini = Get-LmPackageIndex $paket
 $nrCopies = @(& (Join-Path $PSScriptRoot 'NrCopies.ps1') -PackageRoot $paket)
 $h = 'OptiScaler64'
 # Kayıt, önceki kurulumların kaydıyla birleşir: KALDIR ilk kurulumun yedeğini ve INI'yi kimin oluşturduğunu bilmeli.
@@ -458,7 +461,10 @@ if (Test-Path -LiteralPath $kayit -PathType Leaf) {
             $kurulanlar.Add($s.Substring(6))
         }
         elseif ($s -like 'guncelleme=?*') { $guncellemeler.Add($s.Substring(11)) }
-        elseif ($s -match '^ozet=([a-f0-9]{64}) \*(.+)$') { $ozetler[$Matches[2]] = $Matches[1] }
+        elseif ($s -match '^ozet=([a-f0-9]{64}) \*(.+)$') {
+            if ($ozetler.ContainsKey($Matches[2])) { Hata 'Aynı dosya için birden fazla kurulum özeti var.' }
+            $ozetler.Add($Matches[2], $Matches[1])
+        }
     }
 }
 $mevcutProxy = Join-Path $oyun $kopru
@@ -483,7 +489,9 @@ foreach ($ad in 'OptiScalerDx9Host.exe','OptiScaler.dll','MochizukiNrRuntime.dll
 Kopyala (Join-Path $paket 'x86\OptiScalerDx9Host.exe') "$h\OptiScalerDx9Host.exe"
 Kopyala (Join-Path $paket 'OptiScaler.dll') "$h\OptiScaler.dll"
 KlasorKopyala (Join-Path $paket 'OptiScaler') "$h\OptiScaler"
-Get-ChildItem -LiteralPath (Join-Path $paket 'OptiScaler') -Filter '*.dll' -File | Where-Object { AktifDosya $_.Name } | ForEach-Object { Kopyala $_.FullName "$h\$($_.Name)" }
+Get-ChildItem -LiteralPath (Join-Path $paket 'OptiScaler') -Filter '*.dll' -File | Where-Object {
+    (AktifDosya $_.Name) -and ($null -eq $paketDizini -or $paketDizini.ContainsKey("OptiScaler/$($_.Name)"))
+} | ForEach-Object { Kopyala $_.FullName "$h\$($_.Name)" }
 
 Kopyala (Join-Path $paket 'MochizukiNrRuntime.dll') "$h\MochizukiNrRuntime.dll"
 KlasorKopyala (Join-Path $paket 'dlssnr-amd') "$h\dlssnr-amd"
@@ -523,6 +531,18 @@ if (!$kayitliMotor -or $kayitliMotor -notmatch ('^' + [regex]::Escape($secim) + 
     IniYaz $ini 'DlssNr' ([ordered]@{ NrBackend = $secim })
 }
 
+# One bridge per game. Retire only a previous recorded, unchanged proxy,
+# within the same undo journal as activation. Preserve its backup history.
+foreach ($eski in 'd3d9.dll','dxgi.dll','opengl32.dll') {
+    if ($eski -eq $kopru -or !$onceki.ContainsKey($eski) -or !$ozetler.ContainsKey($eski)) { continue }
+    $yol = Join-Path $oyun $eski
+    if ([IO.File]::Exists($yol)) {
+        Yazilabilir $yol -SadeceYol
+        if ((Sha256 $yol) -ne $ozetler[$eski]) { continue }
+        Set-LmTarget $yol -Remove -Expected $ozetler[$eski]
+    }
+    $ozetler.Remove($eski)
+}
 # Activate the bridge only after the matching host and runtime have been verified.
 Kopyala (Join-Path $paket "x86\$kopru") $kopru
 # Preserve the original digest across later user edits. Upgrading must not claim those edits.

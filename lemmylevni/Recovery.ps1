@@ -13,6 +13,39 @@ function Get-LmHash([string]$Path, [switch]$Persist) {
         finally { $fs.Dispose() }
     } finally { $sha.Dispose() }
 }
+# Both packaged installers use the same source list. Do not sweep a reused
+# extraction folder into a game. The source-only workers have no distribution.
+function Get-LmPackageIndex([string]$Root) {
+    $index = Join-Path $Root 'SHA256SUMS.txt'
+    if (![IO.File]::Exists($index)) {
+        if ((Split-Path -Leaf $PSScriptRoot) -ne 'kurulum') { return $null }
+        throw 'SHA256SUMS.txt eksik. ZIP dosyasını boş bir klasöre yeniden çıkarın.'
+    }
+    $listed = @{}
+    foreach ($line in [IO.File]::ReadAllLines($index)) {
+        if ($line -notmatch '^([a-f0-9]{64}) \*([A-Za-z0-9_./-]+)$') { throw 'SHA256SUMS.txt satırı geçersiz.' }
+        $hash = $Matches[1]
+        $name = $Matches[2]
+        if ($name -match '(^|/)(\.*|[^/]*\.)(/|$)' -or $listed.ContainsKey($name)) {
+            throw "Geçersiz veya yinelenen paket yolu: $name"
+        }
+        $listed.Add($name,$hash)
+        if ($name -notmatch '^(?:OptiScaler|dlssnr-amd|openfg|opensr|x86)/|^[^/]+\.dll$') { continue }
+        $path = Join-Path $Root $name
+        Assert-LmPath $path $Root
+        if (![IO.File]::Exists($path) -or (Get-LmHash $path) -ne $hash) {
+            throw "Paket dosyası eksik veya bozuk: $name"
+        }
+    }
+    # Exact path set of the full 2.1.21 ZIP, excluding SHA256SUMS.txt itself.
+    # Stable across rebuilds. A truncated map must not silently skip a shader.
+    [string[]]$names = @($listed.Keys)
+    [Array]::Sort($names,[StringComparer]::Ordinal)
+    $layout = 'de0eaa8ed46c5cd127689ec4457de1ba6fb85878b4952d8fc5950f3844a468c9'
+    if ((Get-LmDigest ($names -join [char]10)) -ne $layout) { throw 'Paket dosya listesi 2.1.21 ile eşleşmiyor.' }
+    return $listed
+}
+
 function Get-LmDigest([string]$Text) {
     $sha = [Security.Cryptography.SHA256]::Create()
     try { return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Text))).Replace('-','') }
