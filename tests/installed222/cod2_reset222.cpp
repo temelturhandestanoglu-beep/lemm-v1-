@@ -202,7 +202,7 @@ int wmain(int argc, wchar_t** argv)
             samples.push_back(end - begin);
             if (!j)
                 first = begin;
-            if (!firstAck && s.bridged > start.bridged)
+            if (!firstAck && s.bridged > start.bridged + unsigned(ex && stage == 0))
                 firstAck = end;
             Require(s.native == warm.native && s.width == mode.w && s.height == mode.h && (s.state & StateHooked),
                     "native fallback, unhooked or wrong dimensions");

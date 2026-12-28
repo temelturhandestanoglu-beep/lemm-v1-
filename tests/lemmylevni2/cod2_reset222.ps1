@@ -20,7 +20,7 @@ $testDir = Join-Path ([IO.Path]::GetTempPath()) ('cod2-' + [guid]::NewGuid().ToS
 [void][IO.Directory]::CreateDirectory($testDir)
 Write-Host "DX9 application, timings and logs at $testDir"
 $client = Join-Path $testDir 'CoD2SP_s.exe'
-& cl /nologo /std:c++20 /utf-8 /EHsc /O2 /MT /W4 (Join-Path $PSScriptRoot 'cod2_reset222.cpp') "/Fe:$client" "/Fo:$testDir\cod2.obj" /link user32.lib
+& cl /nologo /std:c++20 /utf-8 /EHsc /O2 /MT /W4 (Join-Path $PSScriptRoot '../installed222/cod2_reset222.cpp') "/Fe:$client" "/Fo:$testDir\cod2.obj" /link user32.lib
 if ($LASTEXITCODE -ne 0) { throw 'x86 build failed' }
 
 function Verify-Installed([string]$Source,[string]$Destination) {
@@ -81,6 +81,7 @@ foreach ($case in 'classic','ex') {
     $out = Join-Path $game 'result.txt'
     $err = Join-Path $game 'errors.txt'
     $proc = Start-Process -WorkingDirectory $game -FilePath $app -PassThru -ArgumentList @($case,$Frames,$Rounds) -RedirectStandardOutput $out -RedirectStandardError $err
+    [void]$proc.Handle  # Keep the process handle until PS 5.1 has read the exit code.
     if (!$proc.WaitForExit([int](150000 + 1000 * $Frames * $Rounds))) {
         $proc.Kill()
         throw "D3D9 $case test timeout"

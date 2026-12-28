@@ -4,6 +4,7 @@
 #include <dlssnr/amd/Divider222.h>
 #endif
 #include <memory>
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <mutex>
@@ -77,8 +78,14 @@ struct Network
     void InvalidateHistory() { ++invalidations; }
     void Invalidate() { ++invalidations; }
 };
+std::atomic<bool> resetHistoryDx9 { false };
 struct Context
 {
+    struct Flow { int resets = 0; void Reset() { ++resets; } };
+    Flow storage, *f5 = &storage;
+    unsigned flowFrames = 40, dx9History = 0;
+    bool sceneReadbackPending = true, f5WasValid = true;
+    void InvalidateNrHistory() { ++dx9History; }
     std::unique_ptr<AmdPreSr::GoruntuKoruma> koruma = std::make_unique<AmdPreSr::GoruntuKoruma>(1);
     std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(1);
     std::unique_ptr<Network> mochizuki = std::make_unique<Network>();
@@ -147,6 +154,19 @@ int main()
         if (probe.frame(&screen) || divider.Consume() || divider.last != Divider222::Status::Geometry) return 13;
         divider.Set(false, .5f);
         PresentOutput::current.space.dxgiColorSpace = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+    }
+#endif
+#if __has_include(<dlssnr/Status222.h>)
+    {
+        Context c;
+        Desc screen;
+        resetHistoryDx9.store(true);
+        screen.Width = 0;
+        if (c.frame(&screen) || !resetHistoryDx9 || c.dx9History) return 14;
+        screen = {};
+        if (!c.frame(&screen) || resetHistoryDx9 || c.flowFrames || c.sceneReadbackPending ||
+            c.f5WasValid || c.storage.resets != 1 || c.dx9History != 1 || c.resets) return 15;
+        if (!c.frame(&screen) || c.storage.resets != 1 || c.dx9History != 1 || c.resets) return 16;
     }
 #endif
     int stale = 0, wrongResume = 0, falsePositive = 0, repeated = 0;
