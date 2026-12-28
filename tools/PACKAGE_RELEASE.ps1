@@ -411,13 +411,6 @@ if ($ini -notmatch '(?m)^\[AmdLook\]') { $ini += $amdLookBlock }
 if ($ini -notmatch '(?m)^\[AmdRtgi\]') { $ini += $amdRtgiBlock }
 [IO.File]::WriteAllText((Join-Path $stage 'OptiScaler.ini'), $ini, [Text.UTF8Encoding]::new($false))
 
-$rtgiSrc = Join-Path $root 'package-amd-presr/experimental_lighting'
-if (Test-Path $rtgiSrc) {
-    $rtgiDst = Join-Path $stage 'experimental_lighting'
-    New-Item -ItemType Directory -Path $rtgiDst -Force | Out-Null
-    Get-ChildItem -LiteralPath $rtgiSrc -File | Copy-Item -Destination $rtgiDst -Force
-}
-
 # Package the matching local adapter and shaders. The upstream ASI and its hosts use a different ABI.
 $mz = Join-Path $root 'exports/mochizuki-runtime'
 $mzFiles = @('MochizukiNrRuntime.dll', 'dlssnr-amd/shaders/renodx/renodx_v6_linearize.spv',
