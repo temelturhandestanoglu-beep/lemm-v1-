@@ -492,7 +492,7 @@
 { "Edge fill mode", "Kenar doldurma modu" },
 { "Edge-aware", "Kenara duyarlı" },
 { "Edit pass", "Düzenlenecek geçiş" },
-{ "Edit strength", "Gücü düzenle" },
+{ "Edit strength", "Düzenleme gücü" },
 { "Editing a pass does not change the pass count. Following pass 1 links style, local tone,\nstructure, skin and mask. Transfer, colour and intensity remain independent.", "Geçişi düzenlemek geçiş sayısını değiştirmez. İlk geçişi izle ayarı stil, yerel ton,\nyapı, ten ve maskeyi bağlar. Aktarım, renk ve yoğunluk bağımsız kalır." },
 { "Emissive pass only", "Yalnızca ışık yayan yüzeylerin geçişi" },
 { "Enable", "Etkinleştir" },
