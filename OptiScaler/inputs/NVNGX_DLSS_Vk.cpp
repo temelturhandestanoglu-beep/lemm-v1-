@@ -961,6 +961,14 @@ static NVSDK_NGX_Result VULKAN_CreateFeature1Impl(VkDevice InDevice, VkCommandBu
     return discard();
 }
 
+static NVSDK_NGX_Result FinishVulkanCreate(NVSDK_NGX_Result result, NVSDK_NGX_Feature InFeatureID,
+                                           NVSDK_NGX_Handle** OutHandle)
+{
+    if (result == NVSDK_NGX_Result_Success && OutHandle && *OutHandle)
+        Fault222::journal.Feature(GetTickCount64(), 13, static_cast<unsigned>(InFeatureID), (*OutHandle)->Id, true);
+    return result;
+}
+
 NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice, VkCommandBuffer InCmdList,
                                                                NVSDK_NGX_Feature InFeatureID,
                                                                NVSDK_NGX_Parameter* InParameters,
@@ -968,9 +976,7 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice
 {
     const auto result = Util::RunWithStackHeadroom(
         [&] { return VULKAN_CreateFeature1Impl(InDevice, InCmdList, InFeatureID, InParameters, OutHandle); });
-    if (result == NVSDK_NGX_Result_Success && OutHandle && *OutHandle)
-        Fault222::journal.Feature(GetTickCount64(), 13, static_cast<unsigned>(InFeatureID), (*OutHandle)->Id, true);
-    return result;
+    return FinishVulkanCreate(result, InFeatureID, OutHandle);
 }
 
 static NVSDK_NGX_Result VULKAN_CreateFeatureImpl(VkCommandBuffer InCmdBuffer,
@@ -989,7 +995,7 @@ static NVSDK_NGX_Result VULKAN_CreateFeatureImpl(VkCommandBuffer InCmdBuffer,
         else
             LOG_ERROR("Creating modded DLSSG feature failed: {:X}", (UINT) result);
 
-        return result;
+        return FinishVulkanCreate(result, InFeatureID, OutHandle);
     }
     else if (InFeatureID != NVSDK_NGX_Feature_SuperSampling && InFeatureID != NVSDK_NGX_Feature_RayReconstruction)
     {
@@ -1000,10 +1006,11 @@ static NVSDK_NGX_Result VULKAN_CreateFeatureImpl(VkCommandBuffer InCmdBuffer,
             auto result = Util::RunWithStackHeadroom(
                 [&] { return NVNGXProxy::VULKAN_CreateFeature()(InCmdBuffer, InFeatureID, InParameters, OutHandle); });
             LOG_INFO("VULKAN_CreateFeature result for ({0}): {1:X}", (int) InFeatureID, (UINT) result);
-            return result;
+            return FinishVulkanCreate(result, InFeatureID, OutHandle);
         }
     }
 
+    // CreateFeature1 records its own success, including this fallback.
     return NVSDK_NGX_VULKAN_CreateFeature1(vkDevice, InCmdBuffer, InFeatureID, InParameters, OutHandle);
 }
 

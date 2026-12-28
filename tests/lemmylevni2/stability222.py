@@ -189,3 +189,73 @@ int main() {
 }
 ''')
 print('PASS exception and removal records, context age, 80000 parallel feature notes')
+
+# Compile both actual entry points and legacy dispatch. The device-specific
+# implementation and providers stand in for GPU work. Inspect the real ring.
+vk = (opti/'inputs/NVNGX_DLSS_Vk.cpp').read_text()
+probe(r'''
+#include <cassert>
+#include <string>
+#include "misc/Fault222.h"
+#define NVSDK_NGX_API
+#define LOG_INFO(...) ((void)0)
+#define LOG_ERROR(...) ((void)0)
+#define LOG_FUNC() ((void)0)
+using VkDevice = int;
+using VkCommandBuffer = int;
+using NVSDK_NGX_Feature = unsigned;
+using NVSDK_NGX_Result = unsigned;
+struct NVSDK_NGX_Parameter {};
+struct NVSDK_NGX_Handle { unsigned Id; };
+constexpr unsigned NVSDK_NGX_Result_Success = 1, NVSDK_NGX_Feature_FrameGeneration = 2;
+constexpr unsigned NVSDK_NGX_Feature_SuperSampling = 3, NVSDK_NGX_Feature_RayReconstruction = 4;
+int vkDevice, vkInstance, vkPD, vkGIPA, vkGDPA;
+unsigned result = 1, route = 0;
+bool proxy = true;
+unsigned GetTickCount64() { return 30; }
+namespace Fault222 { Journal journal; }
+namespace Util { template<class F> auto RunWithStackHeadroom(F fn) { return fn(); } }
+struct Config {
+    struct Flag { bool value_or_default() {return true;} } DLSSEnabled;
+    static Config* Instance() { static Config c; return &c; }
+};
+namespace Nvngx_FG {
+    bool isVulkanAvailable() { return true; }
+    unsigned VULKAN_CreateFeature(int,unsigned,NVSDK_NGX_Parameter*, NVSDK_NGX_Handle**) {route=1; return result;}
+}
+namespace NVNGXProxy {
+    bool InitVulkan(int,int,int,int,int) {return proxy;}
+    unsigned create(int,unsigned,NVSDK_NGX_Parameter*,NVSDK_NGX_Handle**) {route=2; return result;}
+    auto VULKAN_CreateFeature() { return &create; }
+}
+unsigned VULKAN_CreateFeature1Impl(int,int,unsigned,NVSDK_NGX_Parameter*,NVSDK_NGX_Handle**) {
+    route=3; return result;
+}
+''' + body(vk, 'static NVSDK_NGX_Result FinishVulkanCreate(', 'static NVSDK_NGX_Result VULKAN_ReleaseFeatureImpl(') + r'''
+int main() {
+    auto& log = Fault222::journal;
+    NVSDK_NGX_Handle handle{72};
+    for (unsigned feature : {2u, 8u, 3u, 4u, 9u}) {
+        proxy = feature != 9;
+        auto create = [feature](NVSDK_NGX_Handle** out){
+            return NVSDK_NGX_VULKAN_CreateFeature(1,feature,nullptr,out);
+        };
+        const auto before = log.last.load();
+        NVSDK_NGX_Handle* out = nullptr;
+        result=1;
+        assert(create(nullptr)==1 && create(&out)==1 && log.last==before);
+        out=&handle;
+        result=5;
+        assert(create(&out)==5 && log.last==before);
+        result=1;
+        assert(create(&out)==1 && log.last==before+1);
+        assert(route==(feature==2 ? 1u : feature==8 ? 2u : 3u));
+        Fault222::Line line;
+        log.Format(line,false,50,1,2,0,0,0,0);
+        assert(std::string(line.data,line.size).ends_with("+ api=13 id=72 feature="+std::to_string(feature)+"\r\n"));
+    }
+    NVSDK_NGX_Handle* out=&handle;
+    assert(NVSDK_NGX_VULKAN_CreateFeature1(0,1,9,nullptr,&out)==1 && log.last==6);
+}
+''')
+print('PASS Vulkan FG, passthrough, SR, RR, fallback and direct creation each recorded once, null and failure skipped')
