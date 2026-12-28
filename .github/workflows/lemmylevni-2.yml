@@ -1120,20 +1120,25 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$PACKAGE_ID" > "$RUNNER_TEMP/package.json"
           python -X utf8 - "$out" "$RUNNER_TEMP/package.json" "$ZIP_SHA" <<'CHECK'
+          from datetime import datetime, timezone, timedelta
           import json, os, pathlib, sys
           archive, metadata, digest = sys.argv[1:]
           package = json.loads(pathlib.Path(metadata).read_text(encoding="utf-8"))
           run = package["workflow_run"]
           if str(run["id"]) != os.environ["GITHUB_RUN_ID"] or run["head_sha"] != os.environ["GITHUB_SHA"]:
               raise SystemExit("Artifact is from another run or commit")
+          if run["head_branch"] != os.environ["GITHUB_REF_NAME"] or run["head_branch"] != "work/lemmylevni-2.1.22":
+              raise SystemExit("Artifact is from another branch")
           if str(package["id"]) != os.environ["PACKAGE_ID"] or package["name"] != os.environ["TEST"]:
               raise SystemExit("Wrong artifact id or name")
-          if package["digest"] != "sha256:" + digest or package["expired"]:
+          expiry = datetime.fromisoformat(package["expires_at"].replace("Z", "+00:00"))
+          if package["digest"] != "sha256:" + digest or package["expired"] is not False or expiry <= datetime.now(timezone.utc):
               raise SystemExit("Artifact digest mismatch or expired download")
           if package["size_in_bytes"] != pathlib.Path(archive).stat().st_size:
               raise SystemExit("Unexpected archive size")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as report:
-              print(f"İndirilen ZIP {package['size_in_bytes']} bayt. İndirme süresi {package['expires_at']} tarihinde doluyor.", file=report)
+              until = expiry.astimezone(timezone(timedelta(hours=3)))
+              print(f"İndirilen ZIP {package['size_in_bytes']} bayt. Türkiye saatiyle {until:%d.%m.%Y %H:%M:%S} tarihine kadar indirilebilir.", file=report)
           CHECK
           python -X utf8 -B tools/zip-denetim.py "$out" "$RUNNER_TEMP/onceki.zip"
           python -X utf8 -B tests/lemmylevni2/sade217.py --download "$out" "$RUNNER_TEMP/out/$TEST.zip"
