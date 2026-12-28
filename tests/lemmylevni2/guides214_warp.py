@@ -87,6 +87,7 @@ PRELUDE = r'''
 #include "warp214.h"
 #include "PresentShaders212.h"
 #include "FrameReferences216.h"
+#include "../Status222.h"
 #include <functional>
 #include <utility>
 #include <memory>
@@ -489,7 +490,10 @@ static void Sequence(Warp214::Gpu& g, const char* name, UINT w, UINT h, DXGI_FOR
     auto resetSize = [&]() {
         const UINT before = b.boil.resets;
         a.ResetSize();
+        const auto generation = DlssNr::Status222::monitor.Ticket();
         b.ResetSize();
+        if (DlssNr::Status222::monitor.Ticket() != generation + 1)
+            Warp214::Fail("ResetSize must expire the previous status sample exactly once");
         if (b.boil.resets != before + 1)
             Warp214::Fail("ResetSize must invalidate Boiling Filter history exactly once");
     };

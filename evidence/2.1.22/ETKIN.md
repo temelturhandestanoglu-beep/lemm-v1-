@@ -22,3 +22,5 @@ NR, UP, FG, IMG, UI ve ADV aynı salt okunur özeti açar. Temel görünüm ağ,
 ## Windows başlığı
 
 [0d9d80e7 Windows derlemesi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52401406482/job/162090523310) C2062 ile durdu. Windows SDK `small` adını `char` olarak açıyor. Aynı makro ile hata yerelde tekrarlandı. Geri bildirim alanının adı `smallOptimized` oldu. `status222.py` aynı makroyla tekrar derleyerek her iki dili ve gerçek menü işlevini sınar. Ağ ve ayar seçimi değişmedi.
+
+[37f3e528 hareket denetiminde](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52402324772/job/162093634089) 2.1.13 ile karşılaştırılan kılavuz testinde oluşturulan C++ dosyası `ResetSize` işlevini alıyor, yeni durum bildirimini içermiyordu. Oluşturulmuş kodda eksik bağımlılık tekrarlandı. Şimdi başlık ekleniyor ve kılavuz testi her boyut sıfırlamasında neslin tam bir defa değiştiğini ayrıca doğruluyor. Ürün kodu bu düzeltmede değişmedi.
