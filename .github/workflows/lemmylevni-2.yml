@@ -20,9 +20,10 @@ jobs:
       - name: 2.1.22 dynamic traces, hot path, startup, telemetry and runtime checks
         run: |
           set -euo pipefail
-          for test in retry222 stability222 age502 benchmark222 runtime222 boil_filter222 boil_pass222 aco_recovery222 ghost503_runtime; do
+          for test in retry222 stability222 age502 benchmark222 runtime222 boil_filter222 boil_pass222 aco_recovery222 ghost503_runtime first_use222 build_marker222 nr_overlap222; do
             python3 -IB "tests/lemmylevni2/$test.py"
           done
+          python3 -B tests/lemmylevni2/xefg_wake222.py
       - name: 2.1.17 XeLL marker identity, single-frame fallback and XeFG projection and subrects
         run: |
           set -euo pipefail
@@ -651,6 +652,20 @@ jobs:
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" tests\guard_changes214.cpp /Fe:"%RUNNER_TEMP%\gc214\gc214-dxbc.exe" || exit /b 1
           "%RUNNER_TEMP%\gc214\gc214.exe" || exit /b 1
           "%RUNNER_TEMP%\gc214\gc214-dxbc.exe" || exit /b 1
+      - name: 2.1.22 concurrent model builds, first-use DXBC equality and embedded filters
+        shell: cmd
+        env:
+          WARP214_REQUIRE_GBV: '1'
+        run: |
+          python -X utf8 -I -B tests\lemmylevni2\build_marker222.py || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" tests\lab222\warm222.cpp /Fe:"%RUNNER_TEMP%\guard214\warm222.exe" || exit /b 1
+          "%RUNNER_TEMP%\guard214\warm222.exe" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" /DLEMMY_BOIL_PRODUCT tests\lab222\boil.cpp /Fe:"%RUNNER_TEMP%\boil222\boil-dxbc.exe" || exit /b 1
+          "%RUNNER_TEMP%\boil222\boil-dxbc.exe" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" tests\lab222\ghost503.cpp /Fe:"%RUNNER_TEMP%\boil222\ghost503-dxbc.exe" || exit /b 1
+          "%RUNNER_TEMP%\boil222\ghost503-dxbc.exe" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /bigobj /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" /DREPAIR_DEBUG tests\motion\repair217.cpp OptiScaler\dlssnr\amd\F5Flow.cpp OptiScaler\legacy_motion\motion\OpticalFlow_Dx12.cpp OptiScaler\legacy_motion\motion\SceneCut_Dx12.cpp OptiScaler\legacy_motion\motion\TrustMask_Dx12.cpp /Fe:"%RUNNER_TEMP%\r217\r217-dxbc.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib || exit /b 1
+          "%RUNNER_TEMP%\r217\r217-dxbc.exe" resize
       - name: 2.1.17 DRS and shader comparison against the frozen 2.1.16 source
         if: ${{ !cancelled() }}
         shell: cmd

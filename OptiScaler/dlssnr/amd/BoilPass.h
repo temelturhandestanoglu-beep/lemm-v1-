@@ -20,6 +20,10 @@ class BoilPass
     std::atomic<BoilFilter*> published { nullptr };
     float active = 0;
     bool changed = false, failed = false, ghostActive = false;
+    struct GhostStats
+    {
+        unsigned calls = 0, eligible = 0, silver = 0, recorded = 0, history = 0, combined = 0, depth = 0;
+    } stats;
 
   public:
     BoilPass(ID3D12Device* d, bool gameLists) : device(d), tracked(gameLists) {}
@@ -33,6 +37,39 @@ class BoilPass
 
     bool Active() const noexcept { return active > 0.f || ghostActive; }
     bool Changed() const noexcept { return changed; }
+
+    // Render thread only. Counts commands recorded, never GPU completion or changed pixels.
+    void Observe503(bool enabled, bool eligible, bool confirmed, bool depth) noexcept
+    {
+        if (!enabled)
+        {
+            if (stats.calls)
+                stats = {};
+            return;
+        }
+        ++stats.calls;
+        stats.eligible += eligible;
+        stats.silver += confirmed;
+        stats.depth += depth;
+        const bool kept = ghostActive && filter->GhostHistory();
+        stats.recorded += ghostActive;
+        stats.history += kept;
+        stats.combined += ghostActive && active > 0.f;
+        if (stats.calls == 1 || (ghostActive && stats.recorded == 1) || (kept && stats.history == 1) ||
+            stats.calls % 2048 == 0)
+        {
+            try
+            {
+                LOG_INFO("LemmyGhost503 path={} calls={} eligible={} silver={} recorded={} history={} with_boil={} depth={}",
+                         tracked ? "SR" : "Present", stats.calls, stats.eligible, stats.silver, stats.recorded,
+                         stats.history, stats.combined, stats.depth);
+            }
+            catch (...)
+            {
+                // Diagnostics must never interrupt a recorded list.
+            }
+        }
+    }
 
     void Submitted(ID3D12CommandQueue* queue, UINT count, ID3D12CommandList* const* lists)
     {
@@ -52,6 +89,7 @@ class BoilPass
     {
         if (!tracked)
         {
+            stats = {};
             filter.reset();
             active = 0;
             changed = failed = ghostActive = false;

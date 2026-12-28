@@ -50,15 +50,22 @@ struct ID3D12CommandQueue {} queue;
 struct ID3D12Resource {} input, motion, output, filtered;
 namespace AmdPreSr {
 struct Frame {
-    ID3D12Resource *colour=&input, *motion=&::motion;
+    ID3D12Resource *colour=&input, *motion=&::motion, *depth=&input;
     bool* ghost503Ready=nullptr;
     bool fastMotionAvailable=true, reset=false, terminalImage=false, frameReuseEligible=true, postMotionConfirmed=true;
 };
 int constructed=0, destroyed=0, calls=0, forwarded=0, warnings=0, error=0;
 bool history=false;
+unsigned messages=0, observed=0, eligible=0, silver=0, recorded=0, reused=0, together=0, depth=0;
+void report(const char*, const char*, unsigned n, unsigned ready, unsigned confirmed,
+            unsigned submitted, unsigned kept, unsigned both, unsigned real) {
+    ++messages; observed=n; eligible=ready; silver=confirmed;
+    recorded=submitted; reused=kept; together=both; depth=real;
+}
 struct BoilFilter {
     bool tracked, usedGhost=false;
     bool GhostActive() const {return usedGhost;}
+    bool GhostHistory() const {return usedGhost && history;}
     bool GhostFailed() const {return false;}
     std::atomic<bool> invalid{};
     BoilFilter(ID3D12Device* d, bool sr): tracked(sr) {
@@ -118,6 +125,9 @@ struct Motion {
         bool mochizuki=true;
         auto *boil=&pass;
         auto *stabilizer=&anchor;
+        Frame in;
+        const bool ghost503Enabled=cfg.MochizukiGhost503.value;
+        if(ghost503Enabled && f.depth) in.ghost503Ready=&ghost503Ready;
         @BRIDGE@
         return replacement;
     }
@@ -257,6 +267,30 @@ int main() {
     assert(p.frame(.2f,.2f,false) && !history);
     Config::Instance()->MochizukiApplyModel.value=false;
     assert(!p.frame(1,1,true) && m.sr()==&output);
+    assert(messages==1 && observed==1 && recorded==1 && together==0);
+    Motion check;
+    auto& cfg=*Config::Instance();
+    cfg.MochizukiApplyModel.value=true;
+    cfg.MochizukiBoilFilter.value=.5f;
+    check.f.depth=nullptr;
+    check.sr();
+    assert(messages==2 && observed==1 && !depth && !recorded && !eligible && !silver);
+    check.f.depth=&output;
+    check.ghost503Ready=true;
+    check.now=500;
+    check.sr();
+    assert(messages==3 && observed==2 && recorded==1 && !reused && together==1);
+    for(int k=2;k<4096;++k) check.sr();
+    assert(messages==6 && observed==4096 && eligible==4095 && silver==4095 && recorded==4095);
+    assert(reused==4094 && together==4095 && depth==4095);
+    cfg.MochizukiGhost503.value=false;
+    check.ghost503Ready=false;
+    for(int k=0;k<4096;++k) check.sr();
+    assert(messages==6);
+    cfg.MochizukiGhost503.value=true;
+    check.sr();
+    assert(messages==7 && observed==1 && eligible==1 && !silver && !reused && !recorded);
+    std::puts("PASS #503 counters: first, recorded, history, combined, 2048 period, off and reset");
     std::puts("PASS BoilPass: 100000 disabled calls, SR/Present history, setting edits, submission, teardown, errors");
 }
 '''
@@ -266,7 +300,7 @@ with tempfile.TemporaryDirectory() as name:
     tmp = Path(name)
     shutil.copy(amd/'BoilPass.h', tmp)
     (tmp/'BoilFilter.h').write_text(stub)
-    (tmp/'Logger.h').write_text('#define LOG_WARN(...) (++AmdPreSr::warnings)\n')
+    (tmp/'Logger.h').write_text('#define LOG_WARN(...) (++AmdPreSr::warnings)\n#define LOG_INFO(...) AmdPreSr::report(__VA_ARGS__)\n')
     exe = tmp/'test'
     subprocess.run(['g++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-O2', '-ffast-math', '-pthread',
                     '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-no-pie', '-I', str(tmp),

@@ -1,4 +1,7 @@
 #pragma once
+#ifdef LEMMY_GUARD_DXBC
+#include "LemmyGuardDxbc.h"
+#endif
 #include "AmdPreSr.h"
 #include <d3d12.h>
 #include <d3dcompiler.h>
@@ -284,6 +287,18 @@ class Passes
         Microsoft::WRL::ComPtr<ID3DBlob> b, e;
         Check(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &b, &e));
         Check(device->CreateRootSignature(0, b->GetBufferPointer(), b->GetBufferSize(), IID_PPV_ARGS(&root)));
+        auto install = [&](D3D12_SHADER_BYTECODE shader, Microsoft::WRL::ComPtr<ID3D12PipelineState>& out)
+        {
+            D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
+            pd.pRootSignature = root.Get();
+            pd.CS = shader;
+            Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&out)));
+        };
+#ifdef LEMMY_GUARD_DXBC
+        install({ LemmyGuardDxbc::FoveationWarpColour, sizeof(LemmyGuardDxbc::FoveationWarpColour) }, warpColour);
+        install({ LemmyGuardDxbc::FoveationWarpGuides, sizeof(LemmyGuardDxbc::FoveationWarpGuides) }, warpGuides);
+        install({ LemmyGuardDxbc::FoveationUnwarpResult, sizeof(LemmyGuardDxbc::FoveationUnwarpResult) }, unwarp);
+#else
         auto pipeline = [&](const char* entry, Microsoft::WRL::ComPtr<ID3D12PipelineState>& out)
         {
             Microsoft::WRL::ComPtr<ID3DBlob> code, errors;
@@ -292,14 +307,12 @@ class Passes
             if (FAILED(hr))
                 throw std::runtime_error(std::string("foveated NR shader: ") +
                                          (errors ? (const char*) errors->GetBufferPointer() : entry));
-            D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
-            pd.pRootSignature = root.Get();
-            pd.CS = { code->GetBufferPointer(), code->GetBufferSize() };
-            Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&out)));
+            install({ code->GetBufferPointer(), code->GetBufferSize() }, out);
         };
         pipeline("WarpColour", warpColour);
         pipeline("WarpGuides", warpGuides);
         pipeline("UnwarpResult", unwarp);
+#endif
         D3D12_DESCRIPTOR_HEAP_DESC hd {};
         hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
         hd.NumDescriptors = kSets * kViews;

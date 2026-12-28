@@ -1287,7 +1287,7 @@ REVIEW_222 = {
         (1350, 1368, b''),
     ]),
     "OptiScaler/dlssnr/amd/AmdBridge.cpp": (
-        "7c29d63331595c7979ca0f5dcae610b99fe7fbb0", "19a7d97be04dff306e65c35a4ddb3a758cf66b4f", [
+        "7c29d63331595c7979ca0f5dcae610b99fe7fbb0", "93e4959f4af054e6e3a7252f2b6c33e4e52a2101", [
         (3, 5, b''),
         (13, 14, b''),
         (110, 115, b''),
@@ -1298,22 +1298,38 @@ REVIEW_222 = {
         (567, 571, b''),
         (1234, 1235, b''),
         (1283, 1284, b''),
-        (1336, 1346, b''),
-        (1383, 1405, b''),
-        (1495, 1497, b''),
-        (1540, 1541, b''),
+        (1336, 1347, b''),
+        (1384, 1407, b''),
+        (1497, 1499, b''),
+        (1542, 1543, b''),
     ]),
     "OptiScaler/dlssnr/amd/AmdPreSr.h": (
         "505f11683338fc9969ae6bc8972a271853f30949", "8b8d52efe00cc2b4f31c3fd016f2f04ad425fe6c", [
         (45, 47, b''),
+    ]),
+    "OptiScaler/dlssnr/amd/Foveation.h": (
+        "62d6dfc43ff08b6254006df638e3cf568950ff77", "7a9f056a22dd64926e6cc9af6c2271fa0c185fa1", [
+        (1, 4, b''),
+        (289, 301, b''),
+        (309, 310, b'            D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};\n            pd.pRootSignature = root.Get();\n            pd.CS = { code->GetBufferPointer(), code->GetBufferSize() };\n            Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&out)));\n'),
+        (314, 315, b''),
     ]),
     "OptiScaler/dlssnr/amd/GraphicsSnapshot.h": (
         "523a5acae579b528f39a08ffba8a3ea4e3891e46", "a92ce300003f3b8b496a03d36c3e1b43b4c37d5d", [
         (342, 344, b'        snap = GraphicsSnapshot {};\n'),
         (423, 425, b'        snap = GraphicsSnapshot {};\n'),
     ]),
+    "OptiScaler/dlssnr/amd/GuideRepair.h": (
+        "e912e0bf0d12965204c4d5ef566d883a65ee3479", "e4d0cf01e093ec8243ca0e0aaafdd5c7a7b476a4", [
+        (23, 26, b''),
+        (426, 437, b''),
+        (438, 439, b''),
+        (441, 446, b''),
+        (451, 451, b'            D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};\n            pd.pRootSignature = root_.Get();\n'),
+        (452, 453, b''),
+    ]),
     "OptiScaler/dlssnr/amd/PresentExperimental.h": (
-        "d26a88d2348ca81e01ce53d040d3df513605fdca", "cbe26b6f05e6148ee7a3bb40cccab2ab0f2a8b12", [
+        "d26a88d2348ca81e01ce53d040d3df513605fdca", "f7a80da814a669605906ea51b0bb6850aa771298", [
         (19, 20, b''),
         (31, 33, b''),
         (286, 287, b''),
@@ -1325,24 +1341,25 @@ REVIEW_222 = {
         (1175, 1177, b''),
         (1208, 1210, b''),
         (1314, 1315, b''),
-        (1341, 1355, b''),
-        (1362, 1366, b'            in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f;\n'),
-        (1442, 1447, b''),
-        (1461, 1463, b''),
-        (1464, 1465, b''),
-        (1707, 1709, b''),
-        (1712, 1713, b'            if ((trace220 || (gridWatch.pending && gridWatch.selected)) && !ran)\n'),
-        (1715, 1735, b'                                      bindLate ? &BindReference : nullptr, this);\n'),
-        (1742, 1746, b''),
-        (1983, 1984, b''),
+        (1341, 1356, b''),
+        (1363, 1367, b'            in.terminalImage = terminal && in.frameReuseEligible && strength <= 0.f;\n'),
+        (1443, 1448, b''),
+        (1462, 1464, b''),
+        (1465, 1467, b''),
+        (1709, 1711, b''),
+        (1714, 1715, b'            if ((trace220 || (gridWatch.pending && gridWatch.selected)) && !ran)\n'),
+        (1717, 1737, b'                                      bindLate ? &BindReference : nullptr, this);\n'),
+        (1744, 1748, b''),
+        (1985, 1986, b''),
     ]),
     "OptiScaler/dlssnr/backend/MochizukiBackend.cpp": (
-        "fad859f7894207d26784f9ab5b020f5dec98469a", "e7cee5952b2d6aeaaf4a6dfea703dadcae7b470d", [
+        "fad859f7894207d26784f9ab5b020f5dec98469a", "dc8d94b483ecc5599e96ad1c17b91e457b84d145", [
         (676, 678, b'                                      ExecFn exec, bool* networkRan, BindOrigin bind, void* opaque)\n'),
         (726, 728, b''),
-        (1088, 1090, b'    if (frame.frameReuseEligible && api->getFeatures && (api->getFeatures() & MOCHIZUKI_NR_FEATURE_FRAME_REUSE))\n'),
-        (1208, 1214, b''),
-        (1351, 1355, b''),
+        (1005, 1021, b'        return declineFrame("mochizuki: previous frame not submitted (original Color; NO NR)");\n'),
+        (1103, 1105, b'    if (frame.frameReuseEligible && api->getFeatures && (api->getFeatures() & MOCHIZUKI_NR_FEATURE_FRAME_REUSE))\n'),
+        (1223, 1229, b''),
+        (1366, 1370, b''),
     ]),
     "OptiScaler/dlssnr/backend/MochizukiBackend.h": (
         "56c8f22e62b2e6bfecb6abc6ee145313f685b570", "2bda554e3e45934f0d916c20b44c5f98ca4591d4", [
@@ -1358,13 +1375,20 @@ REVIEW_222 = {
         (30, 36, b''),
     ]),
     "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": (
-        "c798adc1f1bea1db1467675eafd2ae8b86c199ac", "71dcf02230dbdef5af229f09483190f7d02bffee", [
+        "c798adc1f1bea1db1467675eafd2ae8b86c199ac", "234f0039daee8dba805d8fe6f5723827dbde7abd", [
         (407, 409, b''),
         (1937, 1938, b'// The INT4 converter has already written the candidate pack. Verify its entire contents\n'),
         (2156, 2156, b'    return true;\n}\n\n// An optimized network\'s int4 weights from its FP8 pack, made by the core\'s own decoder with `tables`\' quantisation\n// tables (upstream\'s install.ps1 runs dlssnr-int4-weights.exe the same way) and kept in aco-cache once their SHA-256 is\n// the one in `hash`. False, with the reason logged.\nstatic bool MakeInt4Weights(const char* what, const std::filesystem::path& pack, const std::filesystem::path& tables,\n                            const std::filesystem::path& hash, const std::filesystem::path& out, bool smallFp8 = false,\n                            bool sink = false)\n{\n    namespace fs = std::filesystem;\n    std::error_code ec;\n    if (fs::is_regular_file(out, ec))\n        return true;\n    const fs::path tmp = out.wstring() + L".tmp";\n    const auto t0 = std::chrono::steady_clock::now();\n    std::string why;\n    if (nr::make_int4_weights(pack, tables, tmp, &why, smallFp8, sink))\n    {\n        const std::vector<uint8_t> wanted = ReadWhole(hash);\n        const std::string hex = WeightFileHash(tmp);\n        if (hex.empty())\n            why = "could not read them back";\n        else if (wanted.size() < 64 || hex.compare(0, 64, reinterpret_cast<const char*>(wanted.data()), 64))\n            why = "SHA-256 " + hex + ", not the one in " + hash.parent_path().filename().string();\n    }\n    else if (why.empty())\n        why = "the INT4 conversion failed";\n    if (why.empty())\n    {\n        fs::rename(tmp, out, ec);\n        if (ec)\n            why = "could not write them in aco-cache";\n    }\n    if (!why.empty())\n    {\n        fs::remove(tmp, ec);\n        nr::logf("[mochizuki] %s\'s int4 weights: %s", what, why.c_str());\n        return false;\n    }\n    nr::logf("[mochizuki] %s\'s int4 weights made in %.1f s", what,\n             std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());\n    return true;\n}\n\n// CC_SMALL_FP8_OPTIMIZED\'s weights (CC_SMALL_FP8_EXPERIMENTAL\'s successor, upstream 0.1.0): dlssnr-small.bin with\n// aco\\small-optimized\'s difference (its "performance/" entries added for Performance and Ultra Performance). At Ultra\n// Performance (`layers` 3) also its ViT int4 weights, from those with aco\\small-optimized-ultra\'s tables, and the ones\n// of the 1440p-class frames (vit-sink); `layers` drops to Performance when the int4 ones cannot be made. False when the\n// FP8 weights cannot be made (the core then builds CC_SMALL_FP8).\nstatic bool MakeSmallOptimizedWeights(int& layers)\n{\n    namespace fs = std::filesystem;\n    const fs::path data = fs::path(DataDirectory()) / L"dlssnr-amd", xroot = data / L"aco" / L"small-optimized";\n    const fs::path pack = data / L"aco-cache" / L"dlssnr-small-optimized.nrb";\n    if (!MakeWeights("CC_SMALL_FP8_OPTIMIZED", data / L"dlssnr-small.bin", xroot, L"CC_SMALL_FP8_OPTIMIZED.delta",\n                     L"CC_SMALL_FP8_OPTIMIZED.bin.sha256", pack))\n        return false;\n    if (layers < 3)\n        return true;\n    const fs::path uroot = data / L"aco" / L"small-optimized-ultra";\n    if (!MakeInt4Weights("CC_SMALL_FP8_OPTIMIZED", pack, uroot, uroot / L"CC_SMALL_FP8_OPTIMIZED_INT4.bin.sha256",\n                         data / L"aco-cache" / L"dlssnr-small-optimized-int4.nrb", true))\n    {\n        nr::logf("[mochizuki] CC_SMALL_FP8_OPTIMIZED runs at Performance instead of Ultra Performance");\n        layers = 2;\n        return true;\n    }\n    // without these the core runs Performance at the 1440p-class extents and says so\n    MakeInt4Weights("CC_SMALL_FP8_OPTIMIZED (1440p class)", pack, uroot,\n                    uroot / L"CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin.sha256",\n                    data / L"aco-cache" / L"dlssnr-small-optimized-int4-sink.nrb", true, true);\n    return true;\n}\n\n// CC_SILVER_AARDWOLD_OPTIMIZED\'s weights: dlssnr.bin with aco\\optimized\'s difference (its "performance/" entries added\n// for Performance and Ultra Performance). With `int4`, also its int4 layers\' weights, made from those by the core\'s own\n// decoder with int4-ultra\'s tables, which cover every level\'s (upstream\'s install.ps1 runs dlssnr-int4-weights.exe the\n// same way), checked against the hash in aco\\optimized. Seconds of CPU the first time: the builder thread only. False\n// when the FP8 weights cannot be made (the core then builds CC_SILVER_AARDWOLD); `int4` turns false when the int4 ones\n// cannot (the core then runs Quality).\nstatic bool MakeOptimizedWeights(bool& int4)\n{\n    namespace fs = std::filesystem;\n    const fs::path data = fs::path(DataDirectory()) / L"dlssnr-amd", oroot = data / L"aco" / L"optimized";\n    const fs::path pack = data / L"aco-cache" / L"dlssnr-optimized.nrb";\n    if (!MakeWeights("CC_SILVER_AARDWOLD_OPTIMIZED", data / L"dlssnr.bin", oroot, L"dlssnr-optimized.delta",\n                     L"dlssnr-optimized.sha256", pack))\n        return int4 = false;\n    const fs::path out = data / L"aco-cache" / L"dlssnr-optimized-int4.nrb";\n    std::error_code ec;\n    if (!int4 || fs::is_regular_file(out, ec))\n        return true;\n    const fs::path tmp = out.wstring() + L".tmp";\n    const auto t0 = std::chrono::steady_clock::now();\n    std::string why;\n    if (nr::make_int4_weights(pack, data / L"int4-ultra", tmp, &why))\n    {\n        const std::vector<uint8_t> wanted = ReadWhole(oroot / L"dlssnr-optimized-int4.sha256");\n        const std::string hash = WeightFileHash(tmp);\n        if (hash.empty())\n            why = "could not read them back";\n        else if (wanted.size() < 64 || hash.compare(0, 64, reinterpret_cast<const char*>(wanted.data()), 64))\n            why = "SHA-256 " + hash + ", not the one in aco\\\\optimized";\n    }\n    else if (why.empty())\n        why = "the INT4 conversion failed";\n    if (why.empty())\n    {\n        fs::rename(tmp, out, ec);\n        if (ec)\n            why = "could not write them in aco-cache";\n    }\n    if (!why.empty())\n    {\n        fs::remove(tmp, ec);\n        nr::logf("[mochizuki] CC_SILVER_AARDWOLD_OPTIMIZED\'s int4 weights: %s; its Optimized layers run at Quality",\n                 why.c_str());\n        int4 = false;\n        return true;\n    }\n    nr::logf("[mochizuki] CC_SILVER_AARDWOLD_OPTIMIZED\'s int4 weights made in %.1f s",\n             std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());\n'),
-        (6612, 6617, b''),
-        (7051, 7060, b''),
-        (7655, 7657, b'    return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_RESERVE | MOCHIZUKI_NR_FEATURE_FRAME_REUSE;\n'),
+        (5002, 5005, b'    // dlssnr-amd\\build.pending while a network build runs. Still there when the next one starts, or renamed\n    // never finished: the game crashed or was closed during it. The next build logs every pipeline it compiles. A\n    // build that ends, built or failed, takes both away.\n'),
+        (5007, 5009, b'        std::wstring pending = DataDirectory() + L"\\\\dlssnr-amd\\\\build.pending";\n        std::wstring failed = DataDirectory() + L"\\\\dlssnr-amd\\\\build.failed";\n        bool lastDied = GetFileAttributesW(pending.c_str()) != INVALID_FILE_ATTRIBUTES ||\n                        GetFileAttributesW(failed.c_str()) != INVALID_FILE_ATTRIBUTES;\n'),
+        (5010, 5011, b'        BuildMarker()\n'),
+        (5012, 5021, b'            if (FILE* f = _wfopen(pending.c_str(), L"wb"))\n                std::fclose(f);\n'),
+        (5022, 5024, b'        ~BuildMarker()\n'),
+        (5025, 5029, b'            DeleteFileW(pending.c_str());\n            DeleteFileW(failed.c_str());\n'),
+        (5030, 5077, b''),
+        (6667, 6672, b''),
+        (7106, 7115, b''),
+        (7710, 7712, b'    return MOCHIZUKI_NR_FEATURE_ANY_QUEUE | MOCHIZUKI_NR_FEATURE_RESERVE | MOCHIZUKI_NR_FEATURE_FRAME_REUSE;\n'),
     ]),
     "OptiScaler/framegen/ffx/FSRFG_Vk.cpp": (
         "2be2148c981c04af76ae0284b269e9b7c7402c9a", "2de8685fbd7c12859a1a77d59e5136ab1b283324", [
@@ -1522,12 +1546,22 @@ REVIEW_222 = {
         (225, 229, b''),
     ]),
     "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": (
-        "35d00df737c7e1ecdae77a82e796b74c47b58fff", "b079038feec43d17c52910b53659bb834e780dee", [
+        "35d00df737c7e1ecdae77a82e796b74c47b58fff", "be8ccb4b82aab89a0639ae1ace9219fa8dd3b017", [
         (3, 4, b''),
-        (577, 578, b''),
-        (643, 686, b''),
-        (850, 851, b''),
-        (992, 993, b''),
+        (479, 481, b''),
+        (579, 580, b''),
+        (645, 688, b''),
+        (852, 853, b''),
+        (994, 995, b''),
+        (1035, 1037, b'    if (_countNeedsReinit)\n'),
+        (1117, 1118, b'    Deactivate();\n'),
+        (1464, 1465, b'    XeFGProxy::EnableDebugFeature()(_swapChainContext, XEFG_SWAPCHAIN_DEBUG_FEATURE_TAG_INTERPOLATED_FRAMES,\n                                    Config::Instance()->FGXeFGDebugView.value_or_default(), nullptr);\n    static bool lastOnlyFG = false;\n    if (lastOnlyFG != state.fgOnlyGenerated)\n'),
+        (1466, 1489, b'        lastOnlyFG = state.fgOnlyGenerated;\n        XeFGProxy::EnableDebugFeature()(_swapChainContext, XEFG_SWAPCHAIN_DEBUG_FEATURE_SHOW_ONLY_INTERPOLATION,\n                                        lastOnlyFG, nullptr);\n'),
+        (1826, 1827, b'        Deactivate();\n'),
+    ]),
+    "OptiScaler/framegen/xefg/XeFG_Dx12.h": (
+        "478446bfadb02e7c84246dab858d755b75254068", "05fe5bd7eee1f85955e2b1f8c7ebedef8144538d", [
+        (36, 43, b''),
     ]),
     "OptiScaler/framegen/xefg/XeFG_DynamicCount.h": (
         "00fca4352b3f86f4b8f3613320fab56cae4c87ca", "a9efafb855deea61f795904ee70a1933e8417d28", [

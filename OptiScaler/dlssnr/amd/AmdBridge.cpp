@@ -1337,7 +1337,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // #503 samples the game's original guides after NR. A guessed/padded render extent, warped
     // input, stale crop or reset cannot seed it. Keep the runtime's own depth routing unchanged.
     bool ghost503Ready = false;
-    if (mochizuki && cfg.MochizukiGhost503.value_or_default() && cfg.MochizukiInt4.value_or_default() &&
+    const bool ghost503Enabled = mochizuki && cfg.MochizukiGhost503.value_or_default();
+    if (ghost503Enabled && cfg.MochizukiInt4.value_or_default() &&
         cfg.MochizukiUseDepth.value_or_default() && cfg.MochizukiApplyModel.value_or_default() &&
         renderWidth && renderHeight && haveFlags && !foveated && !continuity.keep && !f.reset && f.motion &&
         f.depth && f.depth != f.colour && f.depth != f.motion && scaleXKnown && scaleYKnown &&
@@ -1401,6 +1402,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     else
         boil->Idle();
+    boil->Observe503(ghost503Enabled, in.ghost503Ready != nullptr, ghost503Ready, f.depth != nullptr);
     if (boil->Changed())
         stabilizer->Invalidate();
     const float stabilizerStrength = cfg.MochizukiStabilizerStrength.value_or_default();

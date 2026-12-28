@@ -5000,26 +5000,81 @@ struct Session
     // pipelines once `abandon` is set (Destroy; P3's prewarm and the core's pipeline loop check it). Then the next
     // frame's buffers, when asked for: making them takes the render thread longer than a frame. When Destroy has given
     // the session up to this thread (Abandon), it ends it.
-    // dlssnr-amd\build.pending while a network build runs. Still there when the next one starts, or renamed
-    // never finished: the game crashed or was closed during it. The next build logs every pipeline it compiles. A
-    // build that ends, built or failed, takes both away.
+    // Each build keeps its own marker open without sharing. Other hosts never wait for it.
+    // Normal unwinding marks it for deletion before releasing the handle. An abrupt process exit
+    // leaves an empty, now openable marker so the next build can enable pipeline diagnostics once.
     struct BuildMarker
     {
-        std::wstring pending = DataDirectory() + L"\\dlssnr-amd\\build.pending";
-        std::wstring failed = DataDirectory() + L"\\dlssnr-amd\\build.failed";
-        bool lastDied = GetFileAttributesW(pending.c_str()) != INVALID_FILE_ATTRIBUTES ||
-                        GetFileAttributesW(failed.c_str()) != INVALID_FILE_ATTRIBUTES;
+        HANDLE owner = INVALID_HANDLE_VALUE;
+        bool lastDied = false;
 
-        BuildMarker()
+        static bool MarkerName(const std::wstring& name)
         {
-            if (FILE* f = _wfopen(pending.c_str(), L"wb"))
-                std::fclose(f);
+            if (name == L"build.pending" || name == L"build.failed")
+                return true; // Legacy crash markers.
+            constexpr wchar_t prefix[] = L"build.pending.";
+            constexpr size_t first = std::size(prefix) - 1;
+            if (!name.starts_with(prefix))
+                return false;
+            const size_t dot = name.find_first_not_of(L"0123456789", first);
+            return dot != std::wstring::npos && dot > first && name[dot] == L'.' && dot + 1 < name.size() &&
+                   name.find_first_not_of(L"0123456789", dot + 1) == std::wstring::npos;
         }
-        ~BuildMarker()
+
+        static bool EmptyMarker(HANDLE file) noexcept
         {
-            DeleteFileW(pending.c_str());
-            DeleteFileW(failed.c_str());
+            BY_HANDLE_FILE_INFORMATION info {};
+            return GetFileInformationByHandle(file, &info) && !info.nFileSizeHigh && !info.nFileSizeLow &&
+                   info.nNumberOfLinks == 1 &&
+                   !(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT));
         }
+
+        static bool Retire(HANDLE file) noexcept
+        {
+            if (file == INVALID_HANDLE_VALUE)
+                return false;
+            FILE_DISPOSITION_INFO remove { TRUE };
+            const bool claimed = EmptyMarker(file) &&
+                                 SetFileInformationByHandle(file, FileDispositionInfo, &remove, sizeof remove);
+            CloseHandle(file);
+            return claimed;
+        }
+
+        BuildMarker() noexcept
+        {
+            try
+            {
+                namespace fs = std::filesystem;
+                const fs::path dir = fs::path(DataDirectory()) / L"dlssnr-amd";
+                static std::atomic<uint64_t> next { 0 };
+                const auto path = dir / (L"build.pending." + std::to_wstring(GetCurrentProcessId()) + L"." +
+                                         std::to_wstring(next.fetch_add(1, std::memory_order_relaxed)));
+                constexpr DWORD access = DELETE | FILE_READ_ATTRIBUTES;
+                owner = CreateFileW(path.c_str(), access, 0, nullptr, OPEN_ALWAYS,
+                                    FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+                if (owner == INVALID_HANDLE_VALUE)
+                    return;
+                // PID reuse can reopen the exact name of a crashed build. Keep it until our own exit.
+                lastDied = GetLastError() == ERROR_ALREADY_EXISTS && EmptyMarker(owner);
+                std::error_code ec;
+                for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+                {
+                    const auto& other = it->path();
+                    if (other == path || !MarkerName(other.filename().wstring()))
+                        continue;
+                    // Sharing violations, inaccessible entries and lost races are not evidence of a crash.
+                    if (Retire(CreateFileW(other.c_str(), access, 0, nullptr, OPEN_EXISTING,
+                                           FILE_FLAG_OPEN_REPARSE_POINT, nullptr)))
+                        lastDied = true;
+                }
+            }
+            catch (...)
+            {
+                // Diagnostic files are optional. Filesystem or allocation failures cannot veto a build.
+            }
+        }
+
+        ~BuildMarker() { Retire(owner); }
         BuildMarker(const BuildMarker&) = delete;
         BuildMarker& operator=(const BuildMarker&) = delete;
     };

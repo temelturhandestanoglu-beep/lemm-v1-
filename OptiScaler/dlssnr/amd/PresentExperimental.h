@@ -1346,9 +1346,10 @@ struct Context
         // depth.Get() can contain the synthetic 0.5 clear. Only this frame's successful real
         // depth copy may opt in. Freeze the request before admitting delayed Frame Reuse.
         bool ghost503Ready = false;
+        const bool ghost503Enabled = Config::Instance()->MochizukiGhost503.value_or_default();
         const bool ghost503Requested = record && realDepth && flowValid && !f.reset && stableLast &&
                                        !flowJustValid && !gridChanged && !restarted220 && !foveated &&
-                                       Config::Instance()->MochizukiGhost503.value_or_default() &&
+                                       ghost503Enabled &&
                                        Config::Instance()->MochizukiInt4.value_or_default() &&
                                        Config::Instance()->MochizukiUseDepth.value_or_default() &&
                                        Config::Instance()->MochizukiApplyModel.value_or_default() &&
@@ -1463,6 +1464,7 @@ struct Context
             boil.Idle();
             stabilizer->Invalidate();
         }
+        boil.Observe503(ghost503Enabled, ghost503Requested, ghost503Ready, realDepth != nullptr);
         stableLast = modified;
         bool sampling = false;
         bool bindLate = false;

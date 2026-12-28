@@ -64,6 +64,7 @@ auto SetNumInterpolatedFrames() {
 }
 struct Config {
     static Config* Instance() { static Config c; return &c; }
+    bool IsFGEnabled() const { return true; }
     static constexpr int XeFGMaxInterpolations = 7;
     struct { bool nr = false; bool value_or_default() { return nr; } } DlssNrPresent;
 };

@@ -1003,7 +1003,22 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
             SetStatus("mochizuki: previous frame not submitted (original Color; NO NR)");
             return nullptr;
         }
-        return declineFrame("mochizuki: previous frame not submitted (original Color; NO NR)");
+        // A submission on another thread can finish between the snapshot above and this decision,
+        // e.g. as XeFG starts receiving frames again. Recheck once for a distinct game frame only.
+        // recordMutex excludes a new producer. A null pendingList alone would also describe a
+        // cancellation in progress. Only the final job state under jobMutex proves that it is safe.
+        bool completed = false;
+        if (!ownLists && pendingCmd)
+        {
+            std::unique_lock lock(jobMutex, std::try_to_lock);
+            completed = lock.owns_lock() && !pendingJobInfo.job && !cancelling && !migrateTo &&
+                        !exiting.load(std::memory_order_acquire);
+        }
+        if (!completed)
+            return declineFrame("mochizuki: previous frame not submitted (original Color; NO NR)");
+        // A retire error or a completed list reset may have published a reset after the first read.
+        if (historyResetPending.exchange(false, std::memory_order_acq_rel))
+            ResetHistoryNow();
     }
     // Crucially before EnsureSession: controls do not load the runtime, prepare Vulkan,
     // or submit Vulkan. split-original only cuts the game list for boundary validation.

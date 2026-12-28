@@ -1,4 +1,7 @@
 #pragma once
+#ifdef LEMMY_GUARD_DXBC
+#include "LemmyGuardDxbc.h"
+#endif
 // GPL-3.0. Silver-specific adaptation of Janblade #503, CompactGhost.hlsl and GhostSurfaceContinuation.hlsli,
 // janblade/OptiScaler-F5-DLSSNR-Multipass at 10308579f256f39e4fc735828cc4c8f4e40c5567.
 // Full-resolution guides. No change to model inputs, Silver history, Sade, or the game's motion/depth.
@@ -149,11 +152,15 @@ class Ghost503
         Microsoft::WRL::ComPtr<ID3DBlob> blob, errors;
         Check(D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &blob, &errors));
         Check(device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&root)));
-        Check(D3DCompile(GhostShader503, sizeof(GhostShader503) - 1, "Silver #503", nullptr, nullptr,
-                         "ReduceGhost503", "cs_5_0", 0, 0, &blob, &errors));
         D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
         pd.pRootSignature = root.Get();
+#ifdef LEMMY_GUARD_DXBC
+        pd.CS = { LemmyGuardDxbc::GhostReduce503, sizeof(LemmyGuardDxbc::GhostReduce503) };
+#else
+        Check(D3DCompile(GhostShader503, sizeof(GhostShader503) - 1, "Silver #503", nullptr, nullptr,
+                         "ReduceGhost503", "cs_5_0", 0, 0, &blob, &errors));
         pd.CS = { blob->GetBufferPointer(), blob->GetBufferSize() };
+#endif
         Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pipeline)));
         D3D12_DESCRIPTOR_HEAP_DESC hd {};
         hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;

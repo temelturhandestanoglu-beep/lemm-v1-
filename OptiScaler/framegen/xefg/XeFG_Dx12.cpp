@@ -477,6 +477,8 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
         DlssNr::Events213::NewContext();
         _uiComposition = false;
         _uiFailureReported = false;
+        _debugTag = {};
+        _debugOnly = {};
         _hudlessFormats.Clear();
         _guideMisses = 0;
         result = XeFGProxy::SetLoggingCallback()(_swapChainContext, XEFG_SWAPCHAIN_LOGGING_LEVEL_DEBUG, xefgLogCallback,
@@ -1031,7 +1033,8 @@ void XeFG_Dx12::Activate()
 {
     LOG_DEBUG("");
 
-    if (_countNeedsReinit)
+    // Streamline can deliver the first frame after a gap before EvaluateState sees a menu disable.
+    if (_countNeedsReinit || !Config::Instance()->IsFGEnabled())
         return;
 
     auto currentFeature = State::Instance().currentFeature.TryRead();
@@ -1112,7 +1115,7 @@ void XeFG_Dx12::Deactivate()
 
 void XeFG_Dx12::DestroyFGContext()
 {
-    Deactivate();
+    Disable();
 
     if (_fgContext != nullptr)
         _fgContext = nullptr;
@@ -1459,14 +1462,31 @@ bool XeFG_Dx12::Dispatch()
         }
     }
 
-    XeFGProxy::EnableDebugFeature()(_swapChainContext, XEFG_SWAPCHAIN_DEBUG_FEATURE_TAG_INTERPOLATED_FRAMES,
-                                    Config::Instance()->FGXeFGDebugView.value_or_default(), nullptr);
-    static bool lastOnlyFG = false;
-    if (lastOnlyFG != state.fgOnlyGenerated)
+    if (auto enable = XeFGProxy::EnableDebugFeature())
     {
-        lastOnlyFG = state.fgOnlyGenerated;
-        XeFGProxy::EnableDebugFeature()(_swapChainContext, XEFG_SWAPCHAIN_DEBUG_FEATURE_SHOW_ONLY_INTERPOLATION,
-                                        lastOnlyFG, nullptr);
+        const auto applyDebug = [&](DebugOption& option, auto feature, bool requested)
+        {
+            // A rejected change can be retried after a toggle or swapchain recreation.
+            if (requested == option.applied)
+            {
+                option.rejected = false;
+                return;
+            }
+            if (option.rejected)
+                return;
+
+            const auto result = enable(_swapChainContext, feature, requested, nullptr);
+            if (result == XEFG_SWAPCHAIN_RESULT_SUCCESS)
+                option.applied = requested;
+            else
+            {
+                option.rejected = true;
+                LOG_WARN("XeFG debug option {} rejected: {}", (int) feature, (int) result);
+            }
+        };
+        applyDebug(_debugTag, XEFG_SWAPCHAIN_DEBUG_FEATURE_TAG_INTERPOLATED_FRAMES,
+                   Config::Instance()->FGXeFGDebugView.value_or_default());
+        applyDebug(_debugOnly, XEFG_SWAPCHAIN_DEBUG_FEATURE_SHOW_ONLY_INTERPOLATION, state.fgOnlyGenerated);
     }
 
     xefg_swapchain_frame_constant_data_t constData = {};
@@ -1804,7 +1824,7 @@ void XeFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
     else
     {
         LOG_DEBUG("!FGEnabled");
-        Deactivate();
+        Disable(); // Cancel a pending resume even if the SDK is already inactive.
         ReleaseResourceCopies();
         _depthInvert.reset();
 

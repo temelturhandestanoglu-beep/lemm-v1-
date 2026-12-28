@@ -35,6 +35,13 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     bool _uiComposition = false;
     bool _uiFailureReported = false;
 
+    // XeFG starts each swapchain with both debug views disabled.
+    struct DebugOption
+    {
+        bool applied = false;
+        bool rejected = false;
+    } _debugTag, _debugOnly;
+
     // XeFG continuity. Slots may receive late resources from different threads.
     // Only clear the old observations when the swapchain is new or FG has stopped.
     struct HudlessFormats

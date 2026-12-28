@@ -71,6 +71,7 @@ struct Resource {
 };
 struct Feature : IFGFeature_Dx12 {
     bool _uiComposition = true, _uiFailureReported = true;
+    struct {} _debugTag, _debugOnly;
     bool _isActive = true, _generationOff = false, refuse = false;
     UINT64 _frameCount = 1, _targetFrame = 0, targets = 0, releases = 0, destroyed = 0;
     std::unordered_map<FG_ResourceType,bool> _resourceReady[BUFFER_COUNT];
@@ -91,6 +92,7 @@ struct Feature : IFGFeature_Dx12 {
     @PAUSE@
     bool IsActive() { return _isActive; }
     void Deactivate() { if(!refuse)_isActive=false; }
+    void Disable() { Deactivate(); }
     void Activate() { _isActive=true; }
     void ReleaseResourceCopies() { ++releases; }
     void CreateContext(int,int) { _fgContext=this; }

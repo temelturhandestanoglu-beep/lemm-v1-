@@ -1,4 +1,7 @@
 #pragma once
+#ifdef LEMMY_GUARD_DXBC
+#include "LemmyGuardDxbc.h"
+#endif
 // Adapted from MatheusFerreiraS/OpenNR-OptiScaler, GPL-3.0, commit 4865ca776168f9d9ecab3a7151ba009a911f0a85.
 // The shader is unchanged. The host validates inputs, tracks actual submissions and allocates on demand.
 #include <bit>
@@ -107,7 +110,7 @@ class BoilFilter
     float lastStrength = 0;
     bool post = false;
     Ghost503 ghost;
-    bool usedGhost = false, ghostFailed = false;
+    bool usedGhost = false, usedHistory503 = false, ghostFailed = false;
     UINT64 lastBoilUse = 0, lastGhostUse = 0;
 
     // Present already waits for its own submission fence before reusing the command allocator.
@@ -212,16 +215,26 @@ class BoilFilter
         Microsoft::WRL::ComPtr<ID3DBlob> b, e;
         Check(D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &b, &e));
         Check(device->CreateRootSignature(0, b->GetBufferPointer(), b->GetBufferSize(), IID_PPV_ARGS(&root)));
-        for (auto [entry, pipeline] : { std::pair { "Prepare", prepare.ReleaseAndGetAddressOf() },
-                                        std::pair { "Filter", filter.ReleaseAndGetAddressOf() } })
+        auto install = [&](D3D12_SHADER_BYTECODE shader, Microsoft::WRL::ComPtr<ID3D12PipelineState>& out)
+        {
+            D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
+            pd.pRootSignature = root.Get();
+            pd.CS = shader;
+            Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&out)));
+        };
+#ifdef LEMMY_GUARD_DXBC
+        install({ LemmyGuardDxbc::BoilPrepare, sizeof(LemmyGuardDxbc::BoilPrepare) }, prepare);
+        install({ LemmyGuardDxbc::BoilFilter, sizeof(LemmyGuardDxbc::BoilFilter) }, filter);
+#else
+        auto compile = [&](const char* entry, Microsoft::WRL::ComPtr<ID3D12PipelineState>& out)
         {
             Check(D3DCompile(BoilFilterShader, sizeof(BoilFilterShader), "NR boiling filter", nullptr, nullptr, entry,
                              "cs_5_0", 0, 0, &b, &e));
-            D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
-            pd.pRootSignature = root.Get();
-            pd.CS = { b->GetBufferPointer(), b->GetBufferSize() };
-            Check(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(pipeline)));
-        }
+            install({ b->GetBufferPointer(), b->GetBufferSize() }, out);
+        };
+        compile("Prepare", prepare);
+        compile("Filter", filter);
+#endif
         D3D12_DESCRIPTOR_HEAP_DESC hd {};
         hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
         hd.NumDescriptors = kSets * kViews;
@@ -256,6 +269,7 @@ class BoilFilter
     }
 
     bool GhostActive() const { return usedGhost; }
+    bool GhostHistory() const { return usedHistory503; }
     bool GhostFailed() const { return ghostFailed; }
 
     // Records the filter over result (NON_PIXEL_SHADER_RESOURCE, the frame at its top left) and returns an FP16 texture
@@ -337,6 +351,7 @@ class BoilFilter
             for (auto& texture : textures)
                 texture.Reset();
         usedGhost = runGhost;
+        usedHistory503 = runGhost && ghostHistory;
         lastStrength = strength;
         vectorW = mvW;
         vectorH = mvH;
@@ -445,7 +460,7 @@ class BoilFilter
     void Idle()
     {
         Invalidate();
-        usedGhost = false;
+        usedGhost = usedHistory503 = false;
         if ((!textures[Output] && !ghost.allocated()) || idle++ < kSets || !Ready(true))
             return;
         ghost.Retire();

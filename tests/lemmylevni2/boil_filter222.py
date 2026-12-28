@@ -64,7 +64,7 @@ struct Filter {
     Ref<Fence> textures[6];
     std::atomic<bool> invalid{false};
     unsigned idle=0;
-    bool trackSubmission=true, usedGhost=false;
+    bool trackSubmission=true, usedGhost=false, usedHistory503=false;
     struct Ghost { bool set=false; bool allocated() const {return set;} void Retire(){set=false;} } ghost;
 """ + extract('    UINT64 submitted = 0;', '    float jitterX') + extract(
     '    static bool Finite(', '    static bool Colour(') + extract(

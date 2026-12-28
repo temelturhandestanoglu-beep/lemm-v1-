@@ -21,6 +21,9 @@
 // The picture read is the game's own frame, copied before NR. One per Context, used on its thread and command list. The
 // Context waits for its previous frame before it records the next one, so every resource here is idle at Record. No
 // fence, wait, queue or readback is added.
+#ifdef LEMMY_GUARD_DXBC
+#include "LemmyGuardDxbc.h"
+#endif
 #include <d3d12.h>
 #include <d3dcompiler.h>
 #include <wrl/client.h>
@@ -421,17 +424,33 @@ class GuideRepair
             FAILED(
                 device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&root_))))
             return false;
+#ifdef LEMMY_GUARD_DXBC
+        const D3D12_SHADER_BYTECODE programs[] = {
+            { LemmyGuardDxbc::GuideLUMA, sizeof(LemmyGuardDxbc::GuideLUMA) },
+            { LemmyGuardDxbc::GuideFIT, sizeof(LemmyGuardDxbc::GuideFIT) },
+            { LemmyGuardDxbc::GuideFILL, sizeof(LemmyGuardDxbc::GuideFILL) },
+            { LemmyGuardDxbc::GuideAPPLY, sizeof(LemmyGuardDxbc::GuideAPPLY) },
+            { LemmyGuardDxbc::GuideWHOLE, sizeof(LemmyGuardDxbc::GuideWHOLE) },
+            { LemmyGuardDxbc::GuideLIGHT, sizeof(LemmyGuardDxbc::GuideLIGHT) },
+        };
+        static_assert(std::size(programs) == kPasses);
+#else
         const char* const names[] = { "LUMA", "FIT", "FILL", "APPLY", "WHOLE", "LIGHT" };
+#endif
         for (UINT pass = 0; pass < kPasses; ++pass)
         {
+            D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
+            pd.pRootSignature = root_.Get();
+#ifdef LEMMY_GUARD_DXBC
+            pd.CS = programs[pass];
+#else
             const D3D_SHADER_MACRO macros[] = { { names[pass], "1" }, {} };
             Com<ID3DBlob> code;
             if (FAILED(D3DCompile(GuideRepairShader, std::strlen(GuideRepairShader), "Guide repair", macros, nullptr,
                                   "main", "cs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &errors)))
                 return false;
-            D3D12_COMPUTE_PIPELINE_STATE_DESC pd {};
-            pd.pRootSignature = root_.Get();
             pd.CS = { code->GetBufferPointer(), code->GetBufferSize() };
+#endif
             if (FAILED(device->CreateComputePipelineState(&pd, IID_PPV_ARGS(&pipeline_[pass]))))
                 return false;
         }
