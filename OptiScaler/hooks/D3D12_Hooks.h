@@ -2,6 +2,8 @@
 #include "SysUtils.h"
 #include <d3d12.h>
 
+void RetryDeferredAgilityUpgrade(); // dllmain.cpp, before the first real device request
+
 class D3D12Hooks
 {
   private:

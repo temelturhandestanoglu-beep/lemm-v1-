@@ -2153,6 +2153,7 @@ static HRESULT hkD3D12CreateDevice(IUnknown* pAdapter, D3D_FEATURE_LEVEL Minimum
         return o_D3D12CreateDevice(pAdapter, MinimumFeatureLevel, riid, ppDevice);
     }
 
+    RetryDeferredAgilityUpgrade();
     DlssNr::Submission::Hooks::NoteDeviceCaller(_ReturnAddress());
 
     // A file named OptiScaler.dred beside OptiScaler turns DRED on for the game's devices: when one is removed, the log

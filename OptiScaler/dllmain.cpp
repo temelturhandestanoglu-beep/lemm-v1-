@@ -1,5 +1,7 @@
 #include "pch.h"
 #include <psapi.h>
+#include <atomic>
+#include <cwchar>
 #include "dllmain.h"
 
 #include "Util.h"
@@ -145,7 +147,7 @@ uint32_t CheckAgilitySDK(HMODULE exe)
     if (version && path)
     {
         LOG_INFO("Agility SDK Version: {}", *version);
-        LOG_INFO("Agility SDK Path: {}", *path);
+        LOG_INFO("Agility SDK Path: {}", *path ? *path : "not filled yet");
 
         return *version;
     }
@@ -235,6 +237,22 @@ static void RunAgilityUpgrade(HMODULE dx12Module)
         LOG_ERROR("Failed to detach detour: {:X}", detourResult);
         return;
     }
+}
+
+// OpenNR-OptiScaler 9f4b0fdda. A packed game can export a null SDK path during attach.
+// Defer only that upgrade, without asking Windows to load d3d12.dll or waiting in DllMain.
+static std::atomic<bool> deferredAgility { false };
+
+static bool AgilityExportsFilled()
+{
+    const auto path = reinterpret_cast<const char* const*>(GetProcAddress(exeModule, "D3D12SDKPath"));
+    return !path || *path != nullptr;
+}
+
+void RetryDeferredAgilityUpgrade()
+{
+    if (deferredAgility.load() && AgilityExportsFilled() && deferredAgility.exchange(false))
+        RunAgilityUpgrade(GetDllNameWModule(&dx12NamesW));
 }
 
 // Remembers the plugin for the menu
@@ -1316,7 +1334,10 @@ static void CheckWorkingMode()
     // For Agility SDK Upgrade
     if (Config::Instance()->FsrAgilitySDKUpgrade.value_or_default())
     {
-        RunAgilityUpgrade(GetDllNameWModule(&dx12NamesW));
+        if (AgilityExportsFilled())
+            RunAgilityUpgrade(GetDllNameWModule(&dx12NamesW));
+        else
+            deferredAgility.store(true);
     }
 
     // SpecialK
@@ -1603,6 +1624,26 @@ static void CheckQuirks(bool isNvidia)
         FirstLightPTUnlock::StartWatcher();
 }
 
+// OpenNR-OptiScaler 95bbb7fb0. Two proxy names in one process must not hook each other.
+// Keep only the primary handle. A true unload permits a subsequent clean load.
+static HANDLE primaryProxy = nullptr;
+
+static bool IsSecondCopy()
+{
+    wchar_t name[64] {};
+    std::swprintf(name, 64, L"Local\\OptiScaler-%lu", GetCurrentProcessId());
+    HANDLE handle = CreateMutexW(nullptr, FALSE, name);
+    if (!handle)
+        return false;
+    if (GetLastError() == ERROR_ALREADY_EXISTS)
+    {
+        CloseHandle(handle);
+        return true;
+    }
+    primaryProxy = handle;
+    return false;
+}
+
 void CheckForExcludedProcess()
 {
     std::wstring exeLower = Util::ExePath().filename().wstring();
@@ -1826,6 +1867,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         }
 
         CheckForExcludedProcess();
+        if (!_passThruMode && IsSecondCopy())
+            _passThruMode = true;
 
         if (_passThruMode)
         {
@@ -2291,6 +2334,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         spdlog::info("DLL_PROCESS_DETACH");
         spdlog::info("Unloading OptiScaler");
         CloseLogger();
+        if (primaryProxy)
+            CloseHandle(primaryProxy);
 
         break;
 
