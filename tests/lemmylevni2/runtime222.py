@@ -406,6 +406,9 @@ def stage(sr, fg, kernels, out):
     expected["Licenses/OpenFG_OpenSR_KAYNAK.txt"] = sha(f"OpenFG {PINS['OpenFG']}\nOpenSR {PINS['OpenSR']}\n".encode())
     actual = inventory(out)
     compare(expected, actual)
+    approved = dict(line.split("\t") for line in read(Path(__file__).with_name("kernels222.tsv")).splitlines())
+    assert len(approved) == 25
+    compare(approved, {name: actual[name] for name in approved})
     for variant in ("", "ldr_", "mvhi_", "mvhi_ldr_"):
         assert f"opensr/hl_input_{variant}t_v.spv" in actual
     # Real hashes from Lemmylevni 2.1.21. The kernels selected here changed their arithmetic or push constants.

@@ -79,6 +79,13 @@ def is_runtime(name):
     return name in RUNTIMES or name.startswith(('openfg/', 'opensr/', 'Licenses/OpenFG', 'Licenses/OpenSR'))
 
 
+def kernel_changes():
+    records = Path(__file__).with_name('kernels222.tsv').read_text(encoding='ascii').splitlines()
+    changes = dict(line.split('\t') for line in records)
+    require(len(records) == len(changes) == 25 and full.NEW_TILES <= changes.keys(), 'Runtime change list')
+    return changes
+
+
 def from_runtimes(folder, base):
     files = {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob('*') if p.is_file()}
     old = {n for n in base.namelist() if is_runtime(n)}
@@ -90,10 +97,12 @@ def from_runtimes(folder, base):
         pe = int.from_bytes(data[60:64], 'little')
         require(data[:2] == b'MZ' and data[pe:pe+6] == b'PE\0\0\x64\x86' and version in data, f'Invalid {name}')
     require(set(files) == old | full.NEW_TILES, f'OpenFG / OpenSR layout changed: {sorted(set(files) ^ old)}')
-    for name in sorted(old - set(RUNTIMES) - {SOURCE_LIST}):
-        if name.endswith('.spv'):
-            continue  # Compared byte for byte to the freshly built runtime below.
-        require(files[name] == base.read(name), f'OpenFG / OpenSR asset changed: {name}')
+    approved = kernel_changes()
+    for name in sorted(files.keys() - set(RUNTIMES) - {SOURCE_LIST}):
+        if name in approved:
+            require(digest(files[name]) == approved[name], f'Unreviewed runtime shader: {name}')
+        else:
+            require(name in old and files[name] == base.read(name), f'OpenFG / OpenSR asset changed: {name}')
     for part in ('openfg/', 'opensr/'):
         kernels = [n for n in files if n.startswith(part) and n.endswith('.spv')]
         before = [n for n in old if n.startswith(part) and n.endswith('.spv')]
@@ -187,7 +196,8 @@ def verify(base_path, ci_path, runtimes, out):
             require(name not in expected and value == 'build' and kind in ('?', '~', '-', '+'), row)
             expected[name] = kind
         required = INSTALLER | set(BASE) | {SUMS, INI, SOURCE_LIST} | set(RUNTIMES)
-        optional = BRIDGE | {n for n in names if is_runtime(n) and n.endswith('.spv')}
+        required |= kernel_changes().keys() - full.NEW_TILES
+        optional = BRIDGE
         aliases = full.aliases(base)
         active_targets = set(aliases) - full.RETIRED
         require(len(active_targets) == 27, 'unexpected number of resolved shader dependencies')

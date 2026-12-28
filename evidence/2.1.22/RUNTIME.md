@@ -29,3 +29,9 @@
 - 2560×1440, 1920×1080, 3840×2160 ve üç tek sayılı boyutta 384 pencere hesabı denendi. Eski kaydırılmış kod çözücü formülü 44 durumda son komşu penceresini atladı. Yeni formülde bu sayı sıfırdı. Alt dikdörtgen ve dolgu işaretleriyle 198.086.120 çıkış pikselinin CPU yazım maskesinde son satır ve sütun dahil boşluk bulunmadı.
 - 10 bit renk desenleri, FP16 ve RGB10A2 alfa, parlak HDR sınırı, SDR, aynı görüntü numarasını kullanan iki aygıt, kuyruk ailesi ve işçi bırakması CPU'da sınandı. PAL 3.6, 3.7, 4.0 ve bozuk kayıtlar taklit edildi.
 - Bunlar ürün kodundan derlenen kesitler, kaynak denetimleri ve CPU hesaplarıdır. Gerçek AMD kartı, yeni fiziksel sürücü, kullanıcı ağırlıklarıyla çıkarım, Vulkan oyun yürütmesi ve GPU piksel geri okuması bu yerel testte yoktur. FPS, GPU süresi veya VRAM sonucu çıkarılamaz.
+
+## Yeniden üretilebilen çekirdek farkları
+
+[Windows derlemesinde](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52298992944/job/161740852587) Visual Studio 2022 x64, CMake 3.31.6 ve Vulkan SDK 1.4.335.0 ile OpenSR ABI 1/2 ve OpenFG ABI 2 çağrıları geçti. Üçüncü taraf bildirimleri, lisanslar, kaynak kaydı, DLL'ler ve SPIR-V dahil 501 girdi kendi derleme dizinlerine göre doğrulandı. 488 çekirdeğin 463'ü 2.1.19 ve 2.1.21'dekiyle aynıdır. OpenFG'deki 12 blend_lite / downsample ve OpenSR'daki 9 rrl çekirdeği değişti. Dört yeni girişle birlikte 25 dosya `kernels222.tsv` içindeki SHA-256 değerlerine bağlandı. Diğer SPIR-V girdilerinde en küçük değişiklik paket doğrulamasını keser.
+
+Çıktı alt dikdörtgeni oyun tamponunda korunur. RCAS veya ölçekleme için ayrılan ara hedefte başlangıç sıfır kalır. (11, 7) konumundan 2560×1440 yazım, 2571×1447 tahsise tam sığar. Aynı boyutta Y=8 ve taşan X reddedildi. Geçerli ara hedefe dönüldüğünde geçmiş sıfırlandı.
