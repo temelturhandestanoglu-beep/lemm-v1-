@@ -98,7 +98,7 @@ template<class T> bool Combo(const char* n,int* v,const T& items) {
 bool Checkbox(const char*n,bool*v){++controls;if(!strncmp(n,"Restore opaque HUD",18))++opaqueHudCount;if(!strcmp(n,"Fast extrapolation")) ++legacyBoxes;
 if(!strncmp(n,"F5 ",3)||!strncmp(n,"Restore",7))details++;if(lock&&!strcmp(n,"Unlock passes")){*v=false;return true;}return false;}
 ImGuiID GetID(const char*){return 4;}
-bool SliderInt(const char*,int*v,int lo,int hi){++controls;if(edit){*v=std::clamp(iv,lo,hi);return edited=true;}return edited=false;}
+bool SliderInt(const char*,int*v,int lo,int hi,const char* = "%d"){++controls;if(edit){*v=std::clamp(iv,lo,hi);return edited=true;}return edited=false;}
 bool IsItemActive(){return false;} bool IsItemDeactivatedAfterEdit(){return edited;}
 bool SliderFloat(const char*n,float*v,float lo,float hi,const char* fmt ="%.2f"){
     ++controls;
@@ -118,6 +118,10 @@ void NeuralPassLine(Config*,const char*){}
 void HelpMarker(const char*){}
 uint32_t MochizukiNetwork(std::string&,const char*&){return 0;}
 void MochizukiBuildProgress(Config*,uint32_t){}
+}
+namespace ImGui = DlssNr::ImGui;
+#include "amd/DividerMenu222.h"
+namespace DlssNr {
 ''' + widgets + notices + basic + r'''
 int run()
 {

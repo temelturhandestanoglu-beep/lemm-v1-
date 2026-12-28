@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <misc/Benchmark222.h>
 #include "menu_overlay_base.h"
 #include "menu_overlay_dx9.h"
 
@@ -38,6 +39,7 @@ void MenuOverlayDx9::BeforeReset()
 void MenuOverlayDx9::Present(IDirect3DDevice9* device, IDirect3DSurface9* backBuffer, HWND hWnd)
 {
     // The bridge has drawn NR into the back buffer; the menu comes next.
+    LemmyBench222::GamePresent(device, 2);
     Screenshot::Dx9(device, backBuffer);
 
     if (!Config::Instance()->OverlayMenu.value_or_default())

@@ -30,6 +30,7 @@
 #include <cstring>
 
 #include <menu/i18n/MenuLocaleImGui.h>
+#include "amd/DividerMenu222.h"
 
 namespace LemmyHud213
 {
@@ -968,6 +969,7 @@ void RenderBasicMenu(Config* config)
     if (kind == Kind::Mochizuki)
     {
         MochizukiNetworkControls(config);
+        Divider222::Controls();
         std::string off;
         const char* card = "RX 7000";
         MochizukiBuildProgress(config, MochizukiNetwork(off, card));
@@ -1052,6 +1054,8 @@ void RenderMenu(Config* config, float menuResScale)
         // Up here beside the switches people try first, not under the mochizuki page's model controls.
         if (DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki)
             MochizukiNetworkControls(config);
+        if (enabled && DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki)
+            Divider222::Controls();
 
         bool badge = config->DlssNrBadge.value_or_default();
         if (ImGui::Checkbox("NR ON badge", &badge))

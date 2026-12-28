@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <misc/Benchmark222.h>
 #include <with_dx12/BridgeFence220.h>
 #include <dlssnr/amd/PresentExperimental.h>
 #include <dlssnr/amd/AmdBridge.h>
@@ -986,6 +987,8 @@ void MenuOverlayDx::Present(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         }
     }
 
+    if (!(Flags & DXGI_PRESENT_TEST) && !fgPresents)
+        LemmyBench222::GamePresent(pSwapChain, 1);
     // The frame as it goes to the screen, NR included, before OptiScaler's overlay is drawn on it. With frame
     // generation this is the swapchain frame generation presents to, so a generated frame can be the one saved.
     if (!(Flags & DXGI_PRESENT_TEST) && pDevice)

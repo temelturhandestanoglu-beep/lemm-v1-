@@ -674,7 +674,8 @@ bool MochizukiBackend::RecordConsumer(ID3D12GraphicsCommandList* consumer)
 }
 
 void MochizukiBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
-                                      ExecFn exec, bool* networkRan, BindOrigin bind, void* opaque)
+                                      ExecFn exec, bool* networkRan, BindOrigin bind, void* opaque,
+                                      FrameOrigin* reported)
 {
     std::lock_guard lock(jobMutex);
     if (networkRan)
@@ -723,6 +724,8 @@ void MochizukiBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* 
     // capture path, but never guess a delayed reference from a setting or a previous submission.
     if (networkRan && (api->getFrameOrigin || bind) && (!origin.valid || origin.age != 0))
         *networkRan = false;
+    if (reported)
+        *reported = origin;
     if (bind)
         bind(opaque, origin);
     run(consumer);

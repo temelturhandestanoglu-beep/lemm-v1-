@@ -28,6 +28,8 @@
 #include "SceneSdr.h"
 #include "FrameReferences216.h"
 #include "FrameCapture216.h"
+#include "DividerCopy222.h"
+#include <misc/Benchmark222.h>
 #include "CaptureCopy11.h"
 #include "Trace220.h"
 #include <wrl/client.h>
@@ -281,6 +283,7 @@ struct Context
     std::unique_ptr<DlssNr::Backend::MochizukiBackend> mochizuki;
     ComPtr<ID3D12CommandAllocator> allocator2;
     ComPtr<ID3D12GraphicsCommandList> cmd2;
+    Divider222::Copy divider;
     std::unique_ptr<AmdPreSr::ResidualStabilizer> stabilizer;
     // Lemmylevni 2.1 image guard (GoruntuKoruma.h), after the stabilizer.
     std::unique_ptr<AmdPreSr::GoruntuKoruma> koruma;
@@ -1087,6 +1090,10 @@ struct Context
                bool guides = false, bool terminal = false)
     {
         DlssNr::Perf212::Scope frame212(neural ? DlssNr::Perf212::Stage::Present : DlssNr::Perf212::Stage::Count);
+        const auto bench = LemmyBench222::meter.Token();
+        const auto split = Divider222::control.Read();
+        if (split)
+            Divider222::control.Publish(split, Divider222::Status::Waiting);
         if (stopped && !Resume())
             return false;
         lastFlowValid = false;
@@ -1140,6 +1147,8 @@ struct Context
         // Every frame: a game can switch the same backbuffer to HDR10 in its settings.
         if (!SdrBackBuffer(desc.Format))
         {
+            if (split)
+                Divider222::control.Publish(split, Divider222::Status::Colour);
             resizeWatch = {};
             if (!formatReported)
                 LOG_WARN("NR without upscaling: backbuffer format {} is {}; no NR and no XeFG guides",
@@ -1160,6 +1169,8 @@ struct Context
             resizeWatch = {};
         if (!drawable)
         {
+            if (split)
+                Divider222::control.Publish(split, Divider222::Status::Geometry);
             koruma->Idle();
             status = "NR without upscaling: incompatible output surface";
             return skipped();
@@ -1191,6 +1202,8 @@ struct Context
         if (desc.Width != width || desc.Height != height || desc.Format != format)
         {
             koruma->Idle();
+            if (split)
+                Divider222::control.Publish(split, Divider222::Status::Geometry);
             status = "NR without upscaling: output size changed; waiting for swapchain reset";
             return skipped();
         }
@@ -1662,13 +1675,28 @@ struct Context
             heldBack = back;
         bool confirmed = false;
         bool* ran = nullptr;
+        DlssNr::Backend::MochizukiBackend::FrameOrigin splitOrigin;
+        auto splitStatus = Divider222::Status::Unverified;
         if (producer)
         {
             ran = attempt.BeginSubmit();
-            if ((trace220 || (gridWatch.pending && gridWatch.selected)) && !ran)
+            if ((split || trace220 || (gridWatch.pending && gridWatch.selected)) && !ran)
                 ran = &confirmed;
             mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get(), nullptr, ran,
-                                      bindLate ? &BindReference : nullptr, this);
+                                      bindLate ? &BindReference : nullptr, this, split ? &splitOrigin : nullptr);
+            // Only after the runtime identifies what it actually submitted. The unmodified input
+            // and the fully composed output are both available, in the same format, on this queue.
+            if (split && Divider222::control.Read() == split)
+            {
+                const auto& space = PresentOutput::current.space;
+                const bool sdr = (!space.valid || space.transfer == ColorTransfer::SRGB) &&
+                                 Config::Instance()->MochizukiRenoSourceEncoding.value_or_default() <= 1u;
+                splitStatus = Divider222::CheckFrame(splitOrigin, modified && ran && *ran, !gridChanged, sdr);
+                if (splitStatus == Divider222::Status::Shown &&
+                    !divider.Submit(device.Get(), allocator.Get(), queue.Get(), input.Get(), back, backState,
+                                    width, height, split & 0x7fffu))
+                    splitStatus = Divider222::Status::Recording;
+            }
         }
         else
             queue->ExecuteCommandLists(1, lists);
@@ -1676,6 +1704,10 @@ struct Context
         if (depthCleared)
             depthHalf = true;
         Check(queue->Signal(fence.Get(), ++serial));
+        if (split)
+            Divider222::control.Publish(split, splitStatus);
+        if (bench && modified)
+            LemmyBench222::ModelReady(bench);
         // A successful Record alone can still mean pass-through, or output from a previous frame.
         const bool current220 = trace220 && ran && *ran;
         gridWatch.Acknowledge(modified && ran && *ran);

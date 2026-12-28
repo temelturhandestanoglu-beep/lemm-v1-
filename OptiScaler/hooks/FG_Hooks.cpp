@@ -1471,6 +1471,9 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     // No target multiplier fallback: a stale status is an unknown sample.
     if (willPresent)
     {
+        // Without OpenFG's own pacer the FFX swapchain gives us one real input only.
+        if (LemmyBench222::meter.Active() && state.openFgActive && state.activeFgOutput == FGOutput::FSRFG)
+            LemmyBench222::Feed(result == S_OK ? This : nullptr, "OpenFG", "input", -1, 0);
         static thread_local Fg221::Window samples;
         samples.Record(result == S_OK ? xefgContext : nullptr, "XeFG", generated221, "sdk", 0, frameMultiplier);
     }

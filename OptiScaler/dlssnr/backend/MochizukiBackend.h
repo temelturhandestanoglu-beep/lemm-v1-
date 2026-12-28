@@ -156,7 +156,7 @@ class MochizukiBackend final : public Host
     using BindOrigin = void (*)(void*, const FrameOrigin&) noexcept;
     void SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
                         ExecFn exec = nullptr, bool* networkRan = nullptr, BindOrigin bind = nullptr,
-                        void* opaque = nullptr);
+                        void* opaque = nullptr, FrameOrigin* reported = nullptr);
     // Own lists that will not be submitted: the job recorded into them is dropped.
     void CancelOwnLists();
 };

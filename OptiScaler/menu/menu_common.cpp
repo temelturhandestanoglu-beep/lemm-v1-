@@ -77,6 +77,8 @@
 #include <plugins/PluginApi.h>
 
 #include "i18n/MenuLocaleImGui.h"
+#include "BenchmarkPanel222.h"
+#include <dlssnr/amd/Divider222.h>
 
 enum class UiTargetMode
 {
@@ -2476,7 +2478,7 @@ void MenuCommon::BeginMenuFrameIfNeeded(RenderMenuContext& ctx)
 
     if ((!config->DisableSplash.value_or_default() && now > splashStart && now < splashLimit) ||
         config->ShowFps.value_or_default() || _isVisible || ImGui::notifications.size() > 0 || scanIndicator ||
-        NrBadgeShown() ||
+        NrBadgeShown() || Divider222::control.Enabled() ||
         (config->DlssNrCompare.value_or_default() != 0 && config->DlssNrCompareTags.value_or_default()))
     {
         if (!_isUWP)
@@ -2676,7 +2678,17 @@ void MenuCommon::RenderNrCompareTags()
 
     const uint32_t mode = config->DlssNrCompare.value_or_default();
 
-    if (mode == 0 || !config->DlssNrCompareTags.value_or_default())
+    auto& divider = Divider222::control;
+    if (divider.Enabled() && !config->DlssNrEnabled.value_or_default())
+        divider.Set(false, divider.split);
+    const bool comparing = divider.Enabled();
+    if (comparing && !divider.Consume())
+    {
+        if (!_isVisible || !ImGui::IsMouseDown(ImGuiMouseButton_Left))
+            divider.dragging = false;
+        return;
+    }
+    if (!comparing && (mode == 0 || !config->DlssNrCompareTags.value_or_default()))
         return;
 
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
@@ -2684,16 +2696,31 @@ void MenuCommon::RenderNrCompareTags()
     if (screen.x < 1.0f || screen.y < 1.0f)
         return;
 
-    const bool swap = config->DlssNrCompareSwap.value_or_default();
-    const float split = mode == 1 ? 0.5f : std::clamp(config->DlssNrCompareSplit.value_or_default(), 0.0f, 1.0f);
-    const float splitX = split * screen.x;
+    const bool swap = !comparing && config->DlssNrCompareSwap.value_or_default();
+    const float split = comparing ? divider.split :
+                        mode == 1 ? 0.5f : std::clamp(config->DlssNrCompareSplit.value_or_default(), 0.0f, 1.0f);
+    const float splitX = comparing ? std::round(split * screen.x) : split * screen.x;
+    if (comparing)
+    {
+        // The overlay follows the recorded position. A drag requests the next frame's split.
+        const auto& io = ImGui::GetIO();
+        divider.Move(_isVisible, ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow),
+                     ImGui::IsMouseDown(ImGuiMouseButton_Left), ImGui::IsMouseClicked(ImGuiMouseButton_Left),
+                     io.MousePos.x, screen.x, screen.y);
+        if (divider.dragging)
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+        auto* draw = ImGui::GetForegroundDrawList();
+        const float half = std::max(1.f, std::round(screen.y / 1080.f));
+        draw->AddLine({ splitX, 0 }, { splitX, screen.y }, IM_COL32(0, 0, 0, 160), half * 4);
+        draw->AddLine({ splitX, 0 }, { splitX, screen.y }, IM_COL32(255, 255, 255, 225), half * 2);
+    }
 
     const float scale = std::clamp(config->DlssNrTagScale.value_or_default(), 0.5f, 5.0f);
 
     // The left side is the untouched frame unless swapped -- matching the shader's
     // showOriginal = (uv.x < split) != swap.
-    const char* leftText = MenuLocale::Text(swap ? "DLSS NR : ON" : "DLSS NR : OFF");
-    const char* rightText = MenuLocale::Text(swap ? "DLSS NR : OFF" : "DLSS NR : ON");
+    const char* leftText = comparing ? LemmyBench222::BeforeLabel : MenuLocale::Text(swap ? "DLSS NR : ON" : "DLSS NR : OFF");
+    const char* rightText = comparing ? LemmyBench222::AfterLabel : MenuLocale::Text(swap ? "DLSS NR : OFF" : "DLSS NR : ON");
 
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     ImFont* font = ImGui::GetFont();
@@ -12223,7 +12250,9 @@ void MenuCommon::RenderMainMenuGraphs(RenderMenuContext& ctx)
 
     const float plotW = ImGui::GetFontSize() * 4.0f, plotH = ImGui::GetTextLineHeight();
     const float gap = ImGui::GetFontSize() * 1.5f;
-    const float right = ImGui::GetContentRegionAvail().x;
+    const float button = ImGui::CalcTextSize(LemmyBench222::ButtonLabel).x + style.FramePadding.x * 2;
+    const float right = ImGui::GetContentRegionAvail().x - button - gap;
+    const float buttonX = ImGui::GetCursorPosX() + right + gap;
     float used = 0.0f;
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(1.0f, 1.0f));
@@ -12319,6 +12348,54 @@ void MenuCommon::RenderMainMenuGraphs(RenderMenuContext& ctx)
         item("NR", "##neural", calmNeural);
     ImGui::PopStyleVar();
     ImGui::PopStyleColor();
+    ImGui::SameLine(buttonX);
+    RenderBenchmark222(ctx);
+}
+
+void MenuCommon::RenderBenchmark222(RenderMenuContext&)
+{
+    if (LemmyBench222::panel.Render(_handle))
+        inputMenu = _isVisible; // return the game's input via the ordinary shortcut
+}
+
+void MenuCommon::TickBenchmark222(RenderMenuContext& ctx)
+{
+    using LemmyBench222::Source;
+    if (!LemmyBench222::panel.Ticking())
+        return;
+    auto& state = ctx.state;
+    auto* c = ctx.config;
+    Source source = Source::Unavailable;
+    if (!AmdPresentExperimental::childFgShown)
+    {
+        if (state.openFgActive && state.activeFgOutput == FGOutput::FSRFG)
+            source = OpenFG::PacerFed() ? Source::Open : Source::OpenInput;
+        else if (state.activeFgNvngx == FGNvngxReplacement::OpenFG && OpenFG::PacerInstalled())
+            source = Source::Open;
+        else if (state.activeFgOutput == FGOutput::XeFG)
+            source = Source::Xe;
+        else if (state.activeFgOutput == FGOutput::NoFG && state.activeFgNvngx == FGNvngxReplacement::None &&
+                 !state.GameDlssgGenerating() && (state.activeFgInput == FGInput::NoFG ||
+                 state.activeFgInput == FGInput::Upscaler || state.activeFgInput == FGInput::ForceXeLL))
+            source = Source::Base;
+    }
+    const auto* f = ctx.currentFeature;
+    const bool neural = c->DlssNrEnabled.value_or_default() &&
+                        DlssNr::Backend::ActiveKindFromConfig() == DlssNr::Backend::Kind::Mochizuki;
+    LemmyBench222::panel.Update({
+        source, f ? unsigned(f->DisplayWidth()) : unsigned(std::max(0.f, ctx.io.DisplaySize.x)),
+        f ? unsigned(f->DisplayHeight()) : unsigned(std::max(0.f, ctx.io.DisplaySize.y)),
+        unsigned(state.swapchainApi), f ? unsigned(f->GetUpscalerType()) + 1u : 0u,
+        c->MochizukiRenoPassesMode.value_or_default(), c->MochizukiRenoFastVariant.value_or_default(),
+        c->LemmyLookProfile.value_or_default(), c->MochizukiRenoFastStrength.value_or_default(),
+        c->LemmyLookStrength.value_or_default(), c->FGXeFGFramerateTargetDMFG.value_or_default(),
+        source == Source::Xe ? c->FGXeFGInterpolationCount.value_or_default() : c->OpenFGMultiplier.value_or_default(),
+        source == Source::Xe ? c->FGXeFGDynamicMFG.value_or_default() :
+                               source == Source::Open && OpenFG::PacerDynamic(), neural,
+        c->DlssNrPresent.value_or_default(), c->MochizukiOriginalModel.value_or_default(),
+        c->MochizukiExperimental.value_or_default(), c->MochizukiRenoFastUseExtrapolation.value_or_default(),
+        Divider222::control.Enabled()
+    }, _isVisible, LemmyBench222::Now());
 }
 
 void MenuCommon::RenderMainMenuBottomBar(RenderMenuContext& ctx)
@@ -13254,6 +13331,7 @@ bool MenuCommon::RenderMenu()
     UpdateRenderTiming(ctx);
     UpdateMenuInputMode(ctx);
     HandleMenuShortcuts(ctx);
+    TickBenchmark222(ctx);
 
     // 2) Prepare one-shot notifications and start a new ImGui frame only when needed.
     UpdateVersionAndStartupNotifications(ctx);

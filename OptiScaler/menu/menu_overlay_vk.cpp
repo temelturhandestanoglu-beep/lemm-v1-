@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <misc/Benchmark222.h>
 #include "menu_overlay_base.h"
 #include "menu_overlay_vk.h"
 
@@ -658,6 +659,7 @@ bool MenuOverlayVk::QueuePresent(VkQueue queue, VkPresentInfoKHR* pPresentInfo)
     // std::lock_guard<std::mutex> lock(_vkPresentMutex);
     LOG_DEBUG("rendering menu, swapchain count: {0}", pPresentInfo->swapchainCount);
 
+    LemmyBench222::GamePresent(reinterpret_cast<const void*>(_menuSwapchain), 3);
     // NR's final image is in the image already (AmdVkPresent::Process); the menu is not yet.
     Screenshot::VulkanTarget target {};
     if (pPresentInfo->pImageIndices[0] < _scImageCount)

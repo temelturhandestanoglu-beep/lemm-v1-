@@ -277,6 +277,8 @@ class MenuCommon
     static void RenderKeybindSettings(RenderMenuContext& ctx);
     static void RenderMainMenuFooter(RenderMenuContext& ctx);
     static void RenderMainMenuGraphs(RenderMenuContext& ctx);
+    static void RenderBenchmark222(RenderMenuContext& ctx);
+    static void TickBenchmark222(RenderMenuContext& ctx);
     static void RenderFrameTimeGraph(RenderMenuContext& ctx);
     static void RenderUpscalerTimeGraph(RenderMenuContext& ctx);
     static void RenderShaderTimes(RenderMenuContext& ctx);

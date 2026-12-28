@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <misc/Benchmark222.h>
 
 #include "menu_overlay_gl.h"
 #include "menu_overlay_base.h"
@@ -63,6 +64,8 @@ bool MenuOverlayGl::Frame()
         return false;
 
 
+    if (LemmyBench222::meter.Active())
+        LemmyBench222::GamePresent(MenuOverlayBase::Handle(), 4);
     const bool haveFrame = MenuOverlayBase::RenderMenu();
 
     if (MenuOverlayBase::IsVisible() != _visible)

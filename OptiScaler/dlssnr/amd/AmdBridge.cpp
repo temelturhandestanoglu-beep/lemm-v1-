@@ -1,6 +1,8 @@
 #include "pch.h"
 #include <chrono>
 #include "AmdBridge.h"
+#include "Divider222.h"
+#include <misc/Benchmark222.h>
 #include <dlssnr/Performance212.h>
 #include <dlssnr/FrameEvents213.h>
 #include "AwaitingListTracker.h"
@@ -553,6 +555,10 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     std::lock_guard frameGuard(frameMutex);
     lock212.Stop();
     ++runSerial;
+    const auto bench = LemmyBench222::meter.Token();
+    // The game's SR list has not been submitted. Its answer cannot be paired at record time.
+    if (const auto split = Divider222::control.Read())
+        Divider222::control.Publish(split, Divider222::Status::Upscaler);
     if (!HasFiles())
         return false;
     const auto active = DlssNr::Backend::ActiveKindFromConfig();
@@ -1443,6 +1449,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     uint64_t missedCalls = 0;
     if (replacement && trace.Result(runSerial, missedCalls))
         LOG_INFO("NR continuity: bridge calls without replacement before first result={}", missedCalls);
+    if (bench && replacement)
+        LemmyBench222::ModelReady(bench);
     if (replacement && afterUpscale)
     {
         // Nothing is substituted here: the upscaler has already run. The caller writes this into

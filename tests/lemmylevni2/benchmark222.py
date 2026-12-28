@@ -1,86 +1,213 @@
-"""Exercise the actual benchmark clock, dropped samples and 1% low calculation without a GPU."""
+"""Compile the real meter, panel, worker and divider. No access to the desktop or clipboard."""
 from pathlib import Path
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
 opti = root / "OptiScaler"
-ui = (opti / 'menu/menu_common.cpp').read_text()
-audit = (opti / 'misc/FrameAudit221.h').read_text()
-assert 'LemmyBench222::Feed' in audit, "RED: no real-frame source when the file trace is disabled"
+ui = (opti / "menu/menu_common.cpp").read_text()
+audit = (opti / "misc/FrameAudit221.h").read_text()
+present = (opti / "dlssnr/amd/PresentExperimental.h").read_text()
+assert 'LemmyBench222::Feed(producer, provider, stage, extra, mode)' in audit
 assert audit.index("LemmyBench222::Feed") < audit.index("if (!enabled)")
 assert 'RenderBenchmark222(ctx);' in ui and 'TickBenchmark222(ctx);' in ui
-assert 'SetClipboardText' in ui and '90 saniye' in ui
-cpp=r'''
+for api in ('dx', 'dx9', 'vk', 'gl'):
+    assert 'LemmyBench222::GamePresent(' in (opti / f'menu/menu_overlay_{api}.cpp').read_text()
+assert present.index('Compose(back, backState, result') < present.index('mochizuki->SubmitOwnLists(') < present.index(
+    'Divider222::CheckFrame(') < present.index('divider.Submit(') < present.index('Check(queue->Signal(fence.Get(), ++serial))')
+assert 'LemmyBench222::ModelReady(bench)' in present
+assert 'LemmyBench222::ModelReady(bench)' in (opti/'dlssnr/amd/AmdBridge.cpp').read_text()
+assert (opti/'dlssnr/DlssNr_Menu.cpp').read_text().count('Divider222::Controls();') == 2
+cpp = r'''
 #include <misc/Benchmark222.h>
+#include <dlssnr/amd/Divider222.h>
 #include <cassert>
 #include <cmath>
 #include <thread>
 #include <string>
 #include <iostream>
+#include <cstring>
+#include <cstdlib>
+namespace ImGui {
+bool SmallButton(const char*) { return false; }
+void OpenPopup(const char*) {}
+bool BeginPopup(const char*) { return false; }
+void EndPopup() {}
+void CloseCurrentPopup() {}
+void TextUnformatted(const char*,const char* =nullptr) {}
+void Separator() {}
+void TextDisabled(const char*,...) {}
+void Text(const char*,...) {}
+bool Button(const char*) { return false; }
+}
+#include <menu/BenchmarkPanel222.h>
 using namespace LemmyBench222;
 int main(){
-    Meter m;
+    Meter m; Samples s;
     const auto t=Settle+100;
     assert(!m.Active() && Duration==90000000 && Settle==3000000);
+    assert(Identify("X", "sdk")==Source::Off && Identify("XeFG","other")==Source::Off);
+    assert(Identify("OpenFG","queue")==Source::Off && Identify("OpenFG","present")==Source::Open);
+    assert(Identify("XeFG","sdk")==Source::Xe && Identify("Other","present")==Source::Off);
+    assert(Identify("OpenFG","input")==Source::OpenInput);
+    assert(!m.Begin(Source::Unavailable,100));
+    assert(m.Begin(Source::OpenInput,100));
+    m.Add(m.Token(),Source::OpenInput,&m,t,2,0);
+    m.Add(m.Token(),Source::Open,&m,t+5000,1,0);
+    m.Add(m.Token(),Source::OpenInput,&m,t+10000,2,0);
+    assert(m.Finish(&s) && s.run.count==1 && s.run.unknown==1 && !s.Summarize().totalFps);
     assert(m.Begin(Source::Xe,100));
     assert(!m.Begin(Source::Xe,200));
-    for(int i=0;i<3000;++i) m.Add(Source::Xe,&m,t-3000+i,99,3);
-    m.Add(Source::Xe,&m,t,2,3);
+    const Ticket old=m.Token();
+    auto add=[&](Source src, const void* who, Tick now, int extra, unsigned mode){
+        m.Add(m.Token(),src,who,now,extra,mode);
+    };
+    for(int i=0;i<3000;++i) add(Source::Xe,&m,t-3000+i,99,3);
+    add(Source::Xe,&m,t,2,3);
     for(int i=1;i<=4500;i++) {
-        auto stamp=t+20000LL*i;
-        m.Add(Source::Open,&m,stamp,5,6);
-        m.Add(Source::Xe,&m,stamp,2,3);
+        const auto stamp=t+20000LL*i;
+        add(Source::Open,&m,stamp,5,6);
+        add(Source::Xe,&m,stamp,2,3);
     }
-    m.Add(Source::Xe,&m,t+Duration+1,5,6);
-    assert(m.Finish());
-    auto r=m.result;
+    add(Source::Xe,&m,t+Duration+1,5,6);
+    assert(m.Finish(&s));
+    auto r=s.Summarize();
     assert(!m.Active() && r.count==4500 && r.generated==9000 && r.unknown==0);
     assert(r.fps==50 && r.totalFps==150 && r.low==50 && r.p99==20000);
-    assert(!r.gaps && !r.dropped && !r.changed && r.longest==20000);
+    assert(!r.gaps && !r.dropped && !r.changed && r.worst[2].us==20000);
+    assert(Text(r).find("150.00 FPS")!=std::string::npos);
     assert(m.Begin(Source::Open,100));
-    m.Add(Source::Open,&m,t,3,3);
+    add(Source::Open,&m,t,3,3);
     auto now=t;
     for(int i=1;i<=200;i++) {
         now+=i==45?213961:i==119?154605:i==148?50000:10000;
-        m.Add(Source::Open,&m,now,i==11?-1:1,3);
+        add(Source::Open,&m,now,i==11?-1:1,3);
     }
-    assert(m.Finish());
-    r=m.result;
+    assert(m.Finish(&s));
+    r=s.Summarize();
     assert(r.count==200 && r.generated==199 && r.unknown==1 && !r.totalFps);
-    assert(r.gaps==2 && r.longest==213961 && r.p99==50000);
+    assert(r.gaps==2 && r.p99==50000);
     assert(std::abs(r.low-2000000./(213961+154605))<1e-8);
-    assert(r.worst[0].us==213961 && r.worst[1].us==154605 && !r.worst[2].us);
-    assert(r.worst[0].end==440000+213961);
+    assert(r.worst[0].us==213961 && r.worst[1].us==154605 && r.worst[2].us==50000);
+    assert(r.worst[0].end==440000+213961 && Text(r).find("belirsiz")!=std::string::npos);
     assert(m.Begin(Source::Xe,100));
-    m.Add(Source::Xe,&m,t,1,2);
-    m.Add(Source::Xe,nullptr,t+10000,1,2);
-    m.Add(Source::Xe,&m,t+20000,1,2);
-    m.Add(Source::Xe,&r,t+30000,1,2);
-    m.Add(Source::Xe,&r,t+40000,1,3);
-    m.Add(Source::Xe,&r,t+50000,2,3);
-    m.Add(Source::Xe,&r,t+4000000,2,3);
-    assert(m.Finish());
-    assert(m.result.dropped==1 && m.result.changed && m.result.count==1 && m.result.breaks==1);
+    m.Add(old,Source::Xe,&r,t,2,3);
+    add(Source::Xe,&m,t,1,2);
+    add(Source::Xe,nullptr,t+10000,1,2);
+    add(Source::Xe,&m,t+20000,1,2);
+    add(Source::Xe,&r,t+30000,1,2);
+    add(Source::Xe,&m,t+40000,1,3);
+    add(Source::Xe,&m,t+50000,1,2);
+    add(Source::Xe,&m,t+60000,1,2);
+    add(Source::Xe,&m,t+4000000,2,2);
+    add(Source::Xe,&m,t+99999,1,2);
+    assert(m.Finish(&s));
+    assert(s.run.dropped==2 && s.run.changed && s.run.count==1 && s.run.breaks==1);
+    assert(!s.Summarize().totalFps);
     assert(m.Begin(Source::Base,100));
-    for(int i=0;i<=9000;i++) m.Add(Source::Base,&m,t+10000LL*i,0,0);
-    assert(m.Finish() && m.result.fps==100 && m.result.count==9000);
-    assert(m.Begin(Source::Xe,100));
-    assert(m.Finish() && !m.result.count && !m.result.fps && !m.result.low);
+    for(int i=0;i<=9000;i++) add(Source::Base,&m,t+10000LL*i,0,0);
+    assert(m.Finish(&s) && s.Summarize().fps==100 && s.run.count==9000);
+    assert(m.Begin(Source::Xe,100,true,true,true));
+    add(Source::Xe,&m,t,1,2);
+    m.Ready(old,t);
+    assert(!m.Start());
+    m.Ready(m.Token(),t);
+    assert(m.Start()==t+Settle);
+    for(int i=0;i<=1000;++i) add(Source::Xe,&m,t+Settle+10000LL*i,i%3,1+i%3);
+    assert(m.Finish(&s) && s.run.count==1000 && s.run.generated==1000 && !s.run.changed);
+    assert(s.Summarize().totalFps==200 && Text(s.Summarize()).find("32 bit")!=std::string::npos);
+    assert(m.Begin(Source::Base,100));
+    for(unsigned i=0;i<=Capacity+100;++i) add(Source::Base,&m,t+100*i,0,0);
+    assert(m.Finish(&s) && s.run.count==Capacity && s.run.dropped==100);
+    assert(m.Begin(Source::Xe,100) && m.Finish(&s) && !s.run.count && !s.Summarize().fps);
     for(int i=0;i<8;i++) {
         assert(m.Begin(Source::Open,100));
-        std::thread a([&]{for(int n=0;n<50000;n++)m.Add(Source::Open,&m,t+n*100,2,3);});
-        std::thread b([&]{for(int n=0;n<50000;n++)m.Add(Source::Open,&m,t+n*100,2,3);});
+        std::thread a([&]{for(int n=0;n<50000;n++)add(Source::Open,&m,t+n*100,2,3);});
+        std::thread b([&]{for(int n=0;n<50000;n++)add(Source::Open,&m,t+n*100,2,3);});
         a.join(); b.join();
-        assert(m.Finish());
-        assert(m.result.generated==2*m.result.count);
+        assert(m.Finish(&s) && s.run.generated==2*s.run.count);
     }
-    std::cout<<"PASS 90s, warm-up, real/generated separation, 1% lows, P99, >50 ms, loss, mode and producer changes, competing callbacks\n";
+    std::cout<<"PASS exact source/stage, 90s, model warm-up, real/generated, low 1%, P99, top 3, pauses, clock, loss, dynamic, concurrency\n";
+    Setup setup{}; setup.source=Source::Base;
+    panel.phase=Phase::Armed;
+    panel.Update(setup,true,100);
+    assert(!meter.Active());
+    panel.Update(setup,false,200);
+    assert(meter.Active() && meter.Start()==200+Settle);
+    panel.phase=Phase::Cancelling;
+    panel.Update(setup,false,201);
+    assert(!meter.Active());
+    panel.phase=Phase::Armed;
+    panel.Update(setup,false,202);
+    setup.height=720;
+    panel.Update(setup,false,203);
+    panel.Update(setup,false,202+Settle+Duration);
+    assert(!meter.Active() && panel.worker.busy && panel.worker.samples.run.changed && !clipboard);
+    RunPending();
+    assert(!panel.worker.busy && panel.worker.success && !clipboard);
+    assert(panel.worker.summary.find("100 ")!=std::string::npos);
+    panel.worker.Submit(true,&panel);
+    assert(!clipboard); RunPending();
+    assert(clipboard==1 && panel.worker.success);
+    panel.phase=Phase::Armed;
+    panel.Update(setup,false,0); setup.source=Source::Open; panel.Update(setup,false,1000);
+    RunPending(); assert(!meter.Active() && panel.worker.samples.run.changed);
+    panel.phase=Phase::Armed; setup.neural=true;
+    panel.Update(setup,false,0); panel.Update(setup,false,Duration);
+    RunPending(); assert(panel.worker.samples.run.waiting && !panel.worker.samples.run.count);
+    std::cout<<"PASS menu close/stop/restart, setting change, missing NR, deferred worker + mock clipboard\n";
+    using namespace Divider222;
+    struct Origin {unsigned currentId=1, sourceId=1, age=0; bool valid=true;} origin;
+    assert(!control.Enabled() && !control.Consume());
+    control.Set(true,.5f);
+    assert(Columns(643,Position(.5f))==322 && !Columns(643,0) && Columns(643,Unit)==643);
+    assert(Columns(2560,Position(.5f))==1280 && Columns(3840,Position(.5f))==1920);
+    assert(CheckFrame(origin,true,true,true)==Status::Shown);
+    assert(CheckFrame(origin,false,true,true)==Status::Unverified);
+    assert(CheckFrame(origin,true,false,true)==Status::Geometry);
+    assert(CheckFrame(origin,true,true,false)==Status::Colour);
+    origin.age=1; origin.currentId=2; assert(CheckFrame(origin,true,true,true)==Status::Reused);
+    origin.age=0; assert(CheckFrame(origin,true,true,true)==Status::Unverified);
+    const auto ticket=control.Read();
+    control.Publish(ticket,Status::Shown); assert(control.Consume() && !control.Consume());
+    control.Move(true,true,true,true,320.f,640,480); assert(!control.dragging);
+    control.Move(true,false,true,true,320.f,640,480); assert(control.dragging);
+    control.Move(true,false,true,false,-1.f,640,480); assert(!control.split);
+    control.Move(true,false,true,false,641.f,640,480); assert(control.split==1.f);
+    control.Move(false,false,true,false,0,640,480); assert(!control.dragging && control.split==1.f);
+    control.Set(false,.5f); control.Set(true,.5f); control.Publish(ticket,Status::Shown);
+    assert(!control.Consume()); control.Set(false,.5f);
+    std::cout<<"PASS same-frame gate, delayed answer, invalid HDR/crop, 0/50/100, drag, stale menu tickets\n";
 }
+'''
+win = r'''
+#pragma once
+using HWND=void*; using HMODULE=void*; using HGLOBAL=void*; using SIZE_T=size_t;
+using LPCWSTR=const wchar_t*; using PTP_CALLBACK_INSTANCE=void*;
+#define CALLBACK
+constexpr unsigned CP_UTF8=65001,MB_ERR_INVALID_CHARS=1,GMEM_MOVEABLE=2,CF_UNICODETEXT=13,GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=4;
+int clipboard=0;
+bool IsWindow(HWND w){return !!w;}
+int MultiByteToWideChar(unsigned,unsigned,const char*,int,wchar_t*,int){return 64;}
+void* GlobalAlloc(unsigned,size_t size){return calloc(1,size);}
+void* GlobalLock(void* p){return p;} void GlobalUnlock(void*){}
+void GlobalFree(void* p){free(p);}
+bool OpenClipboard(HWND){++clipboard;return true;} bool EmptyClipboard(){return true;}
+bool SetClipboardData(unsigned,void* p){free(p);return true;} void CloseClipboard(){}
+void FreeLibraryWhenCallbackReturns(void*,HMODULE){}
+bool GetModuleHandleExW(unsigned,LPCWSTR,HMODULE*){return true;}
+HMODULE GetModuleHandleW(LPCWSTR){return nullptr;}
+void FreeLibrary(HMODULE){}
+void (*pending)(void*,void*)=nullptr;void* job=nullptr;
+bool TrySubmitThreadpoolCallback(void (*fn)(void*,void*),void* data,void*){
+    assert(!pending); pending=fn; job=data; return true;
+}
+void RunPending(){assert(pending);pending(nullptr,job);pending=nullptr;}
 '''
 with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp)/'bench'
+    (Path(tmp)/'windows.h').write_text(win)
     subprocess.run(['g++','-std=c++20','-x','c++','-O2','-Wall','-Wextra','-Werror','-pthread','-no-pie',
-                    '-fsanitize=address,undefined','-fno-sanitize-recover=all','-I',str(opti),'-','-o',str(exe)],
+                    '-fsanitize=address,undefined','-fno-sanitize-recover=all','-I',tmp,'-I',str(opti),'-','-o',str(exe)],
                     input=cpp,text=True,check=True)
-    subprocess.run([exe],check=True)
+    subprocess.run([exe],check=True,timeout=60)

@@ -1,7 +1,6 @@
 #pragma once
-// GPL-3.0. The settle period, slowest 1% definition and copyable summary follow
-// MatheusFerreiraS/OpenNR-OptiScaler 4865ca7, OptiScaler/menu/Benchmark.h.
-// Different source: completed real batches from FrameAudit221; never multiply by a requested target.
+// GPL-3.0. Settle interval and low-1% definition after OpenNR-OptiScaler 57378a2b6e3.
+// Observe one source per run. A request for N frames is never proof that N were produced.
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -9,111 +8,208 @@
 #include <cstdint>
 #include <functional>
 #include <numeric>
+#include <string_view>
 #include <vector>
 
 namespace LemmyBench222
 {
 using Tick = std::int64_t;
+using Ticket = std::uint64_t;
 inline constexpr Tick Settle = 3000000, Duration = 90000000, Break = 3000000;
+inline constexpr unsigned Capacity = 131072;
 inline Tick Now() noexcept
 {
     return std::chrono::duration_cast<std::chrono::microseconds>(
                std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-enum class Source { Off, Xe, Open, Base, Unavailable };
+enum class Source : unsigned { Off, Xe, Open, OpenInput, Base, Unavailable };
+
+inline Source Identify(std::string_view provider, std::string_view stage) noexcept
+{
+    if (provider == "XeFG" && stage == "sdk")
+        return Source::Xe;
+    if (provider == "OpenFG" && stage == "present")
+        return Source::Open;
+    if (provider == "OpenFG" && stage == "input")
+        return Source::OpenInput;
+    return Source::Off; // including OpenFG's queue
+}
+
 struct Gap
 {
     unsigned us = 0;
     Tick end = 0;
 };
+
 struct Report
 {
     unsigned count = 0, generated = 0, unknown = 0, dropped = 0, breaks = 0, gaps = 0;
-    unsigned p99 = 0, longest = 0;
-    bool changed = false;
-    Tick elapsed = 0;
+    unsigned p99 = 0;
+    bool changed = false, dynamic = false, host = false, waiting = false;
+    Source kind = Source::Off;
+    Tick elapsed = 0, first = 0, finalTime = 0;
     double fps = 0, totalFps = 0, low = 0;
     std::array<Gap, 3> worst {};
 };
 
+struct Samples
+{
+    Report run {};
+    std::vector<unsigned> times;
+
+    // Called only after the menu transfers ownership to a worker.
+    Report Summarize()
+    {
+        Report r = run;
+        if (!r.count)
+            return r;
+        const auto n = (r.count + 99u) / 100u;
+        const auto p = r.count / 100u; // descending nearest-rank P99 index
+        std::partial_sort(times.begin(), times.begin() + p + 1, times.end(), std::greater<>());
+        r.p99 = times[p];
+        r.low = 1e6 * n / std::accumulate(times.begin(), times.begin() + n, 0.0);
+        r.fps = 1e6 * r.count / r.elapsed;
+        if (!r.unknown && !r.dropped && !r.changed && r.kind != Source::Base)
+            r.totalFps = 1e6 * (r.generated + r.count) / r.elapsed;
+        return r;
+    }
+};
+
 class Meter
 {
-    std::atomic<Source> source { Source::Off };
+    // The low byte identifies the provider. A new generation rejects callbacks from a cancelled run.
+    std::atomic<Ticket> token { 0 };
+    Ticket generation = 0;
     std::atomic_flag writing = ATOMIC_FLAG_INIT;
-    std::atomic<unsigned> busy { 0 };
-    static constexpr unsigned Capacity = 131072;
-    std::vector<unsigned> times;
-    Report run {};
+    // High 32 bits are the generation. Count contention without charging a later run.
+    std::atomic<Ticket> losses { 0 };
+    std::atomic<Tick> start { 0 };
+    Samples samples;
     const void* owner = nullptr;
-    unsigned mode = 0;
-    Tick start = 0, last = 0;
+    unsigned mode = 0, observedLoss = 0;
+    Tick last = 0;
+
+    bool Enter(Ticket id) noexcept
+    {
+        if (!id || Token() != id)
+            return false;
+        if (writing.test_and_set(std::memory_order_acquire))
+        {
+            auto busy = losses.load(std::memory_order_relaxed);
+            if (busy >> 32 == id >> 8)
+                losses.compare_exchange_strong(busy, busy + 1, std::memory_order_relaxed);
+            return false;
+        }
+        if (Token() == id)
+            return true;
+        writing.clear(std::memory_order_release);
+        return false;
+    }
 
   public:
-    Report result {};
-    bool Active() const noexcept { return source.load(std::memory_order_relaxed) != Source::Off; }
+    Ticket Token() const noexcept { return token.load(std::memory_order_acquire); }
+    bool Active() const noexcept { return Token() != 0; }
+    static Source Kind(Ticket id) noexcept { return static_cast<Source>(id & 255u); }
+    Tick Start() const noexcept { return start.load(std::memory_order_acquire); }
 
-    // Only the menu begins and ends runs. A late presenter never waits, and never allocates.
-    bool Begin(Source selected, Tick now)
+    // UI only. Reserve the entire bound once. A callback cannot allocate or wait.
+    bool Begin(Source selected, Tick now, bool dynamic = false, bool host = false, bool waitModel = false)
     {
-        if (selected == Source::Off || Active())
+        if (selected == Source::Off || selected == Source::Unavailable ||
+            writing.test_and_set(std::memory_order_acquire))
             return false;
-        times.reserve(Capacity);
-        if (writing.test_and_set(std::memory_order_acquire))
+        if (Active())
+        {
+            writing.clear(std::memory_order_release);
             return false;
-        times.clear();
-        run = {};
+        }
+        try
+        {
+            samples.times.reserve(Capacity);
+        }
+        catch (...)
+        {
+            writing.clear(std::memory_order_release);
+            return false;
+        }
+        samples.times.clear();
+        samples.run = {};
+        samples.run.kind = selected;
+        samples.run.dynamic = dynamic;
+        samples.run.host = host;
+        samples.run.waiting = waitModel;
         owner = nullptr;
         last = 0;
-        start = now + Settle;
-        busy.store(0, std::memory_order_relaxed);
-        source.store(selected, std::memory_order_release);
+        observedLoss = 0;
+        start.store(waitModel ? 0 : now + Settle, std::memory_order_release);
+        ++generation;
+        losses.store(generation << 32, std::memory_order_relaxed);
+        token.store((generation << 8) | static_cast<unsigned>(selected), std::memory_order_release);
         writing.clear(std::memory_order_release);
         return true;
     }
 
-    void Add(Source kind, const void* producer, Tick now, int extra, unsigned target) noexcept
+    void Ready(Ticket id, Tick now) noexcept
     {
-        if (kind == Source::Off || source.load(std::memory_order_acquire) != kind)
+        if (!Enter(id))
             return;
-        if (writing.test_and_set(std::memory_order_acquire))
+        if (samples.run.waiting)
         {
-            busy.fetch_add(1, std::memory_order_relaxed);
-            return;
+            samples.run.waiting = false;
+            start.store(now + Settle, std::memory_order_release);
         }
-        if (source.load(std::memory_order_relaxed) == kind && now >= start && now <= start + Duration)
+        writing.clear(std::memory_order_release);
+    }
+
+    void Add(Ticket id, Source kind, const void* producer, Tick now, int extra, unsigned target) noexcept
+    {
+        if (Kind(id) != kind || !Enter(id))
+            return;
+        const auto from = Start();
+        auto& r = samples.run;
+        if (from && now >= from && now <= from + Duration)
         {
-            const auto dt = now - last;
-            if (!producer || (last && dt <= 0) || times.size() >= Capacity)
+            const unsigned loss = static_cast<unsigned>(losses.load(std::memory_order_relaxed));
+            if (loss != observedLoss)
+                last = 0;
+            observedLoss = loss;
+            if (!producer || (last && now <= last) || samples.times.size() >= Capacity)
             {
-                ++run.dropped;
+                ++r.dropped;
+                last = 0;
+            }
+            else if (owner && (owner != producer || (!r.dynamic && mode != target)))
+            {
+                // Never aggregate intervals of two independent producers or two fixed settings.
+                r.changed = true;
                 last = 0;
             }
             else
             {
-                if (owner && (owner != producer || mode != target))
-                    run.changed = true;
-                else if (last && dt > Break)
-                    ++run.breaks;
+                const auto dt = now - last;
+                if (last && dt > Break)
+                    ++r.breaks;
                 else if (last)
                 {
                     const auto us = static_cast<unsigned>(dt);
-                    times.push_back(us);
-                    ++run.count;
-                    run.elapsed += dt;
-                    if (extra < 0 || extra > 32)
-                        ++run.unknown;
+                    samples.times.push_back(us);
+                    ++r.count;
+                    r.elapsed += dt;
+                    if (kind == Source::OpenInput || extra < 0 || extra > 32)
+                        ++r.unknown;
                     else
-                        run.generated += static_cast<unsigned>(extra);
+                        r.generated += static_cast<unsigned>(extra);
                     if (us > 50000)
-                    {
-                        ++run.gaps;
-                        Gap g { us, now - start };
-                        for (auto& high : run.worst)
-                            if (g.us > high.us)
-                                std::swap(g, high);
-                    }
+                        ++r.gaps;
+                    Gap g { us, now - from };
+                    for (auto& high : r.worst)
+                        if (g.us > high.us)
+                            std::swap(g, high);
                 }
+                if (!owner)
+                    r.first = now - from;
+                r.finalTime = now - from;
                 owner = producer;
                 mode = target;
                 last = now;
@@ -122,35 +218,44 @@ class Meter
         writing.clear(std::memory_order_release);
     }
 
-    // Called on the menu thread only. Retry on the next tick if a present is recording.
-    bool Finish()
+    // Only the UI can stop the run. Retry next menu tick if a producer is finishing a sample.
+    bool Finish(Samples* out) noexcept
     {
         if (writing.test_and_set(std::memory_order_acquire))
             return false;
-        source.store(Source::Off, std::memory_order_release);
-        result = run;
-        result.dropped += busy.load(std::memory_order_relaxed);
-        writing.clear(std::memory_order_release);
-        if (result.count)
+        token.store(0, std::memory_order_release);
+        if (out)
         {
-            const auto n = (result.count + 99u) / 100u;
-            // Sort just the slow tail plus the 99th percentile (nearest rank).
-            const auto p = result.count / 100u;
-            std::partial_sort(times.begin(), times.begin() + p + 1, times.end(), std::greater<>());
-            result.p99 = times[p];
-            result.longest = times.front();
-            result.low = 1e6 * n / std::accumulate(times.begin(), times.begin() + n, 0.0);
-            result.fps = 1e6 * result.count / result.elapsed;
-            if (!result.unknown)
-                result.totalFps = 1e6 * (result.generated + result.count) / result.elapsed;
+            out->run = samples.run;
+            out->run.dropped += static_cast<unsigned>(losses.load(std::memory_order_relaxed));
+            samples.times.swap(out->times);
         }
+        writing.clear(std::memory_order_release);
         return true;
     }
 };
+
 inline Meter meter;
-inline void Feed(const void* producer, const char* provider, int extra, unsigned target) noexcept
+inline void Feed(const void* producer, const char* provider, const char* stage, int extra, unsigned target) noexcept
 {
-    if (meter.Active())
-        meter.Add(provider[0] == 'X' ? Source::Xe : Source::Open, producer, Now(), extra, target);
+    const Ticket id = meter.Token();
+    if (!id || !provider || !stage)
+        return;
+    const Source kind = Identify(provider, stage);
+    if (kind == Meter::Kind(id))
+        meter.Add(id, kind, producer, Now(), extra, target);
+}
+
+inline void GamePresent(const void* producer, unsigned api) noexcept
+{
+    const Ticket id = meter.Token();
+    if (Meter::Kind(id) == Source::Base)
+        meter.Add(id, Source::Base, producer, Now(), 0, api);
+}
+
+inline void ModelReady(Ticket id) noexcept
+{
+    if (id && !meter.Start())
+        meter.Ready(id, Now());
 }
 } // namespace LemmyBench222
