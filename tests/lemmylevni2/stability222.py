@@ -334,3 +334,78 @@ int main() {
 '''
 probe(proxy_test)
 print('PASS NGX FG proxy lifetime, rejected create and release, retry, missing native handle, D3D12 and Vulkan')
+
+# The provider may free the handle on success. Run the public release wrapper
+# with the actual Evaluate-side dispatch and verify the existing six-frame rule.
+dx = (opti/'inputs/NVNGX_DLSS_Dx12.cpp').read_text()
+evaluate = body(dx, 'static NVSDK_NGX_Result D3D12_EvaluateFeatureImpl(', '    // Neural Rendering ahead')
+probe(r'''
+#include <algorithm>
+#include <cassert>
+#include <optional>
+#include <unordered_map>
+#include "misc/Fault222.h"
+#define NVSDK_NGX_API
+using NVSDK_NGX_Result = unsigned;
+enum NVSDK_NGX_Feature { NVSDK_NGX_Feature_Reserved0, SR, NVSDK_NGX_Feature_FrameGeneration, RR };
+struct NVSDK_NGX_Handle { unsigned Id; };
+struct Params {
+    unsigned Get(const char*, int* value) { *value=3; return 1; }
+    unsigned Get(const char*, float*) { return 2; }
+} params;
+constexpr unsigned NVSDK_NGX_Result_Success=1;
+unsigned GetTickCount64() { return 32; }
+namespace Fault222 { Journal journal; }
+namespace Util {
+    constexpr int FrameStackHeadroom=0;
+    template<class F> auto RunWithStackHeadroom(F fn,int) { return fn(); }
+}
+namespace OpenFG { unsigned PacerOwnFrames() {return 0;} }
+namespace ReflexHooks { int count=0; void setDlssgFrameCount(int frames) {count=frames;} }
+struct State {
+    int dlssgDetectedInterpolationCount=0;
+    static State& Instance() {static State s; return s;}
+};
+unsigned result=1;
+unsigned D3D12_ReleaseFeatureImpl(NVSDK_NGX_Handle* handle) {
+    if(result==1) delete handle;
+    return result;
+}
+''' + body(dx, 'static std::unordered_map<unsigned int, NVSDK_NGX_Feature>', 'static ID3D12Device* D3D12Device') +
+      body(dx, 'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(', '/**') + r'''
+auto evaluate(unsigned handleId) {
+    auto* InParameters=&params;
+''' + evaluate.split('    const Config& cfg = *Config::Instance();')[-1] + r'''
+    return feature;
+}
+int main(){
+    HandleToFeature[42] = SR;
+    for(unsigned i=0;i<1000;++i) {
+        const unsigned id=(i%2?2000000:100)+i;
+        auto* handle=new NVSDK_NGX_Handle{id};
+        HandleToFeature[id]=NVSDK_NGX_Feature_FrameGeneration;
+        assert(evaluate(id)==NVSDK_NGX_Feature_FrameGeneration);
+        result=7;
+        assert(NVSDK_NGX_D3D12_ReleaseFeature(handle)==7);
+        assert(HandleToFeature.size()==2 && evaluate(id)==NVSDK_NGX_Feature_FrameGeneration);
+        result=1;
+        assert(NVSDK_NGX_D3D12_ReleaseFeature(handle)==1);
+        assert(!HandleToFeature.contains(id) && HandleToFeature.size()==1);
+        for(int n=1;n<=6;++n){
+            assert(evaluate(42)==SR);
+            assert(ReflexHooks::count==(n==6?0:3));
+            assert(State::Instance().dlssgDetectedInterpolationCount==ReflexHooks::count);
+        }
+        assert(evaluate(id)==NVSDK_NGX_Feature_Reserved0 && HandleToFeature.size()==1);
+    }
+    assert(Fault222::journal.last==1000);
+    for(unsigned id : {0u, 3000001u, 42u}) {
+        if(id!=42) HandleToFeature[id]=RR;
+        assert(NVSDK_NGX_D3D12_ReleaseFeature(nullptr)==1 && HandleToFeature.contains(id));
+        assert(NVSDK_NGX_D3D12_ReleaseFeature(new NVSDK_NGX_Handle{id})==1);
+        assert(!HandleToFeature.contains(id));
+    }
+    assert(HandleToFeature.empty());
+}
+''')
+print('PASS DX12 successful release, 1000 failure retries, non-inserting lookup and six-frame FG reset')

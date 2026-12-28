@@ -1535,7 +1535,7 @@ REVIEW_222 = {
         (919, 928, b''),
     ]),
     "OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp": (
-        "7528feec73a971a60a433e8ffa24e059435568eb", "9b741bf68a950438e1464136a4723c100b0a1f51", [
+        "7528feec73a971a60a433e8ffa24e059435568eb", "9652567c77a899df2d93629dbed0db7811330cf9", [
         (1, 2, b''),
         (746, 747, b'    if (!OpenSr::Usable(D3D12Device->GetAdapterLuid()))\n'),
         (954, 955, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_CreateFeature(ID3D12GraphicsCommandList* InCmdList,\n'),
@@ -1544,9 +1544,13 @@ REVIEW_222 = {
         (1009, 1010, b'            if (*OutHandle)\n'),
         (1061, 1073, b''),
         (1115, 1116, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)\n'),
-        (1237, 1247, b''),
-        (1487, 1488, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InCmdList,\n'),
-        (1704, 1713, b''),
+        (1152, 1152, b'            HandleToFeature.erase(handleId);\n'),
+        (1236, 1252, b''),
+        (1492, 1493, b'NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InCmdList,\n'),
+        (1536, 1541, b'    auto feature = HandleToFeature[handleId];\n    static size_t evalWithoutFG = 0;\n    bool fgCreated = std::any_of(HandleToFeature.begin(), HandleToFeature.end(),\n                                 [](const auto& pair) { return pair.second == NVSDK_NGX_Feature_FrameGeneration; });\n'),
+        (1568, 1569, b'    else if (fgCreated)\n'),
+        (1572, 1573, b'        if (evalWithoutFG == 6)\n'),
+        (1710, 1719, b''),
     ]),
     "OptiScaler/inputs/NVNGX_DLSS_Vk.cpp": (
         "c7c639b44646ca78fff55f1a644d8568189b7dd0", "0e9c60b686280c2369a95f5b792ed3b7ec1f2ea4", [

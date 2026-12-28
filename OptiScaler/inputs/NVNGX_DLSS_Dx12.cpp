@@ -1150,7 +1150,6 @@ static NVSDK_NGX_Result D3D12_ReleaseFeatureImpl(NVSDK_NGX_Handle* InHandle)
         {
             if (const OptiNgxRayReconstruction* rr = PluginApi::NgxRayReconstruction())
                 rr->release(rr->userData, context);
-            HandleToFeature.erase(handleId);
             delete InHandle;
             LOG_INFO("Released the plugin's ray reconstruction feature, HandleId: {}", handleId);
             return NVSDK_NGX_Result_Success;
@@ -1239,11 +1238,17 @@ static NVSDK_NGX_Result D3D12_ReleaseFeatureImpl(NVSDK_NGX_Handle* InHandle)
 
 NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
 {
-    const auto id = InHandle ? InHandle->Id : 0;
+    // The provider may free the handle. Keep its dispatch entry on failure so release can be retried.
+    const bool hasHandle = InHandle != nullptr;
+    const auto id = hasHandle ? InHandle->Id : 0;
     const auto result = Util::RunWithStackHeadroom(
         [&] { return D3D12_ReleaseFeatureImpl(InHandle); }, Util::FrameStackHeadroom);
-    if (result == NVSDK_NGX_Result_Success && id)
-        Fault222::journal.Feature(GetTickCount64(), 12, 0, id, false);
+    if (result == NVSDK_NGX_Result_Success && hasHandle)
+    {
+        HandleToFeature.erase(id);
+        if (id)
+            Fault222::journal.Feature(GetTickCount64(), 12, 0, id, false);
+    }
     return result;
 }
 
@@ -1529,10 +1534,11 @@ static NVSDK_NGX_Result D3D12_EvaluateFeatureImpl(ID3D12GraphicsCommandList* InC
     const State& state = State::Instance();
     const Config& cfg = *Config::Instance();
 
-    auto feature = HandleToFeature[handleId];
-    static size_t evalWithoutFG = 0;
-    bool fgCreated = std::any_of(HandleToFeature.begin(), HandleToFeature.end(),
-                                 [](const auto& pair) { return pair.second == NVSDK_NGX_Feature_FrameGeneration; });
+    const auto entry = HandleToFeature.find(handleId);
+    const auto feature = entry != HandleToFeature.end() ? entry->second : NVSDK_NGX_Feature_Reserved0;
+    // Finish the six-evaluation grace period even if the last FG handle has already been released.
+    constexpr unsigned fgGrace = 6;
+    static unsigned evalWithoutFG = fgGrace;
 
     static std::optional<float> lastDlssgCameraNear {};
     static std::optional<float> lastDlssgCameraFar {};
@@ -1560,11 +1566,11 @@ static NVSDK_NGX_Result D3D12_EvaluateFeatureImpl(ID3D12GraphicsCommandList* InC
         if (InParameters->Get("DLSSG.CameraFar", &dlssgCameraFar) == NVSDK_NGX_Result_Success)
             lastDlssgCameraFar = dlssgCameraFar;
     }
-    else if (fgCreated)
+    else if (evalWithoutFG < fgGrace)
     {
         evalWithoutFG++;
 
-        if (evalWithoutFG == 6)
+        if (evalWithoutFG == fgGrace)
         {
             // Report FG as disabled
             State::Instance().dlssgDetectedInterpolationCount = 0;
