@@ -1209,8 +1209,69 @@ for file, (before, after, edits) in REVIEW_221.items():
     REVIEW[file] = (before, after, edits)
 
 
+# 2.1.22 against 9532cdcd. Only listed edits may be undone before the historical locks.
+REVIEW_222 = {
+    "OptiScaler/dllmain.cpp": (
+        "23ff570c7fe6ebaa8558e13b0b1fe71825e6bbfb", "6557018feaea4dec92f2306b8eb570d964505c82", [
+        (2, 4, b''),
+        (149, 150, b'        LOG_INFO("Agility SDK Path: {}", *path);\n'),
+        (239, 255, b''),
+        (1336, 1340, b'        RunAgilityUpgrade(GetDllNameWModule(&dx12NamesW));\n'),
+        (1626, 1646, b''),
+        (1869, 1871, b''),
+        (2336, 2338, b''),
+    ]),
+    "OptiScaler/framegen/xefg/XeFG_DynamicCount.h": (
+        "00fca4352b3f86f4b8f3613320fab56cae4c87ca", "a9efafb855deea61f795904ee70a1933e8417d28", [
+        (1, 5, b''),
+        (188, 200, b''),
+        (275, 276, b'                    DownHeld(count);\n'),
+        (302, 303, b'                DownHeld(count);\n'),
+        (358, 360, b''),
+        (400, 411, b'        if (Held(_tryHold, tryDown && !knownBad, nowMs) >= down.backoffMs)\n'),
+        (412, 413, b''),
+        (430, 432, b''),
+        (563, 565, b''),
+        (618, 619, b'    void DownHeld(int count)\n'),
+        (620, 623, b'        if (Step& held = StepFrom(count + 1); held.failFps <= 0.0 || _checkBefore <= held.failFps * kLighter)\n'),
+        (655, 657, b''),
+        (668, 671, b'        step.backoffMs = std::min(step.backoffMs * (farShort ? 4.0 : 2.0), kMaxBackoffMs);\n'),
+    ]),
+    "OptiScaler/hooks/D3D12_Hooks.cpp": (
+        "dfd2e5c8108d4d6be1993ab5af91e01d50e154bd", "1aa242e261720b8acbd7145a7c4ad9f3378c6060", [
+        (2155, 2156, b''),
+    ]),
+    "OptiScaler/hooks/D3D12_Hooks.h": (
+        "9975931f9a7c0d9531f1815bf7d16ac8f5a3f8a6", "a7abee0d29b0e51a517b52a174a5d786b1189e64", [
+        (3, 5, b''),
+    ]),
+    "OptiScaler/misc/FrameAudit221.h": (
+        "fabe38bb85b166b2e61acff0a613862e4c331ae9", "35d258bdacd896d7f14a9d839fb25b2b4687d182", [
+        (1, 2, b''),
+        (109, 110, b''),
+    ]),
+    "OptiScaler/resource.h": (
+        "e0aa73090adc21e65da4abe148c6350f76d632ff", "f876c4379a12e09393fae7ee853c4b88f3454140", [
+        (32, 33, b'#define VER_LEMMYLEVNI_VERSION "2.1.21"\n'),
+        (34, 35, b'#define VER_FORK_TAG "-opennr+lemmylevni-2.1.21"\n'),
+    ]),
+    "lemmylevni/Kur.ps1": (
+        "49ec405a881ed9a7c4ab692aa821d6c04930e497", "78604eac24a059b9d9aa0b7bb9a2e81140cc1027", [
+        (2, 3, b'  Lemmylevni 2.1.21 \xe2\x80\x94 tek kurulum ve bak\xc4\xb1m men\xc3\xbcs\xc3\xbc.\n'),
+        (173, 174, b"Yaz 'Lemmylevni 2.1.21' 'Cyan'\n"),
+        (551, 552, b'$icerik = @("# Lemmylevni 2.1.21 kurulumu, son: $tarih", "ini=$(if ($iniBizim) { \'yeni\' } else { \'korundu\' })") +\n'),
+    ]),
+}
+for file, (before, after, edits) in REVIEW_222.items():
+    if file in REVIEW:
+        if before != REVIEW[file][1]:
+            raise ValueError("Unexpected 2.1.21 parent " + file)
+        before = REVIEW[file][0]
+    REVIEW[file] = (before, after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

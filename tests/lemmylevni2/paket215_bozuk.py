@@ -104,7 +104,7 @@ def main(old, new, old_ver, new_ver):
             cases.append((f'missing {shader}', lambda c, path=shader: c.pop(path), 'installed file list changed'))
         cases.append(('retired Sade V1', lambda c: c.update({'dlssnr-amd/shaders/renodx/renodx_il_sade1.spv': b'old'}),
                       'installed file list changed'))
-        for name in ('OpenFgRuntime.dll','OpenSrRuntime.dll','opensr/rrl_feat.spv','openfg/blend_lite.spv'):
+        for name in ('OpenFgRuntime.dll','OpenSrRuntime.dll','opensr/rrl_blk32_1_f8txf.spv','openfg/blend_lite.spv'):
             cases.append((f'old runtime file {name}', restore(name), f'differs from open-runtimes: {name}'))
         cases.append(('old lighting leftover', lambda c: c.update({sorted(tam.RETIRED)[0]: b'stale'}), 'installed file list changed'))
         cases.append(('altered OpenFG', flip_last_bit('OpenFgRuntime.dll'), 'differs from open-runtimes: OpenFgRuntime.dll'))
