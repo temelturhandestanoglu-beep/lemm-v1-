@@ -111,7 +111,7 @@ jobs:
           python -X utf8 -I -B tests/lemmylevni2/wait217_warp.py || exit /b 1
   karsilastirma:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -122,6 +122,8 @@ jobs:
           source tests/ci_vulkan218.sh
           bash tests/compare218.sh 2>&1 | tee "$RUNNER_TEMP/compare218.log"
           if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-' "$RUNNER_TEMP/compare218.log"; then exit 1; fi
+          python3 -IB tests/lab222/paired_rgba.py 2>&1 | tee "$RUNNER_TEMP/paired222.log"
+          if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-' "$RUNNER_TEMP/paired222.log"; then exit 1; fi
   siyah219:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -150,6 +152,7 @@ jobs:
         run: |
           set -euo pipefail
           source tests/ci_vulkan218.sh
+          python3 -IB tests/lab222/ghost_traffic.py
           python3 -I -B tests/lemmylevni2/vram220.py
           bash tests/mochi_core219.sh
           python3 -B tests/lemmylevni2/rdna4_219.py
