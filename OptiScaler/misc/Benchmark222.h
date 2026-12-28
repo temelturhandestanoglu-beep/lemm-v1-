@@ -46,7 +46,8 @@ struct Report
 {
     unsigned count = 0, generated = 0, unknown = 0, dropped = 0, breaks = 0, gaps = 0;
     unsigned p99 = 0, validModel = 0, delayed = 0;
-    bool usable = false;
+    bool usable = false, needsModel = false, interrupted = false;
+    Tick lastModel = 0;
     bool changed = false, dynamic = false, host = false, waiting = false;
     Source kind = Source::Off;
     Tick elapsed = 0, first = 0, finalTime = 0;
@@ -64,7 +65,8 @@ struct Samples
     {
         Report r = run;
         r.usable = r.count >= 100 && !r.changed && !r.waiting && !r.dropped && !r.breaks &&
-                   r.first <= Break && Duration - r.finalTime <= Break;
+                   r.first <= Break && Duration - r.finalTime <= Break &&
+                   (!r.needsModel || (r.validModel && !r.interrupted && Duration - r.lastModel <= Break));
         if (!r.count)
             return r;
         const auto n = (r.count + 99u) / 100u;
@@ -144,7 +146,7 @@ class Meter
         samples.run.kind = selected;
         samples.run.dynamic = dynamic;
         samples.run.host = host;
-        samples.run.waiting = trackModel = waitModel;
+        samples.run.waiting = samples.run.needsModel = trackModel = waitModel;
         epoch = 0;
         owner = nullptr;
         last = 0;
@@ -155,18 +157,6 @@ class Meter
         token.store((generation << 8) | static_cast<unsigned>(selected), std::memory_order_release);
         writing.clear(std::memory_order_release);
         return true;
-    }
-
-    void Ready(Ticket id, Tick now) noexcept
-    {
-        if (!Enter(id))
-            return;
-        if (samples.run.waiting)
-        {
-            samples.run.waiting = false;
-            start.store(now + Settle, std::memory_order_release);
-        }
-        writing.clear(std::memory_order_release);
     }
 
     // Before the first valid output, refused frames leave the meter waiting. Once started, a
@@ -194,6 +184,9 @@ class Meter
                 r.changed |= epoch != generationId || width != w || height != h || path != route;
                 if (now >= Start() && now <= Start() + Duration)
                 {
+                    const auto offset = now - Start();
+                    r.interrupted |= offset < r.lastModel || offset - r.lastModel > Break;
+                    r.lastModel = offset;
                     ++r.validModel;
                     r.delayed += old;
                 }

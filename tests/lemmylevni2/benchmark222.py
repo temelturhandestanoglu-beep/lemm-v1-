@@ -175,11 +175,14 @@ int main(){
     assert(m.Finish(&s) && s.Summarize().fps==100 && s.run.count==9000);
     assert(m.Begin(Source::Xe,100,true,true,true));
     add(Source::Xe,&m,t,1,2);
-    m.Ready(old,t);
+    m.Model(old,t,true,false,1,100,80,0);
     assert(!m.Start());
-    m.Ready(m.Token(),t);
+    m.Model(m.Token(),t,true,true,1,100,80,0);
     assert(m.Start()==t+Settle);
-    for(int i=0;i<=1000;++i) add(Source::Xe,&m,t+Settle+10000LL*i,i%3,1+i%3);
+    for(int i=0;i<=1000;++i) {
+        m.Model(m.Token(),t+Settle+10000LL*i,true,true,1,100,80,0);
+        add(Source::Xe,&m,t+Settle+10000LL*i,i%3,1+i%3);
+    }
     assert(m.Finish(&s) && s.run.count==1000 && s.run.generated==1000 && !s.run.changed);
     assert(s.Summarize().totalFps==200 && Text(s.Summarize()).find("32 bit")!=std::string::npos);
     assert(m.Begin(Source::Base,100));
@@ -211,6 +214,19 @@ int main(){
         else m.Model(token,m.Start()+7,test!=2,false,test==3?2:1,test==4?110:100,test==5?40:80,test==6?1:0);
         assert(m.Finish(&s));
         assert(s.run.changed==(test>=1&&test<=6) && s.run.delayed==1);
+    }
+    // First output followed by silence, or a hole in the middle, is not a valid NR run.
+    for(int scenario=0;scenario<4;scenario++) {
+        assert(m.Begin(Source::Xe,100,false,false,true));
+        m.Model(m.Token(),t,true,false,2,100,80,1);
+        for(int i=0;i<=9000;++i){
+            Tick stamp=t+Settle+10000LL*i;
+            if(scenario==0 || (scenario==1 && i<2000) || (scenario==2 && (i<2000 || i>2500)))
+                m.Model(m.Token(),stamp,true,i%3==0,2,100,80,1);
+            add(Source::Xe,&m,stamp,1,2);
+        }
+        assert(m.Finish(&s));
+        assert(s.Summarize().usable==(scenario==0));
     }
     Setup setup{}; setup.source=Source::Base;
     auto changed=setup;

@@ -166,7 +166,7 @@ int main(){
 menu = (nr / 'DlssNr_Menu.cpp').read_text(encoding='utf-8-sig')
 surface_begin = bridge.index('if (replacement && mochizuki && cfg.LemmyGuardHalo')
 surface_test = bridge[surface_begin+4:bridge.index(')\n    {',surface_begin)]
-send = host.split('void MochizukiBackend::SendControls()', 1)[1].split('// A slider moves them', 1)[0]
+send = host.split('bool MochizukiBackend::SendControls()', 1)[1].split('// A slider moves them', 1)[0]
 widgets = menu[menu.index('    static const char* const profiles[] ='):menu.index('static void ResetMochizuki(')]
 run(r"""
 #include <cassert>
@@ -200,7 +200,8 @@ void FillMochizukiControls(Config&, MochizukiNrControls& c) {
     c.struct_size=sizeof(c);
     c.apply_model=c.renodx=c.reno_nr_enabled=1;
 }
-void send() """ + send + r"""
+bool send() """ + send + r"""
+    return true;
 }
 void HelpMarker(const char*) {}
 namespace ImGui {
@@ -249,11 +250,11 @@ int main() {
         assert(legacySurface(mz, enabled, dual, result, failed)==(result && mz && enabled && !dual && !failed));
         assert(legacyPresent(mz, enabled, dual, result)==(result && enabled && !(mz && dual)));
     }
-    send();
+    assert(send());
     assert(api->controlsSentValid && !api->dualHaloAccepted);
     Config::Instance()->LemmyDualHalo.value=true;
     rc=1;
-    send();
+    assert(!send());
     assert(!api->dualHaloAccepted);
     rc=0;
     send();
