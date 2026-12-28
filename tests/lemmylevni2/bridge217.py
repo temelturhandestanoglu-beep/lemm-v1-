@@ -45,6 +45,8 @@ enum class API {DX12,Other};
 enum class SwapchainInteropApi {None,Other};
 template<class T> struct Opt {T v{}; T value_or_default()const{return v;}};
 using namespace DlssNr::Continuity;
+bool workerReady=true;
+bool PersonRunning(){return workerReady;}
 struct Policy {
     Opt<bool> MochizukiContinuity{true}, MochizukiFrameReuse, NrPersonPartition, MochizukiPreprocess,
         MochizukiTemporal{true}, MochizukiJitterHistory, MochizukiRenoFollowInputRes;
@@ -161,6 +163,10 @@ int main(){
     reject([](Trial& t){t.policy.MochizukiContinuity.v=false;});
     reject([](Trial& t){t.policy.MochizukiDynamicResolution.v="exact";});
     reject([](Trial& t){t.policy.NrPersonPartition.v=true;});
+    workerReady=false;
+    { Trial noWorker; noWorker.policy.NrPersonPartition.v=true; noWorker.high(); noWorker.prime();
+      assert(noWorker.call(1440,1080).keep); }
+    workerReady=true;
     reject([](Trial& t){t.backend.ready=false;});
     reject([](Trial& t){t.neuralAt.t=0;});
     reject([](Trial& t){t.screen.swapchainInteropApi=SwapchainInteropApi::Other;});

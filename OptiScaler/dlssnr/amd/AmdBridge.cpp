@@ -279,6 +279,13 @@ bool InstallSubmissionHook(ID3D12Device* device, ID3D12CommandQueue* q)
     return true;
 }
 std::filesystem::path Directory() { return Util::DllPath().parent_path(); }
+static Person::Installation personFiles;
+static Person::Availability PersonInstalled(int model, bool refresh)
+{
+    return personFiles.Check(model, refresh, [model] {
+        return Person::InspectFiles(Directory() / L"person-model", Person::ModelFileName(model));
+    });
+}
 ID3D12Resource* Resource(NVSDK_NGX_Parameter* p, const char* name)
 {
     ID3D12Resource* r = nullptr;
@@ -367,6 +374,12 @@ std::string VramOverBudget(LUID luid)
     return text;
 }
 } // namespace
+Person::Availability PersonAvailability(int model, bool refresh)
+{
+    const auto installed = PersonInstalled(model, refresh);
+    return installed == Person::Availability::Installed ? Person::Worker().Health() : installed;
+}
+bool PersonRunning() { return Person::Worker().Available() && !personFiles.restart.load(); }
 std::string LocalVram(LUID luid) { return VramUsage(luid); }
 bool Exiting() { return DlssNr::Backend::MochizukiCut::g_exiting.load(std::memory_order_acquire); }
 ID3D12CommandQueue* AcquireConfirmedRenderQueue() { return s_confirmedRenderQueue.Get(); }
@@ -956,7 +969,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if (selected && dynamicResolution && !afterUpscale && screen.swapchainApi == API::DX12 &&
         screen.swapchainInteropApi == SwapchainInteropApi::None &&
         policy.MochizukiDynamicResolution.value_or_default() == "auto" && DlssNr::Continuity::ReuseAllowed(policy) &&
-        !policy.NrPersonPartition.value_or_default() && !policy.MochizukiPreprocess.value_or_default() &&
+        !(policy.NrPersonPartition.value_or_default() && PersonRunning()) &&
+        !policy.MochizukiPreprocess.value_or_default() &&
         policy.MochizukiTemporal.value_or_default() && !policy.MochizukiJitterHistory.value_or_default() &&
         policy.MochizukiRenoSourceEncoding.value_or_default() == 0 &&
         !policy.MochizukiRenoFollowInputRes.value_or_default() && f.motion && f.colour && q && renderWidth &&
@@ -1240,9 +1254,17 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     // 2.1.14: with person protection off and its worker already stopped (Provider::Off), Prepare would only rebuild the
     // model folder's path and store it; it returns false either way. Any other state still goes through Prepare.
-    const bool personReady = (personWanted || !DlssNr::Person::Worker().Off()) &&
-                             DlssNr::Person::Prepare(personWanted, Directory(), personModel, faceSize);
-    s.firstPass = personWanted && personPasses > 1;
+    const bool installed = personWanted && PersonInstalled(personModel, false) == Person::Availability::Installed;
+    if (personFiles.restart.load() && personFiles.restart.exchange(false))
+    {
+        if (!DlssNr::Person::Worker().Off())
+            DlssNr::Person::Prepare(false, Directory(), personModel, faceSize);
+        person->Invalidate();
+        lastPersonSerial = 0;
+    }
+    const bool personReady = (installed || !DlssNr::Person::Worker().Off()) &&
+                             DlssNr::Person::Prepare(installed, Directory(), personModel, faceSize) && !continuity.keep;
+    s.firstPass = personReady && personPasses > 1;
     // Foveated NR: this frame's grid warps it, the fixed extent's sizes the textures and is the one logged; a new one
     // restarts the history (a dynamic resolution step restarts it anyway).
     AmdPreSr::Foveation::Grid grid { f.width, f.height, f.width, f.height }, fixedGrid = grid;
@@ -1251,7 +1273,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     {
         static const char* loggedOff = nullptr;
         const char* off = !mochizuki     ? "runs on mochizuki only; this runtime gets the whole frame"
-                          : personWanted ? "is off while person protection runs"
+                          : personReady ? "is off while person protection runs"
                                          : nullptr;
         if (off && loggedOff != off)
             LOG_INFO("AMD pre-SR: foveated NR {}", off);

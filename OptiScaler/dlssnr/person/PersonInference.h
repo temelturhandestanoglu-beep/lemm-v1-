@@ -3,6 +3,7 @@
 #include "PersonIpc.h"
 #include "PersonModel.h"
 #include "WorkerPolicy.h"
+#include "PersonFiles.h"
 
 namespace DlssNr::Person
 {
@@ -29,6 +30,9 @@ class Provider
     void Fail(std::string message)
     {
         failed = true;
+        initialized = false;
+        result.reset();
+        request.reset();
         busy = false;
         status = std::move(message);
     }
@@ -257,6 +261,13 @@ class Provider
         }
         if (cleanup)
             StopWorker();
+    }
+    Availability Health()
+    {
+        std::lock_guard lock(mutex);
+        if (failed) return Availability::Failed;
+        if (!active) return Availability::Installed;
+        return initialized ? Availability::Ready : Availability::Loading;
     }
     bool Available()
     {

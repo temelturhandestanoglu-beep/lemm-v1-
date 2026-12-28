@@ -213,7 +213,7 @@ static void ContinuitySettingNotice(Config* config, bool nativeBefore)
         ImGui::TextWrapped("Continuity needs temporal processing.");
     else if (config->NrFoveation.value_or_default() < 0 || config->NrFoveation.value_or_default() > 3)
         ImGui::TextWrapped("Continuity supports Off, Light, Medium or Strong foveation.");
-    else if (config->NrPersonPartition.value_or_default())
+    else if (config->NrPersonPartition.value_or_default() && DlssNr::AmdBridge::PersonRunning())
         ImGui::TextWrapped("Person protection is blocking continuity.");
     else if (config->MochizukiPreprocess.value_or_default())
         ImGui::TextWrapped("Preprocessing is blocking continuity.");
@@ -328,19 +328,34 @@ static void GoruntuKorumaControls(Config* config)
 static void PersonProtectionControls(Config* config, UINT passes)
 {
     bool on = config->NrPersonPartition.value_or_default();
+    using Availability = DlssNr::Person::Availability;
+    int model = std::clamp(config->NrPersonModel.value_or_default(), 0, 2);
+    const bool refresh = ImGui::Button("Check person files again");
+    const auto health = DlssNr::AmdBridge::PersonAvailability(model, refresh);
+    const bool blocked = health != Availability::Installed && health != Availability::Ready;
+    switch (health)
+    {
+    case Availability::MissingWorker: ImGui::TextWrapped("Missing person-model/person-worker.exe."); break;
+    case Availability::MissingRuntime: ImGui::TextWrapped("Missing person-model/onnxruntime.dll."); break;
+    case Availability::MissingModel: ImGui::TextWrapped("The selected person model is missing."); break;
+    case Availability::ReadError: ImGui::TextWrapped("Cannot read person files. Check access and retry."); break;
+    case Availability::Failed: ImGui::TextWrapped("Person worker stopped. Check files and retry."); break;
+    case Availability::Loading: ImGui::TextWrapped("Preparing person protection."); break;
+    case Availability::Ready: ImGui::TextWrapped("Person model ready."); break;
+    default: break;
+    }
+    ImGui::BeginDisabled(!on && blocked);
     if (ImGui::Checkbox("Person protection", &on))
     {
         config->NrPersonPartition = on;
         DlssNr::AmdBridge::InvalidateHistory();
     }
+    ImGui::EndDisabled();
     HelpMarker("Experimental. Finds people in the frame on the CPU, in a process of its own, and with two or more"
                "\npasses keeps the first pass's result on them; the rest of the frame takes every pass. With one pass"
                "\nonly the strength and detail below act. Needs the person-model folder beside OptiScaler (models"
                "\nand ONNX Runtime). Where the mask is missing, late or the game's motion and depth are unusable, the"
                "\nframe keeps NR as it is. Off by default.");
-    if (!on)
-        return;
-    int model = std::clamp(config->NrPersonModel.value_or_default(), 0, 2);
     if (ImGui::Combo("Person model", &model, "PP-HumanSeg\0YOLO11n-seg\0YuNet (faces only)\0"))
     {
         config->NrPersonModel = model;
@@ -350,6 +365,8 @@ static void PersonProtectionControls(Config* config, UINT passes)
                "\nkeeps a soft oval on each face it finds, so hair and clothes take every pass. Small, turned or"
                "\nhidden faces can be missed. CPU time per mask, measured on an 8-core desktop CPU: about 6 ms,"
                "\n40 ms and 2 ms. A change restarts the model.");
+    if (!on)
+        return;
     if (model == 2)
     {
         const unsigned size = DlssNr::Person::Face::BoundedSize(config->NrFaceInputSize.value_or_default());

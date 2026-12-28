@@ -65,7 +65,7 @@ MochizukiNrInfo live{};
 namespace Backend { struct MochizukiBackend {
  static bool MochizukiInfo(MochizukiNrInfo& out) { out=live; return live.struct_size != 0; }
 }; enum class Kind { Off, Mochizuki }; Kind ActiveKindFromConfig() { return Kind::Mochizuki; } }
-namespace AmdBridge{std::string StandDownNote(){return "";}}
+namespace AmdBridge{bool PersonRunning(){return true;} std::string StandDownNote(){return "";}}
 bool edit=false,lock=false,edited=false; int motion=0,details=0,model=0,iv=3;float fv=3.75f;
 int requestedMode=-1, shownMode=-1, modeDraws=0, legacyBoxes=0;
 bool modeLabels=true;

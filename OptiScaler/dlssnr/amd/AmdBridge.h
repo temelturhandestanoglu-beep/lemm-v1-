@@ -1,5 +1,6 @@
 #pragma once
 #include <d3d12.h>
+#include "../person/PersonFiles.h"
 #include <dxgi.h>
 #include <nvsdk_ngx.h>
 #include <filesystem>
@@ -31,6 +32,8 @@ bool HasReplacement(NVSDK_NGX_Parameter*);
 void InvalidateHistory();
 // Person protection's state and its worker's (model loaded, CPU time of the last mask), for the menu.
 std::string PersonStatus();
+Person::Availability PersonAvailability(int model, bool refresh = false);
+bool PersonRunning();
 void TraceContextRelease(unsigned int handle, bool after);
 std::string Status();
 // A note from a path in front of the bridge (the Vulkan seam), shown as Status until the next frame reaches the
