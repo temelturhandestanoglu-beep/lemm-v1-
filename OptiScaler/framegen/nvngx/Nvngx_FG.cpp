@@ -289,13 +289,15 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_CreateFeature(ID3D12GraphicsCommandList* InCmdL
     if (!provider)
         return NVSDK_NGX_Result_Fail;
 
-    auto proxyHandle = new Nvngx_FG_Handle(lastIdCreated++ + NVNGX_PROVIDER_ID_OFFSET);
-
-    std::scoped_lock lock(proxyHandle->handleMutex);
+    auto proxyHandle = std::make_unique<Nvngx_FG_Handle>(lastIdCreated++ + NVNGX_PROVIDER_ID_OFFSET);
 
     auto result = provider->D3D12_CreateFeature(InCmdList, InFeatureID, InParameters, &proxyHandle->nativeHandle);
 
-    *OutHandle = (NVSDK_NGX_Handle*) proxyHandle;
+    if (result != NVSDK_NGX_Result_Success)
+        return result;
+    if (!proxyHandle->nativeHandle)
+        return NVSDK_NGX_Result_Fail;
+    *OutHandle = proxyHandle.release();
 
     // LOG_TRACE("Handle given to the game: {:X}", (uint64_t) *OutHandle);
 
@@ -315,14 +317,17 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
     if (InHandle->Id < NVNGX_PROVIDER_ID_OFFSET)
         return NVSDK_NGX_Result_FAIL_FeatureNotFound;
 
-    // LOG_TRACE("Handle received from the game: {:X}", (uint64_t) InHandle);
-
-    std::scoped_lock lock(((Nvngx_FG_Handle*) InHandle)->handleMutex);
-
-    auto result = provider->D3D12_ReleaseFeature(((Nvngx_FG_Handle*) InHandle)->nativeHandle);
-
+    Nvngx_FG_Handle::Lease lease(InHandle);
+    auto* proxy = lease.handle;
+    std::scoped_lock lock(proxy->handleMutex);
+    if (!proxy->nativeHandle)
+        return NVSDK_NGX_Result_FAIL_FeatureNotFound;
+    const auto result = provider->D3D12_ReleaseFeature(proxy->nativeHandle);
     if (result == NVSDK_NGX_Result_Success)
-        delete InHandle;
+    {
+        proxy->nativeHandle = nullptr;
+        proxy->Drop(); // owner only, the lease outlives the lock
+    }
 
     return result;
 }
@@ -407,7 +412,11 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InCm
     if (InFeatureHandle->Id < NVNGX_PROVIDER_ID_OFFSET)
         return NVSDK_NGX_Result_FAIL_FeatureNotFound;
 
-    std::shared_lock lock(((Nvngx_FG_Handle*) InFeatureHandle)->handleMutex);
+    Nvngx_FG_Handle::Lease lease(InFeatureHandle);
+    auto* ourHandle = lease.handle;
+    std::shared_lock lock(ourHandle->handleMutex);
+    if (!ourHandle->nativeHandle)
+        return NVSDK_NGX_Result_FAIL_FeatureNotFound;
 
     bool applyHudCutoff = Config::Instance()->FGHudCutoff.value_or_default() > 0.0f ||
                           State::Instance().gameQuirks & GameQuirk::FSRFGHudlessMismatchFixup;
@@ -460,7 +469,7 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InCm
 
     // LOG_TRACE("Handle received from the game: {:X}", (uint64_t) InFeatureHandle);
 
-    return provider->D3D12_EvaluateFeature(InCmdList, ((Nvngx_FG_Handle*) InFeatureHandle)->nativeHandle, InParameters,
+    return provider->D3D12_EvaluateFeature(InCmdList, ourHandle->nativeHandle, InParameters,
                                            InCallback);
 }
 
@@ -571,10 +580,14 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_CreateFeature(VkCommandBuffer InCmdBuffer, NVS
     if (!provider)
         return NVSDK_NGX_Result_Fail;
 
-    auto proxyHandle = new Nvngx_FG_Handle(lastIdCreated++ + NVNGX_PROVIDER_ID_OFFSET);
+    auto proxyHandle = std::make_unique<Nvngx_FG_Handle>(lastIdCreated++ + NVNGX_PROVIDER_ID_OFFSET);
     auto result = provider->VULKAN_CreateFeature(InCmdBuffer, InFeatureID, InParameters, &proxyHandle->nativeHandle);
 
-    *OutHandle = (NVSDK_NGX_Handle*) proxyHandle;
+    if (result != NVSDK_NGX_Result_Success)
+        return result;
+    if (!proxyHandle->nativeHandle)
+        return NVSDK_NGX_Result_Fail;
+    *OutHandle = proxyHandle.release();
 
     // LOG_TRACE("Handle given to the game: {:X}", (uint64_t) *OutHandle);
 
@@ -596,11 +609,15 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_CreateFeature1(VkDevice InDevice, VkCommandBuf
     if (!provider)
         return NVSDK_NGX_Result_Fail;
 
-    auto proxyHandle = new Nvngx_FG_Handle(lastIdCreated++ + NVNGX_PROVIDER_ID_OFFSET);
+    auto proxyHandle = std::make_unique<Nvngx_FG_Handle>(lastIdCreated++ + NVNGX_PROVIDER_ID_OFFSET);
     auto result =
         provider->VULKAN_CreateFeature1(InDevice, InCmdList, InFeatureID, InParameters, &proxyHandle->nativeHandle);
 
-    *OutHandle = (NVSDK_NGX_Handle*) proxyHandle;
+    if (result != NVSDK_NGX_Result_Success)
+        return result;
+    if (!proxyHandle->nativeHandle)
+        return NVSDK_NGX_Result_Fail;
+    *OutHandle = proxyHandle.release();
 
     // LOG_TRACE("Handle given to the game: {:X}", (uint64_t) *OutHandle);
 
@@ -620,15 +637,17 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
     if (InHandle->Id < NVNGX_PROVIDER_ID_OFFSET)
         return NVSDK_NGX_Result_FAIL_FeatureNotFound;
 
-    // LOG_TRACE("Handle received from the game: {:X}", (uint64_t) InHandle);
-
-    Nvngx_FG_Handle* ourHandle = (Nvngx_FG_Handle*) InHandle;
-    std::scoped_lock lock(ourHandle->handleMutex);
-
-    auto result = provider->VULKAN_ReleaseFeature(ourHandle->nativeHandle);
-
+    Nvngx_FG_Handle::Lease lease(InHandle);
+    auto* proxy = lease.handle;
+    std::scoped_lock lock(proxy->handleMutex);
+    if (!proxy->nativeHandle)
+        return NVSDK_NGX_Result_FAIL_FeatureNotFound;
+    const auto result = provider->VULKAN_ReleaseFeature(proxy->nativeHandle);
     if (result == NVSDK_NGX_Result_Success)
-        delete InHandle;
+    {
+        proxy->nativeHandle = nullptr;
+        proxy->Drop(); // owner only, the lease outlives the lock
+    }
 
     return result;
 }
@@ -661,8 +680,11 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_EvaluateFeature(VkCommandBuffer InCmdList, con
     if (InFeatureHandle->Id < NVNGX_PROVIDER_ID_OFFSET)
         return NVSDK_NGX_Result_FAIL_FeatureNotFound;
 
-    Nvngx_FG_Handle* ourHandle = (Nvngx_FG_Handle*) InFeatureHandle;
+    Nvngx_FG_Handle::Lease lease(InFeatureHandle);
+    auto* ourHandle = lease.handle;
     std::shared_lock lock(ourHandle->handleMutex);
+    if (!ourHandle->nativeHandle)
+        return NVSDK_NGX_Result_FAIL_FeatureNotFound;
 
     bool applyHudCutoff = Config::Instance()->FGHudCutoff.value_or_default() > 0.0f ||
                           State::Instance().gameQuirks & GameQuirk::FSRFGHudlessMismatchFixup;

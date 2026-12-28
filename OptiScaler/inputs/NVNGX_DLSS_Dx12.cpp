@@ -971,6 +971,7 @@ static NVSDK_NGX_Result D3D12_CreateFeatureImpl(ID3D12GraphicsCommandList* InCmd
         return NVSDK_NGX_Result_Fail;
     }
 
+    *OutHandle = nullptr;
     const State& state = State::Instance();
     const Config& cfg = *Config::Instance();
 
@@ -986,7 +987,7 @@ static NVSDK_NGX_Result D3D12_CreateFeatureImpl(ID3D12GraphicsCommandList* InCmd
 
         NVSDK_NGX_Result res = Nvngx_FG::D3D12_CreateFeature(InCmdList, InFeatureID, InParameters, OutHandle);
 
-        if (*OutHandle)
+        if (res == NVSDK_NGX_Result_Success && *OutHandle)
         {
             LOG_INFO("Created modded DLSSG feature with HandleId: {}", (*OutHandle)->Id);
             HandleToFeature[(*OutHandle)->Id] = InFeatureID;
@@ -1006,7 +1007,7 @@ static NVSDK_NGX_Result D3D12_CreateFeatureImpl(ID3D12GraphicsCommandList* InCmd
             NVSDK_NGX_Result res = Util::RunWithStackHeadroom(
                 [&] { return NVNGXProxy::D3D12_CreateFeature()(InCmdList, InFeatureID, InParameters, OutHandle); });
 
-            if (*OutHandle)
+            if (res == NVSDK_NGX_Result_Success && *OutHandle)
             {
                 LOG_INFO("Native CreateFeature success, HandleId: {}", (*OutHandle)->Id);
                 HandleToFeature[(*OutHandle)->Id] = InFeatureID;

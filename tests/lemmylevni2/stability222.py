@@ -16,6 +16,7 @@ def probe(code):
     with tempfile.TemporaryDirectory() as d:
         exe = Path(d) / 'probe'
         subprocess.run(['g++', '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-pthread',
+                        '-no-pie', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                         '-I', str(opti), '-x', 'c++', '-', '-o', str(exe)],
                        input=code, text=True, check=True, cwd=d)
         subprocess.run([exe], check=True, cwd=d, timeout=60)
@@ -259,3 +260,77 @@ int main() {
 }
 ''')
 print('PASS Vulkan FG, passthrough, SR, RR, fallback and direct creation each recorded once, null and failure skipped')
+
+# Exercise the production FG adapters with a provider that can reject either
+# operation. A mock SDK base handle has the same layout as the published API.
+fg = (opti/'framegen/nvngx/Nvngx_FG.cpp').read_text()
+fg_header = (opti/'framegen/nvngx/Nvngx_FG.h').read_text()
+proxy_test = r'''
+#include <atomic>
+#include <cassert>
+#include <memory>
+#include <mutex>
+#include <shared_mutex>
+using NVSDK_NGX_Result = unsigned;
+using NVSDK_NGX_Feature = unsigned;
+struct NVSDK_NGX_Parameter {};
+struct NVSDK_NGX_Handle { unsigned Id; };
+struct ID3D12GraphicsCommandList {};
+using VkCommandBuffer = int;
+using VkDevice = int;
+constexpr unsigned NVSDK_NGX_Result_Success=1, NVSDK_NGX_Result_Fail=2;
+constexpr unsigned NVSDK_NGX_Result_FAIL_InvalidParameter=3, NVSDK_NGX_Result_FAIL_FeatureNotFound=4;
+constexpr unsigned NVNGX_PROVIDER_ID_OFFSET=2000000;
+struct Provider {
+    unsigned create=1, release=1;
+    bool empty=false;
+    NVSDK_NGX_Handle native{19};
+    unsigned D3D12_CreateFeature(ID3D12GraphicsCommandList*,unsigned,NVSDK_NGX_Parameter*,NVSDK_NGX_Handle** out) {
+        if(!empty) *out=&native;
+        return create;
+    }
+    unsigned VULKAN_CreateFeature(int,unsigned,NVSDK_NGX_Parameter*,NVSDK_NGX_Handle** out) {
+        return D3D12_CreateFeature(nullptr,0,nullptr,out);
+    }
+    unsigned VULKAN_CreateFeature1(int,int,unsigned,NVSDK_NGX_Parameter*,NVSDK_NGX_Handle** out) {
+        return D3D12_CreateFeature(nullptr,0,nullptr,out);
+    }
+    unsigned D3D12_ReleaseFeature(NVSDK_NGX_Handle* in) { assert(in==&native); return release; }
+    unsigned VULKAN_ReleaseFeature(NVSDK_NGX_Handle* in) { return D3D12_ReleaseFeature(in); }
+} backend;
+struct Nvngx_FG {
+    static Provider* getProvider(){ return &backend; }
+''' + body(fg_header, '    struct Nvngx_FG_Handle', '    static inline std::unique_ptr<IFGNvngx>') + \
+    body(fg_header, '    static NVSDK_NGX_Result D3D12_CreateFeature(', '    static NVSDK_NGX_Result D3D12_GetFeatureRequirements(') + \
+    body(fg_header, '    static NVSDK_NGX_Result VULKAN_CreateFeature(', '    static NVSDK_NGX_Result VULKAN_GetFeatureRequirements(') + \
+    '};\n' + body(fg, 'NVSDK_NGX_Result Nvngx_FG::D3D12_CreateFeature(', 'NVSDK_NGX_Result Nvngx_FG::D3D12_GetFeatureRequirements(') + \
+    body(fg, 'NVSDK_NGX_Result Nvngx_FG::VULKAN_CreateFeature(', 'NVSDK_NGX_Result Nvngx_FG::VULKAN_GetFeatureRequirements(') + r'''
+int main() {
+    for(int api=0;api<3;++api) {
+        auto create = [api](NVSDK_NGX_Handle** out) {
+            if(!api) return Nvngx_FG::D3D12_CreateFeature(nullptr,1,nullptr,out);
+            if(api==1) return Nvngx_FG::VULKAN_CreateFeature(1,1,nullptr,out);
+            return Nvngx_FG::VULKAN_CreateFeature1(1,1,1,nullptr,out);
+        };
+        auto release = api ? Nvngx_FG::VULKAN_ReleaseFeature : Nvngx_FG::D3D12_ReleaseFeature;
+        NVSDK_NGX_Handle* handle = nullptr;
+        assert(create(nullptr)==3 && release(nullptr)==3 && release(&backend.native)==4);
+        for(int i=0;i<1000;++i) {
+            assert(create(&handle)==1 && handle && handle->Id>=NVNGX_PROVIDER_ID_OFFSET);
+            backend.release=6;
+            assert(release(handle)==6);
+            backend.release=1;
+            assert(release(handle)==1);
+            backend.create=5;
+            handle=&backend.native;
+            assert(create(&handle)==5 && !handle);
+            backend.create=1;
+            backend.empty=true;
+            assert(create(&handle)!=1 && !handle);
+            backend.empty=false;
+        }
+    }
+}
+'''
+probe(proxy_test)
+print('PASS NGX FG proxy lifetime, rejected create and release, retry, missing native handle, D3D12 and Vulkan')

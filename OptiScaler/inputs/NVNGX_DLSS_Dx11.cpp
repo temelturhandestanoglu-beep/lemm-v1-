@@ -564,6 +564,12 @@ static NVSDK_NGX_Result D3D11_CreateFeatureImpl(ID3D11DeviceContext* InDevCtx,
                                                              NVSDK_NGX_Parameter* InParameters,
                                                              NVSDK_NGX_Handle** OutHandle)
 {
+    if (!OutHandle)
+        return NVSDK_NGX_Result_FAIL_InvalidParameter;
+    *OutHandle = nullptr;
+    if (!InDevCtx)
+        return NVSDK_NGX_Result_FAIL_InvalidParameter;
+
     // FeatureId check
     if (InFeatureID != NVSDK_NGX_Feature_SuperSampling && InFeatureID != NVSDK_NGX_Feature_RayReconstruction)
     {

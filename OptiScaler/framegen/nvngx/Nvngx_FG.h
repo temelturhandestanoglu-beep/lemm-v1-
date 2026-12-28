@@ -13,9 +13,28 @@ class Nvngx_FG
   private:
     // TODO: store an list of all the handles and lookup,
     // in case the game gives us a new handle each time and only id is correct
-    struct Nvngx_FG_Handle
+    struct Nvngx_FG_Handle : NVSDK_NGX_Handle
     {
-        unsigned int id;
+        explicit Nvngx_FG_Handle(unsigned int id) : NVSDK_NGX_Handle { id } {}
+        // The owner and the operations already admitted by the SDK each hold one reference.
+        std::atomic_uint32_t references { 1 };
+        void Drop()
+        {
+            if (references.fetch_sub(1, std::memory_order_acq_rel) == 1)
+                delete this;
+        }
+        struct Lease
+        {
+            Nvngx_FG_Handle* handle;
+            explicit Lease(const NVSDK_NGX_Handle* in)
+                : handle(static_cast<Nvngx_FG_Handle*>(const_cast<NVSDK_NGX_Handle*>(in)))
+            {
+                handle->references.fetch_add(1, std::memory_order_relaxed);
+            }
+            Lease(const Lease&) = delete;
+            Lease& operator=(const Lease&) = delete;
+            ~Lease() { handle->Drop(); }
+        };
         NVSDK_NGX_Handle* nativeHandle = nullptr;
         std::shared_mutex handleMutex {}; // FFX is not mutex'ed and replies on this
     };
