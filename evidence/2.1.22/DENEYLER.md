@@ -13,3 +13,7 @@ Tam güçte yeni açılan kenarda fark 0,010681, hareket başlangıcında 0,0103
 [Önceki çekirdek](https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass/commit/b63a490f342d7bd915ac0ec1bea9b9ca7b9cee4c) ile [#503](https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass/commit/10308579f256f39e4fc735828cc4c8f4e40c5567) aynı karşılaştırma programını kullanır. İlk birleşik süreç 600 saniyeyi aştı. Bu bir doğruluk sonucu sayılmadı. Üst kaynağın sahneleri ve ek yol sahneleri ayrı süreçlere ayrıldı. İşaretli alan, hiç kapanmayan yüzeylerde hata ve hızla değişen iz sayımları için koşunun ayrı WARP günlükleri esas alınır. Derleme veya yürütme hatası kabul edilmez.
 
 Silver yolunda `renodx-fast/il.comp` içindeki `lately` eşleşmiş veride önceki derinliğin şimdikinin 1,12 katını aşmasını arıyor. Eşit ve ters sırada bu koşul açılmayı kaçırabilir. `joined_late` komşuluğun kullanılabilirliğini ve geçmiş işareti taşır. Bu bağıntı Superior işaretleyicisinin aynı sonucu vereceğini kanıtlamaz. World at War gözlemindeki DXGI 0 için geçerli derinlik varsayılamaz. Silver görüntüsü ve gerçek oyun için sonuç çıkarılmadı. [#502 ayrı incelemesi](JANBLADE-502.md) üretime yaş eşiği değişikliği getirmez.
+
+## XeFG sahne değişimi
+
+[İsteğe bağlı hassasiyet araştırması](XEFG-SAHNE.md) sabitlenmiş Intel SDK'sı ve çağrı taklidiyle ayrı CPU işinde koşar. Ürün varsayılanı, sabit çarpanlar, dinamik seçim ve gecikme davranışından ayrıdır.

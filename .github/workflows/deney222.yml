@@ -34,3 +34,12 @@ jobs:
           "GHOST_WARP=$file" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Yalnız geçici dizinde doğrulanmış üst kaynak ve WARP
         run: python -IB tests/lab222/run.py ${{ matrix.case }}
+  scene:
+    name: XeFG scene threshold (isolated CPU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -IB tests/lab222/xefg_scene.py
