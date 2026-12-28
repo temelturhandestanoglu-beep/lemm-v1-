@@ -45,8 +45,24 @@
       "peak_memory_mib": null,
       "network_calls": null,
       "completed_503": null,
-      "changed_pixels": null
+      "changed_pixels": null,
+      "submitted_503": null
     },
-    "counters": null
-  }
+    "counters": null,
+    "proof": null,
+    "window": {
+      "session": null,
+      "path": null,
+      "generation": null,
+      "fence_id": null,
+      "sha": null,
+      "pid": null,
+      "swap_chain": null,
+      "qpc_hz": null,
+      "first_qpc": null,
+      "end_qpc": null,
+      "nr_position": null
+    }
+  },
+  "schema": 2
 }

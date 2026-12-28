@@ -18,5 +18,7 @@
     "tools/dx9-x86/bridge.h": "0274b55cac6937744f5c7ea4ab826bef44f8063adeb75b700315ebd47994369a",
     "tools/dx9-x86/host.cpp": "9a880f49859ef7b63def04a16d6bad326c57a6d105c558ebb587bdb4d737d5c3",
     "tools/dx9-x86/proxy.cpp": "cfa9807d32eb9f7e862c33f8c90b33044e78446d409e86f90978a536c0921fd6"
-  }
+  },
+  "review_sha": "61846f325a507993dc4e08cc1cfc097a398b3105",
+  "schema": 2
 }

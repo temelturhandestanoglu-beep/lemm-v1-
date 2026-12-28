@@ -1,6 +1,7 @@
 """Offline #503 measurement. No integration with the game, menu, driver or release package."""
 import argparse
 import csv
+import copy
 import hashlib
 import json
 import math
@@ -14,7 +15,9 @@ import tempfile
 import time
 
 HERE = Path(__file__).resolve().parent
-BASE = json.loads((HERE/'reference.json').read_text(encoding='utf8'))['sha']
+REFERENCE = json.loads((HERE/'reference.json').read_text(encoding='utf8'))
+BASE, REVIEW, SCHEMA = REFERENCE['sha'], REFERENCE['review_sha'], REFERENCE['schema']
+MODES = {'off': 0, 'XeFG 2x': 1, 'XeFG dynamic': None}
 EMPTY = json.loads((HERE/'empty.json').read_text(encoding='utf8'))
 COUNTS = 'calls depth eligible silver recorded history with_boil'.split()
 REASONS = 'blocked unconfirmed declined cut gap setting rebuild'.split()
@@ -123,45 +126,124 @@ def capture(exe, pid, output):
     require(output.is_file(), 'PresentMon did not create the CSV')
 
 
-def trace(path, pid, hz, fg):
+def trace(path, pid, hz, fg, frames=None):
+    """Join each generated Present to its Application interval, never to a total counter."""
     require(type(pid) is int and pid > 0 and type(hz) is int and 1000 <= hz <= 10**10, 'PID or QPC')
-    require(fg in ('off', 'XeFG 2x'), 'unsupported FG mode')
-    stamps = []
-    generated = shown = 0
-    groups = set()
+    require(fg in MODES, 'unsupported FG mode')
+    stamps, extras = [], []
+    shown = [0, 0]
+    previous = 0
+    groups, last_present = set(), 0
     with path.open(encoding='utf-8-sig', newline='') as f:
         rows = csv.DictReader(f, strict=True)
         cols = rows.fieldnames or []
         require(len(set(cols)) == len(cols) and {'ProcessID', 'SwapChainAddress', 'CPUStartQPC',
                 'DisplayedTime', 'FrameType'} <= set(cols), 'expected PresentMon v2 with QPC and frame type')
+        id_fields = [c for c in cols if c.casefold() == 'presentid']
+        require(len(id_fields) <= 1, 'ambiguous PresentID')
         for r in rows:
             require(None not in r and None not in r.values() and int(r['ProcessID']) == pid, 'mixed or corrupt rows')
-            groups.add((int(r['SwapChainAddress'], 16), r.get('LayerIndex'), r.get('VidPnSourceId')))
-            require(len(groups) == 1 and int(r['SwapChainAddress'], 16) > 0, 'isolate a single presentation chain')
+            chain = int(r['SwapChainAddress'], 16)
+            groups.add((chain, r.get('LayerIndex'), r.get('VidPnSourceId')))
+            require(len(groups) == 1 and chain > 0, 'isolate a single presentation chain')
             kind = r['FrameType'].casefold()
             require(kind in ('application', 'intel xess-fg'), 'unknown or repeated frame type')
-            if kind == 'application':
-                stamp = int(r['CPUStartQPC'])
-                require(stamp > 0 and (not stamps or stamp > stamps[-1]), 'application clock reversed or repeated')
-                if stamps:
-                    last_counts = generated, shown
+            extra = kind != 'application'
+            stamp = int(r['CPUStartQPC'])
+            # A generated row may share the application's CPU clock, never the next one's.
+            require(stamp > 0 and (stamp >= previous if extra else stamp > previous), 'QPC order')
+            previous = stamp
+            if id_fields:
+                identifier = int(r[id_fields[0]])
+                require(identifier > last_present, 'invalid or repeated PresentID')
+                last_present = identifier
+            if not extra:
+                last_shown = shown.copy()
                 stamps.append(stamp)
+                extras.append(0)
             elif stamps:
-                generated += 1
-            if stamps and r['DisplayedTime'] != 'NA':
+                extras[-1] += 1
+            if r['DisplayedTime'] != 'NA':
                 require(0 < float(r['DisplayedTime']) < math.inf, 'display interval')
-                shown += 1
+                if stamps:
+                    shown[extra] += 1
     require(len(stamps) >= 101, 'short recording')
-    # Half-open range [first app, last app), omitting unmatched leading/trailing generated frames.
-    generated, shown = last_counts
-    count = len(stamps)-1
+    # Half-open range [first app, last app). Neither edge credits a partial interval.
+    extras.pop()
+    count = len(extras)
+    presented_extra, displayed = sum(extras), sum(last_shown)
+    presented = count+presented_extra
     seconds = (stamps[-1]-stamps[0])/hz
     require(89 <= seconds <= 91, 'not a 90 s capture')
-    require(generated == 0 if fg == 'off' else 0 < generated <= count, 'FG count disagrees with fixed mode')
+    if fg == 'off':
+        require(presented_extra == 0, 'FG reported while disabled')
+    if frames is not None:
+        require(len(frames) == count, 'missing frame evidence or partial interval')
+    cuts = transitions = expected = missed = excess = longest = gap = dry = longest_dry = 0
+    known = True
+    generated = not_presented = unattributed = 0
+    for i, submitted in enumerate(extras):
+        frame = frames[i] if frames is not None else {}
+        if frames is not None:
+            require(type(frame['qpc']) is int and frame['qpc'] == stamps[i], 'evidence clock or frame order')
+        # A provider can produce a frame that never gets a Present row. Only standalone
+        # CSV diagnostics fall back to counting the XeSS-FG rows as observed production.
+        actual = frame['generated'] if frames is not None and fg != 'off' else frame.get('generated', submitted)
+        require(type(actual) is int and 0 <= actual <= 32, 'provider count')
+        generated += actual
+        not_presented += max(actual-submitted, 0)
+        unattributed += max(submitted-actual, 0)
+        target = MODES[fg]
+        skip = frame.get('skip')
+        if skip is not None:
+            require(fg != 'off' and isinstance(skip, dict) and skip['reason'] in ('cut', 'transition')
+                    and isinstance(skip['event'], str) and skip['event'].strip(), 'undocumented FG skip')
+            cuts += skip['reason'] == 'cut'
+            transitions += skip['reason'] == 'transition'
+            target = 0
+        elif target is None:
+            target = frame.get('target_extra')
+            if target is None:
+                known = False
+                continue
+            require(type(target) is int and 0 <= target <= 32, 'dynamic SDK decision')
+        elif 'target_extra' in frame:
+            require(frame['target_extra'] == target, 'fixed target changed')
+        expected += target
+        missed += max(target-actual, 0)
+        excess += max(actual-target, 0)
+        gap = gap+1 if target and not actual else 0
+        longest = max(longest, gap)
+        dry = dry+1 if not actual and fg != 'off' else 0
+        longest_dry = max(longest_dry, dry)
+    reasons = {}
+    if not known:
+        reasons['unknown_target'] = 'missing dynamic SDK decisions'
+    elif fg == 'XeFG 2x' and not expected:
+        reasons['no_opportunity'] = 'no eligible interval'
+    if not_presented:
+        reasons['generated_not_presented'] = not_presented
+    if unattributed:
+        reasons['unattributed_present'] = unattributed
+    if missed:
+        reasons['missing_generation'] = missed
+    if excess:
+        reasons['extra_generation'] = excess
+    if not displayed:
+        reasons['unverified_display'] = 'no verified display interval'
     ms = [1000*(b-a)/hz for a, b in zip(stamps, stamps[1:])]
     ordered = sorted(ms)
     worst = ms.index(ordered[-1])
-    return dict(real=count, generated=generated, total=count+generated, displayed=shown, seconds=seconds,
+    return dict(real=count, generated=generated, total=count+generated, presented=presented,
+                production_source='provider' if frames is not None else 'present_rows',
+                presented_generated=presented_extra, presented_fps=presented/seconds,
+                displayed=displayed, displayed_real=last_shown[0], displayed_generated=last_shown[1],
+                display_ratio=displayed/presented, displayed_fps=displayed/seconds,
+                generated_per_real=generated/count, expected_generated=expected if known else None,
+                missed_generated=missed if known else None, excess_generated=excess if known else None,
+                longest_missing=longest if known else None, longest_without_generation=longest_dry if known else None,
+                cut_skips=cuts, transition_skips=transitions, reasons=reasons, blockers=list(reasons),
+                seconds=seconds, first_qpc=stamps[0], end_qpc=stamps[-1], swap_chain=hex(chain),
                 fps=count/seconds, total_fps=(count+generated)/seconds, generated_fps=generated/seconds,
                 mean_ms=1000*seconds/count, median_ms=stats.median(ms),
                 p95_ms=ordered[(95*count+99)//100-1], p99_ms=ordered[(99*count+99)//100-1],
@@ -213,7 +295,7 @@ def critical(df):
 
 def order(pair, experiment):
     tags = ['oldA', 'newA', 'oldB', 'newB', 'oldC', 'newC', 'oldD', 'newD',
-            'oldA2', 'newA2', 'newAplain', 'newBplain']
+            'revA', 'revB', 'revC', 'revD', 'revA2', 'oldA2', 'newA2', 'newAplain', 'newBplain']
     if experiment:
         tags.append('labE')
     shift = (pair-1)//2 % len(tags)
@@ -226,22 +308,33 @@ def plan(template, pairs, experiment):
     rows = []
     for p in range(1, pairs+1):
         for tag in order(p, experiment):
-            rows.append({**EMPTY['run'], 'pair': p, 'tag': tag, 'context': template['context'],
-                         'sha': BASE if tag.startswith('old') else template['candidate_sha'],
+            rows.append({**copy.deepcopy(EMPTY['run']), 'pair': p, 'tag': tag, 'context': dict(template['context']),
+                         'sha': {'old': BASE, 'rev': REVIEW}.get(tag[:3], template['candidate_sha']),
                          'instrumented': not tag.endswith('plain'), 'ghost503': tag[3] in 'BDE',
                          'boiling': .2 if tag[3] in 'CDE' else 0})
-    return dict(candidate_sha=template['candidate_sha'], context=template['context'],
+    return dict(schema=SCHEMA, candidate_sha=template['candidate_sha'], context=template['context'],
                 pairs=pairs, experiment=experiment, runs=rows)
 
 
-def compare(rows, left, right):
+def compare(rows, left, right, limits=TARGETS):
     pairs = [(r[left], r[right]) for r in rows]
     n = len(pairs)
     result = {'pairs': n, 'mean_delta_ms': stats.mean(b['mean_ms']-a['mean_ms'] for a, b in pairs),
               'more_over50_pairs': sum(b['over50'] > a['over50'] for a, b in pairs)}
-    for metric, threshold in TARGETS.items():
+    if 'expected_generated' in pairs[0][0]:
+        result['paired_deltas'] = {k: [b[k]-a[k] if None not in (a[k], b[k]) else None for a, b in pairs]
+                                   for k in ('real', 'generated', 'presented', 'displayed', 'expected_generated',
+                                             'missed_generated', 'excess_generated', 'longest_missing',
+                                             'longest_without_generation', 'cut_skips', 'transition_skips')}
+    for metric, threshold in limits.items():
         sign = 1 if metric == 'p99_ms' else -1
-        loss = [sign*100*(b[metric]/a[metric]-1) for a, b in pairs]
+        # A ratio with zero reference is not a valid comparison, even when both are zero.
+        valid = all(a[metric] > 0 for a, b in pairs)
+        loss = [sign*100*(b[metric]/a[metric]-1) for a, b in pairs if a[metric] > 0]
+        if not valid:
+            result[metric] = dict(within_limit=False, mean_abs_pct=0, upper95_pct=None, limit_pct=threshold,
+                                  reason='zero reference')
+            continue
         mean = stats.mean(loss)
         bound = mean + critical(n-1)*stats.stdev(loss)/math.sqrt(n) if n > 1 else None
         result[metric] = dict(paired_losses_pct=loss, mean_loss_pct=mean, worst_loss_pct=max(loss),
@@ -251,115 +344,271 @@ def compare(rows, left, right):
     return result
 
 
-def coverage(row):
+def coverage(row, metrics, proof):
+    """Verify a dense external trace. Never promote rendering commands or log samples to GPU work."""
+    active = row['ghost503']
+    window = row['window']
+    require(isinstance(window, dict) and window == proof['window'], 'unmatched evidence window')
+    require(window['sha'] == row['sha'] and window['path'] == row['context']['nr_path'] and
+            window['nr_position'] == row['context']['nr_position'] and
+            all(window[k] == row[k] for k in ('pid', 'qpc_hz')) and
+            all(window[k] == metrics[k] for k in ('first_qpc', 'end_qpc', 'swap_chain')), 'window identity')
+    require(all(isinstance(window[k], str) and window[k].strip() for k in ('session', 'fence_id')) and
+            type(window['generation']) is int and window['generation'] > 0, 'session, fence or generation')
+    require(proof['boiling'] == row['boiling'] and proof['ghost503'] is active, 'filter workload')
+    totals = dict.fromkeys(COUNTS + REASONS + ['submitted', 'completed', 'changed_pixels', 'network_calls',
+                                             'completed_after_end'], 0)
+    last_id = last_serial = 0
+    signals, observations = [], []
+    reasons = metrics['reasons']
+    for i, frame in enumerate(proof['frames']):
+        for k in window.keys() & frame.keys():
+            require(frame[k] == window[k], 'mixed proof '+k)
+        identity = frame['input_id']
+        require(type(identity) is int and identity > 0 and (not i or identity == last_id+1),
+                'input identity gap, repeat or reversal')
+        last_id = identity
+        if frame['boiling'] != row['boiling']:
+            reasons.setdefault('boiling_mismatch', identity)
+        if type(frame['source_id']) is not int or frame['source_id'] != identity:
+            reasons.setdefault('wrong_source', identity)
+        calls = frame['network_calls']
+        require(type(calls) is int and calls >= 0, 'network workload')
+        totals['network_calls'] += calls
+        if not calls:
+            reasons.setdefault('no_model_call', identity)
+        if not active:
+            require(not any(frame.get(k) for k in ('recorded', 'submitted', 'completed', 'history',
+                                                   'changed_pixels', 'with_boil')), 'unexpected filter work')
+            continue
+        totals['calls'] += 1
+        for k in COUNTS[1:]:
+            require(type(frame[k]) is bool, 'bad frame flag '+k)
+            totals[k] += frame[k]
+        reason = frame['reason']
+        require(reason in REASONS+[None] and (reason is None) == frame['history'], 'missing reset reason')
+        if reason:
+            totals[reason] += 1
+            event = frame.get('reset_event')
+            if reason not in ('cut', 'rebuild') or not isinstance(event, str) or not event.strip():
+                reasons.setdefault('unexplained_history_loss', identity)
+        if not (frame['history'] <= frame['recorded'] <= frame['silver'] <= frame['eligible'] <= frame['depth']):
+            reasons.setdefault('inconsistent_stages', identity)
+        if not frame['recorded'] and reason != 'cut':
+            reasons.setdefault('unrecorded_503', identity)
+        if frame['with_boil'] != (frame['recorded'] and bool(row['boiling'])):
+            reasons.setdefault('boiling_mismatch', identity)
+        # Serials belong to this proof's fence, not a global count (other passes may signal it).
+        signal, completed, observed = (frame[k] for k in ('submitted', 'completed', 'completed_qpc'))
+        require(all(type(v) is int and 0 <= v < 2**64-1 for v in (signal, completed, observed)),
+                'invalid serial, observation or device loss')
+        if bool(signal) != frame['recorded']:
+            reasons.setdefault('submission_mismatch', identity)
+        if signal:
+            require(signal > last_serial, 'reused or reversed submission serial')
+            last_serial = signal
+            signals.append((frame['qpc'], signal))
+            totals['submitted'] += 1
+            if completed < signal or observed < frame['qpc']:
+                reasons.setdefault('incomplete_503', identity)
+            else:
+                totals['completed'] += 1
+                observations.append((observed, completed))
+                totals['completed_after_end'] += observed >= window['end_qpc']
+        else:
+            require(not completed and not observed, 'completion without submission')
+        pixels = frame['changed_pixels']
+        if pixels is None:
+            continue  # A separate image probe may only sample selected completed frames.
+        require(type(pixels) is int and pixels >= 0, 'changed pixel count')
+        if pixels and not (signal and completed >= signal and frame['history']):
+            reasons.setdefault('unattributed_pixels', identity)
+        totals['changed_pixels'] += pixels
+    # Several jobs can be covered by one observation. A fence cannot cover a
+    # future input, go backwards, or inherit credit from another generation.
+    next_signal = previous = 0
+    for observed, completed in sorted(observations):
+        while next_signal < len(signals) and signals[next_signal][0] <= observed:
+            next_signal += 1
+        if completed < previous or (next_signal < len(signals) and completed >= signals[next_signal][1]):
+            reasons.setdefault('inconsistent_fence', observed)
+        previous = completed
+    metrics['network_per_real'] = totals['network_calls']/metrics['real']
+    metrics['verified'] = totals
     counters = row['counters']
-    if not row['ghost503']:
+    if active:
+        if not totals['history'] or not totals['completed']:
+            reasons['no_verified_history'] = totals['history']
+        if not totals['changed_pixels']:
+            reasons['no_changed_pixels'] = 0
+        if counters or row['instrumented']:
+            require(isinstance(counters, dict) and set(counters) == {window['path']}, 'ambiguous counter source')
+            c = counters[window['path']]
+            for name in COUNTS + REASONS + [k for k in ('submitted', 'completed') if k in c]:
+                if name in REASONS and row['tag'].startswith('old') and name not in c:
+                    continue
+                if type(c.get(name)) is not int or c[name] != totals[name]:
+                    reasons['counter_'+name] = f'{c.get(name)} vs {totals[name]}'
+    else:
         require(not counters, 'off counters must not carry over')
-        return {}
-    require(isinstance(counters, dict) and row['context']['nr_path'] in counters, 'missing enabled epoch')
-    require(set(counters) <= {'SR', 'Present'}, 'counter source')
-    for c in counters.values():
-        require(all(type(v) is int and v >= 0 for v in c.values()), 'bad counter')
-        require(0 < c['history'] <= c['recorded'] <= c['silver'] <= c['eligible'] <= c['depth'] <= c['calls'],
-                'inconsistent #503 coverage')
-        require(c['with_boil'] == (c['recorded'] if row['boiling'] else 0), 'Boiling state mismatch')
-        if not row['tag'].startswith('old') or any(k in c for k in REASONS):
-            require(sum(c[k] for k in REASONS) + c['history'] == c['calls'], 'missing reset reasons')
-    require(len(counters) == 1, 'isolate SR and Present epochs')
-    c = counters[row['context']['nr_path']]
-    return {k: c[k]/c['calls'] for k in COUNTS[1:]}
+    if row['instrumented']:
+        t = row['telemetry']
+        for name in ('submitted', 'completed', 'changed_pixels', 'network_calls'):
+            key = name+'_503' if name in ('submitted', 'completed') else name
+            if type(t.get(key)) is not int or t[key] != totals[name]:
+                reasons[key] = f'{t.get(key)} vs {totals[name]}'
+    return {k: totals[k]/metrics['real'] for k in COUNTS[1:]+['submitted','completed']} if active else {}
 
 
 def number(value):
     return type(value) in (int, float) and math.isfinite(value) and value >= 0
 
 
+def measure_run(folder, row, expected, kind, seen):
+    tag = expected['tag']
+    for field in ('pair', 'tag', 'sha', 'context', 'instrumented', 'ghost503', 'boiling'):
+        require(type(row[field]) is type(expected[field]) and row[field] == expected[field],
+                f'{tag} unmatched {field}')
+    for flag in ('same_context_verified', 'app_clock_verified', 'real_model_and_history_ready'):
+        require(row[flag] is True, f'{tag} unverified {flag}')
+    require(number(row['settle_seconds']) and row['settle_seconds'] >= 3, f'{tag} warmup')
+    file = folder/row['csv']
+    file_id = digest(file.read_bytes())
+    require(file_id not in seen, f'{tag} duplicated capture')
+    seen.add(file_id)
+    raw = (folder/row['proof']).read_bytes()
+    proof = json.loads(raw)
+    require(proof['kind'] == kind and proof['schema'] == SCHEMA, 'proof type or schema mismatch')
+    metrics = trace(file, row['pid'], row['qpc_hz'], row['context']['fg'], proof['frames'])
+    metrics.update(csv_sha256=file_id, proof_sha256=digest(raw), window=row['window'],
+                   counters=row['counters'], telemetry=row['telemetry'])
+    metrics['coverage'] = coverage(row, metrics, proof)
+    w = row['window']
+    window_id = tuple(w[k] for k in ('session','path','generation','pid','swap_chain','first_qpc','end_qpc'))
+    require(window_id not in seen, 'duplicated window')
+    seen.add(window_id)
+    reasons = metrics['reasons']
+    for flag, wanted in [('limit_masked', False), ('image_verified', True), ('latency_verified', True),
+                         ('recurring_new_stutter', False)]:
+        if row[flag] is not wanted:
+            reasons[flag] = f'expected {wanted}'
+    if row['instrumented']:
+        t = row['telemetry']
+        for field in EMPTY['run']['telemetry']:
+            if field == 'warm_503_gpu_ms' and (not row['ghost503'] or tag == 'labE'):
+                continue  # No stand-alone dispatch.
+            if not number(t.get(field)):
+                reasons[field] = f'missing {field}'
+        if (t['warm_nr_gpu_ms'] == 0 or t['peak_memory_mib'] == 0 or
+                (row['ghost503'] and tag != 'labE' and t['warm_503_gpu_ms'] == 0) or
+                ((row['ghost503'] or row['boiling']) and t['warm_filter_gpu_ms'] == 0)):
+            reasons['no_gpu_sample'] = 'no GPU sample'
+    metrics['blockers'] = list(reasons)
+    return metrics
+
+
+def assess(data, comparisons, left, right, limits, reasons):
+    name = right+'-'+left
+    report = comparisons[name] = compare(data, left, right, limits)
+    for metric in limits:
+        if not report[metric]['within_limit']:
+            reasons.setdefault(metric, []).append(name+' outside limit or insufficient pairs')
+    if report['more_over50_pairs'] >= 2:
+        reasons.setdefault('stalls', []).append(name+' repeated additional stalls')
+    for i, pair in enumerate(data, 1):
+        a, b = pair[left], pair[right]
+        if a['coverage'] and b['coverage']:
+            for field in ('eligible', 'silver', 'recorded', 'submitted', 'completed', 'history'):
+                if b['coverage'][field] < a['coverage'][field]:
+                    reasons.setdefault('reduced_'+field, []).append(f'{i}/{name} reduced {field}')
+        if not math.isclose(a['network_per_real'], b['network_per_real'], rel_tol=0,
+                            abs_tol=1/min(a['real'], b['real'])):
+            reasons.setdefault('network_workload', []).append(f'{i}/{name} changed network workload')
+
+
 def analyze(doc, folder):
     ctx = doc['context']
     require(set(ctx) == set(EMPTY['context']) and all(v not in (None, '') for v in ctx.values()), 'incomplete context')
-    require(ctx['hardware'] is True and ctx['real_depth'] is True and
-            ctx['nr_path'] in ('SR', 'Present') and ctx['model'] == 'Silver Optimized' and ctx['sade'] == 2 and
-            ctx['cpu_or_gpu_bound'] in ('CPU', 'GPU') and type(ctx['vsync']) is bool and
-            number(ctx['fps_limit']), 'different workload or no real depth')
+    require(doc['schema'] == SCHEMA and type(ctx['hardware']) is bool, 'schema or evidence type')
+    kind = 'hardware' if ctx['hardware'] else 'synthetic'
+    require(ctx['real_depth'] is True and ctx['nr_path'] in ('SR', 'Present') and
+            ctx['model'] == 'Silver Optimized' and ctx['sade'] == 2 and ctx['cpu_or_gpu_bound'] in ('CPU', 'GPU')
+            and type(ctx['vsync']) is bool and number(ctx['fps_limit']), 'different workload or no real depth')
     require(not re.search('warp|lavapipe|llvmpipe|swiftshader|software', ctx['gpu'], re.I), 'software adapter')
+    if ctx['hardware']:
+        require(not re.search('fixture|test adapter|synthetic', ctx['gpu'], re.I), 'test adapter')
     for key in ['model_sha256', 'profile_sha256_excluding_filters']:
         require(re.fullmatch('[0-9a-f]{64}', ctx[key]), 'need verified '+key)
-    require(doc['candidate_sha'] != BASE and re.fullmatch('[0-9a-f]{40}', doc['candidate_sha']), 'candidate SHA')
+    require(doc['candidate_sha'] not in (BASE, REVIEW) and re.fullmatch('[0-9a-f]{40}', doc['candidate_sha']),
+            'candidate SHA')
     require(type(doc['experiment']) is bool, 'experiment flag')
     expected = plan(doc, doc['pairs'], doc['experiment'])['runs']
-    require(len(expected) == len(doc['runs']), 'missing paired runs')
     data = [{} for _ in range(doc['pairs'])]
-    seen, blockers = set(), []
-    for row, target in zip(doc['runs'], expected):
+    seen, reasons, experiment = set(), {}, {}
+    # Keep the product order and pair identity even when an experiment never ran.
+    primary = [r for r in doc['runs'] if r['tag'] != 'labE']
+    product_plan = [r for r in expected if r['tag'] != 'labE']
+    require(len(primary) == len(product_plan), 'missing paired runs')
+    jobs = list(zip(primary, product_plan))
+    if doc['experiment']:
+        if [(r['pair'], r['tag']) for r in doc['runs']] != [(r['pair'], r['tag']) for r in expected]:
+            experiment['experiment_order'] = ['missing or out-of-order E runs']
+        else:
+            jobs.extend((r, t) for r, t in zip(doc['runs'], expected) if t['tag'] == 'labE')
+    else:
+        require(len(primary) == len(doc['runs']), 'unexpected E run')
+    for row, target in jobs:
         tag, pair = target['tag'], target['pair']
         key = f'{pair}/{tag}'
-        for field in ('pair', 'tag', 'sha', 'context', 'instrumented', 'ghost503', 'boiling'):
-            require(row[field] == target[field], f'{key} unmatched {field}')
-        for flag in ('same_context_verified', 'app_clock_verified', 'real_model_and_history_ready'):
-            require(row[flag] is True, f'{key} unverified {flag}')
-        require(number(row['settle_seconds']) and row['settle_seconds'] >= 3, f'{key} warmup')
-        for flag, wanted in [('limit_masked', False), ('image_verified', True), ('latency_verified', True),
-                             ('recurring_new_stutter', False)]:
-            if row[flag] is not wanted:
-                blockers.append(f'{key} {flag}')
-        file = folder/row['csv']
-        file_id = digest(file.read_bytes())
-        require(file_id not in seen, f'{key} duplicated capture')
-        seen.add(file_id)
-        metrics = trace(file, row['pid'], row['qpc_hz'], ctx['fg'])
-        active = row['ghost503']
-        metrics.update(csv_sha256=file_id, counters=row['counters'], telemetry=row['telemetry'])
-        if row['instrumented']:
-            metrics['coverage'] = coverage(row)
-            t = row['telemetry']
-            for field in EMPTY['run']['telemetry']:
-                if field == 'warm_503_gpu_ms' and (not active or tag == 'labE'):
-                    continue  # No stand-alone dispatch.
-                if not number(t[field]) or (field in ('completed_503', 'changed_pixels', 'network_calls')
-                                            and type(t[field]) is not int):
-                    blockers.append(f'{key} missing {field}')
-            for field in ('completed_503', 'changed_pixels'):
-                if number(t[field]) and bool(t[field]) != active:
-                    blockers.append(f'{key} unexpected {field}')
-            if number(t['network_calls']):
-                metrics['network_per_real'] = t['network_calls']/metrics['real']
-                if not t['network_calls']:
-                    blockers.append(f'{key} no network')
-            if (t['warm_nr_gpu_ms'] == 0 or (active and tag != 'labE' and t['warm_503_gpu_ms'] == 0) or t['peak_memory_mib'] == 0 or
-                    ((active or row['boiling']) and t['warm_filter_gpu_ms'] == 0)):
-                blockers.append(f'{key} no GPU sample')
+        issues = experiment if tag == 'labE' else reasons
+        try:
+            metrics = measure_run(folder, row, target, kind, seen)
+        except (OSError, KeyError, TypeError, ValueError, csv.Error) as exc:
+            if tag != 'labE':
+                raise
+            issues.setdefault('experiment_input', []).append(f'{key} {exc}')
+            continue
+        for name, detail in metrics['reasons'].items():
+            issues.setdefault(name, []).append(f'{key} {name} {detail}')
         data[pair-1][tag] = metrics
 
     comparisons = {}
-    for left, right in [('oldA', 'oldA2'), ('newA', 'newA2'), ('oldA', 'newA'), ('oldB', 'newB'),
-                        ('oldC', 'newC'), ('oldD', 'newD'), ('oldA', 'oldB'), ('oldC', 'oldD'),
-                        ('newA', 'newB'), ('newC', 'newD'), ('newAplain', 'newBplain'),
-                        ('newAplain', 'newA'), ('newBplain', 'newB')] + ([('newD', 'labE')] if doc['experiment'] else []):
-        name = right+'-'+left
-        comparison = comparisons[name] = compare(data, left, right)
-        if name in ('oldB-oldA', 'oldD-oldC', 'labE-newD'):
-            continue  # Reference cost and experiment are descriptive only.
-        if not all(comparison[m]['within_limit'] for m in TARGETS):
-            blockers.append(name+' outside limit or insufficient pairs')
-        if comparison['more_over50_pairs'] >= 2:
-            blockers.append(name+' repeated additional stalls')
-        for i, pair in enumerate(data, 1):
-            a, b = pair[left], pair[right]
-            if a.get('coverage') and b.get('coverage'):
-                for field in ('eligible', 'silver', 'recorded', 'history'):
-                    if b['coverage'][field] < a['coverage'][field]:
-                        blockers.append(f'{i}/{name} reduced {field}')
-            if 'network_per_real' in a and 'network_per_real' in b:
-                if not math.isclose(a['network_per_real'], b['network_per_real'], abs_tol=1/min(a['real'], b['real'])):
-                    blockers.append(f'{i}/{name} changed network workload')
-
-    if doc['experiment']:
+    limits = dict(TARGETS, total_fps=1, presented_fps=1, display_ratio=1)
+    if ctx['fg'] == 'XeFG 2x':
+        limits['generated_per_real'] = 1
+    controls = [('oldA', 'oldA2'), ('revA', 'revA2'), ('newA', 'newA2')]
+    for left, right in controls:
+        assess(data, comparisons, left, right, limits, reasons)
+    # A/A noise can tighten the new ratio limits, never loosen the existing FPS/time limits.
+    noise = {m: max(comparisons[b+'-'+a][m]['mean_abs_pct'] for a, b in controls) for m in limits}
+    for metric, value in noise.items():
+        if value > limits[metric]:
+            reasons.setdefault('aa_noise_'+metric, []).append(f'A/A {metric} noise exceeds limit')
+    for metric in ('display_ratio', 'generated_per_real'):
+        if metric in limits:
+            limits[metric] = min(limits[metric], noise[metric])
+    for prefix in ('old', 'rev'):
+        for variant in 'ABCD':
+            assess(data, comparisons, prefix+variant, 'new'+variant, limits, reasons)
+        for a, b in [('A', 'B'), ('C', 'D')]:
+            comparisons[prefix+b+'-'+prefix+a] = compare(data, prefix+a, prefix+b, limits)
+    for left, right in [('newA', 'newB'), ('newC', 'newD'), ('newAplain', 'newBplain'),
+                        ('newAplain', 'newA'), ('newBplain', 'newB')]:
+        assess(data, comparisons, left, right, limits, reasons)
+    if doc['experiment'] and all('labE' in pair for pair in data):
+        assess(data, comparisons, 'newD', 'labE', limits, experiment)
         for metric in TARGETS:
             result = comparisons['labE-newD'][metric]
-            noise = comparisons['newA2-newA'][metric]['mean_abs_pct']
-            result['benefit_above_noise'] = (len(data) >= 5 and result['upper95_pct'] < -noise)
-    return dict(reference_sha=BASE, candidate_sha=doc['candidate_sha'], context=ctx, pairs=data,
-                comparisons=comparisons, blockers=blockers, cell_within_limits=not blockers)
+            result['benefit_above_noise'] = (len(data) >= 5 and result['upper95_pct'] is not None and
+                                              result['upper95_pct'] < -noise[metric])
+        if not comparisons['labE-newD']['fps']['benefit_above_noise']:
+            experiment.setdefault('unproven_benefit', []).append('E-D not above A/A noise')
+    blockers = [message for messages in reasons.values() for message in messages]
+    return dict(schema=SCHEMA, reference_sha=BASE, review_sha=REVIEW, candidate_sha=doc['candidate_sha'], context=ctx, pairs=data,
+                evidence_kind=kind, hardware_accepted=ctx['hardware'] and not reasons,
+                aa_noise_pct=noise, comparisons=comparisons, reasons=reasons, blockers=blockers,
+                experiment_reasons=experiment, experiment_accepted=doc['experiment'] and not experiment and not reasons,
+                cell_within_limits=not reasons)
 
 
 def read(path):
@@ -384,7 +633,8 @@ def main():
             s.add_argument('output', type=Path)
         if name == 'trace':
             s.add_argument('hz', type=int)
-            s.add_argument('fg', choices=['off', 'XeFG 2x'])
+            s.add_argument('fg', choices=MODES)
+            s.add_argument('--proof', type=Path)
     a = p.parse_args()
     if a.action == 'run':
         return run(a.file, a.condition, a.command)
@@ -396,7 +646,7 @@ def main():
         with a.file.open(encoding='utf8', errors='replace') as f:
             result = log_deltas(f)
     if a.action == 'trace':
-        result = trace(a.file, a.pid, a.hz, a.fg)
+        result = trace(a.file, a.pid, a.hz, a.fg, read(a.proof)['frames'] if a.proof else None)
     if a.action == 'plan':
         result = plan(read(a.file), a.pairs, a.experiment)
     if a.action == 'analyze':
