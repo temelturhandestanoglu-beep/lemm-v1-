@@ -213,6 +213,23 @@ jobs:
           python3 -B tests/lemmylevni2/auto_cont217.py
           python3 -B tests/lemmylevni2/profile218.py
           python3 -B tests/lemmylevni2/xefg_scene_config222.py
+      - name: 2.1.22 profile round trips, UI choices, DX9 reset and settings inventory
+        run: |
+          set -euo pipefail
+          git cat-file -e d0cff7863364c86dece00a3cd44921d6da5492aa^{commit} || git fetch -q --no-tags --depth 1 origin d0cff7863364c86dece00a3cd44921d6da5492aa
+          python3 -B tests/lemmylevni2/menu_round222.py
+          python3 -B tests/lemmylevni2/menu_routes222.py
+          python3 -B tests/lemmylevni2/skin222.py
+          python3 -B tests/lemmylevni2/person222.py
+          python3 -B tests/lemmylevni2/dx9_reset222.py
+          python3 -B tests/lemmylevni2/cleanup222.py
+          python3 -B tests/lemmylevni2/inventory_status222.py
+          python3 -B tests/lemmylevni2/status222.py
+      - name: 2.1.22 Ghost 503 command counts and synthetic FPS measurement tests
+        run: |
+          set -euo pipefail
+          python3 -IB tests/lab222/ghost_cost.py
+          python3 -IB tests/lab222/fps/test_measure.py
       - name: Start and exit of the process, settings read under the names they are saved by (previous package red)
         run: |
           set -euo pipefail
@@ -522,6 +539,15 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      - name: Fetch the pinned 2.1.22 baseline and the repository's SimpleIni revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git cat-file -e d0cff7863364c86dece00a3cd44921d6da5492aa^{commit} || git fetch -q --no-tags --depth 1 origin d0cff7863364c86dece00a3cd44921d6da5492aa
+          git submodule update --init --depth=1 external/simpleini
+      - name: Real SimpleIni disk round trips on Windows (MSVC x64)
+        shell: cmd
+        run: python -X utf8 -B tests\lemmylevni2\menu_round222.py || exit /b 1
       - name: DX9 host x64 UpdateSubresource (D3D11 WARP, 1440p, 4K)
         shell: cmd
         run: >-
@@ -664,6 +690,7 @@ jobs:
           "%RUNNER_TEMP%\boil222\boil-dxbc.exe" || exit /b 1
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" tests\lab222\ghost503.cpp /Fe:"%RUNNER_TEMP%\boil222\ghost503-dxbc.exe" || exit /b 1
           "%RUNNER_TEMP%\boil222\ghost503-dxbc.exe" || exit /b 1
+          python -X utf8 -I -B tests\lab222\ghost_replay.py "%RUNNER_TEMP%\guard214" "%RUNNER_TEMP%\boil222" || exit /b 1
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /bigobj /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" /DREPAIR_DEBUG tests\motion\repair217.cpp OptiScaler\dlssnr\amd\F5Flow.cpp OptiScaler\legacy_motion\motion\OpticalFlow_Dx12.cpp OptiScaler\legacy_motion\motion\SceneCut_Dx12.cpp OptiScaler\legacy_motion\motion\TrustMask_Dx12.cpp /Fe:"%RUNNER_TEMP%\r217\r217-dxbc.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib || exit /b 1
           "%RUNNER_TEMP%\r217\r217-dxbc.exe" resize
       - name: 2.1.17 DRS and shader comparison against the frozen 2.1.16 source
@@ -918,6 +945,10 @@ jobs:
     permissions:
       contents: read
       actions: read
+    outputs:
+      artifact-id: ${{ steps.package.outputs.artifact-id }}
+      artifact-url: ${{ steps.package.outputs.artifact-url }}
+      artifact-digest: ${{ steps.package.outputs.artifact-digest }}
     if: >-
       always() && !cancelled() && !contains(github.event.head_commit.message, '[tests only]') &&
       needs.test217.result == 'success' && needs.check217.result == 'success' &&
@@ -1016,6 +1047,25 @@ jobs:
           path: ${{ runner.temp }}/inventory
           if-no-files-found: error
           retention-days: 14
+      - name: Previous 2.1.22 test package upgrade, interrupted repair and uninstall (x86 and x64)
+        shell: pwsh
+        run: |
+          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
+          $zip = Join-Path $env:RUNNER_TEMP 'previous222.zip'
+          # Run 52371071230, decfce1. The upgrade script pins the digest before extracting anything.
+          if ([DateTimeOffset]::UtcNow -lt [DateTimeOffset]::Parse('2027-01-11T20:55:10Z')) {
+            $uri = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/artifacts/18085653776/zip"
+            $ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest -Uri $uri -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -OutFile $zip -ErrorAction Stop
+            powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade222.ps1 -PreviousZip $zip -NewRoot $pkg
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            'Önceki 2.1.22 test paketinden (18085653776) yükseltme, onarım ve kaldırma geçti.' >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            Write-Warning 'The pinned 2.1.22 artifact expired. Reinstall only, no cross-build upgrade result.'
+            powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade222.ps1 -ReinstallOnly -NewRoot $pkg
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            'Önceki 2.1.22 test paketinin süresi doldu. Yalnız aynı adayın yeniden kurulumu, onarımı ve kaldırılması sınandı.' >> $env:GITHUB_STEP_SUMMARY
+          }
       - name: Verify installed archive manifest for independent packaging
         shell: bash
         run: |
@@ -1045,6 +1095,7 @@ jobs:
         shell: bash
         env:
           PACKAGE_ID: ${{ steps.package.outputs.artifact-id }}
+          PACKAGE_URL: ${{ steps.package.outputs.artifact-url }}
           ZIP_SHA: ${{ steps.package.outputs.artifact-digest }}
         run: |
           set -euo pipefail
@@ -1057,9 +1108,35 @@ jobs:
             sleep 10
           done
           echo "$ZIP_SHA *$out" | sha256sum -c -
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$PACKAGE_ID" > "$RUNNER_TEMP/package.json"
+          python -X utf8 - "$out" "$RUNNER_TEMP/package.json" "$ZIP_SHA" <<'CHECK'
+          import json, os, pathlib, sys
+          archive, metadata, digest = sys.argv[1:]
+          package = json.loads(pathlib.Path(metadata).read_text(encoding="utf-8"))
+          run = package["workflow_run"]
+          if str(run["id"]) != os.environ["GITHUB_RUN_ID"] or run["head_sha"] != os.environ["GITHUB_SHA"]:
+              raise SystemExit("Artifact is from another run or commit")
+          if str(package["id"]) != os.environ["PACKAGE_ID"] or package["name"] != os.environ["TEST"]:
+              raise SystemExit("Wrong artifact id or name")
+          if package["digest"] != "sha256:" + digest or package["expired"]:
+              raise SystemExit("Artifact digest mismatch or expired download")
+          if package["size_in_bytes"] != pathlib.Path(archive).stat().st_size:
+              raise SystemExit("Unexpected archive size")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as report:
+              print(f"İndirilen ZIP {package['size_in_bytes']} bayt. İndirme süresi {package['expires_at']} tarihinde doluyor.", file=report)
+          CHECK
           python -X utf8 -B tools/zip-denetim.py "$out" "$RUNNER_TEMP/onceki.zip"
           python -X utf8 -B tests/lemmylevni2/sade217.py --download "$out" "$RUNNER_TEMP/out/$TEST.zip"
           echo "Actions ZIP SHA-256 $ZIP_SHA" >> "$GITHUB_STEP_SUMMARY"
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          test -n "$PACKAGE_URL"
+          {
+            printf '\n- [Tam kurulum ZIP #%s](%s)\n' "$PACKAGE_ID" "$PACKAGE_URL"
+            printf -- '- [Actions koşusu #%s](%s/actions/runs/%s)\n' "$GITHUB_RUN_ID" "$repo" "$GITHUB_RUN_ID"
+            printf -- '- [HEAD %s](%s/commit/%s)\n' "$GITHUB_SHA" "$repo" "$GITHUB_SHA"
+            printf -- '- [Test kanıtları](%s/tree/%s/evidence/2.1.22)\n' "$repo" "$GITHUB_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # The package in a real process on WARP: installed as a player does, started, played and left. No graphics card: neither NR nor an
   # upscaler runs here (tests/acilis217.cpp).
@@ -1083,6 +1160,9 @@ jobs:
         kip: [sistem, katman, kopru32]
     name: acilis (${{ matrix.kip }})
     env:
+      PACKAGE_ID: ${{ needs['tam-paket'].outputs.artifact-id }}
+      PACKAGE_URL: ${{ needs['tam-paket'].outputs.artifact-url }}
+      ZIP_SHA: ${{ needs['tam-paket'].outputs.artifact-digest }}
       TEST: Lemmylevni-2.1.22-Tam-Kurulum
     steps:
       - uses: actions/checkout@v4
@@ -1099,14 +1179,10 @@ jobs:
           set -euo pipefail
           mkdir "$RUNNER_TEMP/oyun"
           cl -nologo -std:c++20 -EHsc -O2 -W4 -utf-8 tests/acilis217.cpp "-Fe:$(cygpath -w "$RUNNER_TEMP/oyun/acilis217.exe")" "-Fo:$(cygpath -w "$RUNNER_TEMP/acilis217.obj")" -link user32.lib
-          id=
-          for attempt in $(seq 90); do
-            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" -q ".artifacts[] | select(.name == \"$TEST\") | .id" | head -1)
-            [ -n "$id" ] && break
-            sleep 10
-          done
-          [ -n "$id" ]
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/paket.zip"
+          # Use the exact upload that passed the run, hash, size and manifest checks.
+          [[ $PACKAGE_ID =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$PACKAGE_ID/zip" > "$RUNNER_TEMP/paket.zip"
+          echo "${ZIP_SHA#sha256:} *$RUNNER_TEMP/paket.zip" | sha256sum -c -
           7z x -y -o"$RUNNER_TEMP/paket" "$RUNNER_TEMP/paket.zip" > /dev/null
           rm "$RUNNER_TEMP/paket.zip"
       - name: Install it, then start, play and exit
@@ -1215,3 +1291,23 @@ jobs:
           $env:ACILIS_TIMES = '2'
           $env:ACILIS_LIMIT = '900'
           & tests\lemmylevni2\menu_pixels220.ps1 -Game (Join-Path $env:RUNNER_TEMP 'oyun') -Api x86
+      - name: Installed DX9 x86 classic and Ex resolution reset cycles (WARP, NR and FG off)
+        if: matrix.kip == 'kopru32'
+        shell: powershell
+        run: |
+          & tests\lemmylevni2\cod2_reset222.ps1 -Package (Join-Path $env:RUNNER_TEMP 'paket') -Warp (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin')
+      - name: Installed launch verification and package identity
+        shell: bash
+        env:
+          MODE: ${{ matrix.kip }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          {
+            printf '## Kurulu paket açılışı (%s) geçti\n\n' "$MODE"
+            printf -- '- [Tam kurulum ZIP #%s](%s)\n' "$PACKAGE_ID" "$PACKAGE_URL"
+            printf -- '- [Actions koşusu #%s](%s/actions/runs/%s)\n' "$GITHUB_RUN_ID" "$repo" "$GITHUB_RUN_ID"
+            printf -- '- [HEAD %s](%s/commit/%s)\n' "$GITHUB_SHA" "$repo" "$GITHUB_SHA"
+            printf -- '- [Test kanıtları](%s/tree/%s/evidence/2.1.22)\n' "$repo" "$GITHUB_SHA"
+            printf -- '- ZIP SHA-256 %s\n' "${ZIP_SHA#sha256:}"
+          } >> "$GITHUB_STEP_SUMMARY"
