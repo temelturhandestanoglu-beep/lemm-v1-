@@ -1,0 +1,18 @@
+test_all_arms (__main__.Tests.test_all_arms) ... ok
+test_bound_and_stalls (__main__.Tests.test_bound_and_stalls) ... ok
+test_corrupt_proof (__main__.Tests.test_corrupt_proof) ... ok
+test_latency_samples (__main__.Tests.test_latency_samples) ... ok
+test_loaded_weights (__main__.Tests.test_loaded_weights) ... ok
+test_order_noise_latency (__main__.Tests.test_order_noise_latency) ... ok
+test_path_population (__main__.Tests.test_path_population) ... ok
+test_profiles (__main__.Tests.test_profiles) ... ok
+test_real_measurement_order (__main__.Tests.test_real_measurement_order) ... ok
+test_relabelled_duplicate (__main__.Tests.test_relabelled_duplicate) ... ok
+test_stability_only (__main__.Tests.test_stability_only) ... ok
+test_uniform_drop (__main__.Tests.test_uniform_drop) ... ok
+test_unique_output_and_present_receipts (__main__.Tests.test_unique_output_and_present_receipts) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 7.197s
+
+OK

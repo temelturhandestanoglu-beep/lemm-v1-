@@ -61,3 +61,21 @@ Her araştırma beş eş, ileri/ters sıra ve her kolun kendi `_aa` tekrarını 
 ## Ek karşı örnekler
 
 [İlk deneme](checks-before.txt) aynı ölçümün oturum adı ve satır sonları değiştirilerek yeniden girilmesini, tüm kollarda aynı tek gösterim kaybını, yinelenen veya eksik NR, ara kare ve sunum kimliklerini yakalayamadı. On kusurlu girdinin hepsi [güncel denemede](checks.txt) reddedildi. Bu düzeltme yalnız analiz aracındadır. Beş eşin dördü aynı, sonuncusu 180’e karşı 176 gerçek kare olan örnekte ortalama kayıp yaklaşık %0,444, tek taraflı %95 üst sınırı yaklaşık %1,392 oldu. İstenen karar **BELİRSİZ** olarak doğrulandı. Bu değerler yapay saatli sınama verisidir.
+
+## Kararlılık adayını ayrı ölçme
+
+Hale deneyleri ürün yoluna taşınmadığında etkin K3 varmış gibi kayıt yapılamaz. Bu durumda yayımlanmış korumayı aynen kullanan K2 için aşağıdaki üç araştırma kullanılabilir. Bunlar yalnız kararlılık değişikliğinin maliyetini ve aynı üründeki denetimlerin etkisini ölçer. `total`, `halo`, `probe` veya `filters` sonuçlarına aktarılamaz.
+
+| Araştırma | Karşılaştırma |
+|---|---|
+| `stability` | R0 → K2 |
+| `stability-probe` | K2 ölçüm ekleri kapalı → K2 ölçüm ekleri açık |
+| `stability-filters` | K2 üzerinde aynı A, B, C, D kolları. Gerçek derinlik ve Silver Optimized zorunlu. |
+
+[Black Flag K2 şablonu](black-flag-stability.json) `python3 -IB measure223.py template 85 stability` ile üretilir. K2’de eski koruma açıkken `halo_executed=true` ve `correction_enabled=false` gerekir. Tüm çalışmalarda şablondaki boş alanlar ve kimlikler bağımsız oturum verisi gerektirir.
+
+Kararlılık ve hale ölçümlerinde, kayıt sırasını bildiren etiketlere ek olarak gerçek QPC aralıkları da tek makinede ileri zamanlı ve aynı frekansta olmalı. Önceki pencerenin sonu ile yenisinin ilk karesi arasında en az üç saniye bulunmalı. Optik gecikme örneklerinin her biri pozitif olmalı. A/A ve aynı korumalı A/B ölçümlerinde yol kümesi ve yol başına gerçek kare payı korunmalı. Eşit uzunlukta tam sayı eşitliği, farklı uzunlukta kısa koşunun tek karelik yuvarlama payı aranır. Örneğin 179 çift taraflı ve bir parlak çağrının yer değiştirmesi, uygulanan yolların ikisi de günlükte görünse bile geçmez.
+
+Donanımda `model_sha256` doğrudan [çekirdeğin açtığı](../../../third_party/mochizuki/windows/src/core/nr_runtime.cpp#L2750) ağırlık dosyasını tanımlar. [Standart arşivler](../paket/inputs.txt) ve [hazırlanan Silver Optimized](../optimized/README.md) bağımsız olarak sabitlendi. `Silver Optimized` için `aco-cache/r4-silver.nrb`, `Silver` için `dlssnr.bin`, `Small` için `dlssnr-small.bin` özeti zorunludur. Menü adı tek başına yeterli değildir.
+
+[İkinci kırmızı kontrol](review-red.txt) eski analiz aracıyla 10 kusurlu durumu kaçırdı. Dört zaman sırası veya saat, üç yanlış ağırlık, iki iş yükü ve bir sıfır gecikme örneği vardı. Ayrıca üç K2 planı henüz tanımlı değildi. [Güncel 13 test](review-green.txt) eski kapsamı ve bu ekleri geçti. Üç K2 çalışmasında da komut satırı geçerli sentetik veri için 0, gecikme doğrulanmadığında 2 ve ters zaman sırasında 1 döndürdü. [Önceki 14 test](review-lab.txt) ile [gerçek kare okuyucusunun 20 olumsuz yapay kontrolü](review-frames.txt) de geçti. [SHA-256 eşlemesi](review-identities.txt) aynı koşulda kullanılan kaynakları gösterir. Fiziksel sonuç **ÖLÇÜLMEDİ**.

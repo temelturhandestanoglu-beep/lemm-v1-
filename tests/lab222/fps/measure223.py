@@ -20,8 +20,18 @@ require = lab.require
 BASE = '63312fbb6eed0e4ce8f803119dc171c88f5ac9be'
 DLL = '55b94fa4fd2169576a98a8f333426c404673ed09457b869e372a6688e8a0511b'
 RUNTIME = '93fc675b455c08ec24f3d23d6461a54ef9934216a76e3d6962628eeea16badc2'
+# Installed model packs opened by nr_runtime.cpp. Require the active model, not its menu label
+# or the base .bin when Optimized actually opens a prepared .nrb.
+WEIGHTS = {
+    'Silver Optimized':'b9825303819d493e6ee007675ddef382f0326952570595a1b9b56084e0b3b649',
+    'Silver':'2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd',
+    'Small':'7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33',
+}
+FILTER_STUDIES = ('filters','stability-filters')
 STUDIES = {'total': ['R0', 'K3'], 'halo': ['K0', 'K1'], 'off': ['R1', 'R0'],
-           'probe': ['K3plain', 'K3'], 'filters': ['A', 'B', 'C', 'D']}
+           'probe': ['K3plain', 'K3'], 'filters': ['A', 'B', 'C', 'D'],
+           'stability': ['R0', 'K2'], 'stability-probe': ['K2plain', 'K2'],
+           'stability-filters': ['A', 'B', 'C', 'D']}
 GAMES = {
     'Call of Duty 2': 'Çözünürlük geçişi, uzaktaki asker, pencere önü',
     'World at War': 'Asker ve silah, duman, patlama, yaralanma, derinliksiz yol',
@@ -86,6 +96,7 @@ def plan(settings):
         require(re.search(r'\bRX\s*9070\s*XT\b', ctx['gpu'], re.I) and not re.search(
             'warp|lavapipe|llvmpipe|swiftshader|software|fixture|test adapter|synthetic', ctx['gpu'], re.I),
             'need RX 9070 XT')
+        require(ctx['model_sha256'] == WEIGHTS[ctx['model']], 'loaded weight identity')
     candidate = settings['candidate_sha']
     require(sha(candidate, 40) and candidate not in (BASE, lab.BASE, lab.REVIEW,
             '9532cdcd5d791e10b106ff6b1c886a3a044bd35a'), 'invalid candidate SHA')
@@ -96,7 +107,9 @@ def plan(settings):
             type(settings['ghost503']) is bool, 'filter settings')
     if study in ('off', 'halo'):
         require(settings['halo'] != 'off', 'inactive protection cannot measure cost')
-    if study == 'filters' or settings['ghost503']:
+    filters = study in FILTER_STUDIES
+    candidate_variant = 'K2' if study.startswith('stability') else 'K3'
+    if filters or settings['ghost503']:
         require(ctx['real_depth'] and ctx['model'] == 'Silver Optimized', '#503 needs real depth and Silver Optimized')
     runs = []
     for pair in range(1, 6):
@@ -106,10 +119,10 @@ def plan(settings):
             ref = tag.startswith('R')
             row = copy.deepcopy(lab.EMPTY['run'])
             row.update(pair=pair, tag=tag+('_aa' if repeat else ''), sha=BASE if ref else candidate,
-                       context=ctx.copy(), instrumented=tag!='K3plain',
-                       ghost503=tag in ('B', 'D') if study=='filters' else settings['ghost503'],
-                       boiling=(.2 if tag in ('C', 'D') else 0) if study=='filters' else settings['boiling'],
-                       variant='K3' if study=='filters' or tag=='K3plain' else tag,
+                       context=ctx.copy(), instrumented=not tag.endswith('plain'),
+                       ghost503=tag in ('B', 'D') if filters else settings['ghost503'],
+                       boiling=(.2 if tag in ('C', 'D') else 0) if filters else settings['boiling'],
+                       variant=candidate_variant if filters or tag.endswith('plain') else tag,
                        halo='off' if tag=='R1' else settings['halo'],
                        dll_sha256=DLL if ref else settings['candidate_dll_sha256'],
                        runtime_sha256=RUNTIME if ref else settings['candidate_runtime_sha256'],
@@ -214,10 +227,11 @@ def evaluate(folder, row, target, seen):
     elif row['recurring_new_latency'] is not False:
         reasons['latency'] = 'missing independent check'
     result['executed_paths'] = sorted({f['executed_path'] for f in frames})
+    result['path_counts'] = {k: sum(f['executed_path']==k for f in frames) for k in result['executed_paths']}
     if row['latency_verified'] is True:
         require(proof['latency_method'] == ('optical' if ctx['hardware'] else 'synthetic'), 'latency source')
         result['latency'] = timing([f['input_to_display_ms'] for f in frames])
-        require(result['latency']['median_ms'] > 0, 'latency samples')
+        require(all(f['input_to_display_ms'] > 0 for f in frames), 'latency samples')
         for rate in ('low1_fps', 'low01_fps'):
             result['latency'].pop(rate)
     if row['instrumented']:
@@ -240,13 +254,33 @@ def evaluate(folder, row, target, seen):
     return result
 
 
+def matching_paths(left, right):
+    # Equal sets can hide a completely different workload. Allow only the rounding
+    # of a single interval if the two runs have different real-frame counts.
+    if left['executed_paths'] != right['executed_paths']:
+        return False
+    a, b = left['real'], right['real']
+    rounding = 0 if a == b else max(a,b)
+    return all(abs(left['path_counts'][k]*b - right['path_counts'][k]*a) <= rounding
+               for k in left['executed_paths'])
+
+
 def analyze(doc, folder):
     settings = doc['settings']
     expected = plan(settings)['runs']
     require(len(doc['runs']) == len(expected), 'partial pairs')
     data, seen, reasons, comparisons = [{} for _ in range(5)], set(), {}, {}
+    previous = None
     for row, target in zip(doc['runs'], expected):
         result = evaluate(folder, row, target, seen)
+        # Recorded QPC intervals, not just manifest labels, must follow the planned
+        # order on one host. Restart a cell if the measurement clock was reset.
+        current = result['window']
+        if previous:
+            require(current['qpc_hz'] == previous['qpc_hz'] and
+                    current['first_qpc'] - previous['end_qpc'] >= 3*current['qpc_hz'],
+                    'measurement chronology, clock or 3 s lead-in')
+        previous = current
         data[target['pair']-1][target['tag']] = result
         for key, reason in result['reasons'].items():
             reasons.setdefault(key, []).append(f"{row['pair']}/{row['tag']} {reason}")
@@ -257,18 +291,20 @@ def analyze(doc, folder):
     arms = STUDIES[settings['study']]
     for tag in arms:
         lab.assess(data, comparisons, tag, tag+'_aa', limits, reasons)
+        if any(not matching_paths(p[tag], p[tag+'_aa']) for p in data):
+            reasons.setdefault('execution_changed', []).append(tag+'_aa-'+tag)
     noise = {key:max(comparisons[tag+'_aa-'+tag][key]['mean_abs_pct'] for tag in arms) for key in limits}
     for key, value in noise.items():
         if value > limits[key]:
             reasons.setdefault('aa_noise_'+key, []).append(value)
         if key in ('display_ratio', 'generated_per_real'):
             limits[key] = min(limits[key], value)
-    changes = [('A','B'), ('C','D'), ('A','C'), ('B','D')] if settings['study']=='filters' else [arms]
+    changes = [('A','B'), ('C','D'), ('A','C'), ('B','D')] if settings['study'] in FILTER_STUDIES else [arms]
     for left, right in changes:
         lab.assess(data, comparisons, left, right, limits, reasons)
         name = right+'-'+left
         comp = comparisons[name]
-        if settings['study'] != 'off' and any(p[left]['executed_paths'] != p[right]['executed_paths'] for p in data):
+        if settings['study'] != 'off' and any(not matching_paths(p[left],p[right]) for p in data):
             reasons.setdefault('execution_changed', []).append(name)
         for region in ('application', 'screen'):
             for key in ('over33', 'over50', 'over100', 'jumps'):
@@ -280,7 +316,7 @@ def analyze(doc, folder):
                 comp[key+'_paired_delta_ms'] = deltas
                 if key=='latency' and stats.mean(deltas) > lab.critical(4)*stats.stdev(deltas)/math.sqrt(5):
                     reasons.setdefault('extra_latency', []).append(name)
-        if settings['study']=='filters':
+        if settings['study'] in FILTER_STUDIES:
             for field in ('warm_filter_gpu_ms', 'warm_nr_gpu_ms'):
                 comp[field+'_paired_delta_ms'] = [p[right]['telemetry'][field]-p[left]['telemetry'][field] for p in data]
     # Preserve the original strict gates. A bound crossing a limit is inconclusive,

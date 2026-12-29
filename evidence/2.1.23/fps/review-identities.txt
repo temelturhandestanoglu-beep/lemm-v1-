@@ -1,0 +1,13 @@
+Linux x86_64 • Python 3.12.14 • synthetic clocks and generated temporary files only
+red at f5185aff, using the new tests against the preceding analyzer
+f56857218d5abe25ee3e95a50d90cfce18bc0ef00a0a4d1bcfbf2ca59bcb576a  tests/lab222/fps/measure223.py
+green
+78d6e986445a3873f62be7d66d7d608f701600f80f90f01b05b9402b338be163  tests/lab222/fps/measure.py
+81e8e16d3d6ec37894b131c9e18082fe11e05c68a73a31a40c9181f1d35fbbc2  tests/lab222/fps/test_measure.py
+4f098cb9448407c0b7fd52c0f464fbe6b85d1a2087bc44062d87e58bd7500f96  tests/lab222/fps/measure223.py
+1f91768eac9c36c62c689f2c08b3aba43e35e4cc731e1d1c0bd1af415312238e  tests/lab222/fps/test_measure223.py
+534353bf99c10885473b9d75887baa337678524a5cb57b22b06d94a798a25864  tests/lab222/fps/reference.json
+2756430cb4cacfd0379f150dff1515c1a888be85ad4bbc151a9b1522d578b588  tests/lab222/fps/empty.json
+2e14cd4bf84fb3bc11a974eaea59fea3392c3e631562221952a4cc73b1d9e12f  tests/lab222/frames223.py
+745f7af947f848e4675ee20716ecbb42c322fd4cc74e167749f4de02a769bba7  tests/lab222/halo223.py
+2e0f6e0f561a0940a94665a47ed5e34752be8f993b56865828d424a656228040  tests/lab222/edge_vk223.py

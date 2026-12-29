@@ -3,6 +3,7 @@ import copy
 import json
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import unittest
 
@@ -210,6 +211,114 @@ class Tests(unittest.TestCase):
         self.assertFalse(fps['within_limit'])
         stats = h.timing([10]*1000+[34,51,101])
         self.assertEqual((stats['over33'],stats['over50'],stats['over100'],stats['jumps']), (3,2,1,3))
+
+    def test_real_measurement_order(self):
+        # Manifest order is nominal. Validate the recorded clock windows independently.
+        for mode in ('reversed', 'overlap', 'short-settle', 'mixed-frequency'):
+            with self.subTest(mode=mode):
+                doc = h.plan(config())
+                for i, row in enumerate(doc['runs']):
+                    proof = fixture(self.folder, row, 1-i if mode=='reversed' and i<2 else i)
+                    if i != 1 or mode=='reversed':
+                        continue
+                    scale = 2 if mode=='mixed-frequency' else 1
+                    shift = {'short-settle':-7000001, 'overlap':-15000000, 'mixed-frequency':0}[mode]
+                    row['qpc_hz'] *= scale
+                    row['window']['qpc_hz'] = row['qpc_hz']
+                    for k in ('first_qpc','end_qpc'):
+                        row['window'][k] = row['window'][k]*scale + shift
+                    for frame in proof['frames']:
+                        frame['qpc'] = frame['qpc']*scale + shift
+                    (self.folder/row['proof']).write_text(json.dumps(proof))
+                    csv_path = self.folder/row['csv']
+                    lines = csv_path.read_text().splitlines()
+                    for j in range(1,len(lines)):
+                        parts = lines[j].split(',')
+                        parts[2] = str(int(parts[2])*scale + shift)
+                        lines[j] = ','.join(parts)
+                    csv_path.write_text('\n'.join(lines))
+                with self.assertRaisesRegex(ValueError, 'measurement chronology'):
+                    h.analyze(doc,self.folder)
+
+    def test_loaded_weights(self):
+        # Integrity of known packages may not be inferred from agreement between two wrong files.
+        weights = {1:'b9825303819d493e6ee007675ddef382f0326952570595a1b9b56084e0b3b649',
+                   25:'7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33',
+                   26:'2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd'}
+        for cell, expected in weights.items():
+            with self.subTest(cell=cell):
+                cfg = config(cell)
+                cfg['context'].update(hardware=True, gpu='AMD Radeon RX 9070 XT', model_sha256=expected)
+                self.assertEqual(h.plan(cfg)['runs'][0]['context']['model_sha256'],expected)
+                cfg['context']['model_sha256'] = weights[26 if cell==1 else 1]
+                with self.assertRaisesRegex(ValueError, 'weight identity'):
+                    h.plan(cfg)
+
+    def test_path_population(self):
+        # The set {bright,dual} alone loses coverage changes in both A/A and A/B comparisons.
+        for altered in ('K3','K3_aa'):
+            with self.subTest(altered=altered):
+                doc = h.plan(config())
+                for i, row in enumerate(doc['runs']):
+                    proof = fixture(self.folder, row, i)
+                    n = 179 if row['tag']==altered or (altered=='K3' and row['variant']=='K3') else 1
+                    for frame in proof['frames'][:n]:
+                        frame['executed_path'] = 'bright'
+                    (self.folder/row['proof']).write_text(json.dumps(proof))
+                report = h.analyze(doc,self.folder)
+                self.assertIn('execution_changed', report['reasons'])
+                self.assertEqual(report['status'], 'KALDI')
+
+    def test_latency_samples(self):
+        target = h.plan(config())['runs'][0]
+        row = copy.deepcopy(target)
+        proof = fixture(self.folder, row, 0)
+        proof['frames'][1]['input_to_display_ms'] = 0
+        (self.folder/row['proof']).write_text(json.dumps(proof))
+        with self.assertRaisesRegex(ValueError,'latency samples'):
+            h.evaluate(self.folder,row,target,set())
+
+    def test_stability_only(self):
+        for study in ('stability','stability-probe','stability-filters'):
+            with self.subTest(study=study):
+                doc = h.plan(config(3, study, study=='stability-filters'))
+                for i, row in enumerate(doc['runs']):
+                    fixture(self.folder, row, i)
+                self.assertEqual(set(r['variant'] for r in doc['runs']),
+                                 {'R0','K2'} if study=='stability' else {'K2'})
+                report = h.analyze(doc,self.folder)
+                self.assertEqual(report['status'], 'GEÇTİ')
+                self.assertFalse(report['hardware_accepted'])
+                script = Path(h.__file__)
+                plans = self.folder/'runs.json'
+
+                def check_cli(expected):
+                    plans.write_text(json.dumps(doc))
+                    cli = subprocess.run([sys.executable,'-X','utf8','-IB',script,'analyze',plans], text=True,
+                                         encoding='utf-8', capture_output=True)
+                    self.assertEqual(cli.returncode, expected, cli.stderr)
+                    if expected == 1:
+                        self.assertIn('measurement chronology',cli.stderr)
+                    else:
+                        summary = json.loads(cli.stdout)
+                        self.assertEqual(summary['status'], 'GEÇTİ' if expected==0 else 'BELİRSİZ')
+                        self.assertFalse(summary['hardware_accepted'])
+
+                check_cli(0)
+                doc['runs'][1]['latency_verified'] = False
+                check_cli(2)
+                for i,row in enumerate(doc['runs'][:2]):
+                    fixture(self.folder,row,1-i)
+                check_cli(1)
+                for i,row in enumerate(doc['runs'][:2]):
+                    fixture(self.folder,row,i)
+                row = next(r for r in doc['runs'] if r['variant']=='K2')
+                path = self.folder/row['proof']
+                proof = json.loads(path.read_text())
+                proof['frames'][0]['correction_enabled'] = True
+                path.write_text(json.dumps(proof))
+                with self.assertRaisesRegex(ValueError,'inactive or wrong halo path'):
+                    h.analyze(doc,self.folder)
 
 
 if __name__ == '__main__':
