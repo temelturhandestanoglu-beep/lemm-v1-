@@ -1,0 +1,78 @@
+name: Sade V3 standart Silver ağının ara yüzeyleri
+on:
+  push:
+    branches: [work/lemmylevni-2.1.23-hale]
+    paths:
+      - .github/workflows/wave223.yml
+      - tests/lab222/wave223.py
+      - tests/lab222/model_side223.*
+      - tests/lab222/origin223.py
+      - third_party/mochizuki/windows/src/core/**
+      - OptiScaler/dlssnr/backend/Profile221.h
+permissions:
+  contents: read
+jobs:
+  silver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 115
+    container: debian:13
+    defaults:
+      run:
+        shell: bash
+    env:
+      LAB: /tmp/wave223
+      MESA: arastirma/sade-v4/mochi/ilkiki/mesa_ci.sh
+      LEMMY_222_ZIP: /tmp/222.zip
+    steps:
+      - run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates git
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /third_party/mochizuki/windows/
+            /tools/
+            /tests/
+            /OptiScaler/dlssnr/backend/
+      - uses: actions/checkout@v4
+        with:
+          ref: e0aa05413f9da57d9d8dd0b14a1d62d4565efc5c
+          path: prior
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /arastirma/sade-v4/mochi/
+            /arastirma/sade-v4/real/
+      - name: Wave32 ve imzaları sabitlenmiş yazılım bağımlılıkları
+        run: |
+          test "$(git -C prior rev-parse HEAD)" = e0aa05413f9da57d9d8dd0b14a1d62d4565efc5c
+          (cd prior && bash "$MESA" "$LAB" deps)
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.22/Lemmylevni-2.1.22-Tam-Kurulum.zip" -o "$LEMMY_222_ZIP"
+          git init -q /tmp/headers
+          git -C /tmp/headers fetch -q --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
+          git -C /tmp/headers checkout -q FETCH_HEAD
+          test "$(git -C /tmp/headers rev-parse HEAD)" = 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
+          mkdir -p /tmp/slang
+          curl -fsSL --retry 3 -o /tmp/slang.tgz https://github.com/shader-slang/slang/releases/download/v2026.19/slang-2026.19-linux-x86_64-glibc-2.28.tar.gz
+          echo 'bd7afcb0956dee9304f44ed115e9aaa7140704271b5c3294bcb237e3ae67adc7  /tmp/slang.tgz' | sha256sum -c -
+          tar -xzf /tmp/slang.tgz -C /tmp/slang
+          bin=$(dirname "$(find /tmp/slang -name slangc -type f -print -quit)")
+          export PATH="$bin:$PATH" LD_LIBRARY_PATH="$bin/../lib:$bin" LEMMYLEVNI_VULKAN_HEADERS=/tmp/headers/include
+          python3 -IB tests/lab222/wave223.py build "$LAB" --prior prior
+      - name: Özel CPU sürücüsü ve iki bağımsız kaynak sınaması
+        run: |
+          cd prior
+          bash "$MESA" "$LAB" driver
+          bash "$MESA" "$LAB" probe
+      - name: Standart Silver, görünüm öncesi ve sonrası
+        run: |
+          source "$LAB/env.sh"
+          python3 -IB tests/lab222/wave223.py run "$LAB"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: standart-silver-223-${{ github.run_attempt }}
+          path: /tmp/wave223/result/
+          if-no-files-found: error
