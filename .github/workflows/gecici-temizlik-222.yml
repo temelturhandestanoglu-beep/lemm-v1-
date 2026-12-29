@@ -1,0 +1,143 @@
+name: 2.1.22 - 49 gecici derleme dosyasi
+on:
+  push:
+    branches: [ana]
+    paths: ['.github/workflows/gecici-temizlik-222.yml']
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: gecici-temizlik-222
+  cancel-in-progress: false
+jobs:
+  temizle:
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/ana' &&
+      github.repository == 'temelturhandestanoglu-beep/lemm-v1-' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.event.before == 'd218a4bdff687c01e23a93c1505bef9ba7d64698' &&
+      github.run_attempt == 1 && github.event.head_commit.message == '2.1.22 | 49 gecici ara dosya - 52541181277 - cc553a935f680d33b5582311b0dbb89fdb531258d24c641dec96a47196d18ed8'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: 17 başarısız koşunun 49 geçici ara dosyasını doğrula, sil ve yeniden denetle
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import json, os, urllib.request, urllib.error, time
+          from functools import lru_cache
+          R = 'temelturhandestanoglu-beep/lemm-v1-'
+          def require(ok, reason):
+              if not ok:
+                  raise SystemExit(reason)
+          require(os.environ['GITHUB_REPOSITORY'] == R and os.environ['GITHUB_ACTOR'] == R.split('/')[0], 'Wrong repository or actor')
+          def read(path, method='GET'):
+              req = urllib.request.Request('https://api.github.com/repos/' + R + '/' + path, method=method, headers={
+                  'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json',
+                  'User-Agent': 'Lemmylevni-222-confirmed-cleanup'})
+              with urllib.request.urlopen(req, timeout=30) as f:
+                  require(f.status == (204 if method == 'DELETE' else 200), 'Unexpected status')
+                  return json.load(f) if method == 'GET' else None
+          # run, conclusion, commit, artifact ID, name, bytes, digest, later successful run, successor artifact ID
+          rows = [[52298992944, 'failure', '0a0e2c04599d794a35ba3410b8e7effeb2b563a4', 18051916720, 'open-runtimes', 9118498, 'sha256:c41e7ae4eee4f68db7fa875a79cd759c802b3dbedc6bfbf59c18139401aa4a79', 52541181277, 18153099441],
+              [52298992944, 'failure', '0a0e2c04599d794a35ba3410b8e7effeb2b563a4', 18052321816, 'lemmylevni-2-build', 206664640, 'sha256:8d13ae53562fd35ec423c3ea550afc498523187b096e17f177a9ec0e51ee6437', 52541181277, 18154209908],
+              [52298992944, 'failure', '0a0e2c04599d794a35ba3410b8e7effeb2b563a4', 18052865937, 'lemmylevni-frame-reuse-runtime-development', 1239698, 'sha256:16886708b04b9ed454bacbe4cd03c7675069707f06e242f50f589258d015bbdb', 52541181277, 18155566010],
+              [52342309737, 'failure', '90f4ec11ac3a35ef10c643c2fa4146f57e991b02', 18070697055, 'lemmylevni-frame-reuse-runtime-development', 1239668, 'sha256:4fad4ddd6db58d9af2c8a6816cd38dd66f3933146e3b5403f0052cbdd8e18a62', 52541181277, 18155566010],
+              [52342309737, 'failure', '90f4ec11ac3a35ef10c643c2fa4146f57e991b02', 18071015251, 'open-runtimes', 9118498, 'sha256:0c574b41d92a9171c28f016ad4712887e3730d52c7f2ab72c9d098cdd3604378', 52541181277, 18153099441],
+              [52342309737, 'failure', '90f4ec11ac3a35ef10c643c2fa4146f57e991b02', 18071470712, 'lemmylevni-2-build', 206676984, 'sha256:7fc31068d2b7a60db73bb605efd5a66739191ca862a1cfb34ae64ec8ebad7510', 52541181277, 18154209908],
+              [52401406482, 'failure', '0d9d80e7702f9ca78272562aea68f47f7caf1b8c', 18094383101, 'open-runtimes', 9118499, 'sha256:2513ac0c3a45c41c19ba5a8619be2876d4056f60d253ee0f1183429dddf7cec5', 52541181277, 18153099441],
+              [52402324772, 'failure', '37f3e528641230327e3d068281c300d235a352cd', 18094102735, 'open-runtimes', 9118498, 'sha256:7634217a9da77c42b7c075f7e9480c9a0846689df20807d1f46ed08d6def7ed9', 52541181277, 18153099441],
+              [52402324772, 'failure', '37f3e528641230327e3d068281c300d235a352cd', 18095014118, 'lemmylevni-frame-reuse-runtime-development', 1240923, 'sha256:f75e03e0ff6141dbd4bf8f5d2cde431d89f5c6cf390b89f01252be6bc8d71740', 52541181277, 18155566010],
+              [52402324772, 'failure', '37f3e528641230327e3d068281c300d235a352cd', 18096111171, 'lemmylevni-2-build', 206805493, 'sha256:9c3276cb175eba59d600b4fca645cff193222332f6b756ce3ce70dafedc59146', 52541181277, 18154209908],
+              [52404007316, 'failure', '61846f325a507993dc4e08cc1cfc097a398b3105', 18095032362, 'open-runtimes', 9118499, 'sha256:14d4ea8e552c807ab2e0e6e9f95aec8cc68f7cf1f2bd42d997e422573bf59a14', 52541181277, 18153099441],
+              [52404007316, 'failure', '61846f325a507993dc4e08cc1cfc097a398b3105', 18095118493, 'lemmylevni-frame-reuse-runtime-development', 1240923, 'sha256:529271e6b5883895686ab92a69654afdd99fe493c3e6c4f4f73333e3e7c73772', 52541181277, 18155566010],
+              [52404007316, 'failure', '61846f325a507993dc4e08cc1cfc097a398b3105', 18095952268, 'lemmylevni-2-build', 206805397, 'sha256:57c2ce0f6b17fce278e1ccb4fb00eb6c5c5c0f084506a2ff2bb09f72dea99541', 52541181277, 18154209908],
+              [52414026313, 'failure', '3dfe22ae59c20866a02a05496720c6e11a3a685c', 18099222570, 'open-runtimes', 9118498, 'sha256:7eaa7df6deb8449804184d34dda8392ab7c5764e03a2ac12fa649423c911d7eb', 52541181277, 18153099441],
+              [52414026313, 'failure', '3dfe22ae59c20866a02a05496720c6e11a3a685c', 18099484023, 'lemmylevni-2-build', 206844184, 'sha256:6dadad3ccfef55c6c91a5338da19dcc8a031bbba7ed041b356744a0a979b841c', 52541181277, 18154209908],
+              [52414026313, 'failure', '3dfe22ae59c20866a02a05496720c6e11a3a685c', 18101200089, 'lemmylevni-frame-reuse-runtime-development', 1243258, 'sha256:29321654e66f53c00871b809a3d0ee8c88767d67d7a2369ec614c24e2ee26c32', 52541181277, 18155566010],
+              [52416010289, 'failure', '780a74201156f2295a0f7774d1ee16286f46c2bd', 18101216888, 'lemmylevni-2-build', 206843637, 'sha256:ce447d47e16b06cdb57f4f4b93c8f5fc2d61dfeb31dde076213301babbaa97ab', 52541181277, 18154209908],
+              [52416010289, 'failure', '780a74201156f2295a0f7774d1ee16286f46c2bd', 18101835019, 'open-runtimes', 9118498, 'sha256:9c9d0f256861a442652f8ac7dd3fceb450dee0d8378a7abba4499c05e682b956', 52541181277, 18153099441],
+              [52416010289, 'failure', '780a74201156f2295a0f7774d1ee16286f46c2bd', 18101895609, 'lemmylevni-frame-reuse-runtime-development', 1243258, 'sha256:363adc647d461aeb9f13506e67ba9e752a077eca56c5686690f384a718e299a4', 52541181277, 18155566010],
+              [52420435930, 'failure', '26e7825636da9d0e7bcebc5135df6845b588f746', 18101694737, 'lemmylevni-2-build', 206837814, 'sha256:9eab1e99b165e24026da7bebbc41d13d6e1e1d759eb9b73261f6837fb7db5ea2', 52541181277, 18154209908],
+              [52420435930, 'failure', '26e7825636da9d0e7bcebc5135df6845b588f746', 18101849450, 'lemmylevni-frame-reuse-runtime-development', 1243866, 'sha256:b69ae30536c00f15bb18250d36662d82d27ae5a2ae10a1bbfc86e0944d4dec4a', 52541181277, 18155566010],
+              [52420435930, 'failure', '26e7825636da9d0e7bcebc5135df6845b588f746', 18103610082, 'open-runtimes', 9118496, 'sha256:1ebf78c52ebcafbad3030ae1f82a8529e23c3079353181585e375fc74e843c33', 52541181277, 18153099441],
+              [52421495418, 'failure', '6ee3b0f9e089349f0a8fe187a80783e8bc690512', 18102763655, 'open-runtimes', 9118498, 'sha256:8e8ee426c45143c5feeeabd08ee882c6be9c87488fb9f3d071f7cc73e854be89', 52541181277, 18153099441],
+              [52421495418, 'failure', '6ee3b0f9e089349f0a8fe187a80783e8bc690512', 18103912096, 'lemmylevni-frame-reuse-runtime-development', 1243865, 'sha256:a30c7038fd793cfdc16d171608563b72e87dc5385beee3aac999f980a1c7e6fb', 52541181277, 18155566010],
+              [52421495418, 'failure', '6ee3b0f9e089349f0a8fe187a80783e8bc690512', 18104550447, 'lemmylevni-2-build', 206836918, 'sha256:4c738d4e6c371034fb3b77c0a6dcb9d2d884cacb82f746936a3ecd12e9b405bd', 52541181277, 18154209908],
+              [52515545392, 'failure', 'ddf280188764c0e60d967d58c8b2da24726bc561', 18140819558, 'open-runtimes', 9118497, 'sha256:0399cfc641e68d2cdb3068ff5215b44017191b6e8a48836e35981e9e26625a6e', 52541181277, 18153099441],
+              [52515545392, 'failure', 'ddf280188764c0e60d967d58c8b2da24726bc561', 18142347923, 'lemmylevni-2-build', 206837105, 'sha256:3b2cfe46ee08073b6fc31e3ae1baaf6de8338675f6520af0f6d9d290cff92196', 52541181277, 18154209908],
+              [52515545392, 'failure', 'ddf280188764c0e60d967d58c8b2da24726bc561', 18143635829, 'lemmylevni-frame-reuse-runtime-development', 1243866, 'sha256:679785154a3c2ce5f7d4bccd0b501abb3e7aae114e7c9f6ae5b6718048a79d1a', 52541181277, 18155566010],
+              [52517530232, 'failure', '42af84dd23253deef863923febbf4bfe6064e17b', 18143079420, 'lemmylevni-frame-reuse-runtime-development', 1243865, 'sha256:1e9fe19b05025bd36ea020115895be9e17ea2050392c30e70d9411eee140a043', 52541181277, 18155566010],
+              [52517530232, 'failure', '42af84dd23253deef863923febbf4bfe6064e17b', 18144542156, 'open-runtimes', 9118498, 'sha256:7e3c3928ea12a5bc37e50aa1d18c81c4793f1f09c49c55d16826600a1e4b15de', 52541181277, 18153099441],
+              [52517530232, 'failure', '42af84dd23253deef863923febbf4bfe6064e17b', 18144726754, 'lemmylevni-2-build', 206839303, 'sha256:c0adda7ef02b2b08b13e1acad2d7ad19de79c48a8ce26ed44761de7401ad547f', 52541181277, 18154209908],
+              [52519876948, 'failure', '4d0a4e66cb34231c52684e50256af78df9d3c0a6', 18144889008, 'lemmylevni-frame-reuse-runtime-development', 1243866, 'sha256:88849b13676e504e9b69ef8ade3055290cb8b5c80f94733a24ba5eba2ec0f52a', 52541181277, 18155566010],
+              [52519876948, 'failure', '4d0a4e66cb34231c52684e50256af78df9d3c0a6', 18145259631, 'lemmylevni-2-build', 206839237, 'sha256:8a08900bb68c380f7cc78f6a26a940f9d86c3799fc3fc41021a7f932f5f3ceaf', 52541181277, 18154209908],
+              [52519876948, 'failure', '4d0a4e66cb34231c52684e50256af78df9d3c0a6', 18145646769, 'open-runtimes', 9118498, 'sha256:7f323e74a9c0f033dc2c7c7944f2d1ac6100ab20c2e975282e5612d4947d3529', 52541181277, 18153099441],
+              [52522708647, 'failure', '8d03c6499139ec4ce2cd30149d3f1e36befc648a', 18144914655, 'lemmylevni-frame-reuse-runtime-development', 1243867, 'sha256:ec300149ec2416784429b7a4e4441ca20596e3566b99e588c1d5a792db69622c', 52541181277, 18155566010],
+              [52522708647, 'failure', '8d03c6499139ec4ce2cd30149d3f1e36befc648a', 18146326290, 'open-runtimes', 9118498, 'sha256:a6bc9ec7a84ee423b1eb9e9736f1c4e998eb5345494f81781736f8108a9dabbe', 52541181277, 18153099441],
+              [52522708647, 'failure', '8d03c6499139ec4ce2cd30149d3f1e36befc648a', 18146352359, 'lemmylevni-2-build', 206839001, 'sha256:7fa652499ccead7d63669a24379308eb8acf11e0fe5771d94402f46ed7546c8a', 52541181277, 18154209908],
+              [52524319720, 'failure', 'fa601537b2e22a9cd57a5553272e7548e211b180', 18145792835, 'open-runtimes', 9120326, 'sha256:024987e00256ae3089bb19b6b2460905bce43df776b4259797bb862f055c70ee', 52541181277, 18153099441],
+              [52524319720, 'failure', 'fa601537b2e22a9cd57a5553272e7548e211b180', 18146659114, 'lemmylevni-2-build', 206868321, 'sha256:b59b982c0e3ad00a7978150b9884e41b87a988f81c60f05a8dfa2949ab401309', 52541181277, 18154209908],
+              [52524319720, 'failure', 'fa601537b2e22a9cd57a5553272e7548e211b180', 18147760041, 'lemmylevni-frame-reuse-runtime-development', 1243866, 'sha256:58dd2e8ed47f7b2429c6386bc448587bdb98555a4700976fc49724e39f288a1d', 52541181277, 18155566010],
+              [52529801392, 'failure', '8e209249461b0449a93a7aa8d52137f3f24c02d2', 18147733738, 'lemmylevni-frame-reuse-runtime-development', 1243866, 'sha256:3ffacc00652454fecd2405839414e19ab356ae396c03e2bb6d50661bf72929eb', 52541181277, 18155566010],
+              [52529801392, 'failure', '8e209249461b0449a93a7aa8d52137f3f24c02d2', 18148563051, 'open-runtimes', 9120327, 'sha256:a73c8946bb1db724046891325cdebbc9fa8f02f8031bdc0876c4852a94def15a', 52541181277, 18153099441],
+              [52529801392, 'failure', '8e209249461b0449a93a7aa8d52137f3f24c02d2', 18148612871, 'lemmylevni-2-build', 206868341, 'sha256:51e843062c34936226f77f8575b099507312c399163249afcabfe6056c0303e3', 52541181277, 18154209908],
+              [52531941861, 'failure', '9f14eec25ddeb406297d73c660ed841cbe07e5d5', 18149888256, 'lemmylevni-frame-reuse-runtime-development', 1243866, 'sha256:876d64fca780207583b04af54bca606a69a1173e71d97f495fe03f53759384b7', 52541181277, 18155566010],
+              [52531941861, 'failure', '9f14eec25ddeb406297d73c660ed841cbe07e5d5', 18150600393, 'open-runtimes', 9120326, 'sha256:9cb335df5bf7732d7f77f8ee079a3e29409c95a8445a5aa699c09eb9e9813d09', 52541181277, 18153099441],
+              [52531941861, 'failure', '9f14eec25ddeb406297d73c660ed841cbe07e5d5', 18151185866, 'lemmylevni-2-build', 206867757, 'sha256:ab0e710972c87293e9639cfbf1e902977fb8a2d399d641d089f7b05e2ca448f4', 52541181277, 18154209908],
+              [52538285656, 'failure', '11a5d278aed920e254f62291602d3185a2dbb6f1', 18151608713, 'lemmylevni-2-build', 206871302, 'sha256:05915a62b45241118499ca9d10cce89f6f0f21348ea2ed2e769b05a72f3c4c7b', 52541181277, 18154209908],
+              [52538285656, 'failure', '11a5d278aed920e254f62291602d3185a2dbb6f1', 18152770380, 'open-runtimes', 9120326, 'sha256:798266eb0ad76dc28924be1aa00be98a61bfa59138787bdb9b2a105d1e5192b8', 52541181277, 18153099441],
+              [52538285656, 'failure', '11a5d278aed920e254f62291602d3185a2dbb6f1', 18153216039, 'lemmylevni-frame-reuse-runtime-development', 1243866, 'sha256:7dca71485930290dc1045f59af1165c2f138eb536ac02501e5a18502d27ba780', 52541181277, 18155566010]]
+          successors = {18155566010: ('lemmylevni-frame-reuse-runtime-development', 1243866, 'sha256:0221b4551b92f54667522a1be82a5bd14045273d447842823ab647b97e59ea9a'), 18154209908: ('lemmylevni-2-build', 206871568, 'sha256:ac1f73c0604b065da2f0ecb2d1abbc819d81e45e930b82cb9ef1a25db3217519'), 18153099441: ('open-runtimes', 9120326, 'sha256:277b47f294bde074f0f098b741e75f5df56b7a68d0fb8919b9ee9b7b4469fd50')}
+          product = '63312fbb6eed0e4ce8f803119dc171c88f5ac9be'
+          require(len(rows)==len({r[3] for r in rows})==49 and len({r[0] for r in rows})==17, 'Unexpected list')
+          require(sum(r[5] for r in rows)==3484053599, 'Unexpected size')
+          allowed = {'lemmylevni-frame-reuse-runtime-development','open-runtimes','lemmylevni-2-build'}
+          @lru_cache(None)
+          def run(rid):
+              j = read('actions/runs/' + str(rid))
+              require(j['id']==rid and j['status']=='completed' and j['path']=='.github/workflows/lemmylevni-2.yml'
+                      and j['head_repository']['id']==1448864848, 'Wrong run ' + str(rid))
+              return j
+          @lru_cache(None)
+          def arts(rid):
+              items = read('actions/runs/' + str(rid) + '/artifacts?per_page=100')
+              require(len(items['artifacts']) == items['total_count'], 'Incomplete result')
+              return {a['id']:a for a in items['artifacts']}
+          def verify(row, a):
+              rid, result, sha, aid, name, size, digest, later, lid = row
+              require(name in allowed and a['id'] == aid and a['name']==name and a['size_in_bytes']==size and
+                      a['digest']==digest and not a['expired'] and a['workflow_run']['id']==rid and
+                      a['workflow_run']['head_sha']==sha and a['workflow_run']['repository_id']==1448864848, 'Unexpected file ' + str(aid))
+          for row in rows:
+              rid, result, sha, aid, name, size, digest, later, lid = row
+              prior, new = run(rid), run(later)
+              require(prior['head_sha']==sha and prior['conclusion']==result and result=='failure' and prior['head_branch']==new['head_branch']=='work/lemmylevni-2.1.22', 'Not failed')
+              require(new['head_sha']==product and new['run_attempt']==1 and new['conclusion']=='success' and prior['created_at'] < new['created_at'], 'Successor required')
+              other = arts(later)[lid]
+              require(other['name']==name and not other['expired'] and other['id']!=aid, 'Missing successor')
+              require((other['name'],other['size_in_bytes'],other['digest'])==successors[lid], 'Changed replacement')
+              require(other['workflow_run']['head_sha']==product and other['workflow_run']['id']==later, 'Wrong replacement run')
+              require(prior['event']=='push' and new['event']=='push', 'Unexpected workflow event')
+              require(prior['run_attempt']==1, 'No reruns in allowlist')
+              verify(row, arts(rid)[aid])
+          require(read('git/ref/heads/ana')['object']['sha']==os.environ['GITHUB_SHA'], 'Changed branch')
+          require(read('releases/latest')['tag_name']=='lemmylevni-2.1.22','Release has changed')
+          require(read('git/ref/heads/kaynak/2.1.22')['object']['sha']==product,'Release source has changed')
+          require(read('git/ref/heads/work/lemmylevni-2.1.22')['object']['sha']==product,'Work branch has changed')
+          print('All 49 verified. No releases, full installers, sources or run records targeted.', flush=True)
+          for row in rows:
+              path = 'actions/artifacts/' + str(row[3])
+              verify(row, read(path))
+              read(path, 'DELETE')
+              print('REMOVED',row[3],row[4],row[5],flush=True)
+              time.sleep(1.2)
+          before = {r[0]:set(arts(r[0])) for r in rows}
+          kept = {r[7]:set(arts(r[7])) for r in rows}
+          arts.cache_clear()
+          for rid in kept:
+              require(set(arts(rid)) == kept[rid], 'Unexpected change to successful run')
+          for rid in before:
+              require(set(arts(rid)) == before[rid] - {r[3] for r in rows if r[0]==rid}, 'Unexpected final list')
+          print('VERIFIED 49 3484053599')
