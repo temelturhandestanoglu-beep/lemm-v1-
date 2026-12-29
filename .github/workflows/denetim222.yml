@@ -1,0 +1,27 @@
+name: 2.1.22 otomatik denetim
+on:
+  push:
+    branches: [work/lemmylevni-2.1.22-denetim]
+    paths-ignore: ['evidence/**', 'docs/**', '**.md']
+permissions:
+  contents: read
+concurrency:
+  group: denetim222-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  hizli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Hızlı sınama
+        timeout-minutes: 10
+        run: python3 -IB tools/denetim.py hizli --out "$RUNNER_TEMP/hizli"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hizli-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hizli
+          if-no-files-found: error

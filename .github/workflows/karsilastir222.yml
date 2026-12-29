@@ -1,0 +1,39 @@
+name: 2.1.22 sabit görüntü ve gecikme denetimi
+on:
+  push:
+    branches: [work/lemmylevni-2.1.22-denetim]
+    paths:
+      - .github/workflows/karsilastir222.yml
+      - tests/lab222/paired_rgba.py
+      - tests/ci_vulkan218.sh
+      - tests/compare218.sh
+      - third_party/mochizuki/**
+permissions:
+  contents: read
+concurrency:
+  group: karsilastir222-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  sade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Aynı kaynak ve yazılımsal Vulkan
+        timeout-minutes: 50
+        run: |
+          set -euo pipefail
+          git diff --exit-code 63312fbb6eed0e4ce8f803119dc171c88f5ac9be HEAD -- OptiScaler third_party tools/build-mochizuki-renodx.py
+          source tests/ci_vulkan218.sh
+          python3 -IB tests/lab222/paired_rgba.py 2>&1 | tee "$RUNNER_TEMP/paired222.log"
+          if grep -Eq 'Validation Error|SYNC-HAZARD|VUID-' "$RUNNER_TEMP/paired222.log"; then exit 1; fi
+          test "$(grep -c '720 frames, inputs, restarts, RGBA exact' "$RUNNER_TEMP/paired222.log")" = 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sade-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/paired222.log
+          if-no-files-found: error
