@@ -3084,8 +3084,14 @@ REVIEW_AUDIT222 = {
         (60, 62, b''),
     ]),
     "OptiScaler/dlssnr/amd/BoilFilter.h": (
-        "9223462d81f43c36c49afba8bb1643bd3d378660", "18e2acb33392b7878a513e95a8e8a0a90acbeb68", [
-        (307, 325, b''),
+        "9223462d81f43c36c49afba8bb1643bd3d378660", "a8bcdce886e0232247d09865b90a7486009fdddd", [
+        (129, 130, b'    mutable UINT64 observedFence = 0; // renderer only, the same value already read for slot retirement\n'),
+        (133, 135, b''),
+        (212, 213, b'        return completed != UINT64_MAX && (drain ? completed == submitted : submitted - completed < kSets);\n'),
+        (299, 301, b''),
+        (303, 308, b''),
+        (314, 328, b''),
+        (370, 386, b''),
     ]),
     "OptiScaler/dlssnr/amd/BoilPass.h": (
         "1270a39451d14d6115d37518db23a8ff33b8521e", "1175f3a13a3e98eab4741aef613b51aaec6b5ff2", [
@@ -3154,15 +3160,22 @@ REVIEW_AUDIT222 = {
         (7764, 7774, b'            return int32_t(static_cast<Session*>(context)->SelectGrid(oldW, oldH, w, h, extraBytes, target, outer,\n                                                                      flags, vectors));\n'),
     ]),
     "OptiScaler/dlssnr/person/PersonPartition.h": (
-        "954b166e4a2218449d85296ce6b5388e908994fd", "667ecc77c5d8a0194f0d12505334a31139c74968", [
+        "954b166e4a2218449d85296ce6b5388e908994fd", "bc0bc466ac9b0de1a39b15b48bcc0aa390e5e1c9", [
         (59, 61, b'            Submitted\n'),
-        (215, 217, b''),
-        (224, 225, b'            if (c.state == Capture::Recorded && frame > c.frame + 2)\n'),
-        (234, 234, b'                if (!finished && frame > c.frame + 120)\n                    c.state = Capture::Free; // the list was dropped unexecuted\n'),
-        (298, 313, b'        if (!first || !final || !f.colour || !f.motion || depthFormat == DXGI_FORMAT_UNKNOWN || jitteredMotion ||\n            c->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT)\n'),
-        (455, 456, b'            srv(f.motion, AmdPreSr::ReadFormat(f.motion->GetDesc().Format));\n'),
-        (558, 568, b''),
-        (580, 585, b'                            return;\n'),
+        (63, 68, b''),
+        (220, 222, b''),
+        (226, 229, b"            bool finished = c.state == Capture::Submitted && completed >= c.fence;\n            // A list never seen at submission (a layer wrapping the game's lists): its capture writes the frame\n            // number last, so once that reached the readback the copy has.\n            if (c.state == Capture::Recorded && frame > c.frame + 2)\n            {\n                float* marker = nullptr;\n                D3D12_RANGE range { kCapture * 4, (kCapture + 1) * 4 };\n                if (SUCCEEDED(c.readback->Map(0, &range, reinterpret_cast<void**>(&marker))))\n                {\n                    finished = marker[kCapture] == float(c.frame % (1u << 24));\n                    D3D12_RANGE none {};\n                    c.readback->Unmap(0, &none);\n                }\n                if (!finished && frame > c.frame + 120)\n                    c.state = Capture::Free; // the list was dropped unexecuted\n            }\n            if (!finished)\n"),
+        (265, 267, b''),
+        (268, 269, b''),
+        (294, 309, b'        if (!first || !final || !f.colour || !f.motion || depthFormat == DXGI_FORMAT_UNKNOWN || jitteredMotion ||\n            c->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT)\n'),
+        (397, 398, b'                for (auto& cap : captures)\n                {\n                    // The game recorded this list again: the capture it held was never submitted.\n                    if (cap.state == Capture::Recorded && cap.list == c)\n                        cap.state = Capture::Free;\n'),
+        (399, 399, b'                }\n'),
+        (446, 447, b'            srv(f.motion, AmdPreSr::ReadFormat(f.motion->GetDesc().Format));\n'),
+        (549, 559, b''),
+        (563, 565, b''),
+        (566, 567, b'        bool signal = false;\n'),
+        (572, 578, b'                        if (!signal && FAILED(q->Signal(fence.Get(), fenceValue + 1)))\n                            return;\n                        signal = true;\n                        cap.state = Capture::Submitted;\n                        cap.fence = fenceValue + 1;\n'),
+        (579, 595, b'        fenceValue += signal;\n'),
     ]),
     "OptiScaler/dlssnr/person/PersonSettings.h": (
         "bc359386781e16bf262b0a30833f03d6eb3dbcbd", "c60ed2acf0c6224c217da4c9117ee655f178d179", [
@@ -3174,9 +3187,11 @@ REVIEW_AUDIT222 = {
         (20, 22, b'    if (state == Availability::Ready && v.valid && v.frame.result && v.frame.personModel == model &&\n'),
     ]),
     "OptiScaler/framegen/ffx/FSRFG_Vk.cpp": (
-        "58fbbfe91e3758fb79063ff485ecb1c0b6b6e319", "86d6d3111f820b47f0a524b0a656312b4dff1634", [
-        (356, 357, b"// The native route ([FrameGen] OpenFGVulkanNative) never leaves OpenFG waiting for a swapchain it can't get\n"),
-        (359, 360, b'    if (OpenFG::VkNative())\n'),
+        "58fbbfe91e3758fb79063ff485ecb1c0b6b6e319", "c7abaec973a9c869f42fd0a5b17d02fb718d8b81", [
+        (347, 348, b''),
+        (357, 358, b"// The native route ([FrameGen] OpenFGVulkanNative) never leaves OpenFG waiting for a swapchain it can't get\n"),
+        (360, 361, b'    if (OpenFG::VkNative())\n'),
+        (458, 459, b''),
     ]),
     "OptiScaler/framegen/openfg/OpenFG_Bridge.cpp": (
         "5b4f9fc62400e74f0b4cf5a9b21f2b5c962dab80", "9e5166511cdd5fd406eb7dfdf83adeeb1f539a6b", [
@@ -3189,17 +3204,19 @@ REVIEW_AUDIT222 = {
         (118, 119, b"// The native route could not get FSR FG's swapchain: off for this run, as if the key were false\n"),
     ]),
     "OptiScaler/framegen/openfg/OpenFG_Route.h": (
-        "d899434b121875cf600068127a9bc9ccda4d02bb", "ba2b72340cc8b4a180306e470232b3f483bd1e8c", [
-        (58, 61, b'    if (openOutput && input == FGInput::NoFG)\n'),
-        (98, 100, b'            else if (vulkan || native) path = Path::VkUpscaler;\n'),
-        (137, 138, b''),
-        (142, 143, b''),
-        (172, 175, b'    state.fgSettingsChanged = route.input != old.input || route.output != old.output ||\n'),
-        (178, 180, b'                               launched.input == FGInput::Upscaler)) || next.finalImage != launched.finalImage;\n'),
-        (187, 188, b'        state.activeFgOutput == FGOutput::FSRFG)\n'),
-        (205, 217, b'    auto route = Resolve(launched, api, state.swapchainInteropApi, runtime,\n                         api == API::Vulkan && launched.native && !c.OpenFGVulkanNative.value_or_default());\n'),
-        (236, 237, b'    case Reason::Input: return tr ? Utf8(u8"OpenFG i\xc3\xa7in ge\xc3\xa7erli bir FG giri\xc5\x9fi se\xc3\xa7in.") : "Choose a compatible FG input for OpenFG.";\n'),
-        (248, 250, b'    case Reason::Device: return tr ? Utf8(u8"Vulkan Native kullan\xc4\xb1lam\xc4\xb1yor. \xc4\xb0zin verilen \xc3\xa7ocuk pencere yolu yok.") :\n                                      "Vulkan Native unavailable. No permitted child window fallback.";\n'),
+        "d899434b121875cf600068127a9bc9ccda4d02bb", "251a64a3e5553637e9fa45cb65f3e0a1a710c70f", [
+        (1, 2, b''),
+        (11, 12, b'enum class Path { Ordinary, AwaitApi, Game, Direct, Bridge, VkUpscaler, VkChild, VkNative, ChildXe, Dx9Xe };\n'),
+        (59, 62, b'    if (openOutput && input == FGInput::NoFG)\n'),
+        (99, 101, b'            else if (vulkan || native) path = Path::VkUpscaler;\n'),
+        (138, 143, b''),
+        (147, 148, b''),
+        (177, 180, b'    state.fgSettingsChanged = route.input != old.input || route.output != old.output ||\n'),
+        (183, 185, b'                               launched.input == FGInput::Upscaler)) || next.finalImage != launched.finalImage;\n'),
+        (192, 193, b'        state.activeFgOutput == FGOutput::FSRFG)\n'),
+        (210, 227, b'    auto route = Resolve(launched, api, state.swapchainInteropApi, runtime,\n                         api == API::Vulkan && launched.native && !c.OpenFGVulkanNative.value_or_default());\n'),
+        (246, 247, b'    case Reason::Input: return tr ? Utf8(u8"OpenFG i\xc3\xa7in ge\xc3\xa7erli bir FG giri\xc5\x9fi se\xc3\xa7in.") : "Choose a compatible FG input for OpenFG.";\n'),
+        (258, 260, b'    case Reason::Device: return tr ? Utf8(u8"Vulkan Native kullan\xc4\xb1lam\xc4\xb1yor. \xc4\xb0zin verilen \xc3\xa7ocuk pencere yolu yok.") :\n                                      "Vulkan Native unavailable. No permitted child window fallback.";\n'),
     ]),
     "OptiScaler/hooks/Vulkan_Hooks.cpp": (
         "da869af85a4a05c34f17e3907c858844f4fe6912", "92cf0470ab65e4cf9ecc7468646b990c592e1804", [
@@ -3211,9 +3228,15 @@ REVIEW_AUDIT222 = {
         (57, 58, b'    if (!r.usable || r.changed || r.waiting)\n'),
     ]),
     "OptiScaler/menu/Effective222.h": (
-        "aabba5f8c4ccbe20e9c4a11adcfd44aa021c53f7", "4db846d4135c62fc71717b80f770321306ca3cc8", [
-        (144, 145, b''),
-        (146, 150, b''),
+        "aabba5f8c4ccbe20e9c4a11adcfd44aa021c53f7", "93b517fb0b4bc45649df19792a38f255e0fd324d", [
+        (112, 115, b''),
+        (116, 117, b'                      (!native && state.openFgActive && state.activeFgOutput == FGOutput::FSRFG);\n'),
+        (141, 141, b'    const bool runtime = DlssNr::Backend::PresentRuntimeSupported();\n'),
+        (144, 147, b'    const auto session = OpenFG::Session(c, state, state.swapchainApi, runtime);\n'),
+        (149, 152, b''),
+        (154, 154, b'        using P = OpenFG::Path;\n'),
+        (160, 162, b''),
+        (163, 166, b''),
     ]),
     "OptiScaler/menu/i18n/cs.inl": (
         "613612f2c491b4d3a1ed9645baf3deaecdc3ab82", "79766ec9b700de4784cdc4178ec33b68b049c902", [
