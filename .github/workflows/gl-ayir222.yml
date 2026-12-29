@@ -1,0 +1,66 @@
+name: 2.1.22 OpenGL sürümü ve menü önkoşulu
+on:
+  push:
+    branches: [work/lemmylevni-2.1.23-hale]
+    paths: [.github/workflows/gl-ayir222.yml, tests/installed222/gl_ayir222.cpp]
+permissions:
+  contents: read
+jobs:
+  ortam:
+    runs-on: windows-2022
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['2.1.21','2.1.22']
+    env:
+      VER: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Özgün çekirdek ve bağımsız uygulama
+        shell: powershell
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'gl'
+          [void][IO.Directory]::CreateDirectory($d)
+          cl /nologo /std:c++20 /EHsc /W4 /utf-8 tests\installed222\gl_ayir222.cpp "/Fe:$d\gl.exe" "/Fo:$d\gl.obj" /link opengl32.lib user32.lib gdi32.lib
+          if ($LASTEXITCODE) { throw 'cl' }
+          Set-Location $env:RUNNER_TEMP
+          $expected = if ($env:VER -eq '2.1.21') { 'c210936074d3862b5467ac905cf892b50c9c170ef94438c749040bacc885feea' } else { '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759' }
+          curl.exe -fsSL --retry 3 "https://github.com/$env:GITHUB_REPOSITORY/releases/download/lemmylevni-$env:VER/Lemmylevni-$env:VER-Tam-Kurulum.zip" -o paket.zip
+          if ($LASTEXITCODE -or (Get-FileHash paket.zip).Hash -ne $expected) { throw 'ZIP' }
+          7z x -y -opaket paket.zip | Out-Null
+          if ($LASTEXITCODE) { throw 'ZIP extraction' }
+          (Get-FileHash paket\OptiScaler.dll).Hash
+      - name: Windows sistemi, menü kapalı ve otomatik
+        shell: powershell
+        run: |
+          $failed = 0
+          Set-Location $env:RUNNER_TEMP
+          foreach ($flag in 'off','false','auto') {
+            $d = Join-Path $env:RUNNER_TEMP $flag
+            [void][IO.Directory]::CreateDirectory($d)
+            Copy-Item gl\gl.exe $d
+            if ($flag -ne 'off') {
+              Copy-Item paket\OptiScaler.dll "$d\opengl32.dll"
+              Copy-Item paket\MochizukiNrRuntime.dll $d
+              Copy-Item paket\dlssnr-amd $d -Recurse
+              @('[Log]','LogToFile=true','LogLevel=1','[Menu]',"OverlayMenu=$flag",'[DlssNr]','Enabled=false','[FrameGen]','Enabled=false','[Hotfix]','CheckForUpdate=false') | Set-Content -Encoding ASCII "$d\OptiScaler.ini"
+            }
+            Push-Location $d
+            foreach ($trial in 1..3) {
+              Write-Host "TRIAL $env:VER $flag $trial"
+              $rows = @(& .\gl.exe recreate)
+              $rc = $LASTEXITCODE
+              $rows | Where-Object {$_ -match '^(GL_TEST|DRIVER|SWAP|access violation|PASS|FAIL)'} | Out-Host
+              Write-Host ("EXIT {0} {1} {2} {3:X8}" -f $env:VER,$flag,$trial,$rc)
+              if ($rc -ne 0 -or $rows[-1] -ne 'PASS') { $failed += 1 }
+              if (Test-Path .\OptiScaler.log) {
+                Get-Content .\OptiScaler.log | Select-String 'OpenGL menu: (context version|ImGui renderer)' | Select-Object -First 5 | ForEach-Object { Write-Host $_.Line }
+              }
+            }
+            Pop-Location
+          }
+          if ($failed) { throw "$failed failed runs" }

@@ -1,0 +1,144 @@
+name: 2.1.22 DX9 zaman çizelgesi
+on:
+  push:
+    branches: [work/lemmylevni-2.1.23-hale]
+    paths:
+      - .github/workflows/dx9-denetim222.yml
+      - tests/installed222/cod2_reset222.cpp
+      - tests/installed222/dx9_resources222.h
+      - tests/lemmylevni2/cod2*.ps1
+      - tools/dx9-x86/**
+permissions:
+  contents: read
+concurrency:
+  group: dx9-denetim-${{ github.sha }}
+  cancel-in-progress: false
+env:
+  PYTHONUTF8: '1'
+jobs:
+  okuyucu:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.ToString(2) -ne '5.1') { throw 'PowerShell 5.1' }
+          & tests\lemmylevni2\cod2_reader_test222.ps1
+  aygit:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Windows eşzamanlı başlatma, yapay aygıt kaybı ve WARP
+        shell: cmd
+        run: |
+          python -X utf8 -IB tests/lemmylevni2/stability_win222.py || exit /b 1
+          python -X utf8 -IB tests/lemmylevni2/wait217_warp.py || exit /b 1
+  dx9:
+    name: dx9 (${{ matrix.version }}, ${{ matrix.trial }})
+    env:
+      DX9_VERSION: ${{ matrix.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: [1, 2, 3]
+        version: ['2.1.22', '2.1.21']
+    runs-on: windows-2022
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Bağımsız 2.1.21 kontrol ZIP
+        if: env.DX9_VERSION == '2.1.21'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          cd "$RUNNER_TEMP"
+          curl --retry 3 -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.21/Lemmylevni-2.1.21-Tam-Kurulum.zip" -o paket.zip
+          echo 'c210936074d3862b5467ac905cf892b50c9c170ef94438c749040bacc885feea *paket.zip' | sha256sum -c -
+          7z x -y -opaket paket.zip > /dev/null
+          cd paket
+          sha256sum --quiet --strict -c SHA256SUMS.txt
+      - name: Releases 2.1.22
+        if: env.DX9_VERSION == '2.1.22'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          cd "$RUNNER_TEMP"
+          curl --retry 3 -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.22/Lemmylevni-2.1.22-Tam-Kurulum.zip" -o paket.zip
+          echo '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759 *paket.zip' | sha256sum -c -
+          test "$(wc -c < paket.zip)" -eq 392057798
+          7z x -y -opaket paket.zip > /dev/null
+          cd paket
+          echo '244c68677e29b20adddaeda438fd06546c4296a219a3157c4e3b91fbf3ad56b1 *SHA256SUMS.txt' | sha256sum -c -
+          sha256sum --quiet --strict -c SHA256SUMS.txt
+          test "$(find . -type f | wc -l)" -eq 1337
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64_x86
+      - name: WARP 1.0.23
+        shell: powershell
+        run: |
+          tools\warp214-agility.ps1
+          $zip = Join-Path $env:RUNNER_TEMP 'warp.zip'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://www.nuget.org/api/v2/package/Microsoft.Direct3D.WARP/1.0.23' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'warp')
+          Get-ChildItem (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin') -Recurse -Filter d3d10warp.dll | ForEach-Object {
+            $imza = Get-AuthenticodeSignature -LiteralPath $_.FullName
+            if ($imza.Status -ne 'Valid' -or $imza.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "signature of $($_.FullName)" }
+          }
+      - name: Classic ve Ex
+        shell: powershell
+        timeout-minutes: 17
+        run: |
+          if ($PSVersionTable.PSVersion.ToString(2) -ne '5.1') { throw 'PowerShell 5.1' }
+          $env:DX9_TIMELINE = Join-Path $env:RUNNER_TEMP 'timeline.jsonl'
+          & tests\lemmylevni2\cod2_reset222.ps1 -Rounds 12 -Frames 8 -Package (Join-Path $env:RUNNER_TEMP 'paket') -Warp (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin')
+          $rows = Get-Content -LiteralPath $env:DX9_TIMELINE | ConvertFrom-Json
+          foreach ($mode in 'classic','ex') {
+            $done = @($rows | Where-Object { $_.event -eq 'verified' -and $_.mode -eq $mode })
+            if ($done.Count -ne 1 -or $done[0].data.generations -ne 108 -or $done[0].data.frames -ne 864) { throw "Missing $mode" }
+          }
+      - name: Ayrı süreç sayaçlarıyla yüz dönüş
+        env:
+          PAIR: 'false'
+        shell: powershell
+        timeout-minutes: 58
+        run: |
+          $args222 = @{
+            Package = Join-Path $env:RUNNER_TEMP 'paket'
+            Warp = Join-Path $env:RUNNER_TEMP 'warp\build\native\bin'
+          }
+          $env:DX9_TIMELINE = Join-Path $env:RUNNER_TEMP 'extra.jsonl'
+          $required = 1
+          if ($env:PAIR -ne 'true') {
+            $required = 6
+            1..5 | ForEach-Object {
+              & tests\lemmylevni2\cod2_reset222.ps1 -Rounds 1 -Frames 4 @args222
+            }
+          }
+          & tests\lemmylevni2\cod2_reset222.ps1 -Rounds 100 -Frames 3 -Counters @args222
+          $rows = Get-Content -LiteralPath $env:DX9_TIMELINE | ConvertFrom-Json
+          foreach ($mode in 'classic','ex') {
+            $ok = @($rows | Where-Object { $_.event -eq 'verified' -and $_.mode -eq $mode })
+            if ($ok.Count -ne $required -or $ok[-1].data.generations -ne 900 -or $ok[-1].data.frames -ne 2700) { throw "Missing $mode" }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: timeline-${{ env.DX9_VERSION }}-${{ matrix.trial }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/timeline.jsonl
+            ${{ runner.temp }}/extra.jsonl
+            ${{ runner.temp }}/classic.csv
+            ${{ runner.temp }}/ex.csv
+          if-no-files-found: error
