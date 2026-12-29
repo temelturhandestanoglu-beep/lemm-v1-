@@ -1,0 +1,1 @@
+PASS exact controls, no percentages for masks alone, 35 invalid capture sets rejected, 96% gain with a new stripe rejected

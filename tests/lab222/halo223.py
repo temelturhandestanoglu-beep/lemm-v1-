@@ -151,15 +151,21 @@ def score(c,u,b,k,m,d):
                   tag+'leftH':h[d<0].sum(),tag+'rightH':h[d>=0].sum(),
                   tag+'leftD':neg[d<0].sum(),tag+'rightD':neg[d>=0].sum(),
                   tag+'peak':h.max(),tag+'area':(h>=1/255).sum(),
+                  tag+'columnSpan':(h>=1/255).sum(axis=0).max(),
                   tag+'span':(h>=1/255).sum(axis=1).max(),
                   tag+'rgb':np.abs(img[...,:3]-c[...,:3]).sum(dtype='d'),
                   tag+'p95':np.percentile(h,95),tag+'p99':np.percentile(h,99)})
     r['new_dark']=int((ydiff(k,c)<np.minimum(ydiff(b,c),0.)).sum())
+    # Whole-frame H can fall while a clean pixel across the edge becomes white.
+    r['new_light']=int((ydiff(k,c)>np.maximum(ydiff(b,c),0.)).sum())
+    r['clean_to_error']=int((np.all(b==c,axis=2)&np.any(k!=c,axis=2)).sum())
     r['spill']=int(np.any(k[~m]!=c[~m],axis=1).sum())
     r['alpha']=int(np.count_nonzero(k[...,3]!=u[...,3]))
     for tag in ('B','U'):
         r['G'+tag]=100*(1-r['KH']/r[tag+'H']) if r[tag+'H']>0 and m.any() else None
-    r['accepted']=int(not (r['new_dark'] or r['spill'] or r['alpha']) and
+    r['accepted']=int(not (r['new_dark'] or r['spill'] or r['alpha'] or
+                           r['new_light'] or r['clean_to_error']) and
+                      r['KcolumnSpan']<=r['BcolumnSpan'] and
                       r['KH']<=.1*r['BH'] and r['KE']<=.1*r['BE'] and r['KD']<=r['BD'] and
                       r['Krgb']<=r['Brgb'] and r['Kpeak']<=r['Bpeak'] and
                       r['Karea']<=r['Barea'] and r['Kspan']<=r['Bspan'] and

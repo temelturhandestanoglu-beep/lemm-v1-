@@ -1,0 +1,3 @@
+perfect GB 100.0 GU 100.0 new_light 0 accepted 1
+shifted GB 96.00026673828435 GU 96.00000008940697 new_light 8 accepted 0
+brighter GB 99.98666755583308 GU 99.9866666670035 new_light 1 accepted 0

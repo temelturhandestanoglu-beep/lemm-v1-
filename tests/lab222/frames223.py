@@ -2,6 +2,7 @@
 import argparse
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -17,10 +18,22 @@ def check(value,why):
         raise ValueError(why)
 
 
-def asset(folder,entry):
+def same_fields(a,b):
+    # JSON true and false are not numeric IDs, epochs or effective settings.
+    return a==b and all(type(a[k]) is type(b[k]) for k in b)
+
+
+def asset(folder,entry,used_files=None):
     path=folder/entry['file']
     check(path.resolve().parent==folder.resolve() and path.suffix=='.npy','expected local .npy')
     with path.open('rb') as data:
+        if used_files is not None:
+            # Match file identity, not content. Independent deterministic A/A
+            # captures must be byte equal but cannot reuse a file or hard link.
+            info=os.fstat(data.fileno())
+            file_id=(info.st_dev,info.st_ino)
+            check(info.st_ino and file_id not in used_files,'missing or reused image file identity')
+            used_files.add(file_id)
         import hashlib
         check(hashlib.file_digest(data,'sha256').hexdigest()==entry['sha256'],'invalid image digest')
         data.seek(0)
@@ -37,13 +50,17 @@ def inspect(plan,folder):
     check(ctx['transfer'] in ('SDR8','SDR10','linear709'),'unknown transfer')
     check(plan['reference'] in ('exact','mask'),'unknown target')
     check(settings['halo']!='off','protection disabled')
-    check(plan['frames'] and len(plan['frames'])==plan['count']>=2,'incomplete sequence')
+    check(type(plan['first']) is int and plan['first']>=0 and type(plan['count']) is int and
+          plan['frames'] and len(plan['frames'])==plan['count']>=2,'incomplete sequence')
+    stage=plan['frames'][0]['geometry']['stage']
+    check(stage in ('Surface','Apply','pre-SR','post-SR','Present'),'unsupported stage')
     exact=plan['reference']=='exact'
-    ids=set()
+    ids,files=set(),set()
+    changed=False
     reports=[]
     for n,row in enumerate(plan['frames'],start=plan['first']):
         f=row['geometry']
-        check(f['frame']==n and f['stage'] in ('Surface','Apply','pre-SR','post-SR','Present'),
+        check(type(f['frame']) is int and f['frame']==n and f['stage']==stage,
               'wrong source ID or stage')
         check(f['center']==.5 and f['filter']=='none' and f['transfer']==ctx['transfer'],'unregistered grid')
         check(len(f['jitter'])==2 and np.isfinite(f['jitter']).all() and np.isfinite(f['exposure'])
@@ -57,8 +74,8 @@ def inspect(plan,folder):
         active[top:top+height,left:left+width]=True
         def matched(name):
             v=row[name]
-            check(v['geometry']==f,'mixed time, history or grid')
-            a=asset(folder,v)
+            check(same_fields(v['geometry'],f),'mixed time, history or grid')
+            a=asset(folder,v,None if name=='mask' else files)
             if name=='mask':
                 check(a.dtype==np.bool_ and a.shape==active.shape and a.any() and not a[~active].any(),
                       'bad or empty mask')
@@ -77,14 +94,15 @@ def inspect(plan,folder):
                   v['runtime']==(fps.RUNTIME if old else settings['candidate_runtime_sha256']),'wrong code')
             check(v['variant']==('R0' if old else 'K3') and v['route'] in fps.FLAGS[settings['halo']] and
                   v['route']==row['B']['route'] and v['executed'] is True and v['real'] is True and
-                  v['model_fallback'] is False and v['effective']==ctx,'wrong path, power, network or frame')
-            check(v['source_id']==n and type(v['result_id']) is int and v['result_id']>0 and
+                  v['model_fallback'] is False and same_fields(v['effective'],ctx),'wrong path, power, network or frame')
+            check(type(v['source_id']) is int and v['source_id']==n and
+                  type(v['result_id']) is int and v['result_id']>0 and
                   (key,v['result_id']) not in ids,'repeated result')
             ids.add((key,v['result_id']))
-            check(v['file'] not in ids,'image file reused')
-            ids.add(v['file'])
             images[key]=matched(key)
         b,k=images['B'],images['K']
+        # Header layout or storage order can differ even for stale, identical pixels.
+        changed=changed or b.tobytes()!=k.tobytes()
         check(b.tobytes()==images['B2'].tobytes() and k.tobytes()==images['K2'].tobytes(),'A/A not exact')
         check(b[...,3].tobytes()==k[...,3].tobytes() and b[~m].tobytes()==k[~m].tobytes(),
               'alpha, padding or protected background changed')
@@ -97,13 +115,13 @@ def inspect(plan,folder):
             check(row['C']['independent'] is True and row['C']['role']=='clean-pair','missing clean target')
             check(c[...,3].tobytes()==u[...,3].tobytes() and not np.array_equal(c[m],u[m]),'no positive target')
             d=asset(folder,row['distance'])
-            check(row['distance']['geometry']==f and d.shape==m.shape and d.dtype==np.float32 and
+            check(same_fields(row['distance']['geometry'],f) and d.shape==m.shape and d.dtype==np.float32 and
                   np.isfinite(d).all() and (d[m]<0).any() and (d[m]>=0).any(),'both sides required')
             r=score(c,u,b,k,m,d)
+            check(r['UH']>0 and r['UD']==0,'expected an additive brightness input')
             if r['BH']==0 and not np.array_equal(k,c): r['accepted']=0
         reports.append(dict(frame=n,**r))
-    stale=all(row['B']['sha256']==row['K']['sha256'] for row in plan['frames'])
-    check(not stale,'identical or stale candidate sequence')
+    check(changed,'identical or stale candidate sequence')
     failed=exact and any(not x['accepted'] for x in reports)
     return dict(tool=sha(Path(__file__).read_bytes()),rows=reports,owner_approved=None,
                 status='KALDI' if failed else 'BELİRSİZ',
@@ -144,19 +162,75 @@ def controls():
         only=deepcopy(plan)
         only['reference']='mask'
         assert all('GB' not in r for r in inspect(only,folder)['rows'])
-        problems=[('geometry',dict(frame=0)),('K',dict(source=fps.BASE)),('K',dict(dll=fps.DLL)),
+        alias=folder/'repeat.npy'
+        alias.hardlink_to(folder/'1-K.npy')
+        problems=[('geometry',dict(frame=True)),('K',dict(source_id=True)),
+                  ('K2',dict(file=alias.name)),('C',dict(file='1-K.npy')),('U',dict(file='1-B.npy')),
+                  ('K2',dict(file='./1-K.npy')),('B2',dict(file='./1-B.npy')),('C',dict(file='0-C.npy')),
+                  ('K',dict(effective=dict(cfg['context'],real_depth=0))),
+                  ('B',dict(geometry=dict(plan['frames'][1]['geometry'],frame=True))),
+                  ('geometry',dict(frame=0)),('K',dict(source=fps.BASE)),('K',dict(dll=fps.DLL)),
                   ('K',dict(result_id=1)),('K',dict(model_fallback=True)),('K',dict(executed=False)),
                   ('K',dict(route='off')),('K',dict(real=False)),('K',dict(sha256='f'*64)),
                   ('K',dict(file='0-K.npy')),('K2',dict(source_id=0)),('C',dict(independent=False)),
                   ('K',dict(effective=dict(cfg['context'],power=3))),('K',dict(effective=dict(cfg['context'],model='Small')))]
+        rejected=0
         def reject(bad):
-            try: inspect(bad,folder)
-            except ValueError: return
+            nonlocal rejected
+            try:
+                inspect(bad,folder)
+            except ValueError:
+                rejected+=1
+                return
             raise AssertionError('bad data accepted')
         for key,delta in problems:
             q=deepcopy(plan)
             q['frames'][1][key].update(delta)
             reject(q)
+        # The whole sequence, including every asset, must share a stage.
+        for negative in (True,False):
+            q=deepcopy(plan)
+            if negative:
+                q['first']=-2
+            for i,row in enumerate(q['frames']):
+                if negative:
+                    row['geometry']['frame']=i-2
+                elif i:
+                    row['geometry']['stage']='pre-SR'
+                for key in ('mask','distance','U','C','B','B2','K','K2'):
+                    row[key]['geometry']=deepcopy(row['geometry'])
+                    row[key]['source_id']=row['geometry']['frame']
+            reject(q)
+        def substitute(row,name,pixels):
+            p=folder/f'check-{name}.npy'
+            np.save(p,pixels)
+            row[name].update(file=p.name,sha256=sha(p.read_bytes()))
+        for pixels in (c.copy(),u.copy()):
+            q=deepcopy(plan)
+            pixels[1:4,2,:3]=0
+            substitute(q['frames'][0],'U',pixels)
+            reject(q)
+        # Move 4% of the earlier bright error to the opposite side of the
+        # contour inside M. A nominal 96% gain cannot excuse the new stripe.
+        q=deepcopy(plan)
+        before,after=c.copy(),c.copy()
+        before[1:4,2,:3]+=.5
+        after[1:4,4,:3]+=.02
+        for name in ('U','B','B2','K','K2'):
+            substitute(q['frames'][0],name,after if name.startswith('K') else before)
+        result=inspect(q,folder)
+        sample=result['rows'][0]
+        assert sample['GB']>95 and sample['new_light']==sample['clean_to_error']==3 and not sample['accepted']
+        assert result['status']=='KALDI' and not result['quantitative']
+        # Repack the very same pixels with a different .npy layout.
+        q=deepcopy(only)
+        for row in q['frames']:
+            for k in ('K','K2'):
+                p=folder/f"stale-{row[k]['file']}"
+                np.save(p,np.asfortranarray(u))
+                row[k].update(file=p.name,sha256=sha(p.read_bytes()))
+                assert row[k]['sha256']!=row['B']['sha256']
+        reject(q)
         q=deepcopy(plan)
         q['frames'].pop()
         reject(q)
@@ -172,7 +246,9 @@ def controls():
                 row[k]['sha256']=row['B']['sha256']
                 (folder/row[k]['file']).write_bytes((folder/row['B']['file']).read_bytes())
         reject(q)
-        print('PASS exact controls, no percentages for masks alone,',len(problems)+6,'invalid capture sets rejected')
+        assert rejected==len(problems)+11
+        print('PASS exact controls, no percentages for masks alone,',rejected,
+              'invalid capture sets rejected, 96% gain with a new stripe rejected')
 
 
 if __name__=='__main__':

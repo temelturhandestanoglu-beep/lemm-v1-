@@ -1,0 +1,453 @@
+{
+  "before_frames": "2e14cd4bf84fb3bc11a974eaea59fea3392c3e631562221952a4cc73b1d9e12f",
+  "before_score": "745f7af947f848e4675ee20716ecbb42c322fd4cc74e167749f4de02a769bba7",
+  "after_frames": "db95c09d74220a3c3de66320241ba43570ec29b70e83c528b042506353e18bda",
+  "after_score": "392256875c86e316eaf9e4bcf89a9982530a7ac7d787501848a721b44a2fd153",
+  "python": "3.12.14",
+  "numpy": "2.3.5",
+  "cases": [
+    {
+      "name": "control",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "new_light": 0,
+          "clean_to_error": 0,
+          "accepted": 1
+        }
+      }
+    },
+    {
+      "name": "exact_mask",
+      "before": {
+        "quantitative": false,
+        "status": "BELİRSİZ",
+        "sample": {}
+      },
+      "after": {
+        "quantitative": false,
+        "status": "BELİRSİZ",
+        "sample": {}
+      }
+    },
+    {
+      "name": "bool_frame",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "wrong source ID or stage"
+      }
+    },
+    {
+      "name": "bool_source",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "repeated result"
+      }
+    },
+    {
+      "name": "hardlink",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "missing or reused image file identity"
+      }
+    },
+    {
+      "name": "C_eq_K",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "missing or reused image file identity"
+      }
+    },
+    {
+      "name": "U_eq_B",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "missing or reused image file identity"
+      }
+    },
+    {
+      "name": "alias_K",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "missing or reused image file identity"
+      }
+    },
+    {
+      "name": "alias_B",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "missing or reused image file identity"
+      }
+    },
+    {
+      "name": "C_reused",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "missing or reused image file identity"
+      }
+    },
+    {
+      "name": "bool_depth",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "wrong path, power, network or frame"
+      }
+    },
+    {
+      "name": "bool_inner_frame",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "mixed time, history or grid"
+      }
+    },
+    {
+      "name": "repeated_geometry",
+      "before": {
+        "rejected": "wrong source ID or stage"
+      },
+      "after": {
+        "rejected": "wrong source ID or stage"
+      }
+    },
+    {
+      "name": "wrong_source",
+      "before": {
+        "rejected": "wrong code"
+      },
+      "after": {
+        "rejected": "wrong code"
+      }
+    },
+    {
+      "name": "wrong_module",
+      "before": {
+        "rejected": "wrong code"
+      },
+      "after": {
+        "rejected": "wrong code"
+      }
+    },
+    {
+      "name": "repeated_result",
+      "before": {
+        "rejected": "repeated result"
+      },
+      "after": {
+        "rejected": "repeated result"
+      }
+    },
+    {
+      "name": "fallback",
+      "before": {
+        "rejected": "wrong path, power, network or frame"
+      },
+      "after": {
+        "rejected": "wrong path, power, network or frame"
+      }
+    },
+    {
+      "name": "inactive",
+      "before": {
+        "rejected": "wrong path, power, network or frame"
+      },
+      "after": {
+        "rejected": "wrong path, power, network or frame"
+      }
+    },
+    {
+      "name": "route_off",
+      "before": {
+        "rejected": "wrong path, power, network or frame"
+      },
+      "after": {
+        "rejected": "wrong path, power, network or frame"
+      }
+    },
+    {
+      "name": "non_real",
+      "before": {
+        "rejected": "wrong path, power, network or frame"
+      },
+      "after": {
+        "rejected": "wrong path, power, network or frame"
+      }
+    },
+    {
+      "name": "digest",
+      "before": {
+        "rejected": "invalid image digest"
+      },
+      "after": {
+        "rejected": "invalid image digest"
+      }
+    },
+    {
+      "name": "reused_file",
+      "before": {
+        "rejected": "image file reused"
+      },
+      "after": {
+        "rejected": "missing or reused image file identity"
+      }
+    },
+    {
+      "name": "source_id",
+      "before": {
+        "rejected": "repeated result"
+      },
+      "after": {
+        "rejected": "repeated result"
+      }
+    },
+    {
+      "name": "clean_independent",
+      "before": {
+        "rejected": "missing clean target"
+      },
+      "after": {
+        "rejected": "missing clean target"
+      }
+    },
+    {
+      "name": "wrong_power",
+      "before": {
+        "rejected": "wrong path, power, network or frame"
+      },
+      "after": {
+        "rejected": "wrong path, power, network or frame"
+      }
+    },
+    {
+      "name": "wrong_model",
+      "before": {
+        "rejected": "wrong path, power, network or frame"
+      },
+      "after": {
+        "rejected": "wrong path, power, network or frame"
+      }
+    },
+    {
+      "name": "negative_sequence",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "incomplete sequence"
+      }
+    },
+    {
+      "name": "mixed_stages",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "wrong source ID or stage"
+      }
+    },
+    {
+      "name": "dark_input",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "expected an additive brightness input"
+      }
+    },
+    {
+      "name": "mixed_input",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 100.0,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "rejected": "expected an additive brightness input"
+      }
+    },
+    {
+      "name": "stripe96",
+      "before": {
+        "quantitative": true,
+        "status": "BELİRSİZ",
+        "sample": {
+          "GB": 95.99999952316286,
+          "accepted": 1
+        }
+      },
+      "after": {
+        "quantitative": false,
+        "status": "KALDI",
+        "sample": {
+          "GB": 95.99999952316286,
+          "new_light": 3,
+          "clean_to_error": 3,
+          "accepted": 0
+        }
+      }
+    },
+    {
+      "name": "stale_repack",
+      "before": {
+        "quantitative": false,
+        "status": "BELİRSİZ",
+        "sample": {}
+      },
+      "after": {
+        "rejected": "identical or stale candidate sequence"
+      }
+    },
+    {
+      "name": "missing_row",
+      "before": {
+        "rejected": "incomplete sequence"
+      },
+      "after": {
+        "rejected": "incomplete sequence"
+      }
+    },
+    {
+      "name": "empty_mask",
+      "before": {
+        "rejected": "bad or empty mask"
+      },
+      "after": {
+        "rejected": "bad or empty mask"
+      }
+    },
+    {
+      "name": "NaN",
+      "before": {
+        "rejected": "invalid RGBA"
+      },
+      "after": {
+        "rejected": "invalid RGBA"
+      }
+    },
+    {
+      "name": "Inf",
+      "before": {
+        "rejected": "invalid RGBA"
+      },
+      "after": {
+        "rejected": "invalid RGBA"
+      }
+    },
+    {
+      "name": "bad_shape",
+      "before": {
+        "rejected": "invalid RGBA"
+      },
+      "after": {
+        "rejected": "invalid RGBA"
+      }
+    },
+    {
+      "name": "stale",
+      "before": {
+        "rejected": "identical or stale candidate sequence"
+      },
+      "after": {
+        "rejected": "identical or stale candidate sequence"
+      }
+    }
+  ],
+  "test": "new controls() replay against earlier and current source"
+}
