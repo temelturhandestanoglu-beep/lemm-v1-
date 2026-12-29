@@ -109,6 +109,14 @@ if args.folder:
                     refuse(d.validate,folder,*options)
                     (folder/(test+'.log')).write_bytes((origin/(test+'.log')).read_bytes())
             receipt.write_text(json.dumps(data))
+            for marker in ('TIMEOUT','CANCELLED','FAILED'):
+                raw=(origin/'audit_sequence.log').read_bytes()+marker.encode()+b'\n'
+                forged=copy.deepcopy(data)
+                forged['results'][0]['sha256']=d.digest(raw)
+                receipt.write_text(json.dumps(forged))
+                (folder/'audit_sequence.log').write_bytes(raw)
+                refuse(d.validate,folder,*options)
+            receipt.write_text(json.dumps(data))
             (folder/'audit_sequence.log').write_text('PASS')
             refuse(d.validate,folder,*options)
     if len(receipts)>3:

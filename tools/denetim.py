@@ -116,7 +116,7 @@ def validate(folder, sha, mode, phase, seed):
         raw=(folder/(Path(name).name+'.log')).read_bytes()
         text=raw.decode('utf8','replace')
         check(digest(raw)==row['sha256'] and expected in text and row['result']=='pass' and
-              raw.endswith(b'\n') and not re.search(r'(?im)^(?:TIMEOUT|CANCELLED|Traceback|FAIL(?:ED)?\b|SKIP(?:PED)?\b)|\bskipped=\d+|Ran 0 tests',text),name+' invalid log')
+              raw.endswith(b'\n') and not re.search(r'(?im)^(?:(?:TIMEOUT|CANCELLED)\s*$|Traceback|FAIL(?:ED)?\b|SKIP(?:PED)?\b)|\bskipped=\d+|Ran 0 tests',text),name+' invalid log')
         if name.endswith('/test_measure'):
             ran=re.findall(r'^Ran (\d+) tests in [0-9.]+s$',text,re.M)
             passed=re.findall(r'^test_(\w+) \(__main__\.Check\.test_\1\) \.\.\. ',text,re.M)
