@@ -1,6 +1,7 @@
 """Test real BoilFilter gates and queue ownership with a deterministic device and delayed fence."""
 from hashlib import sha256
 from pathlib import Path
+import runpy
 import subprocess
 import tempfile
 
@@ -13,9 +14,14 @@ def extract(start, end):
     return src[i:src.index(end, i + len(start))]
 
 
-# Pinned OpenNR 4865ca77 HLSL. Changing its result requires another side-by-side lab.
+# Pin both sources. W3 replays both programs and both bytecode paths on the same histories.
+key = 'OptiScaler/dlssnr/amd/BoilFilter.h'
+proof = runpy.run_path(str(Path(__file__).with_name('timing_review217.py')))
+old = proof['undo'](key, src.encode(), proof['REVIEW_BOIL222'][key]).decode()
+prior = old.split('BoilFilterShader[] = R"(',1)[1].split(')";',1)[0]
 shader = extract('BoilFilterShader[] = R"(', ')";').split('R"(')[1]
-assert sha256(shader.encode()).hexdigest() == 'f81b511958faed80ae5bf598f98122a67e18ea4684fd04d6705eb2cb37974d60'
+assert sha256(shader.encode()).hexdigest() == 'f8dbed5cdda016c1ce0712dbf8e7af0daa6707dbbd4ec4fb1c1137849e819806'
+assert sha256(prior.encode()).hexdigest() == 'f81b511958faed80ae5bf598f98122a67e18ea4684fd04d6705eb2cb37974d60'
 assert src.count('c->Dispatch(') == 2 and 'WaitFor' not in src
 assert src.index('if (!Ready(resize, &completed))') < src.index('            Build();')
 assert src.index('fresh[Output] = Make') < src.index('std::swap(textures, fresh)')
@@ -224,3 +230,5 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['g++','-std=c++20','-Wall','-Wextra','-Werror','-no-pie','-fsanitize=address,undefined',
                     '-fno-sanitize-recover=all',str(cpp),'-o',str(exe)],check=True)
     subprocess.run([exe],cwd=tmp,check=True)
+
+runpy.run_path(str(Path(__file__).with_name('boil_tiles222.py')), run_name='__main__')

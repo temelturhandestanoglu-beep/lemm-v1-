@@ -1,4 +1,4 @@
-# #503 maliyet karşılaştırması
+# Boiling ve #503 maliyet karşılaştırması
 
 İlk referans `d0cff7863364c86dece00a3cd44921d6da5492aa`. Karar öncesi sınırlar gerçek FPS kaybı için %1, en yavaş %1 FPS kaybı ve P99 artışı için %2. Tek taraflı %95 üst sınır da eşiği geçmemeli. Aynı rota, kart, sürücü, model, güç profili, NR konumu, gerçek derinlik, kılavuzlar, gerçek ve üretilen kare ayrımı şart. Her çözünürlük ve FG durumunda A/A gürültüsü ve en az beş dönüşümlü eşlenmiş tekrar gerekir. İlk tahsis ve ısınma ayrı tutulur. Kararlı geçmişten sonra 3 s beklenir ve 90 s ölçülür.
 
@@ -21,9 +21,22 @@ Eski A → yeni A genel maliyeti, eski B → yeni B iyileştirmeyi, aynı sürü
 | A eski ve yeni | 0 | 0 / 0 | 0 (0) | 0 | 0 | 0 | 0 |
 | B eski | 14 | 5 / 2 | 4 (4) | 3 | 1 | 1 | 1 |
 | B yeni | 4 | 4 / 0 | 2 (4) | 0 | 1 | 1 | 1 |
-| C eski ve yeni | 17 | 7 / 4 | 8 (8) | 3 | 1 | 2 | 1 |
+| C eski | 17 | 7 / 4 | 8 (8) | 3 | 1 | 2 | 1 |
+| C 9f14eec2 | 3 | 7 / 4 | 8 (8) | 0 | 1 | 2 | 1 |
+| C yeni | 3 | 3 / 0 | 3 (8) | 0 | 1 | 2 | 1 |
 | D eski | 28 | 12 / 6 | 12 (12) | 6 | 2 | 3 | 1 |
-| D yeni | 18 | 11 / 4 | 10 (12) | 3 | 2 | 3 | 1 |
+| D 9f14eec2 | 4 | 11 / 4 | 10 (12) | 0 | 2 | 3 | 1 |
+| D yeni | 4 | 7 / 0 | 5 (12) | 0 | 2 | 3 | 1 |
+
+## Boiling tek başına
+
+C−A tek başına Boiling maliyetini, D−B ise #503 ile birlikte ek maliyeti verir. Sekiz yuvanın ilk dolumundan sonra üç dış kaynak her defasında yenilenir. İç kaynaklar yalnız boyut veya geçmiş yönü değiştiğinde yeniden bağlanır. Sekiz geçiş aynı sırada 2 + 4 + 2 olarak gönderilir. Geçerli bir boyut değişimi eski bağları temizler. İptal edilen kayıt ve araya giren yalnız #503 karesi yüzünden yönü yuva numarasından çıkarmıyoruz.
+
+Filter aşamasında tam geçmişli 8×8 grupta değişim okumaları 1.600’den 196’ya iner. Renk ve girdi için 640’ar okuma yerine 100’er okuma yapılır. Toplam 2.880 → 396, bu üç kaynaktaki mantıksal okumaların %86,25 azalmasıdır. Aynı bölgede E dönüşümü 640 → 100. 3.168 bayt grup belleği ve bir grup içi eşzamanlama kullanılır. Ayrı GPU geçişi, kare tamponu veya CPU beklemesi eklenmez. 7×7 örnek düzeni, 3×3 sınırları, FP32 hesapları, renk ve toplam sırası korunur. Geçmiş kapalıyken ortak yükleme atlanır. Geçmiş açıkken çok az geçerli vektör bulunan gruplarda ön yükleme fazladan iş yapabilir. Bu sayılar bellek bant genişliği veya FPS ölçümü değildir.
+
+`boil_tiles222.py` iki sabit kaynak gövdesini, kısmi grupları, dolgu alanını ve 64 şeridin buluşmasını denetler. W3 kontrolü önceki kaynağın kendi DXBC kodunu kullanır. Adayın gömülü Prepare ve Filter baytları ayrı derlemeyle doğrulanır. Çıktı, alfa ve geçmişler birebir karşılaştırılır.
+
+## #503
 
 Önce eski B yeni sınır kontrolünden kaldı. Düzeltmeden sonra A–D, ASan ve UBSan ile geçti. İlk sekiz yuvanın her birinde ve yeni boyutta üç özel görünüm yeniden yazılır. Yalnızca filtrenin kendi iki kılavuzu ve çıktısı saklanır. Tek başına Boiling’in ilerlettiği yuva ile kılavuz yönünün ayrılması, kuyruk değişimi, geciken teslim, sekiz bekleyen komut, başarısız sinyal ve tahsis hatasında bağımsız Boiling sınanır. Derinlik durum değişimi gerekirse iki ek geçiş aynı iki bariyer çağrısına dahildir. Present kendi mevcut tamamlanma işaretini kullanır.
 

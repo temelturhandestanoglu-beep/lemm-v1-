@@ -12,6 +12,7 @@
 #include <d3dcompiler.h>
 #include <wrl/client.h>
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <stdexcept>
@@ -60,22 +61,45 @@ int2 Clamp(int2 p){return clamp(p,0,int2(w,h)-1);}
  if(Inside(x)){float4 l=lastIn.SampleLevel(linearClamp,x/float2(w,h),0);d=255*float2(dot(e-l.rgb,luma),o-l.a);}
  nextChange[id.xy]=d;
 }
-[numthreads(8,8,1)]void Filter(uint3 id:SV_DispatchThreadID){
+// 3168 bytes per group. Reuse the same FP32 values without reducing the
+// neighbourhood, changing the order of the sums or keeping an extra frame.
+groupshared float2 changeTile[14][14];
+groupshared float4 colourTile[10][10];
+[numthreads(8,8,1)]void Filter(uint3 id:SV_DispatchThreadID,uint3 local:SV_GroupThreadID,
+ uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
  uint ow,oh;output.GetDimensions(ow,oh);
+ int2 p=int2(id.xy),base=int2(group.xy)*8,center=Clamp(p);
+ bool fillTile=history!=0&&base.x<int(w)&&base.y<int(h);
+ float4 o=0;float3 e=0,eo=0;
+ if(fillTile||(id.x<w&&id.y<h)){
+  o=result.Load(int3(center,0));
+  e=curIn.Load(int3(center,0)).rgb;eo=E(o.rgb);}
+ // Only group-uniform inputs guard the barrier. Edge threads fill clamped
+ // neighbours before any thread exits, including those outside the allocation.
+ if(fillTile){
+  for(uint t=lane;t<196;t+=64){
+   int2 offset=int2(t%14,t/14);
+   changeTile[offset.y][offset.x]=change.Load(int3(Clamp(base+offset-3),0));}
+  colourTile[local.y+1][local.x+1]=float4(eo,dot(e,luma));
+  if(lane<36){
+   int2 rim=lane<20?int2(lane%10,9*(lane/10)):int2(9*((lane-20)%2),1+(lane-20)/2);
+   int2 q=Clamp(base+rim-1);
+   colourTile[rim.y][rim.x]=float4(E(result.Load(int3(q,0)).rgb),dot(curIn.Load(int3(q,0)).rgb,luma));}
+  GroupMemoryBarrierWithGroupSync();}
  if(id.x>=ow||id.y>=oh)return;
- float4 o=result.Load(int3(id.xy,0));
- if(id.x>=w||id.y>=h){output[id.xy]=o;return;}
- int2 p=int2(id.xy);float3 e=curIn.Load(int3(p,0)).rgb,eo=E(o.rgb),r=eo-e;float2 x=Last(id.xy);float keep=0;
+ if(id.x>=w||id.y>=h){output[id.xy]=result.Load(int3(id.xy,0));return;}
+ float3 r=eo-e;float2 x=Last(id.xy);float keep=0;
  if(Inside(x)){
   float n=0,cross=0,var=0,mean=0;
   for(int j=-3;j<=3;++j)for(int i=-3;i<=3;++i){if((i^j)&1)continue;
-   float2 d=change.Load(int3(Clamp(p+int2(i,j)),0));float g=exp(-.173*float(i*i+j*j));
+   float2 d=changeTile[int(local.y)+3+j][int(local.x)+3+i];float g=exp(-.173*float(i*i+j*j));
    n+=g;cross+=g*d.x*d.y;var+=g*d.x*d.x;mean+=g*d.x;}
   float k=saturate((cross/n+.06)/(var/n+.06));
   float3 lo=eo,hi=eo;float ilo=1e9,ihi=-1e9;
-  for(int b=-1;b<=1;++b)for(int a=-1;a<=1;++a){int2 q=Clamp(p+int2(a,b));
-   float3 v=E(result.Load(int3(q,0)).rgb);lo=min(lo,v);hi=max(hi,v);
-   float y=dot(curIn.Load(int3(q,0)).rgb,luma);ilo=min(ilo,y);ihi=max(ihi,y);}
+  for(int b=-1;b<=1;++b)for(int a=-1;a<=1;++a){
+   float4 neighbour=colourTile[int(local.y)+1+b][int(local.x)+1+a];
+   float3 v=neighbour.rgb;lo=min(lo,v);hi=max(hi,v);
+   float y=neighbour.a;ilo=min(ilo,y);ihi=max(ihi,y);}
   float3 li=Cubic(lastIn,x).rgb;float ly=dot(li,luma),y=dot(e,luma)+.0235;
   float off=log2(1+max(max(ilo-ly,ly-ihi),0)/y),moved=log2(1+abs(mean/n)/(255*y));
   keep=(1-alpha)*(1-saturate((off-.05)/.1))*(1-saturate((moved-.015)/.045));
@@ -105,6 +129,10 @@ class BoilFilter
     Microsoft::WRL::ComPtr<ID3D12PipelineState> prepare, filter;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
     Resource textures[Count];
+    // The two history pairs swap together. A discarded list or a #503-only frame can
+    // change their direction relative to the ring, so slot parity is not a cache key.
+    std::array<unsigned char, kSets> bound {};
+    unsigned char direction = 1;
     // Heap lifetime is that of the filter. Only its contents and the slot change each frame.
     D3D12_CPU_DESCRIPTOR_HANDLE cpuBase {};
     D3D12_GPU_DESCRIPTOR_HANDLE gpuBase {};
@@ -395,6 +423,7 @@ class BoilFilter
                 fresh[t] = Make(w, h, TextureFormat(t));
             fresh[Output] = Make(static_cast<UINT>(size.Width), size.Height, TextureFormat(Output));
             std::swap(textures, fresh);
+            bound.fill(0);
             outputW = static_cast<UINT>(size.Width);
             outputH = size.Height;
             activeW = w;
@@ -484,15 +513,21 @@ class BoilFilter
         srv(f.colour, colourFmt);
         srv(result, ReadFormat(size.Format));
         srv(f.motion, motionFmt);
-        for (int t : { LastIn, LastEdit, NextIn, Change })
-            srv(textures[t].Get(), TextureFormat(t));
-        for (int t : { Output, NextEdit, NextIn, Change })
+        // The three external resources above can rotate freely. Only our own textures
+        // survive across visits to this retired slot, up to the next successful resize.
+        if (bound[set] != direction)
         {
+            for (int t : { LastIn, LastEdit, NextIn, Change })
+                srv(textures[t].Get(), TextureFormat(t));
             D3D12_UNORDERED_ACCESS_VIEW_DESC u {};
-            u.Format = TextureFormat(t);
             u.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
-            device->CreateUnorderedAccessView(textures[t].Get(), nullptr, &u, cpu);
-            cpu.ptr += stride;
+            for (int t : { Output, NextEdit, NextIn, Change })
+            {
+                u.Format = TextureFormat(t);
+                device->CreateUnorderedAccessView(textures[t].Get(), nullptr, &u, cpu);
+                cpu.ptr += stride;
+            }
+            bound[set] = direction;
         }
         struct
         {
@@ -518,20 +553,28 @@ class BoilFilter
         c->SetComputeRootSignature(root.Get());
         c->SetComputeRootDescriptorTable(0, gpu);
         c->SetComputeRoot32BitConstants(1, 12, &k, 0);
-        for (int t : { NextIn, Change })
-            Barrier(c, textures[t].Get(), read, write);
+        // Same eight transitions in the same order, grouped at the three dispatch boundaries.
+        D3D12_RESOURCE_BARRIER transitions[4] {};
+        for (auto& t : transitions)
+            t.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+        transitions[0].Transition = { textures[NextIn].Get(), D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, read, write };
+        transitions[1].Transition = { textures[Change].Get(), D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, read, write };
+        transitions[2].Transition = { textures[Output].Get(), D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, read, write };
+        transitions[3].Transition = { textures[NextEdit].Get(), D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, read, write };
+        c->ResourceBarrier(2, transitions);
         c->SetPipelineState(prepare.Get());
         c->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
-        for (int t : { NextIn, Change })
-            Barrier(c, textures[t].Get(), write, read);
-        for (int t : { Output, NextEdit })
-            Barrier(c, textures[t].Get(), read, write);
+        for (UINT i = 0; i < 2; ++i)
+            std::swap(transitions[i].Transition.StateBefore, transitions[i].Transition.StateAfter);
+        c->ResourceBarrier(4, transitions);
         c->SetPipelineState(filter.Get());
         c->Dispatch((static_cast<UINT>(size.Width) + 7) / 8, (size.Height + 7) / 8, 1);
-        for (int t : { Output, NextEdit })
-            Barrier(c, textures[t].Get(), write, read);
+        for (UINT i = 2; i < 4; ++i)
+            std::swap(transitions[i].Transition.StateBefore, transitions[i].Transition.StateAfter);
+        c->ResourceBarrier(2, transitions + 2);
         std::swap(textures[LastIn], textures[NextIn]);
         std::swap(textures[LastEdit], textures[NextEdit]);
+        direction = 3 - direction;
     }
 
   public:

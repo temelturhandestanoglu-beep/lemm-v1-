@@ -151,8 +151,11 @@ struct ID3D12GraphicsCommandList : ID3D12CommandList {
         if(first<100){
             auto* b=device->bound+first;
             assert(first==slot*11 && b[0]==input && b[2]==mv);
-            if(b[7]!=answer)assert(b[1]==answer);
+            const bool prepare=b[7]!=answer;
+            if(prepare)assert(b[1]==answer);
             assert(b[3]!=b[9] && b[4]!=b[8] && b[5]==b[9] && b[6]==b[10]);
+            for(int i=0;i<5;++i)assert(b[i]->state==1);
+            for(int i=7;i<11;++i)assert(b[i]->state==((i>=9)==prepare?2u:1u));
             assert(b[7]->desc.Width==b[1]->desc.Width && b[7]->desc.Height==b[1]->desc.Height);
             answer=b[7];return;
         }
@@ -175,6 +178,7 @@ struct Trial {
     ID3D12CommandQueue queue;
     BoilFilter pass{&device,true};
     ID3D12Resource rgb[3], nr[3], mv[3], z[3];
+    ID3D12Resource *previousIn=nullptr,*previousEdit=nullptr,*previousOutput=nullptr;
     unsigned sequence=0;
     bool run(bool ghost,bool boil,bool reset=false,bool submit=true,bool complete=true,UINT width=1920,bool scaled=false,
              unsigned states=0, unsigned padding=11) {
@@ -204,6 +208,12 @@ struct Trial {
         if(states&2)assert(list.inputs[j++]==f.motion);
         if(states&1)assert(list.inputs[j++]==f.colour);
         assert(j==list.visited);
+        if(boil) {
+            auto* b=device.bound+list.slot*11;
+            if(b[7]==previousOutput)assert(b[3]==previousIn && b[4]==previousEdit);
+            previousIn=b[9];previousEdit=b[8];previousOutput=b[7];
+            for(int k=3;k<11;++k)assert(b[k]->state==1);
+        }
         list.slot=(list.slot+1)%8;
         assert(out->state==1 && f.depth->state==f.depthState);
         if(submit)pass.Submitted(&queue,1,lists);
@@ -211,7 +221,52 @@ struct Trial {
         return true;
     }
 };
+#if @CACHED@
+void boilSlots() {
+    Trial t;
+    auto cycle=[&](unsigned width) {
+        for(unsigned i=0;i<16;++i) {
+            assert(t.run(false,true,false,true,true,width));
+            assert(counters.alloc==(i?0:6));
+            assert(counters.srv==(i<8?7:3) && counters.uav==(i<8?4:0));
+        }
+    };
+    cycle(1920);
+    // A partial replacement must leave the previous textures and bindings intact.
+    t.device.failAfter=2;
+    try { t.run(false,true,false,true,true,1280); assert(false); }
+    catch(const std::bad_alloc&) { assert(counters.alloc==2 && !counters.srv && !counters.uav); }
+    t.device.failAfter=-1;
+    assert(t.run(false,true) && !counters.alloc && counters.srv==3 && !counters.uav);
+    cycle(1280);
+    for(int i=0;i<9;++i)t.pass.Idle();
+    cycle(1280);
+
+    // No submission took place, but both history pairs swapped. The retried slot needs
+    // the opposite bindings even when the GPU has completed every previous frame.
+    const unsigned slot=t.list.slot;
+    assert(t.run(false,true,false,false,true,1280) && counters.srv==3 && !counters.uav);
+    assert(!t.run(false,true,false,true,true,1280) && !counters.srv && !counters.uav);
+    t.pass.DiscardRecording(&t.list);
+    t.list.slot=slot;
+    assert(t.run(false,true,false,true,true,1280) && !t.list.history);
+    assert(!counters.alloc && counters.srv==7 && counters.uav==4);
+
+    // A #503-only submission advances the ring but not the Boiling history. Keep the
+    // final Boiling submission in flight so its textures cannot be retired meanwhile.
+    Trial skip;
+    for(int i=0;i<8;++i)assert(skip.run(false,true,false,true,i!=7));
+    assert(skip.run(true,false));
+    for(int i=0;i<16;++i) {
+        assert(skip.run(false,true) && !counters.alloc);
+        assert(counters.srv==(i<8?7:3) && counters.uav==(i<8?4:0));
+    }
+}
+#endif
 int main() {
+#if @CACHED@
+    boilSlots();
+#endif
     // All possible in-bound texels on either D3D12 axis. Check division and multiplication
     // by the reciprocal, since the compiler can lower the expression either way.
     for(unsigned n=1;n<=16384;++n) {
@@ -229,9 +284,13 @@ int main() {
             if(!mode)assert(counters==Counts{});
             assert(counters.dispatch==int(ghost)+2*int(boil));
             assert(counters.signals==int(mode!=0));
-            if(i>=8 && mode==2)assert(counters==(current?Counts{3,7,4,8,8,1,0,2,1,0}:Counts{17,7,4,8,8,1,3,2,1,0}));
+            if(i>=8 && mode==2)
+                assert(counters==(@CACHED@?Counts{3,3,0,3,8,1,0,2,1,0}:
+                                  current?Counts{3,7,4,8,8,1,0,2,1,0}:Counts{17,7,4,8,8,1,3,2,1,0}));
             if(i>=8 && mode==3)
-                assert(counters==(old?Counts{28,12,6,12,12,2,6,3,1,0}:review?Counts{18,11,4,10,12,2,3,3,1,0}:Counts{4,11,4,10,12,2,0,3,1,0}));
+                assert(counters==(@CACHED@?Counts{4,7,0,5,12,2,0,3,1,0}:
+                                  old?Counts{28,12,6,12,12,2,6,3,1,0}:
+                                  review?Counts{18,11,4,10,12,2,3,3,1,0}:Counts{4,11,4,10,12,2,0,3,1,0}));
             if(i>=8 && mode==1) {
                 assert(counters.transitions==4 && counters.heaps==1 && !counters.alloc);
                 assert(counters.queries==(old?3:0));

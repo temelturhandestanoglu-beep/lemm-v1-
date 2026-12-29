@@ -81,6 +81,26 @@ void Programs()
     compile("BoilPrepare",Before::BoilFilterShader,sizeof(Before::BoilFilterShader),"NR boiling filter","Prepare");
     compile("BoilFilter",Before::BoilFilterShader,sizeof(Before::BoilFilterShader),"NR boiling filter","Filter");
     compile("CurrentGhost",Current::GhostShader503,sizeof(Current::GhostShader503)-1,"Silver #503","ReduceGhost503");
+    auto activePrepare=compile("ActivePrepare",Current::BoilFilterShader,sizeof(Current::BoilFilterShader),
+                               "NR boiling filter","Prepare");
+    auto activeFilter=compile("ActiveFilter",Current::BoilFilterShader,sizeof(Current::BoilFilterShader),
+                              "NR boiling filter","Filter");
+#ifdef LEMMY_GUARD_DXBC
+#ifdef LEMMY_REPLAY_CONTROL
+    namespace active = ReferenceDxbc;
+#else
+    namespace active = LemmyGuardDxbc;
+#endif
+    if(activePrepare->GetBufferSize()!=sizeof(active::BoilPrepare) ||
+       std::memcmp(activePrepare->GetBufferPointer(),active::BoilPrepare,sizeof(active::BoilPrepare)) ||
+       activeFilter->GetBufferSize()!=sizeof(active::BoilFilter) ||
+       std::memcmp(activeFilter->GetBufferPointer(),active::BoilFilter,sizeof(active::BoilFilter)))
+        Fail("Boiling bytecode does not match its source");
+    std::puts("PASS Boiling HLSL/embedded DXBC for Prepare and Filter");
+#else
+    (void)activePrepare;
+    (void)activeFilter;
+#endif
     auto preparation=compile("JoinedPrepare",JointShader,sizeof(JointShader)-1,"joint test","Prepare");
     auto combined=compile("JoinedFilter",JointShader,sizeof(JointShader)-1,"joint test","Filter");
     // Prove the work split on the compiled shader too. Reject the old monolithic

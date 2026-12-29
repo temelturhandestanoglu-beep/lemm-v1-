@@ -18,14 +18,14 @@ def once(text, marker, new):
     return text.replace(marker, new)
 
 
-def literal(name, file):
-    return re.search('char ' + name + r'\[\] = R"\((.*?)\)";', source(file, False), re.S)[1]
+def literal(name, file, version=False):
+    return re.search('char ' + name + r'\[\] = R"\((.*?)\)";', source(file, version), re.S)[1]
 
 
-def fuse():
+def fuse(control=False):
     # Reuse Filter and its edit exactly. The new tail follows the FP16 write and precedes
     # the old #503 output. No extra table or descriptor is requested by the retail build.
-    boil = literal('BoilFilterShader', 'BoilFilter')
+    boil = literal('BoilFilterShader', 'BoilFilter', task if control else False)
     # The age calculation is independent of the post-Boiling colour. Compute
     # it alongside Prepare, then read the very same packed bits in Filter.
     ghost = literal('GhostShader503', 'Ghost503')
@@ -65,12 +65,17 @@ def header(old, experiment=False, control=False):
             'class '+file+'\n{', 'struct '+file+'\n{').replace('  private:', '  public:')
     ghost, boil = contents('Ghost503'), contents('BoilFilter')
     namespace = 'Before' if old is True else 'Reviewed' if old == review else 'Joined' if experiment else 'Current'
-    if old == review:
-        # The review and candidate may share packaged bytecode only for identical programs.
-        for name, file in [('BoilFilterShader','BoilFilter'), ('GhostShader503','Ghost503')]:
-            prior = source(file, review).split(name + '[] = R"(', 1)[1].split(')";', 1)[0]
-            if prior != literal(name, file):
-                raise ValueError('61846f32 shader changed: '+name)
+    if old == review or (control and old is False):
+        # Before compiles its own old shader into ReferenceDxbc. Never run the
+        # candidate's tiled bytecode on the old review or the 780a7420 control.
+        version = review if old == review else task
+        if literal('BoilFilterShader', 'BoilFilter', version) != literal('BoilFilterShader', 'BoilFilter', True):
+            raise ValueError('reference Boiling shader mismatch: '+version)
+        if literal('GhostShader503','Ghost503',version) != literal('GhostShader503','Ghost503'):
+            raise ValueError('reference #503 shader mismatch: '+version)
+        if boil.count('LemmyGuardDxbc::Boil') != 4:
+            raise ValueError('unexpected Boiling bytecode bindings')
+        boil = boil.replace('LemmyGuardDxbc::Boil', 'ReferenceDxbc::Boil')
     if old is True:
         ghost = ghost.replace('LemmyGuardDxbc::', 'ReferenceDxbc::')
         boil = boil.replace('LemmyGuardDxbc::', 'ReferenceDxbc::')
@@ -110,9 +115,11 @@ def header(old, experiment=False, control=False):
 def generate(tmp, control=False):
     if control:
         (tmp/'AmdPreSr.h').write_text(source('AmdPreSr',task),encoding='utf8')
-        for name, file in [('BoilFilterShader','BoilFilter'), ('GhostShader503','Ghost503')]:
-            if source(file,task).split(name + '[] = R"(',1)[1].split(')";',1)[0]!=literal(name,file):
-                raise ValueError('780a7420 shader changed: '+name)
+    for version, digest in [(True, 'f81b511958faed80ae5bf598f98122a67e18ea4684fd04d6705eb2cb37974d60'),
+                            (False, 'f8dbed5cdda016c1ce0712dbf8e7af0daa6707dbbd4ec4fb1c1137849e819806')]:
+        program = literal('BoilFilterShader', 'BoilFilter', version)
+        if hashlib.sha256(program.encode()).hexdigest() != digest:
+            raise ValueError('unexpected reference or candidate Boiling shader')
     # warp214 predates R32G32_UINT. The shader's packed guide is two uints, 8 bytes per texel.
     warp = (root/'tests/warp214.h').read_text(encoding='utf8')
     warp = once(warp, '    case DXGI_FORMAT_R16G16B16A16_FLOAT:\n        return 8;',
@@ -121,7 +128,7 @@ def generate(tmp, control=False):
     for name, old, exp in [('before',True,False), ('reviewed',review,False),
                            ('current',False,False), ('joined',False,True)]:
         (tmp/(name+'.hpp')).write_text(header(old,exp,control), encoding='utf8')
-    shader = fuse()
+    shader = fuse(control)
     if re.findall(r'register\(u(\d+)\)', shader)!=['0','1','2','3','4']:
         raise ValueError('unexpected joint outputs')
     first, second = shader.split('void Filter(')
@@ -162,6 +169,7 @@ def main():
             exe = out/('ghost-replay-dxbc.exe' if embedded else 'ghost-replay.exe')
             args=['cl','/nologo','/std:c++20','/O2','/EHsc','/MT','/utf-8','/DNOMINMAX','/bigobj',
                   *(['/fsanitize=address','/Zi'] if asan else []),
+                  *(['/DLEMMY_REPLAY_CONTROL'] if control else []),
                   *(['/DLEMMY_GUARD_DXBC'] if embedded else []),
                   *['/I'+str(p) for p in [tmp, dxbc, root/amd, here]],
                   str(here/'ghost_replay.cpp'), '/Fe:'+str(exe)]
