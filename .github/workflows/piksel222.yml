@@ -1,0 +1,30 @@
+name: 2.1.22 WARP değişen konum sayısının kaynağı
+on:
+  push:
+    branches: [work/lemmylevni-2.1.22-denetim]
+    paths: [.github/workflows/piksel222.yml, tests/lab222/warp_piksel222.py]
+permissions:
+  contents: read
+jobs:
+  ayir:
+    runs-on: windows-2025
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+      - shell: powershell
+        run: |
+          tools\warp214-agility.ps1
+          tools\warp222-replay.ps1
+          Get-Item "$env:SystemRoot\System32\d3d10warp.dll" | ForEach-Object { $_.VersionInfo.FileVersion }
+      - name: İki sürücü ile aynı kaynak sırası
+        shell: cmd
+        env:
+          WARP214_REQUIRE_GBV: '1'
+        run: |
+          mkdir "%RUNNER_TEMP%\pikseller\D3D12" || exit /b 1
+          copy /y "%WARP214_AGILITY_DIR%\*.dll" "%RUNNER_TEMP%\pikseller\D3D12\" || exit /b 1
+          python -X utf8 -IB tests\lab222\warp_piksel222.py "%RUNNER_TEMP%\pikseller" || exit /b 1
