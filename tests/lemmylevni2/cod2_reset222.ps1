@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory=$true)][string]$Package,
     [string]$Warp,
     [switch]$Hardware,
+    [switch]$Counters,
     [ValidateSet('off','xefg','openfg')][string]$FG = 'off',
     [ValidateSet(0,1)][int]$Flow = 0,
     [ValidateRange(3,1200)][int]$Frames = 8,
@@ -22,7 +23,9 @@ $testDir = Join-Path ([IO.Path]::GetTempPath()) ('cod2-' + [guid]::NewGuid().ToS
 $timeline = if ($env:DX9_TIMELINE) { $env:DX9_TIMELINE } else { Join-Path $testDir 'timeline.jsonl' }
 Write-Host "DX9 application, timings and logs at $testDir"
 $client = Join-Path $testDir 'CoD2SP_s.exe'
-& cl /nologo /std:c++20 /utf-8 /EHsc /O2 /MT /W4 (Join-Path $PSScriptRoot '../installed222/cod2_reset222.cpp') "/Fe:$client" "/Fo:$testDir\cod2.obj" /link user32.lib
+$defines = @()
+if ($Counters) { $defines += '/DDX9_TEST_COUNTERS' }
+& cl @defines /nologo /std:c++20 /utf-8 /EHsc /O2 /MT /W4 (Join-Path $PSScriptRoot '../installed222/cod2_reset222.cpp') "/Fe:$client" "/Fo:$testDir\cod2.obj" /link user32.lib
 if ($LASTEXITCODE -ne 0) { throw 'x86 build failed' }
 
 function Verify-Installed([string]$Source,[string]$Destination) {
@@ -121,7 +124,18 @@ foreach ($case in 'classic','ex') {
         $result = @(Read-Dx9Record $out)
         $proxy = @(Read-Dx9Record (Join-Path $hostDir 'dx9-x86.log'))
         $helper = @(Read-Dx9Record $hostLog)
-        $result
+        if ($Counters) {
+            $records = @(Read-Dx9Record (Join-Path $game 'process.csv'))
+            if ($records.Count -ne 2*($Rounds+1)) { throw 'Incomplete counter file' }
+            for ($i=0; $i -lt $records.Count; $i++) {
+                $id = if ($i%2) { $child.Id } else { $proc.Id }
+                $cycle = [int][math]::Floor($i/2)
+                if ($records[$i] -notmatch "^${cycle},[1-9][0-9]*,${id},[1-9][0-9]*,[1-9][0-9]*,[1-9][0-9]*$") { throw 'Counter identity mismatch' }
+                Write-Host "RAM $case $($records[$i])"
+            }
+            Copy-Item (Join-Path $game 'process.csv') (Join-Path (Split-Path -Parent $timeline) "$case.csv")
+            $result | Select-Object -Last 3
+        } else { $result }
         $proxy | Select-Object -Last 30
         $helper | Select-Object -Last 30
         Get-Content -LiteralPath $err

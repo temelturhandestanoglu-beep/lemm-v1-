@@ -87,6 +87,10 @@ D3DPRESENT_PARAMETERS Params(HWND window, Mode m)
 }
 } // namespace
 
+#ifdef DX9_TEST_COUNTERS
+#include "dx9_resources222.h"
+#endif
+
 int wmain(int argc, wchar_t** argv)
 {
     setvbuf(stdout, nullptr, _IONBF, 0);
@@ -199,6 +203,10 @@ int wmain(int argc, wchar_t** argv)
             Require(status().bridged == initial + samples.size(), "undrained previous frame or duplicate ACK");
             Pump();
         }
+#ifdef DX9_TEST_COUNTERS
+        if (stage % ARRAYSIZE(modes) == 0)
+            ObserveBoundary(stage / ARRAYSIZE(modes));
+#endif
         describe(mode);
         const auto start = status();
         int64_t first = 0, firstAck = 0;
@@ -232,6 +240,9 @@ int wmain(int argc, wchar_t** argv)
     Check(reset(params), "drain final generation");
     const auto done = status();
     Require(done.bridged == initial + samples.size() && done.native == warm.native, "incorrect final frame count");
+#ifdef DX9_TEST_COUNTERS
+    ObserveBoundary(rounds);
+#endif
     std::printf("DX9 drained=%u utc_filetime=%llu\n", done.bridged, UtcTicks());
     std::sort(samples.begin(), samples.end());
     auto p = [&](unsigned percent) { return samples[(samples.size() * percent + 99) / 100 - 1]; };

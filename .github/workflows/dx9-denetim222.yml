@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/dx9-denetim222.yml
       - tests/installed222/cod2_reset222.cpp
+      - tests/installed222/dx9_resources222.h
       - tests/lemmylevni2/cod2*.ps1
       - tools/dx9-x86/**
 permissions:
@@ -27,13 +28,26 @@ jobs:
         run: |
           if ($PSVersionTable.PSVersion.ToString(2) -ne '5.1') { throw 'PowerShell 5.1' }
           & tests\lemmylevni2\cod2_reader_test222.ps1
+  aygit:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Windows eşzamanlı başlatma, yapay aygıt kaybı ve WARP
+        shell: cmd
+        run: |
+          python -X utf8 -IB tests/lemmylevni2/stability_win222.py || exit /b 1
+          python -X utf8 -IB tests/lemmylevni2/wait217_warp.py || exit /b 1
   dx9:
     strategy:
       fail-fast: false
       matrix:
         trial: [1, 2, 3]
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 48
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,9 +92,31 @@ jobs:
             $done = @($rows | Where-Object { $_.event -eq 'verified' -and $_.mode -eq $mode })
             if ($done.Count -ne 1 -or $done[0].data.generations -ne 108 -or $done[0].data.frames -ne 864) { throw "Missing $mode" }
           }
+      - name: Altı yeni oturum ve ayrı süreç sayaçlarıyla yüz dönüş
+        shell: powershell
+        timeout-minutes: 28
+        run: |
+          $args222 = @{
+            Package = Join-Path $env:RUNNER_TEMP 'paket'
+            Warp = Join-Path $env:RUNNER_TEMP 'warp\build\native\bin'
+          }
+          $env:DX9_TIMELINE = Join-Path $env:RUNNER_TEMP 'extra.jsonl'
+          1..5 | ForEach-Object {
+            & tests\lemmylevni2\cod2_reset222.ps1 -Rounds 1 -Frames 4 @args222
+          }
+          & tests\lemmylevni2\cod2_reset222.ps1 -Rounds 100 -Frames 3 -Counters @args222
+          $rows = Get-Content -LiteralPath $env:DX9_TIMELINE | ConvertFrom-Json
+          foreach ($mode in 'classic','ex') {
+            $ok = @($rows | Where-Object { $_.event -eq 'verified' -and $_.mode -eq $mode })
+            if ($ok.Count -ne 6 -or $ok[-1].data.generations -ne 900 -or $ok[-1].data.frames -ne 2700) { throw "Missing $mode" }
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: timeline-${{ matrix.trial }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/timeline.jsonl
+          path: |
+            ${{ runner.temp }}/timeline.jsonl
+            ${{ runner.temp }}/extra.jsonl
+            ${{ runner.temp }}/classic.csv
+            ${{ runner.temp }}/ex.csv
           if-no-files-found: error
