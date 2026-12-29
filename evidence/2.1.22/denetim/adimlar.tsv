@@ -1,0 +1,981 @@
+run	job	no	ad	durum	sn
+52566389300	162646684355	1	Set up job	success	1
+52566389300	162646684355	2	Run actions/checkout@v4	success	13
+52566389300	162646684355	3	Releases 2.1.22	success	11
+52566389300	162646684355	4	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52566389300	162646684355	5	WARP 1.0.23	skipped	0
+52566389300	162646684355	6	Önceki kurulum	skipped	0
+52566389300	162646684355	7	Özgün sınama	success	92
+52566389300	162646684355	14	Post Run actions/checkout@v4	success	2
+52566389300	162646684355	15	Complete job	success	0
+52566389300	162646684787	1	Set up job	success	1
+52566389300	162646684787	2	Run actions/checkout@v4	success	11
+52566389300	162646684787	3	Releases 2.1.22	success	11
+52566389300	162646684787	4	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52566389300	162646684787	5	WARP 1.0.23	skipped	0
+52566389300	162646684787	6	Önceki kurulum	success	10
+52566389300	162646684787	7	Özgün sınama	success	720
+52566389300	162646684787	14	Post Run actions/checkout@v4	success	2
+52566389300	162646684787	15	Complete job	success	0
+52566389300	162646684790	1	Set up job	success	1
+52566389300	162646684790	2	Run actions/checkout@v4	success	12
+52566389300	162646684790	3	Releases 2.1.22	success	12
+52566389300	162646684790	4	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52566389300	162646684790	5	WARP 1.0.23	skipped	0
+52566389300	162646684790	6	Önceki kurulum	success	4
+52566389300	162646684790	7	Özgün sınama	success	220
+52566389300	162646684790	14	Post Run actions/checkout@v4	success	2
+52566389300	162646684790	15	Complete job	success	0
+52566389300	162646684849	1	Set up job	success	1
+52566389300	162646684849	2	Run actions/checkout@v4	success	12
+52566389300	162646684849	3	Releases 2.1.22	success	13
+52566389300	162646684849	4	Run ilammy/msvc-dev-cmd@v1	success	6
+52566389300	162646684849	5	WARP 1.0.23	success	55
+52566389300	162646684849	6	Önceki kurulum	skipped	0
+52566389300	162646684849	7	Özgün sınama	success	257
+52566389300	162646684849	14	Post Run actions/checkout@v4	success	2
+52566389300	162646684849	15	Complete job	success	0
+52566389300	162646684860	1	Set up job	success	1
+52566389300	162646684860	2	Run actions/checkout@v4	success	13
+52566389300	162646684860	3	Releases 2.1.22	success	13
+52566389300	162646684860	4	Run ilammy/msvc-dev-cmd@v1	success	6
+52566389300	162646684860	5	WARP 1.0.23	skipped	0
+52566389300	162646684860	6	Önceki kurulum	skipped	0
+52566389300	162646684860	7	Özgün sınama	success	13
+52566389300	162646684860	14	Post Run actions/checkout@v4	success	2
+52566389300	162646684860	15	Complete job	success	0
+52566389300	162646684861	1	Set up job	success	1
+52566389300	162646684861	2	Run actions/checkout@v4	success	15
+52566389300	162646684861	3	Releases 2.1.22	success	18
+52566389300	162646684861	4	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52566389300	162646684861	5	WARP 1.0.23	skipped	0
+52566389300	162646684861	6	Önceki kurulum	success	12
+52566389300	162646684861	7	Özgün sınama	success	171
+52566389300	162646684861	14	Post Run actions/checkout@v4	success	2
+52566389300	162646684861	15	Complete job	success	0
+52566389300	162646684944	1	Set up job	success	1
+52566389300	162646684944	2	Run actions/checkout@v4	success	12
+52566389300	162646684944	3	Releases 2.1.22	success	21
+52566389300	162646684944	4	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52566389300	162646684944	5	WARP 1.0.23	skipped	0
+52566389300	162646684944	6	Önceki kurulum	skipped	0
+52566389300	162646684944	7	Özgün sınama	success	136
+52566389300	162646684944	14	Post Run actions/checkout@v4	success	1
+52566389300	162646684944	15	Complete job	success	0
+52566828320	162648226329	1	Set up job	success	2
+52566828320	162648226329	2	Run actions/checkout@v4	success	15
+52566828320	162648226329	3	Releases 2.1.22	success	21
+52566828320	162648226329	4	Run ilammy/msvc-dev-cmd@v1	success	6
+52566828320	162648226329	5	WARP 1.0.23	success	53
+52566828320	162648226329	6	Classic ve Ex	success	231
+52566828320	162648226329	7	Run actions/upload-artifact@v4	success	1
+52566828320	162648226329	14	Post Run actions/checkout@v4	success	2
+52566828320	162648226329	15	Complete job	success	0
+52566828320	162648226756	1	Set up job	success	2
+52566828320	162648226756	2	Run actions/checkout@v4	success	12
+52566828320	162648226756	3	Releases 2.1.22	success	11
+52566828320	162648226756	4	Run ilammy/msvc-dev-cmd@v1	success	6
+52566828320	162648226756	5	WARP 1.0.23	success	39
+52566828320	162648226756	6	Classic ve Ex	success	285
+52566828320	162648226756	7	Run actions/upload-artifact@v4	success	0
+52566828320	162648226756	14	Post Run actions/checkout@v4	success	2
+52566828320	162648226756	15	Complete job	success	0
+52566828320	162648226823	1	Set up job	success	1
+52566828320	162648226823	2	Run actions/checkout@v4	success	11
+52566828320	162648226823	3	Releases 2.1.22	success	7
+52566828320	162648226823	4	Run ilammy/msvc-dev-cmd@v1	success	6
+52566828320	162648226823	5	WARP 1.0.23	success	37
+52566828320	162648226823	6	Classic ve Ex	success	248
+52566828320	162648226823	7	Run actions/upload-artifact@v4	success	1
+52566828320	162648226823	14	Post Run actions/checkout@v4	success	1
+52566828320	162648226823	15	Complete job	success	0
+52566828320	162648226955	1	Set up job	success	1
+52566828320	162648226955	2	Run actions/checkout@v4	success	10
+52566828320	162648226955	3	Run if ($PSVersionTable.PSVersion.ToString(2) -ne '5.1') { throw 'PowerShell 5.1' }	success	4
+52566828320	162648226955	6	Post Run actions/checkout@v4	success	2
+52566828320	162648226955	7	Complete job	success	0
+52566828330	162648227346	1	Set up job	success	1
+52566828330	162648227346	2	Run actions/checkout@v4	success	42
+52566828330	162648227346	3	Aynı kaynak ve yazılımsal Vulkan	success	341
+52566828330	162648227346	4	Run actions/upload-artifact@v4	success	2
+52566828330	162648227346	8	Post Run actions/checkout@v4	success	0
+52566828330	162648227346	9	Complete job	success	0
+52566828362	162648235239	1	Set up job	success	1
+52566828362	162648235239	2	Run actions/checkout@v4	success	5
+52566828362	162648235239	3	Hızlı sınama	success	4
+52566828362	162648235239	4	Run actions/upload-artifact@v4	success	1
+52566828362	162648235239	8	Post Run actions/checkout@v4	success	0
+52566828362	162648235239	9	Complete job	success	0
+52567698819	162651259894	1	Set up job	success	1
+52567698819	162651259894	2	Run actions/checkout@v4	success	33
+52567698819	162651259894	3	Yirmi süreç ve ortak A-B-A	success	29
+52567698819	162651259894	4	Run actions/upload-artifact@v4	success	1
+52567698819	162651259894	8	Post Run actions/checkout@v4	success	0
+52567698819	162651259894	9	Complete job	success	1
+52567698819	162651260490	1	Set up job	success	1
+52567698819	162651260490	2	Run actions/checkout@v4	success	6
+52567698819	162651260490	3	Sabit test bağımlılıkları	success	3
+52567698819	162651260490	4	Dört tohum	success	120
+52567698819	162651260490	5	Run actions/upload-artifact@v4	success	1
+52567698819	162651260490	10	Post Run actions/checkout@v4	success	1
+52567698819	162651260490	11	Complete job	success	0
+52567698819	162651260581	1	Set up job	success	0
+52567698819	162651260581	2	Run actions/checkout@v4	success	7
+52567698819	162651260581	3	Sabit test bağımlılıkları	success	3
+52567698819	162651260581	4	Dört tohum	success	101
+52567698819	162651260581	5	Run actions/upload-artifact@v4	success	1
+52567698819	162651260581	10	Post Run actions/checkout@v4	success	0
+52567698819	162651260581	11	Complete job	success	0
+52567698819	162651260715	1	Set up job	success	1
+52567698819	162651260715	2	Run actions/checkout@v4	success	6
+52567698819	162651260715	3	Run set -euo pipefail	success	0
+52567698819	162651260715	6	Post Run actions/checkout@v4	success	0
+52567698819	162651260715	7	Complete job	success	0
+52567698819	162651260730	1	Set up job	success	1
+52567698819	162651260730	2	Run actions/checkout@v4	success	6
+52567698819	162651260730	3	Sabit test bağımlılıkları	success	3
+52567698819	162651260730	4	Dört tohum	failure	20
+52567698819	162651260730	5	Run actions/upload-artifact@v4	success	1
+52567698819	162651260730	10	Post Run actions/checkout@v4	success	0
+52567698819	162651260730	11	Complete job	success	0
+52567698819	162651260907	1	Set up job	success	1
+52567698819	162651260907	2	Run actions/checkout@v4	success	6
+52567698819	162651260907	3	Hızlı sınama	success	5
+52567698819	162651260907	4	Run actions/upload-artifact@v4	success	1
+52567698819	162651260907	8	Post Run actions/checkout@v4	success	0
+52567698819	162651260907	9	Complete job	success	0
+52567698819	162652705837	1	Set up job	success	1
+52567698819	162652705837	2	Run actions/checkout@v4	success	5
+52567698819	162652705837	3	Run actions/download-artifact@v4	success	1
+52567698819	162652705837	4	Aynı SHA ve koşuda 12 dizin	failure	0
+52567698819	162652705837	8	Post Run actions/checkout@v4	success	0
+52567698819	162652705837	9	Complete job	success	0
+52567698984	162651260274	1	Set up job	success	1
+52567698984	162651260274	2	Run actions/checkout@v4	success	7
+52567698984	162651260274	3	Run set -euo pipefail	success	28
+52567698984	162651260274	6	Post Run actions/checkout@v4	success	0
+52567698984	162651260274	7	Complete job	success	0
+52567698984	162651260779	1	Set up job	success	2
+52567698984	162651260779	2	Run actions/checkout@v4	success	7
+52567698984	162651260779	3	Özgün envanter, dosya, adımlar ve önceki değerlendirmeler	success	13
+52567698984	162651260779	4	Özgün okuyucuda ek tohum için karşı örnek	success	1
+52567698984	162651260779	8	Post Run actions/checkout@v4	success	0
+52567698984	162651260779	9	Complete job	success	0
+52568167934	162652884418	1	Set up job	success	1
+52568167934	162652884418	2	Run actions/checkout@v4	success	7
+52568167934	162652884418	3	Hızlı sınama	success	8
+52568167934	162652884418	4	Run actions/upload-artifact@v4	success	1
+52568167934	162652884418	8	Post Run actions/checkout@v4	success	0
+52568167934	162652884418	9	Complete job	success	0
+52568167934	162652884862	1	Set up job	success	0
+52568167934	162652884862	2	Run actions/checkout@v4	success	6
+52568167934	162652884862	3	Sabit test bağımlılıkları	success	3
+52568167934	162652884862	4	Dört tohum	success	191
+52568167934	162652884862	5	Run actions/upload-artifact@v4	success	1
+52568167934	162652884862	10	Post Run actions/checkout@v4	success	0
+52568167934	162652884862	11	Complete job	success	0
+52568167934	162652884933	1	Set up job	success	1
+52568167934	162652884933	2	Run actions/checkout@v4	success	5
+52568167934	162652884933	3	Sabit test bağımlılıkları	success	5
+52568167934	162652884933	4	Dört tohum	success	98
+52568167934	162652884933	5	Run actions/upload-artifact@v4	success	1
+52568167934	162652884933	10	Post Run actions/checkout@v4	success	1
+52568167934	162652884933	11	Complete job	success	0
+52568167934	162652885058	1	Set up job	success	1
+52568167934	162652885058	2	Run actions/checkout@v4	success	28
+52568167934	162652885058	3	Yirmi süreç ve ortak A-B-A	success	18
+52568167934	162652885058	4	Run actions/upload-artifact@v4	success	2
+52568167934	162652885058	8	Post Run actions/checkout@v4	success	0
+52568167934	162652885058	9	Complete job	success	0
+52568167934	162652885149	1	Set up job	success	1
+52568167934	162652885149	2	Run actions/checkout@v4	success	6
+52568167934	162652885149	3	Run set -euo pipefail	success	1
+52568167934	162652885149	6	Post Run actions/checkout@v4	success	0
+52568167934	162652885149	7	Complete job	success	0
+52568167934	162652885293	1	Set up job	success	1
+52568167934	162652885293	2	Run actions/checkout@v4	success	5
+52568167934	162652885293	3	Sabit test bağımlılıkları	success	3
+52568167934	162652885293	4	Dört tohum	success	87
+52568167934	162652885293	5	Run actions/upload-artifact@v4	success	1
+52568167934	162652885293	10	Post Run actions/checkout@v4	success	1
+52568167934	162652885293	11	Complete job	success	0
+52568167934	162655098928	1	Set up job	success	1
+52568167934	162655098928	2	Run actions/checkout@v4	success	4
+52568167934	162655098928	3	Run actions/download-artifact@v4	success	1
+52568167934	162655098928	4	Aynı SHA ve koşuda 12 dizin	success	1
+52568167934	162655098928	8	Post Run actions/checkout@v4	success	0
+52568167934	162655098928	9	Complete job	success	0
+52568168011	162652884343	1	Set up job	success	1
+52568168011	162652884343	2	Run actions/checkout@v4	success	12
+52568168011	162652884343	3	Yayımlanmış girdiler	success	23
+52568168011	162652884343	4	Yalnız geçici Windows kullanıcısında kurulum dili	success	15
+52568168011	162652884343	5	İki mimari ve dosya özetleri	success	158
+52568168011	162652884343	6	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52568168011	162652884343	7	Windows sistem WARP ve yirmi süreç	skipped	0
+52568168011	162652884343	14	Post Run actions/checkout@v4	success	2
+52568168011	162652884343	15	Complete job	success	0
+52568168011	162652884558	1	Set up job	success	1
+52568168011	162652884558	2	Run actions/checkout@v4	success	11
+52568168011	162652884558	3	Yayımlanmış girdiler	success	13
+52568168011	162652884558	4	Yalnız geçici Windows kullanıcısında kurulum dili	success	4
+52568168011	162652884558	5	İki mimari ve dosya özetleri	success	195
+52568168011	162652884558	6	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52568168011	162652884558	7	Windows sistem WARP ve yirmi süreç	skipped	0
+52568168011	162652884558	14	Post Run actions/checkout@v4	success	1
+52568168011	162652884558	15	Complete job	success	0
+52568168011	162652884639	1	Set up job	success	1
+52568168011	162652884639	2	Run actions/checkout@v4	success	11
+52568168011	162652884639	3	Yayımlanmış girdiler	success	8
+52568168011	162652884639	4	Yalnız geçici Windows kullanıcısında kurulum dili	success	3
+52568168011	162652884639	5	İki mimari ve dosya özetleri	success	106
+52568168011	162652884639	6	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52568168011	162652884639	7	Windows sistem WARP ve yirmi süreç	skipped	0
+52568168011	162652884639	14	Post Run actions/checkout@v4	success	1
+52568168011	162652884639	15	Complete job	success	0
+52568168011	162652884702	1	Set up job	success	1
+52568168011	162652884702	2	Run actions/checkout@v4	success	12
+52568168011	162652884702	3	Yayımlanmış girdiler	success	9
+52568168011	162652884702	4	Yalnız geçici Windows kullanıcısında kurulum dili	skipped	0
+52568168011	162652884702	5	İki mimari ve dosya özetleri	skipped	0
+52568168011	162652884702	6	Run ilammy/msvc-dev-cmd@v1	success	7
+52568168011	162652884702	7	Windows sistem WARP ve yirmi süreç	success	385
+52568168011	162652884702	14	Post Run actions/checkout@v4	success	2
+52568168011	162652884702	15	Complete job	success	0
+52568168011	162652884782	1	Set up job	success	1
+52568168011	162652884782	2	Run actions/checkout@v4	success	11
+52568168011	162652884782	3	Yayımlanmış girdiler	success	36
+52568168011	162652884782	4	Yalnız geçici Windows kullanıcısında kurulum dili	success	4
+52568168011	162652884782	5	İki mimari ve dosya özetleri	success	197
+52568168011	162652884782	6	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52568168011	162652884782	7	Windows sistem WARP ve yirmi süreç	skipped	0
+52568168011	162652884782	14	Post Run actions/checkout@v4	success	2
+52568168011	162652884782	15	Complete job	success	0
+52568168011	162652884842	1	Set up job	success	1
+52568168011	162652884842	2	Run actions/checkout@v4	success	10
+52568168011	162652884842	3	Yayımlanmış girdiler	success	8
+52568168011	162652884842	4	Yalnız geçici Windows kullanıcısında kurulum dili	success	5
+52568168011	162652884842	5	İki mimari ve dosya özetleri	success	122
+52568168011	162652884842	6	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52568168011	162652884842	7	Windows sistem WARP ve yirmi süreç	skipped	0
+52568168011	162652884842	14	Post Run actions/checkout@v4	success	2
+52568168011	162652884842	15	Complete job	success	0
+52568168011	162652884845	1	Set up job	success	1
+52568168011	162652884845	2	Run actions/checkout@v4	success	12
+52568168011	162652884845	3	Yayımlanmış girdiler	success	9
+52568168011	162652884845	4	Yalnız geçici Windows kullanıcısında kurulum dili	skipped	0
+52568168011	162652884845	5	İki mimari ve dosya özetleri	skipped	0
+52568168011	162652884845	6	Run ilammy/msvc-dev-cmd@v1	success	6
+52568168011	162652884845	7	Windows sistem WARP ve yirmi süreç	success	424
+52568168011	162652884845	14	Post Run actions/checkout@v4	success	2
+52568168011	162652884845	15	Complete job	success	0
+52568168011	162652884866	1	Set up job	success	1
+52568168011	162652884866	2	Run actions/checkout@v4	success	14
+52568168011	162652884866	3	Yayımlanmış girdiler	success	32
+52568168011	162652884866	4	Yalnız geçici Windows kullanıcısında kurulum dili	success	4
+52568168011	162652884866	5	İki mimari ve dosya özetleri	success	181
+52568168011	162652884866	6	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52568168011	162652884866	7	Windows sistem WARP ve yirmi süreç	skipped	0
+52568168011	162652884866	14	Post Run actions/checkout@v4	success	1
+52568168011	162652884866	15	Complete job	success	1
+52568168011	162652884905	1	Set up job	success	2
+52568168011	162652884905	2	Run actions/checkout@v4	success	13
+52568168011	162652884905	3	Yayımlanmış girdiler	success	28
+52568168011	162652884905	4	Yalnız geçici Windows kullanıcısında kurulum dili	success	5
+52568168011	162652884905	5	İki mimari ve dosya özetleri	success	189
+52568168011	162652884905	6	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52568168011	162652884905	7	Windows sistem WARP ve yirmi süreç	skipped	0
+52568168011	162652884905	14	Post Run actions/checkout@v4	success	1
+52568168011	162652884905	15	Complete job	success	1
+52568168011	162652884988	1	Set up job	success	1
+52568168011	162652884988	2	Run actions/checkout@v4	success	11
+52568168011	162652884988	3	Yayımlanmış girdiler	success	16
+52568168011	162652884988	4	Yalnız geçici Windows kullanıcısında kurulum dili	success	4
+52568168011	162652884988	5	İki mimari ve dosya özetleri	failure	2
+52568168011	162652884988	6	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52568168011	162652884988	7	Windows sistem WARP ve yirmi süreç	skipped	0
+52568168011	162652884988	14	Post Run actions/checkout@v4	success	2
+52568168011	162652884988	15	Complete job	success	0
+52568168012	162652884308	1	Set up job	success	0
+52568168012	162652884308	2	Run actions/checkout@v4	success	11
+52568168012	162652884308	3	Run actions/checkout@v4	success	8
+52568168012	162652884308	4	Run ilammy/msvc-dev-cmd@v1	success	5
+52568168012	162652884308	5	Run set -euo pipefail	failure	12
+52568168012	162652884308	9	Post Run actions/checkout@v4	success	1
+52568168012	162652884308	10	Post Run actions/checkout@v4	success	1
+52568168012	162652884308	11	Complete job	success	0
+52568168012	162652884715	1	Set up job	success	1
+52568168012	162652884715	2	Run actions/checkout@v4	success	11
+52568168012	162652884715	3	Run actions/checkout@v4	success	9
+52568168012	162652884715	4	Run ilammy/msvc-dev-cmd@v1	success	7
+52568168012	162652884715	5	Run set -euo pipefail	failure	16
+52568168012	162652884715	9	Post Run actions/checkout@v4	success	2
+52568168012	162652884715	10	Post Run actions/checkout@v4	success	1
+52568168012	162652884715	11	Complete job	success	0
+52568509359	162654071539	1	Set up job	success	0
+52568509359	162654071539	2	Run actions/checkout@v4	success	6
+52568509359	162654071539	3	Run set -euo pipefail	success	0
+52568509359	162654071539	6	Post Run actions/checkout@v4	success	0
+52568509359	162654071539	7	Complete job	success	0
+52568509359	162654072285	1	Set up job	success	1
+52568509359	162654072285	2	Run actions/checkout@v4	success	5
+52568509359	162654072285	3	Hızlı sınama	success	6
+52568509359	162654072285	4	Run actions/upload-artifact@v4	success	1
+52568509359	162654072285	8	Post Run actions/checkout@v4	success	0
+52568509359	162654072285	9	Complete job	success	0
+52568509565	162654080021	1	Set up job	success	1
+52568509565	162654080021	2	Run actions/checkout@v4	success	17
+52568509565	162654080021	3	Run ilammy/msvc-dev-cmd@v1	success	20
+52568509565	162654080021	4	Yalıtılmış WARP istemcisi	success	40
+52568509565	162654080021	5	Doğrulanmış tam kurulum	success	30
+52568509565	162654080021	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	success	7202
+52568509565	162654080021	7	Run actions/upload-artifact@v4	success	1
+52568509565	162654080021	14	Post Run actions/checkout@v4	success	2
+52568509565	162654080021	15	Complete job	success	0
+52568509565	162654080291	1	Set up job	success	1
+52568509565	162654080291	2	Run actions/checkout@v4	success	14
+52568509565	162654080291	3	Run ilammy/msvc-dev-cmd@v1	success	6
+52568509565	162654080291	4	Yalıtılmış WARP istemcisi	success	12
+52568509565	162654080291	5	Doğrulanmış tam kurulum	skipped	0
+52568509565	162654080291	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	success	7201
+52568509565	162654080291	7	Run actions/upload-artifact@v4	success	1
+52568509565	162654080291	14	Post Run actions/checkout@v4	success	1
+52568509565	162654080291	15	Complete job	success	1
+52568509565	162654080491	1	Set up job	success	1
+52568509565	162654080491	2	Run actions/checkout@v4	success	18
+52568509565	162654080491	3	Run ilammy/msvc-dev-cmd@v1	success	5
+52568509565	162654080491	4	Yalıtılmış WARP istemcisi	success	9
+52568509565	162654080491	5	Doğrulanmış tam kurulum	success	30
+52568509565	162654080491	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	success	1802
+52568509565	162654080491	7	Run actions/upload-artifact@v4	success	1
+52568509565	162654080491	14	Post Run actions/checkout@v4	success	2
+52568509565	162654080491	15	Complete job	success	0
+52568509565	162654080524	1	Set up job	success	2
+52568509565	162654080524	2	Run actions/checkout@v4	success	11
+52568509565	162654080524	3	Run ilammy/msvc-dev-cmd@v1	success	6
+52568509565	162654080524	4	Yalıtılmış WARP istemcisi	success	11
+52568509565	162654080524	5	Doğrulanmış tam kurulum	skipped	0
+52568509565	162654080524	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	success	1803
+52568509565	162654080524	7	Run actions/upload-artifact@v4	success	1
+52568509565	162654080524	14	Post Run actions/checkout@v4	success	2
+52568509565	162654080524	15	Complete job	success	0
+52569107365	162656169946	1	Set up job	success	1
+52569107365	162656169946	2	Run actions/checkout@v4	success	14
+52569107365	162656169946	3	Yayımlanmış girdiler	success	36
+52569107365	162656169946	4	Yalnız geçici Windows kullanıcısında kurulum dili	success	4
+52569107365	162656169946	5	İki mimari ve dosya özetleri	success	230
+52569107365	162656169946	6	Run ilammy/msvc-dev-cmd@v1	skipped	0
+52569107365	162656169946	7	Windows sistem WARP ve yirmi süreç	skipped	0
+52569107365	162656169946	14	Post Run actions/checkout@v4	success	1
+52569107365	162656169946	15	Complete job	success	0
+52569107390	162656170332	1	Set up job	success	1
+52569107390	162656170332	2	Run actions/checkout@v4	success	6
+52569107390	162656170332	3	Run set -euo pipefail	success	0
+52569107390	162656170332	6	Post Run actions/checkout@v4	success	1
+52569107390	162656170332	7	Complete job	success	0
+52569107390	162656170844	1	Set up job	success	1
+52569107390	162656170844	2	Run actions/checkout@v4	success	9
+52569107390	162656170844	3	Hızlı sınama	success	7
+52569107390	162656170844	4	Run actions/upload-artifact@v4	success	2
+52569107390	162656170844	8	Post Run actions/checkout@v4	success	0
+52569107390	162656170844	9	Complete job	success	0
+52569108896	162656175731	1	Set up job	success	0
+52569108896	162656175731	2	Run actions/checkout@v4	success	35
+52569108896	162656175731	3	Slang, yazılımsal Vulkan ve RDNA4 seçimleri	success	60
+52569108896	162656175731	4	Run actions/upload-artifact@v4	success	2
+52569108896	162656175731	8	Post Run actions/checkout@v4	success	0
+52569108896	162656175731	9	Complete job	success	0
+52569108896	162656176061	1	Set up job	success	1
+52569108896	162656176061	2	Run actions/checkout@v4	success	48
+52569108896	162656176061	3	Run ilammy/msvc-dev-cmd@v1	success	4
+52569108896	162656176061	4	Microsoft WARP 1.0.23 and DirectX Agility 1.615.1 for Janblade	success	37
+52569108896	162656176061	5	W3 prepare reference filters and embedded shader bytes	success	10
+52569108896	162656176061	6	W3 source and embedded on separate fresh devices with GBV	success	1151
+52569108896	162656176061	12	Post Run actions/checkout@v4	success	2
+52569108896	162656176061	13	Complete job	success	0
+52569108896	162656176171	1	Set up job	success	1
+52569108896	162656176171	2	Run actions/checkout@v4	success	47
+52569108896	162656176171	3	Run ilammy/msvc-dev-cmd@v1	success	4
+52569108896	162656176171	4	Microsoft WARP 1.0.23 and DirectX Agility 1.615.1 for Janblade	success	37
+52569108896	162656176171	5	W3 prepare reference filters and embedded shader bytes	success	9
+52569108896	162656176171	6	W3 source and embedded on separate fresh devices with GBV	success	302
+52569108896	162656176171	12	Post Run actions/checkout@v4	success	2
+52569108896	162656176171	13	Complete job	success	0
+52569108896	162656176341	1	Set up job	success	1
+52569108896	162656176341	2	Run actions/checkout@v4	success	39
+52569108896	162656176341	3	Run ilammy/msvc-dev-cmd@v1	success	5
+52569108896	162656176341	4	Microsoft WARP 1.0.23 and DirectX Agility 1.615.1 for Janblade	success	46
+52569108896	162656176341	5	W3 prepare reference filters and embedded shader bytes	success	9
+52569108896	162656176341	6	W3 source and embedded on separate fresh devices with GBV	success	531
+52569108896	162656176341	12	Post Run actions/checkout@v4	success	2
+52569108896	162656176341	13	Complete job	success	0
+52569392375	162657186136	1	Set up job	success	1
+52569392375	162657186136	2	Run actions/checkout@v4	success	10
+52569392375	162657186136	3	Run ilammy/msvc-dev-cmd@v1	success	5
+52569392375	162657186136	4	Windows eşzamanlı başlatma, yapay aygıt kaybı ve WARP	success	11
+52569392375	162657186136	8	Post Run actions/checkout@v4	success	1
+52569392375	162657186136	9	Complete job	success	0
+52569392375	162657186511	1	Set up job	success	1
+52569392375	162657186511	2	Run actions/checkout@v4	success	12
+52569392375	162657186511	3	Releases 2.1.22	success	10
+52569392375	162657186511	4	Run ilammy/msvc-dev-cmd@v1	success	7
+52569392375	162657186511	5	WARP 1.0.23	success	40
+52569392375	162657186511	6	Classic ve Ex	success	337
+52569392375	162657186511	7	Altı yeni oturum ve ayrı süreç sayaçlarıyla yüz dönüş	failure	996
+52569392375	162657186511	8	Run actions/upload-artifact@v4	success	3
+52569392375	162657186511	16	Post Run actions/checkout@v4	success	2
+52569392375	162657186511	17	Complete job	success	0
+52569392375	162657186555	1	Set up job	success	1
+52569392375	162657186555	2	Run actions/checkout@v4	success	12
+52569392375	162657186555	3	Run if ($PSVersionTable.PSVersion.ToString(2) -ne '5.1') { throw 'PowerShell 5.1' }	success	6
+52569392375	162657186555	6	Post Run actions/checkout@v4	success	1
+52569392375	162657186555	7	Complete job	success	0
+52569392375	162657186582	1	Set up job	success	1
+52569392375	162657186582	2	Run actions/checkout@v4	success	10
+52569392375	162657186582	3	Releases 2.1.22	success	8
+52569392375	162657186582	4	Run ilammy/msvc-dev-cmd@v1	success	5
+52569392375	162657186582	5	WARP 1.0.23	success	38
+52569392375	162657186582	6	Classic ve Ex	success	216
+52569392375	162657186582	7	Altı yeni oturum ve ayrı süreç sayaçlarıyla yüz dönüş	failure	809
+52569392375	162657186582	8	Run actions/upload-artifact@v4	success	1
+52569392375	162657186582	16	Post Run actions/checkout@v4	success	2
+52569392375	162657186582	17	Complete job	success	0
+52569392375	162657186593	1	Set up job	success	1
+52569392375	162657186593	2	Run actions/checkout@v4	success	17
+52569392375	162657186593	3	Releases 2.1.22	success	12
+52569392375	162657186593	4	Run ilammy/msvc-dev-cmd@v1	success	18
+52569392375	162657186593	5	WARP 1.0.23	success	43
+52569392375	162657186593	6	Classic ve Ex	success	257
+52569392375	162657186593	7	Altı yeni oturum ve ayrı süreç sayaçlarıyla yüz dönüş	failure	851
+52569392375	162657186593	8	Run actions/upload-artifact@v4	success	2
+52569392375	162657186593	16	Post Run actions/checkout@v4	success	3
+52569392375	162657186593	17	Complete job	success	0
+52569392404	162657184776	1	Set up job	success	0
+52569392404	162657184776	2	Run actions/checkout@v4	success	6
+52569392404	162657184776	3	Hızlı sınama	success	7
+52569392404	162657184776	4	Run actions/upload-artifact@v4	success	1
+52569392404	162657184776	8	Post Run actions/checkout@v4	success	0
+52569392404	162657184776	9	Complete job	success	0
+52569392404	162657185639	1	Set up job	success	1
+52569392404	162657185639	2	Run actions/checkout@v4	success	6
+52569392404	162657185639	3	Run set -euo pipefail	success	1
+52569392404	162657185639	6	Post Run actions/checkout@v4	success	0
+52569392404	162657185639	7	Complete job	success	0
+52569833629	162658721607	1	Set up job	success	1
+52569833629	162658721607	2	Run actions/checkout@v4	success	35
+52569833629	162658721607	3	Yirmi süreç ve ortak A-B-A	success	28
+52569833629	162658721607	4	Run actions/upload-artifact@v4	success	1
+52569833629	162658721607	8	Post Run actions/checkout@v4	success	0
+52569833629	162658721607	9	Complete job	success	0
+52569833629	162658721836	1	Set up job	success	1
+52569833629	162658721836	2	Run actions/checkout@v4	success	6
+52569833629	162658721836	3	Sabit test bağımlılıkları	success	3
+52569833629	162658721836	4	Dört tohum	success	205
+52569833629	162658721836	5	Run actions/upload-artifact@v4	success	1
+52569833629	162658721836	10	Post Run actions/checkout@v4	success	0
+52569833629	162658721836	11	Complete job	success	0
+52569833629	162658721947	1	Set up job	success	1
+52569833629	162658721947	2	Run actions/checkout@v4	success	6
+52569833629	162658721947	3	Sabit test bağımlılıkları	success	3
+52569833629	162658721947	4	Dört tohum	success	126
+52569833629	162658721947	5	Run actions/upload-artifact@v4	success	1
+52569833629	162658721947	10	Post Run actions/checkout@v4	success	0
+52569833629	162658721947	11	Complete job	success	0
+52569833629	162658721990	1	Set up job	success	1
+52569833629	162658721990	2	Run actions/checkout@v4	success	6
+52569833629	162658721990	3	Hızlı sınama	success	6
+52569833629	162658721990	4	Run actions/upload-artifact@v4	success	1
+52569833629	162658721990	8	Post Run actions/checkout@v4	success	0
+52569833629	162658721990	9	Complete job	success	0
+52569833629	162658722089	1	Set up job	success	2
+52569833629	162658722089	2	Run actions/checkout@v4	success	9
+52569833629	162658722089	3	Run set -euo pipefail	success	23
+52569833629	162658722089	6	Post Run actions/checkout@v4	success	0
+52569833629	162658722089	7	Complete job	success	0
+52569833629	162658722115	1	Set up job	success	0
+52569833629	162658722115	2	Run actions/checkout@v4	success	7
+52569833629	162658722115	3	Sabit test bağımlılıkları	success	3
+52569833629	162658722115	4	Dört tohum	success	53
+52569833629	162658722115	5	Run actions/upload-artifact@v4	success	1
+52569833629	162658722115	10	Post Run actions/checkout@v4	success	0
+52569833629	162658722115	11	Complete job	success	0
+52569833629	162661128426	1	Set up job	success	1
+52569833629	162661128426	2	Run actions/checkout@v4	success	7
+52569833629	162661128426	3	Run actions/download-artifact@v4	success	1
+52569833629	162661128426	4	Aynı SHA ve koşuda 12 dizin	success	2
+52569833629	162661128426	8	Post Run actions/checkout@v4	success	0
+52569833629	162661128426	9	Complete job	success	0
+52569833719	162658721497	1	Set up job	success	1
+52569833719	162658721497	2	Run actions/checkout@v4	success	7
+52569833719	162658721497	3	Run set -euo pipefail	success	30
+52569833719	162658721497	6	Post Run actions/checkout@v4	success	0
+52569833719	162658721497	7	Complete job	success	0
+52569833719	162658721968	1	Set up job	success	1
+52569833719	162658721968	2	Run actions/checkout@v4	success	6
+52569833719	162658721968	3	Özgün envanter, dosya, adımlar ve önceki değerlendirmeler	success	12
+52569833719	162658721968	4	Özgün okuyucuda ek tohum için karşı örnek	success	1
+52569833719	162658721968	5	Aynı tarihsel üç makbuza yeni denetleyici ile uyum kontrolü	success	5
+52569833719	162658721968	10	Post Run actions/checkout@v4	success	0
+52569833719	162658721968	11	Complete job	success	0
+52570332277	162660433863	1	Set up job	success	1
+52570332277	162660433863	2	Run actions/checkout@v4	success	6
+52570332277	162660433863	3	Hızlı sınama	success	4
+52570332277	162660433863	4	Run actions/upload-artifact@v4	success	1
+52570332277	162660433863	8	Post Run actions/checkout@v4	success	1
+52570332277	162660433863	9	Complete job	success	0
+52570332277	162660434220	1	Set up job	success	0
+52570332277	162660434220	2	Run actions/checkout@v4	success	6
+52570332277	162660434220	3	Run set -euo pipefail	success	19
+52570332277	162660434220	6	Post Run actions/checkout@v4	success	0
+52570332277	162660434220	7	Complete job	success	0
+52570332371	162660433824	1	Set up job	success	1
+52570332371	162660433824	2	Run actions/checkout@v4	success	12
+52570332371	162660433824	3	Run ilammy/msvc-dev-cmd@v1	success	7
+52570332371	162660433824	4	OpenGL yazılım pencereleri	failure	27
+52570332371	162660433824	8	Post Run actions/checkout@v4	success	2
+52570332371	162660433824	9	Complete job	success	0
+52570332371	162660434169	1	Set up job	success	1
+52570332371	162660434169	2	Run actions/checkout@v4	success	10
+52570332371	162660434169	3	Run ilammy/msvc-dev-cmd@v1	success	8
+52570332371	162660434169	4	OpenGL yazılım pencereleri	success	129
+52570332371	162660434169	8	Post Run actions/checkout@v4	success	2
+52570332371	162660434169	9	Complete job	success	0
+52570332371	162660434283	1	Set up job	success	2
+52570332371	162660434283	2	Run actions/checkout@v4	success	46
+52570332371	162660434283	3	Run ilammy/msvc-dev-cmd@v1	success	6
+52570332371	162660434283	4	Aynı renk ve ton sınaması	success	73
+52570332371	162660434283	5	Run actions/upload-artifact@v4	success	1
+52570332371	162660434283	10	Post Run actions/checkout@v4	success	2
+52570332371	162660434283	11	Complete job	success	0
+52570445625	162660835911	1	Set up job	success	1
+52570445625	162660835911	2	Run actions/checkout@v4	success	7
+52570445625	162660835911	3	Run set -euo pipefail	success	19
+52570445625	162660835911	6	Post Run actions/checkout@v4	success	0
+52570445625	162660835911	7	Complete job	success	0
+52570445625	162660836561	1	Set up job	success	2
+52570445625	162660836561	2	Run actions/checkout@v4	success	7
+52570445625	162660836561	3	Hızlı sınama	success	7
+52570445625	162660836561	4	Run actions/upload-artifact@v4	success	1
+52570445625	162660836561	8	Post Run actions/checkout@v4	success	0
+52570445625	162660836561	9	Complete job	success	0
+52570445805	162660833981	1	Set up job	success	1
+52570445805	162660833981	2	Run actions/checkout@v4	success	5
+52570445805	162660833981	3	Run actions/checkout@v4	success	6
+52570445805	162660833981	4	Sanal saat ve sürücü istekleri	failure	2
+52570445805	162660833981	5	Run actions/upload-artifact@v4	success	1
+52570445805	162660833981	9	Post Run actions/checkout@v4	success	1
+52570445805	162660833981	10	Post Run actions/checkout@v4	success	0
+52570445805	162660833981	11	Complete job	success	0
+52570445805	162660834724	1	Set up job	success	2
+52570445805	162660834724	2	Run actions/checkout@v4	success	7
+52570445805	162660834724	3	Run actions/checkout@v4	success	4
+52570445805	162660834724	4	Sanal saat ve sürücü istekleri	failure	5
+52570445805	162660834724	5	Run actions/upload-artifact@v4	success	1
+52570445805	162660834724	9	Post Run actions/checkout@v4	success	0
+52570445805	162660834724	10	Post Run actions/checkout@v4	success	1
+52570445805	162660834724	11	Complete job	success	0
+52570738040	162661845572	1	Set up job	success	2
+52570738040	162661845572	2	Run actions/checkout@v4	success	10
+52570738040	162661845572	3	Hızlı sınama	success	7
+52570738040	162661845572	4	Run actions/upload-artifact@v4	success	0
+52570738040	162661845572	8	Post Run actions/checkout@v4	success	1
+52570738040	162661845572	9	Complete job	success	0
+52570738040	162661846208	1	Set up job	success	1
+52570738040	162661846208	2	Run actions/checkout@v4	success	6
+52570738040	162661846208	3	Run set -euo pipefail	success	19
+52570738040	162661846208	6	Post Run actions/checkout@v4	success	0
+52570738040	162661846208	7	Complete job	success	0
+52570738267	162661845949	1	Set up job	success	1
+52570738267	162661845949	2	Run actions/checkout@v4	success	12
+52570738267	162661845949	3	Run ilammy/msvc-dev-cmd@v1	success	6
+52570738267	162661845949	4	Özgün çekirdek ve bağımsız uygulama	success	18
+52570738267	162661845949	5	Windows sistemi, menü kapalı ve otomatik	failure	11
+52570738267	162661845949	10	Post Run actions/checkout@v4	success	2
+52570738267	162661845949	11	Complete job	success	0
+52570738267	162661846303	1	Set up job	success	1
+52570738267	162661846303	2	Run actions/checkout@v4	success	13
+52570738267	162661846303	3	Run ilammy/msvc-dev-cmd@v1	success	8
+52570738267	162661846303	4	Özgün çekirdek ve bağımsız uygulama	success	20
+52570738267	162661846303	5	Windows sistemi, menü kapalı ve otomatik	failure	10
+52570738267	162661846303	10	Post Run actions/checkout@v4	success	2
+52570738267	162661846303	11	Complete job	success	0
+52571594563	162664847586	1	Set up job	success	2
+52571594563	162664847586	2	Run actions/checkout@v4	success	9
+52571594563	162664847586	3	Hızlı sınama	success	7
+52571594563	162664847586	4	Run actions/upload-artifact@v4	success	2
+52571594563	162664847586	8	Post Run actions/checkout@v4	success	0
+52571594563	162664847586	9	Complete job	success	0
+52571594563	162664848077	1	Set up job	success	1
+52571594563	162664848077	2	Run actions/checkout@v4	success	6
+52571594563	162664848077	3	Run set -euo pipefail	success	20
+52571594563	162664848077	6	Post Run actions/checkout@v4	success	0
+52571594563	162664848077	7	Complete job	success	0
+52571594983	162664848108	1	Set up job	success	1
+52571594983	162664848108	2	Run actions/checkout@v4	success	34
+52571594983	162664848108	3	Run ilammy/msvc-dev-cmd@v1	success	4
+52571594983	162664848108	4	Run tools\warp214-agility.ps1	success	26
+52571594983	162664848108	5	İki sürücü ile aynı kaynak sırası	success	68
+52571594983	162664848108	10	Post Run actions/checkout@v4	success	2
+52571594983	162664848108	11	Complete job	success	0
+52572532048	162668103244	1	Set up job	success	1
+52572532048	162668103244	2	Run actions/checkout@v4	success	4
+52572532048	162668103244	3	Hızlı sınama	success	5
+52572532048	162668103244	4	Run actions/upload-artifact@v4	success	1
+52572532048	162668103244	8	Post Run actions/checkout@v4	success	0
+52572532048	162668103244	9	Complete job	success	0
+52572532048	162668103690	1	Set up job	success	0
+52572532048	162668103690	2	Run actions/checkout@v4	success	6
+52572532048	162668103690	3	Run set -euo pipefail	success	19
+52572532048	162668103690	6	Post Run actions/checkout@v4	success	0
+52572532048	162668103690	7	Complete job	success	0
+52572532076	162668103521	1	Set up job	success	1
+52572532076	162668103521	2	Run actions/checkout@v4	success	8
+52572532076	162668103521	3	Bağımsız 2.1.21 kontrol ZIP	success	10
+52572532076	162668103521	4	Releases 2.1.22	skipped	0
+52572532076	162668103521	5	Run ilammy/msvc-dev-cmd@v1	success	5
+52572532076	162668103521	6	WARP 1.0.23	success	34
+52572532076	162668103521	7	Classic ve Ex	success	231
+52572532076	162668103521	8	Altı yeni oturum ve ayrı süreç sayaçlarıyla yüz dönüş	failure	439
+52572532076	162668103521	9	Run actions/upload-artifact@v4	success	1
+52572532076	162668103521	18	Post Run actions/checkout@v4	success	2
+52572532076	162668103521	19	Complete job	success	0
+52572532076	162668103966	1	Set up job	success	2
+52572532076	162668103966	2	Run actions/checkout@v4	success	10
+52572532076	162668103966	3	Bağımsız 2.1.21 kontrol ZIP	success	11
+52572532076	162668103966	4	Releases 2.1.22	skipped	0
+52572532076	162668103966	5	Run ilammy/msvc-dev-cmd@v1	success	5
+52572532076	162668103966	6	WARP 1.0.23	success	73
+52572532076	162668103966	7	Classic ve Ex	success	271
+52572532076	162668103966	8	Altı yeni oturum ve ayrı süreç sayaçlarıyla yüz dönüş	failure	448
+52572532076	162668103966	9	Run actions/upload-artifact@v4	success	1
+52572532076	162668103966	18	Post Run actions/checkout@v4	success	2
+52572532076	162668103966	19	Complete job	success	0
+52572532076	162668103983	1	Set up job	success	1
+52572532076	162668103983	2	Run actions/checkout@v4	success	9
+52572532076	162668103983	3	Bağımsız 2.1.21 kontrol ZIP	success	9
+52572532076	162668103983	4	Releases 2.1.22	skipped	0
+52572532076	162668103983	5	Run ilammy/msvc-dev-cmd@v1	success	5
+52572532076	162668103983	6	WARP 1.0.23	success	39
+52572532076	162668103983	7	Classic ve Ex	success	321
+52572532076	162668103983	8	Altı yeni oturum ve ayrı süreç sayaçlarıyla yüz dönüş	failure	1146
+52572532076	162668103983	9	Run actions/upload-artifact@v4	success	1
+52572532076	162668103983	18	Post Run actions/checkout@v4	success	2
+52572532076	162668103983	19	Complete job	success	0
+52572532076	162668104113	1	Set up job	success	1
+52572532076	162668104113	2	Run actions/checkout@v4	success	10
+52572532076	162668104113	3	Run ilammy/msvc-dev-cmd@v1	success	15
+52572532076	162668104113	4	Windows eşzamanlı başlatma, yapay aygıt kaybı ve WARP	success	13
+52572532076	162668104113	8	Post Run actions/checkout@v4	success	1
+52572532076	162668104113	9	Complete job	success	0
+52572532076	162668104183	1	Set up job	success	0
+52572532076	162668104183	2	Run actions/checkout@v4	success	10
+52572532076	162668104183	3	Run if ($PSVersionTable.PSVersion.ToString(2) -ne '5.1') { throw 'PowerShell 5.1' }	success	5
+52572532076	162668104183	6	Post Run actions/checkout@v4	success	2
+52572532076	162668104183	7	Complete job	success	0
+52573237825	162670551657	1	Set up job	success	1
+52573237825	162670551657	2	Run actions/checkout@v4	success	11
+52573237825	162670551657	3	Run ilammy/msvc-dev-cmd@v1	success	5
+52573237825	162670551657	4	Windows eşzamanlı başlatma, yapay aygıt kaybı ve WARP	success	16
+52573237825	162670551657	8	Post Run actions/checkout@v4	success	2
+52573237825	162670551657	9	Complete job	success	0
+52573237825	162670552154	1	Set up job	success	1
+52573237825	162670552154	2	Run actions/checkout@v4	success	11
+52573237825	162670552154	3	Bağımsız 2.1.21 kontrol ZIP	skipped	0
+52573237825	162670552154	4	Releases 2.1.22	success	8
+52573237825	162670552154	5	Run ilammy/msvc-dev-cmd@v1	success	6
+52573237825	162670552154	6	WARP 1.0.23	success	37
+52573237825	162670552154	7	Classic ve Ex	skipped	0
+52573237825	162670552154	8	Ayrı süreç sayaçlarıyla yüz dönüş	success	1277
+52573237825	162670552154	9	Run actions/upload-artifact@v4	success	1
+52573237825	162670552154	18	Post Run actions/checkout@v4	success	1
+52573237825	162670552154	19	Complete job	success	0
+52573237825	162670552160	1	Set up job	success	1
+52573237825	162670552160	2	Run actions/checkout@v4	success	12
+52573237825	162670552160	3	Bağımsız 2.1.21 kontrol ZIP	skipped	0
+52573237825	162670552160	4	Releases 2.1.22	success	11
+52573237825	162670552160	5	Run ilammy/msvc-dev-cmd@v1	success	7
+52573237825	162670552160	6	WARP 1.0.23	success	53
+52573237825	162670552160	7	Classic ve Ex	skipped	0
+52573237825	162670552160	8	Ayrı süreç sayaçlarıyla yüz dönüş	success	1302
+52573237825	162670552160	9	Run actions/upload-artifact@v4	success	1
+52573237825	162670552160	18	Post Run actions/checkout@v4	success	2
+52573237825	162670552160	19	Complete job	success	0
+52573237825	162670552184	1	Set up job	success	0
+52573237825	162670552184	2	Run actions/checkout@v4	success	12
+52573237825	162670552184	3	Run if ($PSVersionTable.PSVersion.ToString(2) -ne '5.1') { throw 'PowerShell 5.1' }	success	5
+52573237825	162670552184	6	Post Run actions/checkout@v4	success	2
+52573237825	162670552184	7	Complete job	success	0
+52573237825	162670552210	1	Set up job	success	1
+52573237825	162670552210	2	Run actions/checkout@v4	success	13
+52573237825	162670552210	3	Bağımsız 2.1.21 kontrol ZIP	success	13
+52573237825	162670552210	4	Releases 2.1.22	skipped	0
+52573237825	162670552210	5	Run ilammy/msvc-dev-cmd@v1	success	6
+52573237825	162670552210	6	WARP 1.0.23	success	64
+52573237825	162670552210	7	Classic ve Ex	skipped	0
+52573237825	162670552210	8	Ayrı süreç sayaçlarıyla yüz dönüş	success	1204
+52573237825	162670552210	9	Run actions/upload-artifact@v4	success	2
+52573237825	162670552210	18	Post Run actions/checkout@v4	success	1
+52573237825	162670552210	19	Complete job	success	0
+52573237825	162670552282	1	Set up job	success	1
+52573237825	162670552282	2	Run actions/checkout@v4	success	13
+52573237825	162670552282	3	Bağımsız 2.1.21 kontrol ZIP	success	14
+52573237825	162670552282	4	Releases 2.1.22	skipped	0
+52573237825	162670552282	5	Run ilammy/msvc-dev-cmd@v1	success	7
+52573237825	162670552282	6	WARP 1.0.23	success	82
+52573237825	162670552282	7	Classic ve Ex	skipped	0
+52573237825	162670552282	8	Ayrı süreç sayaçlarıyla yüz dönüş	success	1185
+52573237825	162670552282	9	Run actions/upload-artifact@v4	success	1
+52573237825	162670552282	18	Post Run actions/checkout@v4	success	2
+52573237825	162670552282	19	Complete job	success	0
+52573237825	162670552288	1	Set up job	success	1
+52573237825	162670552288	2	Run actions/checkout@v4	success	9
+52573237825	162670552288	3	Bağımsız 2.1.21 kontrol ZIP	skipped	0
+52573237825	162670552288	4	Releases 2.1.22	success	8
+52573237825	162670552288	5	Run ilammy/msvc-dev-cmd@v1	success	5
+52573237825	162670552288	6	WARP 1.0.23	success	37
+52573237825	162670552288	7	Classic ve Ex	skipped	0
+52573237825	162670552288	8	Ayrı süreç sayaçlarıyla yüz dönüş	success	901
+52573237825	162670552288	9	Run actions/upload-artifact@v4	success	0
+52573237825	162670552288	18	Post Run actions/checkout@v4	success	2
+52573237825	162670552288	19	Complete job	success	0
+52573237825	162670552326	1	Set up job	success	1
+52573237825	162670552326	2	Run actions/checkout@v4	success	13
+52573237825	162670552326	3	Bağımsız 2.1.21 kontrol ZIP	success	14
+52573237825	162670552326	4	Releases 2.1.22	skipped	0
+52573237825	162670552326	5	Run ilammy/msvc-dev-cmd@v1	success	6
+52573237825	162670552326	6	WARP 1.0.23	success	77
+52573237825	162670552326	7	Classic ve Ex	skipped	0
+52573237825	162670552326	8	Ayrı süreç sayaçlarıyla yüz dönüş	success	1071
+52573237825	162670552326	9	Run actions/upload-artifact@v4	success	1
+52573237825	162670552326	18	Post Run actions/checkout@v4	success	2
+52573237825	162670552326	19	Complete job	success	0
+52573237837	162670552573	1	Set up job	success	2
+52573237837	162670552573	2	Run actions/checkout@v4	success	7
+52573237837	162670552573	3	Run set -euo pipefail	success	23
+52573237837	162670552573	6	Post Run actions/checkout@v4	success	0
+52573237837	162670552573	7	Complete job	success	1
+52573237837	162670553200	1	Set up job	success	5
+52573237837	162670553200	2	Run actions/checkout@v4	success	6
+52573237837	162670553200	3	Hızlı sınama	success	11
+52573237837	162670553200	4	Run actions/upload-artifact@v4	success	2
+52573237837	162670553200	8	Post Run actions/checkout@v4	success	0
+52573237837	162670553200	9	Complete job	success	0
+52573804107	162672524168	1	Set up job	success	1
+52573804107	162672524168	2	Run actions/checkout@v4	success	4
+52573804107	162672524168	3	Hızlı sınama	success	4
+52573804107	162672524168	4	Run actions/upload-artifact@v4	success	1
+52573804107	162672524168	8	Post Run actions/checkout@v4	success	0
+52573804107	162672524168	9	Complete job	success	0
+52573804107	162672524746	1	Set up job	success	1
+52573804107	162672524746	2	Run actions/checkout@v4	success	46
+52573804107	162672524746	3	Yirmi süreç ve ortak A-B-A	success	22
+52573804107	162672524746	4	Run actions/upload-artifact@v4	success	2
+52573804107	162672524746	8	Post Run actions/checkout@v4	success	1
+52573804107	162672524746	9	Complete job	success	0
+52573804107	162672525057	1	Set up job	success	1
+52573804107	162672525057	2	Run actions/checkout@v4	success	7
+52573804107	162672525057	3	Run set -euo pipefail	success	20
+52573804107	162672525057	6	Post Run actions/checkout@v4	success	0
+52573804107	162672525057	7	Complete job	success	0
+52573804107	162672525117	1	Set up job	success	0
+52573804107	162672525117	2	Run actions/checkout@v4	success	5
+52573804107	162672525117	3	Sabit test bağımlılıkları	success	4
+52573804107	162672525117	4	Dört tohum	success	160
+52573804107	162672525117	5	Run actions/upload-artifact@v4	success	2
+52573804107	162672525117	10	Post Run actions/checkout@v4	success	0
+52573804107	162672525117	11	Complete job	success	0
+52573804107	162672525217	1	Set up job	success	1
+52573804107	162672525217	2	Run actions/checkout@v4	success	5
+52573804107	162672525217	3	Sabit test bağımlılıkları	success	4
+52573804107	162672525217	4	Dört tohum	success	64
+52573804107	162672525217	5	Run actions/upload-artifact@v4	success	2
+52573804107	162672525217	10	Post Run actions/checkout@v4	success	0
+52573804107	162672525217	11	Complete job	success	0
+52573804107	162672525307	1	Set up job	success	0
+52573804107	162672525307	2	Run actions/checkout@v4	success	5
+52573804107	162672525307	3	Sabit test bağımlılıkları	success	4
+52573804107	162672525307	4	Dört tohum	success	111
+52573804107	162672525307	5	Run actions/upload-artifact@v4	success	1
+52573804107	162672525307	10	Post Run actions/checkout@v4	success	0
+52573804107	162672525307	11	Complete job	success	1
+52573804107	162674417197	1	Set up job	success	2
+52573804107	162674417197	2	Run actions/checkout@v4	success	7
+52573804107	162674417197	3	Run actions/download-artifact@v4	success	1
+52573804107	162674417197	4	Aynı SHA ve koşuda 12 dizin	success	2
+52573804107	162674417197	8	Post Run actions/checkout@v4	success	0
+52573804107	162674417197	9	Complete job	success	0
+52574606818	162675334698	1	Set up job	success	1
+52574606818	162675334698	2	Run actions/checkout@v4	success	4
+52574606818	162675334698	3	Run set -euo pipefail	success	16
+52574606818	162675334698	6	Post Run actions/checkout@v4	success	0
+52574606818	162675334698	7	Complete job	success	0
+52574606818	162675335234	1	Set up job	success	1
+52574606818	162675335234	2	Run actions/checkout@v4	success	5
+52574606818	162675335234	3	Hızlı sınama	success	8
+52574606818	162675335234	4	Run actions/upload-artifact@v4	success	1
+52574606818	162675335234	8	Post Run actions/checkout@v4	success	0
+52574606818	162675335234	9	Complete job	success	0
+52574606862	162675336857	1	Set up job	success	1
+52574606862	162675336857	2	Run actions/checkout@v4	success	10
+52574606862	162675336857	3	Run ilammy/msvc-dev-cmd@v1	success	6
+52574606862	162675336857	4	Yalıtılmış WARP istemcisi	success	12
+52574606862	162675336857	5	Doğrulanmış tam kurulum	success	46
+52574606862	162675336857	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	success	1801
+52574606862	162675336857	7	Mevcut kayıtta etkinlik belirteçleri	success	1
+52574606862	162675336857	8	Run actions/upload-artifact@v4	success	1
+52574606862	162675336857	16	Post Run actions/checkout@v4	success	2
+52574606862	162675336857	17	Complete job	success	0
+52574606862	162675337240	1	Set up job	success	1
+52574606862	162675337240	2	Run actions/checkout@v4	success	10
+52574606862	162675337240	3	Run ilammy/msvc-dev-cmd@v1	success	6
+52574606862	162675337240	4	Yalıtılmış WARP istemcisi	success	10
+52574606862	162675337240	5	Doğrulanmış tam kurulum	success	26
+52574606862	162675337240	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	success	1801
+52574606862	162675337240	7	Mevcut kayıtta etkinlik belirteçleri	success	1
+52574606862	162675337240	8	Run actions/upload-artifact@v4	success	1
+52574606862	162675337240	16	Post Run actions/checkout@v4	success	1
+52574606862	162675337240	17	Complete job	success	0
+52574606862	162675337333	1	Set up job	success	1
+52574606862	162675337333	2	Run actions/checkout@v4	success	12
+52574606862	162675337333	3	Run ilammy/msvc-dev-cmd@v1	success	6
+52574606862	162675337333	4	Yalıtılmış WARP istemcisi	success	13
+52574606862	162675337333	5	Doğrulanmış tam kurulum	failure	43
+52574606862	162675337333	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	skipped	0
+52574606862	162675337333	7	Mevcut kayıtta etkinlik belirteçleri	success	1
+52574606862	162675337333	8	Run actions/upload-artifact@v4	failure	0
+52574606862	162675337333	16	Post Run actions/checkout@v4	success	2
+52574606862	162675337333	17	Complete job	success	0
+52574606862	162675337341	1	Set up job	success	1
+52574606862	162675337341	2	Run actions/checkout@v4	success	13
+52574606862	162675337341	3	Run ilammy/msvc-dev-cmd@v1	success	6
+52574606862	162675337341	4	Yalıtılmış WARP istemcisi	success	12
+52574606862	162675337341	5	Doğrulanmış tam kurulum	success	47
+52574606862	162675337341	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	success	1807
+52574606862	162675337341	7	Mevcut kayıtta etkinlik belirteçleri	success	0
+52574606862	162675337341	8	Run actions/upload-artifact@v4	success	1
+52574606862	162675337341	16	Post Run actions/checkout@v4	success	2
+52574606862	162675337341	17	Complete job	success	0
+52574606862	162675337443	1	Set up job	success	1
+52574606862	162675337443	2	Run actions/checkout@v4	success	9
+52574606862	162675337443	3	Run ilammy/msvc-dev-cmd@v1	success	5
+52574606862	162675337443	4	Yalıtılmış WARP istemcisi	success	8
+52574606862	162675337443	5	Doğrulanmış tam kurulum	skipped	0
+52574606862	162675337443	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	success	1801
+52574606862	162675337443	7	Mevcut kayıtta etkinlik belirteçleri	skipped	0
+52574606862	162675337443	8	Run actions/upload-artifact@v4	success	1
+52574606862	162675337443	16	Post Run actions/checkout@v4	success	2
+52574606862	162675337443	17	Complete job	success	0
+52574606862	162675337460	1	Set up job	success	1
+52574606862	162675337460	2	Run actions/checkout@v4	success	12
+52574606862	162675337460	3	Run ilammy/msvc-dev-cmd@v1	success	6
+52574606862	162675337460	4	Yalıtılmış WARP istemcisi	success	13
+52574606862	162675337460	5	Doğrulanmış tam kurulum	failure	29
+52574606862	162675337460	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	skipped	0
+52574606862	162675337460	7	Mevcut kayıtta etkinlik belirteçleri	success	0
+52574606862	162675337460	8	Run actions/upload-artifact@v4	failure	1
+52574606862	162675337460	16	Post Run actions/checkout@v4	success	1
+52574606862	162675337460	17	Complete job	success	0
+52574606862	162675337465	1	Set up job	success	2
+52574606862	162675337465	2	Run actions/checkout@v4	success	10
+52574606862	162675337465	3	Run ilammy/msvc-dev-cmd@v1	success	6
+52574606862	162675337465	4	Yalıtılmış WARP istemcisi	success	13
+52574606862	162675337465	5	Doğrulanmış tam kurulum	success	25
+52574606862	162675337465	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	success	1802
+52574606862	162675337465	7	Mevcut kayıtta etkinlik belirteçleri	success	0
+52574606862	162675337465	8	Run actions/upload-artifact@v4	success	1
+52574606862	162675337465	16	Post Run actions/checkout@v4	success	1
+52574606862	162675337465	17	Complete job	success	0
+52574606862	162675337514	1	Set up job	success	2
+52574606862	162675337514	2	Run actions/checkout@v4	success	11
+52574606862	162675337514	3	Run ilammy/msvc-dev-cmd@v1	success	6
+52574606862	162675337514	4	Yalıtılmış WARP istemcisi	success	12
+52574606862	162675337514	5	Doğrulanmış tam kurulum	skipped	0
+52574606862	162675337514	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	success	1802
+52574606862	162675337514	7	Mevcut kayıtta etkinlik belirteçleri	skipped	0
+52574606862	162675337514	8	Run actions/upload-artifact@v4	success	1
+52574606862	162675337514	16	Post Run actions/checkout@v4	success	2
+52574606862	162675337514	17	Complete job	success	0
+52574606862	162675337874	1	Set up job	success	1
+52574606862	162675337874	2	Run actions/checkout@v4	success	12
+52574606862	162675337874	3	Run ilammy/msvc-dev-cmd@v1	success	5
+52574606862	162675337874	4	Yalıtılmış WARP istemcisi	success	11
+52574606862	162675337874	5	Doğrulanmış tam kurulum	success	48
+52574606862	162675337874	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	success	1801
+52574606862	162675337874	7	Mevcut kayıtta etkinlik belirteçleri	success	1
+52574606862	162675337874	8	Run actions/upload-artifact@v4	success	1
+52574606862	162675337874	16	Post Run actions/checkout@v4	success	2
+52574606862	162675337874	17	Complete job	success	0
+52574813522	162676071968	1	Set up job	success	1
+52574813522	162676071968	2	Run actions/checkout@v4	success	42
+52574813522	162676071968	3	Yirmi süreç ve ortak A-B-A	success	28
+52574813522	162676071968	4	Run actions/upload-artifact@v4	success	2
+52574813522	162676071968	8	Post Run actions/checkout@v4	success	0
+52574813522	162676071968	9	Complete job	success	0
+52574813522	162676072221	1	Set up job	success	1
+52574813522	162676072221	2	Run actions/checkout@v4	success	5
+52574813522	162676072221	3	Sabit test bağımlılıkları	success	3
+52574813522	162676072221	4	Dört tohum	success	123
+52574813522	162676072221	5	Run actions/upload-artifact@v4	success	1
+52574813522	162676072221	10	Post Run actions/checkout@v4	success	0
+52574813522	162676072221	11	Complete job	success	0
+52574813522	162676072444	1	Set up job	success	1
+52574813522	162676072444	2	Run actions/checkout@v4	success	8
+52574813522	162676072444	3	Hızlı sınama	success	8
+52574813522	162676072444	4	Run actions/upload-artifact@v4	success	1
+52574813522	162676072444	8	Post Run actions/checkout@v4	success	0
+52574813522	162676072444	9	Complete job	success	0
+52574813522	162676072622	1	Set up job	success	1
+52574813522	162676072622	2	Run actions/checkout@v4	success	4
+52574813522	162676072622	3	Sabit test bağımlılıkları	success	3
+52574813522	162676072622	4	Dört tohum	success	52
+52574813522	162676072622	5	Run actions/upload-artifact@v4	success	1
+52574813522	162676072622	10	Post Run actions/checkout@v4	success	0
+52574813522	162676072622	11	Complete job	success	0
+52574813522	162676072636	1	Set up job	success	2
+52574813522	162676072636	2	Run actions/checkout@v4	success	8
+52574813522	162676072636	3	Run set -euo pipefail	success	20
+52574813522	162676072636	6	Post Run actions/checkout@v4	success	0
+52574813522	162676072636	7	Complete job	success	0
+52574813522	162676072843	1	Set up job	success	1
+52574813522	162676072843	2	Run actions/checkout@v4	success	4
+52574813522	162676072843	3	Sabit test bağımlılıkları	success	3
+52574813522	162676072843	4	Dört tohum	success	134
+52574813522	162676072843	5	Run actions/upload-artifact@v4	success	1
+52574813522	162676072843	10	Post Run actions/checkout@v4	success	0
+52574813522	162676072843	11	Complete job	success	0
+52574813522	162678725139	1	Set up job	success	2
+52574813522	162678725139	2	Run actions/checkout@v4	success	5
+52574813522	162678725139	3	Run actions/download-artifact@v4	success	1
+52574813522	162678725139	4	Aynı SHA ve koşuda 12 dizin	success	1
+52574813522	162678725139	8	Post Run actions/checkout@v4	success	0
+52574813522	162678725139	9	Complete job	success	0
+52574928052	162676488247	1	Set up job	success	1
+52574928052	162676488247	2	Run actions/checkout@v4	success	12
+52574928052	162676488247	3	Run ilammy/msvc-dev-cmd@v1	success	6
+52574928052	162676488247	4	Yalıtılmış WARP istemcisi	success	11
+52574928052	162676488247	5	Doğrulanmış tam kurulum	success	24
+52574928052	162676488247	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	success	1801
+52574928052	162676488247	7	Mevcut kayıtta etkinlik belirteçleri	success	1
+52574928052	162676488247	8	Run actions/upload-artifact@v4	success	1
+52574928052	162676488247	16	Post Run actions/checkout@v4	success	1
+52574928052	162676488247	17	Complete job	success	1
+52574928052	162676488806	1	Set up job	success	1
+52574928052	162676488806	2	Run actions/checkout@v4	success	10
+52574928052	162676488806	3	Run ilammy/msvc-dev-cmd@v1	success	5
+52574928052	162676488806	4	Yalıtılmış WARP istemcisi	success	10
+52574928052	162676488806	5	Doğrulanmış tam kurulum	success	35
+52574928052	162676488806	6	Tek süreçte sabit yük 120 dk veya değişken yük 30 dk	success	1801
+52574928052	162676488806	7	Mevcut kayıtta etkinlik belirteçleri	success	0
+52574928052	162676488806	8	Run actions/upload-artifact@v4	success	1
+52574928052	162676488806	16	Post Run actions/checkout@v4	success	2
+52574928052	162676488806	17	Complete job	success	0
+52574928080	162676488274	1	Set up job	success	1
+52574928080	162676488274	2	Run actions/checkout@v4	success	4
+52574928080	162676488274	3	Run set -euo pipefail	success	21
+52574928080	162676488274	6	Post Run actions/checkout@v4	success	0
+52574928080	162676488274	7	Complete job	success	0
+52574928080	162676488755	1	Set up job	success	0
+52574928080	162676488755	2	Run actions/checkout@v4	success	4
+52574928080	162676488755	3	Hızlı sınama	success	5
+52574928080	162676488755	4	Run actions/upload-artifact@v4	success	1
+52574928080	162676488755	8	Post Run actions/checkout@v4	success	0
+52574928080	162676488755	9	Complete job	success	0

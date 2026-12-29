@@ -1,0 +1,330 @@
+durum	eklenen	çıkan	yol	sınıf	alan	alanla ilgili kanıt veya test	sınır
+M	2	1	.gitattributes	derleme ve paket	kaynak düzeni, derleme, shader, paketleme	52541181277 derleme ve ZIP doğrulama	Yeni paket oluşturulmadı
+A	98	0	.github/workflows/deney222.yml	test	CI ve doğrulama	denetim.jsonl, check_run, denetim_kapi	Geçmiş koşu ile yeni makbuz ayrı
+M	257	50	.github/workflows/lemmylevni-2.yml	test	CI ve doğrulama	denetim.jsonl, check_run, denetim_kapi	Geçmiş koşu ile yeni makbuz ayrı
+M	1	2	INSTALL-DLSSNR.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+M	2	11	OptiScaler.ini	ürün	ayar kaydı ve yükleme	menu_round222, locale_round222, inventory_status222	Gerçek oyun yereli yok, AYAR-01
+M	92	27	OptiScaler/Config.cpp	ürün	ayar kaydı ve yükleme	menu_round222, locale_round222, inventory_status222	Gerçek oyun yereli yok, AYAR-01
+M	44	5	OptiScaler/Config.h	ürün	ayar kaydı ve yükleme	menu_round222, locale_round222, inventory_status222	Gerçek oyun yereli yok, AYAR-01
+M	3	1	OptiScaler/Logger.cpp	ürün	başlatma ve günlük	stability222, stability_win222, acilis217	Yapay aygıt kaybı
+M	10	1	OptiScaler/OptiScaler.vcxproj	derleme ve paket	kaynak düzeni, derleme, shader, paketleme	52541181277 derleme ve ZIP doğrulama	Yeni paket oluşturulmadı
+M	29	1	OptiScaler/OptiScaler.vcxproj.filters	derleme ve paket	kaynak düzeni, derleme, shader, paketleme	52541181277 derleme ve ZIP doğrulama	Yeni paket oluşturulmadı
+M	72	23	OptiScaler/Util.cpp	ürün	aygıt tanıma ve yardımcılar	aco_recovery222, rdna4_modes219, acilis217	RX 9070 XT ve tüm dallar ölçülemedi
+M	14	9	OptiScaler/Util.h	ürün	aygıt tanıma ve yardımcılar	aco_recovery222, rdna4_modes219, acilis217	RX 9070 XT ve tüm dallar ölçülemedi
+M	79	81	OptiScaler/dllmain.cpp	ürün	başlatma ve günlük	stability222, stability_win222, acilis217	Yapay aygıt kaybı
+M	278	103	OptiScaler/dlssnr/DlssNr_Menu.cpp	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+A	163	0	OptiScaler/dlssnr/Status222.h	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	236	87	OptiScaler/dlssnr/amd/AmdBridge.cpp	ürün	NR köprü ve kuyruk	bridge221, memory213, nr_overlap222, lifetime217	Gerçek sürücü gecikmesi ve nesne sayısı yok
+M	6	0	OptiScaler/dlssnr/amd/AmdBridge.h	ürün	NR köprü ve kuyruk	bridge221, memory213, nr_overlap222, lifetime217	Gerçek sürücü gecikmesi ve nesne sayısı yok
+M	19	2	OptiScaler/dlssnr/amd/AmdPreSr.h	ürün	NR köprü ve kuyruk	bridge221, memory213, nr_overlap222, lifetime217	Gerçek sürücü gecikmesi ve nesne sayısı yok
+M	43	14	OptiScaler/dlssnr/amd/AwaitingListTracker.h	ürün	NR köprü ve kuyruk	bridge221, memory213, nr_overlap222, lifetime217	Gerçek sürücü gecikmesi ve nesne sayısı yok
+A	596	0	OptiScaler/dlssnr/amd/BoilFilter.h	ürün	Boiling ve #503	boil_filter222, boil_pass222, ghost503_runtime, depth503, W3	Gerçek Silver Optimized ve oyun yok
+A	199	0	OptiScaler/dlssnr/amd/BoilPass.h	ürün	Boiling ve #503	boil_filter222, boil_pass222, ghost503_runtime, depth503, W3	Gerçek Silver Optimized ve oyun yok
+A	93	0	OptiScaler/dlssnr/amd/Divider222.h	ürün	iç ızgara ve kopya	foveation210, divider222_warp	Gerçek CoD2 ağı ölçülemedi
+A	64	0	OptiScaler/dlssnr/amd/DividerCopy222.h	ürün	iç ızgara ve kopya	foveation210, divider222_warp	Gerçek CoD2 ağı ölçülemedi
+A	36	0	OptiScaler/dlssnr/amd/DividerMenu222.h	ürün	iç ızgara ve kopya	foveation210, divider222_warp	Gerçek CoD2 ağı ölçülemedi
+M	34	4	OptiScaler/dlssnr/amd/Foveation.h	ürün	iç ızgara ve kopya	foveation210, divider222_warp	Gerçek CoD2 ağı ölçülemedi
+A	317	0	OptiScaler/dlssnr/amd/Ghost503.h	ürün	Boiling ve #503	boil_filter222, boil_pass222, ghost503_runtime, depth503, W3	Gerçek Silver Optimized ve oyun yok
+M	4	2	OptiScaler/dlssnr/amd/GraphicsSnapshot.h	ürün	NR köprü ve kuyruk	bridge221, memory213, nr_overlap222, lifetime217	Gerçek sürücü gecikmesi ve nesne sayısı yok
+M	21	2	OptiScaler/dlssnr/amd/GuideRepair.h	ürün	kılavuz ve hareket	guides214_warp, repair217	Gerçek saç ve hızlı kamera yok
+M	236	20	OptiScaler/dlssnr/amd/PresentExperimental.h	ürün	NR köprü ve kuyruk	bridge221, memory213, nr_overlap222, lifetime217	Gerçek sürücü gecikmesi ve nesne sayısı yok
+A	50	0	OptiScaler/dlssnr/amd/SnapshotLease222.h	ürün	NR köprü ve kuyruk	bridge221, memory213, nr_overlap222, lifetime217	Gerçek sürücü gecikmesi ve nesne sayısı yok
+M	31	6	OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp	ürün	NR köprü ve kuyruk	bridge221, memory213, nr_overlap222, lifetime217	Gerçek sürücü gecikmesi ve nesne sayısı yok
+M	248	42	OptiScaler/dlssnr/backend/MochizukiBackend.cpp	ürün	NR çalışma zamanı	runtime222, nr_overlap222, aco_recovery222, paired_rgba, cronos216	Fiziksel model başarımı ölçülemedi
+M	34	4	OptiScaler/dlssnr/backend/MochizukiBackend.h	ürün	NR çalışma zamanı	runtime222, nr_overlap222, aco_recovery222, paired_rgba, cronos216	Fiziksel model başarımı ölçülemedi
+M	9	3	OptiScaler/dlssnr/backend/MochizukiEvaluateCut.h	ürün	NR çalışma zamanı	runtime222, nr_overlap222, aco_recovery222, paired_rgba, cronos216	Fiziksel model başarımı ölçülemedi
+M	16	3	OptiScaler/dlssnr/backend/MochizukiGuides.h	ürün	kılavuz ve hareket	guides214_warp, repair217	Gerçek saç ve hızlı kamera yok
+M	13	4	OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc	ürün	NR çalışma zamanı	runtime222, nr_overlap222, aco_recovery222, paired_rgba, cronos216	Fiziksel model başarımı ölçülemedi
+M	9	0	OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrApi.h	ürün	NR çalışma zamanı	runtime222, nr_overlap222, aco_recovery222, paired_rgba, cronos216	Fiziksel model başarımı ölçülemedi
+M	8	0	OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h	ürün	NR çalışma zamanı	runtime222, nr_overlap222, aco_recovery222, paired_rgba, cronos216	Fiziksel model başarımı ölçülemedi
+M	371	199	OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp	ürün	NR çalışma zamanı	runtime222, nr_overlap222, aco_recovery222, paired_rgba, cronos216	Fiziksel model başarımı ölçülemedi
+A	91	0	OptiScaler/dlssnr/person/PersonFiles.h	ürün	kişi koruması	person222, person_partition, person_worker_ipc	Gerçek model ve ten görüntüsü yok
+M	15	2	OptiScaler/dlssnr/person/PersonInference.h	ürün	kişi koruması	person222, person_partition, person_worker_ipc	Gerçek model ve ten görüntüsü yok
+M	1	6	OptiScaler/dlssnr/person/PersonModel.h	ürün	kişi koruması	person222, person_partition, person_worker_ipc	Gerçek model ve ten görüntüsü yok
+M	76	49	OptiScaler/dlssnr/person/PersonPartition.h	ürün	kişi koruması	person222, person_partition, person_worker_ipc	Gerçek model ve ten görüntüsü yok
+M	42	0	OptiScaler/dlssnr/person/PersonSettings.h	ürün	kişi koruması	person222, person_partition, person_worker_ipc	Gerçek model ve ten görüntüsü yok
+A	65	0	OptiScaler/dlssnr/person/PersonSummary.h	ürün	kişi koruması	person222, person_partition, person_worker_ipc	Gerçek model ve ten görüntüsü yok
+A	88	0	OptiScaler/framegen/CameraProjection.h	ürün	kamera ve izdüşüm	camera222	Oyun görüntüsü yok
+M	7	0	OptiScaler/framegen/IFGFeature.cpp	ürün	FG girişi ve zamanlama	fg221, bridge221, pacing220, xell_compare222	Gerçek SDK sağlayıcılarıyla uçtan uca kapsam eksik
+M	21	13	OptiScaler/framegen/dlssg/DLSSG_Common.cpp	ürün	FG girişi ve zamanlama	fg221, bridge221, pacing220, xell_compare222	Gerçek SDK sağlayıcılarıyla uçtan uca kapsam eksik
+M	34	16	OptiScaler/framegen/ffx/FSRFG_Vk.cpp	ürün	FG girişi ve zamanlama	fg221, bridge221, pacing220, xell_compare222	Gerçek SDK sağlayıcılarıyla uçtan uca kapsam eksik
+M	1	1	OptiScaler/framegen/ffx/FSRFG_Vk.h	ürün	FG girişi ve zamanlama	fg221, bridge221, pacing220, xell_compare222	Gerçek SDK sağlayıcılarıyla uçtan uca kapsam eksik
+M	459	190	OptiScaler/framegen/nvngx/Nvngx_FFX.cpp	ürün	NVNGX bölgesi ve biçimi	ffx_region222, ffx_region222_warp	Oyun HDR ekranı yok
+M	28	0	OptiScaler/framegen/nvngx/Nvngx_FFX.h	ürün	NVNGX bölgesi ve biçimi	ffx_region222, ffx_region222_warp	Oyun HDR ekranı yok
+M	48	26	OptiScaler/framegen/nvngx/Nvngx_FG.cpp	ürün	NVNGX bölgesi ve biçimi	ffx_region222, ffx_region222_warp	Oyun HDR ekranı yok
+M	21	2	OptiScaler/framegen/nvngx/Nvngx_FG.h	ürün	NVNGX bölgesi ve biçimi	ffx_region222, ffx_region222_warp	Oyun HDR ekranı yok
+M	145	35	OptiScaler/framegen/openfg/OpenFG_Bridge.cpp	ürün	OpenFG	openfg_latency221, openfg_input221, bridge221, fg221	Harici DLL ve gerçek üretim yok
+M	5	4	OptiScaler/framegen/openfg/OpenFG_Bridge.h	ürün	OpenFG	openfg_latency221, openfg_input221, bridge221, fg221	Harici DLL ve gerçek üretim yok
+A	294	0	OptiScaler/framegen/openfg/OpenFG_Route.h	ürün	OpenFG	openfg_latency221, openfg_input221, bridge221, fg221	Harici DLL ve gerçek üretim yok
+M	6	1	OptiScaler/framegen/openfg/OpenFG_VkGuides.cpp	ürün	OpenFG	openfg_latency221, openfg_input221, bridge221, fg221	Harici DLL ve gerçek üretim yok
+M	64	26	OptiScaler/framegen/openfg/OpenFG_VkMulti.cpp	ürün	OpenFG	openfg_latency221, openfg_input221, bridge221, fg221	Harici DLL ve gerçek üretim yok
+M	1	1	OptiScaler/framegen/openfg/OpenFG_VkMulti.h	ürün	OpenFG	openfg_latency221, openfg_input221, bridge221, fg221	Harici DLL ve gerçek üretim yok
+M	37	12	OptiScaler/framegen/openfg/OpenFG_VkNative.cpp	ürün	OpenFG	openfg_latency221, openfg_input221, bridge221, fg221	Harici DLL ve gerçek üretim yok
+M	2	1	OptiScaler/framegen/openfg/OpenFG_VkNative.h	ürün	OpenFG	openfg_latency221, openfg_input221, bridge221, fg221	Harici DLL ve gerçek üretim yok
+M	31	2	OptiScaler/framegen/openfg/openfg_api.h	ürün	OpenFG	openfg_latency221, openfg_input221, bridge221, fg221	Harici DLL ve gerçek üretim yok
+M	77	10	OptiScaler/framegen/xefg/XeFG_Dx12.cpp	ürün	XeFG ve dinamik çarpan	xefg_wake222, xefg_scene, xefg_scene_config222, fg221	Gösterilen kareler ölçülemedi
+M	7	0	OptiScaler/framegen/xefg/XeFG_Dx12.h	ürün	XeFG ve dinamik çarpan	xefg_wake222, xefg_scene, xefg_scene_config222, fg221	Gösterilen kareler ölçülemedi
+M	45	6	OptiScaler/framegen/xefg/XeFG_DynamicCount.h	ürün	XeFG ve dinamik çarpan	xefg_wake222, xefg_scene, xefg_scene_config222, fg221	Gösterilen kareler ölçülemedi
+A	29	0	OptiScaler/framegen/xefg/XeFG_SceneThreshold.h	ürün	XeFG ve dinamik çarpan	xefg_wake222, xefg_scene, xefg_scene_config222, fg221	Gösterilen kareler ölçülemedi
+M	2	0	OptiScaler/hooks/D3D11_Hooks.cpp	ürün	DX ve sunum	acilis217, wait217_warp, bridge221	Gerçek tam ekran ve oyun yok
+M	3	0	OptiScaler/hooks/D3D12_Hooks.cpp	ürün	DX ve sunum	acilis217, wait217_warp, bridge221	Gerçek tam ekran ve oyun yok
+M	2	0	OptiScaler/hooks/D3D12_Hooks.h	ürün	DX ve sunum	acilis217, wait217_warp, bridge221	Gerçek tam ekran ve oyun yok
+M	23	4	OptiScaler/hooks/FG_Hooks.cpp	ürün	FG girişi ve zamanlama	fg221, bridge221, pacing220, xell_compare222	Gerçek SDK sağlayıcılarıyla uçtan uca kapsam eksik
+M	4	0	OptiScaler/hooks/GL_Hooks.cpp	ürün	OpenGL	gl_window_smoke, gl_ayir222, menu_routes222, openfg_input221	GDI Generic 1.1 x64 çökmesi. GL 2+ ve oyun ölçülmedi
+M	0	2	OptiScaler/hooks/Streamline_Hooks.cpp	ürün	FG girişi ve zamanlama	fg221, bridge221, pacing220, xell_compare222	Gerçek SDK sağlayıcılarıyla uçtan uca kapsam eksik
+M	128	17	OptiScaler/hooks/Vulkan_Hooks.cpp	ürün	Vulkan ve menü	bridge221, menu_routes222	Vulkan oyunu ve fiziksel WSI yok
+M	2	1	OptiScaler/inputs/FG/FSR3_Dx12_FG.cpp	ürün	FG girişi ve zamanlama	fg221, bridge221, pacing220, xell_compare222	Gerçek SDK sağlayıcılarıyla uçtan uca kapsam eksik
+M	9	80	OptiScaler/inputs/FG/Streamline_Inputs.cpp	ürün	FG girişi ve zamanlama	fg221, bridge221, pacing220, xell_compare222	Gerçek SDK sağlayıcılarıyla uçtan uca kapsam eksik
+M	0	3	OptiScaler/inputs/FG/Streamline_Inputs.h	ürün	FG girişi ve zamanlama	fg221, bridge221, pacing220, xell_compare222	Gerçek SDK sağlayıcılarıyla uçtan uca kapsam eksik
+M	10	64	OptiScaler/inputs/FG/Streamline_Inputs_Sl1_Dx12.cpp	ürün	FG girişi ve zamanlama	fg221, bridge221, pacing220, xell_compare222	Gerçek SDK sağlayıcılarıyla uçtan uca kapsam eksik
+M	0	1	OptiScaler/inputs/FG/Streamline_Inputs_Sl1_Dx12.h	ürün	FG girişi ve zamanlama	fg221, bridge221, pacing220, xell_compare222	Gerçek SDK sağlayıcılarıyla uçtan uca kapsam eksik
+M	41	3	OptiScaler/inputs/NVNGX_DLSS_Dx11.cpp	ürün	NVNGX bölgesi ve biçimi	ffx_region222, ffx_region222_warp	Oyun HDR ekranı yok
+M	52	13	OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp	ürün	NVNGX bölgesi ve biçimi	ffx_region222, ffx_region222_warp	Oyun HDR ekranı yok
+M	77	6	OptiScaler/inputs/NVNGX_DLSS_Vk.cpp	ürün	NVNGX bölgesi ve biçimi	ffx_region222, ffx_region222_warp	Oyun HDR ekranı yok
+A	206	0	OptiScaler/menu/BenchmarkPanel222.h	ürün	örnek yeterliliği ve FPS	benchmark222, fps/test_measure	Oyun P99 ve fiziksel gecikme yok
+A	78	0	OptiScaler/menu/BenchmarkText222.h	ürün	örnek yeterliliği ve FPS	benchmark222, fps/test_measure	Oyun P99 ve fiziksel gecikme yok
+A	266	0	OptiScaler/menu/Effective222.h	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+A	759	0	OptiScaler/menu/Inventory222.inc	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/cs.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/de.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/es.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/fr.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/hr.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/hu.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/id.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/it.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/ja.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	69	23	OptiScaler/menu/i18n/keys.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/ko.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/lt.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/nl.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/pl.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/pt-BR.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/ro.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/ru.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/th.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	77	29	OptiScaler/menu/i18n/tr.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	5	5	OptiScaler/menu/i18n/tr_runtime.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/uk.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/vi.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/zh-CN.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	1	16	OptiScaler/menu/i18n/zh-TW.inl	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	284	253	OptiScaler/menu/menu_common.cpp	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	3	0	OptiScaler/menu/menu_common.h	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	3	0	OptiScaler/menu/menu_overlay_dx.cpp	ürün	DX ve sunum	acilis217, wait217_warp, bridge221	Gerçek tam ekran ve oyun yok
+M	2	0	OptiScaler/menu/menu_overlay_dx9.cpp	ürün	DX9 ve x86 köprü	cod2_reset222, dx9_reset222, dx9_intervals222	WARP ve sahte saat, gerçek DX9 oyun yok
+M	3	0	OptiScaler/menu/menu_overlay_gl.cpp	ürün	OpenGL	gl_window_smoke, gl_ayir222, menu_routes222, openfg_input221	GDI Generic 1.1 x64 çökmesi. GL 2+ ve oyun ölçülmedi
+M	2	0	OptiScaler/menu/menu_overlay_vk.cpp	ürün	Vulkan ve menü	bridge221, menu_routes222	Vulkan oyunu ve fiziksel WSI yok
+A	322	0	OptiScaler/misc/Benchmark222.h	ürün	örnek yeterliliği ve FPS	benchmark222, fps/test_measure	Oyun P99 ve fiziksel gecikme yok
+A	198	0	OptiScaler/misc/Fault222.h	ürün	başlatma ve günlük	stability222, stability_win222, acilis217	Yapay aygıt kaybı
+M	2	0	OptiScaler/misc/FrameAudit221.h	ürün	örnek yeterliliği ve FPS	benchmark222, fps/test_measure	Oyun P99 ve fiziksel gecikme yok
+M	1	1	OptiScaler/misc/IdentifyGpu.cpp	ürün	aygıt tanıma ve yardımcılar	aco_recovery222, rdna4_modes219, acilis217	RX 9070 XT ve tüm dallar ölçülemedi
+M	2	2	OptiScaler/resource.h	ürün	menü, diller ve etkin durum	menu_routes222, status222, inventory_status222, menu_round222	Tüm dillerde görsel taşma ve odak elle doğrulanmadı
+M	17	8	OptiScaler/shaders/dlssnr/DlssNr_Dx12.cpp	ürün	NR çalışma zamanı	runtime222, nr_overlap222, aco_recovery222, paired_rgba, cronos216	Fiziksel model başarımı ölçülemedi
+A	114	0	OptiScaler/shaders/region_convert/RegionConvert_Common.h	ürün	NVNGX bölgesi ve biçimi	ffx_region222, ffx_region222_warp	Oyun HDR ekranı yok
+A	153	0	OptiScaler/shaders/region_convert/RegionConvert_Dx12.cpp	ürün	NVNGX bölgesi ve biçimi	ffx_region222, ffx_region222_warp	Oyun HDR ekranı yok
+A	44	0	OptiScaler/shaders/region_convert/RegionConvert_Dx12.h	ürün	NVNGX bölgesi ve biçimi	ffx_region222, ffx_region222_warp	Oyun HDR ekranı yok
+A	124	0	OptiScaler/shaders/region_convert/precompile/region_convert.hlsl	ürün	NVNGX bölgesi ve biçimi	ffx_region222, ffx_region222_warp	Oyun HDR ekranı yok
+A	265	0	OptiScaler/shaders/region_convert/precompile/region_convert_Shader.h	ürün	NVNGX bölgesi ve biçimi	ffx_region222, ffx_region222_warp	Oyun HDR ekranı yok
+M	19	1	OptiScaler/upscalers/FeatureProvider_Vk.cpp	ürün	yükseltici ve giriş	fsr217, bridge221, nr_control220	Gerçek SDK, tüm geri dönüşler eksik
+M	1	0	OptiScaler/upscalers/IFeature.h	ürün	yükseltici ve giriş	fsr217, bridge221, nr_control220	Gerçek SDK, tüm geri dönüşler eksik
+M	1	0	OptiScaler/upscalers/IFeature_Dx12.cpp	ürün	yükseltici ve giriş	fsr217, bridge221, nr_control220	Gerçek SDK, tüm geri dönüşler eksik
+M	1	0	OptiScaler/upscalers/IFeature_Vk.cpp	ürün	yükseltici ve giriş	fsr217, bridge221, nr_control220	Gerçek SDK, tüm geri dönüşler eksik
+M	29	5	OptiScaler/upscalers/IFeature_VkwDx12.cpp	ürün	yükseltici ve giriş	fsr217, bridge221, nr_control220	Gerçek SDK, tüm geri dönüşler eksik
+M	115	18	OptiScaler/upscalers/opensr/OpenSrFeature_Dx12.cpp	ürün	OpenSR ve başlangıç	opensr_startup222, opensr220	Harici ağırlıklar ve gerçek üretim yok
+M	8	2	OptiScaler/upscalers/opensr/OpenSrFeature_Dx12.h	ürün	OpenSR ve başlangıç	opensr_startup222, opensr220	Harici ağırlıklar ve gerçek üretim yok
+A	677	0	OptiScaler/upscalers/opensr/OpenSrFeature_Vk.cpp	ürün	OpenSR ve başlangıç	opensr_startup222, opensr220	Harici ağırlıklar ve gerçek üretim yok
+A	70	0	OptiScaler/upscalers/opensr/OpenSrFeature_Vk.h	ürün	OpenSR ve başlangıç	opensr_startup222, opensr220	Harici ağırlıklar ve gerçek üretim yok
+M	12	4	OptiScaler/upscalers/opensr/opensr_api.h	ürün	OpenSR ve başlangıç	opensr_startup222, opensr220	Harici ağırlıklar ve gerçek üretim yok
+M	3	0	OptiScaler/with_dx12/dx9_with_dx12.cpp	ürün	DX9 ve x86 köprü	cod2_reset222, dx9_reset222, dx9_intervals222	WARP ve sahte saat, gerçek DX9 oyun yok
+M	18	9	OptiScaler/wrapped/wrapped_swapchain.cpp	ürün	DX ve sunum	acilis217, wait217_warp, bridge221	Gerçek tam ekran ve oyun yok
+M	19	1	README.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	30	0	docs/DENETIM.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	20	0	evidence/2.1.22/ACO-KURTARMA.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	7	0	evidence/2.1.22/ANA-TASLAK.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	1519	0	evidence/2.1.22/AYARLAR.tsv	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	13	0	evidence/2.1.22/AYIKLAMA.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	21	0	evidence/2.1.22/BOILING-FILTER.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	55	0	evidence/2.1.22/COD2.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	75	0	evidence/2.1.22/DALLAR.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	52	0	evidence/2.1.22/DALLAR.tsv	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	21	0	evidence/2.1.22/DENEYLER.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	26	0	evidence/2.1.22/ETKIN.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	44	0	evidence/2.1.22/FILTRE-LISTE.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	498	0	evidence/2.1.22/GECICI.tsv	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	28	0	evidence/2.1.22/GECISLER.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	28	0	evidence/2.1.22/GHOST-503.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	45	0	evidence/2.1.22/GHOST-HIZ.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	15	0	evidence/2.1.22/GHOST-LAB.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	25	0	evidence/2.1.22/GHOST-TRAFIK.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	47	0	evidence/2.1.22/GRID-DENETIM.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	55	0	evidence/2.1.22/GRID-DERINLIK.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	19	0	evidence/2.1.22/JANBLADE-502.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	40	0	evidence/2.1.22/KARARLILIK.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	831	0	evidence/2.1.22/KONTROLLER.tsv	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	39	0	evidence/2.1.22/MENU-SON-DENETIM.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	55	0	evidence/2.1.22/MENU-TAM.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	44	0	evidence/2.1.22/OLCUM-503.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	35	0	evidence/2.1.22/OLCUM.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	29	0	evidence/2.1.22/OPENFG-KISI.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	28	0	evidence/2.1.22/OTURUM-VE-OLCUM.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	71	0	evidence/2.1.22/README.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	23	0	evidence/2.1.22/REFERANS.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	37	0	evidence/2.1.22/RUNTIME.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	30	0	evidence/2.1.22/SEKIZ.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	34	0	evidence/2.1.22/SON-DENETIM.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	31	0	evidence/2.1.22/TEMIZLIK.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	12	0	evidence/2.1.22/TEN.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	50	0	evidence/2.1.22/W3.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	27	0	evidence/2.1.22/XEFG-SAHNE.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+A	33	0	evidence/2.1.22/YEDI.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+M	1	1	lemmylevni/KUR.bat	kurucu	manifest, onarım, eski dosyalar	ZIP clean, repair, 219/220/221, kurulum_dil222	PS 5.1, sentetik oyun dosyaları
+M	10	0	lemmylevni/Kaldir.ps1	kurucu	manifest, onarım, eski dosyalar	ZIP clean, repair, 219/220/221, kurulum_dil222	PS 5.1, sentetik oyun dosyaları
+M	18	7	lemmylevni/Kur.ps1	kurucu	manifest, onarım, eski dosyalar	ZIP clean, repair, 219/220/221, kurulum_dil222	PS 5.1, sentetik oyun dosyaları
+D	0	21	lemmylevni/NrCopies.ps1	kurucu	manifest, onarım, eski dosyalar	ZIP clean, repair, 219/220/221, kurulum_dil222	PS 5.1, sentetik oyun dosyaları
+M	69	8	lemmylevni/OKU.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+M	1	1	lemmylevni/ONAR.ps1	kurucu	manifest, onarım, eski dosyalar	ZIP clean, repair, 219/220/221, kurulum_dil222	PS 5.1, sentetik oyun dosyaları
+A	96	0	lemmylevni/OpenNR_README.md	belge	kılavuz veya önceki kanıt	kaynak incelemesi	Tüm tarihsel bağlantılar için HTTP taraması yok
+M	84	4	lemmylevni/Recovery.ps1	kurucu	manifest, onarım, eski dosyalar	ZIP clean, repair, 219/220/221, kurulum_dil222	PS 5.1, sentetik oyun dosyaları
+A	1531	0	lemmylevni/nr-retired.txt	kurucu	manifest, onarım, eski dosyalar	ZIP clean, repair, 219/220/221, kurulum_dil222	PS 5.1, sentetik oyun dosyaları
+D	-	-	package-amd-presr/experimental_lighting/GatherCS.cso	kaynak bağımlılığı	emekli shader	inventory222, package_info	Eski deney çalıştırılmadı
+D	-	-	package-amd-presr/experimental_lighting/ResolveCS.cso	kaynak bağımlılığı	emekli shader	inventory222, package_info	Eski deney çalıştırılmadı
+A	233	0	tests/denetim.jsonl	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	60	0	tests/divider222_warp.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	75	0	tests/dynamic222.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	298	0	tests/ffx_region222_warp.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	237	0	tests/installed222/cod2_reset222.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	3	4	tests/installer221.ps1	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	193	0	tests/lab222/boil.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	535	0	tests/lab222/filter_chain.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	93	0	tests/lab222/fps/README.md	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	68	0	tests/lab222/fps/empty.json	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	748	0	tests/lab222/fps/measure.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	24	0	tests/lab222/fps/reference.json	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	486	0	tests/lab222/fps/test_measure.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	93	0	tests/lab222/ghost.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	233	0	tests/lab222/ghost503.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	363	0	tests/lab222/ghost_cost.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	58	0	tests/lab222/ghost_cost.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	616	0	tests/lab222/ghost_replay.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	229	0	tests/lab222/ghost_replay.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	270	0	tests/lab222/ghost_traffic.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	66	0	tests/lab222/ghost_traffic.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	129	0	tests/lab222/joint503.inc	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	109	0	tests/lab222/paired_rgba.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	118	0	tests/lab222/run.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	25	0	tests/lab222/source.tsv	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	54	0	tests/lab222/wait_control.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	73	0	tests/lab222/warm222.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	221	0	tests/lab222/xefg_scene.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	3	0	tests/latency219.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	29	0	tests/latency220.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	452	0	tests/lemmylevni2/aco_recovery222.inc	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	141	0	tests/lemmylevni2/aco_recovery222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	138	0	tests/lemmylevni2/age502.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	71	0	tests/lemmylevni2/audit_sequence.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	4	4	tests/lemmylevni2/auto_cont217.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	1	0	tests/lemmylevni2/baseline217.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	347	0	tests/lemmylevni2/benchmark222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	234	0	tests/lemmylevni2/boil_filter222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	359	0	tests/lemmylevni2/boil_pass222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	248	0	tests/lemmylevni2/boil_tiles222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	16	2	tests/lemmylevni2/bridge213.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	6	0	tests/lemmylevni2/bridge217.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	3	3	tests/lemmylevni2/bridge221.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	7	0	tests/lemmylevni2/bridge_rebuild.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	38	13	tests/lemmylevni2/bridge_submit.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	205	0	tests/lemmylevni2/build_marker222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	168	0	tests/lemmylevni2/camera222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	24	1	tests/lemmylevni2/capture216.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	35	0	tests/lemmylevni2/cleanup222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	24	2	tests/lemmylevni2/cod220.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	117	0	tests/lemmylevni2/cod2_reset222.ps1	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	67	0	tests/lemmylevni2/culture222.ps1	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	771	0	tests/lemmylevni2/delta222.tsv	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	100	0	tests/lemmylevni2/denetim_kapi.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	140	0	tests/lemmylevni2/depth503.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	20	3	tests/lemmylevni2/dx9_overlap217.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	237	0	tests/lemmylevni2/dx9_reset222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	18	3	tests/lemmylevni2/dx9_transfer216.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	174	0	tests/lemmylevni2/ffx_region222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	2	0	tests/lemmylevni2/fg213.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	159	0	tests/lemmylevni2/first_use222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	381	42	tests/lemmylevni2/foveation210.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	245	0	tests/lemmylevni2/ghost503_runtime.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	179	0	tests/lemmylevni2/grid222.inc	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	262	0	tests/lemmylevni2/grid_audit222.inc	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	19	6	tests/lemmylevni2/guides214_warp.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	12	0	tests/lemmylevni2/hitch217.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	7	3	tests/lemmylevni2/hot_capture220.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	24	26	tests/lemmylevni2/installer_test.ps1	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	105	0	tests/lemmylevni2/inventory222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	459	0	tests/lemmylevni2/inventory_status222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	25	0	tests/lemmylevni2/kernels222.tsv	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	14	2	tests/lemmylevni2/memory213.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	4	0	tests/lemmylevni2/menu_pages.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	397	0	tests/lemmylevni2/menu_round222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	593	0	tests/lemmylevni2/menu_routes222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	122	4	tests/lemmylevni2/menu_tr210.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	1	1	tests/lemmylevni2/model211.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	6	5	tests/lemmylevni2/nr_disabled.cpp.in	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	12	3	tests/lemmylevni2/nr_fence.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	227	22	tests/lemmylevni2/nr_menu218.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	109	0	tests/lemmylevni2/nr_overlap222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	25	2	tests/lemmylevni2/opensr220.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	113	0	tests/lemmylevni2/opensr_startup222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	21	6	tests/lemmylevni2/paket215_bozuk.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	3	3	tests/lemmylevni2/paket218_bozuk.ps1	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	350	0	tests/lemmylevni2/person222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	47	0	tests/lemmylevni2/present_skip.cpp.in	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	2	2	tests/lemmylevni2/profile218.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	28	6	tests/lemmylevni2/profile221.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	165	0	tests/lemmylevni2/queue_reentry222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	2	2	tests/lemmylevni2/rdna4_219.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	3	2	tests/lemmylevni2/rdna4_modes219.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	23	10	tests/lemmylevni2/rect217.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	5	1	tests/lemmylevni2/references216.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	96	0	tests/lemmylevni2/retire222.ps1	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	27	0	tests/lemmylevni2/retry222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	77	2	tests/lemmylevni2/reuse217.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	451	0	tests/lemmylevni2/runtime222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	67	25	tests/lemmylevni2/sade217.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	78	0	tests/lemmylevni2/skin222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	411	0	tests/lemmylevni2/stability222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	151	0	tests/lemmylevni2/stability_win222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	26	3	tests/lemmylevni2/stack218.inc	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	2	0	tests/lemmylevni2/stack218.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	295	0	tests/lemmylevni2/status222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	2335	1	tests/lemmylevni2/timing_review217.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	5	5	tests/lemmylevni2/upgrade219_220.ps1	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	21	10	tests/lemmylevni2/upgrade220_221.ps1	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	193	0	tests/lemmylevni2/upgrade222.ps1	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	13	9	tests/lemmylevni2/visual220.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	70	0	tests/lemmylevni2/waw222.ps1	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	5	0	tests/lemmylevni2/xefg_rejection.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	166	0	tests/lemmylevni2/xefg_scene_config222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	218	0	tests/lemmylevni2/xefg_wake222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+A	107	0	tests/lemmylevni2/xell_compare222.py	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	38	3	tests/person_partition.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	10	0	tests/person_worker_ipc.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	66	22	tests/tone_match_warp.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	7	2	tests/warp214.h	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	23	2	tests/x86_bridge_test.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	48	0	tests/x86_host_test.cpp	test	betik, sınayıcı veya girdi	52541181277 veya 52541180871 kapsam envanteri	Dosyanın değişmesi çalıştırıldığı anlamına gelmez
+M	8	4	third_party/onnxruntime/README.md	kaynak bağımlılığı	ONNX indirme tarifi	person222	Harici kişi modeliyle gerçek çıkarım yok
+M	8	13	tools/PACKAGE_RELEASE.ps1	derleme ve paket	kaynak düzeni, derleme, shader, paketleme	52541181277 derleme ve ZIP doğrulama	Yeni paket oluşturulmadı
+M	1	1	tools/build-person-worker.cmd	derleme ve paket	kaynak düzeni, derleme, shader, paketleme	52541181277 derleme ve ZIP doğrulama	Yeni paket oluşturulmadı
+A	163	0	tools/denetim.py	test	CI ve doğrulama	denetim.jsonl, check_run, denetim_kapi	Geçmiş koşu ile yeni makbuz ayrı
+A	47	0	tools/denetim_envanter.py	test	CI ve doğrulama	denetim.jsonl, check_run, denetim_kapi	Geçmiş koşu ile yeni makbuz ayrı
+M	15	3	tools/dx9-x86/bridge.h	ürün	DX9 ve x86 köprü	cod2_reset222, dx9_reset222, dx9_intervals222	WARP ve sahte saat, gerçek DX9 oyun yok
+M	26	3	tools/dx9-x86/host.cpp	ürün	DX9 ve x86 köprü	cod2_reset222, dx9_reset222, dx9_intervals222	WARP ve sahte saat, gerçek DX9 oyun yok
+M	40	10	tools/dx9-x86/proxy.cpp	ürün	DX9 ve x86 köprü	cod2_reset222, dx9_reset222, dx9_intervals222	WARP ve sahte saat, gerçek DX9 oyun yok
+M	33	4	tools/gen_nr_guard.ps1	derleme ve paket	kaynak düzeni, derleme, shader, paketleme	52541181277 derleme ve ZIP doğrulama	Yeni paket oluşturulmadı
+M	8	9	tools/install-amd-presr.ps1	derleme ve paket	kaynak düzeni, derleme, shader, paketleme	52541181277 derleme ve ZIP doğrulama	Yeni paket oluşturulmadı
+A	50	0	tools/layout222.py	derleme ve paket	kaynak düzeni, derleme, shader, paketleme	52541181277 derleme ve ZIP doğrulama	Yeni paket oluşturulmadı
+M	87	46	tools/lemmylevni-tam-paket.py	derleme ve paket	kaynak düzeni, derleme, shader, paketleme	52541181277 derleme ve ZIP doğrulama	Yeni paket oluşturulmadı
+M	2	2	tools/renodx217.py	derleme ve paket	kaynak düzeni, derleme, shader, paketleme	52541181277 derleme ve ZIP doğrulama	Yeni paket oluşturulmadı
+M	14	5	tools/uninstall-amd-presr.ps1	derleme ve paket	kaynak düzeni, derleme, shader, paketleme	52541181277 derleme ve ZIP doğrulama	Yeni paket oluşturulmadı
+A	17	0	tools/warp222-replay.ps1	test	CI ve doğrulama	denetim.jsonl, check_run, denetim_kapi	Geçmiş koşu ile yeni makbuz ayrı
+A	172	0	tools/yayin_kanit.py	test	CI ve doğrulama	denetim.jsonl, check_run, denetim_kapi	Geçmiş koşu ile yeni makbuz ayrı
+M	8	3	tools/zip-denetim.py	derleme ve paket	kaynak düzeni, derleme, shader, paketleme	52541181277 derleme ve ZIP doğrulama	Yeni paket oluşturulmadı

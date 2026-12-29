@@ -1,0 +1,20 @@
+test,komut,utc,s,cikis,atlanmis_alt_adim,stdout_stderr_sha256
+stability222,python3 -IB tests/lemmylevni2/stability222.py,2026-12-29T16:41:13+00:00,38.097,0,,59f49cb68bf5b01977f8b44a76ff05c10f04011935bed61825b5ab39872631ae
+memory213,python3 -IB tests/lemmylevni2/memory213.py,2026-12-29T16:41:51+00:00,32.487,0,,274fb8d9e795795aec1c0fb733be202a084aabfd4f6cfd12e5cc4eb46d2ce6fd
+budget217,python3 -B tests/lemmylevni2/budget217.py,2026-12-29T16:42:24+00:00,33.258,0,,c53819edd989736919ad41fb0f37141e6d986da210e550a2b39a9e62934a876d
+nr_overlap222,python3 -IB tests/lemmylevni2/nr_overlap222.py,2026-12-29T16:42:57+00:00,3.232,0,,3499bc3cba09763895c44f41b08e999c55f0268d468163fee42a89ffd50c0838
+runtime222,python3 -IB tests/lemmylevni2/runtime222.py,2026-12-29T16:43:00+00:00,18.017,0,,20752fe4e6954017f48754058ac6af8952bc3b41c24fb104a0e60e900a727b47
+aco_recovery222,python3 -IB tests/lemmylevni2/aco_recovery222.py,2026-12-29T16:43:18+00:00,27.932,0,,a533df88603699a343124dc31ca830759624ab8e27953bddb6495355fb6dbf95
+queue_reentry222,python3 -IB tests/lemmylevni2/queue_reentry222.py,2026-12-29T16:43:46+00:00,10.342,0,,385da6821658058daa024453292fbae00cf5e6f98f1ff38b4274a9002f4e94ab
+bridge221,python3 -IB tests/lemmylevni2/bridge221.py,2026-12-29T16:43:56+00:00,14.186,0,,9587a26cc7392ea111618825ca2ceaceee58dfeb2847534588edfa57f6d0adee
+bridge217,python3 -B tests/lemmylevni2/bridge217.py,2026-12-29T16:44:11+00:00,29.157,0,,c35c5aeed593f4a54c7370809522923f8265aca2a667d08dc576d0df9dd504cc
+bridge_wait216,python3 -IB tests/lemmylevni2/bridge_wait216.py,2026-12-29T16:44:40+00:00,10.196,0,,7178cb83f1579a70c6c86e9ca2b7309bf25cbf0e91b83bdec68d8897ed53db76
+queue_init,python3 -B tests/lemmylevni2/queue_init.py,2026-12-29T16:44:50+00:00,7.239,0,,deccdddb74c7e5977198ee1615f64a5e79a7f92a59439446d5bc62bf244c5151
+bridge_rebuild,python3 -B tests/lemmylevni2/bridge_rebuild.py,2026-12-29T16:44:57+00:00,2.905,0,,80b9beab51c682d699492a62831cfa05278df34cec743767f3375b04cd167f46
+nr_fence,python3 -B tests/lemmylevni2/nr_fence.py,2026-12-29T16:45:00+00:00,13.675,0,,c84f7c732b20720c048a5eea9d3be6077111c89e94769f75ab1a800da8f3362f
+fg221,python3 -IB tests/lemmylevni2/fg221.py,2026-12-29T16:45:14+00:00,90.065,0,,30b6ec04ca4cb626427096437cf720ee8cc2f413064ff506cdac96cb84c1f9d8
+vram220,python3 -IB tests/lemmylevni2/vram220.py,2026-12-29T16:46:44+00:00,25.697,0,,64e5a3bf21a330b43980cfef66147c15aba2c0986421f64098f517cc3bf09477
+lifetime217,python3 -B tests/lemmylevni2/lifetime217.py,2026-12-29T16:47:09+00:00,155.348,0,,e3be3b7bced4c482b900419a2665b555808501a2b720047c8b83b90d517af2a2
+fast_warm217,python3 -IB tests/lemmylevni2/fast_warm217.py,2026-12-29T16:49:45+00:00,123.073,0,,7d78592b16353f8f85ee98c496037cfa981c5e7b7158b96aa804683852498d4e
+input_reuse217,python3 -B tests/lemmylevni2/input_reuse217.py,2026-12-29T16:51:48+00:00,47.415,0,,5080f3e1a9e8419c2c21f937c2402b571523e1bf6880d56015078909ff1daeb6
+pipe_cache217,python3 -IB tests/lemmylevni2/pipe_cache217.py,2026-12-29T16:52:35+00:00,12.28,0,SKIP Vulkan driver run: glslangValidator unavailable,d9b6355e3843860e4b090c07a3ae8e8be4f6eb91d2fa641f482e942ae49aa57f

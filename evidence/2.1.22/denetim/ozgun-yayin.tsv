@@ -1,0 +1,174 @@
+koşu	iş_no	iş	adım	ad	gözlenen	UTC_başlama	UTC_bitiş
+52561062029	162628114031	2.1.22 arşivi ve üç denetim turu	1	Set up job	success	2026-12-29T16:13:24Z	2026-12-29T16:13:25Z
+52561062029	162628114031	2.1.22 arşivi ve üç denetim turu	2	Run actions/checkout@v4	success	2026-12-29T16:13:25Z	2026-12-29T16:13:59Z
+52561062029	162628114031	2.1.22 arşivi ve üç denetim turu	3	Doğru kaydı ve temiz kaynak ağacını doğrula	success	2026-12-29T16:13:59Z	2026-12-29T16:14:00Z
+52561062029	162628114031	2.1.22 arşivi ve üç denetim turu	4	Denetim kayıtları ve kurulum arşivini GitHub üzerinden yeniden doğrula	success	2026-12-29T16:14:00Z	2026-12-29T16:14:50Z
+52561062029	162628114031	2.1.22 arşivi ve üç denetim turu	5	Run actions/upload-artifact@v4	success	2026-12-29T16:14:50Z	2026-12-29T16:14:51Z
+52561062029	162628114031	2.1.22 arşivi ve üç denetim turu	10	Post Run actions/checkout@v4	success	2026-12-29T16:14:51Z	2026-12-29T16:14:51Z
+52561062029	162628114031	2.1.22 arşivi ve üç denetim turu	11	Complete job	success	2026-12-29T16:14:51Z	2026-12-29T16:14:51Z
+52561062029	162629134265	yayimla	1	Set up job	success	2026-12-29T16:14:56Z	2026-12-29T16:14:57Z
+52561062029	162629134265	yayimla	2	Kontroller (CI calismasi, dosyalar, etiket, onceki surumler)	success	2026-12-29T16:14:57Z	2026-12-29T16:15:04Z
+52561062029	162629134265	yayimla	3	Run actions/checkout@v4	success	2026-12-29T16:15:04Z	2026-12-29T16:15:14Z
+52561062029	162629134265	yayimla	4	Derleme ve çalışma zamanlarını sabit kimlik ve SHA-256 ile doğrula	success	2026-12-29T16:15:14Z	2026-12-29T16:15:20Z
+52561062029	162629134265	yayimla	5	"Run ""LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip"" >> $env:GITHUB_ENV"	success	2026-12-29T16:15:20Z	2026-12-29T16:15:20Z
+52561062029	162629134265	yayimla	6	2.1.19 model kaynağını ve tam 2.1.22 test paketini indir ve doğrula	success	2026-12-29T16:15:20Z	2026-12-29T16:15:31Z
+52561062029	162629134265	yayimla	7	Bagimsiz kurulumla karsilastir, tum dosyalari ve fark listesini dogrula	success	2026-12-29T16:15:31Z	2026-12-29T16:17:16Z
+52561062029	162629134265	yayimla	8	Verify installed archive manifest for independent packaging	success	2026-12-29T16:17:16Z	2026-12-29T16:17:25Z
+52561062029	162629134265	yayimla	9	Taslak olustur	success	2026-12-29T16:17:25Z	2026-12-29T16:18:10Z
+52561062029	162629134265	yayimla	10	Taslaktaki tek kurulum dosyasini indir ve dogrula	success	2026-12-29T16:18:10Z	2026-12-29T16:18:21Z
+52561062029	162629134265	yayimla	11	Yayimla (Latest) ve dogrula	success	2026-12-29T16:18:21Z	2026-12-29T16:18:32Z
+52561062029	162629134265	yayimla	12	Kaynak dalini ac	success	2026-12-29T16:18:32Z	2026-12-29T16:18:40Z
+52561062029	162629134265	yayimla	24	Post Run actions/checkout@v4	success	2026-12-29T16:18:40Z	2026-12-29T16:18:41Z
+52561062029	162629134265	yayimla	25	Complete job	success	2026-12-29T16:18:41Z	2026-12-29T16:18:41Z
+52561062029	162631672835	Ek kararlılık denetimi (1)	1	Set up job	success	2026-12-29T16:18:46Z	2026-12-29T16:18:47Z
+52561062029	162631672835	Ek kararlılık denetimi (1)	2	Run actions/checkout@v4	success	2026-12-29T16:18:47Z	2026-12-29T16:19:16Z
+52561062029	162631672835	Ek kararlılık denetimi (1)	3	Ürün kaydını ve test girdilerini doğrula	success	2026-12-29T16:19:16Z	2026-12-29T16:19:19Z
+52561062029	162631672835	Ek kararlılık denetimi (1)	4	Dört farklı tohumla ek denetim	success	2026-12-29T16:19:19Z	2026-12-29T16:20:52Z
+52561062029	162631672835	Ek kararlılık denetimi (1)	5	Uzun çalışma, kaynak ömrü ve gecikme kararları	success	2026-12-29T16:20:52Z	2026-12-29T16:21:04Z
+52561062029	162631672835	Ek kararlılık denetimi (1)	6	Run actions/upload-artifact@v4	success	2026-12-29T16:21:04Z	2026-12-29T16:21:05Z
+52561062029	162631672835	Ek kararlılık denetimi (1)	12	Post Run actions/checkout@v4	success	2026-12-29T16:21:05Z	2026-12-29T16:21:05Z
+52561062029	162631672835	Ek kararlılık denetimi (1)	13	Complete job	success	2026-12-29T16:21:05Z	2026-12-29T16:21:05Z
+52561062029	162631672846	Ek kararlılık denetimi (3)	1	Set up job	success	2026-12-29T16:18:46Z	2026-12-29T16:18:47Z
+52561062029	162631672846	Ek kararlılık denetimi (3)	2	Run actions/checkout@v4	success	2026-12-29T16:18:47Z	2026-12-29T16:19:19Z
+52561062029	162631672846	Ek kararlılık denetimi (3)	3	Ürün kaydını ve test girdilerini doğrula	success	2026-12-29T16:19:19Z	2026-12-29T16:19:21Z
+52561062029	162631672846	Ek kararlılık denetimi (3)	4	Dört farklı tohumla ek denetim	success	2026-12-29T16:19:21Z	2026-12-29T16:22:00Z
+52561062029	162631672846	Ek kararlılık denetimi (3)	5	Uzun çalışma, kaynak ömrü ve gecikme kararları	success	2026-12-29T16:22:00Z	2026-12-29T16:22:14Z
+52561062029	162631672846	Ek kararlılık denetimi (3)	6	Run actions/upload-artifact@v4	success	2026-12-29T16:22:14Z	2026-12-29T16:22:15Z
+52561062029	162631672846	Ek kararlılık denetimi (3)	12	Post Run actions/checkout@v4	success	2026-12-29T16:22:15Z	2026-12-29T16:22:15Z
+52561062029	162631672846	Ek kararlılık denetimi (3)	13	Complete job	success	2026-12-29T16:22:15Z	2026-12-29T16:22:15Z
+52561062029	162631672872	Paket denetimi (icerik)	1	Set up job	success	2026-12-29T16:18:47Z	2026-12-29T16:18:48Z
+52561062029	162631672872	Paket denetimi (icerik)	2	Run actions/checkout@v4	success	2026-12-29T16:18:48Z	2026-12-29T16:18:59Z
+52561062029	162631672872	Paket denetimi (icerik)	3	Derleme ve çalışma zamanlarını sabit kimlik ve SHA-256 ile doğrula	success	2026-12-29T16:18:59Z	2026-12-29T16:19:12Z
+52561062029	162631672872	Paket denetimi (icerik)	4	"Run ""LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip"" >> $env:GITHUB_ENV"	success	2026-12-29T16:19:12Z	2026-12-29T16:19:12Z
+52561062029	162631672872	Paket denetimi (icerik)	5	2.1.19 model kaynağını ve tam 2.1.22 test paketini indir ve doğrula	success	2026-12-29T16:19:12Z	2026-12-29T16:19:36Z
+52561062029	162631672872	Paket denetimi (icerik)	6	Dosya boyutu, manifest ve içerik kimliği	success	2026-12-29T16:19:36Z	2026-12-29T16:19:42Z
+52561062029	162631672872	Paket denetimi (icerik)	7	Bagimsiz kurulumla karsilastir, tum dosyalari ve fark listesini dogrula	success	2026-12-29T16:19:42Z	2026-12-29T16:40:30Z
+52561062029	162631672872	Paket denetimi (icerik)	8	Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde	skipped	2026-12-29T16:40:30Z	2026-12-29T16:40:30Z
+52561062029	162631672872	Paket denetimi (icerik)	9	Turkish World at War x86 DX9 setup and model repair on the verified full package	skipped	2026-12-29T16:40:30Z	2026-12-29T16:40:30Z
+52561062029	162631672872	Paket denetimi (icerik)	10	Yükseltme için doğrulanmış ZIP dosyasını aç	skipped	2026-12-29T16:40:30Z	2026-12-29T16:40:30Z
+52561062029	162631672872	Paket denetimi (icerik)	11	Download the two published upgrade fixtures and the pinned earlier 2.1.22 build	skipped	2026-12-29T16:40:30Z	2026-12-29T16:40:30Z
+52561062029	162631672872	Paket denetimi (icerik)	12	2.1.20 and 2.1.21 to 2.1.22 direct upgrade and uninstall (PowerShell 5.1, x86 and x64)	skipped	2026-12-29T16:40:30Z	2026-12-29T16:40:30Z
+52561062029	162631672872	Paket denetimi (icerik)	13	Previous 2.1.22 test package upgrade, interrupted repair and uninstall (x86 and x64)	skipped	2026-12-29T16:40:30Z	2026-12-29T16:40:30Z
+52561062029	162631672872	Paket denetimi (icerik)	14	Verify installed archive manifest for independent packaging	success	2026-12-29T16:40:30Z	2026-12-29T16:40:42Z
+52561062029	162631672872	Paket denetimi (icerik)	28	Post Run actions/checkout@v4	success	2026-12-29T16:40:42Z	2026-12-29T16:40:43Z
+52561062029	162631672872	Paket denetimi (icerik)	29	Complete job	success	2026-12-29T16:40:43Z	2026-12-29T16:40:44Z
+52561062029	162631672884	Paket denetimi (kurulum)	1	Set up job	success	2026-12-29T16:18:46Z	2026-12-29T16:18:46Z
+52561062029	162631672884	Paket denetimi (kurulum)	2	Run actions/checkout@v4	success	2026-12-29T16:18:46Z	2026-12-29T16:19:00Z
+52561062029	162631672884	Paket denetimi (kurulum)	3	Derleme ve çalışma zamanlarını sabit kimlik ve SHA-256 ile doğrula	success	2026-12-29T16:19:00Z	2026-12-29T16:19:08Z
+52561062029	162631672884	Paket denetimi (kurulum)	4	"Run ""LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip"" >> $env:GITHUB_ENV"	success	2026-12-29T16:19:08Z	2026-12-29T16:19:09Z
+52561062029	162631672884	Paket denetimi (kurulum)	5	2.1.19 model kaynağını ve tam 2.1.22 test paketini indir ve doğrula	success	2026-12-29T16:19:09Z	2026-12-29T16:19:19Z
+52561062029	162631672884	Paket denetimi (kurulum)	6	Dosya boyutu, manifest ve içerik kimliği	success	2026-12-29T16:19:19Z	2026-12-29T16:19:26Z
+52561062029	162631672884	Paket denetimi (kurulum)	7	Bagimsiz kurulumla karsilastir, tum dosyalari ve fark listesini dogrula	skipped	2026-12-29T16:19:26Z	2026-12-29T16:19:26Z
+52561062029	162631672884	Paket denetimi (kurulum)	8	Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde	success	2026-12-29T16:19:26Z	2026-12-29T16:32:33Z
+52561062029	162631672884	Paket denetimi (kurulum)	9	Turkish World at War x86 DX9 setup and model repair on the verified full package	success	2026-12-29T16:32:33Z	2026-12-29T16:33:37Z
+52561062029	162631672884	Paket denetimi (kurulum)	10	Yükseltme için doğrulanmış ZIP dosyasını aç	skipped	2026-12-29T16:33:37Z	2026-12-29T16:33:37Z
+52561062029	162631672884	Paket denetimi (kurulum)	11	Download the two published upgrade fixtures and the pinned earlier 2.1.22 build	skipped	2026-12-29T16:33:37Z	2026-12-29T16:33:37Z
+52561062029	162631672884	Paket denetimi (kurulum)	12	2.1.20 and 2.1.21 to 2.1.22 direct upgrade and uninstall (PowerShell 5.1, x86 and x64)	skipped	2026-12-29T16:33:37Z	2026-12-29T16:33:37Z
+52561062029	162631672884	Paket denetimi (kurulum)	13	Previous 2.1.22 test package upgrade, interrupted repair and uninstall (x86 and x64)	skipped	2026-12-29T16:33:37Z	2026-12-29T16:33:37Z
+52561062029	162631672884	Paket denetimi (kurulum)	14	Verify installed archive manifest for independent packaging	success	2026-12-29T16:33:37Z	2026-12-29T16:33:53Z
+52561062029	162631672884	Paket denetimi (kurulum)	28	Post Run actions/checkout@v4	success	2026-12-29T16:33:53Z	2026-12-29T16:33:55Z
+52561062029	162631672884	Paket denetimi (kurulum)	29	Complete job	success	2026-12-29T16:33:55Z	2026-12-29T16:33:55Z
+52561062029	162631672906	ZIP kararlılık (katman)	1	Set up job	success	2026-12-29T16:18:46Z	2026-12-29T16:18:47Z
+52561062029	162631672906	ZIP kararlılık (katman)	2	Run actions/checkout@v4	success	2026-12-29T16:18:47Z	2026-12-29T16:18:58Z
+52561062029	162631672906	ZIP kararlılık (katman)	3	Onaylı paket ve ürün kaydı	success	2026-12-29T16:18:58Z	2026-12-29T16:18:58Z
+52561062029	162631672906	ZIP kararlılık (katman)	4	Run ilammy/msvc-dev-cmd@v1	success	2026-12-29T16:18:58Z	2026-12-29T16:19:04Z
+52561062029	162631672906	ZIP kararlılık (katman)	5	The package this run makes, and the program	success	2026-12-29T16:19:04Z	2026-12-29T16:19:44Z
+52561062029	162631672906	ZIP kararlılık (katman)	6	Install it, then start, play and exit	skipped	2026-12-29T16:19:44Z	2026-12-29T16:19:44Z
+52561062029	162631672906	ZIP kararlılık (katman)	7	The newest WARP and the debug layer	success	2026-12-29T16:19:44Z	2026-12-29T16:20:24Z
+52561062029	162631672906	ZIP kararlılık (katman)	8	Verify both Boiling programs inside the ZIP and compare six independent WARP starts	success	2026-12-29T16:20:24Z	2026-12-29T16:30:32Z
+52561062029	162631672906	ZIP kararlılık (katman)	9	Start, play and exit under the debug layer, a new game's settings and an old game's	success	2026-12-29T16:30:32Z	2026-12-29T16:38:43Z
+52561062029	162631672906	ZIP kararlılık (katman)	10	Compare the same WARP frame before and after INSERT (native DX12 or DX11 with XeFG selected)	success	2026-12-29T16:38:43Z	2026-12-29T16:39:44Z
+52561062029	162631672906	ZIP kararlılık (katman)	11	The 32-bit bridge from start to exit	skipped	2026-12-29T16:39:44Z	2026-12-29T16:39:44Z
+52561062029	162631672906	ZIP kararlılık (katman)	12	x86 application and x64 helper - menu pixels, two acknowledgements per cycle and keyboard return	skipped	2026-12-29T16:39:44Z	2026-12-29T16:39:44Z
+52561062029	162631672906	ZIP kararlılık (katman)	13	Installed DX9 x86 classic and Ex resolution reset cycles (WARP, NR and FG off)	skipped	2026-12-29T16:39:44Z	2026-12-29T16:39:44Z
+52561062029	162631672906	ZIP kararlılık (katman)	14	Installed launch verification and package identity	success	2026-12-29T16:39:44Z	2026-12-29T16:39:44Z
+52561062029	162631672906	ZIP kararlılık (katman)	28	Post Run actions/checkout@v4	success	2026-12-29T16:39:44Z	2026-12-29T16:39:46Z
+52561062029	162631672906	ZIP kararlılık (katman)	29	Complete job	success	2026-12-29T16:39:46Z	2026-12-29T16:39:46Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	1	Set up job	success	2026-12-29T16:18:47Z	2026-12-29T16:18:48Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	2	Run actions/checkout@v4	success	2026-12-29T16:18:48Z	2026-12-29T16:19:01Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	3	Onaylı paket ve ürün kaydı	success	2026-12-29T16:19:01Z	2026-12-29T16:19:01Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	4	Run ilammy/msvc-dev-cmd@v1	success	2026-12-29T16:19:01Z	2026-12-29T16:19:08Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	5	The package this run makes, and the program	success	2026-12-29T16:19:08Z	2026-12-29T16:19:40Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	6	Install it, then start, play and exit	skipped	2026-12-29T16:19:40Z	2026-12-29T16:19:40Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	7	The newest WARP and the debug layer	success	2026-12-29T16:19:40Z	2026-12-29T16:20:34Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	8	Verify both Boiling programs inside the ZIP and compare six independent WARP starts	skipped	2026-12-29T16:20:34Z	2026-12-29T16:20:34Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	9	Start, play and exit under the debug layer, a new game's settings and an old game's	skipped	2026-12-29T16:20:34Z	2026-12-29T16:20:34Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	10	Compare the same WARP frame before and after INSERT (native DX12 or DX11 with XeFG selected)	skipped	2026-12-29T16:20:34Z	2026-12-29T16:20:34Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	11	The 32-bit bridge from start to exit	success	2026-12-29T16:20:34Z	2026-12-29T16:28:41Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	12	x86 application and x64 helper - menu pixels, two acknowledgements per cycle and keyboard return	skipped	2026-12-29T16:28:41Z	2026-12-29T16:28:41Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	13	Installed DX9 x86 classic and Ex resolution reset cycles (WARP, NR and FG off)	skipped	2026-12-29T16:28:41Z	2026-12-29T16:28:41Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	14	Installed launch verification and package identity	success	2026-12-29T16:28:41Z	2026-12-29T16:28:41Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	28	Post Run actions/checkout@v4	success	2026-12-29T16:28:41Z	2026-12-29T16:28:43Z
+52561062029	162631672983	ZIP kararlılık (kopru32-ek)	29	Complete job	success	2026-12-29T16:28:43Z	2026-12-29T16:28:43Z
+52561062029	162631672996	Ek kararlılık denetimi (2)	1	Set up job	success	2026-12-29T16:18:47Z	2026-12-29T16:18:48Z
+52561062029	162631672996	Ek kararlılık denetimi (2)	2	Run actions/checkout@v4	success	2026-12-29T16:18:48Z	2026-12-29T16:19:29Z
+52561062029	162631672996	Ek kararlılık denetimi (2)	3	Ürün kaydını ve test girdilerini doğrula	success	2026-12-29T16:19:29Z	2026-12-29T16:19:33Z
+52561062029	162631672996	Ek kararlılık denetimi (2)	4	Dört farklı tohumla ek denetim	success	2026-12-29T16:19:33Z	2026-12-29T16:21:02Z
+52561062029	162631672996	Ek kararlılık denetimi (2)	5	Uzun çalışma, kaynak ömrü ve gecikme kararları	success	2026-12-29T16:21:02Z	2026-12-29T16:21:20Z
+52561062029	162631672996	Ek kararlılık denetimi (2)	6	Run actions/upload-artifact@v4	success	2026-12-29T16:21:20Z	2026-12-29T16:21:22Z
+52561062029	162631672996	Ek kararlılık denetimi (2)	12	Post Run actions/checkout@v4	success	2026-12-29T16:21:22Z	2026-12-29T16:21:22Z
+52561062029	162631672996	Ek kararlılık denetimi (2)	13	Complete job	success	2026-12-29T16:21:22Z	2026-12-29T16:21:22Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	1	Set up job	success	2026-12-29T16:18:47Z	2026-12-29T16:18:48Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	2	Run actions/checkout@v4	success	2026-12-29T16:18:48Z	2026-12-29T16:19:01Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	3	Onaylı paket ve ürün kaydı	success	2026-12-29T16:19:01Z	2026-12-29T16:19:01Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	4	Run ilammy/msvc-dev-cmd@v1	success	2026-12-29T16:19:01Z	2026-12-29T16:19:07Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	5	The package this run makes, and the program	success	2026-12-29T16:19:07Z	2026-12-29T16:19:38Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	6	Install it, then start, play and exit	skipped	2026-12-29T16:19:38Z	2026-12-29T16:19:38Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	7	The newest WARP and the debug layer	success	2026-12-29T16:19:38Z	2026-12-29T16:20:32Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	8	Verify both Boiling programs inside the ZIP and compare six independent WARP starts	skipped	2026-12-29T16:20:32Z	2026-12-29T16:20:32Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	9	Start, play and exit under the debug layer, a new game's settings and an old game's	skipped	2026-12-29T16:20:32Z	2026-12-29T16:20:32Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	10	Compare the same WARP frame before and after INSERT (native DX12 or DX11 with XeFG selected)	skipped	2026-12-29T16:20:32Z	2026-12-29T16:20:32Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	11	The 32-bit bridge from start to exit	success	2026-12-29T16:20:32Z	2026-12-29T16:28:44Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	12	x86 application and x64 helper - menu pixels, two acknowledgements per cycle and keyboard return	skipped	2026-12-29T16:28:44Z	2026-12-29T16:28:44Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	13	Installed DX9 x86 classic and Ex resolution reset cycles (WARP, NR and FG off)	failure	2026-12-29T16:28:44Z	2026-12-29T16:32:16Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	14	Installed launch verification and package identity	skipped	2026-12-29T16:32:16Z	2026-12-29T16:32:16Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	28	Post Run actions/checkout@v4	success	2026-12-29T16:32:16Z	2026-12-29T16:32:18Z
+52561062029	162631673021	ZIP kararlılık (kopru32-dx9)	29	Complete job	success	2026-12-29T16:32:18Z	2026-12-29T16:32:18Z
+52561062029	162631673083	Paket denetimi (yukseltme)	1	Set up job	success	2026-12-29T16:18:46Z	2026-12-29T16:18:46Z
+52561062029	162631673083	Paket denetimi (yukseltme)	2	Run actions/checkout@v4	success	2026-12-29T16:18:46Z	2026-12-29T16:18:58Z
+52561062029	162631673083	Paket denetimi (yukseltme)	3	Derleme ve çalışma zamanlarını sabit kimlik ve SHA-256 ile doğrula	success	2026-12-29T16:18:58Z	2026-12-29T16:19:07Z
+52561062029	162631673083	Paket denetimi (yukseltme)	4	"Run ""LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip"" >> $env:GITHUB_ENV"	success	2026-12-29T16:19:07Z	2026-12-29T16:19:07Z
+52561062029	162631673083	Paket denetimi (yukseltme)	5	2.1.19 model kaynağını ve tam 2.1.22 test paketini indir ve doğrula	success	2026-12-29T16:19:07Z	2026-12-29T16:19:16Z
+52561062029	162631673083	Paket denetimi (yukseltme)	6	Dosya boyutu, manifest ve içerik kimliği	success	2026-12-29T16:19:16Z	2026-12-29T16:19:21Z
+52561062029	162631673083	Paket denetimi (yukseltme)	7	Bagimsiz kurulumla karsilastir, tum dosyalari ve fark listesini dogrula	skipped	2026-12-29T16:19:21Z	2026-12-29T16:19:21Z
+52561062029	162631673083	Paket denetimi (yukseltme)	8	Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde	skipped	2026-12-29T16:19:21Z	2026-12-29T16:19:21Z
+52561062029	162631673083	Paket denetimi (yukseltme)	9	Turkish World at War x86 DX9 setup and model repair on the verified full package	skipped	2026-12-29T16:19:21Z	2026-12-29T16:19:21Z
+52561062029	162631673083	Paket denetimi (yukseltme)	10	Yükseltme için doğrulanmış ZIP dosyasını aç	success	2026-12-29T16:19:21Z	2026-12-29T16:19:24Z
+52561062029	162631673083	Paket denetimi (yukseltme)	11	Download the two published upgrade fixtures and the pinned earlier 2.1.22 build	success	2026-12-29T16:19:24Z	2026-12-29T16:19:34Z
+52561062029	162631673083	Paket denetimi (yukseltme)	12	2.1.20 and 2.1.21 to 2.1.22 direct upgrade and uninstall (PowerShell 5.1, x86 and x64)	success	2026-12-29T16:19:34Z	2026-12-29T16:24:21Z
+52561062029	162631673083	Paket denetimi (yukseltme)	13	Previous 2.1.22 test package upgrade, interrupted repair and uninstall (x86 and x64)	success	2026-12-29T16:24:21Z	2026-12-29T16:27:36Z
+52561062029	162631673083	Paket denetimi (yukseltme)	14	Verify installed archive manifest for independent packaging	success	2026-12-29T16:27:36Z	2026-12-29T16:27:45Z
+52561062029	162631673083	Paket denetimi (yukseltme)	28	Post Run actions/checkout@v4	success	2026-12-29T16:27:45Z	2026-12-29T16:27:46Z
+52561062029	162631673083	Paket denetimi (yukseltme)	29	Complete job	success	2026-12-29T16:27:46Z	2026-12-29T16:27:46Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	1	Set up job	success	2026-12-29T16:18:46Z	2026-12-29T16:18:47Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	2	Run actions/checkout@v4	success	2026-12-29T16:18:47Z	2026-12-29T16:18:59Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	3	Onaylı paket ve ürün kaydı	success	2026-12-29T16:18:59Z	2026-12-29T16:18:59Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	4	Run ilammy/msvc-dev-cmd@v1	success	2026-12-29T16:18:59Z	2026-12-29T16:19:06Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	5	The package this run makes, and the program	success	2026-12-29T16:19:06Z	2026-12-29T16:19:31Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	6	Install it, then start, play and exit	skipped	2026-12-29T16:19:31Z	2026-12-29T16:19:31Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	7	The newest WARP and the debug layer	success	2026-12-29T16:19:31Z	2026-12-29T16:20:26Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	8	Verify both Boiling programs inside the ZIP and compare six independent WARP starts	skipped	2026-12-29T16:20:26Z	2026-12-29T16:20:26Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	9	Start, play and exit under the debug layer, a new game's settings and an old game's	skipped	2026-12-29T16:20:26Z	2026-12-29T16:20:26Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	10	Compare the same WARP frame before and after INSERT (native DX12 or DX11 with XeFG selected)	skipped	2026-12-29T16:20:26Z	2026-12-29T16:20:26Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	11	The 32-bit bridge from start to exit	success	2026-12-29T16:20:26Z	2026-12-29T16:28:39Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	12	x86 application and x64 helper - menu pixels, two acknowledgements per cycle and keyboard return	success	2026-12-29T16:28:39Z	2026-12-29T16:37:03Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	13	Installed DX9 x86 classic and Ex resolution reset cycles (WARP, NR and FG off)	skipped	2026-12-29T16:37:03Z	2026-12-29T16:37:03Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	14	Installed launch verification and package identity	success	2026-12-29T16:37:03Z	2026-12-29T16:37:03Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	28	Post Run actions/checkout@v4	success	2026-12-29T16:37:03Z	2026-12-29T16:37:05Z
+52561062029	162631673130	ZIP kararlılık (kopru32)	29	Complete job	success	2026-12-29T16:37:05Z	2026-12-29T16:37:05Z
+52561062029	162631673159	ZIP kararlılık (sistem)	1	Set up job	success	2026-12-29T16:18:47Z	2026-12-29T16:18:51Z
+52561062029	162631673159	ZIP kararlılık (sistem)	2	Run actions/checkout@v4	success	2026-12-29T16:18:51Z	2026-12-29T16:19:04Z
+52561062029	162631673159	ZIP kararlılık (sistem)	3	Onaylı paket ve ürün kaydı	success	2026-12-29T16:19:04Z	2026-12-29T16:19:04Z
+52561062029	162631673159	ZIP kararlılık (sistem)	4	Run ilammy/msvc-dev-cmd@v1	success	2026-12-29T16:19:04Z	2026-12-29T16:19:09Z
+52561062029	162631673159	ZIP kararlılık (sistem)	5	The package this run makes, and the program	success	2026-12-29T16:19:09Z	2026-12-29T16:19:30Z
+52561062029	162631673159	ZIP kararlılık (sistem)	6	Install it, then start, play and exit	success	2026-12-29T16:19:30Z	2026-12-29T16:32:59Z
+52561062029	162631673159	ZIP kararlılık (sistem)	7	The newest WARP and the debug layer	skipped	2026-12-29T16:32:59Z	2026-12-29T16:32:59Z
+52561062029	162631673159	ZIP kararlılık (sistem)	8	Verify both Boiling programs inside the ZIP and compare six independent WARP starts	skipped	2026-12-29T16:32:59Z	2026-12-29T16:32:59Z
+52561062029	162631673159	ZIP kararlılık (sistem)	9	Start, play and exit under the debug layer, a new game's settings and an old game's	skipped	2026-12-29T16:32:59Z	2026-12-29T16:32:59Z
+52561062029	162631673159	ZIP kararlılık (sistem)	10	Compare the same WARP frame before and after INSERT (native DX12 or DX11 with XeFG selected)	success	2026-12-29T16:32:59Z	2026-12-29T16:33:23Z
+52561062029	162631673159	ZIP kararlılık (sistem)	11	The 32-bit bridge from start to exit	skipped	2026-12-29T16:33:23Z	2026-12-29T16:33:23Z
+52561062029	162631673159	ZIP kararlılık (sistem)	12	x86 application and x64 helper - menu pixels, two acknowledgements per cycle and keyboard return	skipped	2026-12-29T16:33:23Z	2026-12-29T16:33:23Z
+52561062029	162631673159	ZIP kararlılık (sistem)	13	Installed DX9 x86 classic and Ex resolution reset cycles (WARP, NR and FG off)	skipped	2026-12-29T16:33:23Z	2026-12-29T16:33:23Z
+52561062029	162631673159	ZIP kararlılık (sistem)	14	Installed launch verification and package identity	success	2026-12-29T16:33:23Z	2026-12-29T16:33:23Z
+52561062029	162631673159	ZIP kararlılık (sistem)	28	Post Run actions/checkout@v4	success	2026-12-29T16:33:23Z	2026-12-29T16:33:24Z
+52561062029	162631673159	ZIP kararlılık (sistem)	29	Complete job	success	2026-12-29T16:33:24Z	2026-12-29T16:33:24Z

@@ -1,0 +1,66 @@
+koşu	deneme	iş_no	ad	sha	durum	etkilenmiş_adımlar
+52538285656	1	162549135016	test217	11a5d278aed920e254f62291602d3185a2dbb6f1	failure	2.1.22 dynamic traces, hot path, startup, telemetry and runtime checks
+52531941861	1	162527371928	renk-sahne (2160)	9f14eec25ddeb406297d73c660ed841cbe07e5d5	failure	Ton ve renk esleme korumanin icinde (WARP, debug layer + GPU-based validation)
+52529801392	1	162548515665	tam-paket	8e209249461b0449a93a7aa8d52137f3f24c02d2	failure	Tam paketi olustur ve 2.1.19 ile karsilastir
+52524319720	1	162530881085	tam-paket	fa601537b2e22a9cd57a5553272e7548e211b180	failure	Tam paketi olustur ve 2.1.19 ile karsilastir
+52524319471	1	162501398172	lab (boil)	fa601537b2e22a9cd57a5553272e7548e211b180	cancelled	Three clean process starts per source and embedded control
+52522708647	1	162523558939	tam-paket	8d03c6499139ec4ce2cd30149d3f1e36befc648a	failure	Tam paketi olustur ve 2.1.19 ile karsilastir
+52522708029	1	162495905134	lab (boil)	8d03c6499139ec4ce2cd30149d3f1e36befc648a	cancelled	Three clean process starts per source and embedded control
+52519876948	1	162486314407	testler	4d0a4e66cb34231c52684e50256af78df9d3c0a6	failure	2.1.22 profile round trips, UI choices, DX9 reset and settings inventory
+52519876948	1	162486314928	hareket	4d0a4e66cb34231c52684e50256af78df9d3c0a6	failure	2.1.22 concurrent model builds, first-use DXBC equality and embedded filters
+52519876948	1	162486314934	test217	4d0a4e66cb34231c52684e50256af78df9d3c0a6	failure	2.1.22 image baseline, menu, traces, scene cuts and extended CPU replay
+52519876935	1	162486314052	w3 (routes)	4d0a4e66cb34231c52684e50256af78df9d3c0a6	failure	W3 source and embedded on separate fresh devices with GBV
+52519876935	1	162486314095	w3 (control)	4d0a4e66cb34231c52684e50256af78df9d3c0a6	failure	W3 source and embedded on separate fresh devices with GBV
+52519876935	1	162486314107	w3 (asan-control)	4d0a4e66cb34231c52684e50256af78df9d3c0a6	failure	W3 source and embedded on separate fresh devices with GBV
+52519876935	1	162486314122	w3 (asan-current)	4d0a4e66cb34231c52684e50256af78df9d3c0a6	failure	W3 source and embedded on separate fresh devices with GBV
+52519876935	1	162486314130	lab (boil)	4d0a4e66cb34231c52684e50256af78df9d3c0a6	failure	Three clean process starts per source and embedded control
+52519876935	1	162486314143	w3 (current)	4d0a4e66cb34231c52684e50256af78df9d3c0a6	failure	W3 source and embedded on separate fresh devices with GBV
+52517530537	1	162478409800	w3 (routes)	42af84dd23253deef863923febbf4bfe6064e17b	failure	W3 source and embedded on separate fresh devices with GBV
+52517530537	1	162478409842	w3 (asan-control)	42af84dd23253deef863923febbf4bfe6064e17b	failure	W3 source and embedded on separate fresh devices with GBV
+52517530537	1	162478409893	w3 (asan-current)	42af84dd23253deef863923febbf4bfe6064e17b	failure	W3 source and embedded on separate fresh devices with GBV
+52517530537	1	162478409918	lab (boil)	42af84dd23253deef863923febbf4bfe6064e17b	failure	Three clean process starts per source and embedded control
+52517530537	1	162478410020	w3 (control)	42af84dd23253deef863923febbf4bfe6064e17b	failure	W3 source and embedded on separate fresh devices with GBV
+52517530537	1	162478410061	w3 (current)	42af84dd23253deef863923febbf4bfe6064e17b	failure	W3 source and embedded on separate fresh devices with GBV
+52517530232	1	162478409112	testler	42af84dd23253deef863923febbf4bfe6064e17b	failure	2.1.22 profile round trips, UI choices, DX9 reset and settings inventory
+52517530232	1	162478409683	test217	42af84dd23253deef863923febbf4bfe6064e17b	failure	2.1.22 image baseline, menu, traces, scene cuts and extended CPU replay
+52517530232	1	162478410290	hareket	42af84dd23253deef863923febbf4bfe6064e17b	failure	2.1.22 concurrent model builds, first-use DXBC equality and embedded filters
+52516460988	1	162474785345	w3 (routes)	569f9cf8f8a70fbcacf65d76d358b9bbabef8357	failure	W3 source and embedded on separate fresh devices with GBV
+52516460988	1	162474785357	w3 (control)	569f9cf8f8a70fbcacf65d76d358b9bbabef8357	failure	W3 source and embedded on separate fresh devices with GBV
+52516460988	1	162474785406	w3 (current)	569f9cf8f8a70fbcacf65d76d358b9bbabef8357	failure	W3 source and embedded on separate fresh devices with GBV
+52516460988	1	162474785414	lab (boil)	569f9cf8f8a70fbcacf65d76d358b9bbabef8357	failure	Three clean process starts per source and embedded control
+52516460988	1	162474785575	w3 (asan-current)	569f9cf8f8a70fbcacf65d76d358b9bbabef8357	failure	W3 source and embedded on separate fresh devices with GBV
+52516460892	1	162474785527	hareket	569f9cf8f8a70fbcacf65d76d358b9bbabef8357	failure	2.1.22 concurrent model builds, first-use DXBC equality and embedded filters
+52515545392	1	162471726378	hareket	ddf280188764c0e60d967d58c8b2da24726bc561	failure	2.1.22 concurrent model builds, first-use DXBC equality and embedded filters
+52515544878	1	162471723564	w3 (current)	ddf280188764c0e60d967d58c8b2da24726bc561	failure	W3 source and embedded on separate fresh devices with GBV
+52515544878	1	162471723597	w3 (routes)	ddf280188764c0e60d967d58c8b2da24726bc561	failure	W3 source and embedded on separate fresh devices with GBV
+52515544878	1	162471723664	w3 (control)	ddf280188764c0e60d967d58c8b2da24726bc561	failure	W3 source and embedded on separate fresh devices with GBV
+52515544878	1	162471723676	w3 (asan-control)	ddf280188764c0e60d967d58c8b2da24726bc561	failure	W3 source and embedded on separate fresh devices with GBV
+52515544878	1	162471723707	lab (boil)	ddf280188764c0e60d967d58c8b2da24726bc561	failure	Three clean process starts per source and embedded control
+52515544878	1	162471723815	w3 (asan-current)	ddf280188764c0e60d967d58c8b2da24726bc561	failure	W3 source and embedded on separate fresh devices with GBV
+52425110284	1	162170556270	w3 (current)	4da4433bf5f70c583b177ea99a228ad29c3026a8	failure	W3 source and embedded on separate fresh devices with GBV
+52425110284	1	162170556624	lab (boil)	4da4433bf5f70c583b177ea99a228ad29c3026a8	failure	Three clean process starts per source and embedded control
+52425110284	1	162170556627	w3 (control)	4da4433bf5f70c583b177ea99a228ad29c3026a8	failure	W3 source and embedded on separate fresh devices with GBV
+52425110284	1	162170556646	w3 (asan-current)	4da4433bf5f70c583b177ea99a228ad29c3026a8	failure	W3 source and embedded on separate fresh devices with GBV
+52425110284	1	162170556673	w3 (routes)	4da4433bf5f70c583b177ea99a228ad29c3026a8	failure	W3 source and embedded on separate fresh devices with GBV
+52425110284	1	162170556813	w3 (asan-control)	4da4433bf5f70c583b177ea99a228ad29c3026a8	failure	W3 source and embedded on separate fresh devices with GBV
+52425110273	1	162170556943	hareket	4da4433bf5f70c583b177ea99a228ad29c3026a8	failure	2.1.22 concurrent model builds, first-use DXBC equality and embedded filters
+52421495418	1	162158348107	hareket	6ee3b0f9e089349f0a8fe187a80783e8bc690512	failure	2.1.22 concurrent model builds, first-use DXBC equality and embedded filters
+52421495402	1	162158347362	lab (boil)	6ee3b0f9e089349f0a8fe187a80783e8bc690512	failure	Three clean process starts per source and embedded control
+52420435930	1	162154722080	hareket	26e7825636da9d0e7bcebc5135df6845b588f746	failure	2.1.22 concurrent model builds, first-use DXBC equality and embedded filters
+52416010289	1	162139643994	hareket	780a74201156f2295a0f7774d1ee16286f46c2bd	failure	2.1.22 concurrent model builds, first-use DXBC equality and embedded filters
+52414026313	1	162132883065	test217	3dfe22ae59c20866a02a05496720c6e11a3a685c	failure	2.1.22 dynamic traces, hot path, startup, telemetry and runtime checks
+52404007316	1	162099369458	hareket	61846f325a507993dc4e08cc1cfc097a398b3105	failure	2.1.22 concurrent model builds, first-use DXBC equality and embedded filters
+52402324772	1	162093634089	hareket	37f3e528641230327e3d068281c300d235a352cd	failure	2.1.14 B1 B2 B3 kilavuzlari 2.1.13'e karsi, 1080p GBV, 1440p, 4K, ayni baglamda bicim gecisleri, BO2 (WARP)
+52401406482	1	162090523040	hareket	0d9d80e7702f9ca78272562aea68f47f7caf1b8c	failure	2.1.14 B1 B2 B3 kilavuzlari 2.1.13'e karsi, 1080p GBV, 1440p, 4K, ayni baglamda bicim gecisleri, BO2 (WARP)
+52401406482	1	162090523310	build	0d9d80e7702f9ca78272562aea68f47f7caf1b8c	failure	OptiScaler (Release x64)
+52342309737	1	161888536083	hareket	90f4ec11ac3a35ef10c643c2fa4146f57e991b02	failure	2.1.14 B1 B2 B3 kilavuzlari 2.1.13'e karsi, 1080p GBV, 1440p, 4K, ayni baglamda bicim gecisleri, BO2 (WARP)
+52298993069	1	161740852684	lab (road-after)	0a0e2c04599d794a35ba3410b8e7effeb2b563a4	failure	Yalnız geçici dizinde doğrulanmış üst kaynak ve WARP
+52298993069	1	161740853047	lab (upstream-after)	0a0e2c04599d794a35ba3410b8e7effeb2b563a4	failure	Yalnız geçici dizinde doğrulanmış üst kaynak ve WARP
+52298993069	1	161740853134	lab (upstream-before)	0a0e2c04599d794a35ba3410b8e7effeb2b563a4	failure	Yalnız geçici dizinde doğrulanmış üst kaynak ve WARP
+52298993069	1	161740853162	lab (road-before)	0a0e2c04599d794a35ba3410b8e7effeb2b563a4	failure	Yalnız geçici dizinde doğrulanmış üst kaynak ve WARP
+52298992944	1	161740852946	testler	0a0e2c04599d794a35ba3410b8e7effeb2b563a4	failure	Menu, preferences, history and device-loss tests
+52298992944	1	161740853054	check217	0a0e2c04599d794a35ba3410b8e7effeb2b563a4	failure	2.1.22 Windows proxy, crash log, device loss and comparison line
+52298992944	1	161740853094	test217	0a0e2c04599d794a35ba3410b8e7effeb2b563a4	failure	2.1.22 dynamic traces, hot path, startup, telemetry and runtime checks
+52296415807	1	161732219355	lab (ghost503)	8fc8c40ab0a3230cd2a99a6eb03a5d9bbbb4e900	failure	Yalnız geçici dizinde doğrulanmış üst kaynak ve WARP
+52296145415	1	161731318416	lab (ghost503)	824fa86e76eb975a46f1e1dd1ab06cbc98930afa	failure	Yalnız geçici dizinde doğrulanmış üst kaynak ve WARP
+52296145415	1	161731318934	lab (boil)	824fa86e76eb975a46f1e1dd1ab06cbc98930afa	failure	Yalnız geçici dizinde doğrulanmış üst kaynak ve WARP

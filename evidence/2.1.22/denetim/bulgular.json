@@ -1,0 +1,302 @@
+[
+  {
+    "id": "AYAR-01",
+    "onem": "P2",
+    "N_dahil": true,
+    "ozet": "Yerel sayı biçimleri uyuşmadığında varsayılan olmayan Sade gücü 2,00’a dönüyor. Her sürüm ve ortamda 9/24 açılış.",
+    "kanit": "YEREL.md",
+    "kosu": 52568168012,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "FG-01",
+    "onem": "P2",
+    "N_dahil": true,
+    "ozet": "İsteğe bağlı OpenFG koruması 4×–6× için beşinci orta beklemede devreye girmiyor. İki sürümde de aynı 45/445 başarısız kayıt.",
+    "kanit": "FG.md",
+    "kosu": 52570445805,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "GL-X64-01",
+    "onem": "kritik etki, destek dışı",
+    "N_dahil": false,
+    "ozet": "Microsoft GDI Generic 1.1 x64 otomatik menü bağlamında her sürümde 3/3 erişim ihlali.",
+    "kanit": "OPENGL.md",
+    "kosu": 52570738267,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "KUR-221",
+    "onem": "eski kurulum",
+    "N_dahil": false,
+    "ozet": "2.1.21 Türkçe kurulumda manifest reddi. 2.1.22’ye geçiş ayrı doğrulandı.",
+    "kanit": "DENETLEYICI.md",
+    "kosu": 52568168011,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "DX9-LOG-01",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Yardımcı çıkışından önce günlük açma yarışı.",
+    "kanit": "DX9.md",
+    "kosu": 52561062029,
+    "denetim_duzeltmesi": "4448c4eebd44f1718a518cf6b7bf064d038feba9",
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "DX9-MODEL-01",
+    "onem": "benzetim",
+    "N_dahil": false,
+    "ozet": "Yapay ikinci duraklamayı içeren tek aralıkta 6,58–7,00 ms fark iki sürümde aynı.",
+    "kanit": "DX9.md",
+    "kosu": null,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "DX9-SON-01",
+    "onem": "eksik kanıt",
+    "N_dahil": false,
+    "ozet": "2.1.21 kısa oturumun iki örneğinde eksik yardımcı kapanışı. İki okuyucu da reddetti.",
+    "kanit": "DX9.md",
+    "kosu": 52572532076,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "DX9-SURE-01",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Sayaçlı 100 dönüşte 450 saniye sınırı yetersiz. Ara ilerleme ve sınırlı bekleyişle çift sürüm tekrarlandı.",
+    "kanit": "DX9.md",
+    "kosu": 52569392375,
+    "denetim_duzeltmesi": "4472a10a7bc42bf52a0b125d0f5b11aa13ea601f",
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "DX9-TABLE-01",
+    "onem": "şüpheli",
+    "N_dahil": false,
+    "ozet": "x86 köprü tablosunun benzersiz aygıt adresi başına bir girdisi var. Oyun içi büyüme ölçülemedi.",
+    "kanit": "KOPRU.md",
+    "kosu": null,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "DX9-RESET-01",
+    "onem": "eski davranış",
+    "N_dahil": false,
+    "ozet": "Önceki kaynaktaki 268/4628 başarısız beklenti güncel kaynakta geçti.",
+    "kanit": "KOPRU.md",
+    "kosu": null,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "DX9-RAM-01",
+    "onem": "şüpheli",
+    "N_dahil": false,
+    "ozet": "Ex x64 özel bellek eğilimi üç tekrarda pozitif. Son değer farkı değişken, önceki sürümde de eğilim var.",
+    "kanit": "UZUN.md",
+    "kosu": 52573237825,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "KAY-DX11",
+    "onem": "izleme",
+    "N_dahil": false,
+    "ozet": "Benzetimde tamamlanma sonrası 16.960 bekleyen nesne bırakıldı. Gerçek cihazda sınırsız bekleme ölçülemedi.",
+    "kanit": "KAYNAK.md",
+    "kosu": null,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "KAY-VK",
+    "onem": "izleme",
+    "N_dahil": false,
+    "ozet": "Bekleme işareti ve aygıtın boşta olduğuna dair kanıt gelince benzetimde liste boşaldı.",
+    "kanit": "KAYNAK.md",
+    "kosu": null,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "WARP-01",
+    "onem": "destek dışı gözlem",
+    "N_dahil": false,
+    "ozet": "İki temiz kurulumun WARP döngüsü çok yavaş. NR kapalı kontrolleri modsuz aralığa döndü. Fiziksel FPS ve ağ çalışması kanıtlanmadı.",
+    "kanit": "UZUN.md",
+    "kosu": 52574928052,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "WARP-RAM-01",
+    "onem": "şüpheli",
+    "N_dahil": false,
+    "ozet": "Değişken yükte 2.1.22’de 1/3, 2.1.21’de 2/3 süreçte özel bellek artışı işareti. Sahip kaybı kanıtlanmadı.",
+    "kanit": "UZUN.md",
+    "kosu": 52574606862,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "WARP-TEST-01",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Testte INI boşluklarına bağlı önkoşul reddi. Yalnız iki NR kapalı kontrolü tekrarlandı.",
+    "kanit": "UZUN.md",
+    "kosu": 52574606862,
+    "denetim_duzeltmesi": "8513c4bcaf134f2018268017c2e1a94c13828e1f",
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "W3-01",
+    "onem": "sürücü farkı",
+    "N_dahil": false,
+    "ozet": "Yalnız sürücüler arasında C ve D için 19. karede tek konumda 1 FP16 basamağı.",
+    "kanit": "GORUNTU.md",
+    "kosu": 52571594983,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "KAPI-01",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Ek tohumlar yeniden okunmuyordu.",
+    "kanit": "DENETLEYICI.md",
+    "kosu": 52574813522,
+    "denetim_duzeltmesi": "4f3852d4448e767e4d59d974e58a3ac47c069c74",
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "KAPI-02",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Altı eksik ve yanlış günlük kaçırıldı.",
+    "kanit": "DENETLEYICI.md",
+    "kosu": 52574813522,
+    "denetim_duzeltmesi": "9c61ca27f558994eb0a5bdd8bdddb2c95c2049ab",
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "KAPI-03",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "İptal sayacında yanlış alarm.",
+    "kanit": "DENETLEYICI.md",
+    "kosu": 52574813522,
+    "denetim_duzeltmesi": "0fe6430c9d7d34e30f5efc7d32821a781f34ba4e",
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "OTURUM-01",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Altı DX9 olumsuz örneği kaçtı.",
+    "kanit": "DENETLEYICI.md",
+    "kosu": 52574813522,
+    "denetim_duzeltmesi": "9c61ca27f558994eb0a5bdd8bdddb2c95c2049ab",
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "OTURUM-02",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Vekil oturum bağı, yardımcı kaybı ve yinelenen örnekler.",
+    "kanit": "DENETLEYICI.md",
+    "kosu": 52574813522,
+    "denetim_duzeltmesi": "2dbac4eb9f3e51201c7f87f452cdc90d41b37576",
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "OTURUM-03",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "NR Present kaybı için ayrı özet tanınmıyordu.",
+    "kanit": "DENETLEYICI.md",
+    "kosu": 52574813522,
+    "denetim_duzeltmesi": "5ac751c425de876a459f713242fdee47cef6fb2a",
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "SAYAC-01",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Geç artış ve bağımsız yardımcı ölçümü ayrı ele alındı.",
+    "kanit": "DENETLEYICI.md",
+    "kosu": 52574813522,
+    "denetim_duzeltmesi": "9c61ca27f558994eb0a5bdd8bdddb2c95c2049ab",
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "GH-01",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Ana kanıtta ek test sonucu açık.",
+    "kanit": "GITHUB.md",
+    "kosu": null,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "GH-02",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Benzer CI adları farklı görevlerde.",
+    "kanit": "GITHUB.md",
+    "kosu": null,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "GH-03",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Sabit dal filtresi kapsamı.",
+    "kanit": "GITHUB.md",
+    "kosu": null,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "GH-04",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Vulkan başlığı önkoşulu.",
+    "kanit": "GITHUB.md",
+    "kosu": null,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "GH-05",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Deneysel x64 OpenGL sınırı.",
+    "kanit": "GITHUB.md",
+    "kosu": null,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  },
+  {
+    "id": "GH-06",
+    "onem": "P3",
+    "N_dahil": false,
+    "ozet": "Yalnız değerlendirme için 22 geçici çıktı.",
+    "kanit": "GITHUB.md",
+    "kosu": null,
+    "denetim_duzeltmesi": null,
+    "urun_duzeltmesi": null
+  }
+]
