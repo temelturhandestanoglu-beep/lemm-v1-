@@ -17,22 +17,22 @@ SCOPE = {1: 'Kullanıcı işlemleri ve durum geçişleri', 2: 'Kaynak ömrü ve 
 # Phase, suite, required evidence in the program's actual stdout, behavior.
 CASES = [
     (0,'audit_sequence','PASS source audit','Girdi kimliği, eksik, gecikmiş veya yinelenmiş bildirim'),
-    (1,'menu_routes222','30720','Pasif çizim, rota seçimi ve ret'),
-    (1,'menu_round222','64 cross/session','Tercihleri diske kaydetme ve yeniden başlatma'),
-    (1,'status222','PASS actual ImGui','İki dilde etkin durum ve eski örnek'),
-    (1,'skin222','PASS 1280','Ten, otomatik güç ve eski ayarlar'),
+    (1,'menu_routes222','No-input draws 30720 unexpected mutations 0','Pasif çizim, rota seçimi ve ret'),
+    (1,'menu_round222','64 cross/session round trips','Tercihleri diske kaydetme ve yeniden başlatma'),
+    (1,'status222','50000 publications, 50000 reads','İki dilde etkin durum ve eski örnek'),
+    (1,'skin222','PASS 1280 skin controls, automatic vs zero','Ten, otomatik güç ve eski ayarlar'),
     (1,'dx9_reset222','4628 checks, 0 failures','Köprü nesli, boyut değişimi ve yeniden bağlama'),
     (1,'foveation210','missing=0/141','İç grid ve model teslimi, iki yön'),
-    (2,'nr_overlap222','PASS NR overlap','Bekleyen iş, ikinci değerlendirme, iptal'),
-    (2,'memory213','PASS memory213','Kaynak bırakma, hata ve aygıt kaybı'),
-    (2,'boil_filter222','PASS BoilFilter','Kuyruk, yükleme, sahiplik ve çit'),
-    (2,'boil_pass222','PASS BoilPass','Hata sonrası yeniden kullanım ve iki filtre'),
-    (2,'person222','PASS person','İsteğe bağlı yardımcı, eksik dosya, maske'),
-    (2,'age502','PASS #502','Gönderim ve iptal sırasında kaynak yaşı'),
+    (2,'nr_overlap222','PASS NR overlap: refreshed completed work, resets, migration, lifetime, duplicates, 1000 late lists','Bekleyen iş, ikinci değerlendirme, iptal'),
+    (2,'memory213','PASS memory213: 100000 alternated cancel/drain/retire generations','Kaynak bırakma, hata ve aygıt kaybı'),
+    (2,'boil_filter222','PASS BoilFilter source, 1000 queue submissions','Kuyruk, yükleme, sahiplik ve çit'),
+    (2,'boil_pass222','PASS BoilPass: 100000 disabled calls','Hata sonrası yeniden kullanım ve iki filtre'),
+    (2,'person222','PASS person: 100000 cached probes, 100000 off','İsteğe bağlı yardımcı, eksik dosya, maske'),
+    (2,'age502','PASS #502: 80 traces, 40 submitted once, 40 cancelled','Gönderim ve iptal sırasında kaynak yaşı'),
     (3,'benchmark222','NR omitted=290 intervals=9000 confirmed=8711 usable=0','Seyrek kanıtla geçersiz ölçüm'),
-    (3,'ghost503_runtime','PASS #503','Model, hareket, derinlik ve geçmiş engelleri'),
-    (3,'depth503','age=0','İki derinlik yönü, bilinmeyen durum'),
-    (3,'reuse217','PASS reuse217','Gecikmiş kaynak ve iş kimliği'),
+    (3,'ghost503_runtime','PASS #503 x64 old/new jobs, actual model and fallback, temporal history, real depth, SR and Present','Model, hareket, derinlik ve geçmiş engelleri'),
+    (3,'depth503','age=3 blend=0.468750','İki derinlik yönü, bilinmeyen durum'),
+    (3,'reuse217','PASS reuse217: 57344 recordings, 2 uni modes','Gecikmiş kaynak ve iş kimliği'),
     (3,'../lab222/fps/test_measure','\nOK','Görüntüleme süreleri, üretim, GPU tamamlanması'),
 ]
 QUICK = {'audit_sequence','nr_overlap222','ghost503_runtime','benchmark222'}
@@ -60,15 +60,34 @@ def validate(folder, sha, mode, phase, seed):
     data = json.loads((folder/'result.json').read_text(encoding='utf8'))
     check((data['sha'],data['mode'],data['phase'],data['seed'])==(sha,mode,phase,seed),'wrong receipt scope')
     check(data['platform']=='Linux' and data['compiler'] and data['python'],'toolchain')
+    check(data['scope']==SCOPE[phase] and len(data['compiler'])>3 and re.match(r'3\.\d+\.',data['python']),
+          'scope or tool versions')
     wanted = selected(mode,phase)
     check(len(data['results'])==len(wanted)>0,'incomplete inventory')
     for row, (_,name,expected,behavior) in zip(data['results'],wanted):
         check((row['name'],row['expected'],row['behavior'])==(name,expected,behavior),'wrong test')
         check(type(row['rc']) is int and row['rc']==0 and row['required'] is True and row['seconds']>0,name)
+        cmd=row['command']
+        script=(ROOT/'tests/lemmylevni2'/(name+'.py')).resolve()
+        check(len(cmd)==3 and re.fullmatch(r'(?:.*/)?python(?:3(?:\.\d+)?)?',cmd[0])
+              and cmd[1:]==['-B',script.relative_to(ROOT).as_posix()]
+              and row['source']==digest(script.read_bytes().replace(b'\r\n',b'\n')),name+' invocation')
         raw=(folder/(Path(name).name+'.log')).read_bytes()
         text=raw.decode('utf8','replace')
         check(digest(raw)==row['sha256'] and expected in text and row['result']=='pass' and
               not re.search(r'(?im)^(?:FAIL(?:ED)?\b|SKIP(?:PED)?\b)|\bskipped=\d+|Ran 0 tests',text),name+' invalid log')
+        if name.endswith('/test_measure'):
+            ran=re.findall(r'^Ran (\d+) tests in [0-9.]+s$',text,re.M)
+            passed=re.findall(r'^test_(\w+) \(__main__\.Check\.test_\1\) \.\.\. ',text,re.M)
+            methods=re.findall(r'^    def test_(\w+)\(self\):',script.read_text(encoding='utf8'),re.M)
+            check(len(methods)>=13 and sorted(passed)==sorted(methods) and ran==[str(len(methods))]
+                  and re.search(r'^OK$',text,re.M),name+' partial unittest run')
+        if name=='depth503':
+            check(text.count('age=0')==2 and re.search(r'DX11 normal \S+ age=0 reverse \S+ age=0 wrong \S+ age=3',text),
+                  'incomplete depth trials')
+        if name=='benchmark222':
+            check('NR omitted=0 intervals=9000 confirmed=9001 usable=1' in text and
+                  'NR omitted=250 intervals=9000 confirmed=37 usable=0' in text,'missing benchmark controls')
         if name=='audit_sequence':
             counts='valid=512 invalid=3584' if phase==3 else 'valid=64 invalid=448'
             check(f'phase={phase} seed={seed} {counts}' in text, 'wrong seed or zero trials')
@@ -93,7 +112,8 @@ def execute(folder, mode, phase, seed):
         raw=run.stdout
         (folder/(Path(name).name+'.log')).write_bytes(raw)
         ok=run.returncode==0 and expected.encode() in raw
-        rows.append(dict(name=name,expected=expected,behavior=behavior,command=cmd,required=True,rc=run.returncode,
+        rows.append(dict(name=name,expected=expected,behavior=behavior,command=cmd,
+                         source=digest(script.read_bytes().replace(b'\r\n',b'\n')),required=True,rc=run.returncode,
                          sha256=digest(raw),seconds=time.monotonic()-start,result='pass' if ok else 'fail'))
         (folder/'result.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n',encoding='utf8')
         print('PASS' if ok else 'FAIL',name,phase,seed,digest(raw),flush=True)

@@ -4,6 +4,7 @@ import json
 import sys
 from pathlib import Path
 import tempfile
+from zipfile import ZipFile
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
 import denetim as d
@@ -56,6 +57,17 @@ for mutation in (dict(expired=True),dict(size_in_bytes=98),dict(digest='sha256:'
 identity={'sha':sha}
 refuse(g.reviews,dict(candidate=identity,open=[],unresolved=[],physical='unmeasured',reviews=[True]*3),identity)
 refuse(g.reviews,dict(candidate=identity,open=[],unresolved=[],physical='unmeasured',reviews=[]),identity)
+# Even a complete, self-consistent manifest must not validate a dummy package.
+with tempfile.TemporaryDirectory() as temp:
+    package=Path(temp)/'empty.zip'
+    with ZipFile(package,'w') as archive:
+        rows=[]
+        for name in ('KUR.bat','OptiScaler.dll','MochizukiNrRuntime.dll','OpenFgRuntime.dll','OpenSrRuntime.dll',
+                     'dlssnr-amd/dlssnr.bin','dlssnr-amd/dlssnr-small.bin'):
+            archive.writestr(name,b'')
+            rows.append(d.digest(b'')+' *'+name)
+        archive.writestr('SHA256SUMS.txt','\n'.join(rows))
+    refuse(g.package_info,package)
 if len(sys.argv)>1:
     for phase,seed in d.SEEDS.items():
         origin=Path(sys.argv[1])/f'tur-{phase}-{seed}'
@@ -66,10 +78,22 @@ if len(sys.argv)>1:
             for log in origin.glob('*.log'):
                 (folder/log.name).write_bytes(log.read_bytes())
             receipt=folder/'result.json'
-            for mutation in (dict(results=[]),dict(sha='0'*40),dict(seed=seed+1),dict(results=data['results'][1:]),
+            for mutation in (dict(scope='other'),dict(compiler='x'),dict(results=[dict(r,command=[]) for r in data['results']]),
+                             dict(results=[dict(r,source='0'*64) for r in data['results']]),dict(results=[]),dict(sha='0'*40),dict(seed=seed+1),dict(results=data['results'][1:]),
                              dict(results=[dict(r,result='skipped') for r in data['results']])):
                 receipt.write_text(json.dumps(dict(data,**mutation)))
                 refuse(d.validate,folder,*options)
+            if phase==3:
+                for test,fake in [('depth503','age=3 blend=0.468750'),('benchmark222',d.CASES[13][2]),
+                                  ('test_measure','\nOK\n'),('test_measure','Ran 13 tests in 1.00s\nOK\n')]:
+                    copy_data=copy.deepcopy(data)
+                    row=next(r for r in copy_data['results'] if Path(r['name']).name==test)
+                    raw=fake.encode()
+                    (folder/(test+'.log')).write_bytes(raw)
+                    row['sha256']=d.digest(raw)
+                    receipt.write_text(json.dumps(copy_data))
+                    refuse(d.validate,folder,*options)
+                    (folder/(test+'.log')).write_bytes((origin/(test+'.log')).read_bytes())
             receipt.write_text(json.dumps(data))
             (folder/'audit_sequence.log').write_text('PASS')
             refuse(d.validate,folder,*options)

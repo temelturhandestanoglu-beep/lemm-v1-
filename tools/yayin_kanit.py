@@ -85,6 +85,11 @@ def package_info(package):
                'dlssnr-amd/dlssnr.bin','dlssnr-amd/dlssnr-small.bin'}<=set(files),'package contents')
         check(not any('person-model/' in n.lower() or n.lower().endswith(('.onnx','.log','.py','.cpp'))
                       for n in files),'external or test data')
+        paths=sorted(n for n in files if n!='SHA256SUMS.txt')
+        check(len(paths)==1336 and digest('\n'.join(paths).encode())==
+              'd68d7971059346bb1c280c311a6a7ef7092786e9b884007a9cc89ff1a586bfba','unapproved installer tree')
+        check(archive.read('OKU.md').decode('utf-8-sig').splitlines()[0]=='# Lemmylevni 2.1.22'
+              and b'title Lemmylevni 2.1.22' in archive.read('KUR.bat').splitlines(),'installer version')
         contents=archive.read('SHA256SUMS.txt')
         sums={'SHA256SUMS.txt':digest(contents)}
         for line in contents.decode('utf-8-sig').splitlines():
@@ -93,7 +98,16 @@ def package_info(package):
             sums[name]=checksum.lower()
         check(set(sums)==set(files),'manifest paths')
         for n in files:
-            check(digest(archive.read(n))==sums[n],n)
+            raw=archive.read(n)
+            check(digest(raw)==sums[n],n)
+            if n in {'x86/d3d9.dll','x86/dxgi.dll','x86/opengl32.dll','x86/OptiScalerDx9Host.exe',
+                     'OptiScaler.dll','OpenFgRuntime.dll','OpenSrRuntime.dll','MochizukiNrRuntime.dll'}:
+                machine=b'\x4c\x01' if n.startswith('x86/') and n.endswith('.dll') else b'\x64\x86'
+                offset=int.from_bytes(raw[60:64],'little')
+                check(raw[:2]==b'MZ' and raw[offset:offset+6]==b'PE\0\0'+machine,'wrong architecture '+n)
+        check(sums['dlssnr-amd/dlssnr.bin']=='2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd'
+              and sums['dlssnr-amd/dlssnr-small.bin']=='7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33',
+              'model identity')
     return dict(zip_sha=sha,bytes=package.stat().st_size,manifest_sha=digest(contents),files=len(files))
 
 
@@ -148,10 +162,10 @@ def verify(out, main, lab, package, review):
         for i,seed in SEEDS.items():
             receipt=validate(Path(work)/f'tur-{i}-{seed}',sha,'kapsamli',i,seed)
             check(receipt['workflow']==str(main),'audit run')
-            logs={r['name']:r['sha256'] for r in receipt['results']}
+            logs={r['name']:(r['sha256'],r['expected']) for r in receipt['results']}
             evidence=data['reviews'][i-1]['evidence']
             check(len({e['test'] for e in evidence})==len(evidence) and
-                  all(logs.get(e['test'])==e['log_sha'] for e in evidence),'review references')
+                  all(logs.get(e['test'])==(e['log_sha'],e['expected']) for e in evidence),'review references')
     check(api('git/ref/heads/'+BRANCH)['object']['sha']==sha,'remote moved during checks')
     (out/'ci.json').write_text(json.dumps(dict(candidate=identity,inventory=rows,
         reviews_sha=digest(review.read_bytes())),ensure_ascii=False,indent=2),encoding='utf8')
