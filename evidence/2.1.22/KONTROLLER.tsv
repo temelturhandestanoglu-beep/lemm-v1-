@@ -222,18 +222,18 @@ menu/GameAdvicePanel.h#299	SmallButton	EditOne t("Sade 3.00 test",u8"Sade 3.00 d
 menu/GameAdvicePanel.h#303	SmallButton	EditOne Look(i,t)	-	One-shot command or navigation
 menu/GameAdvicePanel.h#309	SliderFloat	EditOne "##candidate",&value,power ? 1.f : 0.f,power ? 3.f : 1.f, "%.2f",ImGuiSliderFlags_AlwaysClamp	Config.LemmyLookStrength,Config.MochizukiRenoFastStrength	A/B draft only. Applies one session override after approval
 menu/GameAdvicePanel.h#321	TreeNode	Panel t("Game suggestions (preview)###gameAdvice", u8"Oyuna göre öneri (önizleme)###gameAdvice")	-	Navigation only
-menu/GameAdvicePanel.h#396	TreeNode	Panel t("Evidence###evidence",u8"Karar verileri###evidence")	-	Navigation only
-menu/GameAdvicePanel.h#418	Button	Panel isB ? t("Measure B",u8"B'yi ölç") : t("Measure A",u8"A'yı ölç")	-	One-shot command or navigation
-menu/GameAdvicePanel.h#430	SmallButton	Panel t("Prefer A",u8"A daha iyi")	-	One-shot command or navigation
-menu/GameAdvicePanel.h#431	SmallButton	Panel t("Prefer B",u8"B daha iyi")	-	One-shot command or navigation
-menu/GameAdvicePanel.h#444	Button	Panel ab.showingB ? t("Show A",u8"A'ya dön") : t("Show B",u8"B'yi dene")	-	One-shot command or navigation
-menu/GameAdvicePanel.h#450	Button	Panel t("Keep B this session",u8"Oturumda B'yi tut")	-	One-shot command or navigation
-menu/GameAdvicePanel.h#456	Button	Panel t("Undo / end A/B",u8"Geri al / A/B bitir")	-	One-shot command or navigation
-menu/GameAdvicePanel.h#465	Button	Panel t("Preview suggestion",u8"Öneriyi incele")	-	One-shot command or navigation
-menu/GameAdvicePanel.h#466	TreeNode	Panel t("Edit or lock###editAdvice",u8"Düzenle veya kilitle###editAdvice")	-	Navigation only
-menu/GameAdvicePanel.h#472	TreeNode	Panel t("Game preference###personal",u8"Oyun tercihi###personal")	-	Navigation only
-menu/GameAdvicePanel.h#493	Button	Panel t("Approve and try B",u8"Onayla ve B'yi dene")	-	One-shot command or navigation
-menu/GameAdvicePanel.h#499	SmallButton	Panel t("Discard",u8"Vazgeç")	-	One-shot command or navigation
+menu/GameAdvicePanel.h#399	TreeNode	Panel t("Evidence###evidence",u8"Karar verileri###evidence")	-	Navigation only
+menu/GameAdvicePanel.h#421	Button	Panel isB ? t("Measure B",u8"B'yi ölç") : t("Measure A",u8"A'yı ölç")	-	One-shot command or navigation
+menu/GameAdvicePanel.h#433	SmallButton	Panel t("Prefer A",u8"A daha iyi")	-	One-shot command or navigation
+menu/GameAdvicePanel.h#434	SmallButton	Panel t("Prefer B",u8"B daha iyi")	-	One-shot command or navigation
+menu/GameAdvicePanel.h#447	Button	Panel ab.showingB ? t("Show A",u8"A'ya dön") : t("Show B",u8"B'yi dene")	-	One-shot command or navigation
+menu/GameAdvicePanel.h#453	Button	Panel t("Keep B this session",u8"Oturumda B'yi tut")	-	One-shot command or navigation
+menu/GameAdvicePanel.h#459	Button	Panel t("Undo / end A/B",u8"Geri al / A/B bitir")	-	One-shot command or navigation
+menu/GameAdvicePanel.h#468	Button	Panel t("Preview suggestion",u8"Öneriyi incele")	-	One-shot command or navigation
+menu/GameAdvicePanel.h#470	TreeNode	Panel t("Edit or lock###editAdvice",u8"Düzenle veya kilitle###editAdvice")	-	Navigation only
+menu/GameAdvicePanel.h#476	TreeNode	Panel t("Game preference###personal",u8"Oyun tercihi###personal")	-	Navigation only
+menu/GameAdvicePanel.h#497	Button	Panel t("Approve and try B",u8"Onayla ve B'yi dene")	-	One-shot command or navigation
+menu/GameAdvicePanel.h#503	SmallButton	Panel t("Discard",u8"Vazgeç")	-	One-shot command or navigation
 menu/menu_common.cpp#638	Checkbox	ConfigCheckbox label, &value	-	Caller binding via ConfigCheckbox
 menu/menu_common.cpp#663	Button	ShowResetButton buttonName.c_str()	-	One-shot command or navigation
 menu/menu_common.cpp#693	SliderScalar	SliderUInt label, ImGuiDataType_U32, v, &v_min, &v_max, format, flags	-	Caller binding via SliderUInt

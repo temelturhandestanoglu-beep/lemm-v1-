@@ -356,6 +356,9 @@ inline void Panel(Config& cfg, const State& state, const View& v, uint64_t now, 
     const bool memoryMatches = cfg.MochizukiRenoSadeStrength.value_or(a.power) == a.power;
     const auto offer = Suggest(stop,a,s.locks,fresh && meter.a == a && (a.Sade() || memoryMatches) ?
                                meter.first : Timing{});
+    // A suggested draft must still qualify at approval time. Manual edits have their own provenance.
+    if (s.draft.suggested && (measuring || s.draft.field != offer.field || s.draft.value != offer.value))
+        s.draft = {};
     const auto& n = v.model;
     const char* network = !Usable(v,now) ? "?" : n.optimized == 1 ? "Silver Optimized Quality" :
         n.optimized ? "Silver Optimized" : n.smallOptimized ? "Small Optimized" : t("Standard",u8"Standart");
@@ -373,8 +376,8 @@ inline void Panel(Config& cfg, const State& state, const View& v, uint64_t now, 
                u8"Öneri · A ile Sade 2.00'ı karşılaştırın. Ağ aynı, A'da 50 ms üstü kare yok."));
     else if (a.Sade() && s.series.count >= 3)
         Line(!(s.locks & Bit(Field::Power)) && Recommend(v,true,a.power) == Advice::CompareTwo ?
-             t("Keep Sade. Only compare Sade 2.00 as a separate test.",
-               u8"Sade'yi koruyun. Sade 2.00 yalnız ayrı bir karşılaştırmadır.") :
+             t("Keep Sade. Verify the path and timing before you compare Sade 2.00.",
+               u8"Sade'yi koruyun. Sade 2.00 deneyi için önce görüntü yolunu ve süreleri doğrulayın.") :
              t("Keep Sade. No measured improvement.",u8"Sade'yi koruyun. Ölçülmüş iyileşme yok."));
     else Line(t("Keep current settings.",u8"Mevcut ayarları koruyun."));
     Line(Reason(stop,t));
@@ -462,7 +465,8 @@ inline void Panel(Config& cfg, const State& state, const View& v, uint64_t now, 
     }
     else
     {
-        if (offer.field != Field::None && ImGui::Button(t("Preview suggestion",u8"Öneriyi incele"))) s.draft = offer;
+        if (!measuring && offer.field != Field::None && ImGui::Button(t("Preview suggestion",u8"Öneriyi incele")))
+            s.draft = {offer.field,offer.value,true};
         if (ImGui::TreeNode(t("Edit or lock###editAdvice",u8"Düzenle veya kilitle###editAdvice")))
         {
             EditOne(s,t);

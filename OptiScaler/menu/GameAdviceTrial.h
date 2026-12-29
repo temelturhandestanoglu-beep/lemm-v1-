@@ -31,6 +31,7 @@ struct Edit
 {
     Field field = Field::None;
     float value = 0;
+    bool suggested = false;
 };
 inline bool Allowed(const Choice& a, unsigned locks, Edit e)
 {

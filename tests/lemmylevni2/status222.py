@@ -381,6 +381,22 @@ int main(){
        return result;
     };
     ui();ui();contains(ui(),"Measure A");
+    // A measurement-backed preview expires even if the device and option stay identical.
+    c.MochizukiRenoFastStrength=3.f;
+    ui();ui();ui();
+    auto& timed=session.comparison;
+    timed.scene=session.scene;
+    timed.a=ReadChoice(c);
+    timed.first={16.,19.,5625,0,LemmyBench222::Source::Base,LemmyBench222::Now()};
+    contains(ui("Preview suggestion"),"Preview suggestion");
+    contains(ui(),"Approve and try B");
+    ui("Approve and try B");
+    timed.first.finished=LemmyBench222::Now()-180000000;
+    ui();
+    assert(!session.trial.active && c.MochizukiRenoFastStrength.value()==3.f);
+    assert(session.draft.field==Field::None);
+    c.MochizukiRenoFastStrength=2.f;
+    ui();ui();ui();
     session.draft={Field::Power,3.f};
     contains(ui("Approve and try B"),"Approve and try B");
     env.output=Colour::Unknown; ui();
