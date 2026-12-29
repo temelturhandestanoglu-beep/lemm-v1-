@@ -270,7 +270,8 @@ void MochizukiBackend::RefreshRuntimeStatus()
         info.last_error[sizeof info.last_error - 1] = 0;
         if (ok && info.struct_size >= offsetof(MochizukiNrInfo, pass_path) + sizeof(info.pass_path))
             DlssNr::Status222::monitor.Observe({ epoch, now, info.frames, info.optimized, info.experimental,
-                info.pass_path, info.network, info.build_stage, info.building != 0, info.failed != 0 });
+                info.pass_path, info.network, info.build_stage, info.building != 0, info.failed != 0,
+                info.model_w, info.model_h, info.motion_refused_dxgi, info.gpu_ms_median, info.gpu_ms_p95 });
         else
             DlssNr::Status222::monitor.Observe({ epoch, 0, 0, 0, 0, 0, 0, 0, false, true });
         auto& slot = LastInfo();

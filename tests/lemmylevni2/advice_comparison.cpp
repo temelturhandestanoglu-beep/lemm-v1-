@@ -20,6 +20,7 @@ int main()
     assert(m.Finish(&input));
     const auto report=input.Summarize();
     assert(report.usable && report.generated==9000 && report.fps==50);
+    assert(report.epoch==8 && report.width==1280 && report.height==720 && report.route==0);
     const auto cost=Cost(report);
     assert(cost.mean==20 && cost.p99==20 && cost.count==4500);
     for(int i=0;i<7;++i)

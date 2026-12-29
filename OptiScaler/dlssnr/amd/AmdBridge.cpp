@@ -1468,6 +1468,10 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
                        independentDepth(), currentMotion(), foveated, false, ghost503Enabled,
                        in.ghost503Ready != nullptr, ghost503Ready, boil->GhostActive(), boil->GhostHistory(),
                        boil->GhostActive() && boilStrength > 0, runSerial };
+        entry.format = unsigned(extent.Format);
+        entry.jittered = jitteredMotion;
+        entry.inputKnown = haveFlags;
+        entry.hdrInput = haveFlags && (flags & NVSDK_NGX_DLSS_Feature_Flags_IsHDR);
         entry.personMaskUntil = personMaskUntil;
         entry.personModel = personModel;
         entry.barriers = Blockers(cfg.MochizukiTemporal.value_or_default(), cfg.MochizukiApplyModel.value_or_default(),

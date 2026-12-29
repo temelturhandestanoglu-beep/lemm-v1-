@@ -3588,8 +3588,48 @@ for file, (before, after, edits) in REVIEW_ADVICE223.items():
     REVIEW[file] = (REVIEW[file][0], after, edits)
 
 
+REVIEW_TRIAL223 = {
+    "OptiScaler/dlssnr/backend/MochizukiBackend.cpp": (
+        "e767ad30faa6223fa304e292dd68edeaace9a296", "2c819699eb06b9583c142b9d2e3d0d5bfb52fa77", [
+        (272, 274, b'                info.pass_path, info.network, info.build_stage, info.building != 0, info.failed != 0 });\n'),
+    ]),
+    "OptiScaler/dlssnr/amd/AmdBridge.cpp": (
+        "57bbb1cbbcdfe7fcf8ddbd8ac8104aa5e3937e9b", "017437f769d3f9fa9a756568cf6fd30875866792", [
+        (1470, 1474, b''),
+    ]),
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": (
+        "fd9f8ad97760a55e5962fcc32831d0695cb59b1f", "d6c1681ef6308cbee490067c86d288b2fe591413", [
+        (1864, 1865, b'                                        statusTicket, in.width, in.height, unsigned(DlssNr::Status222::Path::Present), proof.input);\n'),
+        (1877, 1879, b''),
+    ]),
+    "OptiScaler/dlssnr/Status222.h": (
+        "e501f1fb3be49200b05c4a5419c3ac95068bcdb5", "7224601c558668374ac4206a6dacd43356ac8970", [
+        (40, 42, b''),
+        (53, 55, b''),
+    ]),
+    "OptiScaler/menu/BenchmarkPanel222.h": (
+        "8832c05227a321d4cc04e5f2f0d790219086dc45", "ad6e06c5f99b52473d9a58bb057864ee8adba9cf", [
+        (16, 17, b''),
+        (57, 59, b'                worker.summary = Text(worker.samples.Summarize());\n'),
+    ]),
+    "OptiScaler/misc/Benchmark222.h": (
+        "c371425ca1779a32de4fd239ce979ccf1670e35b", "93169d1cdd18f8af1e7bace99ac283e3ee4d62a0", [
+        (50, 52, b''),
+        (174, 175, b'               unsigned w, unsigned h, unsigned route, Ticket input) noexcept\n'),
+        (191, 196, b''),
+        (198, 199, b'                r.changed |= epoch != generationId || width != w || height != h || path != route;\n'),
+        (323, 324, b'                        unsigned width, unsigned height, unsigned path, Ticket input) noexcept\n'),
+        (326, 327, b'        meter.Model(id, Now(), valid, delayed, epoch, width, height, path, input);\n'),
+    ]),
+}
+for file, (before, after, edits) in REVIEW_TRIAL223.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent in REVIEW_TRIAL223 for " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_ADVICE223, REVIEW_STATUS223, REVIEW_DRAIN223, REVIEW_BOIL222, REVIEW_COMPAT222, REVIEW_MENU222, REVIEW_AUDIT222, REVIEW_FIXES222, REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_TRIAL223, REVIEW_ADVICE223, REVIEW_STATUS223, REVIEW_DRAIN223, REVIEW_BOIL222, REVIEW_COMPAT222, REVIEW_MENU222, REVIEW_AUDIT222, REVIEW_FIXES222, REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

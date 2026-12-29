@@ -14,6 +14,7 @@ inline const char* const AfterLabel = Tr(u8"Sonra • NR");
 struct Worker
 {
     Samples samples;
+    Report report {};
     HMODULE owner = nullptr;
     HWND window = nullptr;
     std::atomic<bool> busy { false };
@@ -54,7 +55,8 @@ struct Worker
                 worker.success = worker.SetClipboardText();
             else
             {
-                worker.summary = Text(worker.samples.Summarize());
+                worker.report = worker.samples.Summarize();
+                worker.summary = Text(worker.report);
                 worker.success = true;
             }
         }

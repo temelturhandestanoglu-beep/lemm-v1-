@@ -38,6 +38,8 @@ struct Sample
     uint64_t fenceValue = 0;
     bool completed = false;
     uint64_t stream = 0;
+    unsigned format = 0;
+    bool jittered = false, inputKnown = false, hdrInput = false;
     void Confirm(Receipt r) noexcept
     {
         receipt = r;
@@ -49,6 +51,8 @@ struct Network
     uint64_t epoch = 0, when = 0, frames = 0;
     unsigned optimized = 0, smallOptimized = 0, pass = 0, architecture = 0, stage = 0;
     bool building = false, failed = false;
+    unsigned modelWidth = 0, modelHeight = 0, motionRefused = 0;
+    float gpuMedian = 0, gpuP95 = 0;
 };
 struct View
 {

@@ -48,6 +48,8 @@ struct Report
     unsigned p99 = 0, validModel = 0, delayed = 0;
     bool usable = false, needsModel = false, interrupted = false;
     Tick lastModel = 0;
+    Ticket epoch = 0, stream = 0;
+    unsigned width = 0, height = 0, route = 0;
     Ticket firstInput = 0, lastInput = 0;
     unsigned realInputs = 0;
     bool modelFirst = false;
@@ -170,7 +172,7 @@ class Meter
     // Before the first valid output, refused frames leave the meter waiting. Once started, a
     // missing source or changed configuration invalidates this run, never a newer one.
     void Model(Ticket id, Tick now, bool valid, bool old, Ticket generationId,
-               unsigned w, unsigned h, unsigned route, Ticket input) noexcept
+               unsigned w, unsigned h, unsigned route, Ticket input, Ticket stream = 0) noexcept
     {
         if (!Enter(id)) return;
         auto& r = samples.run;
@@ -187,9 +189,14 @@ class Meter
                     width = w;
                     height = h;
                     path = route;
+                    r.epoch = epoch;
+                    r.stream = stream;
+                    r.width = w;
+                    r.height = h;
+                    r.route = route;
                     start.store(now + Settle, std::memory_order_release);
                 }
-                r.changed |= epoch != generationId || width != w || height != h || path != route;
+                r.changed |= r.stream != stream || epoch != generationId || width != w || height != h || path != route;
                 if (now >= Start() && now <= Start() + Duration)
                 {
                     const auto offset = now - Start();
@@ -314,9 +321,9 @@ inline void GamePresent(const void* producer, unsigned api) noexcept
 }
 
 inline void ModelResult(Ticket id, bool valid, bool delayed, Ticket epoch,
-                        unsigned width, unsigned height, unsigned path, Ticket input) noexcept
+                        unsigned width, unsigned height, unsigned path, Ticket input, Ticket stream = 0) noexcept
 {
     if (id)
-        meter.Model(id, Now(), valid, delayed, epoch, width, height, path, input);
+        meter.Model(id, Now(), valid, delayed, epoch, width, height, path, input, stream);
 }
 } // namespace LemmyBench222
