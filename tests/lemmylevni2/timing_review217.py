@@ -3056,14 +3056,40 @@ REVIEW_AUDIT222 = {
         (1473, 1476, b'                           "\\nNeeds Temporal history. No effect without an upscaler.");\n'),
     ]),
     "OptiScaler/dlssnr/amd/AmdBridge.cpp": (
-        "081758e20b79cdd27b22cf972936e985fe38533b", "89276ab967321fe345b69c73b018732e04bfcd8f", [
-        (1239, 1245, b''),
-        (1246, 1249, b'                             DlssNr::Person::Prepare(installed, Directory(), personModel, faceSize) && !continuity.keep;\n'),
-        (1350, 1350, b'    const auto independentDepth = [&] { return f.depth && f.depth != f.colour && f.depth != f.motion; };\n    const auto currentMotion = [&] {\n        return renderWidth && renderHeight && haveFlags && f.motion && scaleXKnown && scaleYKnown &&\n               f.motionScaleX && f.motionScaleY && (afterUpscale ? f.postMotionConfirmed :\n                   (flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared);\n    };\n'),
+        "081758e20b79cdd27b22cf972936e985fe38533b", "be55f31a27e1890487dd47f6b4162c85282ac20b", [
+        (398, 409, b''),
+        (895, 914, b''),
+        (1176, 1176, b'    params->Get(NVSDK_NGX_Parameter_Reset, &reset);\n'),
+        (1186, 1186, b'    const auto& cfg = *Config::Instance();\n    const bool jitteredMotion = cfg.JitterCancellation.has_value()\n                                    ? cfg.JitterCancellation.value()\n                                    : haveFlags && (flags & NVSDK_NGX_DLSS_Feature_Flags_MVJittered) != 0;\n    if (!jitteredMotion)\n    {\n        params->Get(NVSDK_NGX_Parameter_Jitter_Offset_X, &f.jitterX);\n        params->Get(NVSDK_NGX_Parameter_Jitter_Offset_Y, &f.jitterY);\n    }\n'),
+        (1259, 1265, b''),
+        (1266, 1269, b'                             DlssNr::Person::Prepare(installed, Directory(), personModel, faceSize) && !continuity.keep;\n'),
+        (1318, 1321, b'    if (foveated)\n'),
+        (1351, 1352, b'    else\n'),
+        (1368, 1370, b''),
+        (1374, 1374, b'    const auto independentDepth = [&] { return f.depth && f.depth != f.colour && f.depth != f.motion; };\n    const auto currentMotion = [&] {\n        return renderWidth && renderHeight && haveFlags && f.motion && scaleXKnown && scaleYKnown &&\n               f.motionScaleX && f.motionScaleY && (afterUpscale ? f.postMotionConfirmed :\n                   (flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared);\n    };\n'),
+        (1381, 1399, b'        replacement = b->Record(cmd, in, s);\n'),
+        (1431, 1433, b''),
+        (1461, 1462, b'    if (!duplicate && (bench || DlssNr::Status222::monitor.Wanted()))\n'),
+        (1479, 1480, b'            static_cast<DlssNr::Backend::MochizukiBackend*>(b)->ObserveRecord(cmd, view, bench);\n'),
+        (1519, 1521, b''),
+        (1545, 1547, b''),
+    ]),
+    "OptiScaler/dlssnr/amd/AmdBridge.h": (
+        "ee137d694a86ad501191bd82b0bd9f8791a6c9c7", "30de2ed7e6216e47f920f9fd6d14550f2821e4ba", [
+        (32, 34, b''),
     ]),
     "OptiScaler/dlssnr/amd/AmdPreSr.h": (
-        "e3f3024b841f31bc80fd225e6c2734a61c169d6c", "e77bfa590b25baa7b498743c537c7f2b32bbaed0", [
-        (58, 59, b''),
+        "e3f3024b841f31bc80fd225e6c2734a61c169d6c", "a6540cc1dda7c2ac0f740ffa08726078d9d8d3d1", [
+        (49, 51, b''),
+        (60, 62, b''),
+    ]),
+    "OptiScaler/dlssnr/amd/BoilFilter.h": (
+        "9223462d81f43c36c49afba8bb1643bd3d378660", "18e2acb33392b7878a513e95a8e8a0a90acbeb68", [
+        (307, 325, b''),
+    ]),
+    "OptiScaler/dlssnr/amd/BoilPass.h": (
+        "1270a39451d14d6115d37518db23a8ff33b8521e", "1175f3a13a3e98eab4741aef613b51aaec6b5ff2", [
+        (114, 120, b''),
     ]),
     "OptiScaler/dlssnr/amd/PresentExperimental.h": (
         "cc53d30a18a956ca8f4584fd85c8aa18c8e14eb9", "fd9f8ad97760a55e5962fcc32831d0695cb59b1f", [
@@ -3088,19 +3114,28 @@ REVIEW_AUDIT222 = {
         (1745, 1746, b''),
     ]),
     "OptiScaler/dlssnr/backend/MochizukiBackend.cpp": (
-        "2ece82d0a42d622488439aa4405d822316ea18ce", "dd1064d2581007d8b46886c82bcd1993c84b9216", [
-        (60, 63, b''),
-        (334, 335, b''),
-        (337, 339, b''),
-        (358, 360, b''),
-        (658, 659, b''),
-        (1267, 1273, b'            const bool jitterOn = frame.grid.passes ? frame.grid.jitter :\n                                                      Config::Instance()->MochizukiJitterHistory.value_or_default();\n'),
-        (1483, 1489, b''),
-        (1490, 1491, b''),
-        (1688, 1689, b'                                v.frame.height, unsigned(v.frame.path));\n'),
+        "2ece82d0a42d622488439aa4405d822316ea18ce", "e767ad30faa6223fa304e292dd68edeaace9a296", [
+        (60, 64, b''),
+        (335, 336, b''),
+        (338, 340, b''),
+        (359, 362, b''),
+        (660, 661, b''),
+        (1083, 1086, b'        const LastFrame& lf = lastFrame;\n        const bool jittered = frame.jitterX != 0.f || frame.jitterY != 0.f;\n        const ULONGLONG elapsed = GetTickCount64() - lf.tick;\n        const bool sameFrame = !frame.reset && frame.colour == lf.colour && frame.width == lf.width &&\n                               frame.height == lf.height && frame.jitterX == lf.jitterX &&\n                               frame.jitterY == lf.jitterY && (jittered || (lf.interval && elapsed * 2 < lf.interval));\n'),
+        (1181, 1187, b'        lastFrame = { frame.colour,\n                      frame.width,\n                      frame.height,\n                      frame.jitterX,\n                      frame.jitterY,\n'),
+        (1220, 1224, b'    const bool temporal = temporalOn && frame.motion;\n'),
+        (1270, 1276, b'            const bool jitterOn = frame.grid.passes ? frame.grid.jitter :\n                                                      Config::Instance()->MochizukiJitterHistory.value_or_default();\n'),
+        (1486, 1496, b''),
+        (1497, 1498, b''),
+        (1695, 1696, b'                                v.frame.height, unsigned(v.frame.path));\n'),
+        (1800, 1801, b''),
+    ]),
+    "OptiScaler/dlssnr/backend/MochizukiBackend.h": (
+        "433a3705b3760922f8484e134ab70ad06d99438f", "2a342ca2031e9f0b0f3223e1a0b9b89524c9b392", [
+        (85, 93, b''),
+        (130, 142, b''),
     ]),
     "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": (
-        "7355d3f746ea9e426050909177f520d7d2e2b9ab", "245bdc7c54936df2175fa2c29dbedf892258f6a7", [
+        "7355d3f746ea9e426050909177f520d7d2e2b9ab", "9c981b58cdada324b070ba94aa99feeeff47ad66", [
         (2589, 2592, b''),
         (4788, 4799, b''),
         (4914, 4917, b'            std::abs(double(w) / h - double(oldW) / oldH) < .02)\n'),
@@ -3116,11 +3151,18 @@ REVIEW_AUDIT222 = {
         (5038, 5039, b'                buildHold.Refused(buildKey, "Present grid declined before warp");\n'),
         (7019, 7027, b''),
         (7028, 7029, b''),
+        (7764, 7774, b'            return int32_t(static_cast<Session*>(context)->SelectGrid(oldW, oldH, w, h, extraBytes, target, outer,\n                                                                      flags, vectors));\n'),
     ]),
     "OptiScaler/dlssnr/person/PersonPartition.h": (
-        "954b166e4a2218449d85296ce6b5388e908994fd", "59aacd81c8df89350d03530fd3371b7658cebf0b", [
-        (297, 312, b'        if (!first || !final || !f.colour || !f.motion || depthFormat == DXGI_FORMAT_UNKNOWN || jitteredMotion ||\n            c->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT)\n'),
-        (454, 455, b'            srv(f.motion, AmdPreSr::ReadFormat(f.motion->GetDesc().Format));\n'),
+        "954b166e4a2218449d85296ce6b5388e908994fd", "667ecc77c5d8a0194f0d12505334a31139c74968", [
+        (59, 61, b'            Submitted\n'),
+        (215, 217, b''),
+        (224, 225, b'            if (c.state == Capture::Recorded && frame > c.frame + 2)\n'),
+        (234, 234, b'                if (!finished && frame > c.frame + 120)\n                    c.state = Capture::Free; // the list was dropped unexecuted\n'),
+        (298, 313, b'        if (!first || !final || !f.colour || !f.motion || depthFormat == DXGI_FORMAT_UNKNOWN || jitteredMotion ||\n            c->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT)\n'),
+        (455, 456, b'            srv(f.motion, AmdPreSr::ReadFormat(f.motion->GetDesc().Format));\n'),
+        (558, 568, b''),
+        (580, 585, b'                            return;\n'),
     ]),
     "OptiScaler/dlssnr/person/PersonSettings.h": (
         "bc359386781e16bf262b0a30833f03d6eb3dbcbd", "c60ed2acf0c6224c217da4c9117ee655f178d179", [
