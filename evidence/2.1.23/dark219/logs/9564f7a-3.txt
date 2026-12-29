@@ -1,0 +1,9 @@
+Vulkan 1.4 llvmpipe (LLVM 19.1.7, 256 bits) type=4 maxPushConstantsSize=256
+maintenance4=1 storageExtendedFormats=1 storageReadWithoutFormat=1 storageWriteWithoutFormat=1
+[nr] RenoDX stage: 384x216 (network 256x144), SDR (legacy codec), frame format 37
+[nr] RenoDX stage: the frame copied in, the answer copied out
+[nr] RenoDX stage: Detail stability reads the motion vectors in place
+[nr] RenoDX fast first use 256x144: pipelines 2139.297 ms, images+barriers 5.767 ms (CPU)
+[nr] RenoDX stage: Interleaved depth preference on (depth mode 1)
+[nr] RenoDX stage: Fast 2 display rule: Sade
+Vulkan dark219: Sade, network at 2/3, 8 frames

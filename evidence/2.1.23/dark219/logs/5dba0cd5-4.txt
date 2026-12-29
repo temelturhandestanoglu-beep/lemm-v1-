@@ -1,0 +1,159 @@
+Vulkan 1.4 llvmpipe (LLVM 19.1.7, 256 bits) type=4 maxPushConstantsSize=256
+maintenance4=1 storageExtendedFormats=1 storageReadWithoutFormat=1 storageWriteWithoutFormat=1
+[nr] RenoDX stage: 384x216 (network 384x216), SDR (legacy codec), frame format 37
+[nr] RenoDX stage: the frame copied in, the answer copied out
+[nr] RenoDX stage: Detail stability reads the motion vectors in place
+[nr] RenoDX fast first use 384x216: pipelines 2632.064 ms, images+barriers 32.536 ms (CPU)
+[nr] RenoDX stage: Interleaved depth preference on (depth mode 1)
+[nr] RenoDX stage: Fast 2 display rule: Sade V3 (test)
+Validation Error: [ VUID-vkCmdDispatch-format-07753 ] | MessageID = 0x6714bd0c
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xbe00000000be, Set 0, Binding 16, Index 0, variable "HistoryOutZ"] requires UINT component type, but bound descriptor format is VK_FORMAT_R16G16B16A16_SFLOAT.
+The Vulkan spec states: If a VkImageView is accessed as a result of this command, then the numeric type of the image view's format and the Sampled Type operand of the OpTypeImage must match (https://docs.vulkan.org/spec/latest/chapters/dispatch.html#VUID-vkCmdDispatch-format-07753)
+Objects: 2
+    [0] VkDescriptorSet 0xbe00000000be
+    [1] VkImageView 0xbd00000000bd
+
+Validation Warning: [ Undefined-Value-StorageImage-FormatMismatch-ImageView ] | MessageID = 0x13365b2
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xbe00000000be, Set 0, Binding 16, Index 0, variable "HistoryOutZ"] is accessed by a OpTypeImage that has a Format operand R32ui (equivalent to VK_FORMAT_R32_UINT) which doesn't match the VkImageView 0xbd00000000bd format (VK_FORMAT_R16G16B16A16_SFLOAT). Any loads or stores with the variable will produce undefined values to the whole imamge (not just the texel being accessed).
+Spec information at https://docs.vulkan.org/spec/latest/chapters/textures.html#textures-format-validation
+Objects: 2
+    [0] VkDescriptorSet 0xbe00000000be
+    [1] VkImageView 0xbd00000000bd
+
+Validation Error: [ VUID-vkCmdDispatch-format-07753 ] | MessageID = 0x6714bd0c
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xbe00000000be, Set 0, Binding 14, Index 0, variable "HistoryOut"] requires UINT component type, but bound descriptor format is VK_FORMAT_R16G16B16A16_SFLOAT.
+The Vulkan spec states: If a VkImageView is accessed as a result of this command, then the numeric type of the image view's format and the Sampled Type operand of the OpTypeImage must match (https://docs.vulkan.org/spec/latest/chapters/dispatch.html#VUID-vkCmdDispatch-format-07753)
+Objects: 2
+    [0] VkDescriptorSet 0xbe00000000be
+    [1] VkImageView 0xbd00000000bd
+
+Validation Warning: [ Undefined-Value-StorageImage-FormatMismatch-ImageView ] | MessageID = 0x13365b2
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xbe00000000be, Set 0, Binding 14, Index 0, variable "HistoryOut"] is accessed by a OpTypeImage that has a Format operand Rg32ui (equivalent to VK_FORMAT_R32G32_UINT) which doesn't match the VkImageView 0xbd00000000bd format (VK_FORMAT_R16G16B16A16_SFLOAT). Any loads or stores with the variable will produce undefined values to the whole imamge (not just the texel being accessed). While the formats are compatible, Storage Images must exactly match. Few ways to resolve this are
+1. Change your shader to use Rgba16f instead as that matches VK_FORMAT_R16G16B16A16_SFLOAT
+2. Use the Unknown format in your shader (will need the widely supported shaderStorageImageWriteWithoutFormat feature)
+Spec information at https://docs.vulkan.org/spec/latest/chapters/textures.html#textures-format-validation
+Objects: 2
+    [0] VkDescriptorSet 0xbe00000000be
+    [1] VkImageView 0xbd00000000bd
+
+Validation Error: [ VUID-vkCmdDispatch-format-07753 ] | MessageID = 0x6714bd0c
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xbe00000000be, Set 0, Binding 15, Index 0, variable "HistoryIn"] requires UINT component type, but bound descriptor format is VK_FORMAT_R16G16B16A16_SFLOAT.
+The Vulkan spec states: If a VkImageView is accessed as a result of this command, then the numeric type of the image view's format and the Sampled Type operand of the OpTypeImage must match (https://docs.vulkan.org/spec/latest/chapters/dispatch.html#VUID-vkCmdDispatch-format-07753)
+Objects: 2
+    [0] VkDescriptorSet 0xbe00000000be
+    [1] VkImageView 0xbd00000000bd
+
+Validation Warning: [ Undefined-Value-StorageImage-FormatMismatch-ImageView ] | MessageID = 0x13365b2
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xbe00000000be, Set 0, Binding 15, Index 0, variable "HistoryIn"] is accessed by a OpTypeImage that has a Format operand Rg32ui (equivalent to VK_FORMAT_R32G32_UINT) which doesn't match the VkImageView 0xbd00000000bd format (VK_FORMAT_R16G16B16A16_SFLOAT). Any loads or stores with the variable will produce undefined values to the whole imamge (not just the texel being accessed). While the formats are compatible, Storage Images must exactly match. Few ways to resolve this are
+1. Change your shader to use Rgba16f instead as that matches VK_FORMAT_R16G16B16A16_SFLOAT
+2. Use the Unknown format in your shader (will need the widely supported shaderStorageImageWriteWithoutFormat feature)
+Spec information at https://docs.vulkan.org/spec/latest/chapters/textures.html#textures-format-validation
+Objects: 2
+    [0] VkDescriptorSet 0xbe00000000be
+    [1] VkImageView 0xbd00000000bd
+
+Validation Error: [ VUID-vkCmdDispatch-format-07753 ] | MessageID = 0x6714bd0c
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xbe00000000be, Set 0, Binding 17, Index 0, variable "HistoryInZ"] requires UINT component type, but bound descriptor format is VK_FORMAT_R16G16B16A16_SFLOAT.
+The Vulkan spec states: If a VkImageView is accessed as a result of this command, then the numeric type of the image view's format and the Sampled Type operand of the OpTypeImage must match (https://docs.vulkan.org/spec/latest/chapters/dispatch.html#VUID-vkCmdDispatch-format-07753)
+Objects: 2
+    [0] VkDescriptorSet 0xbe00000000be
+    [1] VkImageView 0xbd00000000bd
+
+Validation Warning: [ Undefined-Value-StorageImage-FormatMismatch-ImageView ] | MessageID = 0x13365b2
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xbe00000000be, Set 0, Binding 17, Index 0, variable "HistoryInZ"] is accessed by a OpTypeImage that has a Format operand R32ui (equivalent to VK_FORMAT_R32_UINT) which doesn't match the VkImageView 0xbd00000000bd format (VK_FORMAT_R16G16B16A16_SFLOAT). Any loads or stores with the variable will produce undefined values to the whole imamge (not just the texel being accessed).
+Spec information at https://docs.vulkan.org/spec/latest/chapters/textures.html#textures-format-validation
+Objects: 2
+    [0] VkDescriptorSet 0xbe00000000be
+    [1] VkImageView 0xbd00000000bd
+
+Validation Error: [ VUID-vkCmdDispatch-format-07753 ] | MessageID = 0x6714bd0c
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xca00000000ca, Set 0, Binding 16, Index 0, variable "HistoryOutZ"] requires UINT component type, but bound descriptor format is VK_FORMAT_R16G16B16A16_SFLOAT.
+The Vulkan spec states: If a VkImageView is accessed as a result of this command, then the numeric type of the image view's format and the Sampled Type operand of the OpTypeImage must match (https://docs.vulkan.org/spec/latest/chapters/dispatch.html#VUID-vkCmdDispatch-format-07753)
+Objects: 2
+    [0] VkDescriptorSet 0xca00000000ca
+    [1] VkImageView 0xbd00000000bd
+
+Validation Warning: [ Undefined-Value-StorageImage-FormatMismatch-ImageView ] | MessageID = 0x13365b2
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xca00000000ca, Set 0, Binding 16, Index 0, variable "HistoryOutZ"] is accessed by a OpTypeImage that has a Format operand R32ui (equivalent to VK_FORMAT_R32_UINT) which doesn't match the VkImageView 0xbd00000000bd format (VK_FORMAT_R16G16B16A16_SFLOAT). Any loads or stores with the variable will produce undefined values to the whole imamge (not just the texel being accessed).
+Spec information at https://docs.vulkan.org/spec/latest/chapters/textures.html#textures-format-validation
+Objects: 2
+    [0] VkDescriptorSet 0xca00000000ca
+    [1] VkImageView 0xbd00000000bd
+
+Validation Error: [ VUID-vkCmdDispatch-format-07753 ] | MessageID = 0x6714bd0c
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xca00000000ca, Set 0, Binding 14, Index 0, variable "HistoryOut"] requires UINT component type, but bound descriptor format is VK_FORMAT_R16G16B16A16_SFLOAT.
+The Vulkan spec states: If a VkImageView is accessed as a result of this command, then the numeric type of the image view's format and the Sampled Type operand of the OpTypeImage must match (https://docs.vulkan.org/spec/latest/chapters/dispatch.html#VUID-vkCmdDispatch-format-07753)
+Objects: 2
+    [0] VkDescriptorSet 0xca00000000ca
+    [1] VkImageView 0xbd00000000bd
+
+Validation Warning: [ Undefined-Value-StorageImage-FormatMismatch-ImageView ] | MessageID = 0x13365b2
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xca00000000ca, Set 0, Binding 14, Index 0, variable "HistoryOut"] is accessed by a OpTypeImage that has a Format operand Rg32ui (equivalent to VK_FORMAT_R32G32_UINT) which doesn't match the VkImageView 0xbd00000000bd format (VK_FORMAT_R16G16B16A16_SFLOAT). Any loads or stores with the variable will produce undefined values to the whole imamge (not just the texel being accessed). While the formats are compatible, Storage Images must exactly match. Few ways to resolve this are
+1. Change your shader to use Rgba16f instead as that matches VK_FORMAT_R16G16B16A16_SFLOAT
+2. Use the Unknown format in your shader (will need the widely supported shaderStorageImageWriteWithoutFormat feature)
+Spec information at https://docs.vulkan.org/spec/latest/chapters/textures.html#textures-format-validation
+Objects: 2
+    [0] VkDescriptorSet 0xca00000000ca
+    [1] VkImageView 0xbd00000000bd
+
+Validation Error: [ VUID-vkCmdDispatch-format-07753 ] | MessageID = 0x6714bd0c
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xca00000000ca, Set 0, Binding 15, Index 0, variable "HistoryIn"] requires UINT component type, but bound descriptor format is VK_FORMAT_R16G16B16A16_SFLOAT.
+The Vulkan spec states: If a VkImageView is accessed as a result of this command, then the numeric type of the image view's format and the Sampled Type operand of the OpTypeImage must match (https://docs.vulkan.org/spec/latest/chapters/dispatch.html#VUID-vkCmdDispatch-format-07753)
+Objects: 2
+    [0] VkDescriptorSet 0xca00000000ca
+    [1] VkImageView 0xbd00000000bd
+
+Validation Warning: [ Undefined-Value-StorageImage-FormatMismatch-ImageView ] | MessageID = 0x13365b2
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xca00000000ca, Set 0, Binding 15, Index 0, variable "HistoryIn"] is accessed by a OpTypeImage that has a Format operand Rg32ui (equivalent to VK_FORMAT_R32G32_UINT) which doesn't match the VkImageView 0xbd00000000bd format (VK_FORMAT_R16G16B16A16_SFLOAT). Any loads or stores with the variable will produce undefined values to the whole imamge (not just the texel being accessed). While the formats are compatible, Storage Images must exactly match. Few ways to resolve this are
+1. Change your shader to use Rgba16f instead as that matches VK_FORMAT_R16G16B16A16_SFLOAT
+2. Use the Unknown format in your shader (will need the widely supported shaderStorageImageWriteWithoutFormat feature)
+Spec information at https://docs.vulkan.org/spec/latest/chapters/textures.html#textures-format-validation
+Objects: 2
+    [0] VkDescriptorSet 0xca00000000ca
+    [1] VkImageView 0xbd00000000bd
+
+Validation Error: [ VUID-vkCmdDispatch-format-07753 ] | MessageID = 0x6714bd0c
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xca00000000ca, Set 0, Binding 17, Index 0, variable "HistoryInZ"] requires UINT component type, but bound descriptor format is VK_FORMAT_R16G16B16A16_SFLOAT.
+The Vulkan spec states: If a VkImageView is accessed as a result of this command, then the numeric type of the image view's format and the Sampled Type operand of the OpTypeImage must match (https://docs.vulkan.org/spec/latest/chapters/dispatch.html#VUID-vkCmdDispatch-format-07753)
+Objects: 2
+    [0] VkDescriptorSet 0xca00000000ca
+    [1] VkImageView 0xbd00000000bd
+
+Validation Warning: [ Undefined-Value-StorageImage-FormatMismatch-ImageView ] | MessageID = 0x13365b2
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xca00000000ca, Set 0, Binding 17, Index 0, variable "HistoryInZ"] is accessed by a OpTypeImage that has a Format operand R32ui (equivalent to VK_FORMAT_R32_UINT) which doesn't match the VkImageView 0xbd00000000bd format (VK_FORMAT_R16G16B16A16_SFLOAT). Any loads or stores with the variable will produce undefined values to the whole imamge (not just the texel being accessed).
+Spec information at https://docs.vulkan.org/spec/latest/chapters/textures.html#textures-format-validation
+Objects: 2
+    [0] VkDescriptorSet 0xca00000000ca
+    [1] VkImageView 0xbd00000000bd
+
+Validation Error: [ VUID-vkCmdDispatch-format-07753 ] | MessageID = 0x6714bd0c
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xd600000000d6, Set 0, Binding 16, Index 0, variable "HistoryOutZ"] requires UINT component type, but bound descriptor format is VK_FORMAT_R16G16B16A16_SFLOAT.
+The Vulkan spec states: If a VkImageView is accessed as a result of this command, then the numeric type of the image view's format and the Sampled Type operand of the OpTypeImage must match (https://docs.vulkan.org/spec/latest/chapters/dispatch.html#VUID-vkCmdDispatch-format-07753)
+Objects: 2
+    [0] VkDescriptorSet 0xd600000000d6
+    [1] VkImageView 0xbd00000000bd
+
+Validation Warning: [ Undefined-Value-StorageImage-FormatMismatch-ImageView ] | MessageID = 0x13365b2
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xd600000000d6, Set 0, Binding 16, Index 0, variable "HistoryOutZ"] is accessed by a OpTypeImage that has a Format operand R32ui (equivalent to VK_FORMAT_R32_UINT) which doesn't match the VkImageView 0xbd00000000bd format (VK_FORMAT_R16G16B16A16_SFLOAT). Any loads or stores with the variable will produce undefined values to the whole imamge (not just the texel being accessed).
+Spec information at https://docs.vulkan.org/spec/latest/chapters/textures.html#textures-format-validation
+Objects: 2
+    [0] VkDescriptorSet 0xd600000000d6
+    [1] VkImageView 0xbd00000000bd
+
+Validation Error: [ VUID-vkCmdDispatch-format-07753 ] | MessageID = 0x6714bd0c
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xd600000000d6, Set 0, Binding 14, Index 0, variable "HistoryOut"] requires UINT component type, but bound descriptor format is VK_FORMAT_R16G16B16A16_SFLOAT.
+The Vulkan spec states: If a VkImageView is accessed as a result of this command, then the numeric type of the image view's format and the Sampled Type operand of the OpTypeImage must match (https://docs.vulkan.org/spec/latest/chapters/dispatch.html#VUID-vkCmdDispatch-format-07753)
+Objects: 2
+    [0] VkDescriptorSet 0xd600000000d6
+    [1] VkImageView 0xbd00000000bd
+
+Validation Warning: [ Undefined-Value-StorageImage-FormatMismatch-ImageView ] | MessageID = 0x13365b2
+vkCmdDispatch(): the storage image descriptor [VkDescriptorSet 0xd600000000d6, Set 0, Binding 14, Index 0, variable "HistoryOut"] is accessed by a OpTypeImage that has a Format operand Rg32ui (equivalent to VK_FORMAT_R32G32_UINT) which doesn't match the VkImageView 0xbd00000000bd format (VK_FORMAT_R16G16B16A16_SFLOAT). Any loads or stores with the variable will produce undefined values to the whole imamge (not just the texel being accessed). While the formats are compatible, Storage Images must exactly match. Few ways to resolve this are
+1. Change your shader to use Rgba16f instead as that matches VK_FORMAT_R16G16B16A16_SFLOAT
+2. Use the Unknown format in your shader (will need the widely supported shaderStorageImageWriteWithoutFormat feature)
+Spec information at https://docs.vulkan.org/spec/latest/chapters/textures.html#textures-format-validation
+Objects: 2
+    [0] VkDescriptorSet 0xd600000000d6
+    [1] VkImageView 0xbd00000000bd
+
+Vulkan dark219: Sade, shaped, 8 frames

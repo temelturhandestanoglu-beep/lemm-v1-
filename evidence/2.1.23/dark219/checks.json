@@ -1,0 +1,107 @@
+{
+  "inputs": {
+    "tests/dark219.cpp": "4d7adee3c3e9fef5fdfdc52f78fc44b670f097c69a1dcf4eab05420391a92872",
+    "tests/fast217.cpp": "a60b0b87e79df7132ae9adab0c02b0b2b20a5b1da137cd151f7c02683b58444d",
+    "tests/reno_gpu216_vk.cpp": "e1a7060d77bd066700fd3c81b555f98e649fc200bd093a8656951dd753049e12",
+    "tests/dark219.comp": "ecf45f5072e622742c5ffa1920084ce67c97fcea346eae666f4a44a2ec2d2ea5",
+    "fast217_fixture.inc": "dbfb6fa0447aacfc4bc37e4cc16b8e9822240211c2cdd181c901743eb19de513",
+    "probe.cpp": "42b895eefa3687bf3a93893eb5bbd6a099c1a5e192f3b6238f356ceb3ae2187e",
+    "net.spv": "4e5b108f51dcf8af1e45164f15105aeb8bebc9fb0f3750d70a2cbdc0eb88c12e"
+  },
+  "engines": {
+    "5dba0cd5": {
+      "core_sha256": "3560c1b1a0c048524007d1e1d900b7b85bd22297aaefccec088f32ffbb9be60e",
+      "look_sha256": "753223348714ccb512495592399cbfa488defd79946e421a800558e010a20b63",
+      "binary_sha256": "79dafd25425cb48bd8e33dfae9322bfc169b339427d38d980c3f7212b828268f",
+      "clips": {
+        "3": {
+          "log_sha256": "8c95e43a95448de6efa70580a66e65f719e0357fa14e502b7b243bd2af6dc0a0",
+          "rgb_sha256": "17a5e75cca8018afeaf04ad4223bbc059dadbf5fc9b4415e2416fda6f803c075",
+          "errors": 10,
+          "warnings": 10,
+          "bindings": [
+            "14",
+            "15",
+            "16",
+            "17"
+          ]
+        },
+        "2": {
+          "log_sha256": "eb9fd2e738d6c41e2f0ac824912771b9800d8a742933fcdbf295543900a64514",
+          "rgb_sha256": "d59f1825c66b7e0f82e378ff57b87e2c2c0d7753a1c44983eb02bfc56f04cf26",
+          "errors": 0,
+          "warnings": 0,
+          "bindings": []
+        },
+        "4": {
+          "log_sha256": "c7275fc6c2c1aa29b789f396445393c6b5219d69e1e9824a61ddb48b38153fe0",
+          "rgb_sha256": "56c6e24ec3ef437bfb616b6678e5db835c36bfad33c2b12e0adbf5ddd2f2a036",
+          "errors": 10,
+          "warnings": 10,
+          "bindings": [
+            "14",
+            "15",
+            "16",
+            "17"
+          ]
+        }
+      }
+    },
+    "63312fbb": {
+      "core_sha256": "76901f318587b1c09249b25760cd054b3e9e83134543ac9a65974a5f477e8594",
+      "look_sha256": "753223348714ccb512495592399cbfa488defd79946e421a800558e010a20b63",
+      "binary_sha256": "394e6286443f97248170089007391c3923b742913cb17456cea1562ede0025af",
+      "clips": {
+        "3": {
+          "log_sha256": "39ec07093edb60412a017e1a2e8986e8df3b2ecd219c832bd0f2a07c5a5c17b8",
+          "rgb_sha256": "17a5e75cca8018afeaf04ad4223bbc059dadbf5fc9b4415e2416fda6f803c075",
+          "errors": 0,
+          "warnings": 0,
+          "bindings": []
+        },
+        "2": {
+          "log_sha256": "37e789752a4706883b4c8289d0908fe97bfddbedef05656cfc9272bf8f6b9306",
+          "rgb_sha256": "d59f1825c66b7e0f82e378ff57b87e2c2c0d7753a1c44983eb02bfc56f04cf26",
+          "errors": 0,
+          "warnings": 0,
+          "bindings": []
+        },
+        "4": {
+          "log_sha256": "6a5250df778eb25b2b94511d9b420a3ebd647b2466dd5f983af35fb6eff231bb",
+          "rgb_sha256": "56c6e24ec3ef437bfb616b6678e5db835c36bfad33c2b12e0adbf5ddd2f2a036",
+          "errors": 0,
+          "warnings": 0,
+          "bindings": []
+        }
+      }
+    },
+    "9564f7a": {
+      "core_sha256": "76901f318587b1c09249b25760cd054b3e9e83134543ac9a65974a5f477e8594",
+      "look_sha256": "753223348714ccb512495592399cbfa488defd79946e421a800558e010a20b63",
+      "binary_sha256": "394e6286443f97248170089007391c3923b742913cb17456cea1562ede0025af",
+      "clips": {
+        "3": {
+          "log_sha256": "eb9eb5d1af802b4bc2cef4d85e5bad16e40a87e3b16a48a9443331788afcad87",
+          "rgb_sha256": "17a5e75cca8018afeaf04ad4223bbc059dadbf5fc9b4415e2416fda6f803c075",
+          "errors": 0,
+          "warnings": 0,
+          "bindings": []
+        },
+        "2": {
+          "log_sha256": "7083adff957b8309caee55f328e595b41b8b8136bcec40f5155c4870003e3d0a",
+          "rgb_sha256": "d59f1825c66b7e0f82e378ff57b87e2c2c0d7753a1c44983eb02bfc56f04cf26",
+          "errors": 0,
+          "warnings": 0,
+          "bindings": []
+        },
+        "4": {
+          "log_sha256": "7d7a32bc64aa1e0ee8cb77998016382b99cb7bdee260b5c80efa552a9a144d00",
+          "rgb_sha256": "56c6e24ec3ef437bfb616b6678e5db835c36bfad33c2b12e0adbf5ddd2f2a036",
+          "errors": 0,
+          "warnings": 0,
+          "bindings": []
+        }
+      }
+    }
+  }
+}
