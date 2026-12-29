@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Verify installer download pins and failure handling offline
+        run: python3 -IB tests/lemmylevni2/installer_artifact_test.py
       - name: 2.1.22 dynamic traces, hot path, startup, telemetry and runtime checks
         run: |
           set -euo pipefail
@@ -999,9 +1001,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      ONCEKI_ETIKET: lemmylevni-2.1.19
-      ONCEKI_ZIP: Lemmylevni-2.1.19-Tam-Kurulum.zip
-      ONCEKI_SHA: 1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda
       ONCEKI_SURUM: 2.1.19-lemmylevni
       TEST: Lemmylevni-2.1.22-Tam-Kurulum
       YENI_SURUM: 2.1.22-lemmylevni
@@ -1021,20 +1020,9 @@ jobs:
         with:
           name: open-runtimes
           path: ${{ runner.temp }}/open-runtimes
-      - name: Yayindaki model paketini indir ve SHA-256 ile dogrula
+      - name: Verify pinned 2.1.19 installer for models and upgrade tests
         shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          for attempt in 1 2 3 4 5; do
-            if gh release download "$ONCEKI_ETIKET" -R "$GITHUB_REPOSITORY" --pattern "$ONCEKI_ZIP" --output onceki.zip --clobber &&
-               echo "$ONCEKI_SHA *onceki.zip" | sha256sum -c -; then
-              exit 0
-            fi
-            sleep $((attempt * 10))
-          done
-          echo "::error::$ONCEKI_ZIP indirilemedi veya SHA-256 eslesmedi."
-          exit 1
+        run: python -IB tools/installer_artifact.py 2.1.19 "$RUNNER_TEMP/onceki.zip"
       - name: Tam paketi olustur ve 2.1.19 ile karsilastir
         shell: bash
         run: |
@@ -1046,7 +1034,7 @@ jobs:
           { printf '## Tam paket: 2.1.19 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
           # 2.1.22: each version-specific check rejects a deliberately broken copy of this package.
           python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM"
-      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, yayindaki 2.1.19'dan yukseltme dahil
+      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, 2.1.19'dan yukseltme dahil
         shell: pwsh
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
@@ -1068,11 +1056,7 @@ jobs:
         run: |
           foreach ($version in '2.1.20','2.1.21') {
             $zip = Join-Path $env:RUNNER_TEMP "released$version.zip"
-            foreach ($n in 1..4) {
-              gh release download "lemmylevni-$version" -R $env:GITHUB_REPOSITORY --pattern "Lemmylevni-$version-Tam-Kurulum.zip" --output $zip --clobber
-              if ($LASTEXITCODE -eq 0) { break }
-              Start-Sleep -Seconds (10*$n)
-            }
+            python -IB tools/installer_artifact.py $version "$zip"
             if ($LASTEXITCODE -ne 0) { exit 1 }
             powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade220_221.ps1 -PreviousZip $zip -From $version -Package (Join-Path $env:RUNNER_TEMP 'pkg')
             if ($LASTEXITCODE -ne 0) { exit 1 }
