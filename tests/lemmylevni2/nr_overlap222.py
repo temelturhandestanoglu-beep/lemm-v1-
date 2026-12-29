@@ -24,6 +24,7 @@ struct Frame {
     unsigned width=1705, height=960;
     float jitterX=.25f, jitterY=.5f;
     bool reset=false;
+    bool* duplicateEvaluation=nullptr;
 };
 struct Harness {
     struct LastFrame : Frame { ULONGLONG tick=100, interval=17; } lastFrame;
@@ -79,6 +80,16 @@ int main(){
     assert(!same.admit({},&previous) && !same.runtimeResets);
     same.action=Harness::Submitted;
     assert(!same.admit(same.lastFrame) && !same.runtimeResets);
+    for(int kind=0;kind<3;++kind) {
+        Harness trial;
+        bool duplicate=false;
+        Frame frame;
+        if(kind==1)frame.colour=&first;
+        frame.duplicateEvaluation=&duplicate;
+        assert(!trial.admit(frame,kind==2 ? &previous : &current));
+        assert(duplicate==(kind!=0));
+        assert(trial.runtimeResets==(kind==0 ? 1u : 0u));
+    }
     Harness own;
     own.ownLists=true;own.action=Harness::Submitted;
     assert(!own.admit());
