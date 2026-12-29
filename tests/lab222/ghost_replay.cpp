@@ -187,6 +187,18 @@ struct Snapshot
     }
 };
 
+// Joint results are experimental. A fallback mismatch is always a failure, including
+// after a previous joint result has already differed in this sequence.
+bool FallbackMatches(const Snapshot& actual,const Snapshot& reference,UINT frame,bool joint,
+                     unsigned& differences,bool report)
+{
+    const char* label=joint ? (differences?nullptr:"joint") : "fallback";
+    if(reference.Equal(actual,frame,report?label:nullptr))return true;
+    if(!joint)return false;
+    ++differences;
+    return true;
+}
+
 struct GhostReplayScene
 {
     ComPtr<ID3D12Resource> colour,answer,motion,depth;
@@ -335,7 +347,7 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
     Joined::BoilFilter e(g.device.Get(),true);
     Snapshot snapshots[4];
     UINT* counts[]={&Before::dispatches,&Current::dispatches,&Joined::dispatches,&Reviewed::dispatches};
-    unsigned differs=0, joinedFrames=0, measured=0, changed=0;
+    unsigned injected=0, differs=0, joinedFrames=0, measured=0, changed=0;
     unsigned ages[5]{};
     Timing time;
     time.Init(g);
@@ -401,10 +413,17 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
             Fail("regression against d0cff78");
         if(!snapshots[3].Equal(snapshots[1],t,"reviewed"))
             Fail("regression against 61846f32");
-        if(!snapshots[1].Equal(snapshots[2],t,differs?nullptr:"joint"))
+        if(!FallbackMatches(snapshots[2],snapshots[1],t,wantJoint,differs,true))
+            Fail("fallback differs");
+        if(mode==5 && (t==0 || t==8))
         {
-            if(!wantJoint && !differs)Fail("fallback differs");
-            ++differs;
+            // Inject one byte on the joint route and again after switching back to separate passes.
+            auto& pixel=snapshots[2].bytes[0][123];
+            const auto saved=pixel;
+            pixel=snapshots[1].bytes[0][123]^1;
+            const bool verdict=FallbackMatches(snapshots[2],snapshots[1],t,wantJoint,injected,false);
+            pixel=saved;
+            if(verdict!=(t==0) || injected!=1)Fail("missed fallback fault after a joint mismatch");
         }
         if(mode==0 && t==0)
         {

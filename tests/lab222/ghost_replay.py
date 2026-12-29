@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ghost_cost import amd, here, root, source, review
+from ghost_cost import amd, here, root, source, review, task
 
 
 def once(text, marker, new):
@@ -44,10 +44,10 @@ RWTexture2D<uint2> NextGuide:register(u4);
 ''' + apply + ''' output[id.xy]=value;''')
 
 
-def header(old, experiment=False):
+def header(old, experiment=False, control=False):
     # Expose histories only in this translation unit. All three copies share the actual Frame.
     def contents(file):
-        s = source(file, old)
+        s = source(file, task if control and old is False else old)
         return s.split('namespace AmdPreSr\n{', 1)[1].split('} // namespace AmdPreSr')[0].replace(
             'class '+file+'\n{', 'struct '+file+'\n{').replace('  private:', '  public:')
     ghost, boil = contents('Ghost503'), contents('BoilFilter')
@@ -91,7 +91,12 @@ def header(old, experiment=False):
     return 'namespace '+namespace+' { using namespace AmdPreSr; inline UINT dispatches=0;\n' + body + '\n}\n'
 
 
-def generate(tmp):
+def generate(tmp, control=False):
+    if control:
+        (tmp/'AmdPreSr.h').write_text(source('AmdPreSr',task),encoding='utf8')
+        for name, file in [('BoilFilterShader','BoilFilter'), ('GhostShader503','Ghost503')]:
+            if source(file,task).split(name + '[] = R"(',1)[1].split(')";',1)[0]!=literal(name,file):
+                raise ValueError('780a7420 shader changed: '+name)
     # warp214 predates R32G32_UINT. The shader's packed guide is two uints, 8 bytes per texel.
     warp = (root/'tests/warp214.h').read_text(encoding='utf8')
     warp = once(warp, '    case DXGI_FORMAT_R16G16B16A16_FLOAT:\n        return 8;',
@@ -99,7 +104,7 @@ def generate(tmp):
     (tmp/'warp_history.h').write_text(warp, encoding='utf8')
     for name, old, exp in [('before',True,False), ('reviewed',review,False),
                            ('current',False,False), ('joined',False,True)]:
-        (tmp/(name+'.hpp')).write_text(header(old,exp), encoding='utf8')
+        (tmp/(name+'.hpp')).write_text(header(old,exp,control), encoding='utf8')
     shader = fuse()
     if len(shader.encode()) > 16380:
         raise ValueError('MSVC literal size')
@@ -112,10 +117,15 @@ def main():
     assert (dxbc/'LemmyGuardDxbc.h').is_file() and (out/'D3D12').is_dir()
     with tempfile.TemporaryDirectory() as folder:
         tmp = Path(folder)
-        generate(tmp)
+        control=sys.argv[3:]==['--asan-control']
+        if not control and sys.argv[3:]:
+            raise ValueError('unexpected arguments')
+        print('WARP replay under MSVC ASan '+task if control else 'WARP replay candidate',flush=True)
+        generate(tmp, control)
         for embedded in [False, True]:
             exe = out/('ghost-replay-dxbc.exe' if embedded else 'ghost-replay.exe')
             subprocess.run(['cl','/nologo','/std:c++20','/O2','/EHsc','/MT','/utf-8','/DNOMINMAX','/bigobj',
+                            *(['/fsanitize=address','/Zi'] if control else []),
                             *(['/DLEMMY_GUARD_DXBC'] if embedded else []),
                             *['/I'+str(p) for p in [tmp, dxbc, root/amd, here]],
                             str(here/'ghost_replay.cpp'), '/Fe:'+str(exe)], cwd=tmp, check=True)

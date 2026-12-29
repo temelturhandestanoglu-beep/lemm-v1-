@@ -85,6 +85,15 @@ def validate(folder, sha, mode, phase, seed):
         if name=='depth503':
             check(text.count('age=0')==2 and re.search(r'DX11 normal \S+ age=0 reverse \S+ age=0 wrong \S+ age=3',text),
                   'incomplete depth trials')
+        if name=='menu_routes222':
+            check(f'LEMMY_AUDIT_SEED={seed} 4096 edits, total decision errors=0' in text,'missing menu edits')
+        if name=='foveation210':
+            check(f'grid audit seed={seed % 2**32}' in text and 'grid regression failures=0' in text and
+                  all(f'grid profiles={n} not_installed=0 missing=0' in text for n in (624,192)),'grid trials')
+        if name=='boil_filter222':
+            check(f'mixed seed={seed % 2**32} recorded=' in text and
+                  all(f'discard={action} ready=1024/1024' in text for action in ('Reset','Release')),
+                  'missing discard trials')
         if name=='benchmark222':
             check('NR omitted=0 intervals=9000 confirmed=9001 usable=1' in text and
                   'NR omitted=250 intervals=9000 confirmed=37 usable=0' in text,'missing benchmark controls')

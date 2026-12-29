@@ -177,11 +177,16 @@ struct Gpu
         if (fence->GetCompletedValue() < value)
         {
             HANDLE e = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-            Check(fence->SetEventOnCompletion(value, e), "SetEventOnCompletion");
-            WaitForSingleObject(e, INFINITE);
+            if(!e)Fail("create validation fence event");
+            const HRESULT hr = fence->SetEventOnCompletion(value, e);
+            const DWORD wait = SUCCEEDED(hr) ? WaitForSingleObject(e, INFINITE) : WAIT_FAILED;
             CloseHandle(e);
+            Check(hr, "SetEventOnCompletion");
+            if(wait != WAIT_OBJECT_0)Fail("validation fence wait failed");
         }
         Check(device->GetDeviceRemovedReason(), "device removed");
+        const UINT64 completed = fence->GetCompletedValue();
+        if(completed == UINT64_MAX || completed < value)Fail("validation fence incomplete before resource reuse");
     }
     // Every message since the last call: errors and corruption fail unless `expect` is given, in which case the
     // function returns whether a message containing it arrived (and ignores the rest).

@@ -34,6 +34,24 @@ jobs:
           "GHOST_WARP=$file" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Yalnız geçici dizinde doğrulanmış üst kaynak ve WARP
         run: python -IB tests/lab222/run.py ${{ matrix.case }}
+      - name: Isolate the 780a7420 replay on WARP under MSVC AddressSanitizer
+        if: matrix.case == 'boil'
+        shell: cmd
+        env:
+          WARP214_REQUIRE_GBV: '1'
+        run: |
+          git fetch --depth=1 --no-tags origin 780a74201156f2295a0f7774d1ee16286f46c2bd d0cff7863364c86dece00a3cd44921d6da5492aa 61846f325a507993dc4e08cc1cfc097a398b3105 || exit /b 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\warp214-agility.ps1 || exit /b 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\gen_nr_guard.ps1 -OutputDirectory "%RUNNER_TEMP%\reference" || exit /b 1
+      - name: Three clean process starts per source and embedded control
+        if: matrix.case == 'boil'
+        shell: cmd
+        env:
+          WARP214_REQUIRE_GBV: '1'
+        run: |
+          mkdir "%RUNNER_TEMP%\control\D3D12" || exit /b 1
+          copy /y "%WARP214_AGILITY_DIR%\*.dll" "%RUNNER_TEMP%\control\D3D12\" || exit /b 1
+          python -X utf8 -IB tests\lab222\ghost_replay.py "%RUNNER_TEMP%\reference" "%RUNNER_TEMP%\control" --asan-control || exit /b 1
   scene:
     name: XeFG scene threshold (isolated CPU)
     runs-on: ubuntu-24.04

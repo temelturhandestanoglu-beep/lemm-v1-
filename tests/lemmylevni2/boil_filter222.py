@@ -212,3 +212,15 @@ with tempfile.TemporaryDirectory() as tmp:
                    check=True)
     seed = int(os.environ.get('LEMMY_AUDIT_SEED') or '222')
     subprocess.run([exe, str(seed)], cwd=tmp, check=True)
+
+# A successful validation ticket is required before any allocator, upload or readback is recycled.
+warp = (root/'tests/warp214.h').read_text(encoding='utf8')
+start = warp.index('    void Wait()')
+helper = warp[start:warp.index('    // Every message',start)]
+with tempfile.TemporaryDirectory() as tmp:
+    cpp = Path(tmp)/'fence.cpp'
+    cpp.write_text((here/'wait_control.cpp').read_text(encoding='utf8').replace('@wait@',helper),encoding='utf8')
+    exe = Path(tmp)/'fence'
+    subprocess.run(['g++','-std=c++20','-Wall','-Wextra','-Werror','-no-pie','-fsanitize=address,undefined',
+                    '-fno-sanitize-recover=all',str(cpp),'-o',str(exe)],check=True)
+    subprocess.run([exe],cwd=tmp,check=True)
