@@ -126,12 +126,13 @@ def capture(exe, pid, output):
     require(output.is_file(), 'PresentMon did not create the CSV')
 
 
-def trace(path, pid, hz, fg, frames=None):
+def trace(path, pid, hz, fg, frames=None, events=()):
     """Join each generated Present to its Application interval, never to a total counter."""
     require(type(pid) is int and pid > 0 and type(hz) is int and 1000 <= hz <= 10**10, 'PID or QPC')
     require(fg in MODES, 'unsupported FG mode')
     stamps, extras = [], []
     shown = [0, 0]
+    durations = []
     previous = 0
     groups, last_present = set(), 0
     with path.open(encoding='utf-8-sig', newline='') as f:
@@ -167,6 +168,7 @@ def trace(path, pid, hz, fg, frames=None):
                 require(0 < float(r['DisplayedTime']) < math.inf, 'display interval')
                 if stamps:
                     shown[extra] += 1
+                    durations.append(float(r['DisplayedTime']))
     require(len(stamps) >= 101, 'short recording')
     # Half-open range [first app, last app). Neither edge credits a partial interval.
     extras.pop()
@@ -182,6 +184,15 @@ def trace(path, pid, hz, fg, frames=None):
     cuts = transitions = expected = missed = excess = longest = gap = dry = longest_dry = 0
     known = True
     generated = not_presented = unattributed = 0
+    # A pasted skip label is not an SDK event. Join an independent provider event
+    # to exactly one game interval. A transition spanning two needs two distinct receipts.
+    labels, used, reasons = {}, set(), {}
+    require(isinstance(events, (list, tuple)), 'provider events')
+    for receipt in events:
+        key = receipt['event']
+        require(isinstance(key, str) and key.strip() == key and key and key not in labels,
+                'invalid or repeated provider event')
+        labels[key] = receipt
     for i, submitted in enumerate(extras):
         frame = frames[i] if frames is not None else {}
         if frames is not None:
@@ -198,6 +209,17 @@ def trace(path, pid, hz, fg, frames=None):
         if skip is not None:
             require(fg != 'off' and isinstance(skip, dict) and skip['reason'] in ('cut', 'transition')
                     and isinstance(skip['event'], str) and skip['event'].strip(), 'undocumented FG skip')
+            name = skip['event'].strip()
+            event = labels.get(name)
+            if name in used:
+                reasons.setdefault('skip_reuse', name)
+            used.add(name)
+            if not (event and event['reason'] == skip['reason'] and
+                    type(event['input_id']) is int and event['input_id'] > 0 and
+                    event['input_id'] == frame.get('input_id') and
+                    type(event['qpc']) is int and stamps[i] <= event['qpc'] < stamps[i+1] and
+                    not actual and not submitted):
+                reasons.setdefault('unverified_skip', name)
             cuts += skip['reason'] == 'cut'
             transitions += skip['reason'] == 'transition'
             target = 0
@@ -216,7 +238,15 @@ def trace(path, pid, hz, fg, frames=None):
         longest = max(longest, gap)
         dry = dry+1 if not actual and fg != 'off' else 0
         longest_dry = max(longest_dry, dry)
-    reasons = {}
+    if labels.keys() - used:
+        reasons['unmatched_provider_event'] = len(labels.keys() - used)
+    # A fixed 2x run must have enough actual 2x work to be comparable even if
+    # *every* reference arm is equally starved. Dynamic and FG-off have no such invariant.
+    if fg == 'XeFG 2x':
+        if 100 * (count-cuts-transitions) < 99 * count:
+            reasons['insufficient_generation_coverage'] = count-cuts-transitions
+        if longest_dry > 2:
+            reasons['generation_outage'] = longest_dry
     if not known:
         reasons['unknown_target'] = 'missing dynamic SDK decisions'
     elif fg == 'XeFG 2x' and not expected:
@@ -232,6 +262,13 @@ def trace(path, pid, hz, fg, frames=None):
     if not displayed:
         reasons['unverified_display'] = 'no verified display interval'
     ms = [1000*(b-a)/hz for a, b in zip(stamps, stamps[1:])]
+    display = sorted(durations[:displayed])
+    display_worst = display[-1] if display else None
+    display_p99 = display[(99*displayed+99)//100-1] if display else 0
+    display_p95 = display[(95*displayed+99)//100-1] if display else 0
+    display_elapsed = math.fsum(display)
+    if abs(display_elapsed - seconds*1000) > max(2*max(ms), 0.001*seconds*1000):
+        reasons['incomplete_display_window'] = display_elapsed
     ordered = sorted(ms)
     worst = ms.index(ordered[-1])
     return dict(real=count, generated=generated, total=count+generated, presented=presented,
@@ -239,6 +276,9 @@ def trace(path, pid, hz, fg, frames=None):
                 presented_generated=presented_extra, presented_fps=presented/seconds,
                 displayed=displayed, displayed_real=last_shown[0], displayed_generated=last_shown[1],
                 display_ratio=displayed/presented, displayed_fps=displayed/seconds,
+                display_p95_ms=display_p95, display_p99_ms=display_p99, display_worst_ms=display_worst,
+                display_elapsed_ms=display_elapsed, display_over50=sum(x>50 for x in display),
+                display_low1_fps=1000/stats.mean(display[-((displayed+99)//100):]) if display else 0,
                 generated_per_real=generated/count, expected_generated=expected if known else None,
                 missed_generated=missed if known else None, excess_generated=excess if known else None,
                 longest_missing=longest if known else None, longest_without_generation=longest_dry if known else None,
@@ -322,12 +362,15 @@ def compare(rows, left, right, limits=TARGETS):
     result = {'pairs': n, 'mean_delta_ms': stats.mean(b['mean_ms']-a['mean_ms'] for a, b in pairs),
               'more_over50_pairs': sum(b['over50'] > a['over50'] for a, b in pairs)}
     if 'expected_generated' in pairs[0][0]:
+        result['more_display_over50_pairs'] = sum(b['display_over50'] > a['display_over50'] or
+            (b['display_over50'] and b['display_worst_ms'] > 1.02*(a['display_worst_ms'] or 0))
+            for a, b in pairs)
         result['paired_deltas'] = {k: [b[k]-a[k] if None not in (a[k], b[k]) else None for a, b in pairs]
                                    for k in ('real', 'generated', 'presented', 'displayed', 'expected_generated',
                                              'missed_generated', 'excess_generated', 'longest_missing',
                                              'longest_without_generation', 'cut_skips', 'transition_skips')}
     for metric, threshold in limits.items():
-        sign = 1 if metric == 'p99_ms' else -1
+        sign = 1 if metric.endswith('p99_ms') else -1
         # A ratio with zero reference is not a valid comparison, even when both are zero.
         valid = all(a[metric] > 0 for a, b in pairs)
         loss = [sign*100*(b[metric]/a[metric]-1) for a, b in pairs if a[metric] > 0]
@@ -479,7 +522,7 @@ def measure_run(folder, row, expected, kind, seen):
     raw = (folder/row['proof']).read_bytes()
     proof = json.loads(raw)
     require(proof['kind'] == kind and proof['schema'] == SCHEMA, 'proof type or schema mismatch')
-    metrics = trace(file, row['pid'], row['qpc_hz'], row['context']['fg'], proof['frames'])
+    metrics = trace(file, row['pid'], row['qpc_hz'], row['context']['fg'], proof['frames'], proof.get('provider_events', ()))
     metrics.update(csv_sha256=file_id, proof_sha256=digest(raw), window=row['window'],
                    counters=row['counters'], telemetry=row['telemetry'])
     metrics['coverage'] = coverage(row, metrics, proof)
@@ -513,6 +556,8 @@ def assess(data, comparisons, left, right, limits, reasons):
     for metric in limits:
         if not report[metric]['within_limit']:
             reasons.setdefault(metric, []).append(name+' outside limit or insufficient pairs')
+    if report['more_display_over50_pairs'] >= 2:
+        reasons.setdefault('display_stalls', []).append(name+' repeated additional display stalls')
     if report['more_over50_pairs'] >= 2:
         reasons.setdefault('stalls', []).append(name+' repeated additional stalls')
     for i, pair in enumerate(data, 1):
@@ -573,7 +618,8 @@ def analyze(doc, folder):
         data[pair-1][tag] = metrics
 
     comparisons = {}
-    limits = dict(TARGETS, total_fps=1, presented_fps=1, display_ratio=1)
+    limits = dict(TARGETS, total_fps=1, presented_fps=1, display_ratio=1, display_p99_ms=2,
+                  display_low1_fps=2, displayed_fps=1)
     if ctx['fg'] == 'XeFG 2x':
         limits['generated_per_real'] = 1
     controls = [('oldA', 'oldA2'), ('revA', 'revA2'), ('newA', 'newA2')]

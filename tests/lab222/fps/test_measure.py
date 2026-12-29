@@ -16,7 +16,7 @@ def write_trace(path, stamp=1, fg=False):
     # Exactly 90 s with two 50 ms intervals replaced by a 40 and a 60.
     for i in range(1801):
         current = stamp + i*50000 - (10000 if i == 100 else 0)
-        lines.append(f'17,0xA,{current},25,Application')
+        lines.append(f'17,0xA,{current},{25 if fg else 50},Application')
         if fg:
             lines.append(f'17,0xA,{current},25,Intel XeSS-FG')
     path.write_text('\n'.join(lines), encoding='utf8')
@@ -244,7 +244,7 @@ class Check(unittest.TestCase):
         result = m.trace(csv, 17, 1000000, 'XeFG 2x')
         self.assertEqual((result['generated'], result['longest_missing'], result['missed_generated'],
                           result['excess_generated']), (1800, 30, 30, 30))
-        self.assertEqual(set(result['reasons']), {'missing_generation', 'extra_generation'})
+        self.assertEqual(set(result['reasons']), {'missing_generation', 'extra_generation', 'generation_outage'})
         for i, field, invalid in [(2,0,'19'), (2,1,'0xB'), (2,2,'0'), (2,2,'70000'), (2,3,'nan')]:
             corrupt = lines.copy()
             fields = corrupt[i].split(',')
@@ -266,7 +266,13 @@ class Check(unittest.TestCase):
         self.assertFalse(m.trace(csv, 17, 1000000, 'XeFG dynamic', app)['reasons'])
         for i, reason in enumerate(('cut','transition')):
             app[i]['skip'] = dict(reason=reason, event=f'provider-{i}')
-        result = m.trace(csv, 17, 1000000, 'XeFG 2x', app)
+        for i, frame in enumerate(app):
+            frame['input_id'] = i+51
+        evidence = [dict(f['skip'], qpc=f['qpc'], input_id=f['input_id']) for f in app[:2]]
+        for bad in ({'qpc':app[1]['qpc']}, {'input_id':52}, {'reason':'transition'}):
+            altered = [dict(evidence[0], **bad), evidence[1]]
+            self.assertIn('unverified_skip', m.trace(csv,17,1000000,'XeFG 2x',app,altered)['reasons'])
+        result = m.trace(csv, 17, 1000000, 'XeFG 2x', app, evidence)
         self.assertEqual((result['expected_generated'], result['cut_skips'], result['transition_skips'],
                           result['longest_missing'], result['longest_without_generation'],
                           result['displayed'], result['presented']), (1798,1,1,0,2,3597,3598))
@@ -278,6 +284,42 @@ class Check(unittest.TestCase):
         app[0]['skip']['reason'] = 'unknown'
         with self.assertRaisesRegex(ValueError, 'undocumented'):
             m.trace(csv, 17, 1000000, 'XeFG 2x', app)
+
+    def test_display_stalls(self):
+        doc = self.fixture(True)
+        for row in doc['runs']:
+            if row['tag'] not in ('newB', 'newBplain'):
+                continue
+            path = self.root/row['csv']
+            lines = path.read_text().splitlines()
+            # Keep duration, CPU timestamps, presented and displayed counts unchanged.
+            for base in (300, 1000, 2000):
+                for j in range(21):
+                    lines[base+j] = lines[base+j].replace(',25,', ',500,' if j == 0 else ',1.25,')
+            path.write_text('\n'.join(lines))
+        report = m.analyze(doc, self.root)
+        print('Three display-only stalls', report['cell_within_limits'], list(report['reasons']))
+        self.assertFalse(report['cell_within_limits'])
+        self.assertIn('display_stalls', report['reasons'])
+        sample = report['pairs'][0]['newB']
+        self.assertEqual((sample['worst_ms'],sample['display_worst_ms'],sample['display_over50']), (60,500,3))
+
+    def test_skip_replay(self):
+        doc = self.fixture(True)
+        for row in doc['runs']:
+            path = self.root/row['csv']
+            lines = path.read_text().splitlines()
+            path.write_text('\n'.join(x for i,x in enumerate(lines) if i==2 or 'Intel XeSS-FG' not in x))
+            file = self.root/row['proof']
+            proof = m.read(file)
+            for frame in proof['frames'][1:]:
+                frame.update(skip=dict(reason='cut', event='one'), generated=0)
+            file.write_text(json.dumps(proof))
+        report = m.analyze(doc, self.root)
+        print('Recycled cut', report['cell_within_limits'], list(report['reasons']))
+        self.assertFalse(report['cell_within_limits'])
+        for reason in ('unverified_skip','skip_reuse','insufficient_generation_coverage','generation_outage'):
+            self.assertIn(reason, report['reasons'])
 
     def test_partial_or_wrong_work(self):
         doc = self.fixture()
