@@ -3546,6 +3546,13 @@ for file, (before, after, edits) in REVIEW_BOIL222.items():
 
 # Reverse only the reviewed 2.1.23 edits before applying every earlier check.
 REVIEW_223 = {
+    'OptiScaler/menu/menu_overlay_gl.cpp': ('f9f180c451957c25968550efd34c0824001e560d', '192b868af015ee7c93038ef94350bc9f9a6ee9ca', [
+        (16, 17, b''),
+        (21, 22, b"// GLSL 1.30 comes with OpenGL 3.0; older contexts get the backend's GLSL 1.20 shaders.\n"),
+        (27, 30, b''),
+        (53, 65, b''),
+        (71, 72, b'    _backend = ImGui_ImplOpenGL3_Init(GlslVersion());\n'),
+    ]),
     'OptiScaler/Config.cpp': ('caf948b54f5489e140ce1392a1bfa2a0066168f3', 'c07cad14e65d76d863442b219c320e724ef9f0d6', [
         (766, 767, b'            if (sade || extrapolation)\n            {\n'),
         (772, 773, b''),

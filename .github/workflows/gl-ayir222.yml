@@ -1,24 +1,38 @@
-name: 2.1.22 OpenGL sürümü ve menü önkoşulu
+name: 2.1.21–23 OpenGL sürümü ve menü önkoşulu
 on:
   push:
     branches: [work/lemmylevni-2.1.23-hale]
-    paths: [.github/workflows/gl-ayir222.yml, tests/installed222/gl_ayir222.cpp, tests/installed222/gl222.cpp, tests/gl_window_smoke.cpp]
+    paths: [.github/workflows/gl-ayir222.yml, tests/installed222/gl_ayir222.cpp, tests/installed222/gl222.cpp, tests/gl_window_smoke.cpp, tests/lab222/gl_context223.py, OptiScaler/menu/menu_overlay_gl.cpp]
 permissions:
   contents: read
 jobs:
   ortam:
     runs-on: windows-2022
-    timeout-minutes: 14
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        version: ['2.1.21','2.1.22']
+        version: ['2.1.21','2.1.22','K2']
     env:
-      VER: ${{ matrix.version }}
+      VER: ${{ matrix.version == 'K2' && '2.1.22' || matrix.version }}
+      TEST: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@v4
         with:
+          submodules: ${{ matrix.version == 'K2' }}
           persist-credentials: false
+      - uses: microsoft/setup-msbuild@v2
+        if: matrix.version == 'K2'
+      - uses: jakoch/install-vulkan-sdk-action@v1
+        if: matrix.version == 'K2'
+        with:
+          vulkan_version: 1.4.309.0
+          install_runtime: false
+          cache: true
+          stripdown: true
+      - name: Yalnız aday DLL, geçici çalışma dizini
+        if: matrix.version == 'K2'
+        run: msbuild OptiScaler.sln /t:OptiScaler /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
       - uses: ilammy/msvc-dev-cmd@v1
       - name: Özgün çekirdek ve bağımsız uygulama
         shell: powershell
@@ -33,7 +47,14 @@ jobs:
           if ($LASTEXITCODE -or (Get-FileHash paket.zip).Hash -ne $expected) { throw 'ZIP' }
           7z x -y -opaket paket.zip | Out-Null
           if ($LASTEXITCODE) { throw 'ZIP extraction' }
-          (Get-FileHash paket\OptiScaler.dll).Hash
+          if ($env:TEST -eq 'K2') {
+            $new = Join-Path $env:GITHUB_WORKSPACE 'x64\Release\a\OptiScaler.dll'
+            $hash = (Get-FileHash $new).Hash
+            if ($hash -eq (Get-FileHash paket\OptiScaler.dll).Hash) { throw 'stale DLL' }
+            Copy-Item $new paket\OptiScaler.dll -Force
+            if ((Get-FileHash paket\OptiScaler.dll).Hash -ne $hash) { throw 'DLL mismatch' }
+          }
+          Write-Host "MEASURED_MODULE_SHA256 $((Get-FileHash paket\OptiScaler.dll).Hash)"
       - name: Windows sistemi, menü kapalı ve otomatik
         shell: powershell
         run: |
@@ -50,17 +71,36 @@ jobs:
               @('[Log]','LogToFile=true','LogLevel=1','[Menu]',"OverlayMenu=$flag",'[DlssNr]','Enabled=false','[FrameGen]','Enabled=false','[Hotfix]','CheckForUpdate=false') | Set-Content -Encoding ASCII "$d\OptiScaler.ini"
             }
             Push-Location $d
-            foreach ($trial in 1..3) {
-              Write-Host "TRIAL $env:VER $flag $trial"
-              $rows = @(& .\gl.exe recreate)
-              $rc = $LASTEXITCODE
-              $rows | Where-Object {$_ -match '^(GL_TEST|DRIVER|SWAP|access violation|PASS|FAIL)'} | Out-Host
-              Write-Host ("EXIT {0} {1} {2} {3:X8}" -f $env:VER,$flag,$trial,$rc)
-              if ($rc -ne 0 -or $rows[-1] -ne 'PASS') { $failed += 1 }
-              if (Test-Path .\OptiScaler.log) {
-                Get-Content .\OptiScaler.log | Select-String 'OpenGL menu: (context version|ImGui renderer)' | Select-Object -First 5 | ForEach-Object { Write-Host $_.Line }
+            $modes = @('recreate')
+            if ($env:TEST -eq 'K2' -and $flag -eq 'auto') { $modes += 'resize','two','twosame' }
+            foreach ($scenario in $modes) {
+              foreach ($trial in 1..3) {
+                Write-Host "TRIAL $env:TEST $flag $trial $scenario"
+                $rows = @(& .\gl.exe $scenario)
+                $rc = $LASTEXITCODE
+                $rows | Where-Object {$_ -match '^(GL_TEST|DRIVER|SWAP|access violation|PASS|FAIL|first window|second window|two windows|150 sizes)'} | Out-Host
+                Write-Host ("EXIT {0} {1} {2} {3:X8}" -f $env:TEST,$flag,$trial,$rc)
+                if ($rc -ne 0 -or $rows[-1] -ne 'PASS') { $failed += 1 }
+                if (Test-Path .\OptiScaler.log) {
+                  Get-Content .\OptiScaler.log | Select-String 'OpenGL menu: (context version|ImGui renderer|GL 1)' | Select-Object -First 5 | ForEach-Object { Write-Host $_.Line }
+                }
+                if ($env:TEST -eq 'K2' -and $flag -eq 'auto') {
+                  $driver = @($rows | Where-Object { $_ -eq 'DRIVER name=GDI Generic version=1.1.0 shader_entry=0' }).Count
+                  $skip = @(Select-String -Path .\OptiScaler.log -SimpleMatch 'OpenGL menu: GL 1.x context, skipping renderer').Count
+                  $init = @(Select-String -Path .\OptiScaler.log -SimpleMatch 'OpenGL menu: ImGui renderer').Count
+                  Write-Host "PROOF $scenario $trial driver=$driver skip=$skip init=$init"
+                  if ($driver -ne 1 -or $skip -lt 1 -or $init -ne 0) { $failed += 1 }
+                }
               }
             }
             Pop-Location
           }
           if ($failed) { throw "$failed failed runs" }
+  kosullar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -IB tests/lab222/gl_context223.py
+      - run: python3 -IB tests/lab222/gl_context223.py --cxx clang++
