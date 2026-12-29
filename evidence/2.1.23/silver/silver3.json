@@ -1,0 +1,2024 @@
+{
+  "source": "8bb2d7434e5489f8343a2138b3d175406759a7af",
+  "head": "68577c7701c385abb051f339e29b536fabea360f",
+  "helper": "e55ac1242de6c44651a4f506fdcd7001ac495fa1f3b9669eed68aedcba824d4b",
+  "tool": "a2135a6882561b75f06c1e2031168af11ae0ac219df49731abd3ebddc3ede26b",
+  "weights": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd",
+  "pair": {
+    "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+    "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71"
+  },
+  "archives": {
+    "17985033994": "da773cf0311b1997bcec336b4438882ed29973d188576316552f2c45c3e65946",
+    "17989329368": "a3778df28beb00e3164e561702e9a23b7afea00c82a095e66544ebd4ac40e43b"
+  },
+  "clips": {
+    "warm-g3": {
+      "g3s": {
+        "job": [
+          "v3",
+          "3",
+          "stripe",
+          "normal",
+          "gain",
+          "g3s"
+        ],
+        "rgba": "3228fabc61e801d1675fe72befa37043d80fef9e380399ccd2bd91f5ec11429c",
+        "depth": "43bf5fb0a6905445f9cadfa8bcd2b4dd54f0e3964d6df633fe66fb5e3141d0ae",
+        "guide": [
+          {
+            "bound": 1,
+            "path": 1,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 1,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 2,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 3,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 4,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 5,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 6,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 7,
+            "used": 1
+          }
+        ]
+      },
+      "g3b": {
+        "job": [
+          "v3",
+          "3",
+          "bare",
+          "normal",
+          "gain",
+          "g3b"
+        ],
+        "rgba": "079ba1001d9fbd5a6eafebc12117926c1d0b6cda5e54e3f3ee76415613415e2f",
+        "depth": "c28d0cddc173ef0fdf8c6517acc26b47c63428a02fe0da243c6cd01df3379020",
+        "guide": [
+          {
+            "bound": 1,
+            "path": 1,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 1,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 2,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 3,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 4,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 5,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 6,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 7,
+            "used": 1
+          }
+        ]
+      },
+      "source_dxbc_diff_pixels": 0
+    },
+    "warm-n3": {
+      "n3s": {
+        "job": [
+          "v3",
+          "3",
+          "stripe",
+          "none",
+          "gain",
+          "n3s"
+        ],
+        "rgba": "c7dac67271aa7673cdbe6911660fcb0ddef78b1672eca46876c979e2aba8fcc5",
+        "depth": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "guide": [
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 1,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 2,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 3,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 4,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 5,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 6,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 7,
+            "used": 0
+          }
+        ]
+      },
+      "n3b": {
+        "job": [
+          "v3",
+          "3",
+          "bare",
+          "none",
+          "gain",
+          "n3b"
+        ],
+        "rgba": "079ba1001d9fbd5a6eafebc12117926c1d0b6cda5e54e3f3ee76415613415e2f",
+        "depth": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "guide": [
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 1,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 2,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 3,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 4,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 5,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 6,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 0,
+            "t": 7,
+            "used": 0
+          }
+        ]
+      },
+      "source_dxbc_diff_pixels": 0
+    },
+    "warm-f3": {
+      "f3s": {
+        "job": [
+          "v3",
+          "3",
+          "stripe",
+          "normal",
+          "full",
+          "f3s"
+        ],
+        "rgba": "da207fc3d43b1627eb7f2b1179b6701d82620a1f87345075cee8970ed3080d01",
+        "depth": "43bf5fb0a6905445f9cadfa8bcd2b4dd54f0e3964d6df633fe66fb5e3141d0ae",
+        "guide": [
+          {
+            "bound": 1,
+            "path": 1,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 1,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 2,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 3,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 4,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 5,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 6,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 7,
+            "used": 1
+          }
+        ]
+      },
+      "f3b": {
+        "job": [
+          "v3",
+          "3",
+          "bare",
+          "normal",
+          "full",
+          "f3b"
+        ],
+        "rgba": "079ba1001d9fbd5a6eafebc12117926c1d0b6cda5e54e3f3ee76415613415e2f",
+        "depth": "c28d0cddc173ef0fdf8c6517acc26b47c63428a02fe0da243c6cd01df3379020",
+        "guide": [
+          {
+            "bound": 1,
+            "path": 1,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 1,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 2,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 3,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 4,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 5,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 6,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 7,
+            "used": 1
+          }
+        ]
+      },
+      "source_dxbc_diff_pixels": 0
+    },
+    "warm-g1": {
+      "g1s": {
+        "job": [
+          "v3",
+          "1",
+          "stripe",
+          "normal",
+          "gain",
+          "g1s"
+        ],
+        "rgba": "c7945d455d88c2631183dc731be6962fa3a5c5d8b6e3074e4f549aa3ca7fa159",
+        "depth": "43bf5fb0a6905445f9cadfa8bcd2b4dd54f0e3964d6df633fe66fb5e3141d0ae",
+        "guide": [
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 1,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 2,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 3,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 4,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 5,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 6,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 7,
+            "used": 0
+          }
+        ]
+      },
+      "g1b": {
+        "job": [
+          "v3",
+          "1",
+          "bare",
+          "normal",
+          "gain",
+          "g1b"
+        ],
+        "rgba": "010ffb2a50bc03583080426bcc62e9800825773f758c08b1c5acb4891fb2d833",
+        "depth": "c28d0cddc173ef0fdf8c6517acc26b47c63428a02fe0da243c6cd01df3379020",
+        "guide": [
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 1,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 2,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 3,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 4,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 5,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 6,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 7,
+            "used": 0
+          }
+        ]
+      },
+      "source_dxbc_diff_pixels": 0
+    },
+    "warm-f1": {
+      "f1s": {
+        "job": [
+          "v3",
+          "1",
+          "stripe",
+          "normal",
+          "full",
+          "f1s"
+        ],
+        "rgba": "777cdae7ef1d33a73ae1a3ed74985fdf7ba6c19726e35e2faff715da11bc3cbd",
+        "depth": "43bf5fb0a6905445f9cadfa8bcd2b4dd54f0e3964d6df633fe66fb5e3141d0ae",
+        "guide": [
+          {
+            "bound": 1,
+            "path": 1,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 1,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 2,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 3,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 4,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 5,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 6,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 7,
+            "used": 1
+          }
+        ]
+      },
+      "f1b": {
+        "job": [
+          "v3",
+          "1",
+          "bare",
+          "normal",
+          "full",
+          "f1b"
+        ],
+        "rgba": "010ffb2a50bc03583080426bcc62e9800825773f758c08b1c5acb4891fb2d833",
+        "depth": "c28d0cddc173ef0fdf8c6517acc26b47c63428a02fe0da243c6cd01df3379020",
+        "guide": [
+          {
+            "bound": 1,
+            "path": 1,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 1,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 2,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 3,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 4,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 5,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 6,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 7,
+            "used": 1
+          }
+        ]
+      },
+      "source_dxbc_diff_pixels": 0
+    },
+    "warm-f2": {
+      "f2s": {
+        "job": [
+          "v3",
+          "2",
+          "stripe",
+          "normal",
+          "full",
+          "f2s"
+        ],
+        "rgba": "18265c34d554735ca84e1c8cf807904743b8866d31c795319aebc7746822dbef",
+        "depth": "43bf5fb0a6905445f9cadfa8bcd2b4dd54f0e3964d6df633fe66fb5e3141d0ae",
+        "guide": [
+          {
+            "bound": 1,
+            "path": 1,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 1,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 2,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 3,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 4,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 5,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 6,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 7,
+            "used": 1
+          }
+        ]
+      },
+      "f2b": {
+        "job": [
+          "v3",
+          "2",
+          "bare",
+          "normal",
+          "full",
+          "f2b"
+        ],
+        "rgba": "4ab120952ca9d1279e37f63c402aa8f804169a411b61a51e10873955f99f2fde",
+        "depth": "c28d0cddc173ef0fdf8c6517acc26b47c63428a02fe0da243c6cd01df3379020",
+        "guide": [
+          {
+            "bound": 1,
+            "path": 1,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 1,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 2,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 3,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 4,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 5,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 6,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 7,
+            "used": 1
+          }
+        ]
+      },
+      "source_dxbc_diff_pixels": 0
+    },
+    "cool-g3": {
+      "g3s": {
+        "job": [
+          "v3",
+          "3",
+          "stripe",
+          "normal",
+          "gain",
+          "g3s"
+        ],
+        "rgba": "ac8d3d2481fdaa3eb2937ec7182d6ff8c7c96e1e80976d5f4017a08cbc057cc0",
+        "depth": "43bf5fb0a6905445f9cadfa8bcd2b4dd54f0e3964d6df633fe66fb5e3141d0ae",
+        "guide": [
+          {
+            "bound": 1,
+            "path": 1,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 1,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 2,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 3,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 4,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 5,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 6,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 7,
+            "used": 1
+          }
+        ]
+      },
+      "g3b": {
+        "job": [
+          "v3",
+          "3",
+          "bare",
+          "normal",
+          "gain",
+          "g3b"
+        ],
+        "rgba": "8c7ef25f1946b9aecb84ae00e569a0be295b86af9b048d827a46b39dbdffd4a8",
+        "depth": "c28d0cddc173ef0fdf8c6517acc26b47c63428a02fe0da243c6cd01df3379020",
+        "guide": [
+          {
+            "bound": 1,
+            "path": 1,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 1,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 2,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 3,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 4,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 5,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 6,
+            "used": 1
+          },
+          {
+            "bound": 1,
+            "path": 2,
+            "present": 1,
+            "t": 7,
+            "used": 1
+          }
+        ]
+      },
+      "source_dxbc_diff_pixels": 0
+    },
+    "cool-n3": "absent",
+    "cool-f3": "absent",
+    "cool-g1": {
+      "g1s": {
+        "job": [
+          "v3",
+          "1",
+          "stripe",
+          "normal",
+          "gain",
+          "g1s"
+        ],
+        "rgba": "3b3f696d204305862d4b1d050df81bd3bbcdd9c6376b042543892ce21ee4bd23",
+        "depth": "43bf5fb0a6905445f9cadfa8bcd2b4dd54f0e3964d6df633fe66fb5e3141d0ae",
+        "guide": [
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 1,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 2,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 3,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 4,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 5,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 6,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 7,
+            "used": 0
+          }
+        ]
+      },
+      "g1b": {
+        "job": [
+          "v3",
+          "1",
+          "bare",
+          "normal",
+          "gain",
+          "g1b"
+        ],
+        "rgba": "9df3e8ec29aca982e5108e82010515acf4d1f08e5db6f57bc1756fee1be93fee",
+        "depth": "c28d0cddc173ef0fdf8c6517acc26b47c63428a02fe0da243c6cd01df3379020",
+        "guide": [
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 0,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 1,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 2,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 3,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 4,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 5,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 6,
+            "used": 0
+          },
+          {
+            "bound": 0,
+            "path": 0,
+            "present": 1,
+            "t": 7,
+            "used": 0
+          }
+        ]
+      },
+      "source_dxbc_diff_pixels": 0
+    },
+    "cool-f1": "absent",
+    "cool-f2": "absent"
+  },
+  "surface": {
+    "warm-g3-release": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "2.1.22 DXBC",
+      "shader_sha256": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+      "spirv_sha256": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+      "output_sha256": "01f90d0f71e7e8c5a4368bc681406ad27ce191d556f095b44cf25867a46045e7",
+      "package_sha256": "5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759",
+      "dll_sha256": "55b94fa4fd2169576a98a8f333426c404673ed09457b869e372a6688e8a0511b"
+    },
+    "warm-g3-source": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "source",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "01f90d0f71e7e8c5a4368bc681406ad27ce191d556f095b44cf25867a46045e7"
+    },
+    "warm-g3-A": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+      "spirv_sha256": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+      "output_sha256": "daa3b78664c91f5cb75f24893f845b7fe5d03a69db7de065b507a9f28b5edf1c"
+    },
+    "warm-g3-B": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+      "spirv_sha256": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+      "output_sha256": "13a7bfd9633ea38360a0193e4c61186e0dd9a42e1cadd085f9532208359fb6a0"
+    },
+    "warm-g3-C": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+      "spirv_sha256": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+      "output_sha256": "1b464628f41a5d85b3c52975f38a3de30b1ffe722b743db1768df880d9e46ddc"
+    },
+    "warm-n3-release": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "2.1.22 DXBC",
+      "shader_sha256": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+      "spirv_sha256": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+      "output_sha256": "de6fe8e8e9522e070602de0c97c09d59e5f92f110b415ddd74bb68c6c8c940b3",
+      "package_sha256": "5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759",
+      "dll_sha256": "55b94fa4fd2169576a98a8f333426c404673ed09457b869e372a6688e8a0511b"
+    },
+    "warm-n3-source": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "source",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "de6fe8e8e9522e070602de0c97c09d59e5f92f110b415ddd74bb68c6c8c940b3"
+    },
+    "warm-n3-A": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+      "spirv_sha256": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+      "output_sha256": "4177a1dc3a02cedbfdeeec42fd98dba08e7e41d613ad882ebf46e626302f14df"
+    },
+    "warm-n3-B": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+      "spirv_sha256": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+      "output_sha256": "452ef12d7eea6a4da538622bf9ae36580038445baa19bfc612b93c83e13dd90f"
+    },
+    "warm-n3-C": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+      "spirv_sha256": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+      "output_sha256": "641c02c13f15ce2d3a753f72891c83dd9e2e8c371611726ef2ac9ef93a82b33c"
+    },
+    "warm-f3-release": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "2.1.22 DXBC",
+      "shader_sha256": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+      "spirv_sha256": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+      "output_sha256": "a44f4b3e6f797b9b557d91af5e528e0e13f4136d8124ee74d7f6bab2a755a463",
+      "package_sha256": "5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759",
+      "dll_sha256": "55b94fa4fd2169576a98a8f333426c404673ed09457b869e372a6688e8a0511b"
+    },
+    "warm-f3-source": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "source",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "a44f4b3e6f797b9b557d91af5e528e0e13f4136d8124ee74d7f6bab2a755a463"
+    },
+    "warm-f3-A": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+      "spirv_sha256": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+      "output_sha256": "ac5e73d854dbdfe773ae113ef7413d4e2425b6429142a814d491fd2933ac2465"
+    },
+    "warm-f3-B": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+      "spirv_sha256": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+      "output_sha256": "f4edb2629528a20dcfc135db8421528713723334197050e88c29ead544ad0dac"
+    },
+    "warm-f3-C": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+      "spirv_sha256": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+      "output_sha256": "f8b8c2b37da2517ea8ece7f423fe20d18c52c5300bde3dc6c21f8dceba6eb49d"
+    },
+    "warm-g1-release": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "2.1.22 DXBC",
+      "shader_sha256": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+      "spirv_sha256": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+      "output_sha256": "531c08c845b5cf4e23d9ac04699aba6d538a25bf2a54613130ee860c04b95374",
+      "package_sha256": "5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759",
+      "dll_sha256": "55b94fa4fd2169576a98a8f333426c404673ed09457b869e372a6688e8a0511b"
+    },
+    "warm-g1-source": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "source",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "531c08c845b5cf4e23d9ac04699aba6d538a25bf2a54613130ee860c04b95374"
+    },
+    "warm-g1-A": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+      "spirv_sha256": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+      "output_sha256": "af24852c40c4f3b6307d08d7ced11d6e3d1eb363fd6c0a98dabb986a7a96eaa1"
+    },
+    "warm-g1-B": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+      "spirv_sha256": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+      "output_sha256": "af24852c40c4f3b6307d08d7ced11d6e3d1eb363fd6c0a98dabb986a7a96eaa1"
+    },
+    "warm-g1-C": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+      "spirv_sha256": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+      "output_sha256": "af24852c40c4f3b6307d08d7ced11d6e3d1eb363fd6c0a98dabb986a7a96eaa1"
+    },
+    "warm-f1-release": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "2.1.22 DXBC",
+      "shader_sha256": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+      "spirv_sha256": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+      "output_sha256": "da5967e2fc1b28cbb490b55034fea5f7b3b7e63492479b4c262749349da735c3",
+      "package_sha256": "5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759",
+      "dll_sha256": "55b94fa4fd2169576a98a8f333426c404673ed09457b869e372a6688e8a0511b"
+    },
+    "warm-f1-source": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "source",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "da5967e2fc1b28cbb490b55034fea5f7b3b7e63492479b4c262749349da735c3"
+    },
+    "warm-f1-A": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+      "spirv_sha256": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+      "output_sha256": "66011daf126e18ad396cc903815daeb5983e8f0161f9a540652c30e99964236e"
+    },
+    "warm-f1-B": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+      "spirv_sha256": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+      "output_sha256": "66011daf126e18ad396cc903815daeb5983e8f0161f9a540652c30e99964236e"
+    },
+    "warm-f1-C": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+      "spirv_sha256": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+      "output_sha256": "66011daf126e18ad396cc903815daeb5983e8f0161f9a540652c30e99964236e"
+    },
+    "warm-f2-release": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "2.1.22 DXBC",
+      "shader_sha256": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+      "spirv_sha256": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+      "output_sha256": "bc5d390ea858237552e480a645c18d9dc360ef08f67b016e2b16be084d03bded",
+      "package_sha256": "5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759",
+      "dll_sha256": "55b94fa4fd2169576a98a8f333426c404673ed09457b869e372a6688e8a0511b"
+    },
+    "warm-f2-source": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "source",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "bc5d390ea858237552e480a645c18d9dc360ef08f67b016e2b16be084d03bded"
+    },
+    "warm-f2-A": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+      "spirv_sha256": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+      "output_sha256": "35371ad3ab74bb9645e1f0ea10c92b8b349804aa7d00bc5310d8915b9d745a51"
+    },
+    "warm-f2-B": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+      "spirv_sha256": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+      "output_sha256": "2908d2e792ece05ef0c149c8a6363d0d53700fae5cdf9170c4106b8b66ef9269"
+    },
+    "warm-f2-C": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+      "spirv_sha256": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+      "output_sha256": "50b5d0dc64303599a0b2c893756bcff0c504a267a2f893b55621c35698144422"
+    },
+    "cool-g3-release": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "2.1.22 DXBC",
+      "shader_sha256": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+      "spirv_sha256": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+      "output_sha256": "672fad4245243571fbedd4930aa23daa5893a1713954006a978b1ce1326f4b3f",
+      "package_sha256": "5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759",
+      "dll_sha256": "55b94fa4fd2169576a98a8f333426c404673ed09457b869e372a6688e8a0511b"
+    },
+    "cool-g3-source": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "source",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "672fad4245243571fbedd4930aa23daa5893a1713954006a978b1ce1326f4b3f"
+    },
+    "cool-g3-A": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+      "spirv_sha256": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+      "output_sha256": "6d2fe5693723d58786939f13bea06137a2acbf775eaefeadc132910e79c640de"
+    },
+    "cool-g3-B": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+      "spirv_sha256": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+      "output_sha256": "08da1acd3a363f5a76b29f37258201659b12d83ed100bc90183d0faca234a743"
+    },
+    "cool-g3-C": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+      "spirv_sha256": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+      "output_sha256": "59bd04b3ace6ad812bf38f0c3292e34ad3310eccc32ad7a2ace2251143539e11"
+    },
+    "cool-g1-release": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "2.1.22 DXBC",
+      "shader_sha256": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+      "spirv_sha256": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+      "output_sha256": "9cac74c798159bb4c27617f3674bddf8734b58539d5b4f06afd9b89bce8fb8e0",
+      "package_sha256": "5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759",
+      "dll_sha256": "55b94fa4fd2169576a98a8f333426c404673ed09457b869e372a6688e8a0511b"
+    },
+    "cool-g1-source": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "source",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "9cac74c798159bb4c27617f3674bddf8734b58539d5b4f06afd9b89bce8fb8e0"
+    },
+    "cool-g1-A": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+      "spirv_sha256": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+      "output_sha256": "9257bdcd13a9ee33fcea0f121d8ccfdc3d933f6d3e47a41f0125146da6ef5579"
+    },
+    "cool-g1-B": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+      "spirv_sha256": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+      "output_sha256": "2762459e4a6b463ef14507fdad0de1c33b1afd47b558f28a8436cf2c6db5541f"
+    },
+    "cool-g1-C": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+      "spirv_sha256": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+      "output_sha256": "c424152ffe2197bdb0b139e93432d98eba7960a14c5b07863dee4055a011e72e"
+    }
+  },
+  "csv": "1dc7b4a6b7cfd926b8af806bc0ba8e1b2a2cef2fb85134df04c7bcec249e96ae"
+}
