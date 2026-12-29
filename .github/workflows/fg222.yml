@@ -1,0 +1,49 @@
+name: 2.1.22 OpenFG bekleme koruması
+on:
+  push:
+    branches: [work/lemmylevni-2.1.22-denetim]
+    paths:
+      - .github/workflows/fg222.yml
+      - tests/lemmylevni2/fg_*222.py
+      - OptiScaler/low_latency/low_latency_tech/ll_antilag2.*
+      - OptiScaler/framegen/openfg/OpenFG_Pacer.cpp
+permissions:
+  contents: read
+jobs:
+  olay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        sha: [63312fbb6eed0e4ce8f803119dc171c88f5ac9be, 9532cdcd5d791e10b106ff6b1c886a3a044bd35a]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: product
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - name: Sanal saat ve sürücü istekleri
+        working-directory: product
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ matrix.sha }}"
+          mkdir "$RUNNER_TEMP/fg"
+          rc=0
+          for test in fg_probe222 fg_holds222; do
+            csv="$RUNNER_TEMP/fg/$test.csv"
+            python3 -IB "../tests/lemmylevni2/$test.py" --out "$csv" || rc=1
+            test -s "$csv"
+            sha256sum "$csv"
+            awk -F, '/FAIL/ {if (++f<=3) print} END {print NR-1,"records",f+0,"failed"}' "$csv"
+          done
+          exit "$rc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fg-${{ matrix.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fg/*.csv
+          if-no-files-found: error
