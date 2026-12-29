@@ -362,6 +362,7 @@ struct Context
     // full one. The grid is made every frame from the settings; a new one restarts the history.
     std::unique_ptr<AmdPreSr::Foveation::Passes> foveation;
     AmdPreSr::Foveation::Grid foveationGrid;
+    bool gridHeld = false;
     DlssNr::Continuity::TransitionTrace gridTrace;
     GridWatch220 gridWatch;
     uint64_t gridSerial = 0;
@@ -1327,19 +1328,22 @@ struct Context
         // Off/alt-tab frames do not get a vote on an existing network's grid.
         if (!record && mochizuki && sameSurface)
             grid = foveationGrid;
-        const bool gridTransition = record && sameSurface &&
+        const bool changingGrid = record && sameSurface &&
                                     (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM) &&
                                     (grid.workWidth != foveationGrid.workWidth ||
                                      grid.workHeight != foveationGrid.workHeight);
-        if (gridTransition)
+        // Reverting the request cancels the target, not the already running
+        // builder. Keep the old guide layout until the worker is retired.
+        if (changingGrid || (gridHeld && record && sameSurface))
         {
             const auto target = grid.Active() ? DXGI_FORMAT_R8G8B8A8_UNORM : format;
-            if (mochizuki->HoldPresentGrid(foveationGrid.workWidth, foveationGrid.workHeight, grid.workWidth,
-                                          grid.workHeight,
-                                          grid.Active() && !foveationGrid.Active() ? UINT64(width) * height * 8 : 0,
-                                          target, input.Get(), settings.firstPass, gridSettings))
+            const bool hold = mochizuki->HoldPresentGrid(
+                foveationGrid.workWidth, foveationGrid.workHeight, grid.workWidth, grid.workHeight,
+                grid.Active() && !foveationGrid.Active() ? UINT64(width) * height * 8 : 0,
+                target, input.Get(), settings.firstPass, gridSettings);
+            if (hold)
                 grid = foveationGrid;
-            else if (grid.Active() && gridSettings.passes)
+            else if (changingGrid && grid.Active() && gridSettings.passes)
             {
                 try
                 {
@@ -1358,7 +1362,13 @@ struct Context
                     LOG_WARN("NR Present: grid deferred, warp unavailable: {}", e.what());
                 }
             }
+            // Includes a late warp allocation failure after a positive vote.
+            gridSettings.retained = hold || (changingGrid && grid.workWidth == foveationGrid.workWidth &&
+                                              grid.workHeight == foveationGrid.workHeight);
         }
+        if (record || !sameSurface)
+            gridHeld = gridSettings.retained;
+        const bool gridTransition = changingGrid || gridSettings.retained;
         gridWatch.Choice(grid);
         const bool gridChanged = !(grid == foveationGrid);
         gridTrace.Begin(record, gridChanged && foveationGrid.width && foveationGrid.height, ++gridSerial);

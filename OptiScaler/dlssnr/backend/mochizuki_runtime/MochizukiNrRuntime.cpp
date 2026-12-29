@@ -2587,6 +2587,9 @@ struct Session
     bool gridBuild = false, gridWait = false; // render thread: a speculative Present grid, and this frame's vote
     bool gridStale = false; // the speculative build no longer represents the requested setting
     bool gridReady = false; // worker completed and joined, awaiting the actual host resources
+    // A refused optional grid and a refused independent model at the
+    // current extent must not evict one another's VRAM/OOM retry windows.
+    Hold<NetworkKey> gridRetry;
     bool gridVoted = false; // one frame only, consumed by EnsureFrameNetwork
     UINT64 gridGeneration = 0;
     // Destroy during a build (Abandon): the build stops between two pipelines, and when it has not ended within
@@ -4783,6 +4786,17 @@ struct Session
             (vectors != DXGI_FORMAT_UNKNOWN && vectors != DXGI_FORMAT_R16G16_FLOAT &&
              vectors != DXGI_FORMAT_R32G32_FLOAT))
             return GridChoice::Deferred;
+        // The host reverted the profile before the asynchronous builder
+        // finished. Retain its active guide layout until EnsureFrameNetwork
+        // has consumed the cancelled worker. Never start a same-size build.
+        if (oldW == w && oldH == h)
+        {
+            if (!gridBuild)
+                return GridChoice::Ready;
+            gridStale = gridVoted = true;
+            gridWait = false;
+            return GridChoice::Preparing;
+        }
         GridTarget frame;
         auto& g = frame.geometry;
         g.width = w;
@@ -4898,10 +4912,12 @@ struct Session
              !(frame && geometry.motionFormat == DXGI_FORMAT_UNKNOWN)) ||
             (geometry.motionFormat != DXGI_FORMAT_UNKNOWN &&
              (geometry.motionWidth != oldW || geometry.motionHeight != oldH)) ||
-            std::abs(double(w) / h - double(oldW) / oldH) < .02)
+            // Legacy callers cannot prove an explicit profile change on a
+            // fixed backbuffer. Keep their guard against a real DRS step.
+            (!frame && std::abs(double(w) / h - double(oldW) / oldH) < .02))
             return decision(unavailable, vk.buildQueue == vk.queue ? "single_queue" :
                             geometry.bucketed ? "drs_bucket" :
-                            w && h && oldW && oldH && std::abs(double(w) / h - double(oldW) / oldH) < .02
+                            !frame && w && h && oldW && oldH && std::abs(double(w) / h - double(oldW) / oldH) < .02
                                 ? "drs_aspect" : "ineligible");
 
         NetworkKey target = net;
@@ -4919,7 +4935,8 @@ struct Session
             if (!target.renodx || target.linear || target.renoWidth != w || target.renoHeight != h)
                 return decision(GridChoice::Deferred, "ineligible_target");
         }
-        if (buildHold.Holds(target, GetTickCount64()))
+        auto& retry = frame ? gridRetry : buildHold;
+        if (retry.Holds(target, GetTickCount64()))
             return decision(GridChoice::Deferred, "previous_refusal");
         std::string why;
         // Include both networks, warp targets, the optional full-size FP16
@@ -4931,7 +4948,7 @@ struct Session
         {
             const char* cause = buildBaseUsage ? "vram_low" : "vram_unknown";
             if (frame)
-                buildHold.Refused(target, cause);
+                retry.Refused(target, cause);
             return decision(unavailable, cause);
         }
         try
@@ -4950,7 +4967,7 @@ struct Session
         {
             // StartBuild has rolled back the builder. The request is optional,
             // so keep this frame and avoid recreating a thread on every call.
-            buildHold.Refused(target, "grid start");
+            retry.Refused(target, "grid start");
             return decision(GridChoice::Deferred, "start_failed");
         }
         gridStale = false;
@@ -4963,8 +4980,10 @@ struct Session
         const bool voted = std::exchange(gridVoted, false);
         if (!gridBuild)
         {
-            if (voted && !building && runtime && !failed && result && Serves(key) && geometry == g)
-                return true; // optional change deferred, no rebuild at the old extent
+            // Optional admission failure must not swallow a model selection
+            // at the running extent. Use the normal budget and queue policy.
+            if (voted && !building && runtime && !failed && result && net == key && geometry == g)
+                return true;
             return EnsureNetwork(key, g, colour, why);
         }
         // Legacy requests lack a model snapshot. Frame-aware requests already
@@ -4989,6 +5008,7 @@ struct Session
         {
             if (joined)
             {
+                gridRetry = {};
                 Install(); // exact key, same retirement and single reset as EnsureNetwork
                 return true;
             }
@@ -5003,19 +5023,20 @@ struct Session
             infoBuilding = false;
             lock.unlock();
         }
+        auto& retry = voted ? gridRetry : buildHold;
         if (!built)
         {
             if (buildErrorKind == NrError::DeviceLost)
                 throw NrError(NrError::DeviceLost, buildError);
-            buildHold.Failed(buildKey, buildErrorKind, buildError);
+            retry.Failed(buildKey, buildErrorKind, buildError);
         }
         else
         {
             ReleaseLater(std::move(built), 0); // this network never processed a frame
             if (!builtBuffers)
-                buildHold.Refused(buildKey, "Present grid buffers unavailable");
+                retry.Refused(buildKey, "Present grid buffers unavailable");
             else if (voted && !gridStale && !keep)
-                buildHold.Refused(buildKey, "Present grid declined before warp");
+                retry.Refused(buildKey, "Present grid declined before warp");
         }
         if (builtBuffers)
         {
@@ -6996,7 +7017,16 @@ int32_t PrepareFrame(void* context, const MochizukiNrFrameInfo* info, MochizukiN
                 g.height = h;
             }
             else
+            {
+                // A completed explicit Present vote on a fixed outer surface
+                // starts a new auto-DRS baseline. Do not combine neighbouring
+                // presets into one bucket or reset on deferred/failed warp.
+                if (drsMode == 1 && s->gridVoted && s->gridReady && !s->gridStale && s->builtBuffers &&
+                    w == cd.Width && h == cd.Height && w == s->buildKey.width && h == s->buildKey.height &&
+                    s->builtBuffers->geometry.colourFormat == cd.Format)
+                    s->bucket = {};
                 s->DrsExtent(drsMode, w, h, cd, blittable, g.width, g.height, g.bucketed);
+            }
             // Exact geometry's buffers are the subrect's: a game that renders it into two colour textures of other
             // sizes in turn (Forza Horizon 6) keeps them.
             if (!g.bucketed)

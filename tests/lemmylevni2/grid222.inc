@@ -28,6 +28,9 @@ struct MochizukiGuides {
     void Build(){pipeline=heap=true;}
     @MOTION@
 };
+namespace solved {
+    @PRESETS@
+}
 namespace AmdPreSr {
     @FRAME@
     namespace Foveation {
@@ -53,11 +56,21 @@ struct MochizukiBackend {
     std::unique_ptr<MochizukiGuides> guides;
     Session state,*session=&state;
     struct Api {
+        DXGI_FORMAT presentMotion=DXGI_FORMAT_UNKNOWN;
         @POINTER@
     } table,*api=&table;
     MochizukiBackend(){table.holdGridFrame=&MochizukiNrHoldGridFrame;}
     bool SendControls(){return accepted;}
     @HOST@
+    void observe(UINT mv,bool retained=false) {
+        ID3D12Resource raw,converted;
+        AmdPreSr::Frame frame;
+        frame.grid.retained=retained;
+        frame.motion=&raw;
+        MochizukiNrFrameInfo fi{};
+        fi.motion=!mv?nullptr:mv==34?&raw:&converted;
+        @OBSERVE@
+    }
 };
 struct Bridge {
     using Grid=AmdPreSr::Foveation::Grid;
@@ -69,7 +82,7 @@ struct Bridge {
     struct {ID3D12Resource* p; ID3D12Resource* Get()const{return p;}}input{&s.texture};
     struct {bool firstPass=false;}settings;
     std::unique_ptr<AmdPreSr::Foveation::Passes> foveation;
-    bool eligible=false;
+    bool eligible=false,converted=false,gridHeld=false;
     Bridge(){
         s.geometry.motionFormat=16;
         s.geometry.colourFormat=format;
@@ -92,11 +105,14 @@ struct Bridge {
             frame=in;
             @FROZEN@
             @TEMPORAL@
+            const auto* api=backend.api;
             @JITTER@
             assert(mz.flags==saved.flags && mz.passes==saved.passes);
-            assert(temporalOn==saved.MochizukiTemporal.value && jitterOn==saved.MochizukiJitterHistory.value);
+            assert(temporalOn==saved.MochizukiTemporal.value);
+            if(flipAfterVote)assert(jitterOn==saved.MochizukiJitterHistory.value);
+            converted=jitterOn;
             cfg=saved;
-        }
+        } else converted=Config::Instance()->MochizukiJitterHistory.value;
         if(!record)return false;
         foveationGrid=grid;
         return foveated;

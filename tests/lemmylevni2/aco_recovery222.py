@@ -54,6 +54,7 @@ fixture = replace(fixture, 'vram = {10049, 15419}', 'vram = {0, 10049, 15419}')
 fixture = replace(fixture, 'started=true; assert(keep == (vk.buildQueue != vk.queue));',
                   'started=true; building=true; ++starts; assert(keep == (Serves(buildKey) && vk.buildQueue != vk.queue));')
 fixture = replace(fixture, '    @FAILED@', '''    unsigned starts = 0;
+    Hold<NetworkKey> gridRetry;
     bool gridBuild = false, gridStale = false, gridWait = false, gridVoted = false, gridReady = false, result = true;
     std::atomic<bool> failed {}, deviceLost {}, released {};
     FakeFence fence;

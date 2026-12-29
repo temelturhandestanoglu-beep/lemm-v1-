@@ -56,6 +56,7 @@ struct Frame
     {
         UINT passes = 0, flags = 0;
         bool temporal = false, jitter = false;
+        bool retained = false; // this call still uses the previous working grid
     } grid {};
     bool terminalFallback503 = false; // Permit delayed Present only if this very job rejects Silver.
 };

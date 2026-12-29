@@ -58,6 +58,9 @@ struct MochizukiBackend::Api
     MochizukiNrControls controlsSent {};
     bool controlsSentValid = false;
     bool dualHaloAccepted = false;
+    // Present has zero camera jitter, but its optional conversion changes
+    // the actual motion texture from RG16F to RG32F.
+    DXGI_FORMAT presentMotion = DXGI_FORMAT_UNKNOWN;
     bool lastDualHalo = false; // Last frame sent to PrepareFrame, excluding Reserve.
 };
 
@@ -329,8 +332,11 @@ bool MochizukiBackend::HoldPresentGrid(UINT oldWidth, UINT oldHeight, UINT width
     // v1 hosts can still use both old exports. Only the frame-aware export can
     // prove a live transition on the final frame. An older DLL keeps serving
     // the current grid until an ordinary resize or session restart.
+    const bool cancel = oldWidth == width && oldHeight == height;
     if (!api->holdGridFrame)
     {
+        if (cancel)
+            return false;
         static std::atomic<bool> warned { false };
         if (!warned.exchange(true))
             LOG_WARN("NR Present: live grid deferred, runtime has no frame-aware grid API");
@@ -350,6 +356,8 @@ bool MochizukiBackend::HoldPresentGrid(UINT oldWidth, UINT oldHeight, UINT width
                                 snapshot.jitter ? DXGI_FORMAT_R32G32_FLOAT : DXGI_FORMAT_R16G16_FLOAT;
     const auto choice = api->holdGridFrame(session, oldWidth, oldHeight, width, height, extraBytes, targetColour,
                                             outer, flags, vectors);
+    if (cancel)
+        return choice == 1; // cancellation never needs new guide allocations
     if (choice != 0)
         return true; // building, deferred, or an unrecognised answer
     if (vectors == DXGI_FORMAT_R32G32_FLOAT)
@@ -648,6 +656,7 @@ bool MochizukiBackend::EnsureSession()
     lastReuseGrid = {};
     haveJitter = false;
     sessionFailures = 0;
+    api->presentMotion = DXGI_FORMAT_UNKNOWN;
     api->controlsSentValid = false; // a new session starts from the runtime's defaults
     SetStatus("mochizuki: session ready");
     return true;
@@ -1256,8 +1265,12 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         {
             // The step from this frame's jitter to the last one's, in render pixels, as the stabilizer takes it; in
             // the vectors' own units it is that over their extent's share of the render grid and their scale.
-            const bool jitterOn = frame.grid.passes ? frame.grid.jitter :
-                                                      Config::Instance()->MochizukiJitterHistory.value_or_default();
+            // A retained grid needs the current game's vectors in its own
+            // format. Change conversion only with the admitted new buffers.
+            const bool jitterOn = frame.grid.retained && api->presentMotion != DXGI_FORMAT_UNKNOWN
+                                      ? api->presentMotion == DXGI_FORMAT_R32G32_FLOAT
+                                      : frame.grid.passes ? frame.grid.jitter
+                                                          : Config::Instance()->MochizukiJitterHistory.value_or_default();
             // Every frame goes through the shift while it is on, a zero step included: the vectors change format
             // there, and a frame that skipped it would make the runtime rebuild its buffers and drop the history.
             const bool shift = jitterOn && !frame.afterUpscale && frame.motionScaleX != 0.f &&
@@ -1468,7 +1481,14 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         *frame.ghost503Ready = (fi.flags & MOCHIZUKI_NR_FRAME_FLAG_CHECK_SILVER) && job.current_silver == 1u;
 #endif
     if (ownLists)
+    {
+        // Only a successful PrepareFrame proves which guide the runtime
+        // accepted. Record the actual conversion, including a fallback to raw.
+        if (fi.motion || !frame.grid.retained)
+            api->presentMotion = !fi.motion ? DXGI_FORMAT_UNKNOWN :
+                                 fi.motion == frame.motion ? DXGI_FORMAT_R16G16_FLOAT : DXGI_FORMAT_R32G32_FLOAT;
         return RecordProducer(cmd, job.handle, job.private_output);
+    }
     ID3D12Resource* result = FinishRecord(cmd, job.handle, job.private_output);
     if (result)
         lastReuseGrid = reuseGrid;

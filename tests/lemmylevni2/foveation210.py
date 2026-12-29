@@ -29,6 +29,8 @@ assert present.index('fresh->PrepareGrid(') < present.index('const bool gridChan
 logic = extract('    static NetworkKey RenoKey(', '    // The build for buildKey, on the builder thread')
 assert 'Drain(' not in logic and 'wait_for(' not in logic and 'std::try_to_lock' in logic
 src = r"""
+#include <algorithm>
+#include <cstdlib>
 #include <atomic>
 #include <cassert>
 #include <cmath>
@@ -53,6 +55,7 @@ using VkFormat=unsigned;
 using ULONGLONG=UINT64;
 constexpr VkFormat VK_FORMAT_UNDEFINED=0;
 bool IsLinear(UINT){return false;}
+@BUCKET_CONSTANTS@
 @KEY@
 @GEOMETRY@
 struct Desc { UINT Width=2560,Height=1440,Format=28,Layout=0; bool operator==(const Desc&) const=default; };
@@ -75,10 +78,21 @@ UINT64 GetTickCount64(){return tick;}
 struct Gate {
  bool blocked=false,locked=false;
  bool try_lock(){if(blocked || locked)return false;return locked=true;}
+ void lock(){assert(!locked && !blocked); locked=true;}
  void unlock(){assert(locked);locked=false;}
 };
 struct Session {
- Hold<NetworkKey> buildHold;
+ Hold<NetworkKey> buildHold,gridRetry;
+ @BUCKET@
+ bool drsRefusedLogged=false;
+ @DRS@
+ void applyDrs(Geometry& g,Desc cd) {
+    auto *s=this;
+    const auto drsMode=controls.drsMode;
+    const bool blittable=true;
+    const UINT w=g.width,h=g.height;
+    @APPLY_DRS@
+ }
  struct {
     UINT linearMode=0,drsMode=1;
     bool historyF16=true,renodx=true;
@@ -121,11 +135,39 @@ struct Session {
  void ReleaseLater(std::unique_ptr<int>,UINT64){retired++;}
  UINT64 NetworkBytes(NetworkKey){return 3000ull<<20;}
  UINT64 FrameBytes(Geometry g){return UINT64(g.width)*g.height*64;}
- bool VramAdmits(UINT64 bytes,UINT,UINT,const char*,std::string&,UINT64* use){++reads;*use=known?1:0;return bytes<=budget;}
+ bool VramAdmits(UINT64 bytes,UINT,UINT,const char*,std::string& why,UINT64* use=nullptr,bool required=false){
+    ++reads;
+    if(use)*use=known?1:0;
+    if(required && !known)return false;
+    if(bytes>budget)why="insufficient budget";
+    return bytes<=budget;
+ }
+ using ProductRuntime=int;
+ std::mutex submitMutex;
+ std::string buried;
+ Hold<Geometry> geometryHold;
+ std::unique_ptr<FrameBuffers> prepared;
+ static constexpr int kDrainWaitMs=1;
+ bool RebindStage(const NetworkKey&,const Geometry&){return false;}
+ void UseBuffers(FrameBuffers&){assert(false);}
+ void RetireGeometry(){assert(false);}
+ UINT64 FrameBytes(Geometry g,Desc){return FrameBytes(g);}
+ UINT64 FrameAllowance(Geometry){return 0;}
+ bool Releasing(){return false;}
+ void Drain(){assert(false);}
+ void ReleasesDone(int){assert(false);}
+ void LogNetworkTime(const char*){assert(false);}
+ void ReleaseGeometry(){assert(false);}
+ void ResetGpuMs(){assert(false);}
+ void NoteError(const char*){}
+ void RememberError(const char*){}
+ auto TakeNetwork(const char*,UINT64&){assert(false);return std::move(runtime);}
+ @FAILED@
+ @NORMAL@
  @SERVES@
  void StartBuild(std::unique_ptr<int> old,UINT64,std::unique_ptr<FrameBuffers> f,bool keep){
     if(throwStart)throw std::bad_alloc();
-    assert(!old && keep && !building && f); launches++; building=true; pending=std::move(f);
+    assert(!old && !building && keep==(vk.queue!=vk.buildQueue)); launches++; building=true; pending=std::move(f);
  }
  void done(int status=0){
     assert(building);buildDone=true;
@@ -133,30 +175,27 @@ struct Session {
     if(!status)builtBuffers=std::move(pending);
  }
  void Install(){
-    assert(!building && !buildDone && built && builtBuffers);
+    assert(!building && !buildDone && built);
     runtime=std::move(built);
-    geometry=builtBuffers->geometry;
+    if(builtBuffers)geometry=builtBuffers->geometry;
     builtBuffers.reset();
     net=buildKey;
     installed++;
     buildHold={};
  }
- bool EnsureNetwork(const NetworkKey& k,const Geometry& g,ID3D12Resource*,std::string&){
-    if(building) {
-       assert(buildDone && built && builtBuffers && buildKey==k && builtBuffers->geometry==g);
-       building=buildDone=false;
-       Install();
-    }
-    return Serves(k);
- }
  @LOGIC@
- bool frame(UINT w=0,UINT h=0,bool changeModel=false,UINT target=0,bool toggle=false){
+ bool frame(UINT w=0,UINT h=0,bool changeModel=false,UINT target=0,bool toggle=false,UINT vectors=0,bool drs=false){
     auto g=geometry;
     auto k=net;
     if(target){g.colourFormat=target;k.format=ColourFormat(target).vk;}
     if(changeModel)k.linear=!k.linear;
     if(toggle)k.int4=!k.int4;
     if(w){k.width=k.renoWidth=g.width=g.motionWidth=w;k.height=k.renoHeight=g.height=g.motionHeight=h;}
+    if(vectors)g.motionFormat=vectors;
+    if(drs) {
+       applyDrs(g,{g.width,g.height,g.colourFormat});
+       k.width=k.renoWidth=g.width; k.height=k.renoHeight=g.height;
+    }
     std::string why;
     // Simulate dispatch only after production admission, never on a missing result.
     texture.tag=++input;
@@ -183,9 +222,11 @@ struct Session {
  bool request(UINT w=2240,UINT h=1344) { return HoldPresentGrid(net.width,net.height,w,h,net.width==2560 ? 2560ull*1440*8 : 0); }
 };
 @HOST_TEST@
+@AUDIT@
 int main(){
  std::setbuf(stdout,nullptr);
  paired();
+ audit();
  int total=0;
  for(int reverse=0; reverse<=1; ++reverse){
     const UINT ow=reverse?2240:2560, oh=reverse?1344:1440, ofmt=reverse?28:87;
@@ -409,7 +450,7 @@ int main(){
     if(fault==10)s.builtBuffers->resultDesc.Format=87;
     const UINT flags=fault==11?MZ_NR_FRAME_FLAG_ORIGINAL_MODEL:fault==12?MZ_NR_FRAME_FLAG_EXPERIMENTAL:MZ_NR_FRAME_FLAG_INT4;
     assert(vote(s,flags,28,fault==13?16:34)==Choice::Deferred && s.frame());
-    assert(!s.installed && s.retired==1 && !s.gridBuild && !s.buildHold.active);
+    assert(!s.installed && s.retired==1 && !s.gridBuild && !s.buildHold.active && !s.gridRetry.active);
  }
  for(int gate=0;gate<2;++gate){
     Session s;
@@ -430,7 +471,7 @@ int main(){
  polled.buildMutex.blocked=false;
  Session failedStart;
  failedStart.throwStart=true;
- assert(vote(failedStart)==Choice::Deferred && failedStart.frame() && failedStart.buildHold.active);
+ assert(vote(failedStart)==Choice::Deferred && failedStart.frame() && failedStart.gridRetry.active);
  failedStart.throwStart=false;
  for(int i=0;i<500;++i)
     assert(vote(failedStart)==Choice::Deferred && failedStart.frame() && !failedStart.launches);
@@ -440,14 +481,14 @@ int main(){
  // A failed late warp/allocation leaves the old frame admissible and backs off.
  Session warp;
  assert(vote(warp)==Choice::Preparing && warp.frame());warp.done();
- assert(vote(warp)==Choice::Ready && warp.frame() && warp.retired==1 && warp.buildHold.active);
+ assert(vote(warp)==Choice::Ready && warp.frame() && warp.retired==1 && warp.gridRetry.active);
  for(int n=0;n<500;++n)assert(vote(warp)==Choice::Deferred && warp.frame() && warp.launches==1);
  tick+=kVramRetryMs;
  assert(vote(warp)==Choice::Preparing && warp.frame());warp.done();
  assert(vote(warp)==Choice::Ready && warp.frame(2240,1344) && warp.installed==1 && warp.output==warp.input);
  Session oom;
  assert(vote(oom)==Choice::Preparing && oom.frame());oom.done(1);oom.buildErrorKind=NrError::OutOfMemory;
- assert(vote(oom)==Choice::Deferred && oom.frame() && oom.buildHold.active);
+ assert(vote(oom)==Choice::Deferred && oom.frame() && oom.gridRetry.active);
  tick+=kOomRetryMs[0];
  assert(vote(oom)==Choice::Preparing && oom.frame());oom.done();
  assert(vote(oom)==Choice::Ready && oom.frame(2240,1344) && oom.installed==1);
@@ -464,6 +505,16 @@ guides = (root/'backend/MochizukiGuides.h').read_text(encoding='utf-8')
 frame = (amd/'AmdPreSr.h').read_text(encoding='utf-8')
 for name, value in {
     'HOST_TEST': Path(__file__).with_name('grid222.inc').read_text(encoding='utf-8'),
+    'AUDIT': Path(__file__).with_name('grid_audit222.inc').read_text(encoding='utf-8'),
+    'BUCKET_CONSTANTS': extract('constexpr UINT kBucketAlign', '// Held by a network build'),
+    'BUCKET': extract('    struct Bucket\n', '    // Colour and motion formats'),
+    'DRS': extract('    void DrsExtent(', '    // What a frame has put on the queues'),
+    'APPLY_DRS': extract('                // A completed explicit Present vote', '            }\n            // Exact geometry'),
+    'OBSERVE': extract('        if (fi.motion || !frame.grid.retained)', '        return RecordProducer(', backend),
+    'NORMAL': extract('    bool EnsureNetwork(', '    // A frame like g before it comes'),
+    'FAILED': extract('    void BuildFailed()', '    // ', runtime),
+    'PRESETS': extract('struct Axis\n', 'inline constexpr char Shader[]',fov),
+    'SEED': str(int(os.environ.get('LEMMY_AUDIT_SEED','222'),0) % (1 << 32))+'u',
     'ID': extract('    fi.frame_id = ++frameId;', '\n', backend),
     'ASSOCIATE': extract('            next.origin.current_id = info->frame_id;', '            next.continuity = keep;'),
     'SOURCE': extract('        if (!runtime->reuse && job.controls.enabled', '        const nr::Preprocess& prep'),
@@ -479,7 +530,7 @@ for name, value in {
     'ASSIGN': extract('        in.grid = gridSettings;', '\n', present),
     'FROZEN': extract('        const MochizukiFrameSettings mz = frame.grid.passes','        fi.transfer_strength',backend),
     'TEMPORAL': extract('    const bool temporalOn = frame.grid.passes', '    const bool temporal =',backend),
-    'JITTER': extract('            const bool jitterOn = frame.grid.passes','            // Every frame',backend),
+    'JITTER': extract('            const bool jitterOn = ','            // Every frame',backend),
     'LOGIC': logic,
     'EPOCH': extract('        const auto& old = s->controls;', '        return int32_t(MZ_NR_OK);'),
     'KEY': extract('struct NetworkKey\n', '// Track the actual inputs accepted'),
