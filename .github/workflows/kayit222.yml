@@ -1,0 +1,55 @@
+name: 2.1.22 eski kanıtların doğrulanması
+on:
+  push:
+    branches: [work/lemmylevni-2.1.22-denetim]
+    paths: [.github/workflows/kayit222.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  kayit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 63312fbb6eed0e4ce8f803119dc171c88f5ac9be
+          persist-credentials: false
+      - name: Özgün envanter, dosya, adımlar ve önceki değerlendirmeler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          r="$RUNNER_TEMP"
+          git fetch -q --depth 1 origin 9b376533cd33281c2e281249dc18081187ce2f27
+          git show 9b376533cd33281c2e281249dc18081187ce2f27:.github/workflows/surum-yayimla.yml | grep -F '{"candidate":{"sha":' > "$r/reviews.json"
+          jq -e '.candidate.main == 52541181277 and .candidate.lab == 52541180871' "$r/reviews.json"
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.22/Lemmylevni-2.1.22-Tam-Kurulum.zip" -o "$r/urun.zip"
+          echo "5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759 *$r/urun.zip" | sha256sum -c -
+          python3 -IB tools/denetim.py yayin --run 52541181277 --lab 52541180871 --zip "$r/urun.zip" --reviews "$r/reviews.json" --out "$r/onay"
+      - name: Özgün okuyucuda ek tohum için karşı örnek
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          r="$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18154918025/zip" > "$r/ilk.zip"
+          echo "560e4bad2224806f0c56bbe7bdd1e8508fc9e20881e621a403186e687e5ac36f *$r/ilk.zip" | sha256sum -c -
+          unzip -q "$r/ilk.zip" -d "$r/ilk"
+          mkdir "$r/ilk/tur-3-537410"
+          echo '{}' > "$r/ilk/tur-3-537410/result.json"
+          python3 -IB tests/lemmylevni2/denetim_kapi.py "$r/ilk"
+          echo 'Özgün kapı bozuk ek dizini görmedi. Bu test yayın onayı vermez.'
+  onbellek:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 63312fbb6eed0e4ce8f803119dc171c88f5ac9be
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          source tests/ci_vulkan218.sh
+          python3 -IB tests/lemmylevni2/pipe_cache217.py 2>&1 | tee "$RUNNER_TEMP/pipe.log"
+          if grep -Eq 'SKIP|Validation Error|SYNC-HAZARD|VUID-' "$RUNNER_TEMP/pipe.log"; then exit 1; fi
