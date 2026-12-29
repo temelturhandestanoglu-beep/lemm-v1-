@@ -42,6 +42,8 @@ jobs:
       - name: Ek kayıt zinciri, gerçek kare kimliği ve zaman pencereleri
         run: |
           CXX=g++ python3 -IB tests/lab222/save223.py
+          CXX=g++ python3 -IB tests/lab222/save_sequence223.py
+          CXX=g++ python3 -IB tests/lab222/fg_sequence223.py
           python3 -IB tests/lab222/fps/test_measure223.py
       - name: Gömülü Surface ve Apply ile kaynak HLSL
         run: |
@@ -52,6 +54,7 @@ jobs:
           /usr/bin/python3 -B tests/lab222/repro223.py
           /usr/bin/python3 -B tests/lab222/fixture_vk223.py
           /usr/bin/python3 -B tests/lab222/detail223.py
+          /usr/bin/python3 -B tests/lab222/spill223.py
           /usr/bin/python3 -B tests/lab222/frames223.py
   trafik:
     runs-on: ubuntu-24.04

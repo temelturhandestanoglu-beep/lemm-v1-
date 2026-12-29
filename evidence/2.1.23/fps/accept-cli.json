@@ -1,0 +1,698 @@
+[
+  {
+    "case": "latency_tail",
+    "cell": 3,
+    "scope": "synthetic",
+    "runs": 20,
+    "real_per_run": 180,
+    "before": {
+      "returncode": 0,
+      "status": "GEÇTİ",
+      "hardware_accepted": false,
+      "reasons": {},
+      "loss_pct": [
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "latency": {
+        "R0": {
+          "median_ms": 10.0,
+          "p95_ms": 10,
+          "p99_ms": 10,
+          "p999_ms": 10,
+          "worst_ms": 10,
+          "over33": 0,
+          "over50": 0,
+          "over100": 0,
+          "jumps": 0
+        },
+        "K3": {
+          "median_ms": 10.0,
+          "p95_ms": 70,
+          "p99_ms": 70,
+          "p999_ms": 70,
+          "worst_ms": 70,
+          "over33": 18,
+          "over50": 18,
+          "over100": 0,
+          "jumps": 17
+        }
+      },
+      "latency_bounds": null,
+      "aa_noise": null
+    },
+    "after": {
+      "returncode": 2,
+      "status": "KALDI",
+      "hardware_accepted": false,
+      "reasons": {
+        "recurring_spikes": [
+          "K3-R0 latency over33",
+          "K3-R0 latency over50",
+          "K3-R0 latency jumps"
+        ],
+        "extra_latency": [
+          "K3-R0 mean_ms",
+          "K3-R0 p95_ms",
+          "K3-R0 p99_ms",
+          "K3-R0 p999_ms"
+        ]
+      },
+      "loss_pct": [
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "latency": {
+        "R0": {
+          "median_ms": 10.0,
+          "p95_ms": 10,
+          "p99_ms": 10,
+          "p999_ms": 10,
+          "worst_ms": 10,
+          "over33": 0,
+          "over50": 0,
+          "over100": 0,
+          "jumps": 0,
+          "mean_ms": 10
+        },
+        "K3": {
+          "median_ms": 10.0,
+          "p95_ms": 70,
+          "p99_ms": 70,
+          "p999_ms": 70,
+          "worst_ms": 70,
+          "over33": 18,
+          "over50": 18,
+          "over100": 0,
+          "jumps": 17,
+          "mean_ms": 16
+        }
+      },
+      "latency_bounds": {
+        "mean_ms": {
+          "paired_delta_ms": [
+            6,
+            6,
+            6,
+            6,
+            6
+          ],
+          "mean_delta_ms": 6,
+          "lower95_ms": 6.0,
+          "upper95_ms": 6.0
+        },
+        "median_ms": {
+          "paired_delta_ms": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mean_delta_ms": 0.0,
+          "lower95_ms": 0.0,
+          "upper95_ms": 0.0
+        },
+        "p95_ms": {
+          "paired_delta_ms": [
+            60,
+            60,
+            60,
+            60,
+            60
+          ],
+          "mean_delta_ms": 60,
+          "lower95_ms": 60.0,
+          "upper95_ms": 60.0
+        },
+        "p99_ms": {
+          "paired_delta_ms": [
+            60,
+            60,
+            60,
+            60,
+            60
+          ],
+          "mean_delta_ms": 60,
+          "lower95_ms": 60.0,
+          "upper95_ms": 60.0
+        },
+        "p999_ms": {
+          "paired_delta_ms": [
+            60,
+            60,
+            60,
+            60,
+            60
+          ],
+          "mean_delta_ms": 60,
+          "lower95_ms": 60.0,
+          "upper95_ms": 60.0
+        }
+      },
+      "aa_noise": {
+        "R0": {
+          "mean_ms": 0,
+          "median_ms": 0.0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "p999_ms": 0
+        },
+        "K3": {
+          "mean_ms": 0,
+          "median_ms": 0.0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "p999_ms": 0
+        }
+      }
+    }
+  },
+  {
+    "case": "preserved_mean",
+    "cell": 3,
+    "scope": "synthetic",
+    "runs": 20,
+    "real_per_run": 180,
+    "before": {
+      "returncode": 0,
+      "status": "GEÇTİ",
+      "hardware_accepted": false,
+      "reasons": {},
+      "loss_pct": [
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "latency": {
+        "R0": {
+          "median_ms": 10.0,
+          "p95_ms": 10,
+          "p99_ms": 10,
+          "p999_ms": 10,
+          "worst_ms": 10,
+          "over33": 0,
+          "over50": 0,
+          "over100": 0,
+          "jumps": 0
+        },
+        "K3": {
+          "median_ms": 10.0,
+          "p95_ms": 12,
+          "p99_ms": 12,
+          "p999_ms": 12,
+          "worst_ms": 12,
+          "over33": 0,
+          "over50": 0,
+          "over100": 0,
+          "jumps": 0
+        }
+      },
+      "latency_bounds": null,
+      "aa_noise": null
+    },
+    "after": {
+      "returncode": 2,
+      "status": "KALDI",
+      "hardware_accepted": false,
+      "reasons": {
+        "extra_latency": [
+          "K3-R0 p95_ms",
+          "K3-R0 p99_ms",
+          "K3-R0 p999_ms"
+        ]
+      },
+      "loss_pct": [
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "latency": {
+        "R0": {
+          "median_ms": 10.0,
+          "p95_ms": 10,
+          "p99_ms": 10,
+          "p999_ms": 10,
+          "worst_ms": 10,
+          "over33": 0,
+          "over50": 0,
+          "over100": 0,
+          "jumps": 0,
+          "mean_ms": 10
+        },
+        "K3": {
+          "median_ms": 10.0,
+          "p95_ms": 12,
+          "p99_ms": 12,
+          "p999_ms": 12,
+          "worst_ms": 12,
+          "over33": 0,
+          "over50": 0,
+          "over100": 0,
+          "jumps": 0,
+          "mean_ms": 10
+        }
+      },
+      "latency_bounds": {
+        "mean_ms": {
+          "paired_delta_ms": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_delta_ms": 0,
+          "lower95_ms": 0.0,
+          "upper95_ms": 0.0
+        },
+        "median_ms": {
+          "paired_delta_ms": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mean_delta_ms": 0.0,
+          "lower95_ms": 0.0,
+          "upper95_ms": 0.0
+        },
+        "p95_ms": {
+          "paired_delta_ms": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "mean_delta_ms": 2,
+          "lower95_ms": 2.0,
+          "upper95_ms": 2.0
+        },
+        "p99_ms": {
+          "paired_delta_ms": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "mean_delta_ms": 2,
+          "lower95_ms": 2.0,
+          "upper95_ms": 2.0
+        },
+        "p999_ms": {
+          "paired_delta_ms": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "mean_delta_ms": 2,
+          "lower95_ms": 2.0,
+          "upper95_ms": 2.0
+        }
+      },
+      "aa_noise": {
+        "R0": {
+          "mean_ms": 0,
+          "median_ms": 0.0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "p999_ms": 0
+        },
+        "K3": {
+          "mean_ms": 0,
+          "median_ms": 0.0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "p999_ms": 0
+        }
+      }
+    }
+  },
+  {
+    "case": "aa_shift",
+    "cell": 3,
+    "scope": "synthetic",
+    "runs": 20,
+    "real_per_run": 180,
+    "before": {
+      "returncode": 0,
+      "status": "GEÇTİ",
+      "hardware_accepted": false,
+      "reasons": {},
+      "loss_pct": [
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "latency": {
+        "R0": {
+          "median_ms": 10.0,
+          "p95_ms": 10,
+          "p99_ms": 10,
+          "p999_ms": 10,
+          "worst_ms": 10,
+          "over33": 0,
+          "over50": 0,
+          "over100": 0,
+          "jumps": 0
+        },
+        "K3": {
+          "median_ms": 10.0,
+          "p95_ms": 10,
+          "p99_ms": 10,
+          "p999_ms": 10,
+          "worst_ms": 10,
+          "over33": 0,
+          "over50": 0,
+          "over100": 0,
+          "jumps": 0
+        }
+      },
+      "latency_bounds": null,
+      "aa_noise": null
+    },
+    "after": {
+      "returncode": 2,
+      "status": "BELİRSİZ",
+      "hardware_accepted": false,
+      "reasons": {
+        "aa_latency_drift": [
+          "R0_aa-R0 mean_ms",
+          "R0_aa-R0 median_ms",
+          "R0_aa-R0 p95_ms",
+          "R0_aa-R0 p99_ms",
+          "R0_aa-R0 p999_ms",
+          "K3_aa-K3 mean_ms",
+          "K3_aa-K3 median_ms",
+          "K3_aa-K3 p95_ms",
+          "K3_aa-K3 p99_ms",
+          "K3_aa-K3 p999_ms"
+        ]
+      },
+      "loss_pct": [
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "latency": {
+        "R0": {
+          "median_ms": 10.0,
+          "p95_ms": 10,
+          "p99_ms": 10,
+          "p999_ms": 10,
+          "worst_ms": 10,
+          "over33": 0,
+          "over50": 0,
+          "over100": 0,
+          "jumps": 0,
+          "mean_ms": 10
+        },
+        "K3": {
+          "median_ms": 10.0,
+          "p95_ms": 10,
+          "p99_ms": 10,
+          "p999_ms": 10,
+          "worst_ms": 10,
+          "over33": 0,
+          "over50": 0,
+          "over100": 0,
+          "jumps": 0,
+          "mean_ms": 10
+        }
+      },
+      "latency_bounds": {
+        "mean_ms": {
+          "paired_delta_ms": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_delta_ms": 0,
+          "lower95_ms": 0.0,
+          "upper95_ms": 0.0
+        },
+        "median_ms": {
+          "paired_delta_ms": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mean_delta_ms": 0.0,
+          "lower95_ms": 0.0,
+          "upper95_ms": 0.0
+        },
+        "p95_ms": {
+          "paired_delta_ms": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_delta_ms": 0,
+          "lower95_ms": 0.0,
+          "upper95_ms": 0.0
+        },
+        "p99_ms": {
+          "paired_delta_ms": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_delta_ms": 0,
+          "lower95_ms": 0.0,
+          "upper95_ms": 0.0
+        },
+        "p999_ms": {
+          "paired_delta_ms": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_delta_ms": 0,
+          "lower95_ms": 0.0,
+          "upper95_ms": 0.0
+        }
+      },
+      "aa_noise": {
+        "R0": {
+          "mean_ms": 1,
+          "median_ms": 1.0,
+          "p95_ms": 1,
+          "p99_ms": 1,
+          "p999_ms": 1
+        },
+        "K3": {
+          "mean_ms": 1,
+          "median_ms": 1.0,
+          "p95_ms": 1,
+          "p99_ms": 1,
+          "p999_ms": 1
+        }
+      }
+    }
+  },
+  {
+    "case": "boiling_valid",
+    "cell": 3,
+    "scope": "synthetic",
+    "runs": 40,
+    "real_per_run": 180,
+    "before": {
+      "returncode": 0,
+      "status": "GEÇTİ",
+      "hardware_accepted": false,
+      "reasons": {},
+      "C": null,
+      "D": null
+    },
+    "after": {
+      "returncode": 0,
+      "status": "GEÇTİ",
+      "hardware_accepted": false,
+      "reasons": {},
+      "C": {
+        "eligible": 180,
+        "motion": 180,
+        "recorded": 180,
+        "history": 180,
+        "depth": 180,
+        "submitted": 180,
+        "completed": 180,
+        "completed_after_end": 0,
+        "changed_pixels": 180,
+        "sampled_frames": 180,
+        "longest_without_history": 0
+      },
+      "D": {
+        "eligible": 180,
+        "motion": 180,
+        "recorded": 180,
+        "history": 180,
+        "depth": 180,
+        "submitted": 180,
+        "completed": 180,
+        "completed_after_end": 0,
+        "changed_pixels": 180,
+        "sampled_frames": 180,
+        "longest_without_history": 0
+      }
+    }
+  },
+  {
+    "case": "boiling_bypass",
+    "cell": 3,
+    "scope": "synthetic",
+    "runs": 40,
+    "real_per_run": 180,
+    "before": {
+      "returncode": 0,
+      "status": "GEÇTİ",
+      "hardware_accepted": false,
+      "reasons": {},
+      "C": null,
+      "D": null
+    },
+    "after": {
+      "returncode": 1,
+      "error": "Invalid evidence: inactive Boiling motion"
+    }
+  },
+  {
+    "case": "boiling_no_changes",
+    "cell": 3,
+    "scope": "synthetic",
+    "runs": 40,
+    "real_per_run": 180,
+    "before": {
+      "returncode": 0,
+      "status": "GEÇTİ",
+      "hardware_accepted": false,
+      "reasons": {},
+      "C": null,
+      "D": null
+    },
+    "after": {
+      "returncode": 2,
+      "status": "BELİRSİZ",
+      "hardware_accepted": false,
+      "reasons": {
+        "boil_no_changes": [
+          "1/C no separate evidence of Boiling effect",
+          "1/C_aa no separate evidence of Boiling effect",
+          "2/C_aa no separate evidence of Boiling effect",
+          "2/C no separate evidence of Boiling effect",
+          "3/C no separate evidence of Boiling effect",
+          "3/C_aa no separate evidence of Boiling effect",
+          "4/C_aa no separate evidence of Boiling effect",
+          "4/C no separate evidence of Boiling effect",
+          "5/C no separate evidence of Boiling effect",
+          "5/C_aa no separate evidence of Boiling effect"
+        ]
+      },
+      "C": {
+        "eligible": 180,
+        "motion": 180,
+        "recorded": 180,
+        "history": 180,
+        "depth": 180,
+        "submitted": 180,
+        "completed": 180,
+        "completed_after_end": 0,
+        "changed_pixels": 0,
+        "sampled_frames": 180,
+        "longest_without_history": 0
+      },
+      "D": {
+        "eligible": 180,
+        "motion": 180,
+        "recorded": 180,
+        "history": 180,
+        "depth": 180,
+        "submitted": 180,
+        "completed": 180,
+        "completed_after_end": 0,
+        "changed_pixels": 180,
+        "sampled_frames": 180,
+        "longest_without_history": 0
+      }
+    }
+  },
+  {
+    "case": "single_twice",
+    "cell": 26,
+    "scope": "synthetic",
+    "runs": 20,
+    "real_per_run": 180,
+    "before": {
+      "returncode": 0,
+      "status": "GEÇTİ",
+      "hardware_accepted": false,
+      "reasons": {},
+      "loss_pct": [
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "latency": {
+        "R0": {
+          "median_ms": 10.0,
+          "p95_ms": 10,
+          "p99_ms": 10,
+          "p999_ms": 10,
+          "worst_ms": 10,
+          "over33": 0,
+          "over50": 0,
+          "over100": 0,
+          "jumps": 0
+        },
+        "K3": {
+          "median_ms": 10.0,
+          "p95_ms": 10,
+          "p99_ms": 10,
+          "p999_ms": 10,
+          "worst_ms": 10,
+          "over33": 0,
+          "over50": 0,
+          "over100": 0,
+          "jumps": 0
+        }
+      },
+      "latency_bounds": null,
+      "aa_noise": null
+    },
+    "after": {
+      "returncode": 1,
+      "error": "Invalid evidence: single pass requires one network call"
+    }
+  }
+]

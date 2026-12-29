@@ -1,0 +1,25 @@
+test_analysis (__main__.Check.test_analysis) ... ok
+test_appendix_a (__main__.Check.test_appendix_a) ... ok
+test_cli_provider_events (__main__.Check.test_cli_provider_events) ... ok
+test_display_stalls (__main__.Check.test_display_stalls) ... ok
+test_fixed_coverage_limits (__main__.Check.test_fixed_coverage_limits) ... ok
+test_grouped_generation (__main__.Check.test_grouped_generation) ... ok
+test_history_receipts (__main__.Check.test_history_receipts) ... ok
+test_history_replay (__main__.Check.test_history_replay) ... ok
+test_logs (__main__.Check.test_logs) ... ok
+test_partial_or_wrong_work (__main__.Check.test_partial_or_wrong_work) ... ok
+test_profile (__main__.Check.test_profile) ... Appendix A synthetic, control / completion loss / production loss: True False False
+Three display-only stalls False ['display_low1_fps', 'display_stalls']
+Recycled history cut, 1/1800 active False ['reset_reuse', 'unverified_reset', 'insufficient_history_coverage', 'history_outage']
+profile_sha256_excluding_filters acb980fb213bbb0bd55017316d850e7a11b4615d5f54d0da38b4608eee7954a3
+profile_sha256_excluding_filters acb980fb213bbb0bd55017316d850e7a11b4615d5f54d0da38b4608eee7954a3
+ok
+test_skip_replay (__main__.Check.test_skip_replay) ... ok
+test_statistics (__main__.Check.test_statistics) ... ok
+test_trace (__main__.Check.test_trace) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 33.503s
+
+OK
+Recycled cut False ['unverified_skip', 'skip_reuse', 'insufficient_generation_coverage', 'generation_outage', 'incomplete_display_window']

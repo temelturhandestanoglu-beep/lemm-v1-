@@ -92,6 +92,7 @@ def plan(settings):
     require(all(type(ctx[k]) is bool for k in ('hardware', 'real_depth', 'vsync')) and
             ctx['nr_path'] in ('SR', 'Present') and ctx['cpu_or_gpu_bound'] in ('CPU', 'GPU') and
             lab.number(ctx['fps_limit']), 'hardware or route')
+    require(re.fullmatch(r'[1-9][0-9]* *[xX×] *[1-9][0-9]*', ctx['work_extent'].strip()), 'work extent')
     if ctx['hardware']:
         require(re.search(r'\bRX\s*9070\s*XT\b', ctx['gpu'], re.I) and not re.search(
             'warp|lavapipe|llvmpipe|swiftshader|software|fixture|test adapter|synthetic', ctx['gpu'], re.I),
@@ -187,6 +188,91 @@ def checked_display(path, frames, stamps, seen):
     return display
 
 
+def duration_stats(samples):
+    summary = timing(samples)
+    summary['mean_ms'] = stats.mean(samples)
+    for rate in ('low1_fps','low01_fps'):
+        summary.pop(rate)
+    return summary
+
+
+def check_boiling(proof, target, result):
+    # The two dispatches can share one submitted list. The #503 history flag
+    # alone cannot prove that Boiling had motion, history or any effect.
+    events = lab.event_index(proof.get('boil_reset_events', ()), 'boil reset')
+    frames = proof['frames']
+    if not target['boiling']:
+        require(not events and all(f.get('boil') is None for f in frames), 'unexpected Boiling work')
+        return
+    reasons, window = result['reasons'], result['window']
+    used, signals, observations = set(), [], []
+    counts = dict.fromkeys(('eligible', 'motion', 'recorded', 'history', 'depth', 'submitted', 'completed',
+                            'completed_after_end', 'changed_pixels', 'sampled_frames', 'longest_without_history'), 0)
+    gap = 0
+    for i, frame in enumerate(frames):
+        item = frame.get('boil')
+        require(isinstance(item, dict), 'missing Boiling receipt')
+        for key in ('motion', 'eligible', 'recorded'):
+            require(item.get(key) is True, 'inactive Boiling '+key)
+            counts[key] += 1
+        counts['depth'] += frame['depth']
+        history = item.get('history')
+        require(type(history) is bool, 'Boiling history')
+        counts['history'] += history
+        gap = 0 if history else gap+1
+        counts['longest_without_history'] = max(gap, counts['longest_without_history'])
+        reason, name = item.get('reason'), item.get('reset_event')
+        if history:
+            require(reason is None and name is None, 'unexpected Boiling reset')
+        else:
+            end = frames[i+1]['qpc'] if i+1 < len(frames) else window['end_qpc']
+            require(reason in ('cut','rebuild') and isinstance(name,str) and name not in used and
+                    lab.matches_event(events.get(name),reason,frame,end,window), 'missing Boiling reset')
+            used.add(name)
+        signal, done, observed = (item.get(k) for k in ('submitted','completed','completed_qpc'))
+        require(all(type(v) is int and 0 < v < 2**64-1 for v in (signal,done,observed)) and
+                (not signals or signal > signals[-1][1]) and done >= signal and observed >= frame['qpc'],
+                'Boiling completion or order')
+        if target['ghost503'] and frame['recorded']:
+            require(frame['submitted']==signal and (not frame['history'] or history), 'Boiling/#503 shared ticket')
+        signals.append((frame['qpc'],signal))
+        observations.append((observed,done))
+        counts['submitted'] += 1
+        counts['completed'] += 1
+        counts['completed_after_end'] += observed >= window['end_qpc']
+        pixels = item.get('changed_pixels')
+        if pixels is not None:
+            require(type(pixels) is int and pixels >= 0 and (history or not pixels), 'Boiling changed pixels')
+            counts['sampled_frames'] += 1
+            counts['changed_pixels'] += pixels
+    # A signal for a future input cannot be covered by an earlier observation.
+    next_signal = previous = 0
+    for observed, done in sorted(observations):
+        while next_signal < len(signals) and signals[next_signal][0] <= observed:
+            next_signal += 1
+        require(done >= previous and (next_signal == len(signals) or done < signals[next_signal][1]),
+                'Boiling future or reversed fence')
+        previous = done
+    require(set(events)==used, 'unmatched Boiling reset')
+    if counts['history']*100 < 99*len(frames) or counts['longest_without_history'] > 2:
+        reasons['boil_insufficient_history'] = counts['history']
+    if not counts['changed_pixels']:
+        reasons['boil_no_changes'] = 'no separate evidence of Boiling effect'
+    result['boil'] = counts
+
+
+def latency_bounds(data, left, right):
+    # One sample per paired run, even when the number of optical samples differs.
+    bounds = {}
+    for metric in ('mean_ms','median_ms','p95_ms','p99_ms','p999_ms'):
+        deltas = [p[right]['latency'][metric]-p[left]['latency'][metric] for p in data]
+        point = stats.mean(deltas)
+        radius = lab.critical(len(data)-1)*stats.stdev(deltas)/math.sqrt(len(data))
+        bounds[metric] = dict(paired_delta_ms=deltas, mean_delta_ms=point,
+                              lower95_ms=point-radius, upper95_ms=point+radius)
+    return bounds
+
+
 def evaluate(folder, row, target, seen):
     ctx = target['context']
     for key in ('variant', 'halo', 'dll_sha256', 'runtime_sha256'):
@@ -214,10 +300,13 @@ def evaluate(folder, row, target, seen):
                 f['correction_enabled'] is (target['variant'] in ('K1', 'K3') and target['halo'] != 'off'),
                 'inactive or wrong halo path')
         require(f['depth'] is ctx['real_depth'], 'depth mismatch')
+        if ctx['method']=='single':
+            require(f['network_calls']==1, 'single pass requires one network call')
         if target['ghost503']:
             require(f['block503'] == '1x1', 'unsupported #503 sampling')
         if row['instrumented']:
             require(lab.number(f['halo_gpu_ms']) and bool(f['halo_gpu_ms']) == f['halo_executed'], 'halo GPU cost')
+    check_boiling(proof, target, result)
     reasons = result['reasons']
     if ctx['fg'] == 'XeFG 3x':
         if 100*(result['cut_skips']+result['transition_skips']) > result['real'] or result['longest_without_generation'] > 2:
@@ -230,17 +319,26 @@ def evaluate(folder, row, target, seen):
     result['path_counts'] = {k: sum(f['executed_path']==k for f in frames) for k in result['executed_paths']}
     if row['latency_verified'] is True:
         require(proof['latency_method'] == ('optical' if ctx['hardware'] else 'synthetic'), 'latency source')
-        result['latency'] = timing([f['input_to_display_ms'] for f in frames])
-        require(all(f['input_to_display_ms'] > 0 for f in frames), 'latency samples')
-        for rate in ('low1_fps', 'low01_fps'):
-            result['latency'].pop(rate)
+        samples = [f['input_to_display_ms'] for f in frames]
+        result['latency'] = duration_stats(samples)
+        require(all(v > 0 for v in samples), 'latency samples')
     if row['instrumented']:
         for key in ('cpu_ms', 'gpu_ms', 'halo_gpu_ms'):
-            result[key] = timing([f[key] for f in frames])
-            for rate in ('low1_fps', 'low01_fps'):
-                result[key].pop(rate)
+            result[key] = duration_stats([f[key] for f in frames])
             if key != 'halo_gpu_ms':
                 require(all(f[key] > 0 for f in frames), 'empty timing')
+    # Component intervals can overlap. They cannot stand in for optical latency.
+    parts = result['latency_parts'] = {'missing': []}
+    if 'gpu_ms' in result:
+        parts['gpu_ms'] = result['gpu_ms']
+    else:
+        parts['missing'].append('gpu_ms')
+    for key in ('input_ms','simulation_ms','queue_ms','present_ms'):
+        if not any(key in f for f in frames):
+            parts['missing'].append(key)
+        else:
+            require(all(lab.number(f.get(key)) for f in frames), 'invalid or partial latency component '+key)
+            parts[key] = duration_stats([f[key] for f in frames])
     stamps = [f['qpc'] for f in frames]+[result['end_qpc']]
     # PresentMon records 90 s. A half-open application trace drops the partial
     # edge intervals. Retain the lab's 1 s cap and also bound the error in QPC
@@ -265,6 +363,8 @@ def matching_paths(left, right):
     if left['executed_paths'] != right['executed_paths']:
         return False
     a, b = left['real'], right['real']
+    if 'boil' in left and 'boil' in right and right['boil']['history']*a < left['boil']['history']*b:
+        return False
     rounding = 0 if a == b else max(a,b)
     return all(abs(left['path_counts'][k]*b - right['path_counts'][k]*a) <= rounding
                for k in left['executed_paths'])
@@ -294,8 +394,18 @@ def analyze(doc, folder):
     if settings['context']['fg'] != 'off':
         limits['generated_per_real'] = 1
     arms = STUDIES[settings['study']]
+    aa_latency = {}
     for tag in arms:
-        lab.assess(data, comparisons, tag, tag+'_aa', limits, reasons)
+        repeat = tag+'_aa'
+        lab.assess(data, comparisons, tag, repeat, limits, reasons)
+        if all('latency' in p[tag] and 'latency' in p[repeat] for p in data):
+            name = repeat+'-'+tag
+            bounds = comparisons[name]['latency_bounds'] = latency_bounds(data,tag,repeat)
+            aa_latency[tag] = {}
+            for metric, values in bounds.items():
+                aa_latency[tag][metric] = stats.mean(map(abs, values['paired_delta_ms']))
+                if values['lower95_ms']>0 or values['upper95_ms']<0:
+                    reasons.setdefault('aa_latency_drift', []).append(name+' '+metric)
         if any(not matching_paths(p[tag], p[tag+'_aa']) for p in data):
             reasons.setdefault('execution_changed', []).append(tag+'_aa-'+tag)
     noise = {key:max(comparisons[tag+'_aa-'+tag][key]['mean_abs_pct'] for tag in arms) for key in limits}
@@ -311,22 +421,37 @@ def analyze(doc, folder):
         comp = comparisons[name]
         if settings['study'] != 'off' and any(not matching_paths(p[left],p[right]) for p in data):
             reasons.setdefault('execution_changed', []).append(name)
-        for region in ('application', 'screen'):
+        for region in ('application', 'screen', 'latency'):
             for key in ('over33', 'over50', 'over100', 'jumps'):
-                if sum(p[right][region][key] > p[left][region][key] for p in data if region in p[left] and region in p[right]) >= 2:
+                increases = 0
+                for p in data:
+                    if region not in p[left] or region not in p[right]:
+                        continue
+                    a, b = p[left][region][key], p[right][region][key]
+                    if region=='latency':
+                        # Compare incidence per sampled input. More frames at
+                        # identical delay do not mean that input latency rose.
+                        skipped = 9 if key=='jumps' else 0
+                        increases += b*(p[left]['real']-skipped) > a*(p[right]['real']-skipped)
+                    else:
+                        increases += b > a
+                if increases >= 2:
                     reasons.setdefault('recurring_spikes', []).append(name+' '+region+' '+key)
-        for key in ('gpu_ms', 'halo_gpu_ms', 'latency'):
+        for key in ('gpu_ms', 'halo_gpu_ms'):
             if all(key in p[left] and key in p[right] for p in data):
-                deltas = [p[right][key]['median_ms']-p[left][key]['median_ms'] for p in data]
-                comp[key+'_paired_delta_ms'] = deltas
-                if key=='latency' and stats.mean(deltas) > lab.critical(4)*stats.stdev(deltas)/math.sqrt(5):
-                    reasons.setdefault('extra_latency', []).append(name)
+                comp[key+'_paired_delta_ms'] = [p[right][key]['median_ms']-p[left][key]['median_ms'] for p in data]
+        if all('latency' in p[left] and 'latency' in p[right] for p in data):
+            bounds = comp['latency_bounds'] = latency_bounds(data,left,right)
+            comp['latency_paired_delta_ms'] = bounds['median_ms']['paired_delta_ms']
+            for metric, values in bounds.items():
+                if values['lower95_ms'] > 0:
+                    reasons.setdefault('extra_latency', []).append(name+' '+metric)
         if settings['study'] in FILTER_STUDIES:
             for field in ('warm_filter_gpu_ms', 'warm_nr_gpu_ms'):
                 comp[field+'_paired_delta_ms'] = [p[right]['telemetry'][field]-p[left]['telemetry'][field] for p in data]
     # Preserve the original strict gates. A bound crossing a limit is inconclusive,
     # not permission to publish or round the estimate into a pass.
-    uncertain = {'latency_verified', 'image_verified', 'limit_masked', 'latency'}
+    uncertain = {'latency_verified', 'image_verified', 'limit_masked', 'latency', 'boil_no_changes', 'aa_latency_drift'}
     uncertain.update(k for k in reasons if k.startswith('aa_noise_'))
     for key, threshold in limits.items():
         if all(r[key].get('mean_loss_pct', math.inf) <= threshold for r in comparisons.values()):
@@ -335,7 +460,7 @@ def analyze(doc, folder):
     return dict(schema=223, settings=settings, pairs=data, comparisons=comparisons, reasons=reasons,
                 tool_sha256=lab.digest(Path(__file__).read_bytes()), lab_sha256=lab.digest((HERE/'measure.py').read_bytes()),
                 scope='hardware' if settings['context']['hardware'] else 'synthetic', status=status,
-                aa_noise_pct=noise, cell_within_limits=not reasons,
+                aa_noise_pct=noise, aa_latency_noise_ms=aa_latency, cell_within_limits=not reasons,
                 hardware_accepted=bool(settings['context']['hardware'] and not reasons))
 
 

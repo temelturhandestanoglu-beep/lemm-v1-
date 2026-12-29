@@ -89,3 +89,62 @@ Debian 13 x86-64 ve Python 3.12.14 ile gerçek oyun verisi olmadan sınandı. İ
 PresentMon 3 saniye ön süreden sonra 90 saniye kayıt alır. FPS için ilk ve son uygulama damgası arasındaki tam aralıklar sayılır. Eski aracın en fazla bir saniye sapma kuralı korunur. Ek olarak 90 saniyeden fark, ilk ve son tam aralığın toplamını aşamaz. Böylece çok sayıda eksik aralığı kaydın iki ucundaki kısmi sürelerle açıklamak mümkün olmaz. Örnekte iki uç toplamı 89,1 saniyelik kayıtta 198 ms, 90,9 saniyelik kayıtta 202 ms’dir. İki kayıt da 900 ms saptığı için reddedildi. 89,9 ve 90,0 saniyelik iki denetim geçti. Bu işlem ölçüm zamanını değiştirmez ve kısmi kare eklemez. Profilli koşulda tek bir eksik CPU veya GPU süresi de artık geçemez.
 
 İki yeni testi ayrı çalıştırmak için `python3 -IB tests/lab222/fps/test_measure223.py Tests.test_capture_edge_intervals Tests.test_missing_instrument_samples -v`. Eski ölçerde dört hata ve çıkış 1, son ölçerde tüm grupta çıkış 0. Kayıtlarda geçici klasör yolu ve satır sonu boşlukları çıkarıldı.
+
+## Uzayan gecikmeler ve etkin filtre doğrulaması
+
+[Önceki ölçer](accept-red-hashes.txt) · [38 başarısız alt denetim](accept-red.txt) · [Güncel ölçer](accept-green-hashes.txt) · [24 test](accept-green.txt) · [Eski 14 test](accept-legacy.txt) · [Komut satırı karşılaştırması](accept-cli.json) · [Şablonlar](accept-templates.txt)
+
+Debian 13 x86-64, Python 3.12.14. Önceki kaynak `54a307144f9ac65426ef65e5825492760820d3d5`. Yeni testlerin dokuzu önce eski ölçerde çalıştırıldı. 38 alt denetim başarısız oldu. Bunlar bozuk kaydın atlanmasını ve rapordaki eksik alanları içeriyor. Ölçer güncellenince tüm 24 test, ayrıca değiştirilmemiş eski laboratuvarın 14 testi geçti. 189 hücrelik tablo ve dört hazırlık dosyası bayt bayt eşleşti. Bütün zamanlar yapay. Bu deneyler bir oyunda gecikme veya FPS sonucu vermez.
+
+| Yapay girdi | Önceki karar | Yeni karar |
+|---|---|---|
+| Adayda her onuncu girdi 10 ms yerine 70 ms | GEÇTİ | KALDI |
+| Her on girdide bir 12 ms ve bir 8 ms, kalanlar 10 ms | GEÇTİ | KALDI |
+| Her iki sürümün A/A tekrarlarında 1 ms artış | GEÇTİ | BELİRSİZ |
+| A/B/C/D, eksiksiz kayıtlar | GEÇTİ | GEÇTİ |
+| C’de hareket girdisi yok | GEÇTİ | Geçersiz girdi, çıkış 1 |
+| C’de Boiling uygulanmış görünüyor, doğrulanmış piksel etkisi yok | GEÇTİ | BELİRSİZ |
+| Tek geçişte her kareye iki ağ çağrısı | GEÇTİ | Geçersiz girdi, çıkış 1 |
+
+Örneklerde beş eş, A/A tekrarları, 3 saniye ön süre ve 90 saniyede 180 sentetik gerçek kare var. Hücre 3 için sabit XeMFG 3×, hücre 26 için FG kapalı. Tek geçişte kare başına bir gerçek ağ çağrısı gerekiyor. `work_extent` etkin ağ boyutudur. İki pozitif tamsayı ve aralarında x, X veya × kullanılır. Örneğin `1856x1152`. Gösterim boyutuyla aynı olması gerekmez.
+
+İlk örnekte iki ortanca da 10 ms ve gerçek FPS kaybı sıfır. Adayda P95 10 ms’den 70 ms’ye, 50 ms üzeri girdi sayısı her turda sıfırdan 18’e çıkıyor. İkinci örnekte ortalama ve ortanca eşit, P95 ise 2 ms daha yüksek. Artık ortalama, ortanca, P95, P99 ve P99,9 için tur bazında aday eksi referans farkları ve tek taraflı %95 Student sınırları ayrı tutulur. Bunlar her ölçü için ayrı sınırlardır. Pozitif alt sınır veya en az iki eşte artan 33,3/50/100 ms üzeri girdi ya da sıçrama oranı ret nedenidir. İki A/A tekrar grubu ayrı incelenir. Aynı sürümün tekrarlarında sıfırı dışlayan kayma tek başına **BELİRSİZ** sonucunu verir. Gürültü, her kol ve ölçü için mutlak farkların ortalamasıyla raporlanır. Gerçek FPS ve sunum kapıları korunur.
+
+Kare düzeyinde ayrıca ölçülebilen `input_ms`, `simulation_ms`, `queue_ms` ve `present_ms` süreleri ayrı girilebilir. Her alan bir koşunun tamamında sonlu ve negatif olmayan sürelerden oluşmalı veya tümüyle atlanmalıdır. Doğrulanmış sıfır kuyruk beklemesi geçerlidir. Profilli GPU süresiyle birlikte `latency_parts` bunları raporlar. Ölçülmeyenler `missing` listesinde kalır. Çakışabilen parçalar toplanmaz. Bağımsız fiziksel gecikme olmadan donanım kabulü verilmez.
+
+### Boiling için ek kare kaydı
+
+[BoilFilter.h](../../../OptiScaler/dlssnr/amd/BoilFilter.h#L369) hareket yokken veya kuyruk hazır olmadığında geri dönebilir. C kolunda #503 kaydı olmaz. D’de iki filtre aynı komut listesini paylaşabilir. Etkin güç veya toplu süre tek başına bağımsız Boiling çalışmasını kanıtlamaz. Güç sıfırdan büyükse her karede dış gözlemcinin `boil` nesnesi gerekir. Kapalıyken bu nesne gönderilmez.
+
+```json
+{
+  "motion": true,
+  "eligible": true,
+  "recorded": true,
+  "history": true,
+  "submitted": 137,
+  "completed": 137,
+  "completed_qpc": 112345678,
+  "changed_pixels": 9
+}
+```
+
+Hareket, uygunluk ve komut kaydı gerçek olmalı. Çit değeri aynı pencerede artar. Tamamlanma gözlemi girdiden erken olamaz, gelecekteki kareyi kapsayamaz ve önceki gözleme göre geriye gidemez. D’de iki filtre de kaydedildiyse gönderim değeri eşleşmelidir. Derinlik sayısı ayrı raporlanır. Boiling tek başına derinliksiz yolda da sınanabilir.
+
+Geçmişsiz kare yalnız `reason` değeri `cut` veya `rebuild` ise ve `reset_event` alanı dış kaydın `boil_reset_events` dizisinde benzersiz bir olaya bağlanmışsa kabul edilebilir. Olayda aynı `event`, `reason`, `input_id` ve kare aralığında `qpc` gerekir. #503’teki en az %99 geçmiş ve en çok art arda iki kayıp burada da denetlenir. Boiling iki kolda etkinken adayın geçmiş kapsaması düşemez. `changed_pixels` ayrı görüntü ölçümünde bu filtrenin girişi ile çıkışı arasındaki değişimi gösterir. Örneklenmeyen karede boş kalabilir. Geçmişsiz kareye değişim yazılamaz. Hiçbir karede pozitif etki kanıtlanmazsa filtreye ilişkin karar bekler.
+
+### Tekrar
+
+```sh
+python3 -IB tests/lab222/fps/test_measure223.py -v
+python3 -IB tests/lab222/fps/test_measure.py
+```
+
+Önceki ölçer için yeni test dosyasını geçici kopyada aynı adla kullanın. Aynı dizinde eski `measure.py`, `measure223.py`, `empty.json` ve `reference.json` bulunmalıdır. Şu dokuz denetimin o sürümde beklenen çıkışı 1, güncel ölçerde 0. Ham test günlüklerinde geçici klasör adı ve satır sonu boşlukları kaldırıldı.
+
+```sh
+python3 -IB test_measure223.py -v \
+  Tests.test_latency_tail Tests.test_latency_balanced_mean Tests.test_single_network_call \
+  Tests.test_work_extent Tests.test_boiling_proof Tests.test_boiling_history_and_activity \
+  Tests.test_boiling_shared_fence Tests.test_latency_components Tests.test_latency_aa_drift
+```

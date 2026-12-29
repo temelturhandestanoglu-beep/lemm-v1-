@@ -17,7 +17,7 @@ def config(cell=1, study='total', depth=False):
     for k, v in ctx.items():
         if v is None:
             ctx[k] = 'fixture'
-    ctx.update(hardware=False, gpu='test adapter', real_depth=depth, nr_path='Present', vsync=False,
+    ctx.update(hardware=False, gpu='test adapter', work_extent='7x5', real_depth=depth, nr_path='Present', vsync=False,
                cpu_or_gpu_bound='GPU', fps_limit=0, model_sha256='1'*64, profile_sha256_excluding_filters='2'*64)
     cfg.update(candidate_sha='a'*40, candidate_dll_sha256='b'*64, candidate_runtime_sha256=h.RUNTIME,
                halo='dual+fallback', ghost503=False, boiling=0)
@@ -72,6 +72,9 @@ def fixture(folder, row, index, n=180):
             frame.update(eligible=True, silver=True, recorded=True, history=True, with_boil=bool(row['boiling']),
                          reason=None, submitted=i+1, completed=i+1, completed_qpc=stamp+1000, changed_pixels=1,
                          block503='1x1')
+        if row['boiling']:
+            frame['boil'] = dict(motion=True,eligible=True,recorded=True,history=True,
+                                 submitted=i+1,completed=i+1,completed_qpc=stamp+1000,changed_pixels=1)
         frames.append(frame)
     (folder/row['csv']).write_text('\n'.join(csv))
     (folder/row['proof']).write_text(json.dumps(proof))
@@ -315,6 +318,182 @@ class Tests(unittest.TestCase):
         (self.folder/row['proof']).write_text(json.dumps(proof))
         with self.assertRaisesRegex(ValueError,'latency samples'):
             h.evaluate(self.folder,row,target,set())
+
+    def test_latency_tail(self):
+        # Repeated slow inputs even though the median and every FPS counter match.
+        for candidate, study in (('K3', 'total'), ('K2', 'stability')):
+            with self.subTest(study=study):
+                doc = h.plan(config(3,study))
+                for i, row in enumerate(doc['runs']):
+                    proof = fixture(self.folder,row,i)
+                    if row['variant']==candidate:
+                        for f in proof['frames'][::10]:
+                            f['input_to_display_ms'] = 70
+                        (self.folder/row['proof']).write_text(json.dumps(proof))
+                report = h.analyze(doc,self.folder)
+                first = report['pairs'][0]
+                self.assertEqual([first[k]['latency']['median_ms'] for k in ('R0',candidate)],[10,10])
+                self.assertEqual([first[k]['latency']['p95_ms'] for k in ('R0',candidate)],[10,70])
+                self.assertEqual([first[k]['latency']['over50'] for k in ('R0',candidate)],[0,18])
+                self.assertIn('extra_latency', report['reasons'])
+                self.assertEqual(report['status'],'KALDI')
+                comp = report['comparisons'][candidate+'-R0']
+                self.assertEqual(comp['latency_bounds']['mean_ms']['paired_delta_ms'],[6]*5)
+                self.assertEqual(comp['latency_bounds']['p95_ms']['lower95_ms'],60)
+
+    def test_latency_balanced_mean(self):
+        # Same mean, median, FPS and spike counts. A persistent tail regression still matters.
+        doc = h.plan(config(2))
+        for i, row in enumerate(doc['runs']):
+            proof = fixture(self.folder,row,i)
+            if row['variant']=='K3':
+                for frame, stale in zip(proof['frames'][::10],proof['frames'][1::10]):
+                    frame['input_to_display_ms'] = 12
+                    stale['input_to_display_ms'] = 8
+                (self.folder/row['proof']).write_text(json.dumps(proof))
+        report = h.analyze(doc,self.folder)
+        self.assertIn('extra_latency', report['reasons'])
+        stats = report['comparisons']['K3-R0']['latency_bounds']
+        self.assertEqual(stats['mean_ms']['lower95_ms'],0)
+        self.assertEqual(stats['p95_ms']['lower95_ms'],2)
+
+    def test_single_network_call(self):
+        target = h.plan(config(26))['runs'][0]
+        self.assertEqual(target['context']['method'],'single')
+        row = copy.deepcopy(target)
+        proof = fixture(self.folder,row,0)
+        self.assertEqual(h.evaluate(self.folder,row,target,set())['network_per_real'],1)
+        for frame in proof['frames']:
+            frame['network_calls'] = 2
+        row['telemetry']['network_calls'] *= 2
+        (self.folder/row['proof']).write_text(json.dumps(proof))
+        with self.assertRaisesRegex(ValueError,'single pass'):
+            h.evaluate(self.folder,row,target,set())
+
+    def test_work_extent(self):
+        for extent in ('-1x0','0x1080','1856x1152x2','1920.0x1080','unknown'):
+            cfg = config()
+            cfg['context']['work_extent'] = extent
+            with self.subTest(extent=extent), self.assertRaisesRegex(ValueError,'work extent'):
+                h.plan(cfg)
+        for extent in ('1856x1152','1856×1152','127 X 63'):
+            cfg = config()
+            cfg['context']['work_extent'] = extent
+            self.assertEqual(h.plan(cfg)['runs'][0]['context']['work_extent'],extent)
+
+    def test_boiling_proof(self):
+        for tag in ('A','C','D'):
+            target = next(row for row in h.plan(config(3,'filters',True))['runs'] if row['tag']==tag)
+            row = copy.deepcopy(target)
+            proof = fixture(self.folder,row,0)
+            cases = [('unexpected',dict(recorded=True))] if tag=='A' else [
+                ('missing',None), ('no_motion',dict(motion=False)), ('ineligible',dict(eligible=False)),
+                ('no_work',dict(recorded=False)), ('history_gap',dict(history=False)),
+                ('serial_reuse',dict(submitted=1)), ('pending',dict(completed=1)),
+                ('future',dict(completed=3)), ('early',dict(completed_qpc=1)),
+                ('device_lost',dict(completed=2**64-1)), ('bad_pixels',dict(changed_pixels=-1))]
+            if tag=='D':
+                cases.append(('split_ticket',dict(submitted=3,completed=3)))
+            for label,edit in cases:
+                with self.subTest(tag=tag,label=label):
+                    bad = copy.deepcopy(proof)
+                    fr = bad['frames'][1]
+                    if edit is None:
+                        fr.pop('boil',None)
+                    else:
+                        fr.setdefault('boil',{}).update(edit)
+                    (self.folder/row['proof']).write_text(json.dumps(bad))
+                    try:
+                        result = h.evaluate(self.folder,row,target,set())
+                    except ValueError:
+                        continue
+                    self.assertTrue(result['reasons'],label)
+
+    def test_boiling_history_and_activity(self):
+        # C has no #503 coverage. Verify Boiling independently on a no-depth route as well.
+        cfg = config()
+        cfg['boiling'] = .2
+        target = h.plan(cfg)['runs'][0]
+        row = copy.deepcopy(target)
+        proof = fixture(self.folder,row,0)
+        def evaluate():
+            (self.folder/row['proof']).write_text(json.dumps(proof))
+            return h.evaluate(self.folder,row,target,set())
+        verified = evaluate()
+        self.assertFalse(verified['reasons'])
+        self.assertTrue('boil' in verified,'missing independent Boiling counters')
+        self.assertEqual(verified['boil']['history'],180)
+        self.assertEqual(verified['boil']['completed'],180)
+        for fr in proof['frames']:
+            fr['boil']['changed_pixels']=0
+        self.assertIn('boil_no_changes',evaluate()['reasons'])
+        proof['frames'][3]['boil']['changed_pixels']=2
+        proof['boil_reset_events']=[]
+        for idx in range(2):
+            fr = proof['frames'][idx]
+            name = 'cut-'+str(idx)
+            fr['boil'].update(history=False,changed_pixels=0,reason='cut',reset_event=name)
+            proof['boil_reset_events'].append(dict(event=name,reason='cut',input_id=fr['input_id'],qpc=fr['qpc']))
+            validated = evaluate()
+            self.assertEqual('boil_insufficient_history' in validated['reasons'],idx==1)
+            self.assertEqual(validated['boil']['longest_without_history'],idx+1)
+            if idx==0:
+                self.assertFalse(validated['reasons'])
+
+    def test_boiling_shared_fence(self):
+        target = next(r for r in h.plan(config(3,'filters',True))['runs'] if r['tag']=='D')
+        row = copy.deepcopy(target)
+        proof = fixture(self.folder,row,0)
+        for fr in proof['frames']:
+            fr['boil']['submitted']*=2
+            fr['boil']['completed']*=2
+        (self.folder/row['proof']).write_text(json.dumps(proof))
+        with self.assertRaisesRegex(ValueError,'shared ticket'):
+            h.evaluate(self.folder,row,target,set())
+
+    def test_latency_components(self):
+        # Without optical timing, report only the available segments, never a sum.
+        target = h.plan(config(3))['runs'][0]
+        row = copy.deepcopy(target)
+        proof = fixture(self.folder,row,0)
+        row['latency_verified'] = False
+        for fr in proof['frames']:
+            fr.update(queue_ms=0, input_ms=2, simulation_ms=3)
+            del fr['input_to_display_ms']
+        path = self.folder/row['proof']
+        path.write_text(json.dumps(proof))
+        partial = h.evaluate(self.folder,row,target,set())
+        self.assertIn('latency_verified',partial['reasons'])
+        self.assertNotIn('latency',partial)
+        self.assertTrue('latency_parts' in partial,'missing component report')
+        self.assertEqual(partial['latency_parts']['missing'],['present_ms'])
+        self.assertEqual(partial['latency_parts']['queue_ms']['median_ms'],0)
+        self.assertEqual(partial['latency_parts']['simulation_ms']['median_ms'],3)
+        for field, value in (('queue_ms',-1),('input_ms',float('nan')),('present_ms',1)):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError,'component'):
+                bad = copy.deepcopy(proof)
+                bad['frames'][0][field]=value
+                path.write_text(json.dumps(bad))
+                h.evaluate(self.folder,row,target,set())
+
+    def test_latency_aa_drift(self):
+        # Within-version repeats move systematically even with identical main arms.
+        for offset in (-1,1):
+            with self.subTest(offset=offset):
+                doc = h.plan(config())
+                for i,row in enumerate(doc['runs']):
+                    proof = fixture(self.folder,row,i)
+                    if row['tag'].endswith('_aa'):
+                        for frame in proof['frames']:
+                            frame['input_to_display_ms'] += offset
+                        (self.folder/row['proof']).write_text(json.dumps(proof))
+                report = h.analyze(doc,self.folder)
+                self.assertEqual(report['status'],'BELİRSİZ')
+                self.assertIn('aa_latency_drift',report['reasons'])
+                for arm in ('R0','K3'):
+                    self.assertEqual(report['aa_latency_noise_ms'][arm]['mean_ms'],1)
+                    control = report['comparisons'][arm+'_aa-'+arm]['latency_bounds']
+                    self.assertEqual(control['p95_ms']['mean_delta_ms'],offset)
 
     def test_stability_only(self):
         for study in ('stability','stability-probe','stability-filters'):

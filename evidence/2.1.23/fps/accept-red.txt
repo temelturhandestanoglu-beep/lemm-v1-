@@ -1,0 +1,364 @@
+test_latency_tail (__main__.Tests.test_latency_tail) ...
+  test_latency_tail (__main__.Tests.test_latency_tail) (study='total') ... FAIL
+  test_latency_tail (__main__.Tests.test_latency_tail) (study='stability') ... FAIL
+test_latency_balanced_mean (__main__.Tests.test_latency_balanced_mean) ... FAIL
+test_single_network_call (__main__.Tests.test_single_network_call) ... FAIL
+test_work_extent (__main__.Tests.test_work_extent) ...
+  test_work_extent (__main__.Tests.test_work_extent) (extent='-1x0') ... FAIL
+  test_work_extent (__main__.Tests.test_work_extent) (extent='0x1080') ... FAIL
+  test_work_extent (__main__.Tests.test_work_extent) (extent='1856x1152x2') ... FAIL
+  test_work_extent (__main__.Tests.test_work_extent) (extent='1920.0x1080') ... FAIL
+  test_work_extent (__main__.Tests.test_work_extent) (extent='unknown') ... FAIL
+test_boiling_proof (__main__.Tests.test_boiling_proof) ...
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='A', label='unexpected') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='missing') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='no_motion') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='ineligible') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='no_work') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='history_gap') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='serial_reuse') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='pending') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='future') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='early') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='device_lost') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='bad_pixels') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='missing') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='no_motion') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='ineligible') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='no_work') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='history_gap') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='serial_reuse') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='pending') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='future') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='early') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='device_lost') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='bad_pixels') ... FAIL
+  test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='split_ticket') ... FAIL
+test_boiling_history_and_activity (__main__.Tests.test_boiling_history_and_activity) ... FAIL
+test_boiling_shared_fence (__main__.Tests.test_boiling_shared_fence) ... FAIL
+test_latency_components (__main__.Tests.test_latency_components) ... FAIL
+test_latency_aa_drift (__main__.Tests.test_latency_aa_drift) ...
+  test_latency_aa_drift (__main__.Tests.test_latency_aa_drift) (offset=-1) ... FAIL
+  test_latency_aa_drift (__main__.Tests.test_latency_aa_drift) (offset=1) ... FAIL
+
+======================================================================
+FAIL: test_latency_tail (__main__.Tests.test_latency_tail) (study='total')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 338, in test_latency_tail
+    self.assertIn('extra_latency', report['reasons'])
+AssertionError: 'extra_latency' not found in {}
+
+======================================================================
+FAIL: test_latency_tail (__main__.Tests.test_latency_tail) (study='stability')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 338, in test_latency_tail
+    self.assertIn('extra_latency', report['reasons'])
+AssertionError: 'extra_latency' not found in {}
+
+======================================================================
+FAIL: test_latency_balanced_mean (__main__.Tests.test_latency_balanced_mean)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 355, in test_latency_balanced_mean
+    self.assertIn('extra_latency', report['reasons'])
+AssertionError: 'extra_latency' not found in {}
+
+======================================================================
+FAIL: test_single_network_call (__main__.Tests.test_single_network_call)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 370, in test_single_network_call
+    with self.assertRaisesRegex(ValueError,'single pass'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_work_extent (__main__.Tests.test_work_extent) (extent='-1x0')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 377, in test_work_extent
+    with self.subTest(extent=extent), self.assertRaisesRegex(ValueError,'work extent'):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_work_extent (__main__.Tests.test_work_extent) (extent='0x1080')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 377, in test_work_extent
+    with self.subTest(extent=extent), self.assertRaisesRegex(ValueError,'work extent'):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_work_extent (__main__.Tests.test_work_extent) (extent='1856x1152x2')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 377, in test_work_extent
+    with self.subTest(extent=extent), self.assertRaisesRegex(ValueError,'work extent'):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_work_extent (__main__.Tests.test_work_extent) (extent='1920.0x1080')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 377, in test_work_extent
+    with self.subTest(extent=extent), self.assertRaisesRegex(ValueError,'work extent'):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_work_extent (__main__.Tests.test_work_extent) (extent='unknown')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 377, in test_work_extent
+    with self.subTest(extent=extent), self.assertRaisesRegex(ValueError,'work extent'):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='A', label='unexpected')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : unexpected
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='missing')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : missing
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='no_motion')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : no_motion
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='ineligible')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : ineligible
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='no_work')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : no_work
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='history_gap')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : history_gap
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='serial_reuse')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : serial_reuse
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='pending')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : pending
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='future')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : future
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='early')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : early
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='device_lost')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : device_lost
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='C', label='bad_pixels')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : bad_pixels
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='missing')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : missing
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='no_motion')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : no_motion
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='ineligible')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : ineligible
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='no_work')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : no_work
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='history_gap')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : history_gap
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='serial_reuse')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : serial_reuse
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='pending')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : pending
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='future')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : future
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='early')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : early
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='device_lost')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : device_lost
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='bad_pixels')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : bad_pixels
+
+======================================================================
+FAIL: test_boiling_proof (__main__.Tests.test_boiling_proof) (tag='D', label='split_ticket')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 410, in test_boiling_proof
+    self.assertTrue(result['reasons'],label)
+AssertionError: {} is not true : split_ticket
+
+======================================================================
+FAIL: test_boiling_history_and_activity (__main__.Tests.test_boiling_history_and_activity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 424, in test_boiling_history_and_activity
+    self.assertTrue('boil' in verified,'missing independent Boiling counters')
+AssertionError: False is not true : missing independent Boiling counters
+
+======================================================================
+FAIL: test_boiling_shared_fence (__main__.Tests.test_boiling_shared_fence)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 451, in test_boiling_shared_fence
+    with self.assertRaisesRegex(ValueError,'shared ticket'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_latency_components (__main__.Tests.test_latency_components)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 468, in test_latency_components
+    self.assertTrue('latency_parts' in partial,'missing component report')
+AssertionError: False is not true : missing component report
+
+======================================================================
+FAIL: test_latency_aa_drift (__main__.Tests.test_latency_aa_drift) (offset=-1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 491, in test_latency_aa_drift
+    self.assertEqual(report['status'],'BELİRSİZ')
+AssertionError: 'GEÇTİ' != 'BELİRSİZ'
+- GEÇTİ
++ BELİRSİZ
+
+
+======================================================================
+FAIL: test_latency_aa_drift (__main__.Tests.test_latency_aa_drift) (offset=1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 491, in test_latency_aa_drift
+    self.assertEqual(report['status'],'BELİRSİZ')
+AssertionError: 'GEÇTİ' != 'BELİRSİZ'
+- GEÇTİ
++ BELİRSİZ
+
+
+----------------------------------------------------------------------
+Ran 9 tests in 1.204s
+
+FAILED (failures=38)

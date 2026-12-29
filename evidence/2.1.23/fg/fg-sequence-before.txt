@@ -1,0 +1,15 @@
+Linux x86_64 3.12.14 g++ (Debian 14.2.0-19) 14.2.0 -std=c++20 -O1 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all
+fg_sequence223.py f51333b2a1aeaf16e00dade9c3a39af80a81b87ec7780c17c9c9595270da5a12
+openfg_latency221.py e8c1cf67310da926003297010214f79e0721c5700458413962c3c22b0a85c879
+ll_antilag2.cpp 7f5820453e433d41f15afbd9e6148b4f3b7f58973b8ce3775bc1992c52831970
+OpenFG_Pacer.cpp 250a26153e21d09d0576f158f7a7f804b025aa99c3bfc3d35373da52f6c1894b
+probe.cpp b35336878d327eccc1b03125c36ef14083be723328c6250a30c4c75219896749
+fg 6de1101e241439bcabe86f82db71e7bed5a1e8762aa5fd5d0e5a8acc8dcd9a63
+Traceback (most recent call last):
+  File "tests/lab222/fg_sequence223.py", line 135, in <module>
+    main()
+  File "tests/lab222/fg_sequence223.py", line 131, in main
+    replay(exe)
+  File "tests/lab222/fg_sequence223.py", line 111, in replay
+    raise ValueError(f'{trial=} event={i} input={rows[i]} {got=} {want=}')
+ValueError: trial=4 event=14 input=(24274999, 2, 30500, 1, 1, 0, 1) got=(1, 1) want=(1, 2)
