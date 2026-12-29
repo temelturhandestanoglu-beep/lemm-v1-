@@ -10,8 +10,6 @@ class IFGFeature;
 class Sl_Inputs
 {
   private:
-    bool infiniteDepth = false;
-    sl::EngineType engineType = sl::EngineType::eCount;
     std::atomic<bool> _gameFGOff = false;
     std::atomic<bool> _inputsUntagged = false;
     std::atomic<unsigned> _missingGuides { 0 };
@@ -38,7 +36,6 @@ class Sl_Inputs
     // cmdBuffer is ID3D12GraphicsCommandList* or VkCommandBuffer
     bool reportResource(const sl::ResourceTag& tag, void* cmdBuffer, uint32_t frameId);
     void reportTagState(const sl::ResourceTag& tag);
-    void reportEngineType(sl::EngineType type) { engineType = type; };
     void reportGameMode(sl::DLSSGMode mode) { _gameFGOff = mode == sl::DLSSGMode::eOff; };
     bool dispatchFG();
     void markPresent(uint64_t frameId);

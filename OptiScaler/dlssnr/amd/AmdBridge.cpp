@@ -140,25 +140,22 @@ class ConfirmedQueueHolder
 
   public:
     ~ConfirmedQueueHolder() { Clear(); }
-    void Clear()
-    {
-        std::lock_guard lock(mu_);
-        if (queue_)
-        {
-            queue_->Release();
-            queue_ = nullptr;
-        }
-    }
+    void Clear() { Set(nullptr); }
     void Set(ID3D12CommandQueue* q)
     {
-        std::lock_guard lock(mu_);
-        if (queue_ == q)
-            return;
-        if (q)
-            q->AddRef();
-        if (queue_)
-            queue_->Release();
-        queue_ = q;
+        ID3D12CommandQueue* previous;
+        {
+            std::lock_guard lock(mu_);
+            if (queue_ == q)
+                return;
+            if (q)
+                q->AddRef();
+            previous = queue_;
+            queue_ = q;
+        }
+        // The last Release can call back into the bridge. Publish the replacement first.
+        if (previous)
+            previous->Release();
     }
     ID3D12CommandQueue* Get() const
     {
@@ -169,20 +166,25 @@ class ConfirmedQueueHolder
     }
     bool Matches(ID3D12CommandQueue* q) const
     {
-        std::lock_guard lock(mu_);
-        if (!queue_ || !q)
-            return queue_ == q;
-        if (queue_ == q)
-            return true;
+        ID3D12CommandQueue* held;
+        {
+            std::lock_guard lock(mu_);
+            if (!queue_ || !q || queue_ == q)
+                return queue_ == q;
+            held = queue_;
+            held->AddRef();
+        }
+        // Query and release the COM identity outside mu_.
         IUnknown* id1 = nullptr;
         IUnknown* id2 = nullptr;
-        queue_->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&id1));
+        held->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&id1));
         q->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&id2));
         const bool same = (id1 && id2 && id1 == id2);
         if (id1)
             id1->Release();
         if (id2)
             id2->Release();
+        held->Release();
         return same;
     }
 };

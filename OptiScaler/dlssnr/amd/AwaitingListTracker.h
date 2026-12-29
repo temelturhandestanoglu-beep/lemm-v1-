@@ -1,5 +1,6 @@
 #pragma once
 #include <d3d12.h>
+#include <cstdint>
 #include <mutex>
 #include <vector>
 #include "../submission/CommandListProxy.h"
@@ -10,7 +11,13 @@ namespace DlssNr::AmdBridge
 class AwaitingListTracker
 {
     mutable std::mutex mutex_;
-    std::vector<ID3D12GraphicsCommandList*> lists_;
+    struct Ticket
+    {
+        ID3D12GraphicsCommandList* list;
+        std::uint64_t generation;
+    };
+    std::vector<Ticket> lists_;
+    std::uint64_t generation_ = 0;
     static constexpr size_t kMaxAwaitingLists = 16;
 
   public:
@@ -20,6 +27,8 @@ class AwaitingListTracker
             return false;
         for (UINT i = 0; i < n; ++i)
         {
+            if (!c[i])
+                continue;
             if (c[i] == reinterpret_cast<ID3D12CommandList*>(target))
                 return true;
             DlssNr::Submission::ILogicalCommandList* logical = nullptr;
@@ -42,28 +51,48 @@ class AwaitingListTracker
         if (!cmd)
             return;
         std::lock_guard lock(mutex_);
-        for (auto* existing : lists_)
-            if (existing == cmd)
+        for (auto& existing : lists_)
+            if (existing.list == cmd)
+            {
+                existing.generation = ++generation_;
                 return;
+            }
         if (lists_.size() >= kMaxAwaitingLists)
             lists_.erase(lists_.begin());
-        lists_.push_back(cmd);
+        lists_.push_back({ cmd, ++generation_ });
     }
 
     ID3D12GraphicsCommandList* MatchAndRemove(UINT n, ID3D12CommandList* const* c)
     {
+        // Only compare addresses. QueryInterface, UnsplitNativeList and Release on the
+        // submitted batch can re-enter Add/Clear, including reuse of the same address.
+        Ticket pending[kMaxAwaitingLists];
+        size_t count = 0;
+        {
+            std::lock_guard lock(mutex_);
+            if (lists_.empty())
+                return nullptr;
+            for (const auto& ticket : lists_)
+                pending[count++] = ticket;
+        }
+        size_t hits = 0;
+        for (size_t i = 0; i < count; ++i)
+            if (ContainsTargetList(n, c, pending[i].list))
+                pending[hits++] = pending[i];
+        if (!hits)
+            return nullptr;
+
         ID3D12GraphicsCommandList* matched = nullptr;
         std::lock_guard lock(mutex_);
-        for (auto it = lists_.begin(); it != lists_.end();)
+        for (size_t i = 0; i < hits; ++i)
         {
-            if (ContainsTargetList(n, c, *it))
+            for (auto it = lists_.begin(); it != lists_.end(); ++it)
             {
-                matched = *it;
-                it = lists_.erase(it);
-            }
-            else
-            {
-                ++it;
+                if (it->list != pending[i].list || it->generation != pending[i].generation)
+                    continue;
+                matched = it->list;
+                lists_.erase(it);
+                break;
             }
         }
         return matched;
@@ -78,8 +107,8 @@ class AwaitingListTracker
     bool Contains(ID3D12GraphicsCommandList* cmd) const
     {
         std::lock_guard lock(mutex_);
-        for (auto* existing : lists_)
-            if (existing == cmd)
+        for (const auto& existing : lists_)
+            if (existing.list == cmd)
                 return true;
         return false;
     }

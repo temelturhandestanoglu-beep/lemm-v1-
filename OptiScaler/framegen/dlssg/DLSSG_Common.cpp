@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <framegen/CameraProjection.h>
 
 #include "DLSSG_Common.h"
 
@@ -190,20 +191,27 @@ bool DLSSG_Common::SetConstants(int fIndex, uint32_t frameId, uint32_t mvWidth, 
 
         float vFov = _cameraVFov[fIndex];
 
-        // XMMatrixPerspectiveFovRH will fail if input values are incorrect
-        if (cameraNear > 0.f && std::isfinite(cameraFar) && !XMScalarNearEqual(vFov, 0.0f, 0.00001f) &&
-            !XMScalarNearEqual(_cameraAspectRatio[fIndex], 0.0f, 0.00001f))
+        const bool infinite = IsInfiniteDepth() || std::bit_cast<uint32_t>(cameraFar) == 0x7f800000u;
+        if (CameraProjection::Positive(cameraNear) && (infinite || CameraProjection::Positive(cameraFar)) &&
+            CameraProjection::Positive(vFov) && vFov > 0.00001f && vFov < std::numbers::pi_v<float> &&
+            CameraProjection::Positive(_cameraAspectRatio[fIndex]) && _cameraAspectRatio[fIndex] > 0.00001f)
         {
-            if (XMScalarNearEqual(cameraNear, cameraFar, 0.00001f))
-                cameraFar++;
-
-            // A reverse-Z projection for inverted depth, like the game's. DLSSG replacements like Nukem's read near
-            // and far back out of it, a regular one loses the far plane to float precision.
-            auto projectionNear = IsInvertedDepth() ? cameraFar : cameraNear;
-            auto projectionFar = IsInvertedDepth() ? cameraNear : cameraFar;
-
-            cameraViewToClip =
-                XMMatrixPerspectiveFovRH(vFov, _cameraAspectRatio[fIndex], projectionNear, projectionFar);
+            const bool inverted = IsInvertedDepth();
+            if (infinite)
+            {
+                // DirectXMath computes XY as usual. Use the exact RH infinite limit for Z.
+                cameraViewToClip = XMMatrixPerspectiveFovRH(vFov, _cameraAspectRatio[fIndex], 1.f, 2.f);
+                cameraViewToClip.r[2] = XMVectorSetZ(cameraViewToClip.r[2], inverted ? 0.f : -1.f);
+                cameraViewToClip.r[3] = XMVectorSetZ(cameraViewToClip.r[3], inverted ? cameraNear : -cameraNear);
+            }
+            else
+            {
+                if (XMScalarNearEqual(cameraNear, cameraFar, 0.00001f))
+                    cameraFar += cameraFar < 1.e6f ? 1.f : cameraFar;
+                cameraViewToClip = XMMatrixPerspectiveFovRH(vFov, _cameraAspectRatio[fIndex],
+                                                           inverted ? cameraFar : cameraNear,
+                                                           inverted ? cameraNear : cameraFar);
+            }
             clipToCameraView = XMMatrixInverse(nullptr, cameraViewToClip);
         }
         else

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <framegen/CameraProjection.h>
 #include "Streamline_Inputs.h"
 #include <Config.h>
 #include <limits>
@@ -130,10 +131,13 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
         if (config->FGAsync.value_or_default())
             fgConstants.flags |= FG_Flags::Async;
 
-        // XeFG can dispatch an earlier slot. The recovered camera below carries
-        // its far plane in that slot, never in the previous token's global flag.
+        // Recover this frame before evaluating flags. XeFG dispatches an older slot
+        // on some paths, so only its per-slot far plane carries infinity.
         const bool xeCamera = state.currentFG && state.activeFgOutput == FGOutput::XeFG;
-        if (!xeCamera && infiniteDepth)
+        const auto frustum = CameraProjection::Resolve(&data.cameraViewToClip,
+                                                       data.orthographicProjection == sl::Boolean::eTrue,
+                                                       data.cameraNear, data.cameraFar, data.cameraFOV);
+        if (!xeCamera && frustum.Infinite())
             fgConstants.flags |= FG_Flags::InfiniteDepth;
 
         if (config->FGXeFGDepthInverted.value_or_default() != (data.depthInverted == sl::Boolean::eTrue) ||
@@ -187,83 +191,8 @@ bool Sl_Inputs::setConstants(const sl::Constants& values, uint32_t frameId)
         }
 
         // Frame data part
-        // Nukem's function, licensed under GPLv3
-        auto loadCameraMatrix = [&]()
-        {
-            if (data.orthographicProjection)
-                return false;
-
-            float projMatrix[4][4];
-            memcpy(projMatrix, (void*) &data.cameraViewToClip, sizeof(projMatrix));
-
-            // BUG: Various RTX Remix-based games pass in an identity matrix which is completely useless. No
-            // idea why.
-            const bool isEmptyOrIdentityMatrix = [&]()
-            {
-                float m[4][4] = {};
-                if (memcmp(projMatrix, m, sizeof(m)) == 0)
-                    return true;
-
-                m[0][0] = m[1][1] = m[2][2] = m[3][3] = 1.0f;
-                return memcmp(projMatrix, m, sizeof(m)) == 0;
-            }();
-
-            if (isEmptyOrIdentityMatrix)
-                return false;
-
-            // a 0 0 0
-            // 0 b 0 0
-            // 0 0 c e
-            // 0 0 d 0
-            const double b = projMatrix[1][1];
-            const double c = projMatrix[2][2];
-            const double d = projMatrix[3][2];
-            const double e = projMatrix[2][3];
-
-            if (e < 0.0)
-            {
-                data.cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (d / c));
-                data.cameraFar = static_cast<float>(d / (c + 1.0));
-            }
-            else
-            {
-                data.cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (-d / c));
-                data.cameraFar = static_cast<float>(-d / (c - 1.0));
-            }
-
-            if (data.depthInverted)
-                std::swap(data.cameraNear, data.cameraFar);
-
-            data.cameraFOV = static_cast<float>(2.0 * std::atan(1.0 / b));
-            return true;
-        };
-
-        static bool dontRecalc = false;
-
-        LOG_TRACE("Camera from SL pre recalc near: {}, far: {}", data.cameraNear, data.cameraFar);
-
-        // UE seems to not be passing the correct cameraViewToClip
-        // and we can't use it to calculate cameraNear and cameraFar.
-        if (engineType != sl::EngineType::eUnreal && !dontRecalc)
-            loadCameraMatrix();
-
-        // Workaround for more games with broken cameraViewToClip
-        if (!dontRecalc && (data.cameraNear < 0.0f || data.cameraFar < 0.0f))
-            dontRecalc = true;
-
-        infiniteDepth = false;
-        if (data.cameraNear != 0.0f && data.cameraFar == 0.0f)
-        {
-            // A CameraFar value of zero indicates an infinite far plane. Due to a bug in FSR's
-            // setupDeviceDepthToViewSpaceDepthParams function, CameraFar must always be greater than
-            // CameraNear when in use.
-
-            infiniteDepth = !xeCamera;
-            data.cameraFar = xeCamera ? std::numeric_limits<float>::infinity() : data.cameraNear + 1.0f;
-        }
-
-        fgOutput->SetCameraValues(data.cameraNear, data.cameraFar, data.cameraFOV, data.cameraAspectRatio, 0.0f);
-
+        fgOutput->SetCameraValues(frustum.nearPlane, frustum.DispatchFar(xeCamera), frustum.verticalFov,
+                                  data.cameraAspectRatio, 0.0f);
         fgOutput->SetJitter(data.jitterOffset.x, data.jitterOffset.y);
 
         // Streamline is not 100% clear on if we should multiply by resolution or not.

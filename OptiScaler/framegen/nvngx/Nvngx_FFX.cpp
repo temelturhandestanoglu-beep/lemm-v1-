@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <framegen/CameraProjection.h>
 #include "Nvngx_FFX.h"
 
 #include <NVNGX_Parameter.h>
@@ -164,6 +165,11 @@ static D3D12_RESOURCE_STATES GetD3D12State(FfxApiResourceState state)
 static void CopyTexture(ID3D12GraphicsCommandList* CommandList, const FfxApiResource* Destination,
                         const FfxApiResource* Source)
 {
+    if (Destination->resource == Source->resource ||
+        Destination->description.width != Source->description.width ||
+        Destination->description.height != Source->description.height)
+        return;
+
     const auto cmdList12 = reinterpret_cast<ID3D12GraphicsCommandList*>(CommandList);
 
     D3D12_RESOURCE_BARRIER barriers[2] = {};
@@ -230,6 +236,190 @@ bool QueryHDRLuminanceRange(NVSDK_NGX_Parameter* InParameters, Nvngx_FFX_Handle*
     return true;
 }
 
+// DX12 region conversion derived from optiscaler/OptiScaler 2111acff (GPL-3.0).
+static int FormatPrecisionGroup(uint32_t format)
+{
+    switch (format)
+    {
+    case FFX_API_SURFACE_FORMAT_R32G32B32A32_TYPELESS:
+    case FFX_API_SURFACE_FORMAT_R32G32B32A32_FLOAT:
+    case FFX_API_SURFACE_FORMAT_R32G32B32_FLOAT:
+        return 0;
+    case FFX_API_SURFACE_FORMAT_R16G16B16A16_TYPELESS:
+    case FFX_API_SURFACE_FORMAT_R16G16B16A16_FLOAT:
+        return 1;
+    case FFX_API_SURFACE_FORMAT_R8G8B8A8_TYPELESS:
+    case FFX_API_SURFACE_FORMAT_R8G8B8A8_UNORM:
+    case FFX_API_SURFACE_FORMAT_B8G8R8A8_TYPELESS:
+    case FFX_API_SURFACE_FORMAT_B8G8R8A8_UNORM:
+        return 2;
+    case FFX_API_SURFACE_FORMAT_R8G8B8A8_SNORM:
+        return 3;
+    case FFX_API_SURFACE_FORMAT_R8G8B8A8_SRGB:
+    case FFX_API_SURFACE_FORMAT_B8G8R8A8_SRGB:
+        return 4;
+    case FFX_API_SURFACE_FORMAT_R11G11B10_FLOAT:
+        return 5;
+    case FFX_API_SURFACE_FORMAT_R10G10B10A2_TYPELESS:
+    case FFX_API_SURFACE_FORMAT_R10G10B10A2_UNORM:
+        return 6;
+    case FFX_API_SURFACE_FORMAT_R9G9B9E5_SHAREDEXP:
+        return 7;
+    default:
+        return -1;
+    }
+}
+
+static FfxApiResource GetResourceDx12(NVSDK_NGX_Parameter* InParameters, const char* name, uint32_t state)
+{
+    ID3D12Resource* resource = nullptr;
+    InParameters->Get(name, &resource);
+    return ffxApiGetResourceDX12(resource, state);
+}
+
+static DXGI_FORMAT GetConvertFormatDx12(uint32_t format)
+{
+    switch (format)
+    {
+    case FFX_API_SURFACE_FORMAT_R32G32B32A32_FLOAT:
+        return DXGI_FORMAT_R32G32B32A32_FLOAT;
+    case FFX_API_SURFACE_FORMAT_R16G16B16A16_FLOAT:
+        return DXGI_FORMAT_R16G16B16A16_FLOAT;
+    case FFX_API_SURFACE_FORMAT_R8G8B8A8_UNORM:
+        return DXGI_FORMAT_R8G8B8A8_UNORM;
+    case FFX_API_SURFACE_FORMAT_R11G11B10_FLOAT:
+        return DXGI_FORMAT_R11G11B10_FLOAT;
+    case FFX_API_SURFACE_FORMAT_R10G10B10A2_UNORM:
+        return DXGI_FORMAT_R10G10B10A2_UNORM;
+    case FFX_API_SURFACE_FORMAT_R16G16_FLOAT:
+        return DXGI_FORMAT_R16G16_FLOAT;
+    case FFX_API_SURFACE_FORMAT_R32_FLOAT:
+        return DXGI_FORMAT_R32_FLOAT;
+    default:
+        return DXGI_FORMAT_UNKNOWN;
+    }
+}
+
+static const char* ConvertNames[] = { "NvngxFFX_Depth", "NvngxFFX_Velocity", "NvngxFFX_Hudless" };
+
+// Moves the inputs a conversion reads into the state for it, and back
+static void BarrierForConvertDx12(ID3D12GraphicsCommandList* cmdList, const FfxApiResource& source,
+                                  const FfxApiResource& field, bool toRead)
+{
+    constexpr auto readState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+    D3D12_RESOURCE_BARRIER barriers[2] {};
+    UINT count = 0;
+
+    for (const auto* input : { &source, &field })
+    {
+        const auto state = GetD3D12State((FfxApiResourceState) input->state);
+
+        if (input->resource == nullptr || state == readState)
+            continue;
+
+        barriers[count++] = CD3DX12_RESOURCE_BARRIER::Transition(
+            static_cast<ID3D12Resource*>(input->resource), toRead ? state : readState, toRead ? readState : state);
+    }
+
+    if (count > 0)
+        cmdList->ResourceBarrier(count, barriers);
+}
+
+static FfxApiResource ConvertDx12(Nvngx_FFX_Handle* handle, ID3D12GraphicsCommandList* cmdList12,
+                                  Nvngx_FFX_Input input, const FfxApiResource& source,
+                                  const FfxApiResource& field, const RegionConvertParams& params,
+                                  FfxApiDimensions2D size, uint32_t format)
+{
+    const auto targetFormat = GetConvertFormatDx12(format);
+    auto& convert = handle->convertDx12[(size_t) input];
+
+    if (convert == nullptr)
+        convert = std::make_unique<RegionConvert_Dx12>(ConvertNames[(size_t) input], handle->device);
+
+    if (!convert->IsInit() || targetFormat == DXGI_FORMAT_UNKNOWN || !source.resource ||
+        field.resource == source.resource)
+        return {};
+
+    BarrierForConvertDx12(cmdList12, source, field, true);
+    auto result =
+        convert->Dispatch(cmdList12, static_cast<ID3D12Resource*>(source.resource),
+                          static_cast<ID3D12Resource*>(field.resource), params, size.width, size.height, targetFormat);
+    BarrierForConvertDx12(cmdList12, source, field, false);
+
+    return result != nullptr ? ffxApiGetResourceDX12(result, FFX_API_RESOURCE_STATE_COMPUTE_READ) : FfxApiResource {};
+}
+
+struct InputRect
+{
+    int32_t x = 0;
+    int32_t y = 0;
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    bool SameSize(const InputRect& other) const { return width == other.width && height == other.height; }
+};
+
+// The subrect of the first prefix that has a usable one, otherwise the whole resource
+static InputRect GetSubrect(NVSDK_NGX_Parameter* InParameters, std::initializer_list<std::string> prefixes,
+                            const FfxApiResource& resource)
+{
+    for (const auto& prefix : prefixes)
+    {
+        uint32_t x = 0;
+        uint32_t y = 0;
+        uint32_t width = 0;
+        uint32_t height = 0;
+
+        InParameters->Get((prefix + "SubrectBaseX").c_str(), &x);
+        InParameters->Get((prefix + "SubrectBaseY").c_str(), &y);
+        InParameters->Get((prefix + "SubrectWidth").c_str(), &width);
+        InParameters->Get((prefix + "SubrectHeight").c_str(), &height);
+
+        if (width != 0 && height != 0 && (uint64_t) x + width <= resource.description.width &&
+            (uint64_t) y + height <= resource.description.height)
+        {
+            return { (int32_t) x, (int32_t) y, width, height };
+        }
+    }
+
+    return { 0, 0, resource.description.width, resource.description.height };
+}
+
+static RegionConvertParams GetRegion(const InputRect& source, const InputRect& target)
+{
+    RegionConvertParams params {};
+    params.sourceOffset[0] = source.x;
+    params.sourceOffset[1] = source.y;
+    params.sourceSize[0] = (int32_t) source.width;
+    params.sourceSize[1] = (int32_t) source.height;
+    params.targetOffset[0] = target.x;
+    params.targetOffset[1] = target.y;
+    params.targetSize[0] = (int32_t) target.width;
+    params.targetSize[1] = (int32_t) target.height;
+
+    return params;
+}
+
+// Format a hudless is converted to when FFX can't take it with the backbuffer, 0 when it can't be stored
+static uint32_t GetHudlessTargetFormat(int precisionGroup)
+{
+    switch (precisionGroup)
+    {
+    case 0:
+        return FFX_API_SURFACE_FORMAT_R32G32B32A32_FLOAT;
+    case 1:
+        return FFX_API_SURFACE_FORMAT_R16G16B16A16_FLOAT;
+    case 2:
+        return FFX_API_SURFACE_FORMAT_R8G8B8A8_UNORM;
+    case 5:
+        return FFX_API_SURFACE_FORMAT_R11G11B10_FLOAT;
+    case 6:
+        return FFX_API_SURFACE_FORMAT_R10G10B10A2_UNORM;
+    default:
+        return FFX_API_SURFACE_FORMAT_UNKNOWN;
+    }
+}
+
 NVSDK_NGX_Result Nvngx_FFX::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InCmdList,
                                                   const NVSDK_NGX_Handle* InFeatureHandle,
                                                   NVSDK_NGX_Parameter* InParameters,
@@ -238,27 +428,79 @@ NVSDK_NGX_Result Nvngx_FFX::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InC
     // This is our handle so can cast away const
     Nvngx_FFX_Handle* InOurHandle = (Nvngx_FFX_Handle*) InFeatureHandle;
 
-    if (!InParameters || !InOurHandle)
+    if (!InCmdList || !InParameters || !InOurHandle)
         return NVSDK_NGX_Result_FAIL_InvalidParameter;
 
     if (!Init())
         return NVSDK_NGX_Result_Fail;
 
-    ID3D12Resource* backbuffer = nullptr;
-    ID3D12Resource* hudless = nullptr;
-    ID3D12Resource* depth = nullptr;
-    ID3D12Resource* motionVectors = nullptr;
-    ID3D12Resource* output = nullptr;
-
-    InParameters->Get("DLSSG.Backbuffer", &backbuffer);
-    InParameters->Get("DLSSG.HUDLess", &hudless);
-    InParameters->Get("DLSSG.Depth", &depth);
-    InParameters->Get("DLSSG.MVecs", &motionVectors);
-    InParameters->Get("DLSSG.OutputInterpolated", &output);
-
     ClearDisableInterpolation(InCmdList, InParameters);
 
-    auto outputFfx = ffxApiGetResourceDX12(output, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
+    auto getInput = [&](const char* name)
+    {
+        return GetResourceDx12(InParameters, name, FFX_API_RESOURCE_STATE_COPY_DEST);
+    };
+
+    // Logged once per change
+    auto note = [&](const std::string& text)
+    {
+        if (!text.empty() && text != InOurHandle->lastNote)
+            LOG_WARN("{}", text);
+
+        InOurHandle->lastNote = text;
+    };
+
+    const auto backbuffer = GetResourceDx12(InParameters, "DLSSG.Backbuffer", FFX_API_RESOURCE_STATE_COMPUTE_READ);
+    const auto outputFfx =
+        GetResourceDx12(InParameters, "DLSSG.OutputInterpolated", FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
+    const auto outputReal = GetResourceDx12(InParameters, "DLSSG.OutputReal", FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
+
+    const bool debugView = Config::Instance()->FGDebugView.value_or_default();
+
+    // Both outputs always get a frame, whatever was in them would flicker
+    auto finish = [&](bool generated)
+    {
+        // Only fake frames get the debug view, show it for the real one too to prevent flickering
+        if (outputReal.resource && generated && debugView)
+            CopyTexture(InCmdList, &outputReal, &outputFfx);
+        else if (outputReal.resource && backbuffer.resource)
+            CopyTexture(InCmdList, &outputReal, &backbuffer);
+
+        if (!generated && outputFfx.resource && backbuffer.resource)
+            CopyTexture(InCmdList, &outputFfx, &backbuffer);
+
+        InOurHandle->historyLost = !generated;
+    };
+
+    if (!backbuffer.resource || !outputFfx.resource || backbuffer.description.width != outputFfx.description.width ||
+        backbuffer.description.height != outputFfx.description.height)
+    {
+        note("No backbuffer or output, can't generate");
+        InOurHandle->historyLost = true;
+        return NVSDK_NGX_Result_FAIL_InvalidParameter;
+    }
+
+    uint32_t enableInterpolation = 1;
+    InParameters->Get("DLSSG.EnableInterp", &enableInterpolation);
+
+    if (enableInterpolation == 0)
+    {
+        finish(false);
+        return NVSDK_NGX_Result_Success;
+    }
+
+    auto depth = getInput("DLSSG.Depth");
+    auto motionVectors = getInput("DLSSG.MVecs");
+
+    // Games stop tagging these in menus and videos. Reported as a success, a failed frame can make Streamline stop.
+    if (!depth.resource || !motionVectors.resource)
+    {
+        note("No depth or motion vectors, repeating the frame");
+        finish(false);
+        return NVSDK_NGX_Result_Success;
+    }
+
+    std::string problem;
 
     uint32_t depthInverted = 0;
     InParameters->Get("DLSSG.DepthInverted", &depthInverted);
@@ -266,138 +508,208 @@ NVSDK_NGX_Result Nvngx_FFX::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InC
     uint32_t hdr = 0;
     InParameters->Get("DLSSG.ColorBuffersHDR", &hdr);
 
-    float cameraNear {};
-    float cameraFar {};
-    float cameraFovAngleVertical {};
-
-    bool depthPlaneInfinite = false;
-
     uint32_t reset = 0;
-
-    auto loadCameraMatrix = [&]()
+    uint32_t orthographic = 0;
+    InParameters->Get("DLSSG.OrthoProjection", &orthographic);
+    void* projection = nullptr;
+    CameraProjection::Frustum frustum {};
+    if (orthographic || InParameters->Get("DLSSG.CameraViewToClip", &projection) != NVSDK_NGX_Result_Success ||
+        !CameraProjection::GetFrustum(projection, frustum))
     {
-        return false;
-
-        uint32_t isOrthographicProjection = 0;
-        InParameters->Get("DLSSG.OrthoProjection", &isOrthographicProjection);
-
-        if (isOrthographicProjection)
-            return false;
-
-        float (*cameraViewToClip)[4] = nullptr;
-        InParameters->Get("DLSSG.CameraViewToClip", reinterpret_cast<void**>(&cameraViewToClip));
-
-        if (!cameraViewToClip)
-            return false;
-
-        float projMatrix[4][4];
-        memcpy(projMatrix, cameraViewToClip, sizeof(projMatrix));
-
-        // BUG: Various RTX Remix-based games pass in an identity matrix which is completely useless. No
-        // idea why.
-        const bool isEmptyOrIdentityMatrix = [&]()
-        {
-            float m[4][4] = {};
-            if (memcmp(projMatrix, m, sizeof(m)) == 0)
-                return true;
-
-            m[0][0] = m[1][1] = m[2][2] = m[3][3] = 1.0f;
-            return memcmp(projMatrix, m, sizeof(m)) == 0;
-        }();
-
-        if (isEmptyOrIdentityMatrix)
-            return false;
-
-        // a 0 0 0
-        // 0 b 0 0
-        // 0 0 c e
-        // 0 0 d 0
-        const double b = projMatrix[1][1];
-        const double c = projMatrix[2][2];
-        const double d = projMatrix[3][2];
-        const double e = projMatrix[2][3];
-
-        if (e < 0.0)
-        {
-            cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (d / c));
-            cameraFar = static_cast<float>(d / (c + 1.0));
-        }
-        else
-        {
-            cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (-d / c));
-            cameraFar = static_cast<float>(-d / (c - 1.0));
-        }
-
-        if (depthInverted)
-            std::swap(cameraNear, cameraFar);
-
-        cameraFovAngleVertical = static_cast<float>(2.0 * std::atan(1.0 / b));
-        return true;
-    };
-
-    if (!loadCameraMatrix())
-    {
-        // Some games pass in CameraFOV as degrees. Some games pass in CameraFOV as radians. Which is
-        // correct? Who knows. I sure as hell don't.
-        InParameters->Get("DLSSG.CameraFOV", &cameraFovAngleVertical);
-
-        // BUG: RTX Remix-based games pass in a FOV of 0. This is a kludge.
-        if (cameraFovAngleVertical == 0.0f)
-            cameraFovAngleVertical = 90.0f;
-
-        if (cameraFovAngleVertical > 10.0f)
-            cameraFovAngleVertical *= std::numbers::pi_v<float> / 180.0f;
-
-        InParameters->Get("DLSSG.CameraNear", &cameraNear);
-        InParameters->Get("DLSSG.CameraFar", &cameraFar);
+        float n = 0.f, f = 0.f, vfov = 0.f;
+        InParameters->Get("DLSSG.CameraNear", &n);
+        InParameters->Get("DLSSG.CameraFar", &f);
+        InParameters->Get("DLSSG.CameraFOV", &vfov);
+        frustum = CameraProjection::Resolve(nullptr, true, n, f, vfov);
     }
-
-    if (cameraNear != 0.0f && cameraFar == 0.0f)
-    {
-        // A CameraFar value of zero indicates an infinite far plane. Due to a bug in FSR's
-        // setupDeviceDepthToViewSpaceDepthParams function, CameraFar must always be greater than
-        // CameraNear when in use.
-        depthPlaneInfinite = true;
-        cameraFar = cameraNear + 1.0f;
-    }
+    const bool depthPlaneInfinite = frustum.Infinite();
 
     ffxCreateBackendDX12Desc backendDesc {};
     backendDesc.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12;
     backendDesc.device = InOurHandle->device;
 
-    auto backbufferFormatFfx = ffxApiGetSurfaceFormatDX12(backbuffer->GetDesc().Format);
-    uint32_t hudlessFormatFfx = 0;
-    static auto expectedHudlessFormatFfx = backbufferFormatFfx;
-    if (hudless)
+    const InputRect displayRect { 0, 0, outputFfx.description.width, outputFfx.description.height };
+    const auto backbufferRect = GetSubrect(InParameters, { "DLSSG.InputBackbuffer", "DLSSG.Backbuffer" }, backbuffer);
+
+    // FFX takes no subrects of these. The depth's size is the render resolution.
+    const auto depthRect = GetSubrect(InParameters, { "DLSSG.Depth" }, depth);
+    const auto velocityRect = GetSubrect(InParameters, { "DLSSG.MVecs" }, motionVectors);
+    const InputRect renderRect { 0, 0, depthRect.width, depthRect.height };
+
+    // Turns motion vectors into pixels of their own resolution
+    float velocityScale[2] = { 1.0f, 1.0f };
+    InParameters->Get("DLSSG.MvecScaleX", &velocityScale[0]);
+    InParameters->Get("DLSSG.MvecScaleY", &velocityScale[1]);
+
+    const float velocityToUv[2] = { velocityScale[0] / velocityRect.width, velocityScale[1] / velocityRect.height };
+
+    constexpr const char* fieldName = "DLSSG.BidirectionalDistortionField";
+    const auto field = getInput(fieldName);
+    const auto fieldRect = GetSubrect(InParameters, { fieldName }, field);
+    bool displayResVelocity = false;
+
+    if (field.resource)
     {
-        hudlessFormatFfx = ffxApiGetSurfaceFormatDX12(hudless->GetDesc().Format);
-    }
+        // The image is distorted, depth and motion vectors aren't. FFX has an input for the field, but only finds the
+        // motion vectors with it and uses them undistorted. Both get distorted here instead, to fit the image like
+        // without the effect. RG leads from a distorted pixel to its undistorted one, in the units of the motion
+        // vectors and possibly in a low precision format. BA, the way back, isn't needed.
+        uint32_t lowPrecision = 0;
+        float precisionScale = 1.0f;
+        float precisionBias = 0.0f;
+        InParameters->Get("DLSSG.BidirectionalDistortionFieldLowPrecision.IsLowPrecision", &lowPrecision);
 
-    if (expectedHudlessFormatFfx != hudlessFormatFfx)
-    {
-        State::Instance().fgChanged = true;
-        expectedHudlessFormatFfx = hudlessFormatFfx;
-        LOG_DEBUG("Hudless format different than expected, reiniting to adjust");
-    }
-
-    const bool outputMismatch = outputFfx.description.width != InOurHandle->swapchainWidth ||
-                                outputFfx.description.height != InOurHandle->swapchainHeight;
-
-    if (State::Instance().fgChanged || outputMismatch)
-        InOurHandle->createFailed = false;
-    else if (InOurHandle->createFailed)
-        return NVSDK_NGX_Result_Fail;
-
-    if ((State::Instance().fgChanged || outputMismatch) && InOurHandle->fgContext && InOurHandle->fgContext->ctx)
-    {
-        if (outputMismatch)
+        if (lowPrecision != 0)
         {
-            InOurHandle->swapchainWidth = outputFfx.description.width;
-            InOurHandle->swapchainHeight = outputFfx.description.height;
+            InParameters->Get("DLSSG.BidirectionalDistortionFieldLowPrecision.Scale", &precisionScale);
+            InParameters->Get("DLSSG.BidirectionalDistortionFieldLowPrecision.Bias", &precisionBias);
         }
 
-        Util::DelayedDestroy(std::move(InOurHandle->fgContext));
+        auto depthParams = GetRegion(depthRect, renderRect);
+        depthParams.mode = RegionConvertMode::Distort;
+        depthParams.fieldOffset[0] = fieldRect.x;
+        depthParams.fieldOffset[1] = fieldRect.y;
+        depthParams.fieldSize[0] = (int32_t) fieldRect.width;
+        depthParams.fieldSize[1] = (int32_t) fieldRect.height;
+
+        auto velocityParams = GetRegion(velocityRect, renderRect);
+
+        for (int i = 0; i < 2; i++)
+        {
+            depthParams.fieldScale[i] = precisionScale * velocityToUv[i];
+            depthParams.fieldBias[i] = precisionBias * velocityToUv[i];
+            velocityParams.fieldOffset[i] = depthParams.fieldOffset[i];
+            velocityParams.fieldSize[i] = depthParams.fieldSize[i];
+            velocityParams.fieldScale[i] = depthParams.fieldScale[i];
+            velocityParams.fieldBias[i] = depthParams.fieldBias[i];
+            velocityParams.scale[i] = velocityToUv[i];
+            velocityScale[i] = 1.0f;
+        }
+
+        velocityParams.mode = RegionConvertMode::DistortVelocity;
+
+        depth =
+            ConvertDx12(InOurHandle, InCmdList, Nvngx_FFX_Input::Depth, depth,
+                        field, depthParams, { renderRect.width, renderRect.height }, FFX_API_SURFACE_FORMAT_R32_FLOAT);
+        motionVectors = ConvertDx12(InOurHandle, InCmdList, Nvngx_FFX_Input::Velocity, motionVectors, field, velocityParams,
+                                    { renderRect.width, renderRect.height }, FFX_API_SURFACE_FORMAT_R16G16_FLOAT);
     }
+    else
+    {
+        if (depthRect.x != 0 || depthRect.y != 0)
+        {
+            depth = ConvertDx12(InOurHandle, InCmdList, Nvngx_FFX_Input::Depth, depth, {}, GetRegion(depthRect, renderRect), { renderRect.width, renderRect.height },
+                                FFX_API_SURFACE_FORMAT_R32_FLOAT);
+        }
+
+        // FFX takes them at render or display resolution. When those are the same both ways are too, then it doesn't
+        // need a new context for a change of the render resolution.
+        displayResVelocity = velocityRect.SameSize(displayRect) && !velocityRect.SameSize(renderRect);
+
+        if (velocityRect.x != 0 || velocityRect.y != 0 || (!displayResVelocity && !velocityRect.SameSize(renderRect)))
+        {
+            const auto& target = displayResVelocity ? displayRect : renderRect;
+
+            motionVectors = ConvertDx12(InOurHandle, InCmdList, Nvngx_FFX_Input::Velocity, motionVectors, {}, GetRegion(velocityRect, target),
+                                        { target.width, target.height }, FFX_API_SURFACE_FORMAT_R16G16_FLOAT);
+
+            velocityScale[0] = velocityToUv[0] * target.width;
+            velocityScale[1] = velocityToUv[1] * target.height;
+        }
+    }
+
+    if (!depth.resource || !motionVectors.resource)
+    {
+        note("Couldn't convert the depth or motion vectors");
+        finish(false);
+        return NVSDK_NGX_Result_Fail;
+    }
+
+    // Hudless, FFX compares it with the backbuffer pixel by pixel
+    auto hudless = getInput("DLSSG.HUDLess");
+
+    if (hudless.resource)
+    {
+        const auto hudlessRect = GetSubrect(InParameters, { "DLSSG.HUDLess" }, hudless);
+        const auto backbufferGroup = FormatPrecisionGroup(backbuffer.description.format);
+        const auto hudlessGroup = FormatPrecisionGroup(hudless.description.format);
+
+        const bool wholeSize =
+            hudless.description.width == displayRect.width && hudless.description.height == displayRect.height;
+        const bool sameArea = hudlessRect.SameSize(backbufferRect);
+        const bool aligned =
+            wholeSize && (!sameArea || (hudlessRect.x == backbufferRect.x && hudlessRect.y == backbufferRect.y));
+
+        if (!aligned || backbufferGroup == -1 || hudlessGroup != backbufferGroup)
+        {
+            const auto targetFormat = GetHudlessTargetFormat(backbufferGroup);
+
+            if ((aligned || sameArea) && targetFormat != FFX_API_SURFACE_FORMAT_UNKNOWN)
+            {
+                auto params = aligned ? GetRegion(displayRect, displayRect) : GetRegion(hudlessRect, backbufferRect);
+                params.encodeSrgb = hudless.description.format == FFX_API_SURFACE_FORMAT_R8G8B8A8_SRGB ||
+                                    hudless.description.format == FFX_API_SURFACE_FORMAT_B8G8R8A8_SRGB;
+
+                hudless =
+                    ConvertDx12(InOurHandle, InCmdList, Nvngx_FFX_Input::Hudless, hudless, {}, params, { displayRect.width, displayRect.height }, targetFormat);
+            }
+            else
+            {
+                problem = std::format("Ignoring a hudless of {}x{}, format {}, it doesn't fit the {}x{} backbuffer of "
+                                      "format {}",
+                                      hudlessRect.width, hudlessRect.height, hudless.description.format,
+                                      backbufferRect.width, backbufferRect.height, backbuffer.description.format);
+                hudless = {};
+            }
+        }
+    }
+
+    note(problem);
+
+    const auto backbufferFormatFfx = backbuffer.description.format;
+    uint32_t hudlessFormatFfx = hudless.resource ? hudless.description.format : 0;
+    // A temporarily missing HUD should not force a new context if the old override is still compatible.
+    if (!hudless.resource && FormatPrecisionGroup(InOurHandle->hudlessFormat) == FormatPrecisionGroup(backbufferFormatFfx))
+        hudlessFormatFfx = InOurHandle->hudlessFormat;
+
+    uint32_t mvsJittered = 0;
+    InParameters->Get("DLSSG.MvecJittered", &mvsJittered);
+    const bool resized = outputFfx.description.width != InOurHandle->swapchainWidth ||
+                         outputFfx.description.height != InOurHandle->swapchainHeight;
+    const auto maxWidth = std::max({ displayRect.width, renderRect.width, resized ? 0u : InOurHandle->maxRenderWidth });
+    const auto maxHeight = std::max({ displayRect.height, renderRect.height, resized ? 0u : InOurHandle->maxRenderHeight });
+    const bool outputMismatch = resized || InOurHandle->backbufferFormat != backbufferFormatFfx ||
+                                InOurHandle->hudlessFormat != hudlessFormatFfx ||
+                                InOurHandle->displayVelocity != displayResVelocity ||
+                                InOurHandle->highDynamicRange != (hdr != 0) || InOurHandle->jittered != (mvsJittered != 0) ||
+                                InOurHandle->maxRenderWidth != maxWidth || InOurHandle->maxRenderHeight != maxHeight;
+
+    InOurHandle->backbufferFormat = backbufferFormatFfx;
+    InOurHandle->hudlessFormat = hudlessFormatFfx;
+    InOurHandle->displayVelocity = displayResVelocity;
+    InOurHandle->highDynamicRange = hdr != 0;
+    InOurHandle->jittered = mvsJittered != 0;
+    InOurHandle->maxRenderWidth = maxWidth;
+    InOurHandle->maxRenderHeight = maxHeight;
+
+    // Depth mode and version are creation flags. A change of FOV or of the
+    // finite distances alone must not rebuild the context.
+    const int fgIndex = Config::Instance()->FfxFGIndex.value_or_default();
+    const bool setupChanged = InOurHandle->infiniteDepth != depthPlaneInfinite ||
+                              InOurHandle->invertedDepth != (depthInverted != 0) || InOurHandle->fgIndex != fgIndex;
+    if (State::Instance().fgChanged || outputMismatch || setupChanged)
+    {
+        InOurHandle->createFailed = false;
+        InOurHandle->swapchainWidth = outputFfx.description.width;
+        InOurHandle->swapchainHeight = outputFfx.description.height;
+        InOurHandle->infiniteDepth = depthPlaneInfinite;
+        InOurHandle->invertedDepth = depthInverted != 0;
+        InOurHandle->fgIndex = fgIndex;
+        if (InOurHandle->fgContext && InOurHandle->fgContext->ctx)
+            Util::DelayedDestroy(std::move(InOurHandle->fgContext));
+    }
+    else if (InOurHandle->createFailed)
+        return NVSDK_NGX_Result_Fail;
 
     State::Instance().fgChanged = false;
 
@@ -406,6 +718,7 @@ NVSDK_NGX_Result Nvngx_FFX::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InC
 
     if (InOurHandle->fgContext->ctx == nullptr)
     {
+        InOurHandle->historyLost = true;
         ffxQueryDescGetVersions versionQuery {};
         versionQuery.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
         versionQuery.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION;
@@ -426,10 +739,7 @@ NVSDK_NGX_Result Nvngx_FFX::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InC
         createFg.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION;
 
         createFg.displaySize = { outputFfx.description.width, outputFfx.description.height };
-        createFg.maxRenderSize = { outputFfx.description.width, outputFfx.description.height };
-
-        // TODO: consider grabbing that in some other way, maybe depth and reinit if higher than what we set
-        // createFg.maxRenderSize = { fgConstants.displayWidth, fgConstants.displayHeight };
+        createFg.maxRenderSize = { maxWidth, maxHeight };
 
         createFg.flags = 0;
 
@@ -441,22 +751,11 @@ NVSDK_NGX_Result Nvngx_FFX::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InC
             createFg.flags |= FFX_FRAMEGENERATION_ENABLE_DEPTH_INVERTED;
         }
 
-        if (uint32_t mvsJittered = 0;
-            InParameters->Get("DLSSG.MvecJittered", &mvsJittered) == NVSDK_NGX_Result_Success && mvsJittered)
-        {
+        if (mvsJittered)
             createFg.flags |= FFX_FRAMEGENERATION_ENABLE_MOTION_VECTORS_JITTER_CANCELLATION;
-        }
 
-        uint32_t mvsWidth = 0;
-        InParameters->Get("DLSSG.MVecsSubrectWidth", &mvsWidth);
-
-        uint32_t mvsHeight = 0;
-        InParameters->Get("DLSSG.MVecsSubrectHeight", &mvsHeight);
-
-        if (mvsWidth == InOurHandle->swapchainWidth && mvsHeight == InOurHandle->swapchainHeight)
-        {
+        if (displayResVelocity)
             createFg.flags |= FFX_FRAMEGENERATION_ENABLE_DISPLAY_RESOLUTION_MOTION_VECTORS;
-        }
 
         if (Config::Instance()->FGAsync.value_or_default())
             createFg.flags |= FFX_FRAMEGENERATION_ENABLE_ASYNC_WORKLOAD_SUPPORT;
@@ -467,7 +766,7 @@ NVSDK_NGX_Result Nvngx_FFX::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InC
         if (spdlog::default_logger()->level() == SPDLOG_LEVEL_TRACE)
             createFg.flags |= FFX_FRAMEGENERATION_ENABLE_DEBUG_CHECKING;
 
-        createFg.backBufferFormat = ffxApiGetSurfaceFormatDX12(backbuffer->GetDesc().Format);
+        createFg.backBufferFormat = backbufferFormatFfx;
         createFg.header.pNext = &backendDesc.header;
 
         ffxCreateContextDescFrameGenerationHudless hudlessFormat {};
@@ -482,27 +781,36 @@ NVSDK_NGX_Result Nvngx_FFX::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InC
         }
 
         {
-            // Currently 0 is non-ML FG and 1 is ML FG
-            if (Config::Instance()->FfxFGIndex.value_or_default() < 0 ||
-                Config::Instance()->FfxFGIndex.value_or_default() >= State::Instance().ffxFGVersionIds.size())
+            if (!versionCount || versionCount > State::Instance().ffxFGVersionIds.size() ||
+                versionCount > State::Instance().ffxFGVersionNames.size())
+            {
+                InOurHandle->createFailed = true;
+                return NVSDK_NGX_Result_Fail;
+            }
+            if (fgIndex < 0 || static_cast<uint64_t>(fgIndex) >= versionCount)
+            {
                 Config::Instance()->FfxFGIndex.set_volatile_value(0);
+                InOurHandle->fgIndex = 0;
+            }
 
             ffxOverrideVersion override = { 0 };
             override.header.type = FFX_API_DESC_TYPE_OVERRIDE_VERSION;
-            override.versionId = State::Instance().ffxFGVersionIds[Config::Instance()->FfxFGIndex.value_or_default()];
+            override.versionId = State::Instance().ffxFGVersionIds[InOurHandle->fgIndex];
 
             backendDesc.header.pNext = &override.header;
 
             _version.parse_version(
-                State::Instance().ffxFGVersionNames[Config::Instance()->FfxFGIndex.value_or_default()]);
+                State::Instance().ffxFGVersionNames[InOurHandle->fgIndex]);
 
             ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
             ScopedSkipHeapCapture skipHeapCapture {};
             ffxReturnCode_t retCode =
                 FfxApiProxy::D3D12_CreateContext(&InOurHandle->fgContext->ctx, &createFg.header, nullptr);
 
+            backendDesc.header.pNext = nullptr;
             if (retCode != FFX_API_RETURN_OK)
             {
+                finish(false);
                 LOG_ERROR("Failed to create FFX context: {:X}", retCode);
 
                 // Only retry on change, failed create context seems to leak memory
@@ -528,26 +836,15 @@ NVSDK_NGX_Result Nvngx_FFX::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InC
 
     configureDesc.frameID = InOurHandle->lastFrameId;
 
-    if (InParameters->Get("DLSSG.BackbufferSubrectBaseX", &configureDesc.generationRect.left) !=
-            NVSDK_NGX_Result_Success ||
-        InParameters->Get("DLSSG.BackbufferSubrectBaseY", &configureDesc.generationRect.top) !=
-            NVSDK_NGX_Result_Success ||
-        InParameters->Get("DLSSG.BackbufferSubrectWidth", &configureDesc.generationRect.width) !=
-            NVSDK_NGX_Result_Success ||
-        InParameters->Get("DLSSG.BackbufferSubrectHeight", &configureDesc.generationRect.height) !=
-            NVSDK_NGX_Result_Success)
-    {
-        // Fallback
-        configureDesc.generationRect = { 0, 0, (int) InOurHandle->swapchainWidth, (int) InOurHandle->swapchainHeight };
-    }
-
-    if (hudless)
-        configureDesc.HUDLessColor = ffxApiGetResourceDX12(hudless, FFX_API_RESOURCE_STATE_COPY_DEST);
+    configureDesc.generationRect = { backbufferRect.x, backbufferRect.y, (int32_t) backbufferRect.width,
+                                     (int32_t) backbufferRect.height };
+    configureDesc.HUDLessColor = hudless;
 
     auto retCode = FfxApiProxy::D3D12_Configure(&InOurHandle->fgContext->ctx, &configureDesc.header);
 
     if (retCode != FFX_API_RETURN_OK)
     {
+        finish(false);
         LOG_ERROR("Failed to configure FFX");
         return NVSDK_NGX_Result_Fail;
     }
@@ -589,30 +886,28 @@ NVSDK_NGX_Result Nvngx_FFX::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InC
     dispatchPrepareDesc.frameID = InOurHandle->lastFrameId;
     dispatchPrepareDesc.flags = 0;
 
-    // Assumes that we never get dilated depth
-    InParameters->Get("DLSSG.DepthSubrectWidth", &dispatchPrepareDesc.renderSize.width);
-    InParameters->Get("DLSSG.DepthSubrectHeight", &dispatchPrepareDesc.renderSize.height);
+    dispatchPrepareDesc.renderSize = { renderRect.width, renderRect.height };
 
     InParameters->Get("DLSSG.JitterOffsetX", &dispatchPrepareDesc.jitterOffset.x);
     InParameters->Get("DLSSG.JitterOffsetY", &dispatchPrepareDesc.jitterOffset.y);
 
-    InParameters->Get("DLSSG.MvecScaleX", &dispatchPrepareDesc.motionVectorScale.x);
-    InParameters->Get("DLSSG.MvecScaleY", &dispatchPrepareDesc.motionVectorScale.y);
+    dispatchPrepareDesc.motionVectorScale = { velocityScale[0], velocityScale[1] };
 
     dispatchPrepareDesc.viewSpaceToMetersFactor = 1.0f; // TODO: try query
     dispatchPrepareDesc.frameTimeDelta = 1000.0f / 60.0f;
 
-    dispatchPrepareDesc.cameraNear = cameraNear;
-    dispatchPrepareDesc.cameraFar = cameraFar;
-    dispatchPrepareDesc.cameraFovAngleVertical = cameraFovAngleVertical;
+    dispatchPrepareDesc.cameraNear = frustum.nearPlane;
+    dispatchPrepareDesc.cameraFar = frustum.DispatchFar(false);
+    dispatchPrepareDesc.cameraFovAngleVertical = frustum.verticalFov;
 
-    dispatchPrepareDesc.motionVectors = ffxApiGetResourceDX12(motionVectors, FFX_API_RESOURCE_STATE_COPY_DEST);
-    dispatchPrepareDesc.depth = ffxApiGetResourceDX12(depth, FFX_API_RESOURCE_STATE_COPY_DEST);
+    dispatchPrepareDesc.motionVectors = motionVectors;
+    dispatchPrepareDesc.depth = depth;
 
     retCode = FfxApiProxy::D3D12_Dispatch(&InOurHandle->fgContext->ctx, &dispatchPrepareDesc.header);
 
     if (retCode != FFX_API_RETURN_OK)
     {
+        finish(false);
         LOG_ERROR("Failed to dispatch[1] FFX");
         return NVSDK_NGX_Result_Fail;
     }
@@ -641,41 +936,15 @@ NVSDK_NGX_Result Nvngx_FFX::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InC
 
     dispatchDesc.numGeneratedFrames = 1;
     dispatchDesc.outputs[0] = outputFfx;
-    dispatchDesc.presentColor = ffxApiGetResourceDX12(backbuffer, FFX_API_RESOURCE_STATE_COMPUTE_READ);
-    dispatchDesc.reset = reset;
-
+    dispatchDesc.presentColor = backbuffer;
+    dispatchDesc.reset = reset || InOurHandle->historyLost;
     dispatchDesc.generationRect = configureDesc.generationRect;
 
     retCode = FfxApiProxy::D3D12_Dispatch(&InOurHandle->fgContext->ctx, &dispatchDesc.header);
-
+    finish(retCode == FFX_API_RETURN_OK);
     if (retCode != FFX_API_RETURN_OK)
     {
         LOG_ERROR("Failed to dispatch[2] FFX");
-        // return NVSDK_NGX_Result_Fail;
-    }
-
-    ID3D12Resource* outputReal = nullptr;
-    InParameters->Get("DLSSG.OutputReal", &outputReal);
-    auto outputRealFfx = ffxApiGetResourceDX12(outputReal, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
-
-    // Copy backbuffer to output real
-    if (outputReal)
-    {
-        // Only fake frames gets the debug view, copy the fake frame to output to prevent flickering
-        if (configureDesc.flags & FFX_FRAMEGENERATION_FLAG_DRAW_DEBUG_VIEW)
-            CopyTexture(InCmdList, &outputRealFfx, &dispatchDesc.outputs[0]);
-        else
-            CopyTexture(InCmdList, &outputRealFfx, &dispatchDesc.presentColor);
-
-        if (retCode != FFX_API_RETURN_OK)
-        {
-            CopyTexture(InCmdList, &dispatchDesc.outputs[0], &dispatchDesc.presentColor);
-        }
-    }
-
-    if (retCode != FFX_API_RETURN_OK)
-    {
-        // LOG_ERROR("Failed to dispatch[2] FFX");
         return NVSDK_NGX_Result_Fail;
     }
 

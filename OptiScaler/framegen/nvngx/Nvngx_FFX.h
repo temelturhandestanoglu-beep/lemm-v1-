@@ -4,6 +4,19 @@
 #include <d3d12.h>
 #include <proxies/FfxApi_Proxy.h>
 
+#include <shaders/region_convert/RegionConvert_Dx12.h>
+
+// DX12 subset of OptiScaler 2111acff, adapted for the local single-provider API.
+
+// DLSSG inputs that can need a converted copy, FFX has no subrects for them
+enum class Nvngx_FFX_Input : uint32_t
+{
+    Depth,
+    Velocity,
+    Hudless,
+    Count
+};
+
 struct ffxContext_wrap
 {
     ffxContext ctx = nullptr;
@@ -30,6 +43,21 @@ struct Nvngx_FFX_Handle
     uint32_t swapchainHeight = 0;
     uint64_t lastFrameId = 0;
     bool createFailed = false;
+    bool infiniteDepth = false;
+    bool invertedDepth = false;
+    int fgIndex = 0;
+
+
+    std::unique_ptr<RegionConvert_Dx12> convertDx12[(size_t) Nvngx_FFX_Input::Count] {};
+    std::string lastNote;
+    bool historyLost = true;
+    bool displayVelocity = false;
+    bool highDynamicRange = false;
+    bool jittered = false;
+    uint32_t backbufferFormat = 0;
+    uint32_t hudlessFormat = 0;
+    uint32_t maxRenderWidth = 0;
+    uint32_t maxRenderHeight = 0;
 
     // for HDR
     bool hdrRangeSet = false;

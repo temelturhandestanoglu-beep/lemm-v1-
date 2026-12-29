@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <framegen/CameraProjection.h>
 #include "IFGFeature.h"
 #include <Config.h>
 #include <low_latency/input/input_common.h>
@@ -374,6 +375,12 @@ void IFGFeature::FilloutReprojectionData(FilloutData& data, int fIndex)
     std::memcpy(data.cameraPosition, _cameraPosition[fIndex], 3 * sizeof(float));
     data.cameraNear = _cameraNear[fIndex];
     data.cameraFar = _cameraFar[fIndex];
+    if (IsInfiniteDepth())
+    {
+        // The finite far plane exists only for the FFX dispatch contract.
+        data.cameraNear = std::min(_cameraNear[fIndex], _cameraFar[fIndex]);
+        data.cameraFar = CameraProjection::Infinity;
+    }
 
     data.hasPrevCamera = _frameCount > 1;
     std::memcpy(data.cameraPrevUp, _cameraUp[previousIndex], 3 * sizeof(float));
