@@ -26,7 +26,7 @@ def _representatives(z, step):
     return y + pick // step, x + pick % step
 
 
-def _age(y, x, z, mv, previous, step, limit, count):
+def _age(y, x, z, mv, previous, step, limit, count, trace=None):
     """Evaluate age503 at each chosen pixel. Zero depth means unusable."""
     h, w = z.shape
     old_bits, old_flow = previous
@@ -44,6 +44,8 @@ def _age(y, x, z, mv, previous, step, limit, count):
         return active, np.where(active, py, 0), np.where(active, px, 0)
 
     active, qy, qx = locations(back, depth > 0, 'previous')
+    if trace is not None:
+        trace.read(active, qy, qx)
     packed = old_bits[qy // step, qx // step]
     old_z = (packed & np.uint32(0xfffffff8)).view(np.float32)
     old_mv = old_flow[qy // step, qx // step].astype(np.float32)
@@ -70,12 +72,14 @@ def _age(y, x, z, mv, previous, step, limit, count):
     # therefore uses the same cell index, independent of the previous pick.
     witness = active & close & (_square(old_mv) <= limit)
     count['previous'] += np.count_nonzero(witness)
+    if trace is not None:
+        trace.read(witness, y, x)
     consistent = (old_bits != 0) & (_square(old_flow.astype(np.float32) - flow) <= limit)
     age[active & (~witness | consistent)] = 4
     return age
 
 
-def simulate(frames, step, stats=None, *, truncate=False):
+def simulate(frames, step, stats=None, *, truncate=False, trace=None):
     """Return N x H x W x 4 FP16. Optional counters accumulate across clips."""
     if step not in (1, 2, 4):
         raise ValueError('unsupported step')
@@ -95,12 +99,16 @@ def simulate(frames, step, stats=None, *, truncate=False):
         if continuous:
             if previous is None:
                 raise ValueError('first frame must reset history')
-            age = _age(y, x, z, mv, previous, step, limit, count)
+            age = _age(y, x, z, mv, previous, step, limit, count, trace)
         else:
             age = np.zeros(y.shape, np.uint32)
         ref_z, ref_mv = z[y, x], mv[y, x]
         previous = ((ref_z.view(np.uint32) & np.uint32(0xfffffff8)) | age,
                     ref_mv.astype(np.float16))
+        if trace is not None:
+            if step != 1:
+                raise ValueError('storage tracking requires unscaled history')
+            previous = trace.write(*previous)
         if step == 1:
             # Production computes a separate timer per pixel.
             apply = age > 0

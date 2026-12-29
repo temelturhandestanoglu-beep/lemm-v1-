@@ -26,7 +26,7 @@ def make(k):
         old = f'Previous.Load(int3({p},0))'
         if common.count(old) != 1:
             raise ValueError(old)
-        common = common.replace(old, f'Previous.Load(int3({p}/BLOCK,0))')
+        common = common.replace(old, f'Previous.Load(int3(uint2({p})/BLOCK,0))')
     return f'#define BLOCK {k}\n' + common + (HERE/'cells.hlsl').read_text(encoding='utf8')
 
 
@@ -36,9 +36,9 @@ def exact(k):
     code = make(1)
     common, body = code.split('[numthreads(8,8,1)]')
     extra = (HERE/'exact.hlsl').read_text(encoding='utf8')
-    common = common.replace('uint age503(', extra+'\nuint age503(')
     for p in ('q','p'):
         common = common.replace(f'Previous.Load(int3({p},0))', f'readExact({p})')
+    common = common.replace('uint age503(', extra+'\nuint age503(')
     # Partial tiles participate in barriers. The unmodified pixel rule still
     # calculates the exact packed guide and FP16 result for each valid lane.
     body = body.replace('uint3 id:SV_DispatchThreadID)', 'uint3 id:SV_DispatchThreadID,uint lane:SV_GroupIndex)')
@@ -52,7 +52,7 @@ def exact(k):
     copyGuide[lane]=packedGuide;
     GroupMemoryBarrierWithGroupSync();
     uint slot=lane%8/BLOCK+(lane/8/BLOCK)*(8/BLOCK);
-    bool leader=all(p%BLOCK==0);
+    bool leader=all(uint2(p)%BLOCK==0);
     if(leader)
     {
         bool same=all(uint2(p)+BLOCK<=size);

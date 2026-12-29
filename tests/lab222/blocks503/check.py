@@ -31,6 +31,18 @@ class Contract(unittest.TestCase):
             with self.assertRaises(ValueError):
                 make(invalid)
 
+    def test_exact_reads(self):
+        from shader import exact
+        for k in (2,4):
+            h = exact(k)
+            start = h.index('uint2 readExact(')
+            end = h.index('uint age503(')
+            self.assertEqual(h[start:end].count('readExact('),1)
+            self.assertEqual(h[start:end].count('Previous.Load('),2)
+            self.assertEqual(h[end:].count('readExact('),2)
+            self.assertNotIn('Previous.Load(',h[end:])
+            self.assertEqual(h.count('GroupMemoryBarrierWithGroupSync();'),2)
+
     def test_size(self):
         from shader import memory
         self.assertEqual([memory(2560,1440,k) for k in (1,2,4)], [88473600,44236800,33177600])

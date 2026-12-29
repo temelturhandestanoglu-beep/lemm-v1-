@@ -9,7 +9,7 @@ void ReduceGhost503(uint3 id:SV_DispatchThreadID, uint lane:SV_GroupIndex)
 {
     int2 p=int2(id.xy);
     uint loc=lane%8/BLOCK+(lane/8/BLOCK)*(8/BLOCK);
-    int2 base=p/BLOCK*BLOCK;
+    int2 base=int2(uint2(p)/BLOCK*BLOCK);
     float z;
     float2 mv;
     bool usable=guide503(p,z,mv);
@@ -38,7 +38,7 @@ void ReduceGhost503(uint3 id:SV_DispatchThreadID, uint lane:SV_GroupIndex)
         }
         chosen[loc]=pick;
         timer[loc]=t;
-        if(inside503(base)) NextGuide[base/BLOCK]=packed;
+        if(inside503(base)) NextGuide[uint2(base)/BLOCK]=packed;
     }
     GroupMemoryBarrierWithGroupSync();
 

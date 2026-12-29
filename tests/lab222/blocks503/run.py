@@ -118,7 +118,7 @@ def main():
             h,w = frames[0][2].shape[:2]
             dump(temp/'in.bin',w,h,len(frames),frames)
             for k in STEPS:
-                expected=simulate(frames,k,stats[k])
+                expected=simulate(frames,k,stats[k],truncate=bool(args.dx12))
                 if args.dx12:
                     path, log = dispatch(args.dx12.resolve(),temp,k)
                     info = next(x for x in log.splitlines() if x.startswith('device='))
@@ -128,10 +128,10 @@ def main():
                     require(info==device,'different device in replay')
                     images[k]=np.fromfile(path, dtype='<f2').reshape((len(frames),h,w,4))
                     delta = images[k]!=expected
-                    toward_zero = simulate(frames,k,truncate=True)
+                    nearest = simulate(frames,k)
                     if delta.any() or name=='aligned':
                         idx = tuple(np.argwhere(delta)[0]) if delta.any() else (0,0,0,0)
-                        print('DIAG',name,k,'nearest',n(delta),'truncate',n(images[k]!=toward_zero),
+                        print('DIAG',name,k,'truncate',n(delta),'nearest',n(images[k]!=nearest),
                               'first',list(map(int,idx)),float(expected[idx]),float(images[k][idx]),
                               'peak',float(np.max(abs(images[k].astype('f4')-expected))),flush=True)
                     if delta.any():
@@ -153,8 +153,12 @@ def main():
             totals['control']==663880, 'fixture mismatch')
     for k in STEPS:
         stats[k]['logical_bytes']=8*(2*totals['pixels']+sum(stats[k].values()))
-    result = dict(mode=mode, device=device, exact_frames=exact_count, rows=rows, totals=totals, logical_counts=stats,
+    if args.dx12:
+        require(exact_count==240, 'missing exact variants')
+    result = dict(mode=mode, device=device, fp16='toward zero' if args.dx12 else 'nearest even',
+                  exact_frames=exact_count, rows=rows, totals=totals, logical_counts=stats,
                   sha256={k:hashlib.sha256(make(k).encode()).hexdigest() for k in STEPS},
+                  exact_sha256={k:hashlib.sha256(exact(k).encode()).hexdigest() for k in (2,4)},
                   nominal_bytes={h:[memory(w,h,k) for k in STEPS] for w,h in [(2560,1440),(3840,2160)]})
     print('TOTAL',mode,json.dumps(totals))
     print('LOGICAL',stats)

@@ -2,7 +2,7 @@
 // Valid depths are positive and the null guide is zero. Its high bit is free.
 uint2 readExact(int2 p)
 {
-    int2 base=p/BLOCK*BLOCK;
+    int2 base=int2(uint2(p)/BLOCK*BLOCK);
     uint2 head=Previous.Load(int3(base,0));
     if((head.x&0x80000000u)!=0) return uint2(head.x&0x7fffffffu,head.y);
     if(all(base==p)) return head;
