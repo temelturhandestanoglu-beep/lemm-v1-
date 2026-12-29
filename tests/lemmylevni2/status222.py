@@ -76,6 +76,7 @@ struct FrameLimit {static float targetFps(){return 120;}};
 uint64_t tick=1600;
 uint64_t GetTickCount64(){return tick;}
 // Windows SDK rpcndr.h defines this legacy macro.
+#include <menu/GameAdviceTrial.h>
 #define small char
 #include "menu/Effective222.h"
 #undef small
@@ -289,6 +290,54 @@ int main(){
  show(8,false);contains(show(9,false),"compare Sade 2.00");
  assert(c.MochizukiRenoFastStrength.value_or_default()==3.f && c.MochizukiInt4.value_or_default());
  c.MochizukiRenoFastStrength=2.f;assert(before==Effective222::Values(c.MochizukiRenoFastStrength));
+ // Use the production CustomOptional, including absent keys, chosen and session-only values.
+ {
+    using namespace GameAdvice;
+    Trial<Config> ab;
+    Scene scene {};
+    scene.game=17;
+    c.LemmyLookStrength=1.f;
+    c.MochizukiRenoExtrapolationStrength=2.6f;
+    auto baseline=ReadChoice(c);
+    auto edit=Edit{Field::Power,3.f};
+    assert(!ab.Start(c,scene,baseline,0,edit,Stop::None,false));
+    assert(!ab.Start(c,scene,baseline,0,edit,Stop::Colour,true));
+    assert(!ab.Start(c,scene,baseline,Bit(Field::Power),edit,Stop::None,true));
+    c.LemmyLookStrength=.5f;
+    assert(!ab.Start(c,scene,baseline,0,edit,Stop::None,true));
+    c.LemmyLookStrength=1.f;
+    for(unsigned i=0;i<100;++i){
+       assert(ab.Start(c,scene,baseline,0,edit,Stop::None,true));
+       assert(c.MochizukiRenoFastStrength.value_for_config()==2.f);
+       assert(c.MochizukiRenoFastStrength.value()==3.f);
+       auto other=scene; other.conditions.api=2;
+       assert(!ab.Switch(c,other,Stop::None) && !ab.Switch(c,scene,Stop::Waiting));
+       assert(ab.Switch(c,scene,Stop::None) && !ab.showingB && ReadChoice(c)==baseline);
+       assert(ab.Switch(c,scene,Stop::None) && ab.showingB);
+       assert(ab.Undo(c) && ReadChoice(c)==baseline && !c.MochizukiRenoFastStrength.is_session_override());
+       assert(!c.MochizukiRenoSadeStrength && c.MochizukiRenoExtrapolationStrength.value()==2.6f);
+    }
+    c.MochizukiRenoFastStrength.set_volatile_value(2.25f);
+    assert(ab.Start(c,scene,ReadChoice(c),0,edit,Stop::None,true));
+    c.LemmyLookStrength=.25f; // unrelated edit survives undo
+    assert(ab.Undo(c) && c.LemmyLookStrength.value()==.25f);
+    assert(c.MochizukiRenoFastStrength.value_as_chosen()==2.f && c.MochizukiRenoFastStrength.value()==2.25f);
+    assert(ab.Start(c,scene,ReadChoice(c),0,edit,Stop::None,true));
+    c.MochizukiRenoFastStrength=3.f; // same value, explicitly edited
+    assert(!ab.Undo(c) && !c.MochizukiRenoFastStrength.is_session_override());
+    c.LemmyLookProfile.reset();
+    assert(ab.Start(c,scene,ReadChoice(c),0,{Field::Profile,1},Stop::None,true));
+    assert(ab.Undo(c) && !c.LemmyLookProfile);
+    c.LemmyLookProfile=0u;
+    assert(ab.Start(c,scene,ReadChoice(c),0,{Field::Profile,2},Stop::None,true));
+    assert(ab.Undo(c) && c.LemmyLookProfile.has_value() && c.LemmyLookProfile.value()==0u);
+    c.MochizukiRenoPassesMode=0u;
+    c.MochizukiRenoSadeStrength=2.f;
+    assert(!ab.Start(c,scene,ReadChoice(c),0,{Field::Pass,1},Stop::None,true));
+    c.MochizukiRenoFastStrength=2.f;
+    assert(ab.Start(c,scene,ReadChoice(c),0,{Field::Pass,1},Stop::None,true));
+    assert(ab.Undo(c) && c.MochizukiRenoPassesMode.value()==0u);
+ }
  ImGui::DestroyContext();
  tick=1600;
  assert(!monitor.Read(3600).valid && !monitor.Read(3600).modelKnown);
