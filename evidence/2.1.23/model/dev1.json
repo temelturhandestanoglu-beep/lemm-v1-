@@ -1,0 +1,52 @@
+{
+  "released": {
+    "clean": "d945da1d43c5e90a8b2cd2c6e16a1715842597c9f3045e589fe9ace4795ec6bf",
+    "strips": "dfcb5a6dde3035d3fbed24c4ac25217ead0d90206021ef3a7dd3abb26f58acee",
+    "moderate": "772703c9f542e939e9297d04876d2e6c44ccf9f2dd2131cc5816473c6e05a5f4"
+  },
+  "device": [
+    "Vulkan 1.4 llvmpipe (LLVM 19.1.7, 256 bits) type=4 maxPushConstantsSize=256"
+  ],
+  "original": "753223348714ccb512495592399cbfa488defd79946e421a800558e010a20b63",
+  "candidate": "1c85b878db7a2b146a20a3d4243162eff4839705784d61c7eb5b31776b486142",
+  "algorithm": "c8e58bf44b182cc0aa686dcadc2f08397f8f2e4838bd289ece66ba92403649aa",
+  "trial": {
+    "clean": "d945da1d43c5e90a8b2cd2c6e16a1715842597c9f3045e589fe9ace4795ec6bf",
+    "strips": "808fda6b78656402d150058a589f70bc6263e1e167b4494f15055f5c59379f60",
+    "moderate": "17d0b607e37dcf781aca699a9808b7aa483f475f33e2f4b6e87dd0f3bcdf1140"
+  },
+  "plan": "e2daf3f0dc82a15c640bdfcf435a23626de089c96c3366077625ffec10bd1c2d",
+  "source": "63312fbb6eed0e4ce8f803119dc171c88f5ac9be",
+  "tool": "c8ca8b24ad530c8287d980b12619e72a2b04c1e9d2483b3e95517a04da9930ee",
+  "repeats": 2,
+  "header": "c8e58bf44b182cc0aa686dcadc2f08397f8f2e4838bd289ece66ba92403649aa",
+  "guidePairs": 144,
+  "inputs": {
+    "clean": "0cba756f3e87a42f19b32475b1831258700f49b6f348daa9cb218fcc6d1b2c40",
+    "strips": "0cba756f3e87a42f19b32475b1831258700f49b6f348daa9cb218fcc6d1b2c40",
+    "moderate": "0cba756f3e87a42f19b32475b1831258700f49b6f348daa9cb218fcc6d1b2c40"
+  },
+  "networks": {
+    "clean": "1817ea732101125b41098e08b2c7bb17325ea72dc964f25a1c7b35cb3fc3e45e",
+    "strips": "49b773e0913ec00a259e3ada66daf477f40dbbdff8a0fcd84b3566ac7c6b69c3",
+    "moderate": "5ab960e41859d255a2ef96a6824e6d6e6b9f534cb20686670888969d6791180e"
+  },
+  "preLookPairs": 144,
+  "dualOffPairs": 72,
+  "groups": {
+    "clean": {
+      "passed": 24,
+      "total": 24
+    },
+    "negative": {
+      "passed": 48,
+      "total": 48
+    },
+    "positive": {
+      "passed": 136,
+      "total": 144
+    }
+  },
+  "diagnostic": "rejected",
+  "csv": "e6530c2c7668df0dbcaf387e1a201829a2361c87d20f7b253450051dc9957140"
+}
