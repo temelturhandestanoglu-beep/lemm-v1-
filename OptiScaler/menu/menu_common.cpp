@@ -9259,7 +9259,7 @@ void MenuCommon::RenderFramerateSettings(RenderMenuContext& ctx)
         float fpsSliderMax = (float) std::max(200, refreshRate);
         ImGui::SliderFloat("FPS Limit", &_limitFps, 0, fpsSliderMax, "%.0f");
 
-        if (ImGui::Button("Apply Limit"))
+        if (ImGui::Button("Apply Limit") && PassStrengthIni::ValidCap(_limitFps))
         {
             config->FramerateLimit = _limitFps;
         }
@@ -9286,7 +9286,7 @@ void MenuCommon::RenderFramerateSettings(RenderMenuContext& ctx)
             // it's fine to use with real reflex, we only care about antilag
             auto fpsLimitTech = InputCommon::active_output();
             constexpr float margin = 0.3f; // in ms
-            float frameCap = std::round(10000.f / (1000.f / refreshRateF + margin)) / 10.f;
+            float frameCap = refreshRate > 0 ? std::round(10000.f / (1000.f / refreshRateF + margin)) / 10.f : 0.f;
 
             if (fpsLimitTech == LowLatencyMode::AntiLag2 || fpsLimitTech == LowLatencyMode::AntiLagVk)
                 frameCap = std::round(frameCap);
@@ -9295,7 +9295,7 @@ void MenuCommon::RenderFramerateSettings(RenderMenuContext& ctx)
 
             ImGui::SameLine(0.0f, 16.0f);
 
-            if (ImGui::Button("Set as FPS Limit"))
+            if (ImGui::Button("Set as FPS Limit") && refreshRate > 0 && PassStrengthIni::ValidCap(frameCap))
             {
                 _limitFps = frameCap;
                 config->FramerateLimit = _limitFps;

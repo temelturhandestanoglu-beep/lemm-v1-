@@ -16,6 +16,14 @@ constexpr bool Applies(std::string_view key)
            key == "MochizukiRenoExtrapolationStrength";
 }
 
+// 0 disables the cap. FrameLimit already caps each interval at 100 s.
+// The same rate feeds 32-bit microsecond timers, including frame generation batches.
+inline bool ValidCap(float value)
+{
+    const auto bits = std::bit_cast<uint32_t>(value);
+    return (bits & 0x7fffffffu) == 0 || (bits >= std::bit_cast<uint32_t>(0.01f) && bits < 0x7f800000u);
+}
+
 inline std::optional<float> Parse(std::string text, bool fpsLimit = false)
 {
     // Legacy std::to_string could emit a comma. These INI values have no digit grouping.
@@ -39,9 +47,7 @@ inline std::optional<float> Parse(std::string text, bool fpsLimit = false)
         (std::bit_cast<uint32_t>(value) & 0x7f800000u) == 0x7f800000u)
         return std::nullopt;
 
-    // FrameLimit converts microseconds to uint64_t before clamping. Zero disables the limit.
-    constexpr float overflowBoundary = 1'000'000.f * 0x1p-64f;
-    if (fpsLimit && (value < 0.f || (value > 0.f && value <= overflowBoundary)))
+    if (fpsLimit && !ValidCap(value))
         return std::nullopt;
 
     return value;

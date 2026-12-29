@@ -3546,6 +3546,11 @@ for file, (before, after, edits) in REVIEW_BOIL222.items():
 
 # Reverse only the reviewed 2.1.23 edits before applying every earlier check.
 REVIEW_223 = {
+    'OptiScaler/menu/menu_common.cpp': ('4a122b17383c05fcb2c7eed18494c7ccb9d861bb', 'e20233cf07472a472b92cde913575910f4685706', [
+        (9261, 9262, b'        if (ImGui::Button("Apply Limit"))\n'),
+        (9288, 9289, b'            float frameCap = std::round(10000.f / (1000.f / refreshRateF + margin)) / 10.f;\n'),
+        (9297, 9298, b'            if (ImGui::Button("Set as FPS Limit"))\n'),
+    ]),
     'OptiScaler/menu/menu_overlay_gl.cpp': ('f9f180c451957c25968550efd34c0824001e560d', '192b868af015ee7c93038ef94350bc9f9a6ee9ca', [
         (16, 17, b''),
         (21, 22, b"// GLSL 1.30 comes with OpenGL 3.0; older contexts get the backend's GLSL 1.20 shaders.\n"),

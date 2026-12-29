@@ -38,7 +38,7 @@ def git(*args):
 
 tree = git("write-tree", "--missing-ok").strip().decode()
 ini = 'OptiScaler/PassStrengthIni.h'
-if git('ls-tree', '-z', tree, '--', ini) != b"100644 blob 435fe42a66cba013cc80b50c61001d401481af57\t" + ini.encode() + b"\0":
+if git('ls-tree', '-z', tree, '--', ini) != b"100644 blob ed0400a0cdb77c458f87c984ef34e3cd3118eabb\t" + ini.encode() + b"\0":
     raise SystemExit("Unreviewed strength codec")
 records = git("ls-tree", "-rz", tree, "--", *paths)
 # Verify each reviewed 2.1.21 delta, then apply the older checks to the exact parent.
