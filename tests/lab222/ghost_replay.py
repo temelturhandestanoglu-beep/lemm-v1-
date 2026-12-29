@@ -146,7 +146,10 @@ def main():
     control = case.endswith('control')
     asan = 'asan' in case
     compare = case in ('control','asan-control','current','asan-current') and len(sys.argv)>3
-    signed = Path(os.environ['GHOST_WARP']).resolve() if compare or case=='routes' else None
+    paired = compare or case=='routes'
+    signed = Path(os.environ['GHOST_WARP']).resolve(strict=True)
+    if digest(signed)!='8b8b327d7c8afad4b0af38a0720b218194947e861d3bf2853bfb79c45d40377d':
+        raise ValueError('W3 reference runtime mismatch')
     print('W3',case,'filters',task if control else 'candidate',platform.platform(),flush=True)
     failures=[]
     with tempfile.TemporaryDirectory() as folder:
@@ -175,12 +178,17 @@ def main():
             if case=='routes':
                 trials=[([route,'direct'],1) for route in ('0123','0','1','2','3','01','23','3210')]
                 trials += [(['2','direct'],n) for n in range(2,11)]
-            for runtime in (['system','signed'] if signed else ['system']):
+            # Windows 2022 retains the system driver for the three product
+            # paths and runs the complete 0..5 stress test on pinned 1.0.23.
+            # The paired Windows matrix runs the entire replay on both drivers.
+            batches=[('system',trials),('signed',trials)] if paired else [
+                ('system',[(['013','direct'],n) for n in range(1,boots+1)]),('signed',trials)]
+            for runtime,samples in batches:
                 env=dict(os.environ)
                 env.pop('W3_SIGNED_WARP',None)
                 if runtime=='signed':
                     env['W3_SIGNED_WARP']=str(signed)
-                for paths,trial in trials:
+                for paths,trial in samples:
                     key=f"{case} {runtime} {exe.name} cold start {trial} {' '.join(paths) or '0123 sequence'}"
                     print('W3 START',key,flush=True)
                     try:

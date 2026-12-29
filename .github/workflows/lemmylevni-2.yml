@@ -718,6 +718,8 @@ jobs:
           "%RUNNER_TEMP%\boil222\boil-dxbc.exe" || exit /b 1
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" tests\lab222\ghost503.cpp /Fe:"%RUNNER_TEMP%\boil222\ghost503-dxbc.exe" || exit /b 1
           "%RUNNER_TEMP%\boil222\ghost503-dxbc.exe" || exit /b 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\warp222-replay.ps1 || exit /b 1
+          set "GHOST_WARP=%RUNNER_TEMP%\ghost-warp\build\native\bin\x64\d3d10warp.dll"
           python -X utf8 -I -B tests\lab222\ghost_replay.py "%RUNNER_TEMP%\guard214" "%RUNNER_TEMP%\boil222" || exit /b 1
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /bigobj /DNOMINMAX /DLEMMY_GUARD_DXBC /I"%RUNNER_TEMP%\guard214" /DREPAIR_DEBUG tests\motion\repair217.cpp OptiScaler\dlssnr\amd\F5Flow.cpp OptiScaler\legacy_motion\motion\OpticalFlow_Dx12.cpp OptiScaler\legacy_motion\motion\SceneCut_Dx12.cpp OptiScaler\legacy_motion\motion\TrustMask_Dx12.cpp /Fe:"%RUNNER_TEMP%\r217\r217-dxbc.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib ole32.lib || exit /b 1
           "%RUNNER_TEMP%\r217\r217-dxbc.exe" resize

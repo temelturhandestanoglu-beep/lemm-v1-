@@ -466,6 +466,9 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode,const std::
         for(char route:order)snapshots[route-'0'].Read(g,f.width,f.height,runGhost);
         if(partial)
         {
+            if(order=="013" && (!snapshots[0].Equal(snapshots[1],t,"legacy product") ||
+                                !snapshots[3].Equal(snapshots[1],t,"legacy reviewed")))
+                Fail("legacy system product paths differ");
             for(char route:order)
             {
                 const auto& v=snapshots[route-'0'].bytes[0];
