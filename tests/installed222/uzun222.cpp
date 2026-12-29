@@ -1,5 +1,6 @@
 // Separate test process. Reuse the unmodified window, Present and fence checks.
-// No frame generation, NR, game or physical GPU. Only checkpoints write diagnostics.
+// No game or physical GPU. The clean installation may request final-image NR.
+// No proof of successful NR or FG from frame counts. Only checkpoints write diagnostics.
 #define main ShortRunMain
 #include "../acilis217.cpp"
 #undef main
