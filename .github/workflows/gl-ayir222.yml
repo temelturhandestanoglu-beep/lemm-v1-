@@ -34,6 +34,10 @@ jobs:
       - name: Yalnız aday DLL, geçici çalışma dizini
         if: matrix.version == 'K2'
         run: msbuild OptiScaler.sln /t:OptiScaler /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+      - name: Aday DLL içindeki Surface, Apply ve Scene ikililerini doğrula
+        if: matrix.version == 'K2'
+        shell: cmd
+        run: python -IB tests\lab222\guard_versions223.py --check-dll x64\Release\a\OptiScaler.dll
       - uses: ilammy/msvc-dev-cmd@v1
       - name: Özgün deney arşivini indir ve doğrula
         shell: bash

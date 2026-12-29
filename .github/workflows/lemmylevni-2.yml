@@ -887,6 +887,9 @@ jobs:
       - name: OptiScaler (Release x64)
         # Only the DLL the package ships; person_worker needs the v145 (VS 2026) tools and is not packaged.
         run: msbuild OptiScaler.sln /t:OptiScaler /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+      - name: Aday DLL içindeki Surface, Apply ve Scene ikililerini doğrula
+        shell: cmd
+        run: python -IB tests\lab222\guard_versions223.py --check-dll x64\Release\a\OptiScaler.dll
       - name: 32-bit kopru (d3d9, dxgi, opengl32, OptiScalerDx9Host)
         shell: cmd
         run: call tools\build-dx9-x86.cmd

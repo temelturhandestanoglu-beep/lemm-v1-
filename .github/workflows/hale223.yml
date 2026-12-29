@@ -32,6 +32,7 @@ jobs:
           sudo locale-gen tr_TR.UTF-8 en_US.UTF-8 de_DE.UTF-8 fr_FR.UTF-8
           python3 -IB tests/lemmylevni2/locale_round222.py
           python3 -IB tests/lab222/locale223.py --all
+          python3 -IB tests/lab222/decimal223.py
           python3 -IB tests/lab222/fg_window223.py --out "$RUNNER_TEMP/fg"
           python3 -B tests/lab222/grid223.py
           python3 -B tests/lab222/grid_budget223.py
