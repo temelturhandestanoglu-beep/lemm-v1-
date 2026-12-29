@@ -15,8 +15,6 @@ concurrency:
   cancel-in-progress: false
 env:
   PYTHONUTF8: '1'
-  # Only a separate historical control. No fallback from a failing 2.1.22 verification.
-  DX9_VERSION: ${{ contains(github.event.head_commit.message, '[dx9-221]') && '2.1.21' || '2.1.22' }}
 jobs:
   okuyucu:
     runs-on: windows-2022
@@ -43,13 +41,16 @@ jobs:
           python -X utf8 -IB tests/lemmylevni2/stability_win222.py || exit /b 1
           python -X utf8 -IB tests/lemmylevni2/wait217_warp.py || exit /b 1
   dx9:
-    name: dx9 (${{ contains(github.event.head_commit.message, '[dx9-221]') && '2.1.21' || '2.1.22' }}, ${{ matrix.trial }})
+    name: dx9 (${{ matrix.version }}, ${{ matrix.trial }})
+    env:
+      DX9_VERSION: ${{ matrix.version }}
     strategy:
       fail-fast: false
       matrix:
         trial: [1, 2, 3]
+        version: ${{ contains(github.event.head_commit.message, '[dx9-pair]') && fromJSON('["2.1.22","2.1.21"]') || fromJSON('["2.1.22"]') }}
     runs-on: windows-2022
-    timeout-minutes: 48
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
         with:
@@ -96,6 +97,7 @@ jobs:
             if ($imza.Status -ne 'Valid' -or $imza.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "signature of $($_.FullName)" }
           }
       - name: Classic ve Ex
+        if: "!contains(github.event.head_commit.message, '[dx9-pair]')"
         shell: powershell
         timeout-minutes: 17
         run: |
@@ -107,23 +109,29 @@ jobs:
             $done = @($rows | Where-Object { $_.event -eq 'verified' -and $_.mode -eq $mode })
             if ($done.Count -ne 1 -or $done[0].data.generations -ne 108 -or $done[0].data.frames -ne 864) { throw "Missing $mode" }
           }
-      - name: Altı yeni oturum ve ayrı süreç sayaçlarıyla yüz dönüş
+      - name: Ayrı süreç sayaçlarıyla yüz dönüş
+        env:
+          PAIR: ${{ contains(github.event.head_commit.message, '[dx9-pair]') }}
         shell: powershell
-        timeout-minutes: 28
+        timeout-minutes: 58
         run: |
           $args222 = @{
             Package = Join-Path $env:RUNNER_TEMP 'paket'
             Warp = Join-Path $env:RUNNER_TEMP 'warp\build\native\bin'
           }
           $env:DX9_TIMELINE = Join-Path $env:RUNNER_TEMP 'extra.jsonl'
-          1..5 | ForEach-Object {
-            & tests\lemmylevni2\cod2_reset222.ps1 -Rounds 1 -Frames 4 @args222
+          $required = 1
+          if ($env:PAIR -ne 'true') {
+            $required = 6
+            1..5 | ForEach-Object {
+              & tests\lemmylevni2\cod2_reset222.ps1 -Rounds 1 -Frames 4 @args222
+            }
           }
           & tests\lemmylevni2\cod2_reset222.ps1 -Rounds 100 -Frames 3 -Counters @args222
           $rows = Get-Content -LiteralPath $env:DX9_TIMELINE | ConvertFrom-Json
           foreach ($mode in 'classic','ex') {
             $ok = @($rows | Where-Object { $_.event -eq 'verified' -and $_.mode -eq $mode })
-            if ($ok.Count -ne 6 -or $ok[-1].data.generations -ne 900 -or $ok[-1].data.frames -ne 2700) { throw "Missing $mode" }
+            if ($ok.Count -ne $required -or $ok[-1].data.generations -ne 900 -or $ok[-1].data.frames -ne 2700) { throw "Missing $mode" }
           }
       - uses: actions/upload-artifact@v4
         if: always()

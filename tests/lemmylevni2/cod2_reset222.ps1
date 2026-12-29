@@ -93,7 +93,28 @@ foreach ($case in 'classic','ex') {
         Write-Dx9Event 'client-start' @{pid=$proc.Id; frames=$Frames; rounds=$Rounds} $proc.StartTime
         $child = Get-Dx9Child $proc $hostExe
         Write-Dx9Event 'helper-start' @{pid=$child.Id; parent=$proc.Id} $child.StartTime
-        if (!$proc.WaitForExit([int](150000 + 1000 * $Frames * $Rounds))) {
+        $limit = [int](150000 + 1000 * $Frames * $Rounds)
+        if ($Counters) {
+            # Nine resets per round can dominate WARP even with few frames.
+            # Retain a hard bound and stop a stalled run earlier on lack of progress.
+            $limit += 9000 * $Rounds
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $activity = 0
+            $bytes = 0
+            $counterFile = Join-Path $game 'process.csv'
+            while (!$proc.WaitForExit(1000)) {
+                $elapsed = $clock.ElapsedMilliseconds
+                $file = [IO.FileInfo]::new($counterFile)
+                if ($file.Exists -and $file.Length -gt $bytes) {
+                    $bytes = $file.Length
+                    $activity = $elapsed
+                }
+                if ($elapsed -ge $limit -or ($elapsed - $activity) -ge 120000) {
+                    Write-Dx9Event 'client-timeout' @{pid=$proc.Id; elapsed_ms=$elapsed; last_progress_ms=$activity; bytes=$bytes}
+                    throw "D3D9 $case counter run timeout"
+                }
+            }
+        } elseif (!$proc.WaitForExit($limit)) {
             Write-Dx9Event 'client-timeout' @{pid=$proc.Id}
             throw "D3D9 $case test timeout"
         }
@@ -133,7 +154,6 @@ foreach ($case in 'classic','ex') {
                 if ($records[$i] -notmatch "^${cycle},[1-9][0-9]*,${id},[1-9][0-9]*,[1-9][0-9]*,[1-9][0-9]*$") { throw 'Counter identity mismatch' }
                 Write-Host "RAM $case $($records[$i])"
             }
-            Copy-Item (Join-Path $game 'process.csv') (Join-Path (Split-Path -Parent $timeline) "$case.csv")
             $result | Select-Object -Last 3
         } else { $result }
         $proxy | Select-Object -Last 30
@@ -158,6 +178,9 @@ foreach ($case in 'classic','ex') {
                     if (!$owned.WaitForExit(5000)) { throw 'DX9 test cleanup timeout' }
                 }
             } finally { $owned.Dispose() }
+        }
+        if ($Counters -and (Test-Path -LiteralPath (Join-Path $game 'process.csv'))) {
+            Copy-Item (Join-Path $game 'process.csv') (Join-Path (Split-Path -Parent $timeline) "$case.csv")
         }
     }
 }
