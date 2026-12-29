@@ -401,7 +401,7 @@ int main(){
         auto stamp=GetTickCount64();
         auto& meter=LemmyBench222::meter;
         assert(meter.Begin(LemmyBench222::Source::Base,10,false,false,true));
-        meter.Model(meter.Token(),20,true,false,epoch,100,50,0);
+        meter.Model(meter.Token(),20,true,false,epoch,100,50,0,41);
         assert(meter.Start());
         probe.arm();probe.pendingJobInfo.reservation=24;
         Sample row;row.width=100;row.height=50;

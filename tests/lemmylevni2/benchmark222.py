@@ -175,12 +175,12 @@ int main(){
     assert(m.Finish(&s) && s.Summarize().fps==100 && s.run.count==9000);
     assert(m.Begin(Source::Xe,100,true,true,true));
     add(Source::Xe,&m,t,1,2);
-    m.Model(old,t,true,false,1,100,80,0);
+    m.Model(old,t,true,false,1,100,80,0,1);
     assert(!m.Start());
-    m.Model(m.Token(),t,true,true,1,100,80,0);
+    m.Model(m.Token(),t,true,true,1,100,80,0,1);
     assert(m.Start()==t+Settle);
     for(int i=0;i<=1000;++i) {
-        m.Model(m.Token(),t+Settle+10000LL*i,true,true,1,100,80,0);
+        m.Model(m.Token(),t+Settle+10000LL*i,true,true,1,100,80,0,2+i);
         add(Source::Xe,&m,t+Settle+10000LL*i,i%3,1+i%3);
     }
     assert(m.Finish(&s) && s.run.count==1000 && s.run.generated==1000 && !s.run.changed);
@@ -204,30 +204,58 @@ int main(){
     for(unsigned test=0;test<8;test++){
         assert(m.Begin(Source::Base,100,false,false,true));
         auto token=m.Token();
-        m.Model(old,200,true,false,1,100,80,0);
+        m.Model(old,200,true,false,1,100,80,0,1);
         m.Reject(token);
         assert(!m.Start());
-        m.Model(token,300,true,true,1,100,80,0);
+        m.Model(token,300,true,true,1,100,80,0,1);
         assert(m.Start()==300+Settle);
-        m.Model(token,m.Start(),true,true,1,100,80,0);
+        m.Model(token,m.Start(),true,true,1,100,80,0,2);
         if(test==1)m.Reject(token);
-        else m.Model(token,m.Start()+7,test!=2,false,test==3?2:1,test==4?110:100,test==5?40:80,test==6?1:0);
+        else m.Model(token,m.Start()+7,test!=2,false,test==3?2:1,test==4?110:100,test==5?40:80,test==6?1:0,3);
         assert(m.Finish(&s));
         assert(s.run.changed==(test>=1&&test<=6) && s.run.delayed==1);
     }
     // First output followed by silence, or a hole in the middle, is not a valid NR run.
     for(int scenario=0;scenario<4;scenario++) {
         assert(m.Begin(Source::Xe,100,false,false,true));
-        m.Model(m.Token(),t,true,false,2,100,80,1);
+        m.Model(m.Token(),t,true,false,2,100,80,1,1);
         for(int i=0;i<=9000;++i){
             Tick stamp=t+Settle+10000LL*i;
             if(scenario==0 || (scenario==1 && i<2000) || (scenario==2 && (i<2000 || i>2500)))
-                m.Model(m.Token(),stamp,true,i%3==0,2,100,80,1);
+                m.Model(m.Token(),stamp,true,i%3==0,2,100,80,1,2+i);
             add(Source::Xe,&m,stamp,1,2);
         }
         assert(m.Finish(&s));
         assert(s.Summarize().usable==(scenario==0));
     }
+    // Missing early returns, a sparse heartbeat and repeated identities cannot stand in for NR coverage.
+    for(int omit:{0,100,290,301,250,-1,-2,-3,-4}) {
+        assert(m.Begin(Source::Xe,100,false,false,true));
+        auto token=m.Token();
+        m.Model(token,t,true,false,2,100,80,1,1);
+        for(int i=0;i<=9000;++i) {
+            const Tick stamp=t+Settle+10000LL*i;
+            const bool send=omit==250 ? i%250==0 :
+                omit==-1 ? i!=0 : omit==-2 ? i!=9000 : i<2000 || i>=2000+omit;
+            if(send) m.Model(token,stamp,true,i%3==0,2,100,80,1,2+i-unsigned(omit==-3 && i==3000)+unsigned(omit==-4 && i>=3000));
+            add(Source::Xe,&m,stamp,1,2);
+        }
+        assert(m.Finish(&s));
+        auto report=s.Summarize();
+        std::printf("NR omitted=%d intervals=%u confirmed=%u usable=%d\n",omit,report.count,report.validModel,report.usable);
+        std::fflush(stdout);
+        assert(report.count==9000 && report.usable==(omit==0));
+        assert((Text(report).find("Gerçek FPS")!=std::string::npos)==(omit==0));
+    }
+    // Also permit the reverse callback order without inferring the order of the next session.
+    assert(m.Begin(Source::Base,100,false,false,true));
+    m.Model(m.Token(),t,true,false,2,100,80,1,20);
+    for(int i=0;i<=9000;i++){
+        Tick stamp=t+Settle+i*10000LL;
+        add(Source::Base,&m,stamp,0,0);
+        m.Model(m.Token(),stamp,true,true,2,100,80,1,30+i);
+    }
+    assert(m.Finish(&s) && s.Summarize().usable && s.run.lastInput==9030);
     Setup setup{}; setup.source=Source::Base;
     auto changed=setup;
     changed.ghost=true;assert(changed!=setup);changed=setup;

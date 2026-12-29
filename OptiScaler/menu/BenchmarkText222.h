@@ -51,9 +51,11 @@ inline std::string Text(const Report& r)
         line(u8"Kaynak geç başladı veya erken kesildi. Bu kayıt karşılaştırılamaz.");
     if (r.validModel)
         line(u8"Doğrulanmış NR çıktısı %u • Gecikmeli kaynak %u", r.validModel, r.delayed);
+    if (!r.CompleteNR())
+        line(u8"NR kapsamı eksik veya sıra belirsiz. Gerçek girdi %u • Doğrulanmış %u", r.realInputs, r.validModel);
     if (r.unknown)
         line(u8"Üretilen kare sayısı belirsiz olan aralıklar var.");
-    if (!r.usable || r.changed || r.waiting)
+    if (!r.usable || r.changed || r.waiting || !r.CompleteNR())
     {
         line(u8"Geçersiz ölçüm. Kesintisiz aynı sahnede tekrar deneyin.");
         return out;

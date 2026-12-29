@@ -1852,7 +1852,7 @@ struct Context
         gridWatch.Acknowledge(modified && ran && *ran && proof.output == DlssNr::Status222::Output::Current);
         if (bench)
             LemmyBench222::ModelResult(bench, proof.Valid(), proof.output == DlssNr::Status222::Output::Delayed,
-                                        statusTicket, in.width, in.height, unsigned(DlssNr::Status222::Path::Present));
+                                        statusTicket, in.width, in.height, unsigned(DlssNr::Status222::Path::Present), proof.input);
         if (observe) DlssNr::Status222::monitor.Publish(statusTicket, [&] {
             using namespace DlssNr::Status222;
             Sample entry { Path::Present, width, height, modified, realDepth != nullptr, flowValid, foveated, usedF5,

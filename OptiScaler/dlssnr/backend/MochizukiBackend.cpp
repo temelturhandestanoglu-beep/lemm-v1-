@@ -1666,7 +1666,7 @@ void MochizukiBackend::Submitted(ID3D12CommandQueue* q, UINT count, ID3D12Comman
                             Status222::monitor.Publish(v.generation, [&] { return v; });
                             LemmyBench222::ModelResult(observation.bench, v.frame.receipt.Valid(),
                                 v.frame.receipt.output == Status222::Output::Delayed, v.generation, v.frame.width,
-                                v.frame.height, unsigned(v.frame.path));
+                                v.frame.height, unsigned(v.frame.path), v.frame.receipt.input);
                         }
                         else if (observation.bench)
                             LemmyBench222::meter.Reject(observation.bench);

@@ -48,6 +48,14 @@ struct Report
     unsigned p99 = 0, validModel = 0, delayed = 0;
     bool usable = false, needsModel = false, interrupted = false;
     Tick lastModel = 0;
+    Ticket firstInput = 0, lastInput = 0;
+    unsigned realInputs = 0;
+    bool modelFirst = false;
+    bool CompleteNR() const noexcept
+    {
+        return !needsModel || (!interrupted && firstInput && validModel == realInputs &&
+            realInputs == count + 1 && lastInput - firstInput == count && Duration - lastModel <= Break);
+    }
     bool changed = false, dynamic = false, host = false, waiting = false;
     Source kind = Source::Off;
     Tick elapsed = 0, first = 0, finalTime = 0;
@@ -66,7 +74,7 @@ struct Samples
         Report r = run;
         r.usable = r.count >= 100 && !r.changed && !r.waiting && !r.dropped && !r.breaks &&
                    r.first <= Break && Duration - r.finalTime <= Break &&
-                   (!r.needsModel || (r.validModel && !r.interrupted && Duration - r.lastModel <= Break));
+                   r.CompleteNR();
         if (!r.count)
             return r;
         const auto n = (r.count + 99u) / 100u;
@@ -162,13 +170,13 @@ class Meter
     // Before the first valid output, refused frames leave the meter waiting. Once started, a
     // missing source or changed configuration invalidates this run, never a newer one.
     void Model(Ticket id, Tick now, bool valid, bool old, Ticket generationId,
-               unsigned w, unsigned h, unsigned route) noexcept
+               unsigned w, unsigned h, unsigned route, Ticket input) noexcept
     {
         if (!Enter(id)) return;
         auto& r = samples.run;
         if (trackModel)
         {
-            if (!valid || !w || !h || !generationId)
+            if (!valid || !w || !h || !generationId || !input)
                 r.changed |= !r.waiting;
             else
             {
@@ -186,6 +194,17 @@ class Meter
                 {
                     const auto offset = now - Start();
                     r.interrupted |= offset < r.lastModel || offset - r.lastModel > Break;
+                    // A measured source delivers one real callback per input. Its order relative to
+                    // submission depends on the API, but it must remain 1:1 within this session.
+                    // A delayed image is correlated by the input, not the older image it contains.
+                    if (!r.validModel)
+                    {
+                        r.firstInput = input;
+                        r.modelFirst = !r.realInputs;
+                    }
+                    r.interrupted |= input < r.firstInput || input - r.firstInput != r.validModel ||
+                                     r.realInputs != r.validModel + unsigned(!r.modelFirst);
+                    r.lastInput = input;
                     r.lastModel = offset;
                     ++r.validModel;
                     r.delayed += old;
@@ -194,7 +213,7 @@ class Meter
         }
         writing.clear(std::memory_order_release);
     }
-    void Reject(Ticket id) noexcept { Model(id, 0, false, false, 0, 0, 0, 0); }
+    void Reject(Ticket id) noexcept { Model(id, 0, false, false, 0, 0, 0, 0, 0); }
 
     void Add(Ticket id, Source kind, const void* producer, Tick now, int extra, unsigned target) noexcept
     {
@@ -221,6 +240,13 @@ class Meter
             }
             else
             {
+                if (trackModel)
+                {
+                    if (!r.realInputs && !r.validModel)
+                        r.modelFirst = false;
+                    r.interrupted |= r.validModel != r.realInputs + unsigned(r.modelFirst);
+                    ++r.realInputs;
+                }
                 const auto dt = now - last;
                 if (last && dt > Break)
                     ++r.breaks;
@@ -288,9 +314,9 @@ inline void GamePresent(const void* producer, unsigned api) noexcept
 }
 
 inline void ModelResult(Ticket id, bool valid, bool delayed, Ticket epoch,
-                        unsigned width, unsigned height, unsigned path) noexcept
+                        unsigned width, unsigned height, unsigned path, Ticket input) noexcept
 {
     if (id)
-        meter.Model(id, Now(), valid, delayed, epoch, width, height, path);
+        meter.Model(id, Now(), valid, delayed, epoch, width, height, path, input);
 }
 } // namespace LemmyBench222
