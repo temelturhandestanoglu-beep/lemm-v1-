@@ -175,38 +175,71 @@ static UINT Order(Warp214::Gpu& g)
     return frames;
 }
 
+// A direct reference must finish before the independent replay starts. In particular, a
+// descriptor rewritten after Close must only belong to the replay. Order above still records
+// the real match and the following guards together in a single command list.
+static std::vector<unsigned char> Capture(Warp214::Gpu& g, ID3D12Resource* image, UINT width, UINT height,
+                                          Guard* late = nullptr, ID3D12Resource* verified = nullptr)
+{
+    if (!image || image->GetDesc().Format != DXGI_FORMAT_R16G16B16A16_FLOAT ||
+        image->GetDesc().Width != width || image->GetDesc().Height != height)
+        Fail("missing FP16 tone output or wrong extent");
+    ComPtr<ID3D12DebugCommandList> debug;
+    Warp214::Check(g.cmd.As(&debug), "tone debug list");
+    if (!debug->AssertResourceState(image, 0, shown))
+        Fail("tone output was not returned to both shader-read states");
+    Warp214::Readback rb;
+    g.Record(g.cmd.Get(), image, shown, rb);
+    if (!debug->AssertResourceState(image, 0, shown))
+        Fail("tone readback did not restore both shader-read states");
+
+    const auto ticket = g.value + 1;
+    if (late)
+    {
+        Warp214::Check(g.cmd->Close(), "Close late tone list");
+        late->RebindFrame(verified);
+        ID3D12CommandList* lists[] = { g.cmd.Get() };
+        g.queue->ExecuteCommandLists(1, lists);
+        g.Wait();
+        ++g.validated;
+        g.Messages();
+        g.uploads.clear();
+        Warp214::Check(g.allocator->Reset(), "late tone allocator reset");
+        Warp214::Check(g.cmd->Reset(g.allocator.Get(), nullptr), "late tone list reset");
+    }
+    else
+        g.Run();
+    if (g.value != ticket || g.fence->GetCompletedValue() != ticket)
+        Fail("tone capture crossed its submission boundary");
+    return g.Bytes(rb);
+}
+
 static UINT Routes(Warp214::Gpu& g)
 {
     UINT frames = 0;
+    const auto start = g.validated;
     for (auto format : { DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM })
     {
         Pair p(g, 259, 131, format), other(g, 259, 131, format);
         Guard direct(g.device.Get()), late(g.device.Get());
         for (UINT i = 0; i < 10; ++i)
         {
+            std::printf("tone routes format=%u frame=%u reference ticket=%llu\n", UINT(format), i, g.value + 1);
+            std::fflush(stdout);
             p.Load(g, i);
-            other.Load(g, i + 5, 91); // the frame of another moment, bound while the list is recorded
             Guard::Settings s;
             s.levelMatch = .75f;
             auto* a = direct.Record(g.cmd.Get(), p.frame.Get(), p.answer.Get(), p.w, p.h, s, false, false);
+            const auto reference = Capture(g, a, p.w, p.h);
+            std::printf("tone routes format=%u frame=%u late ticket=%llu\n", UINT(format), i, g.value + 1);
+            std::fflush(stdout);
+            other.Load(g, i + 5, 91); // the frame of another moment, bound while the list is recorded
             s.lateReference = true;
             auto* b = late.Record(g.cmd.Get(), other.frame.Get(), p.answer.Get(), p.w, p.h, s, false, false);
-            Warp214::Readback ra, rb;
-            g.Record(g.cmd.Get(), a, shown, ra);
-            g.Record(g.cmd.Get(), b, shown, rb);
-            Warp214::Check(g.cmd->Close(), "Close");
             const bool missing = i % 3 == 2;
-            late.RebindFrame(missing ? nullptr : p.frame.Get());
-            ID3D12CommandList* lists[] = { g.cmd.Get() };
-            g.queue->ExecuteCommandLists(1, lists);
-            g.Wait();
-            g.Messages();
-            g.uploads.clear();
-            Warp214::Check(g.allocator->Reset(), "allocator reset");
-            Warp214::Check(g.cmd->Reset(g.allocator.Get(), nullptr), "list reset");
-            const auto bytes = g.Bytes(rb);
+            const auto bytes = Capture(g, b, p.w, p.h, &late, missing ? nullptr : p.frame.Get());
             if (!missing)
-                Same(g.Bytes(ra), bytes, p.w, "late reference, frame " + std::to_string(i));
+                Same(reference, bytes, p.w, "late reference, frame " + std::to_string(i));
             else
                 for (size_t q = 0; q < p.n.size(); ++q)
                 {
@@ -223,12 +256,15 @@ static UINT Routes(Warp214::Gpu& g)
             ++frames;
         }
     }
+    if (frames != 20 || g.validated - start != 2 * frames)
+        Fail("expected 20 independently fenced direct and late pairs");
     return frames;
 }
 
 static UINT Extent(Warp214::Gpu& g)
 {
     UINT frames = 0;
+    const auto start = g.validated;
     ToneMatch kept(g.device.Get());
     const struct
     {
@@ -245,17 +281,20 @@ static UINT Extent(Warp214::Gpu& g)
             kept.Idle();
         ToneMatch fresh(g.device.Get());
         const UINT w = st.w - st.cutX, h = st.h - st.cutY;
+        std::printf("tone extent step=%u %ux%u kept ticket=%llu\n", i, w, h, g.value + 1);
+        std::fflush(stdout);
         auto* a = kept.Record(g.cmd.Get(), p.frame.Get(), p.answer.Get(), w, h, 1.f, false);
+        const auto keptBytes = Capture(g, a, w, h);
+        std::printf("tone extent step=%u %ux%u fresh ticket=%llu\n", i, w, h, g.value + 1);
+        std::fflush(stdout);
         auto* b = fresh.Record(g.cmd.Get(), p.frame.Get(), p.answer.Get(), w, h, 1.f, false);
         if (a == p.answer.Get() || b == p.answer.Get() || a->GetDesc().Width != w || a->GetDesc().Height != h)
             Fail("wrong output size " + kept.Error() + fresh.Error());
-        Warp214::Readback ra, rb;
-        g.Record(g.cmd.Get(), a, shown, ra);
-        g.Record(g.cmd.Get(), b, shown, rb);
-        g.Run();
-        Same(g.Bytes(ra), g.Bytes(rb), w, "extent step " + std::to_string(i));
+        Same(keptBytes, Capture(g, b, w, h), w, "extent step " + std::to_string(i));
         ++frames;
     }
+    if (frames != 12 || g.validated - start != 2 * frames)
+        Fail("expected 12 independently fenced kept and fresh pairs");
     return frames;
 }
 
@@ -348,10 +387,15 @@ int main()
 {
     Warp214::Gpu g;
     g.Init(true, true);
-    Hook(g.device.Get());
+    if (!g.debugLayer || !g.gpuBased || !g.info)
+        Fail("tone comparison requires the debug layer and verified GPU validation");
     Off(g);
-    const UINT order = Order(g), routes = Routes(g), extent = Extent(g), faults = Faults(g);
+    const UINT order = Order(g), routes = Routes(g), extent = Extent(g);
+    Hook(g.device.Get()); // only fault injection needs the test device callbacks
+    const UINT faults = Faults(g);
     g.Messages();
+    if (order != 72 || faults != 42 || g.validated != 306)
+        Fail("incomplete tone validation coverage");
     std::printf("PASS tone match WARP: %u frames with other guards, %u late or missing references, %u sizes and idle "
                 "spans, %u failures, %s\n",
                 order, routes, extent, faults, g.Mode());
