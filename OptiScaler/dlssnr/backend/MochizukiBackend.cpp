@@ -1042,6 +1042,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     {
         // A second Evaluate on the list that already carries this frame's job (DlssNrPreUpscale, DualFeature).
         // The frame keeps its NR, so neither the frame id nor the history moves.
+        if (frame.duplicateEvaluation)
+            *frame.duplicateEvaluation = true;
         return nullptr;
     }
     // Every other decline before PrepareFrame is a frame without NR. frameId does not advance for it, so the history
@@ -1076,6 +1078,8 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
                                frame.jitterY == lf.jitterY && (jittered || (lf.interval && elapsed * 2 < lf.interval));
         if (sameFrame)
         {
+            if (frame.duplicateEvaluation)
+                *frame.duplicateEvaluation = true;
             if (!repeatLogged)
             {
                 repeatLogged = true;

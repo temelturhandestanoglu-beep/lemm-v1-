@@ -1334,16 +1334,21 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     ID3D12Resource* replacement = nullptr;
     bool dualHaloApplied = false;
     in.dualHaloApplied = &dualHaloApplied;
+    bool duplicate = false;
+    in.duplicateEvaluation = &duplicate;
     // #503 samples the game's original guides after NR. A guessed/padded render extent, warped
     // input, stale crop or reset cannot seed it. Keep the runtime's own depth routing unchanged.
     bool ghost503Ready = false;
     const bool ghost503Enabled = mochizuki && cfg.MochizukiGhost503.value_or_default();
+    const auto independentDepth = [&] { return f.depth && f.depth != f.colour && f.depth != f.motion; };
+    const auto currentMotion = [&] {
+        return renderWidth && renderHeight && haveFlags && f.motion && scaleXKnown && scaleYKnown &&
+               f.motionScaleX && f.motionScaleY && (afterUpscale ? f.postMotionConfirmed :
+                   (flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared);
+    };
     if (ghost503Enabled && cfg.MochizukiTemporal.value_or_default() && cfg.MochizukiInt4.value_or_default() &&
         cfg.MochizukiUseDepth.value_or_default() && cfg.MochizukiApplyModel.value_or_default() &&
-        renderWidth && renderHeight && haveFlags && !foveated && !continuity.keep && !f.reset && f.motion &&
-        f.depth && f.depth != f.colour && f.depth != f.motion && scaleXKnown && scaleYKnown &&
-        f.motionScaleX && f.motionScaleY && (afterUpscale ? f.postMotionConfirmed :
-            (flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared))
+        !foveated && !continuity.keep && !f.reset && independentDepth() && currentMotion())
         in.ghost503Ready = &ghost503Ready;
     if (!continuity.keep || in.continuityCrop)
     {
@@ -1409,19 +1414,18 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     const float stabilizerStrength = cfg.MochizukiStabilizerStrength.value_or_default();
     if (ghost503Enabled)
         DlssNr::Status222::monitor.Cover(statusTicket, false, boil->LastCompleted());
-    if (bench || DlssNr::Status222::monitor.Wanted())
+    if (!duplicate && (bench || DlssNr::Status222::monitor.Wanted()))
     {
         using namespace DlssNr::Status222;
         Sample entry { afterUpscale ? Path::After : Path::Before, f.width, f.height, replacement != nullptr,
-                       f.depth != nullptr, f.motion && (afterUpscale ? f.postMotionConfirmed : (scaleXKnown && scaleYKnown && haveFlags &&
-                           ((flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared))), foveated, false, ghost503Enabled,
+                       independentDepth(), currentMotion(), foveated, false, ghost503Enabled,
                        in.ghost503Ready != nullptr, ghost503Ready, boil->GhostActive(), boil->GhostHistory(),
                        boil->GhostActive() && boilStrength > 0, runSerial };
         entry.personMaskUntil = personMaskUntil;
         entry.personModel = personModel;
         entry.barriers = Blockers(cfg.MochizukiTemporal.value_or_default(), cfg.MochizukiApplyModel.value_or_default(),
             cfg.MochizukiInt4.value_or_default(), cfg.MochizukiUseDepth.value_or_default(), continuity.keep,
-            f.reset, boil->GhostFailed(), false);
+            f.reset, boil->GhostFailed(), !haveFlags);
         entry.Confirm({ replacement ? Output::Recorded : Output::Failed });
         entry.fenceValue = boil->GhostTicket();
         View view { entry, GetTickCount64(), statusTicket };

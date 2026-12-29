@@ -45,6 +45,8 @@ struct Frame
     bool* dualHaloApplied = nullptr;
     // Optional opt-in for #503. The pointer is local to this synchronous Record, never a queued job.
     bool* ghost503Ready = nullptr;
+    // A duplicate Evaluate shares the pending job. It is not a second failed measurement.
+    bool* duplicateEvaluation = nullptr;
     // Only the #503 filter copy sets this. The DX11 source DSV's storage can change
     // while the converted guide remains R32_FLOAT. Zero means no DX11 conversion.
     UINT depthSourceFormat = 0;

@@ -21,6 +21,7 @@ def cut(text, start, end):
 assert host.index('api->table.PrepareFrame(') < host.index('*frame.ghost503Ready =') < host.index(
     'return RecordProducer(cmd, job.handle')
 assert runtime.index('job->private_output = s->result;') < runtime.index('job->current_silver =')
+assert 'if (!duplicate && (bench || DlssNr::Status222::monitor.Wanted()))' in bridge
 assert bridge.index('in.ghost503Ready =') < bridge.index('replacement = b->Record(') < bridge.index('boil->Record(')
 assert present.index('cmd->CopyResource(depth.Get(), realDepth);') < present.index('in.ghost503Ready =') < present.index(
     'result = mochizuki->Record(') < present.index('boil.Record(')
@@ -36,6 +37,9 @@ parts = {
     'RESULT': cut(host, '    if (frame.ghost503Ready)\n', '\n#endif'),
     'SR': cut(bridge, '    bool ghost503Ready = false;', '    if (!continuity.keep || in.continuityCrop)'),
     'PRESENT': cut(present, '        bool ghost503Ready = false;', '        bool refusedConsumer ='),
+    'SAMELIST': cut(host, '    if (sameList)\n', '    // Every other decline'),
+    'SAMEFRAME': cut(host, '        if (sameFrame)\n', '        // A submission on another thread'),
+    'GUIDES': cut(bridge[bridge.index('Sample entry {'):], 'replacement != nullptr,', ', foveated, false, ghost503Enabled'),
     'TERMINAL': cut(present, '            in.frameReuseEligible = flowValid', '            DlssNr::Perf212::Scope record212'),
 }
 
@@ -92,6 +96,8 @@ struct Config {
 struct Trial {
     struct Filter { bool failed=false; bool GhostFailed() const {return failed;} } boil;
     bool depthDirectionKnown=true, gridTransition=false;
+    bool duplicate = false;
+    bool depthOK = false, motionOK = false;
     Session session;
     Key key;
     Frame f{&colour,&motion,&depth};
@@ -119,10 +125,25 @@ struct Trial {
     }
     static uint32_t legacyFeatures() { return MOCHIZUKI_NR_FEATURE_FRAME_REUSE; }
     uint32_t (*getFeatures)() = nullptr;
+    void* repeat(bool sameList, bool sameFrame) {
+        Frame frame=f;
+        frame.duplicateEvaluation=&duplicate;
+        [[maybe_unused]] bool repeatLogged=false;
+        auto SetStatus=[](const char*){};
+#define LOG_INFO(...)
+@SAMELIST@
+@SAMEFRAME@
+#undef LOG_INFO
+        return &f;
+    }
     bool sr() {
         Frame in=f;
         const auto& cfg=*Config::Instance();
 @SR@
+        bool* replacement = &ghost503Ready;
+        struct {bool result,depth,motion;} reported { @GUIDES@ };
+        depthOK=reported.depth;
+        motionOK=reported.motion;
         return allowed(in);
     }
     bool present(bool current) {
@@ -199,7 +220,16 @@ int main() {
     t.foveated=true; assert(!t.sr()); t.foveated=false;
     t.continuity.keep=true; assert(!t.sr()); t.continuity.keep=false;
     t.afterUpscale=true; assert(!t.sr()); t.f.postMotionConfirmed=true; assert(t.sr());
-    t.renderWidth=0; assert(!t.sr());
+    t.renderWidth=0; assert(!t.sr() && !t.motionOK);
+    t.renderWidth=1920; t.f.motionScaleX=0; assert(!t.sr() && !t.motionOK);
+    t.f.motionScaleX=1; t.f.depth=t.f.motion; assert(!t.sr() && !t.depthOK);
+    t.f.depth=t.f.colour; assert(!t.sr() && !t.depthOK);
+    t.f.depth=&depth; assert(t.sr() && t.depthOK && t.motionOK);
+    for(int i=0;i<3;i++) {
+        Trial repeated;
+        assert((repeated.repeat(i==1,i==2)==nullptr)==(i>0));
+        assert(repeated.duplicate==(i>0));
+    }
     std::puts("PASS #503 x64 old/new jobs, actual model and fallback, temporal history, real depth, SR and Present");
 }
 '''
