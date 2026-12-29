@@ -3,6 +3,12 @@ on:
   push:
     branches: ['work/lemmylevni-2.1.22']
   workflow_dispatch:
+    inputs:
+      extra_seeds:
+        description: 'Ek denetim tohumları (0–3)'
+        type: choice
+        options: ['0', '1', '2', '3']
+        default: '0'
 permissions:
   contents: read
 concurrency:
@@ -138,7 +144,7 @@ jobs:
           bash tests/dark219.sh
   testler:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
@@ -235,6 +241,18 @@ jobs:
           set -euo pipefail
           python3 -IB tests/lab222/ghost_cost.py
           python3 -IB tests/lab222/fps/test_measure.py
+      - name: Three audit scopes and negative evidence controls
+        env:
+          EXTRA_SEEDS: ${{ inputs.extra_seeds || '0' }}
+        run: |
+          set -euo pipefail
+          python3 -IB tools/denetim.py kapsamli --ek "$EXTRA_SEEDS" --out "$RUNNER_TEMP/audit"
+          python3 -IB tests/lemmylevni2/denetim_kapi.py "$RUNNER_TEMP/audit"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: denetim-222
+          path: ${{ runner.temp }}/audit
+          if-no-files-found: error
       - name: Start and exit of the process, settings read under the names they are saved by (previous package red)
         run: |
           set -euo pipefail
