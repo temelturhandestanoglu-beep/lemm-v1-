@@ -129,16 +129,14 @@ class MochizukiBackend final : public Host
     ID3D12Resource* Record(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&, const AmdPreSr::Settings&) override;
     bool CanKeepNetwork(ID3D12CommandQueue*) override;
     bool PendingGameList() const noexcept { return pendingList.load(std::memory_order_acquire) != nullptr; }
-    // Query only a live reservation. A concurrent submission falls back to Record's ordinary recheck.
+    // Only AmdBridge::Run under frameMutex, also this SR instance's sole Record caller.
+    // FinishRecord release-publishes the list after reserving the job and populating lastFrame.
+    // Submit and recycle can clear the list, never change lastFrame. Snapshot once so a busy
+    // submitter cannot make the same pending Evaluate look like a new frame at the warp gate.
     bool PendingDuplicate(ID3D12CommandList* list, const AmdPreSr::Frame& input) const
     {
-        if (!PendingGameList())
-            return false;
-        std::unique_lock lock(jobMutex, std::try_to_lock);
-        // FinishRecord publishes lastFrame under this mutex. A new frame cannot overwrite it until
-        // the pending job is retired or cancelled under the same mutex.
-        return lock && pendingJobInfo.job && pendingJobInfo.cmd && pendingJobInfo.reservation &&
-               (pendingJobInfo.cmd == list || lastFrame.Matches(input, GetTickCount64() - lastFrame.tick));
+        auto* active = pendingList.load(std::memory_order_acquire);
+        return list && active && (active == list || lastFrame.Matches(input, GetTickCount64() - lastFrame.tick));
     }
     // Set by the synchronous Record on this thread only. An older status snapshot or a
     // different game's Present path must not classify an ordinary refusal as startup.

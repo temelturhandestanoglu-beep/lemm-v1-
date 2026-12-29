@@ -280,9 +280,32 @@ bool discarded(bool release) {
 // The exact pending job, not the texture pointer or the age of the list, owns the post-passes.
 void lateAndInterrupted() {
     Trial t;
+    assert(!t.backend.PendingDuplicate(&t.list,t.f));
+    t.f.jitterX=0;
+    t.run(&t.list);
+    assert(t.backend.PendingDuplicate(&t.list,t.f));
+    assert(!t.backend.PendingDuplicate(&t.second,t.f)); // first input, unknown cadence
+    t.submit(&t.list);
+    t.f.jitterX=.25f;
     t.run(&t.list);
     auto* job=t.backend.pendingJobInfo.job;
+    assert(!t.backend.PendingDuplicate(nullptr,t.f));
     assert(t.backend.PendingDuplicate(&t.second,t.f));
+    // Contending with the submitting thread must not turn a duplicate into a missing
+    // frame on a route that cannot record another warp while its predecessor is live.
+    std::atomic<bool> hold{true}, locked{false};
+    std::thread submitter([&]{
+        std::lock_guard lock(t.backend.jobMutex);
+        locked=true;
+        while(hold)std::this_thread::yield();
+    });
+    while(!locked)std::this_thread::yield();
+    const auto serial=t.runSerial;
+    assert(t.backend.PendingDuplicate(&t.list,t.f) && t.backend.PendingDuplicate(&t.second,t.f));
+    t.run(&t.second,true);
+    hold=false;
+    submitter.join();
+    assert(t.runSerial==serial && t.filter.Active());
     const auto before=counters;
     ID3D12Resource fresh;
     t.f.colour=&fresh;
@@ -293,10 +316,10 @@ void lateAndInterrupted() {
         assert(t.backend.pendingJobInfo.job==job && !t.filter.Active());
         assert(!t.stable.idle && !t.partition.idle && t.stable.invalid && t.partition.invalid);
     }
-    assert(counters.dispatch==before.dispatch && !t.q.last);
+    assert(counters.dispatch==before.dispatch && t.q.last==1);
     t.submit(&t.list);
     t.run(&t.second);
-    assert(!t.second.history && !t.stable.kept && !t.partition.kept);
+    assert(!t.second.history && t.stable.kept==1 && t.partition.kept==1);
     t.submit(&t.second);
     t.run(&t.list);assert(t.list.history);t.submit(&t.list);
     t.backend.refuse=true;
