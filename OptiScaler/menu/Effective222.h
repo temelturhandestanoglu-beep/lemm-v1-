@@ -172,7 +172,7 @@ inline void Draw(Config& c, State& state, bool basic)
         if (!c.MochizukiTemporal.value_or_default()) reasons |= TemporalOff;
         if (!c.MochizukiApplyModel.value_or_default()) reasons |= ModelOff;
         if (!c.MochizukiUseDepth.value_or_default()) reasons |= DisabledDepth;
-        if (!silver) reasons |= NoSilver;
+        if (!silver || (confirmed && !n.optimized)) reasons |= NoSilver;
         if (reasons & TemporalOff) warn(T("Enable temporal history for #503.",u8"#503 için Zamansal geçmişi açın."));
         if (reasons & DirectionUnknown) warn(T("#503 depth direction unverified.",u8"#503 derinlik yönü doğrulanamadı."));
         if (reasons & Cut) warn(T("#503 history reset or scene cut.",u8"#503 geçmiş sıfırlaması veya sahne kesimi."));
@@ -181,7 +181,7 @@ inline void Draw(Config& c, State& state, bool basic)
         if (reasons & Delayed) warn(T("#503 needs the current frame.",u8"#503 güncel kare gerektirir."));
         if (reasons & Bypassed) warn(T("Original input passed through.",u8"Özgün girdi doğrudan geçirildi."));
         if (reasons & Busy) warn(T("#503 commands unavailable for this frame.",u8"Bu karede #503 komutu kaydedilemedi."));
-        if ((reasons & NoSilver) || (confirmed && !n.optimized)) warn(T("#503 requires Silver Optimized.",u8"#503 için Silver Optimized gerekir."));
+        if (reasons & NoSilver) warn(T("#503 requires Silver Optimized.",u8"#503 için Silver Optimized gerekir."));
         if (reasons & (DisabledDepth | MissingDepth))
             warn(T("#503 needs real depth.",u8"#503 gerçek derinlik bekliyor."));
         if (reasons & (ModelOff | NoResult))
@@ -190,9 +190,9 @@ inline void Draw(Config& c, State& state, bool basic)
         if (reasons & Warped) warn(T("#503 blocked by foveation.",u8"Merkez ağırlıklı çözünürlük #503'ü engelliyor."));
         if (reasons == Unconfirmed) warn(T("#503 was not accepted.",u8"#503 kabul edilmedi."));
         if (reasons == Unverified) warn(T("NR source unverified.",u8"NR kaynak karesi doğrulanamadı."));
-        if (reasons == Pending) warn(T("#503 waiting for a verified frame.",u8"#503 doğrulanmış kare bekliyor."));
+        if (reasons == Pending || (!reasons && !confirmed)) warn(T("#503 waiting for a verified frame.",u8"#503 doğrulanmış kare bekliyor."));
         if (reasons == FirstFrame) warn(T("#503 initializing history.",u8"#503 geçmişi hazırlanıyor."));
-        if (!reasons) warn(f.combined ? "#503 + Boiling" : "#503");
+        if (!reasons && confirmed) warn(f.combined ? "#503 + Boiling" : "#503");
     }
     if (nr && v.valid && more)
     {

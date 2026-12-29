@@ -173,6 +173,34 @@ int main(){
    }
  }
  MenuLocale::code="en";c.MochizukiTemporal=true;
+ // The sampled frame and the network poll are asynchronous. A fresh #503 command cannot
+ // imply an active filter if the model is incompatible or its feedback is no longer usable.
+ {
+   auto active=s;
+   active.requested=active.eligible=active.accepted=active.recorded=active.history=active.combined=true;
+   active.Confirm(Result(true,true,false,51,51,51,0));
+   tick+=250;
+   monitor.Read(tick);
+   monitor.Publish(epoch,[&]{return View{active,tick};});
+   for(auto locale:{"en","tr"})for(bool basic:{true,false}){
+     MenuLocale::code=locale;
+     const auto pending=locale[0]=='e'?"#503 waiting for a verified frame.":"#503 doğrulanmış kare bekliyor.";
+     const auto check=[&](Network model,const char* expected){
+       monitor.Observe(model);
+       const auto output=draw(basic);
+       contains(output,expected);
+       assert(output.find("#503 + Boiling")==output.npos);
+     };
+     check({epoch,tick,120,0},locale[0]=='e'?"#503 requires Silver Optimized.":"#503 için Silver Optimized gerekir.");
+     check({epoch,tick-1000,120,1},pending);
+     check({epoch,tick,0,1},pending);
+     check({epoch,tick,120,1,0,0,0,0,true,false},pending);
+     check({epoch,tick,120,1,0,0,0,0,false,true},pending);
+     monitor.Observe({epoch,tick-999,120,1});
+     contains(draw(basic),"#503 + Boiling");
+   }
+   MenuLocale::code="en";
+ }
  // Game DLSSG can select the OpenFG provider without changing its input to NvngxFG.
  for(auto input:{FGInput::NvngxFG,FGInput::DLSSG}){
     c.FGInput=input;c.FGOutput=FGOutput::DLSSG;c.FGNvngxReplacement=FGNvngxReplacement::OpenFG;
