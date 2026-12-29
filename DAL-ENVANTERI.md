@@ -16,6 +16,12 @@ Arşivin SHA-256 özeti `5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f
 
 [Denetim ve kapsam](evidence/2.1.22/README.md) · [Yedi uyumluluk maddesi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22/YEDI.md)
 
+### Geçici derleme dosyaları
+
+[GitHub bakım koşusu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52562263059/job/162632305236) 2.1.22 çalışma dalındaki 17 başarısız koşudan kalan 49 geçici derleme dosyasını kaldırdı. Toplam boyut 3.484.053.599 bayt. Her dosya için ad, kimlik, boyut, kaynak kaydı ve SHA-256 doğrulandı. Aynı türdeki daha yeni çıktıların başarılı 52541181277 koşusunda bulunduğu kontrol edildi. Son liste yeniden okundu.
+
+[Silinen dosyalar ve korunan karşılıkları](evidence/2.1.22/gecici-dosyalar.tsv) yalnızca derleme, çalışma zamanı ve geliştirme ara dosyalarını kapsar. Hiçbir dal, etiket, sürüm, tam kurulum, araştırma veya test günlüğü silinmedi.
+
 ### Konuya göre çalışmalar
 
 | Konu | Uygulama ve deney kayıtları |

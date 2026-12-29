@@ -178,3 +178,9 @@ Tohum `223223` · Codex, bağımsız ölçüm ve kurulum incelemesi
 SHA256SUMS.txt özeti `244c68677e29b20adddaeda438fd06546c4296a219a3157c4e3b91fbf3ad56b1`
 
 [Kod ve önceki bulgular](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22/README.md) · [Sekiz düzeltme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22/SEKIZ.md) · [Oturum ve ölçüm](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22/OTURUM-VE-OLCUM.md) · [Yedi madde](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22/YEDI.md)
+
+## Geçici derleme dosyaları
+
+[GitHub bakım koşusu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52562263059/job/162632305236) 2.1.22 çalışma dalındaki 17 başarısız koşudan kalan 49 geçici derleme dosyasını kaldırdı. Toplam boyut 3.484.053.599 bayt. Her dosya için ad, kimlik, boyut, kaynak kaydı ve SHA-256 doğrulandı. Aynı türdeki daha yeni çıktıların başarılı 52541181277 koşusunda bulunduğu kontrol edildi. Son liste yeniden okundu.
+
+[Silinen dosyalar ve korunan karşılıkları](gecici-dosyalar.tsv) yalnızca derleme, çalışma zamanı ve geliştirme ara dosyalarını kapsar. Hiçbir dal, etiket, sürüm, tam kurulum, araştırma veya test günlüğü silinmedi.
