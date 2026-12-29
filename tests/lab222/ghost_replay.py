@@ -33,6 +33,11 @@ def fuse():
     boil=boil[:start]+boil[end:]
     boil=once(boil,'RWTexture2D<float4> nextIn:register(u2);','')
     boil=once(boil,'RWTexture2D<float2> nextChange:register(u3);','')
+    # Do not expand the two nested sampling kernels in the combined test shader.
+    # Keep visited texels, FP order and arithmetic identical to the Filter reference.
+    for index in ('j','i','b','a'):
+        token='for(int '+index+'='
+        boil=once(boil,token,'[loop] '+token)
     ghost = literal('GhostShader503', 'Ghost503')
     helpers = ghost[ghost.index('bool inside503'):ghost.index('[numthreads')]
     apply = ghost[ghost.index('    if (inside503(p))'):ghost.index('    Output[p]=value;')]
