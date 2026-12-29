@@ -50,6 +50,7 @@ jobs:
           /usr/bin/python3 -B tests/lab222/repro223.py
           /usr/bin/python3 -B tests/lab222/fixture_vk223.py
           /usr/bin/python3 -B tests/lab222/detail223.py
+          /usr/bin/python3 -B tests/lab222/frames223.py
   trafik:
     runs-on: ubuntu-24.04
     timeout-minutes: 35

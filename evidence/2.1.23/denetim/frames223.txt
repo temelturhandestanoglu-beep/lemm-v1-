@@ -1,0 +1,1 @@
+PASS exact controls, no percentages for masks alone, 20 invalid capture sets rejected
