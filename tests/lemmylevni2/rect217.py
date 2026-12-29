@@ -6,16 +6,20 @@ fixture = runpy.run_path(str(Path(__file__).with_name("streamline_cronos.py")))
 extract = fixture["extract"]
 counter = fixture["COUNTER"]
 cpp = fixture["CPP"]
-# Before EvaluateState the backend flag is global. After matrix extraction the camera
-# value belongs to a ring slot, so a future token must not reinterpret older slots.
+# Resolve before both EvaluateState calls. The XeFG far plane still belongs to the
+# current ring slot, so a later token must never reinterpret an older slot.
 flags = extract("        if (config->FGAsync.value_or_default())", "        if (config->FGXeFGDepthInverted")
-camera = extract("        infiniteDepth = false;", "        fgOutput->SetJitter(")
+camera = extract("        fgOutput->SetCameraValues(frustum.", "        fgOutput->SetJitter(")
 setter = counter[counter.index("void IFGFeature::SetCameraValues("):counter.index("void IFGFeature::SetCameraData(")]
-assert cpp.index(flags) < cpp.index("state.currentFG->EvaluateState(") < cpp.index("loadCameraMatrix();") < cpp.index(camera)
+assert "CameraProjection::Resolve(" in flags
+for output in ("currentFG", "currentVkFG"):
+    assert cpp.index(flags) < cpp.index(f"state.{output}->EvaluateState(") < cpp.index(camera)
 
 test = r"""
 #include <cmath>
 #include <limits>
+#include "../../framegen/CameraProjection.h"
+namespace sl { enum class Boolean { eFalse,eTrue }; }
 struct Camera {
     float _cameraNear[4]{}, _cameraFar[4]{}, _cameraVFov[4]{}, _cameraAspectRatio[4]{}, _meterFactor[4]{};
     int slot=0;
@@ -24,7 +28,6 @@ struct Camera {
 };
 @SETTER@
 struct Constants {
-    bool infiniteDepth=false;
     Camera stored;
     enum FG_Flags { Async=1, InfiniteDepth=2 };
     bool submit(int slot, float nearValue, float farValue) {
@@ -33,8 +36,12 @@ struct Constants {
         struct { Config::Flag FGAsync; } cfg;
         auto* config=&cfg;
         struct { unsigned flags=0; } fgConstants;
+        struct {
+            float cameraNear,cameraFar,cameraFOV=1.0f,cameraAspectRatio=1.5f;
+            float cameraViewToClip[4][4]{};
+            sl::Boolean orthographicProjection=sl::Boolean::eFalse;
+        } data{nearValue,farValue};
         @FLAGS@
-        struct { float cameraNear,cameraFar,cameraFOV=1.0f,cameraAspectRatio=1.5f; } data{nearValue,farValue};
         auto* fgOutput=&stored;
         stored.slot=slot;
         @CAMERA@
@@ -60,15 +67,21 @@ int main() {
         }
     }
     s.activeFgOutput=FGOutput::Other;
+    // Non-XeFG uses a finite placeholder plus this frame's infinite flag.
+    // Exercise both edges, including reuse of the original infinite slot.
     Constants other;
-    assert(!other.submit(0,0.25f,0.f) && other.stored._cameraFar[0]==1.25f);
-    assert(other.submit(1,0.25f,1200.f) && other.stored._cameraFar[1]==1200.f);
+    assert(other.submit(0,0.25f,0.f) && other.stored._cameraFar[0]==1.25f);
+    assert(!other.submit(1,0.25f,1200.f) && other.stored._cameraFar[1]==1200.f);
+    assert(!other.submit(0,0.25f,1200.f) && other.stored._cameraFar[0]==1200.f);
+    assert(other.submit(1,0.25f,0.f) && other.stored._cameraFar[1]==1.25f);
     s.activeFgOutput=FGOutput::XeFG;
     s.currentFG=nullptr;
     s.currentVkFG=&s.fg;
     Constants vk;
-    assert(!vk.submit(0,0.5f,0.f) && vk.stored._cameraFar[0]==1.5f);
-    assert(vk.submit(1,0.5f,1600.f) && vk.stored._cameraFar[1]==1600.f);
+    assert(vk.submit(0,0.5f,0.f) && vk.stored._cameraFar[0]==1.5f);
+    assert(!vk.submit(1,0.5f,1600.f) && vk.stored._cameraFar[1]==1600.f);
+    assert(!vk.submit(0,0.5f,1600.f) && vk.stored._cameraFar[0]==1600.f);
+    assert(vk.submit(1,0.5f,0.f) && vk.stored._cameraFar[1]==1.5f);
     s.currentFG=&s.fg;
     s.currentVkFG=nullptr;
 

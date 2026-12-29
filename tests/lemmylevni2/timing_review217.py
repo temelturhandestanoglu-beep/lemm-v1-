@@ -1210,6 +1210,10 @@ for file, (before, after, edits) in REVIEW_221.items():
 
 
 def undo_additions222(records):
+    camera = b"100644 blob 9cec7214ff308d898793d36548867c9c250490ec\tOptiScaler/framegen/CameraProjection.h\0"
+    if records.count(camera) != 1:
+        raise ValueError("Missing or modified 2.1.22 camera projection helper")
+    records = records.replace(camera, b"")
     # Validate the complete new routing table before comparing pre-existing timing paths.
     route = (b"100644 blob d899434b121875cf600068127a9bc9ccda4d02bb\t"
              b"OptiScaler/framegen/openfg/OpenFG_Route.h\0")
@@ -3377,8 +3381,140 @@ for file, (before, after, edits) in REVIEW_MENU222.items():
     REVIEW[file] = (REVIEW[file][0], after, edits)
 
 
+# Reviewed camera metadata, Nvngx output formats and queue ownership.
+# Each inverse edit is constrained to its exact pre- and post-image.
+REVIEW_COMPAT222 = {
+    "OptiScaler/OptiScaler.vcxproj": (
+        "d6162ca01c4ce3f94fa8cebb79f33e7f8cf7fe18", "13cdfe2d8c9abdb0c33105424bb8109f7c404ce1", [
+        (542, 545, b''),
+        (874, 875, b''),
+    ]),
+    "OptiScaler/OptiScaler.vcxproj.filters": (
+        "0cc5748e762b27eb2c9415a7f9e52e5890780e70", "d5d6b58a00a091e5aa4d4fb348e1c6165dadf240", [
+        (461, 470, b''),
+        (1040, 1042, b''),
+        (1112, 1114, b''),
+        (1492, 1495, b''),
+        (1859, 1861, b''),
+        (1904, 1906, b'      <Filter>Header Files</Filter>\n'),
+    ]),
+    "OptiScaler/dlssnr/amd/AmdBridge.cpp": (
+        "be55f31a27e1890487dd47f6b4162c85282ac20b", "57bbb1cbbcdfe7fcf8ddbd8ac8104aa5e3937e9b", [
+        (142, 143, b'    void Clear()\n    {\n        std::lock_guard lock(mu_);\n        if (queue_)\n        {\n            queue_->Release();\n            queue_ = nullptr;\n        }\n    }\n'),
+        (145, 158, b'        std::lock_guard lock(mu_);\n        if (queue_ == q)\n            return;\n        if (q)\n            q->AddRef();\n        if (queue_)\n            queue_->Release();\n        queue_ = q;\n'),
+        (168, 177, b'        std::lock_guard lock(mu_);\n        if (!queue_ || !q)\n            return queue_ == q;\n        if (queue_ == q)\n            return true;\n'),
+        (179, 180, b'        queue_->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&id1));\n'),
+        (186, 187, b''),
+    ]),
+    "OptiScaler/dlssnr/amd/AwaitingListTracker.h": (
+        "0582ce0c9e0b7a16f305562354f94d9f6413393f", "d19f4e07663d5494caca6c8e481d9c94d7d235ed", [
+        (2, 3, b''),
+        (13, 20, b'    std::vector<ID3D12GraphicsCommandList*> lists_;\n'),
+        (29, 31, b''),
+        (53, 57, b'        for (auto* existing : lists_)\n            if (existing == cmd)\n'),
+        (58, 59, b''),
+        (61, 62, b'        lists_.push_back(cmd);\n'),
+        (66, 84, b''),
+        (86, 87, b'        for (auto it = lists_.begin(); it != lists_.end();)\n'),
+        (88, 89, b'            if (ContainsTargetList(n, c, *it))\n'),
+        (90, 95, b'                matched = *it;\n                it = lists_.erase(it);\n            }\n            else\n            {\n                ++it;\n'),
+        (109, 111, b'        for (auto* existing : lists_)\n            if (existing == cmd)\n'),
+    ]),
+    "OptiScaler/framegen/IFGFeature.cpp": (
+        "b7c6b2022b7a44dd026ba2218e65ec215fb0fe47", "d37ce53bd48f031fa200c072a6b368c75cf840bd", [
+        (1, 2, b''),
+        (377, 383, b''),
+    ]),
+    "OptiScaler/framegen/dlssg/DLSSG_Common.cpp": (
+        "90abc88c285e4bd3675e12d31417fcb27bbad931", "83f0a823f50c2fbfce419882661689ea88e42e7b", [
+        (1, 2, b''),
+        (193, 197, b'        // XMMatrixPerspectiveFovRH will fail if input values are incorrect\n        if (cameraNear > 0.f && std::isfinite(cameraFar) && !XMScalarNearEqual(vFov, 0.0f, 0.00001f) &&\n            !XMScalarNearEqual(_cameraAspectRatio[fIndex], 0.0f, 0.00001f))\n'),
+        (198, 214, b"            if (XMScalarNearEqual(cameraNear, cameraFar, 0.00001f))\n                cameraFar++;\n\n            // A reverse-Z projection for inverted depth, like the game's. DLSSG replacements like Nukem's read near\n            // and far back out of it, a regular one loses the far plane to float precision.\n            auto projectionNear = IsInvertedDepth() ? cameraFar : cameraNear;\n            auto projectionFar = IsInvertedDepth() ? cameraNear : cameraFar;\n\n            cameraViewToClip =\n                XMMatrixPerspectiveFovRH(vFov, _cameraAspectRatio[fIndex], projectionNear, projectionFar);\n"),
+    ]),
+    "OptiScaler/framegen/nvngx/Nvngx_FFX.cpp": (
+        "4dab3352a7a12ad6317ba469eeed2770ae2b4522", "ea4c6493a583a06c426b40532c146159169d0698", [
+        (1, 2, b''),
+        (167, 172, b''),
+        (238, 422, b''),
+        (430, 431, b'    if (!InParameters || !InOurHandle)\n'),
+        (436, 436, b'    ID3D12Resource* backbuffer = nullptr;\n    ID3D12Resource* hudless = nullptr;\n    ID3D12Resource* depth = nullptr;\n    ID3D12Resource* motionVectors = nullptr;\n    ID3D12Resource* output = nullptr;\n\n    InParameters->Get("DLSSG.Backbuffer", &backbuffer);\n    InParameters->Get("DLSSG.HUDLess", &hudless);\n    InParameters->Get("DLSSG.Depth", &depth);\n    InParameters->Get("DLSSG.MVecs", &motionVectors);\n    InParameters->Get("DLSSG.OutputInterpolated", &output);\n\n'),
+        (438, 503, b'    auto outputFfx = ffxApiGetResourceDX12(output, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);\n'),
+        (510, 510, b'    float cameraNear {};\n    float cameraFar {};\n    float cameraFovAngleVertical {};\n\n    bool depthPlaneInfinite = false;\n\n'),
+        (511, 517, b'\n    auto loadCameraMatrix = [&]()\n'),
+        (518, 523, b'        return false;\n\n        uint32_t isOrthographicProjection = 0;\n        InParameters->Get("DLSSG.OrthoProjection", &isOrthographicProjection);\n\n        if (isOrthographicProjection)\n            return false;\n\n        float (*cameraViewToClip)[4] = nullptr;\n        InParameters->Get("DLSSG.CameraViewToClip", reinterpret_cast<void**>(&cameraViewToClip));\n\n        if (!cameraViewToClip)\n            return false;\n\n        float projMatrix[4][4];\n        memcpy(projMatrix, cameraViewToClip, sizeof(projMatrix));\n\n        // BUG: Various RTX Remix-based games pass in an identity matrix which is completely useless. No\n        // idea why.\n        const bool isEmptyOrIdentityMatrix = [&]()\n        {\n            float m[4][4] = {};\n            if (memcmp(projMatrix, m, sizeof(m)) == 0)\n                return true;\n\n            m[0][0] = m[1][1] = m[2][2] = m[3][3] = 1.0f;\n            return memcmp(projMatrix, m, sizeof(m)) == 0;\n        }();\n\n        if (isEmptyOrIdentityMatrix)\n            return false;\n\n        // a 0 0 0\n        // 0 b 0 0\n        // 0 0 c e\n        // 0 0 d 0\n        const double b = projMatrix[1][1];\n        const double c = projMatrix[2][2];\n        const double d = projMatrix[3][2];\n        const double e = projMatrix[2][3];\n\n        if (e < 0.0)\n        {\n            cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (d / c));\n            cameraFar = static_cast<float>(d / (c + 1.0));\n        }\n        else\n        {\n            cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (-d / c));\n            cameraFar = static_cast<float>(-d / (c - 1.0));\n        }\n\n        if (depthInverted)\n            std::swap(cameraNear, cameraFar);\n\n        cameraFovAngleVertical = static_cast<float>(2.0 * std::atan(1.0 / b));\n        return true;\n    };\n\n    if (!loadCameraMatrix())\n    {\n        // Some games pass in CameraFOV as degrees. Some games pass in CameraFOV as radians. Which is\n        // correct? Who knows. I sure as hell don\'t.\n        InParameters->Get("DLSSG.CameraFOV", &cameraFovAngleVertical);\n\n        // BUG: RTX Remix-based games pass in a FOV of 0. This is a kludge.\n        if (cameraFovAngleVertical == 0.0f)\n            cameraFovAngleVertical = 90.0f;\n\n        if (cameraFovAngleVertical > 10.0f)\n            cameraFovAngleVertical *= std::numbers::pi_v<float> / 180.0f;\n\n        InParameters->Get("DLSSG.CameraNear", &cameraNear);\n        InParameters->Get("DLSSG.CameraFar", &cameraFar);\n'),
+        (524, 525, b"\n    if (cameraNear != 0.0f && cameraFar == 0.0f)\n    {\n        // A CameraFar value of zero indicates an infinite far plane. Due to a bug in FSR's\n        // setupDeviceDepthToViewSpaceDepthParams function, CameraFar must always be greater than\n        // CameraNear when in use.\n        depthPlaneInfinite = true;\n        cameraFar = cameraNear + 1.0f;\n    }\n"),
+        (530, 551, b'    auto backbufferFormatFfx = ffxApiGetSurfaceFormatDX12(backbuffer->GetDesc().Format);\n    uint32_t hudlessFormatFfx = 0;\n    static auto expectedHudlessFormatFfx = backbufferFormatFfx;\n    if (hudless)\n'),
+        (552, 618, b'        hudlessFormatFfx = ffxApiGetSurfaceFormatDX12(hudless->GetDesc().Format);\n'),
+        (620, 621, b'    if (expectedHudlessFormatFfx != hudlessFormatFfx)\n'),
+        (622, 625, b'        State::Instance().fgChanged = true;\n        expectedHudlessFormatFfx = hudlessFormatFfx;\n        LOG_DEBUG("Hudless format different than expected, reiniting to adjust");\n'),
+        (627, 629, b'    const bool outputMismatch = outputFfx.description.width != InOurHandle->swapchainWidth ||\n                                outputFfx.description.height != InOurHandle->swapchainHeight;\n'),
+        (630, 701, b'    if (State::Instance().fgChanged || outputMismatch)\n'),
+        (702, 710, b''),
+        (712, 712, b'\n    if ((State::Instance().fgChanged || outputMismatch) && InOurHandle->fgContext && InOurHandle->fgContext->ctx)\n    {\n        if (outputMismatch)\n        {\n            InOurHandle->swapchainWidth = outputFfx.description.width;\n            InOurHandle->swapchainHeight = outputFfx.description.height;\n        }\n\n        Util::DelayedDestroy(std::move(InOurHandle->fgContext));\n    }\n'),
+        (720, 721, b''),
+        (741, 742, b'        createFg.maxRenderSize = { outputFfx.description.width, outputFfx.description.height };\n\n        // TODO: consider grabbing that in some other way, maybe depth and reinit if higher than what we set\n        // createFg.maxRenderSize = { fgConstants.displayWidth, fgConstants.displayHeight };\n'),
+        (753, 754, b'        if (uint32_t mvsJittered = 0;\n            InParameters->Get("DLSSG.MvecJittered", &mvsJittered) == NVSDK_NGX_Result_Success && mvsJittered)\n        {\n'),
+        (755, 755, b'        }\n'),
+        (756, 757, b'        uint32_t mvsWidth = 0;\n        InParameters->Get("DLSSG.MVecsSubrectWidth", &mvsWidth);\n\n        uint32_t mvsHeight = 0;\n        InParameters->Get("DLSSG.MVecsSubrectHeight", &mvsHeight);\n\n        if (mvsWidth == InOurHandle->swapchainWidth && mvsHeight == InOurHandle->swapchainHeight)\n        {\n'),
+        (758, 758, b'        }\n'),
+        (768, 769, b'        createFg.backBufferFormat = ffxApiGetSurfaceFormatDX12(backbuffer->GetDesc().Format);\n'),
+        (783, 791, b'            // Currently 0 is non-ML FG and 1 is ML FG\n            if (Config::Instance()->FfxFGIndex.value_or_default() < 0 ||\n                Config::Instance()->FfxFGIndex.value_or_default() >= State::Instance().ffxFGVersionIds.size())\n'),
+        (792, 794, b''),
+        (797, 798, b'            override.versionId = State::Instance().ffxFGVersionIds[Config::Instance()->FfxFGIndex.value_or_default()];\n'),
+        (802, 803, b'                State::Instance().ffxFGVersionNames[Config::Instance()->FfxFGIndex.value_or_default()]);\n'),
+        (809, 810, b''),
+        (812, 813, b''),
+        (838, 841, b'    if (InParameters->Get("DLSSG.BackbufferSubrectBaseX", &configureDesc.generationRect.left) !=\n            NVSDK_NGX_Result_Success ||\n        InParameters->Get("DLSSG.BackbufferSubrectBaseY", &configureDesc.generationRect.top) !=\n            NVSDK_NGX_Result_Success ||\n        InParameters->Get("DLSSG.BackbufferSubrectWidth", &configureDesc.generationRect.width) !=\n            NVSDK_NGX_Result_Success ||\n        InParameters->Get("DLSSG.BackbufferSubrectHeight", &configureDesc.generationRect.height) !=\n            NVSDK_NGX_Result_Success)\n    {\n        // Fallback\n        configureDesc.generationRect = { 0, 0, (int) InOurHandle->swapchainWidth, (int) InOurHandle->swapchainHeight };\n    }\n\n    if (hudless)\n        configureDesc.HUDLessColor = ffxApiGetResourceDX12(hudless, FFX_API_RESOURCE_STATE_COPY_DEST);\n'),
+        (846, 847, b''),
+        (888, 889, b'    // Assumes that we never get dilated depth\n    InParameters->Get("DLSSG.DepthSubrectWidth", &dispatchPrepareDesc.renderSize.width);\n    InParameters->Get("DLSSG.DepthSubrectHeight", &dispatchPrepareDesc.renderSize.height);\n'),
+        (893, 894, b'    InParameters->Get("DLSSG.MvecScaleX", &dispatchPrepareDesc.motionVectorScale.x);\n    InParameters->Get("DLSSG.MvecScaleY", &dispatchPrepareDesc.motionVectorScale.y);\n'),
+        (898, 901, b'    dispatchPrepareDesc.cameraNear = cameraNear;\n    dispatchPrepareDesc.cameraFar = cameraFar;\n    dispatchPrepareDesc.cameraFovAngleVertical = cameraFovAngleVertical;\n'),
+        (902, 904, b'    dispatchPrepareDesc.motionVectors = ffxApiGetResourceDX12(motionVectors, FFX_API_RESOURCE_STATE_COPY_DEST);\n    dispatchPrepareDesc.depth = ffxApiGetResourceDX12(depth, FFX_API_RESOURCE_STATE_COPY_DEST);\n'),
+        (909, 910, b''),
+        (938, 940, b'    dispatchDesc.presentColor = ffxApiGetResourceDX12(backbuffer, FFX_API_RESOURCE_STATE_COMPUTE_READ);\n    dispatchDesc.reset = reset;\n\n'),
+        (943, 944, b'\n'),
+        (947, 947, b'        // return NVSDK_NGX_Result_Fail;\n    }\n\n    ID3D12Resource* outputReal = nullptr;\n    InParameters->Get("DLSSG.OutputReal", &outputReal);\n    auto outputRealFfx = ffxApiGetResourceDX12(outputReal, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);\n\n    // Copy backbuffer to output real\n    if (outputReal)\n    {\n        // Only fake frames gets the debug view, copy the fake frame to output to prevent flickering\n        if (configureDesc.flags & FFX_FRAMEGENERATION_FLAG_DRAW_DEBUG_VIEW)\n            CopyTexture(InCmdList, &outputRealFfx, &dispatchDesc.outputs[0]);\n        else\n            CopyTexture(InCmdList, &outputRealFfx, &dispatchDesc.presentColor);\n\n        if (retCode != FFX_API_RETURN_OK)\n        {\n            CopyTexture(InCmdList, &dispatchDesc.outputs[0], &dispatchDesc.presentColor);\n        }\n    }\n\n    if (retCode != FFX_API_RETURN_OK)\n    {\n        // LOG_ERROR("Failed to dispatch[2] FFX");\n'),
+    ]),
+    "OptiScaler/framegen/nvngx/Nvngx_FFX.h": (
+        "f5978c082a1073a6048530398b533fc02943dfa8", "aefafe5b55d15385a009a8ee66638f1301a7f5cc", [
+        (5, 18, b''),
+        (45, 60, b''),
+    ]),
+    "OptiScaler/hooks/Streamline_Hooks.cpp": (
+        "23b967d9ef99cdafde93e7ea87fc9836c8138584", "314238cf6ffa519982f705a8346080fea3fbc8b4", [
+        (1075, 1075, b'\n    State::Instance().slFGInputs.reportEngineType(localPref.engine);\n'),
+    ]),
+    "OptiScaler/inputs/FG/Streamline_Inputs.cpp": (
+        "1035b592068f1bbf451454d49b80d0d805587bb3", "5ad8b9d19f68165d0855e9556b7111ceccabfba2", [
+        (1, 2, b''),
+        (133, 135, b"        // XeFG can dispatch an earlier slot. The recovered camera below carries\n        // its far plane in that slot, never in the previous token's global flag.\n"),
+        (136, 140, b'        if (!xeCamera && infiniteDepth)\n'),
+        (193, 195, b'        // Nukem\'s function, licensed under GPLv3\n        auto loadCameraMatrix = [&]()\n        {\n            if (data.orthographicProjection)\n                return false;\n\n            float projMatrix[4][4];\n            memcpy(projMatrix, (void*) &data.cameraViewToClip, sizeof(projMatrix));\n\n            // BUG: Various RTX Remix-based games pass in an identity matrix which is completely useless. No\n            // idea why.\n            const bool isEmptyOrIdentityMatrix = [&]()\n            {\n                float m[4][4] = {};\n                if (memcmp(projMatrix, m, sizeof(m)) == 0)\n                    return true;\n\n                m[0][0] = m[1][1] = m[2][2] = m[3][3] = 1.0f;\n                return memcmp(projMatrix, m, sizeof(m)) == 0;\n            }();\n\n            if (isEmptyOrIdentityMatrix)\n                return false;\n\n            // a 0 0 0\n            // 0 b 0 0\n            // 0 0 c e\n            // 0 0 d 0\n            const double b = projMatrix[1][1];\n            const double c = projMatrix[2][2];\n            const double d = projMatrix[3][2];\n            const double e = projMatrix[2][3];\n\n            if (e < 0.0)\n            {\n                data.cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (d / c));\n                data.cameraFar = static_cast<float>(d / (c + 1.0));\n            }\n            else\n            {\n                data.cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (-d / c));\n                data.cameraFar = static_cast<float>(-d / (c - 1.0));\n            }\n\n            if (data.depthInverted)\n                std::swap(data.cameraNear, data.cameraFar);\n\n            data.cameraFOV = static_cast<float>(2.0 * std::atan(1.0 / b));\n            return true;\n        };\n\n        static bool dontRecalc = false;\n\n        LOG_TRACE("Camera from SL pre recalc near: {}, far: {}", data.cameraNear, data.cameraFar);\n\n        // UE seems to not be passing the correct cameraViewToClip\n        // and we can\'t use it to calculate cameraNear and cameraFar.\n        if (engineType != sl::EngineType::eUnreal && !dontRecalc)\n            loadCameraMatrix();\n\n        // Workaround for more games with broken cameraViewToClip\n        if (!dontRecalc && (data.cameraNear < 0.0f || data.cameraFar < 0.0f))\n            dontRecalc = true;\n\n        infiniteDepth = false;\n        if (data.cameraNear != 0.0f && data.cameraFar == 0.0f)\n        {\n            // A CameraFar value of zero indicates an infinite far plane. Due to a bug in FSR\'s\n            // setupDeviceDepthToViewSpaceDepthParams function, CameraFar must always be greater than\n            // CameraNear when in use.\n\n            infiniteDepth = !xeCamera;\n            data.cameraFar = xeCamera ? std::numeric_limits<float>::infinity() : data.cameraNear + 1.0f;\n        }\n\n        fgOutput->SetCameraValues(data.cameraNear, data.cameraFar, data.cameraFOV, data.cameraAspectRatio, 0.0f);\n\n'),
+    ]),
+    "OptiScaler/inputs/FG/Streamline_Inputs.h": (
+        "3a0cd0011c66eb525fa9257e1dc4be5bc57b4966", "d003da0cd199c21ae4cf31b3f57061f1990461e3", [
+        (12, 12, b'    bool infiniteDepth = false;\n    sl::EngineType engineType = sl::EngineType::eCount;\n'),
+        (38, 38, b'    void reportEngineType(sl::EngineType type) { engineType = type; };\n'),
+    ]),
+    "OptiScaler/inputs/FG/Streamline_Inputs_Sl1_Dx12.cpp": (
+        "5f078f8d59cc77fc440b3db74889932b2d87e237", "8cca5c8303f6386ad7d08bee4a1435e5f8dba48c", [
+        (1, 2, b''),
+        (114, 121, b'    if (infiniteDepth)\n'),
+        (160, 162, b'    auto loadCameraMatrix = [&]()\n    {\n        if (IsTrue(data.orthographicProjection))\n            return false;\n\n        float projMatrix[4][4];\n        memcpy(projMatrix, &data.cameraViewToClip, sizeof(projMatrix));\n\n        const bool isEmptyOrIdentityMatrix = [&]()\n        {\n            float m[4][4] = {};\n            if (memcmp(projMatrix, m, sizeof(m)) == 0)\n                return true;\n\n            m[0][0] = m[1][1] = m[2][2] = m[3][3] = 1.0f;\n            return memcmp(projMatrix, m, sizeof(m)) == 0;\n        }();\n\n        if (isEmptyOrIdentityMatrix)\n            return false;\n\n        const double b = projMatrix[1][1];\n        const double c = projMatrix[2][2];\n        const double d = projMatrix[3][2];\n        const double e = projMatrix[2][3];\n\n        if (e < 0.0)\n        {\n            data.cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (d / c));\n            data.cameraFar = static_cast<float>(d / (c + 1.0));\n        }\n        else\n        {\n            data.cameraNear = static_cast<float>((c == 0.0) ? 0.0 : (-d / c));\n            data.cameraFar = static_cast<float>(-d / (c - 1.0));\n        }\n\n        if (IsTrue(data.depthInverted))\n            std::swap(data.cameraNear, data.cameraFar);\n\n        data.cameraFOV = static_cast<float>(2.0 * std::atan(1.0 / b));\n        return true;\n    };\n\n    static bool dontRecalc = false;\n\n    LOG_TRACE("SL1 Camera from SL pre recalc near: {}, far: {}, frameIndex: {}, id: {}", data.cameraNear,\n              data.cameraFar, frameIndex, id);\n\n    if (!dontRecalc)\n        loadCameraMatrix();\n\n    if (!dontRecalc && (data.cameraNear < 0.0f || data.cameraFar < 0.0f))\n        dontRecalc = true;\n\n    infiniteDepth = false;\n    if (data.cameraNear != 0.0f && data.cameraFar == 0.0f)\n    {\n        infiniteDepth = true;\n        data.cameraFar = data.cameraNear + 1.0f;\n    }\n\n    fgOutput->SetCameraValues(data.cameraNear, data.cameraFar, data.cameraFOV, data.cameraAspectRatio, 0.0f);\n'),
+    ]),
+    "OptiScaler/inputs/FG/Streamline_Inputs_Sl1_Dx12.h": (
+        "cbd34ea40dff4eb3de610fb144543e15e0d2bd3b", "cf1a52c689e18b382da5e969ed127dabfcb6cdf4", [
+        (23, 23, b'    bool infiniteDepth = false;\n'),
+    ]),
+}
+for file, (before, after, edits) in REVIEW_COMPAT222.items():
+    if file in REVIEW and before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent of compatibility edit " + file)
+    REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_MENU222, REVIEW_AUDIT222, REVIEW_FIXES222, REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_COMPAT222, REVIEW_MENU222, REVIEW_AUDIT222, REVIEW_FIXES222, REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

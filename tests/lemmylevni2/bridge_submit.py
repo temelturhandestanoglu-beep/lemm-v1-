@@ -4,6 +4,7 @@ import argparse
 import hashlib
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import tempfile
 
@@ -31,7 +32,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument('--baseline', type=Path, help='local 2.1.8 subset instead of full git history')
-    parser.add_argument('--tracker', type=Path, help='pinned AwaitingListTracker.h for a partial checkout')
+    parser.add_argument('--tracker', type=Path, help='reviewed current AwaitingListTracker.h for a partial checkout')
     parser.add_argument('--bench', action='store_true')
     parser.add_argument('--san', action='store_true')
     args = parser.parse_args()
@@ -50,14 +51,19 @@ def main():
 
     first = old.replace(b'\r\n', b'\n')
     tracker = (args.tracker or args.root / TRACKER).read_bytes().replace(b'\r\n', b'\n')
-    if blob(first) != BRIDGE_SHA or blob(tracker) != TRACKER_SHA:
+    review = runpy.run_path(str(Path(__file__).with_name('timing_review217.py')))
+    # Check both sides of the exact delta. Compile the recovered baseline only with the old bridge.
+    original = review['undo'](TRACKER, tracker, review['REVIEW_COMPAT222'][TRACKER])
+    if blob(first) != BRIDGE_SHA or blob(original) != TRACKER_SHA:
         raise SystemExit('Unexpected baseline bridge or command-list tracker')
     source = first.decode()
     candidate = (args.root / BRIDGE).read_text(encoding='utf-8')
     if re.search(r'\b(?:observedMutex|observedLists)\b', candidate):
         raise SystemExit('Unexpected legacy observation bookkeeping')
-    cpp = CPP.replace('@TRACKER@', section(tracker.decode(), 'class AwaitingListTracker', '} // namespace DlssNr::AmdBridge'))
-    for impl, code in [('old', source), ('new', candidate)]:
+    cpp = CPP
+    for impl, code, header in [('old', source, original), ('new', candidate, tracker)]:
+        body = section(header.decode(), 'class AwaitingListTracker', '} // namespace DlssNr::AmdBridge')
+        cpp = cpp.replace('@' + impl + '_tracker@', body)
         legacy = section(code, 'std::mutex observedMutex;', 'void Message(') if impl == 'old' else ''
         batch = section(code, 'void ExecuteBatch(', 'void STDMETHODCALLTYPE Execute(')
         cpp = cpp.replace('@' + impl + '@', legacy + '\n' + batch)
@@ -110,7 +116,6 @@ struct ID3D12CommandQueue {
     int Type=0;
     ID3D12CommandQueue GetDesc() const {return *this;}
 };
-@TRACKER@
 using Q = ID3D12CommandQueue*;
 using L = ID3D12CommandList* const*;
 using Fn = void(*)(Q,UINT,L);
@@ -122,7 +127,6 @@ thread_local vector<Event> trace;
 thread_local bool checking=true;
 thread_local uint64_t value=0;
 thread_local bool expanded=false, exiting=false;
-AwaitingListTracker s_awaitingTracker;
 void emit(char phase,Q q,UINT n,L c) {
     if (checking) trace.push_back({phase,q,n,c});
     value=value*131u+phase+n;
@@ -161,9 +165,13 @@ namespace DlssNr::Submission::Hooks {
     }
 }
 namespace old_impl {
+@old_tracker@
+AwaitingListTracker s_awaitingTracker;
 @old@
 }
 namespace new_impl {
+@new_tracker@
+AwaitingListTracker s_awaitingTracker;
 @new@
 }
 static array<ID3D12CommandList,8192> pool;
@@ -192,19 +200,22 @@ void verify(){
         want('R');
         if(backend&&person)want('P');
         if(backend)want('A');
-        for(auto f : {old_impl::ExecuteBatch,new_impl::ExecuteBatch}){
+        auto exercise = [&](Fn f, auto& tracker){
             trace.clear();
-            s_awaitingTracker.Clear();
-            s_awaitingTracker.Add(t);
-            s_awaitingTracker.Add(t);
+            tracker.Clear();
+            tracker.Add(t);
+            tracker.Add(t);
             f(q,n,c);
-            assert(trace==expected && s_awaitingTracker.Count()==!match);
+            assert(trace==expected && tracker.Count()==!match);
             if(f==old_impl::ExecuteBatch)baseline=trace;else assert(trace==baseline);
-        }
+        };
+        exercise(old_impl::ExecuteBatch, old_impl::s_awaitingTracker);
+        exercise(new_impl::ExecuteBatch, new_impl::s_awaitingTracker);
         if(n)c[n-1]->proxy.native=nullptr;
         ++trials;
     }
-    s_awaitingTracker.Clear();
+    old_impl::s_awaitingTracker.Clear();
+    new_impl::s_awaitingTracker.Clear();
     // Off preserves every baseline event above. When enabled the tracked pass sees precisely
     // the list batch that ran, after person capture and before model retirement.
     ID3D12CommandQueue submitted;

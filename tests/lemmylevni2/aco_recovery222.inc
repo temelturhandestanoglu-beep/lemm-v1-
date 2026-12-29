@@ -352,6 +352,68 @@ bool run() try {
 } catch (const std::exception&) { return false; }
 }
 
+// Exercise both optimized networks across an extent change and a return to the prior size.
+static void optimizedResize()
+{
+    for(bool small:{false,true}) for(auto code:{ram,vram}) for(int queue:{1,2})
+    {
+        Trial s(queue);
+        auto k=key;
+        k.int4=!small;
+        k.experimental=small;
+        s.net=k;
+        auto next=k;
+        auto g=frame;
+        next.width=g.width=1920;
+        next.height=g.height=1080;
+        CHECK(!s.ensure(next,g) && s.building && s.buildKey==next);
+        s.Complete(code);
+        CHECK(!s.ensure(next,g) && s.buildHold.Holds(next,tick));
+        CHECK(s.buildErrorKind==NrError::OutOfMemory && !s.deviceLost);
+        CHECK(!s.ensure(next,g) && s.starts==1);
+        tick+=5000;
+        CHECK(!s.ensure(next,g) && s.starts==2 && s.buildKey==next);
+        s.Complete(VK_SUCCESS);
+        CHECK(s.ensure(next,g) && s.runtime && s.net==next && !s.buildHold.active);
+        CHECK(s.resetPending && !s.historyBits && !s.historyCount);
+        CHECK(!s.ensure(k,frame) && s.starts==3 && s.buildKey==k);
+        s.Complete(VK_SUCCESS);
+        CHECK(s.ensure(k,frame) && s.runtime && s.net==k && !s.buildHold.active);
+    }
+}
+
+// Actual routed counter predicate and fitted ACO alias. No SPIR-V or GPU dispatch here.
+namespace a16 {
+static bool enabled=false;
+static bool linux_network() { return enabled; }
+@I4BASE@
+@TCHAIN@
+static std::string alias_of(const std::string& name) { return "custom/"+name; }
+static std::string shell(const std::string& name, bool fitted)
+{
+@ALIAS@
+    return alias();
+}
+static void routes()
+{
+    for(bool linuxPath:{false,true}) for(std::string base:{"fswin32","fswin32nh"})
+    {
+        enabled=linuxPath;
+        CHECK(tchain_kern(base)==linuxPath);
+        for(auto suffix:{"p","rv"})
+        {
+            auto routed=base+suffix;
+            auto name="g_"+routed+".spv";
+            CHECK(tchain_kern(routed)==tchain_kern(base));
+            CHECK(shell(name,true)=="g_"+base+".spv");
+            CHECK(shell(name,false)==alias_of(name));
+        }
+        CHECK(!tchain_kern(base+"rvx"));
+        CHECK(shell("g_"+base+"rvx.spv",true)==alias_of("g_"+base+"rvx.spv"));
+    }
+}
+}
+
 int main()
 {
     unsigned errors=0;
@@ -384,5 +446,7 @@ int main()
     test("A12 queues, buffers, history and reservations",compatible);
     test("A13 ACO fallback",[]{ CHECK(a13::run()); });
     test("A14 VRAM admission and invalidToo",budget);
+    test("A15 optimized resize, OOM recovery and return",optimizedResize);
+    test("A16 routed counter and fitted ACO shell",a16::routes);
     return errors ? 1 : 0;
 }

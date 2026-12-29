@@ -13,6 +13,7 @@ root = ap.parse_args().root
 suite = runpy.run_path(str(here / 'run.py'))
 runtime = (root / suite['MOCHI']).read_text(encoding='utf-8-sig')
 core = root / 'third_party/mochizuki/windows/src/core'
+graph = (core / 'nr_graph.cpp').read_text(encoding='utf-8-sig')
 binary = (core / 'nr_pipeline_binary.hpp').read_text(encoding='utf-8-sig')
 nrvk = (core / 'nrvk.hpp').read_text(encoding='utf-8-sig')
 
@@ -100,6 +101,9 @@ dispatch, retry = fallback(binary, runtime)
 cpp = (here / 'aco_recovery222.inc').read_text()
 for marker, chunk in {
     '@FIXTURE@': fixture,
+    '@I4BASE@': cut(graph, 'static std::string i4base(', '#define NR_KBASE'),
+    '@TCHAIN@': cut(graph, 'static bool tchain_kern(const std::string& k00) {', '#ifndef NR_PERSIST_DF'),
+    '@ALIAS@': cut(binary, 'const auto alias = [&]() -> std::string {', 'if (findTemplate(name) ||'),
     '@FALLBACK@': retry,
     '@DISPATCH@': dispatch,
     '@BINARY@': cut(binary, 'struct Error : std::runtime_error', 'struct Features {'),

@@ -30,6 +30,11 @@ jobs:
             python3 -IB "tests/lemmylevni2/$test.py"
           done
           python3 -B tests/lemmylevni2/xefg_wake222.py
+          python3 -IB tests/lemmylevni2/camera222.py
+          python3 -IB tests/lemmylevni2/xell_compare222.py
+          python3 -IB tests/lemmylevni2/queue_reentry222.py
+          python3 -IB tests/lemmylevni2/ffx_region222.py
+          python3 -IB tests/lemmylevni2/opensr_startup222.py
       - name: 2.1.17 XeLL marker identity, single-frame fallback and XeFG projection and subrects
         run: |
           set -euo pipefail
@@ -406,7 +411,7 @@ jobs:
       - name: OpenSR derlemesi
         shell: cmd
         run: |
-          cmake -S "%RUNNER_TEMP%\OpenSR\runtime" -B "%RUNNER_TEMP%\OpenSR\out\rt\build" -G "Visual Studio 17 2022" -A x64 -DOSR_ASI=OFF -DOSR_ASI_LEGACY=OFF || exit /b 1
+          cmake -S "%RUNNER_TEMP%\OpenSR\runtime" -B "%RUNNER_TEMP%\OpenSR\out\rt\build" -G "Visual Studio 17 2022" -A x64 -DOSR_ASI=OFF -DOSR_ASI_LEGACY=OFF "-DCMAKE_SHARED_LINKER_FLAGS:STRING=/DELAYLOAD:d3d12.dll /DELAYLOAD:dxgi.dll delayimp.lib" || exit /b 1
           cmake --build "%RUNNER_TEMP%\OpenSR\out\rt\build" --config Release --target OpenSrRuntime -- /m /v:minimal || exit /b 1
           dir "%RUNNER_TEMP%\OpenSR\out\rt\build\stage"
       - name: Calisma zamanlarini topla ve denetle
@@ -429,6 +434,7 @@ jobs:
           (cd "$o" && find . -type f | sort | sed 's|^\./||' > "$RUNNER_TEMP/list.txt" && wc -l < "$RUNNER_TEMP/list.txt" && du -sh .)
           head -40 "$RUNNER_TEMP/list.txt"
           printf 'OpenFG %s\nOpenSR %s\n' "$OPENFG_SHA" "$OPENSR_SHA" > "$o/Licenses/OpenFG_OpenSR_KAYNAK.txt"
+          python -X utf8 -IB tests/lemmylevni2/opensr_startup222.py "$o/OpenSrRuntime.dll"
           python -X utf8 -IB tests/lemmylevni2/runtime222.py "$RUNNER_TEMP/OpenSR" "$RUNNER_TEMP/OpenFG" "$RUNNER_TEMP/ofg-pkg" "$o"
       - uses: actions/upload-artifact@v4
         with:
@@ -659,6 +665,8 @@ jobs:
           copy /y "%WARP214_AGILITY_DIR%\*.dll" "%RUNNER_TEMP%\divider222\D3D12\" || exit /b 1
           cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\divider222_warp.cpp /Fe:"%RUNNER_TEMP%\divider222\divider222.exe" || exit /b 1
           "%RUNNER_TEMP%\divider222\divider222.exe" || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\ffx_region222_warp.cpp /Fe:"%RUNNER_TEMP%\divider222\ffx_region222.exe" || exit /b 1
+          "%RUNNER_TEMP%\divider222\ffx_region222.exe" || exit /b 1
       - name: 2.1.22 optional Boiling Filter and Silver 503, actual host and shaders under GPU validation
         shell: cmd
         env:

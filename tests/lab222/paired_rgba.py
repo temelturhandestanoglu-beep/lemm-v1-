@@ -1,6 +1,6 @@
 """Replay the pre-change RenoDX stage independently. Same nonlinear network surrogate, not game output."""
 from pathlib import Path
-import hashlib, json, os, subprocess, tempfile
+import hashlib, json, os, runpy, subprocess, tempfile
 root = Path(__file__).resolve().parents[2]
 baseline = json.loads((Path(__file__).parent / 'fps/reference.json').read_text())
 old = baseline['sha']
@@ -58,8 +58,25 @@ def main():
     run('git','diff','--exit-code',old,review,'--',*frozen)
     run('git','diff','--exit-code',review,task,'--',*frozen)
     run('git','diff','--exit-code',old,'HEAD','--',*frozen,'OptiScaler/low_latency','OptiScaler/legacy_motion',
-        'OptiScaler/framegen/xefg','OptiScaler/misc/FrameLimit.cpp','OptiScaler/inputs/FG')
-    print('PASS 2.1.21 and d0cff78 RenoDX + fixture identity, unchanged latency and XeFG inputs', flush=True)
+        'OptiScaler/framegen/xefg','OptiScaler/misc/FrameLimit.cpp')
+    # Restore only the four reviewed projection edits. Keep modes, file names and
+    # all other FG inputs under the original byte-for-byte comparison.
+    timing = runpy.run_path('tests/lemmylevni2/timing_review217.py')
+    def fg_tree(rev):
+        return subprocess.check_output(['git', 'ls-tree', '-rz', rev, '--', 'OptiScaler/inputs/FG'])
+    records = fg_tree('HEAD')
+    for suffix in ('.cpp', '.h', '_Sl1_Dx12.cpp', '_Sl1_Dx12.h'):
+        path = 'OptiScaler/inputs/FG/Streamline_Inputs' + suffix
+        delta = timing['REVIEW_COMPAT222'][path]
+        before, after, _ = delta
+        entry = b'100644 blob ' + after.encode() + b'\t' + path.encode() + b'\0'
+        assert records.count(entry) == 1, path
+        actual = subprocess.check_output(['git', 'cat-file', 'blob', after])
+        restored = timing['undo'](path, actual, delta)
+        assert restored == subprocess.check_output(['git', 'show', old + ':' + path]), path
+        records = records.replace(entry, entry.replace(after.encode(), before.encode()))
+    assert records == fg_tree(old), 'Unreviewed FG input change'
+    print('PASS 2.1.21 and d0cff78 RenoDX + fixture identity, unchanged latency and XeFG inputs after reversing 4 reviewed camera edits', flush=True)
     # Use the exact same build flags and driver as the historical comparison. Keep its original RGB tests intact.
     shell = Path('tests/compare218.sh').read_text().split('if [[ ${1:-} == --compile-only ]]; then exit 0; fi')[0]
     shell = one(shell,'for build in released tested candidate','for build in pre222 tested task candidate')
