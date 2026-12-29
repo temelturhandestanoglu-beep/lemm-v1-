@@ -8,13 +8,14 @@ here = Path(__file__).resolve().parent
 root = here.parents[1]
 amd = Path('OptiScaler/dlssnr/amd')
 baseline = 'd0cff7863364c86dece00a3cd44921d6da5492aa'
+task = '780a74201156f2295a0f7774d1ee16286f46c2bd'
 review = '61846f325a507993dc4e08cc1cfc097a398b3105'
 
 
 def source(name, old):
     path = amd / (name + '.h')
     if old:
-        return subprocess.check_output(['git', 'show', (review if old == review else baseline) + ':' + path.as_posix()], cwd=root).decode('utf8')
+        return subprocess.check_output(['git', 'show', (old if old in (task, review) else baseline) + ':' + path.as_posix()], cwd=root).decode('utf8')
     return (root / path).read_text(encoding='utf8')
 
 
@@ -36,6 +37,8 @@ def probe(old):
     void Build() {
 ''' + boil[boil.index('        D3D12_DESCRIPTOR_HEAP_DESC hd'):]
     harness = (here/'ghost_cost.cpp').read_text(encoding='utf8')
+    if old == task:
+        harness = harness.replace('"candidate"', '"780a7420"')
     defines = sorted(set(re.findall(r'\bDXGI_FORMAT_[A-Z0-9_]+', frame + ghost + boil + harness)))
     return harness.replace('@FORMATS@', ','.join(defines)).replace('@OLD@', str(int(old is True))).replace(
         '@REVIEW@', str(int(old == review))).replace(
@@ -44,7 +47,7 @@ def probe(old):
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as td:
-        for old in (True, review, False):
+        for old in (True, review, task, False):
             exe = Path(td)/'probe'
             subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',
                             '-fno-sanitize-recover=all','-no-pie','-x','c++','-','-o',exe],
