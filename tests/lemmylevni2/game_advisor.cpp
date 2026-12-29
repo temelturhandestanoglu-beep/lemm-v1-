@@ -68,5 +68,18 @@ int main()
     f.stream++; assert(!sample(5,5400)); assert(!sample(6,5600)); assert(sample(7,5800));
     v.generation++; v.model.epoch++; assert(!sample(1,6000));
     assert(!sample(2,6200)); assert(!sample(3,7300));
+    // The active network is polled separately. Reject impossible and regressing evidence.
+    v.model.optimized = 5;
+    assert(!Usable(v,7300));
+    v.model.optimized = 1;
+    f.path = static_cast<Path>(99);
+    assert(!Usable(v,7300));
+    f.path = Path::Before;
+    assert(!sample(4,7500)); assert(!sample(5,7700)); assert(sample(6,7900));
+    v.model.architecture++;
+    assert(!sample(7,8100));
+    assert(!sample(8,8300)); assert(sample(9,8500));
+    v.model.when = 8400;
+    assert(!series.Observe(v,8510,1));
     std::cout << "PASS game advisor: identity, settings, evidence, paths, invalidation\n";
 }
