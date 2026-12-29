@@ -1,0 +1,59 @@
+{
+  "algorithm": "ca5cf2bf68eb3877c4180c9d64cb16412f3d151b5d0605bb23e17a714152d824",
+  "base": "ccade19295d4119b7c5ab9bdb456bd13f7fc538a941e7fd98003f41a41258c70",
+  "original": {
+    "band": "a0b15ca53581acf299e5cc7c5b16fd820cc4644084e40d1dc0f4dbefac3073ff",
+    "compose": "753223348714ccb512495592399cbfa488defd79946e421a800558e010a20b63"
+  },
+  "candidate": {
+    "band": "bbe60438c73d91c70758c28c29bebb43a19403dbae1177dd3fdbd3194f218bf1",
+    "compose": "ccc947bd3f95c9a84f0384cad7966f903382db89b4855f0f3c8dd7c73b7f03cc"
+  },
+  "released": {
+    "clean": "d945da1d43c5e90a8b2cd2c6e16a1715842597c9f3045e589fe9ace4795ec6bf",
+    "strips": "dfcb5a6dde3035d3fbed24c4ac25217ead0d90206021ef3a7dd3abb26f58acee",
+    "moderate": "772703c9f542e939e9297d04876d2e6c44ccf9f2dd2131cc5816473c6e05a5f4"
+  },
+  "device": [
+    "Vulkan 1.4 llvmpipe (LLVM 19.1.7, 256 bits) type=4 maxPushConstantsSize=256"
+  ],
+  "trial": {
+    "clean": "d945da1d43c5e90a8b2cd2c6e16a1715842597c9f3045e589fe9ace4795ec6bf",
+    "strips": "7dec551580cfed9a49ba242e6828a6b113002c8b98967b410ad25fc8a4153b98",
+    "moderate": "4fe4dd79dee5c67974d8cb68767137193afc5c7159644bb90a3c9b62944f18dd"
+  },
+  "plan": "a78941983bd7c8bbf6fb1d40f91a2465f484f43901cf9821604276e60c634d17",
+  "source": "63312fbb6eed0e4ce8f803119dc171c88f5ac9be",
+  "tool": "970120a6134c7f17f63b51a46c0db660b2f652221442bd9ae08dfbfb664b7c35",
+  "repeats": 2,
+  "guidePairs": 144,
+  "evaluator": "c8ca8b24ad530c8287d980b12619e72a2b04c1e9d2483b3e95517a04da9930ee",
+  "inputs": {
+    "clean": "0cba756f3e87a42f19b32475b1831258700f49b6f348daa9cb218fcc6d1b2c40",
+    "strips": "0cba756f3e87a42f19b32475b1831258700f49b6f348daa9cb218fcc6d1b2c40",
+    "moderate": "0cba756f3e87a42f19b32475b1831258700f49b6f348daa9cb218fcc6d1b2c40"
+  },
+  "networks": {
+    "clean": "1817ea732101125b41098e08b2c7bb17325ea72dc964f25a1c7b35cb3fc3e45e",
+    "strips": "49b773e0913ec00a259e3ada66daf477f40dbbdff8a0fcd84b3566ac7c6b69c3",
+    "moderate": "5ab960e41859d255a2ef96a6824e6d6e6b9f534cb20686670888969d6791180e"
+  },
+  "preLookPairs": 144,
+  "dualOffPairs": 72,
+  "groups": {
+    "clean": {
+      "passed": 24,
+      "total": 24
+    },
+    "negative": {
+      "passed": 0,
+      "total": 48
+    },
+    "positive": {
+      "passed": 96,
+      "total": 144
+    }
+  },
+  "diagnostic": "rejected",
+  "csv": "5809912886021ce3961b3169bafc4f011a9d310d3b16b4c20d3bc132a1597588"
+}

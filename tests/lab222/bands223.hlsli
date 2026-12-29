@@ -35,7 +35,12 @@ float3 CleanEdit223(int2 p) {
       int2 a=farPoint+k*side;
       int2 b=p+k*side;
       if(In223(a) && all(Source223(a)==s) && all(Made223(a)==edit)) repeatEdit=true;
-      if(In223(b) && all(Source223(b)==s) && all(Made223(b)-edit>.30*lift)) repeatLight=true;
+      // A sloped or curved edge need not recur at exactly the same column.
+      // Accept only a tangent supported by the original proxy material.
+      [unroll] for(int offset=-2;offset<=2;++offset) {
+        int2 t=b+offset*v;
+        if(In223(t) && all(Source223(t)==s) && all(Made223(t)-edit>.30*lift)) repeatLight=true;
+      }
     }
     if(!repeatEdit || !repeatLight) continue;
     if(found && any(voted!=edit)) return n;
