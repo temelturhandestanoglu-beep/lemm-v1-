@@ -1,0 +1,136 @@
+name: 2.1.22 yayımlanmış ZIP ve özgün DX9
+on:
+  push:
+    branches: [work/lemmylevni-2.1.23-hale]
+    paths: [.github/workflows/zip222.yml]
+permissions:
+  contents: read
+concurrency:
+  group: zip222-${{ github.sha }}
+  cancel-in-progress: false
+env:
+  PYTHONUTF8: '1'
+  PRODUCT: '63312fbb6eed0e4ce8f803119dc171c88f5ac9be'
+jobs:
+  zip:
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [dx9, clean, '2.1.19', '2.1.20', '2.1.21', repair, loader]
+    runs-on: windows-2022
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PRODUCT }}
+          persist-credentials: false
+      - name: Releases 2.1.22
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PRODUCT"
+          cd "$RUNNER_TEMP"
+          curl --retry 3 -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.22/Lemmylevni-2.1.22-Tam-Kurulum.zip" -o paket.zip
+          echo '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759 *paket.zip' | sha256sum -c -
+          test "$(wc -c < paket.zip)" -eq 392057798
+          7z x -y -opaket paket.zip > /dev/null
+          cd paket
+          echo '244c68677e29b20adddaeda438fd06546c4296a219a3157c4e3b91fbf3ad56b1 *SHA256SUMS.txt' | sha256sum -c -
+          sha256sum --quiet --strict -c SHA256SUMS.txt
+          test "$(find . -type f | wc -l)" -eq 1337
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: matrix.case == 'dx9' || matrix.case == 'loader'
+        with:
+          arch: ${{ matrix.case == 'dx9' && 'amd64_x86' || 'amd64' }}
+      - name: WARP 1.0.23
+        if: matrix.case == 'dx9'
+        shell: powershell
+        run: |
+          tools\warp214-agility.ps1
+          $zip = Join-Path $env:RUNNER_TEMP 'warp.zip'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://www.nuget.org/api/v2/package/Microsoft.Direct3D.WARP/1.0.23' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'warp')
+          Get-ChildItem (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin') -Recurse -Filter d3d10warp.dll | ForEach-Object {
+            $imza = Get-AuthenticodeSignature -LiteralPath $_.FullName
+            if ($imza.Status -ne 'Valid' -or $imza.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "signature of $($_.FullName)" }
+          }
+      - name: Önceki kurulum
+        if: startsWith(matrix.case, '2.')
+        shell: bash
+        env:
+          VER: ${{ matrix.case }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fLsS --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-$VER/Lemmylevni-$VER-Tam-Kurulum.zip" -o onceki.zip
+          if [[ "$VER" == 2.1.19 ]]; then
+            echo '1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda *onceki.zip' | sha256sum -c -
+            7z x -y -oold onceki.zip > /dev/null
+          fi
+      - name: Özgün sınama
+        shell: powershell
+        env:
+          MODE: ${{ matrix.case }}
+        run: |
+          if ($PSVersionTable.PSVersion.ToString(2) -ne '5.1') { throw 'PowerShell 5.1' }
+          $pkg = Join-Path $env:RUNNER_TEMP 'paket'
+          $old = Join-Path $env:RUNNER_TEMP 'onceki.zip'
+          switch ($env:MODE) {
+            'dx9' { & tests\lemmylevni2\cod2_reset222.ps1 -Rounds 12 -Frames 8 -Package $pkg -Warp (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin') }
+            'clean' {
+              & tests\lemmylevni2\culture222.ps1 -Package $pkg
+              & tests\lemmylevni2\waw222.ps1 -Package $pkg
+            }
+            '2.1.19' {
+              & tests\lemmylevni2\upgrade219_220.ps1 -OldRoot (Join-Path $env:RUNNER_TEMP 'old') -NewRoot $pkg
+              powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip $old -Aday
+              if ($LASTEXITCODE -ne 0) { throw 'installer_test' }
+            }
+            'repair' { & tests\lemmylevni2\upgrade222.ps1 -ReinstallOnly -NewRoot $pkg }
+            'loader' {
+              python -X utf8 -IB tests/lemmylevni2/stability_win222.py
+              if ($LASTEXITCODE -ne 0) { throw 'loader' }
+            }
+            default { & tests\lemmylevni2\upgrade220_221.ps1 -PreviousZip $old -From $env:MODE -Package $pkg }
+          }
+          Write-Host "PASS $env:MODE $env:PRODUCT"
+  negatives:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PRODUCT }}
+          persist-credentials: false
+      - name: Özgün derlemeyi ve yayımlanmış iki arşivi doğrula
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          download_build() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip" > "$1.zip"
+            echo "$2 *$1.zip" | sha256sum -c -
+            unzip -q "$1.zip" -d "$3"
+          }
+          download_build 18154209908 ac1f73c0604b065da2f0ecb2d1abbc819d81e45e930b82cb9ef1a25db3217519 build
+          download_build 18153099441 277b47f294bde074f0f098b741e75f5df56b7a68d0fb8919b9ee9b7b4469fd50 open-runtimes
+          for v in 19 22; do
+            curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.$v/Lemmylevni-2.1.$v-Tam-Kurulum.zip" -o "$v.zip"
+          done
+          echo '1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda *19.zip' | sha256sum -c -
+          echo '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759 *22.zip' | sha256sum -c -
+      - name: Kopyaları boz ve özgün sürümün reddettiğini kanıtla
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP"
+          export LEMMY_217_CI_ZIP="$d/build/dist/Lemmylevni-2.1.22.zip"
+          export LEMMY_218_RUNTIMES="$d/open-runtimes" LEMMYLEVNI_RUNTIMES=1
+          python3 -B tools/zip-denetim.py "$d/22.zip" "$d/19.zip"
+          python3 -B tests/lemmylevni2/sade217.py "$d/19.zip" "$LEMMY_217_CI_ZIP" "$LEMMY_218_RUNTIMES" "$d/22.zip"
+          python3 -B tests/lemmylevni2/paket215_bozuk.py "$d/19.zip" "$d/22.zip" 2.1.19-lemmylevni 2.1.22-lemmylevni

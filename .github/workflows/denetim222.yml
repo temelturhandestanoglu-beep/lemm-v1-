@@ -1,0 +1,122 @@
+name: 2.1.22 otomatik denetim
+on:
+  push:
+    branches: [work/lemmylevni-2.1.23-hale]
+    paths-ignore: ['evidence/**', 'docs/**', '**.md']
+permissions:
+  contents: read
+concurrency:
+  group: denetim222-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  hizli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Hızlı sınama
+        timeout-minutes: 10
+        run: python3 -IB tools/denetim.py hizli --out "$RUNNER_TEMP/hizli"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hizli-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hizli
+          if-no-files-found: error
+  araclar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          python3 -IB tests/lemmylevni2/oturum222_test.py
+          python3 -IB tests/lemmylevni2/kaynak222_test.py
+          python3 -IB tests/lemmylevni2/uzun222_test.py
+          pwsh -NoProfile -File tests/lemmylevni2/kaynak222_ps_test.ps1 -OutputCsv "$RUNNER_TEMP/ps-kaynak.csv"
+          python3 -IB tests/lemmylevni2/denetim_kapi.py
+          python3 -IB tests/lemmylevni2/kesinti222.py
+  kapsam:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        tur: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Sabit test bağımlılıkları
+        run: |
+          set -euo pipefail
+          git submodule update --init --depth=1 external/simpleini
+          d="$RUNNER_TEMP/vulkan"
+          git init -q "$d"
+          git -C "$d" fetch -q --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
+          git -C "$d" checkout -q FETCH_HEAD
+          test "$(git -C "$d" rev-parse HEAD)" = 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
+          echo "LEMMYLEVNI_VULKAN_HEADERS=$d/include" >> "$GITHUB_ENV"
+      - name: Dört tohum
+        timeout-minutes: 42
+        run: python3 -IB tools/denetim.py kapsamli --tur ${{ matrix.tur }} --ek 3 --out "$RUNNER_TEMP/kapsam"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tur-${{ matrix.tur }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/kapsam
+          if-no-files-found: error
+  kapi:
+    needs: [kapsam, hizli, araclar]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tur-*-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sonuclar
+      - name: Aynı SHA ve koşuda 12 dizin
+        env:
+          PREREQS: ${{ join(needs.*.result, ',') }}
+        run: |
+          set -euo pipefail
+          test "$PREREQS" = 'success,success,success'
+          d="$RUNNER_TEMP/birlesik"
+          mkdir "$d"
+          for t in 1 2 3; do
+            src="$RUNNER_TEMP/sonuclar/tur-$t-$GITHUB_RUN_ATTEMPT"
+            test "$(find "$src" -mindepth 1 -maxdepth 1 -type d | wc -l)" = 4
+            for r in "$src/tur-$t-"*; do
+              test "$(jq -r '.workflow' "$r/result.json")" = "$GITHUB_RUN_ID"
+              mv "$r" "$d/"
+            done
+          done
+          python3 -IB tests/lemmylevni2/denetim_kapi.py "$d" --ek 3
+  omur:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Yirmi süreç ve ortak A-B-A
+        timeout-minutes: 28
+        run: |
+          set -euo pipefail
+          python3 -IB tests/lemmylevni2/cod2_latency_audit222.py --out "$RUNNER_TEMP/izler"
+          python3 -IB tests/lemmylevni2/omur222.py "$RUNNER_TEMP/izler/omur.csv"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: omur-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/izler
+          if-no-files-found: error

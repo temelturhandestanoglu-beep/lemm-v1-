@@ -1,0 +1,68 @@
+name: 2.1.22 kurulum dilleri ve 20 açılış
+on:
+  push:
+    branches: [work/lemmylevni-2.1.23-hale]
+    paths: [.github/workflows/windows222.yml, tests/lemmylevni2/kurulum_dil222.ps1]
+permissions:
+  contents: read
+jobs:
+  sinama:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      # [tr221] repeats only the previously blocked handover.
+      matrix: ${{ fromJSON(contains(github.event.head_commit.message, '[tr221]') && '{"culture":["tr-TR"],"version":["2.1.21"]}' || '{"culture":["tr-TR","en-US"],"version":["2.1.19","2.1.20","2.1.21","2.1.22"],"include":[{"version":"dx11","culture":"en-US"},{"version":"dx12","culture":"en-US"}]}') }}
+    env:
+      VER: ${{ matrix.version }}
+      CULT: ${{ matrix.culture }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Yayımlanmış girdiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          fetch_installer() {
+            curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-$1/Lemmylevni-$1-Tam-Kurulum.zip" -o "$3.zip"
+            echo "$2 *$3.zip" | sha256sum -c -
+            7z x -y "-o$3" "$3.zip" > /dev/null
+          }
+          fetch_installer 2.1.22 5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759 paket
+          case "$VER" in
+            2.1.19) fetch_installer "$VER" 1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda old ;;
+            2.1.20) fetch_installer "$VER" 1ca186d8aa2aed118312197b65b6da8bc6e0b7cde96f9a0e506f4729ddf3f90c old ;;
+            2.1.21) fetch_installer "$VER" c210936074d3862b5467ac905cf892b50c9c170ef94438c749040bacc885feea old ;;
+          esac
+      - name: Yalnız geçici Windows kullanıcısında kurulum dili
+        if: startsWith(matrix.version, '2.')
+        shell: powershell
+        run: Set-Culture -CultureInfo $env:CULT
+      - name: İki mimari ve dosya özetleri
+        if: startsWith(matrix.version, '2.')
+        shell: powershell
+        run: |
+          & tests\lemmylevni2\kurulum_dil222.ps1 -Culture $env:CULT -Version $env:VER -Package "$env:RUNNER_TEMP\paket" -Previous "$env:RUNNER_TEMP\old"
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: startsWith(matrix.version, 'dx')
+        with:
+          arch: amd64
+      - name: Windows sistem WARP ve yirmi süreç
+        if: startsWith(matrix.version, 'dx')
+        shell: powershell
+        timeout-minutes: 29
+        run: |
+          $game=Join-Path $env:RUNNER_TEMP 'oyun'
+          [void][IO.Directory]::CreateDirectory($game)
+          & cl /nologo /std:c++20 /EHsc /O2 /W4 /utf-8 tests/acilis217.cpp "/Fe:$game\acilis217.exe" "/Fo:$game\acilis217.obj" /link user32.lib
+          if ($LASTEXITCODE -ne 0) { throw 'MSVC' }
+          & "$env:RUNNER_TEMP\paket\KUR.bat" -OyunKlasoru $game -Exe acilis217.exe -Motor mochizuki -Proxy dxgi.dll -Sessiz | Select-Object -Last 4
+          if ($LASTEXITCODE -ne 0) { throw 'KUR.bat' }
+          $ini=Join-Path $game 'OptiScaler.ini'
+          (Get-Content $ini) -replace '^LogToFile=.*', 'LogToFile=true' -replace '^LogLevel=.*', 'LogLevel=1' | Set-Content $ini
+          $hash=(Get-FileHash $ini).Hash
+          & "$game\acilis217.exe" 20 $env:VER | Tee-Object -Variable trials
+          if ($LASTEXITCODE -ne 0 -or @($trials -match "^PASS $env:VER [0-9]+: exit code 0x00000000, 0 hooks missing").Count -ne 20) { throw 'Incomplete run' }
+          if ($hash -ne (Get-FileHash $ini).Hash) { throw 'INI changed without Save' }

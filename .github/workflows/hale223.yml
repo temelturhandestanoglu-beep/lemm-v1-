@@ -37,3 +37,15 @@ jobs:
           python3 -IB tests/lemmylevni2/kaynak222_test.py
           python3 -IB tests/lemmylevni2/uzun222_test.py
           python3 -IB tests/lemmylevni2/omur222.py "$RUNNER_TEMP/omur.csv"
+      - name: Ek kayıt zinciri, gerçek kare kimliği ve zaman pencereleri
+        run: |
+          CXX=g++ python3 -IB tests/lab222/save223.py
+          python3 -IB tests/lab222/fps/test_measure223.py
+      - name: Gömülü Surface ve Apply ile kaynak HLSL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y vkd3d-compiler glslang-tools spirv-tools libvulkan-dev mesa-vulkan-drivers python3-numpy
+          export LEMMY_222_ZIP="$RUNNER_TEMP/222.zip"
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.22/Lemmylevni-2.1.22-Tam-Kurulum.zip" -o "$LEMMY_222_ZIP"
+          /usr/bin/python3 -B tests/lab222/repro223.py
+          /usr/bin/python3 -B tests/lab222/fixture_vk223.py

@@ -1,0 +1,112 @@
+name: WARP süreç ömrü ve 2.1.22 ile K2 karşılaştırması
+on:
+  push:
+    branches: [work/lemmylevni-2.1.23-hale]
+    paths: [.github/workflows/uzun222.yml, tests/installed222/uzun222.cpp]
+permissions:
+  contents: read
+concurrency:
+  group: uzun222-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  warp:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        load: [steady, variable]
+        mode: [off, installed, K2]
+        trial: [1]
+    env:
+      MODE: ${{ matrix.mode == 'off' && 'off' || 'installed' }}
+      ARCHIVE: '2.1.22'
+      LOAD: ${{ matrix.load }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: ${{ matrix.mode == 'K2' }}
+          persist-credentials: false
+      - uses: microsoft/setup-msbuild@v2
+        if: matrix.mode == 'K2'
+      - uses: jakoch/install-vulkan-sdk-action@v1
+        if: matrix.mode == 'K2'
+        with:
+          vulkan_version: 1.4.309.0
+          install_runtime: false
+          cache: true
+          stripdown: true
+      - name: Yalnız aday DLL, geçici çalışma dizini
+        if: matrix.mode == 'K2'
+        run: msbuild OptiScaler.sln /t:OptiScaler /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64
+      - name: Yalıtılmış WARP istemcisi
+        shell: powershell
+        run: |
+          Write-Output "$env:ARCHIVE $env:MODE $env:LOAD ${{ matrix.mode }}" | Set-Content "$env:RUNNER_TEMP\input.txt"
+          $d=Join-Path $env:RUNNER_TEMP 'oyun'
+          [void][IO.Directory]::CreateDirectory($d)
+          & cl /nologo /std:c++20 /EHsc /O2 /W4 /utf-8 tests/installed222/uzun222.cpp "/Fe:$d\acilis217.exe" "/Fo:$d\acilis217.obj" /link user32.lib
+          if ($LASTEXITCODE) { throw 'MSVC' }
+      - name: Doğrulanmış tam kurulum
+        if: matrix.mode != 'off'
+        shell: powershell
+        run: |
+          Set-Location $env:RUNNER_TEMP
+          $expected = if ($env:ARCHIVE -eq '2.1.21') { 'c210936074d3862b5467ac905cf892b50c9c170ef94438c749040bacc885feea' } else { '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759' }
+          curl.exe -fsSL --retry 3 "https://github.com/$env:GITHUB_REPOSITORY/releases/download/lemmylevni-$env:ARCHIVE/Lemmylevni-$env:ARCHIVE-Tam-Kurulum.zip" -o paket.zip
+          if ($LASTEXITCODE -or (Get-FileHash paket.zip).Hash -ne $expected) { throw 'ZIP' }
+          & 7z x -y -opaket paket.zip | Out-Null
+          if ($LASTEXITCODE) { throw 'ZIP extraction' }
+          & .\paket\KUR.bat -OyunKlasoru "$env:RUNNER_TEMP\oyun" -Exe acilis217.exe -Motor mochizuki -Proxy dxgi.dll -Sessiz | Select-Object -Last 3
+          if ($LASTEXITCODE -or (Get-FileHash oyun\dxgi.dll).Hash -ne (Get-FileHash paket\OptiScaler.dll).Hash) { throw 'install' }
+          if ('${{ matrix.mode }}' -eq 'K2') {
+            $new=Join-Path $env:GITHUB_WORKSPACE 'x64\Release\a\OptiScaler.dll'
+            $hash=(Get-FileHash $new).Hash
+            if ($hash -eq (Get-FileHash oyun\dxgi.dll).Hash) { throw 'stale DLL' }
+            Copy-Item $new oyun\dxgi.dll -Force
+            if ((Get-FileHash oyun\dxgi.dll).Hash -ne $hash) { throw 'DLL mismatch' }
+          }
+          Write-Host "MEASURED_MODULE_SHA256 $((Get-FileHash oyun\dxgi.dll).Hash)"
+          $section = ''
+          foreach ($line in (Get-Content oyun\OptiScaler.ini)) {
+            if ($line -match '^\[(\w+)\]') { $section = $Matches[1] }
+            if ($section -in 'Menu','FrameGen','DlssNr','Framerate','Log' -and
+                $line -match '^(Enabled|OverlayMenu|FGOutput|LogToFile|LogLevel|FramerateLimit|MochizukiRenoFastMethod|PresentWithoutUpscaler|NrBackend|RunBeforeSR)[ \t]*=[ \t]*[a-zA-Z0-9.]+$') {
+              Write-Host "SETTING $section $line"
+            }
+          }
+      - name: Tek süreçte sabit yük 120 dk veya değişken yük 30 dk
+        timeout-minutes: 135
+        shell: powershell
+        run: |
+          Set-Location "$env:RUNNER_TEMP\oyun"
+          $mod = Test-Path .\dxgi.dll
+          if ($mod -ne ($env:MODE -eq 'installed')) { throw 'Wrong control' }
+          & .\acilis217.exe $env:LOAD $env:MODE | Tee-Object -FilePath "$env:RUNNER_TEMP\samples.txt"
+          if ($LASTEXITCODE -ne 0) { throw "long run exit $LASTEXITCODE" }
+          if ((Get-Content "$env:RUNNER_TEMP\samples.txt" -Tail 1) -notmatch '^PASS elapsed_ms=\d+ frames=\d+ ABA=\d+$') { throw 'missing summary' }
+      - name: Mevcut kayıtta etkinlik belirteçleri
+        if: always() && matrix.mode != 'off'
+        shell: powershell
+        run: |
+          foreach ($name in 'OptiScaler.log','mochizuki_nr.log','amd_bridge.log') {
+            $log = Join-Path "$env:RUNNER_TEMP\oyun" $name
+            if (!(Test-Path $log)) { Write-Host "MISSING $name"; continue }
+            $rows = @(Get-Content $log)
+            Write-Host "LOG_COUNT $name $($rows.Count)"
+            foreach ($key in 'LemmyCompare221','LemmyTrace220','LemmyModel220','LemmyFrame213','LemmySDR','OpenFG stall','device removed','Overlay','WARP','\[E\]','\[W\]','NR Present: no output','NR Present: output resumed','NR without upscaling','NR pre-SR','Vulkan','no compatible','fails the check','Mochizuki','failed','error','disabled','fallback','no-output','first frame','D3D12','unsupported','driver') {
+              $n = @($rows -match $key).Count
+              if ($n) { Write-Host "MARKER $name $key $n" }
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uzun-${{ matrix.load }}-${{ matrix.mode }}-${{ matrix.trial }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/samples.txt
+            ${{ runner.temp }}/input.txt
+          if-no-files-found: error
