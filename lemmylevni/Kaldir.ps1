@@ -79,8 +79,17 @@ foreach ($yedekAdi in $yedekAdlari) {
 foreach ($id in $yedekOzetleri.Keys) {
     if (!$dogrulanan[$id] -and !$guncellemeler[$id]) { Hata "Geri yüklenecek yedek eksik: $id" }
 }
+# OptiScaler\custom oyuncuya aittir. Eski kurulum kaydı ve eşleşen özet bile
+# bu dizinde silme, eski bir yedeği geri yazma veya klasör temizleme izni vermez.
+function KullaniciDizini([string]$d) {
+    return $d.StartsWith('OptiScaler64\OptiScaler\custom\',[StringComparison]::OrdinalIgnoreCase)
+}
 $silinen = 0
 foreach ($d in $dosyalar) {
+    if (KullaniciDizini $d) {
+        $degisenler[$d] = $true
+        continue
+    }
     if ($d -ieq 'OptiScaler64\OptiScaler.ini' -and $iniDurumu -ne 'yeni') {
         $degisenler[$d] = $true
         continue
@@ -121,6 +130,7 @@ $folders = @{}
 $folders[$h] = $true
 foreach ($d in $dosyalar) {
     if ($d -notlike 'OptiScaler64\*') { continue }
+    if (KullaniciDizini $d) { continue }
     $parent = [IO.Path]::GetDirectoryName((Join-Path $oyun $d))
     while ($parent -and $parent -ine $h) {
         $folders[$parent] = $true

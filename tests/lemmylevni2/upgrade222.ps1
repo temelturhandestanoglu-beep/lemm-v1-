@@ -31,6 +31,11 @@ function Assert-Installed([string]$root) {
     if (![IO.File]::Exists($receipt) -or [IO.Directory]::Exists($stage)) { throw "$arch unfinished transaction" }
 }
 function Assert-Player {
+    foreach ($path in $playerFiles.Keys) {
+        if (![IO.File]::Exists($path) -or (Digest $path) -ne $playerFiles[$path]) {
+            throw "$arch player custom file lost or overwritten: $path"
+        }
+    }
     if ((Digest $external) -ne $externalHash) { throw "$arch external person-model file changed" }
     if ((Digest $ini) -ne $profileHash -or (Digest $gameExe) -ne $exeHash -or (Digest $save) -ne $saveHash) {
         throw "$arch changed a player file"
@@ -118,6 +123,17 @@ try {
         [IO.File]::WriteAllBytes($save, [byte[]](0..255))
         $saveHash = Digest $save
         $ini = Join-Path $live 'OptiScaler.ini'
+        # Old and current installs must leave both native and bridge user folders intact.
+        $playerFiles = @{}
+        foreach ($folder in @(@($game,$live) | Select-Object -Unique)) {
+            $user = Join-Path $folder 'OptiScaler\custom'
+            [void][IO.Directory]::CreateDirectory((Join-Path $user 'profiles\night'))
+            foreach ($rel in 'profile.ini','profiles\night\lut.dat','profiles\night\dxgi.dll') {
+                $file = Join-Path $user $rel
+                [IO.File]::WriteAllBytes($file, [byte[]](255..0))
+                $playerFiles[$file] = Digest $file
+            }
+        }
         Invoke-Entry $old $install
         Assert-Installed $old
         # The optional model is owned by the player. This is inert test data, never opened by a runtime.
@@ -149,12 +165,27 @@ try {
         $changed = Join-Path $live 'dlssnr-amd/shaders/frame-reuse/guides.spv'
         [IO.File]::WriteAllText($changed, 'user change after install')
         $customHash = Digest $changed
+        # Exercise an obsolete ownership entry with the *correct* checksum.
+        # Such a record must never turn a player's preset into a package file.
+        if ($arch -eq 'x86') {
+            $rel = 'OptiScaler64\OptiScaler\CUSTOM\profile.ini'
+            $sum = Digest (Join-Path $game $rel)
+            $legacy = [string[]]@("dosya=$rel","ozet=$sum *$rel")
+        } else {
+            $rel = 'OptiScaler\CUSTOM\profile.ini'
+            $sum = Digest (Join-Path $game $rel)
+            $legacy = [string[]]@("$sum *$rel")
+        }
+        $stored = [IO.File]::ReadAllLines($receipt)
+        [IO.File]::WriteAllLines($receipt,[string[]]($stored+$legacy),[Text.UTF8Encoding]::new($true))
+
         Invoke-Entry $NewRoot @('-OyunKlasoru',$game,'-Islem','Kaldir','-Sessiz')
         Assert-Player
         if ((Digest $changed) -ne $customHash -or [IO.File]::Exists($receipt) -or
             [IO.File]::Exists($core) -or [IO.File]::Exists($proxy) -or [IO.Directory]::Exists($stage)) {
             throw "$arch removal or preservation failed"
         }
+        Write-Host "PASS custom folder $arch $source, preserved $($playerFiles.Count) files with stale receipt"
         Write-Host "PASS $arch $source, Sade + explicit settings, rollback, missing model repair, uninstall"
     }
 } finally {
