@@ -127,10 +127,12 @@ class BoilFilter
     Microsoft::WRL::ComPtr<ID3D12Fence> fence;
     Microsoft::WRL::ComPtr<ID3D12CommandQueue> owner;
     UINT64 submitted = 0;
-    mutable UINT64 observedFence = 0; // renderer only, the same value already read for slot retirement
+    mutable UINT64 observedFence = 0; // published with pending for the submitting thread
     // nullptr = safe to inspect the fence. The callback claims a matching list by replacing it with
     // this object's address. A failed signal leaves the slot claimed, so no unproven reuse is possible.
     std::atomic<void*> pending { nullptr };
+    bool changingQueue = false; // first list on the new queue must complete before reusing any set
+    bool rollbackDescriptors = false; // published by DiscardRecording through pending, consumed after Ready
     float jitterX = 0, jitterY = 0;
     std::atomic<bool> invalid { false };
     static void Check(HRESULT hr)
@@ -208,7 +210,7 @@ class BoilFilter
         if (completedValue)
             *completedValue = completed;
         observedFence = completed;
-        return completed != UINT64_MAX && (drain ? completed == submitted : submitted - completed < kSets);
+        return completed != UINT64_MAX && ((drain || changingQueue) ? completed == submitted : submitted - completed < kSets);
     }
     Resource Make(UINT w, UINT h, DXGI_FORMAT format)
     {
@@ -295,8 +297,15 @@ class BoilFilter
                 continue;
             if (!pending.compare_exchange_strong(target, this, std::memory_order_acq_rel))
                 return;
+            // A different queue cannot signal past unfinished work on the previous one. The
+            // normal Ready check can already have proved the previous submission fully drained.
             if (!owner)
                 owner = q;
+            else if (q != owner.Get() && observedFence == submitted)
+            {
+                owner = q;
+                changingQueue = true;
+            }
             if (q != owner.Get() || FAILED(q->Signal(fence.Get(), submitted + 1)))
                 return;
             ++submitted;
@@ -313,13 +322,9 @@ class BoilFilter
         if (!list || !pending.compare_exchange_strong(expected, this, std::memory_order_acq_rel))
             return;
         Invalidate();
-        // No GPU work consumed this descriptor set or advanced the fence. Do not skip the free slot
-        // and wrap into a set still in flight. Older submitted work must still retire before resize.
-        set = static_cast<UINT>(submitted % kSets);
-        if (lastGhostUse > submitted)
-            lastGhostUse = submitted;
-        if (lastBoilUse > submitted)
-            lastBoilUse = submitted;
+        // No writes here to render-thread history, observations or descriptor indices. The
+        // renderer may still be inspecting the old recording's ticket.
+        rollbackDescriptors = true;
         pending.store(nullptr, std::memory_order_release);
     }
 
@@ -363,6 +368,22 @@ class BoilFilter
         UINT64 completed = 0;
         if (!Ready(resize, &completed))
             return bypass();
+        if (changingQueue)
+        {
+            Invalidate();
+            changingQueue = false;
+        }
+        if (rollbackDescriptors)
+        {
+            // No GPU work consumed this descriptor set or advanced the fence. Do not skip the
+            // free slot and wrap into a set still in flight. Older work still owns its fence.
+            rollbackDescriptors = false;
+            set = static_cast<UINT>(submitted % kSets);
+            if (lastGhostUse > submitted)
+                lastGhostUse = submitted;
+            if (lastBoilUse > submitted)
+                lastBoilUse = submitted;
+        }
         if (boil && !heap)
             Build();
         if (resize)

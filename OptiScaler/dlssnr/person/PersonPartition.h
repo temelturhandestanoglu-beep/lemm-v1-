@@ -61,6 +61,11 @@ class Partition
             Unsignalled
         } state = Free;
         Resource readback;
+        Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue; // retained only while a submitted copy is live
+        bool Finished(UINT64 completed) const
+        {
+            return state == Submitted && completed != UINT64_MAX && completed >= fence;
+        }
         ID3D12CommandList* list = nullptr; // compared only, never dereferenced
         UINT64 fence = 0;
         uint64_t epoch = 0, frame = 0, tick = 0;
@@ -219,21 +224,9 @@ class Partition
         std::vector<Capture*> done;
         for (auto& c : captures)
         {
-            bool finished = c.state == Capture::Submitted && completed >= c.fence;
-            // A list never seen at submission (a layer wrapping the game's lists): its capture writes the frame
-            // number last, so once that reached the readback the copy has.
-            if ((c.state == Capture::Recorded || c.state == Capture::Unsignalled) && frame > c.frame + 2)
-            {
-                float* marker = nullptr;
-                D3D12_RANGE range { kCapture * 4, (kCapture + 1) * 4 };
-                if (SUCCEEDED(c.readback->Map(0, &range, reinterpret_cast<void**>(&marker))))
-                {
-                    finished = marker[kCapture] == float(c.frame % (1u << 24));
-                    D3D12_RANGE none {};
-                    c.readback->Unmap(0, &none);
-                }
-            }
-            if (!finished)
+            // Neither the age of a recording, a reused list address nor a 24-bit marker in
+            // a mapped buffer proves completion. Do not map or recycle an unconfirmed copy.
+            if (!c.Finished(completed))
                 continue;
             done.push_back(&c);
             if (diagnostic.enabled)
@@ -270,7 +263,10 @@ class Partition
             diagnostic.captureDiscarded += done.size() - sent;
         }
         for (auto* c : done)
+        {
+            c->queue.Reset();
             c->state = Capture::Free;
+        }
     }
 
   public:
@@ -399,13 +395,8 @@ class Partition
             {
                 std::lock_guard lock(captureMutex);
                 size_t pending = 0;
-                for (auto& cap : captures)
-                {
-                    // The game recorded this list again: the capture it held was never submitted.
-                    if (cap.state == Capture::Recorded && cap.list == c)
-                        cap.state = Capture::Free;
+                for (const auto& cap : captures)
                     pending += cap.state != Capture::Free;
-                }
                 if (schedule.Request(CaptureClock(), pending, Worker().Available()))
                     for (auto& cap : captures)
                         if (cap.state == Capture::Free)
@@ -570,24 +561,38 @@ class Partition
     // fence signalled here has passed. Any thread.
     void Submitted(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists)
     {
+        if (!q || !lists)
+            return;
         std::lock_guard lock(captureMutex);
-        bool signal = false;
+        bool matched = false;
         for (auto& cap : captures)
             if (cap.state == Capture::Recorded)
                 for (UINT i = 0; i < n; ++i)
                     if (lists[i] == cap.list)
                     {
-                        if (!signal && FAILED(q->Signal(fence.Get(), fenceValue + 1)))
-                        {
-                            // Already handed to the GPU. A later reset of the same proxy cannot free it.
-                            cap.state = Capture::Unsignalled;
-                            break;
-                        }
-                        signal = true;
-                        cap.state = Capture::Submitted;
-                        cap.fence = fenceValue + 1;
+                        // Already handed to the GPU. Even a failed signal cannot make this
+                        // recording cancellable on the next Reset of the same proxy.
+                        cap.queue = q;
+                        cap.state = Capture::Unsignalled;
+                        matched = true;
+                        break;
                     }
-        fenceValue += signal;
+        if (!matched)
+            return;
+        // A faster new queue must not advance our shared fence past an older pending copy.
+        for (const auto& cap : captures)
+            if (cap.state == Capture::Submitted && cap.queue.Get() != q)
+                return;
+        if (FAILED(q->Signal(fence.Get(), fenceValue + 1)))
+            return;
+        ++fenceValue;
+        // A later successful signal on this very queue also covers earlier unsignalled copies.
+        for (auto& cap : captures)
+            if (cap.state == Capture::Unsignalled && cap.queue.Get() == q)
+            {
+                cap.state = Capture::Submitted;
+                cap.fence = fenceValue;
+            }
     }
 
     // Any thread: the next Record starts a new mask stream.

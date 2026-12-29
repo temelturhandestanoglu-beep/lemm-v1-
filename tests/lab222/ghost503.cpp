@@ -83,6 +83,26 @@ int main()
                 answer[i*4+3] = XMConvertFloatToHalf(.75f);
             }
         };
+        // Reset a real closed but unexecuted list. The first usable recording on the same address
+        // must seed both histories afresh, then classify the identical moving edge again.
+        if (tracked)
+        {
+            road(true, .2f, 4);
+            run(true, .2f, false);
+            if (run(true, .2f, true) == answer || !pass.GhostHistory())
+                Fail("pre-discard history");
+            auto* list = gpu.cmd.Get();
+            if (pass.Record(list, f, nr.Get(), true, .2f, true) == nr.Get() || !pass.GhostHistory())
+                Fail("discard setup");
+            Warp214::Check(list->Close(), "close discarded list");
+            Warp214::Check(gpu.allocator->Reset(), "reset discarded allocator");
+            Warp214::Check(list->Reset(gpu.allocator.Get(), nullptr), "reset discarded list");
+            pass.DiscardRecording(list);
+            if (run(true, .2f, true) != answer || !pass.GhostActive() || pass.GhostHistory())
+                Fail("cancelled recording seeded history");
+            if (run(true, .2f, true) == answer || !pass.GhostHistory())
+                Fail("filter failed to recover after discard");
+        }
         for (bool inverted : {false, true})
             for (float ground : {.1f, .2f, .3f})
                 for (UINT step : {4u, 16u})

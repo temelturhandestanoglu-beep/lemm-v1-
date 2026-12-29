@@ -177,7 +177,7 @@ struct Trial {
     bool run(Proxy* cmd, bool checkEarly=false) {
         using namespace DlssNr::AmdBridge;
         ++runSerial;
-        cmd->visited=0;cmd->slot=unsigned(q.last%8);if(backend.pendingList!=cmd)cmd->last=last;
+        cmd->visited=0;cmd->slot=unsigned(std::max(q.last,other.last)%8);if(backend.pendingList!=cmd)cmd->last=last;
         cmd->answer=&nr;cmd->input=f.colour;cmd->mv=f.motion;cmd->depth=f.depth;
         Frame in=f;
         bool ghost503Ready=false,duplicate=false;
@@ -277,6 +277,223 @@ bool discarded(bool release) {
     return ready==1024 && t.q.last==1024 && t.stable.kept==1023 && t.partition.kept==1023 &&
            cap.state==Partition::Capture::Free && t.filter.GetStats503().history==1023;
 }
+// The exact pending job, not the texture pointer or the age of the list, owns the post-passes.
+void lateAndInterrupted() {
+    Trial t;
+    t.run(&t.list);
+    auto* job=t.backend.pendingJobInfo.job;
+    assert(t.backend.PendingDuplicate(&t.second,t.f));
+    const auto before=counters;
+    ID3D12Resource fresh;
+    t.f.colour=&fresh;
+    for(unsigned i=0;i<1024;++i) {
+        clockMs+=16;
+        assert(!t.backend.PendingDuplicate(&t.second,t.f));
+        t.run(&t.second,true);
+        assert(t.backend.pendingJobInfo.job==job && !t.filter.Active());
+        assert(!t.stable.idle && !t.partition.idle && t.stable.invalid && t.partition.invalid);
+    }
+    assert(counters.dispatch==before.dispatch && !t.q.last);
+    t.submit(&t.list);
+    t.run(&t.second);
+    assert(!t.second.history && !t.stable.kept && !t.partition.kept);
+    t.submit(&t.second);
+    t.run(&t.list);assert(t.list.history);t.submit(&t.list);
+    t.backend.refuse=true;
+    t.run(&t.list);assert(!t.backend.pendingList && !t.filter.Active());
+    t.backend.refuse=false;
+    t.run(&t.list);assert(!t.list.history);t.submit(&t.list);
+    t.run(&t.list);assert(t.list.history);t.submit(&t.list);
+
+    // No jitter means the interval still matters. A cut, a different source or a change in jitter
+    // on another list is not a verified duplicate. A warp must still identify its original input.
+    clockMs+=16;t.f.jitterX=0;
+    t.run(&t.list);
+    assert(t.backend.PendingDuplicate(&t.second,t.f));
+    clockMs+=8;
+    assert(!t.backend.PendingDuplicate(&t.second,t.f));
+    t.submit(&t.list);
+    Frame source=t.f;
+    source.colour=&t.rgb;source.jitterX=.125f;
+    t.f.evaluationInput=&source;
+    t.run(&t.list);
+    assert(t.backend.PendingDuplicate(&t.second,source));
+    source.reset=true;assert(!t.backend.PendingDuplicate(&t.second,source));
+    source.reset=false;source.jitterX=0;
+    assert(!t.backend.PendingDuplicate(&t.second,source));
+    t.submit(&t.list);
+}
+void slotsAndQueues() {
+    {
+        Trial t;
+        for(int i=0;i<7;++i){t.run(&t.list);t.submit(&t.list,false);}
+        auto before=t.device.bound[0];
+        // Seven sets are live. Repeated cancellations can use set 7 only.
+        for(int i=0;i<64;++i) {
+            t.run(&t.list);
+            assert(t.filter.Active() && t.device.bound[0]==before);
+            auto ticket=t.filter.GhostTicket();
+            assert(ticket==8 && !t.list.Reset(nullptr,nullptr));
+            // The callback is not the renderer. Do not mutate its observation while it can still read it.
+            assert(t.filter.GhostTicket()==ticket && t.q.last==7);
+        }
+        t.run(&t.second);assert(t.filter.Active() && !t.second.history);
+        t.submit(&t.second,false);
+        t.run(&t.list);assert(!t.filter.Active());t.submit(&t.list,false);
+        t.device.fence.done=1;
+        t.run(&t.list);assert(t.filter.Active() && !t.list.history);t.submit(&t.list,false);
+        t.f.width=1280;
+        t.run(&t.list);assert(!t.filter.Active());t.submit(&t.list,false);
+        t.device.fence.done=t.q.last;
+        t.run(&t.list);assert(t.filter.Active() && !t.list.history);t.submit(&t.list);
+        t.device.fence.done=UINT64_MAX;
+        t.run(&t.list);assert(!t.filter.Active());t.submit(&t.list,false);
+    }
+    for(bool complete:{false,true}){
+        Trial t;
+        t.run(&t.list);t.submit(&t.list,complete);
+        t.run(&t.list);t.submit(&t.list,false,true);
+        // Only a known drained owner can transfer the fence to another queue.
+        assert(t.other.last==(complete?2u:0u));
+        assert(!t.list.Reset(nullptr,nullptr));
+        t.filter.DiscardRecording(&t.list);
+        t.run(&t.second);
+        assert(!t.filter.Active());
+        t.submit(&t.second,false,true);
+        t.device.fence.done=complete?t.other.last:t.q.last;
+        t.run(&t.second);
+        assert(t.filter.Active()==complete && (!complete || !t.second.history));
+        t.submit(&t.second,false,true);
+    }
+    {
+        Trial t;
+        auto& cap=t.partition.captures[0];
+        cap.state=Partition::Capture::Recorded;cap.list=&t.list;
+        t.run(&t.list);
+        t.q.fail=true;t.submit(&t.list,false);t.q.fail=false;
+        assert(!t.list.Reset(nullptr,nullptr));
+        t.filter.DiscardRecording(&t.list);
+        t.partition.DiscardRecording(&t.list);
+        assert(cap.state==Partition::Capture::Unsignalled);
+        t.run(&t.second);assert(!t.filter.Active());t.submit(&t.second,false);
+    }
+}
+void mixed(unsigned seed) {
+    Trial t;
+    std::mt19937 r(seed);
+    unsigned recorded=0,repeated=0,cancelled=0,missed=0,history=0;
+    bool previous=false;
+    for(unsigned i=0;i<4096;++i) {
+        clockMs+=1+r()%31;
+        auto* a=r()%2?&t.list:&t.second;
+        auto* b=a==&t.list?&t.second:&t.list;
+        t.backend.refuse=r()%9==0;
+        t.run(a,true);
+        if(t.backend.refuse){
+            ++missed;
+            assert(!t.filter.Active() && !t.backend.pendingList);
+            previous=false;
+            continue;
+        }
+        assert(t.filter.Active() && a->history==previous);
+        history+=a->history;
+        ++recorded;
+        for(unsigned j=r()%4;j;--j) {
+            ++repeated;
+            auto before=counters;
+            auto serial=t.runSerial;
+            t.run(r()%2?a:b,r()%2);
+            assert(t.backend.pendingList==a && t.runSerial==serial && before==counters);
+        }
+        if(r()%7==0){
+            assert(!a->Reset(nullptr,nullptr));++cancelled;
+            previous=false;
+        } else {
+            t.submit(a);
+            previous=true;
+        }
+    }
+    const auto& stats=t.filter.GetStats503();
+    assert(recorded+missed==4096 && recorded==t.q.last+cancelled && stats.calls==4096);
+    assert(stats.history==history && t.partition.kept==history && t.stable.kept==history);
+    std::printf("mixed seed=%u recorded=%u repeated=%u cancelled=%u missed=%u history=%u\n",
+                seed,recorded,repeated,cancelled,missed,history);
+}
+// Exercise Reset while the renderer is reading the published ticket. A simultaneous stale
+// notification, a different list and another Evaluate must never steal the pending job.
+void overlappingCallbacks() {
+    Trial t;
+    static std::atomic<bool> entered{false}, resume{false};
+    auto original=t.backend.api->table.CancelUnsubmitted;
+    t.backend.api->table.CancelUnsubmitted=[](void* p,void* job){
+        auto& b=*static_cast<MochizukiBackend*>(p);
+        assert(b.pendingJobInfo.job==job && b.cancelling);
+        ++b.cancelled;
+        entered.store(true);
+        while(!resume.load())std::this_thread::yield();
+        return 0;
+    };
+    t.run(&t.list);
+    auto ticket=t.filter.GhostTicket();
+    std::thread reset([&]{assert(!t.list.Reset(nullptr,nullptr));});
+    while(!entered.load())std::this_thread::yield();
+    assert(!t.backend.PendingDuplicate(&t.list,t.f));
+    assert(!t.backend.PendingDuplicate(&t.second,t.f));
+    bool duplicate=false;
+    Frame held=t.f;
+    held.duplicateEvaluation=&duplicate;
+    assert(!t.backend.Record(&t.second,held,&t.nr) && !duplicate);
+    t.backend.OnListRecycled(&t.second);
+    t.backend.OnListRecycled(&t.list);
+    t.filter.Invalidate();
+    resume.store(true);
+    for(unsigned i=0;i<1000;++i)assert(t.filter.GhostTicket()==ticket);
+    reset.join();
+    assert(t.backend.cancelled==1 && t.edge.invalid && !t.backend.pendingJobInfo.job);
+    t.backend.api->table.CancelUnsubmitted=original;
+    for(int k=0;k<24;++k) {
+        t.run(&t.list);
+        assert(t.filter.Active() && !t.list.history);
+        std::array<std::thread,6> notifications;
+        for(auto& n:notifications)n=std::thread([&]{
+            t.backend.OnListRecycled(&t.second);
+            t.backend.OnListRecycled(&t.list);
+        });
+        t.filter.Invalidate();
+        for(auto& n:notifications)n.join();
+        assert(t.backend.cancelled==unsigned(k)+2 && !t.backend.pendingJobInfo.job);
+    }
+    t.run(&t.list);assert(t.filter.Active() && !t.list.history);t.submit(&t.list);
+    assert(!t.list.Reset(nullptr,nullptr) && t.backend.cancelled==25);
+    t.run(&t.list);assert(t.list.history);t.submit(&t.list);
+}
+void maskQueues() {
+    Trial t;
+    auto& p=t.partition;
+    ID3D12CommandList* lists[]{&t.list};
+    auto capture=[&](int i,ID3D12CommandQueue* q){
+        auto& c=p.captures[i];
+        c.state=Partition::Capture::Recorded;
+        c.list=&t.list;
+        p.Submitted(q,1,lists);
+    };
+    using Capture=Partition::Capture;
+    capture(0,&t.q);
+    assert(p.captures[0].state==Capture::Submitted && p.captures[0].fence==1);
+    capture(1,&t.other);
+    p.DiscardRecording(&t.list);
+    assert(p.captures[0].state==Capture::Submitted);
+    assert(p.captures[1].state==Capture::Unsignalled && !t.other.last);
+    assert(!p.captures[0].Finished(0) && !p.captures[0].Finished(UINT64_MAX));
+    assert(p.captures[0].Finished(1) && !p.captures[1].Finished(1));
+    p.captures[0].state=Capture::Free; // old completion accepted by Collect
+    t.other.fail=true;
+    capture(0,&t.other);
+    assert(p.captures[0].state==Capture::Unsignalled && p.fenceValue==1);
+    t.other.fail=false;
+    capture(2,&t.other);
+    for(const auto& c:p.captures)assert(c.state==Capture::Submitted && c.fence==2);
+}
 int main(int argc,char** argv){
     assert(argc==2);std::setvbuf(stdout,nullptr,_IONBF,0);
     auto seed=unsigned(std::strtoul(argv[1],nullptr,10));
@@ -287,4 +504,9 @@ int main(int argc,char** argv){
     pass&=discarded(false);
     pass&=discarded(true);
     if(!pass)return 1;
+    lateAndInterrupted();
+    mixed(seed);
+    slotsAndQueues();
+    overlappingCallbacks();
+    maskQueues();
 }
