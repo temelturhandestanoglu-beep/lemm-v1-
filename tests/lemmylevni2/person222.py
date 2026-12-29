@@ -224,7 +224,8 @@ source=source.replace('int main(){',probe+'\nint main(){ DlssNr::PanelCheck();')
 
 # Use the actual AmdBridge admission and Partition::Record refusal, with non-GPU resource descriptors.
 bridge=inc.parent/'amd/AmdBridge.cpp'
-ready=extract(bridge,'    const auto independentDepth =','    s.firstPass =')
+guides=extract(bridge,'    const auto independentDepth =','    };')+'    };'
+ready=extract(bridge,'    const bool personReady =','    s.firstPass =')
 admission=extract(inc/'PersonPartition.h','        const auto depthDesc =','        try\n')
 guard=r"""
 #include <limits>
@@ -273,6 +274,8 @@ struct Trial {
     }
     bool active() {
         using namespace DlssNr;
+""" + guides + r"""
+        (void)currentMotion; (void)independentDepth;
 """ + ready + r"""
         return personReady && record()!=&out;
     }

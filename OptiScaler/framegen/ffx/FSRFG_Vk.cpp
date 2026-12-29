@@ -345,6 +345,7 @@ bool FSRFG_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* 
     _swapchainColorSpace = pCreateInfo->imageColorSpace;
     _swapchainExtent = pCreateInfo->imageExtent;
     *pSwapchain = _swapchain;
+    OpenFG::vkFsrFallback = OpenFG::VkWanted() && !OpenFG::launched.present && !OpenFG::VkEnabled(device);
 
     // OpenFG 3X+: the SDK swapchain's presenter only
     if (OpenFG::VkMultiReady() && !UsesDriver())
@@ -455,6 +456,7 @@ bool FSRFG_Vk::ReleaseSwapchainContext()
     _presentViews.clear();
     _swapchain = VK_NULL_HANDLE;
     _surface = VK_NULL_HANDLE;
+    OpenFG::vkFsrFallback = false;
     _functions = {};
     return true;
 }

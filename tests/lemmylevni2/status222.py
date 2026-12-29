@@ -5,6 +5,7 @@ opti=Path(__file__).resolve().parents[2]/'OptiScaler'
 imgui=opti/'include/imgui'
 config=(opti/'Config.h').read_text(encoding='utf-8-sig')
 state=(opti/'State.h').read_text(encoding='utf-8-sig')
+fsr=(opti/'framegen/ffx/FSRFG_Vk.cpp').read_text(encoding='utf-8-sig')
 def extract(src, start, end):
     i=src.index(start)
     return src[i:src.index(end,i)]
@@ -76,6 +77,21 @@ uint64_t GetTickCount64(){return tick;}
 #define small char
 #include "menu/Effective222.h"
 #undef small
+namespace OpenFG {
+bool VkWanted(){return true;}
+bool VkEnabled(bool device){return device;}
+}
+void createSwapchain(bool device){
+    int _swapchain=1, delivered=0;
+    auto* pSwapchain=&delivered;
+""" + extract(fsr, '    *pSwapchain = _swapchain;', '    // OpenFG 3X+') + r"""
+    assert(delivered==1);
+}
+void releaseSwapchain(){
+    int _surface=1, VK_NULL_HANDLE=0;
+""" + extract(fsr,'    _surface = VK_NULL_HANDLE;', '    _functions = {};') + r"""
+    assert(!_surface);
+}
 int main(){
  using namespace DlssNr::Status222;
  auto epoch=monitor.Ticket();
@@ -166,6 +182,18 @@ int main(){
  c.FGInput=FGInput::Upscaler;c.FGOutput=FGOutput::OpenFG;c.DlssNrPresent=false;
  c.OpenFGVulkanNative=true;c.OpenFGVulkan=false;OpenFG::Capture(c,false);
  st.openFgActive=true;st.activeFgOutput=FGOutput::FSRFG;
+ // FFX accepted its swapchain, but the device was made without OpenFG extensions.
+ createSwapchain(false);
+ for(const auto language:{"en","tr"})for(bool basic:{false,true}){
+   MenuLocale::code=language;
+   const auto text=draw(basic);
+   contains(text,language[0]=='e'?"FSR FG fallback":"FSR FG yedek");
+   assert(text.find(" /  FG OpenFG")==text.npos);
+ }
+ releaseSwapchain();
+ createSwapchain(true);
+ contains(draw(false)," /  FG OpenFG");
+ releaseSwapchain();
  c.OpenFGVulkanNative.set_volatile_value(false);
  OpenFG::Confirm(c,st,st.swapchainApi,true);
  for(const auto language:{"en","tr"})for(bool basic:{false,true})for(float scale:{1.f,1.75f}){
@@ -174,6 +202,20 @@ int main(){
    contains(text,language[0]=='e'?"Session FG off.":"Oturumda FG kapalı.");
    contains(text,language[0]=='e'?"Next start":"Sonraki açılış");
    assert(text.find(" /  FG OpenFG")==text.npos);
+ }
+ // Restart from saved choices, discarding the previous session's volatile NoFG overrides.
+ c.FGInput=c.FGInput.value_as_chosen();c.FGOutput=c.FGOutput.value_as_chosen();
+ c.OpenFGVulkanNative=true;c.OpenFGFinalImage=true;c.OpenFGVulkanFinalImage=true;c.DlssNrPresent=true;
+ OpenFG::Capture(c,false);st.activeFgInput=FGInput::Upscaler;st.activeFgOutput=FGOutput::FSRFG;st.openFgActive=true;
+ c.OpenFGVulkanNative.set_volatile_value(false);
+ const auto backup=OpenFG::Confirm(c,st,st.swapchainApi,true);
+ assert(backup.path==OpenFG::Path::VkChild && backup.open && !backup.blocked);
+ for(const auto language:{"en","tr"})for(bool basic:{true,false}){
+    MenuLocale::code=language;
+    const auto text=draw(basic);
+    contains(text,language[0]=='e'?"Vulkan Native unavailable":"Vulkan Native kullanılamıyor");
+    contains(text,language[0]=='e'?"D3D12 child":"D3D12 çocuk pencere");
+    contains(text,language[0]=='e'?"Next start":"Sonraki açılış");
  }
  ImGui::DestroyContext();
  tick=1600;

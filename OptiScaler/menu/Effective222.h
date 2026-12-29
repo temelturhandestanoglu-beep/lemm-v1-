@@ -110,8 +110,11 @@ inline void Draw(Config& c, State& state, bool basic)
     const bool silver = c.MochizukiInt4.value_or_default();
     const bool confirmed = nr && v.valid && f.result && v.modelKnown && n.frames && !n.building && !n.failed;
     const bool native = state.activeFgInput == FGInput::NvngxFG;
+    const bool runtime = DlssNr::Backend::PresentRuntimeSupported();
+    const auto session = OpenFG::Session(c, state, state.swapchainApi, runtime);
+    const bool fallback = session.path == OpenFG::Path::VkFsrFallback;
     const bool open = state.activeFgNvngx == FGNvngxReplacement::OpenFG ||
-                      (!native && state.openFgActive && state.activeFgOutput == FGOutput::FSRFG);
+                      (!native && !fallback && state.openFgActive && state.activeFgOutput == FGOutput::FSRFG);
     std::string engine = open ? std::string("OpenFG") : Show(state.activeFgOutput);
     if (native)
     {
@@ -136,28 +139,31 @@ inline void Draw(Config& c, State& state, bool basic)
                        T("Requested",u8"İstek"), Switch(c.IsFGEnabled()));
     auto warn = [](const char* text) { ImGui::TextWrapped("%s", text); };
     if (state.fgSettingsChanged) warn(T("FG changes require saving and a restart.",u8"FG değişikliği için kaydedip yeniden başlatın."));
-    const bool runtime = DlssNr::Backend::PresentRuntimeSupported();
     OpenFG::Warn(c, state, runtime, Turkish(), [](const char* effect, const char* reason) {
         ImGui::TextWrapped("%s %s", effect, reason);
     });
-    const auto session = OpenFG::Session(c, state, state.swapchainApi, runtime);
+    using P = OpenFG::Path;
+    const bool refusedNative = (session.path == P::VkChild || session.path == P::VkUpscaler) &&
+                               OpenFG::launched.native && !c.OpenFGVulkanNative.value_or_default();
     if (session.blocked)
-    {
         ImGui::TextWrapped("%s %s", T("Session FG off.",u8"Oturumda FG kapalı."), OpenFG::Explain(session.reason, Turkish()));
-        const auto next = OpenFG::Pending(c, state, runtime);
-        if (session.reason == OpenFG::Reason::Device && !next.blocked && next.open)
-            warn(T("Next start will request OpenFG again.",u8"Sonraki açılışta OpenFG yeniden istenecek."));
-    }
+    else if (fallback)
+        warn(T("OpenFG unavailable on this Vulkan device. FSR FG fallback selected.",
+               u8"Bu Vulkan aygıtında OpenFG kullanılamıyor. FSR FG yedek yolu seçildi."));
     else if (open)
     {
-        using P = OpenFG::Path;
         const char* path = session.path == P::VkNative ? "Vulkan Native" :
                            session.path == P::VkChild ? T("Vulkan, D3D12 child",u8"Vulkan, D3D12 çocuk pencere") :
                            session.path == P::VkUpscaler ? "Vulkan SR" :
                            session.path == P::Bridge ? "DX11 -> DX12" : session.path == P::Game ? "DLSSG / Nvngx" :
                            session.path == P::Direct ? "DX12" : Unknown();
         ImGui::TextWrapped("%s %s", T("Session route",u8"Oturum yolu"), path);
+        if (refusedNative)
+            warn(T("Vulkan Native unavailable in this session.",u8"Bu oturumda Vulkan Native kullanılamıyor."));
     }
+    if ((session.reason == OpenFG::Reason::Device || fallback || refusedNative) &&
+        OpenFG::Pending(c, state, runtime).open)
+        warn(T("Next start will request OpenFG again.",u8"Sonraki açılışta OpenFG yeniden istenecek."));
     if (nr && v.modelKnown && n.failed) warn(T("NR failed. Check the model files.",u8"NR başarısız. Model dosyalarını kontrol edin."));
     if (confirmed && silver && !n.optimized) warn(T("Silver Optimized was requested but was not accepted.",u8"Silver Optimized istendi, ağ kabul etmedi."));
     if (nr && c.MochizukiGhost503.value_or_default())

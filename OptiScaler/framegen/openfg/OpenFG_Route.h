@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <atomic>
 #include <optional>
 #include <string_view>
 
@@ -8,7 +9,7 @@ namespace OpenFG
 inline bool OnGameDlssg(FGInput input) { return input == FGInput::DLSSG || input == FGInput::NvngxFG; }
 
 enum class Reason { Allowed, Invalid, Api, Input, Bridge, Runtime, FinalImage, VulkanInput, VulkanFinal, PresentInput, ChildXe, Device };
-enum class Path { Ordinary, AwaitApi, Game, Direct, Bridge, VkUpscaler, VkChild, VkNative, ChildXe, Dx9Xe };
+enum class Path { Ordinary, AwaitApi, Game, Direct, Bridge, VkUpscaler, VkChild, VkNative, VkFsrFallback, ChildXe, Dx9Xe };
 
 struct Profile
 {
@@ -137,6 +138,10 @@ inline Profile launched;
 inline bool helperHost = false;
 inline std::optional<bool> finalPreference;
 
+// The FFX swapchain can succeed on a device made without OpenFG extensions.
+// Publish that decision once per swapchain. Menu reads never dereference the Vulkan owner.
+inline std::atomic<bool> vkFsrFallback { false };
+
 template<class C> Profile Capture(C& c, bool host)
 {
     helperHost = host;
@@ -214,7 +219,12 @@ template<class C, class S> Route Session(C& c, const S& state, API api, bool run
         if (!current.native && !current.present && current.output == FGOutput::OpenFG)
             return Denied(Reason::Device);
     }
-    const auto route = Resolve(current, api, state.swapchainInteropApi, runtime, refused);
+    auto route = Resolve(current, api, state.swapchainInteropApi, runtime, refused);
+    if (route.path == Path::VkUpscaler && vkFsrFallback.load())
+    {
+        route.open = false;
+        route.path = Path::VkFsrFallback;
+    }
     // A DX11 game may request a bridge for next launch. A plain DX11 presenter has no live OpenFG output.
     if (route.path == Path::Bridge && state.swapchainInteropApi != SwapchainInteropApi::Dx11wDx12)
         return Denied(Reason::Bridge);
