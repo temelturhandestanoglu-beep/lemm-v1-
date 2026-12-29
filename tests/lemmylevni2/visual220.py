@@ -40,9 +40,8 @@ tree = git("write-tree", "--missing-ok").strip().decode()
 records = git("ls-tree", "-rz", tree, "--", *paths)
 # Verify each reviewed 2.1.21 delta, then apply the older checks to the exact parent.
 review = runpy.run_path(str(Path(__file__).with_name("timing_review217.py")))
-records = review["undo_additions222"](records)
 parents = {}
-for version in ("FIXES222", "222", "221"):
+for version in ("AUDIT222", "FIXES222", "222", "221"):
     for path, delta in review["REVIEW_" + version].items():
         if not any(path == part or path.startswith(part + "/") for part in paths):
             continue
@@ -53,6 +52,8 @@ for version in ("FIXES222", "222", "221"):
         data = parents[path] if path in parents else git("cat-file", "blob", after)
         parents[path] = review["undo"](path, data, delta)
         records = records.replace(entry, entry.replace(after.encode(), before.encode()))
+
+records = review["undo_additions222"](records)
 
 # The 0.1.2 hotfix changes only the completion header inside the pinned core.
 # Verify the upstream blob after reversing just our existing strict queue-proof rule,

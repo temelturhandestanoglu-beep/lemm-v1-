@@ -3048,8 +3048,250 @@ for file, (before, after, edits) in REVIEW_FIXES222.items():
     REVIEW[file] = (before, after, edits)
 
 
+# Final audit on top of 780a7420. Restore this exact tree first.
+# Never replace the existing 2.1.22 -> 2.1.21 pins. See evidence/2.1.22/SON-DENETIM.md.
+REVIEW_AUDIT222 = {
+    "OptiScaler/dlssnr/DlssNr_Menu.cpp": (
+        "58bef1e5fd6320ae62bd5d3bd91448f5bc4465f2", "b151e566944753310a80f3e16b7557ad842ec5d0", [
+        (1473, 1476, b'                           "\\nNeeds Temporal history. No effect without an upscaler.");\n'),
+    ]),
+    "OptiScaler/dlssnr/amd/AmdBridge.cpp": (
+        "081758e20b79cdd27b22cf972936e985fe38533b", "89276ab967321fe345b69c73b018732e04bfcd8f", [
+        (1239, 1245, b''),
+        (1246, 1249, b'                             DlssNr::Person::Prepare(installed, Directory(), personModel, faceSize) && !continuity.keep;\n'),
+        (1350, 1350, b'    const auto independentDepth = [&] { return f.depth && f.depth != f.colour && f.depth != f.motion; };\n    const auto currentMotion = [&] {\n        return renderWidth && renderHeight && haveFlags && f.motion && scaleXKnown && scaleYKnown &&\n               f.motionScaleX && f.motionScaleY && (afterUpscale ? f.postMotionConfirmed :\n                   (flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared);\n    };\n'),
+    ]),
+    "OptiScaler/dlssnr/amd/AmdPreSr.h": (
+        "e3f3024b841f31bc80fd225e6c2734a61c169d6c", "e77bfa590b25baa7b498743c537c7f2b32bbaed0", [
+        (58, 59, b''),
+    ]),
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": (
+        "cc53d30a18a956ca8f4584fd85c8aa18c8e14eb9", "fd9f8ad97760a55e5962fcc32831d0695cb59b1f", [
+        (364, 365, b''),
+        (1330, 1331, b'        const bool gridTransition = record && sameSurface &&\n'),
+        (1334, 1337, b'        if (gridTransition)\n'),
+        (1339, 1344, b'            if (mochizuki->HoldPresentGrid(foveationGrid.workWidth, foveationGrid.workHeight, grid.workWidth,\n                                          grid.workHeight,\n                                          grid.Active() && !foveationGrid.Active() ? UINT64(width) * height * 8 : 0,\n                                          target, input.Get(), settings.firstPass, gridSettings))\n'),
+        (1345, 1346, b'            else if (grid.Active() && gridSettings.passes)\n'),
+        (1364, 1367, b''),
+        (1368, 1371, b''),
+        (1864, 1865, b'                                        statusTicket, in.width, in.height, unsigned(DlssNr::Status222::Path::Present));\n'),
+    ]),
+    "OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp": (
+        "30a70489442af50dc915252b16309ca6b787fd57", "0f3f13fd059e5f1dc8f6158432268f71a03a8e68", [
+        (607, 615, b''),
+        (617, 618, b'        if (window)\n            Show(false);\n'),
+        (1435, 1437, b'        if (wantFg && !background && !fgFailed && fgGuides.motion && fgGuides.depth)\n'),
+        (1454, 1462, b'        else if (fg.window && !fgGuides.motion)\n            fg.Pause();\n'),
+        (1482, 1486, b''),
+        (1487, 1488, b''),
+        (1714, 1718, b''),
+        (1745, 1746, b''),
+    ]),
+    "OptiScaler/dlssnr/backend/MochizukiBackend.cpp": (
+        "2ece82d0a42d622488439aa4405d822316ea18ce", "dd1064d2581007d8b46886c82bcd1993c84b9216", [
+        (60, 63, b''),
+        (334, 335, b''),
+        (337, 339, b''),
+        (358, 360, b''),
+        (658, 659, b''),
+        (1267, 1273, b'            const bool jitterOn = frame.grid.passes ? frame.grid.jitter :\n                                                      Config::Instance()->MochizukiJitterHistory.value_or_default();\n'),
+        (1483, 1489, b''),
+        (1490, 1491, b''),
+        (1688, 1689, b'                                v.frame.height, unsigned(v.frame.path));\n'),
+    ]),
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": (
+        "7355d3f746ea9e426050909177f520d7d2e2b9ab", "245bdc7c54936df2175fa2c29dbedf892258f6a7", [
+        (2589, 2592, b''),
+        (4788, 4799, b''),
+        (4914, 4917, b'            std::abs(double(w) / h - double(oldW) / oldH) < .02)\n'),
+        (4919, 4920, b'                            w && h && oldW && oldH && std::abs(double(w) / h - double(oldW) / oldH) < .02\n'),
+        (4937, 4939, b'        if (buildHold.Holds(target, GetTickCount64()))\n'),
+        (4950, 4951, b'                buildHold.Refused(target, cause);\n'),
+        (4969, 4970, b'            buildHold.Refused(target, "grid start");\n'),
+        (4982, 4986, b'            if (voted && !building && runtime && !failed && result && Serves(key) && geometry == g)\n                return true; // optional change deferred, no rebuild at the old extent\n'),
+        (5010, 5011, b''),
+        (5025, 5026, b''),
+        (5030, 5031, b'            buildHold.Failed(buildKey, buildErrorKind, buildError);\n'),
+        (5036, 5037, b'                buildHold.Refused(buildKey, "Present grid buffers unavailable");\n'),
+        (5038, 5039, b'                buildHold.Refused(buildKey, "Present grid declined before warp");\n'),
+        (7019, 7027, b''),
+        (7028, 7029, b''),
+    ]),
+    "OptiScaler/dlssnr/person/PersonPartition.h": (
+        "954b166e4a2218449d85296ce6b5388e908994fd", "59aacd81c8df89350d03530fd3371b7658cebf0b", [
+        (297, 312, b'        if (!first || !final || !f.colour || !f.motion || depthFormat == DXGI_FORMAT_UNKNOWN || jitteredMotion ||\n            c->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT)\n'),
+        (454, 455, b'            srv(f.motion, AmdPreSr::ReadFormat(f.motion->GetDesc().Format));\n'),
+    ]),
+    "OptiScaler/dlssnr/person/PersonSettings.h": (
+        "bc359386781e16bf262b0a30833f03d6eb3dbcbd", "c60ed2acf0c6224c217da4c9117ee655f178d179", [
+        (3, 4, b''),
+        (40, 51, b''),
+    ]),
+    "OptiScaler/dlssnr/person/PersonSummary.h": (
+        "3c736528f3895add57ba97dea02ff62554ce2736", "7a402c014cf1a90d506d6a11e20aeaf3bd99e873", [
+        (20, 22, b'    if (state == Availability::Ready && v.valid && v.frame.result && v.frame.personModel == model &&\n'),
+    ]),
+    "OptiScaler/framegen/ffx/FSRFG_Vk.cpp": (
+        "58fbbfe91e3758fb79063ff485ecb1c0b6b6e319", "86d6d3111f820b47f0a524b0a656312b4dff1634", [
+        (356, 357, b"// The native route ([FrameGen] OpenFGVulkanNative) never leaves OpenFG waiting for a swapchain it can't get\n"),
+        (359, 360, b'    if (OpenFG::VkNative())\n'),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_Bridge.cpp": (
+        "5b4f9fc62400e74f0b4cf5a9b21f2b5c962dab80", "9e5166511cdd5fd406eb7dfdf83adeeb1f539a6b", [
+        (1117, 1119, b'    if (!Config::Instance()->OpenFGVulkanNative.value_or_default())\n'),
+        (1121, 1124, b'    Config::Instance()->OpenFGVulkanNative.set_volatile_value(false);\n'),
+        (1131, 1132, b'    LOG_WARN("OpenFG Vulkan native: off on this device ({}), {}", reason,\n'),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_Bridge.h": (
+        "c4f530d3fe490e2d5202b184bd0205d783cc0692", "d22e290c006a4976af6bd6c50d29b939ab3e3b19", [
+        (118, 119, b"// The native route could not get FSR FG's swapchain: off for this run, as if the key were false\n"),
+    ]),
+    "OptiScaler/framegen/openfg/OpenFG_Route.h": (
+        "d899434b121875cf600068127a9bc9ccda4d02bb", "ba2b72340cc8b4a180306e470232b3f483bd1e8c", [
+        (58, 61, b'    if (openOutput && input == FGInput::NoFG)\n'),
+        (98, 100, b'            else if (vulkan || native) path = Path::VkUpscaler;\n'),
+        (137, 138, b''),
+        (142, 143, b''),
+        (172, 175, b'    state.fgSettingsChanged = route.input != old.input || route.output != old.output ||\n'),
+        (178, 180, b'                               launched.input == FGInput::Upscaler)) || next.finalImage != launched.finalImage;\n'),
+        (187, 188, b'        state.activeFgOutput == FGOutput::FSRFG)\n'),
+        (205, 217, b'    auto route = Resolve(launched, api, state.swapchainInteropApi, runtime,\n                         api == API::Vulkan && launched.native && !c.OpenFGVulkanNative.value_or_default());\n'),
+        (236, 237, b'    case Reason::Input: return tr ? Utf8(u8"OpenFG i\xc3\xa7in ge\xc3\xa7erli bir FG giri\xc5\x9fi se\xc3\xa7in.") : "Choose a compatible FG input for OpenFG.";\n'),
+        (248, 250, b'    case Reason::Device: return tr ? Utf8(u8"Vulkan Native kullan\xc4\xb1lam\xc4\xb1yor. \xc4\xb0zin verilen \xc3\xa7ocuk pencere yolu yok.") :\n                                      "Vulkan Native unavailable. No permitted child window fallback.";\n'),
+    ]),
+    "OptiScaler/hooks/Vulkan_Hooks.cpp": (
+        "da869af85a4a05c34f17e3907c858844f4fe6912", "92cf0470ab65e4cf9ecc7468646b990c592e1804", [
+        (1424, 1426, b'        if (route.path == OpenFG::Path::VkNative && !State::Instance().currentVkFG)\n'),
+    ]),
+    "OptiScaler/menu/BenchmarkText222.h": (
+        "be1e9bb615fdb5ac50814fa67f0778750ab1ec74", "76124b0686ba693f32cc45417d660bf77eabc1c2", [
+        (53, 55, b''),
+        (57, 58, b'    if (!r.usable || r.changed || r.waiting)\n'),
+    ]),
+    "OptiScaler/menu/Effective222.h": (
+        "aabba5f8c4ccbe20e9c4a11adcfd44aa021c53f7", "4db846d4135c62fc71717b80f770321306ca3cc8", [
+        (144, 145, b''),
+        (146, 150, b''),
+    ]),
+    "OptiScaler/menu/i18n/cs.inl": (
+        "613612f2c491b4d3a1ed9645baf3deaecdc3ab82", "79766ec9b700de4784cdc4178ec33b68b049c902", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "S upscalerem se sn\xc3\xadmek, kter\xc3\xbd NR vid\xc3\xad, ka\xc5\xbed\xc3\xbd sn\xc3\xadmek posune o zlomek pixelu (jitter\\nkamery), co\xc5\xbe pohybov\xc3\xa9 vektory hry vynech\xc3\xa1vaj\xc3\xad. P\xc5\x99i zapnut\xc3\xad se historie\\nbere tam, kde vzorek minul\xc3\xa9ho sn\xc3\xadmku opravdu byl: jemn\xc4\x9bj\xc5\xa1\xc3\xad detail m\xc5\xaf\xc5\xbee dr\xc5\xbeet stabiln\xc4\x9bji.\\nVy\xc5\xbeaduje Tempor\xc3\xa1ln\xc3\xad historie. Bez upscaleru nem\xc3\xa1 vliv." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/de.inl": (
+        "3f9794f6bc0dac065770534499b63ba99e775eb6", "699cd0e8390e4ec3bb2e1acc7d1ae7c57487b426", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "Mit einem Upscaler verschiebt sich der Frame, den NR sieht, in jedem Frame um den Bruchteil\\neines Pixels (der Kamera-Jitter), den die Bewegungsvektoren des Spiels auslassen. An: Der\\nVerlauf wird dort abgerufen, wo das Sample des letzten Frames wirklich war; feineres Detail\\nbleibt eventuell ruhiger. Braucht Zeitlicher Verlauf. Ohne Upscaler wirkungslos." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/es.inl": (
+        "6639000759c31d24c4419024a06a31b4da7170d0", "e259814af4b78c9ac3a7115801c06b1cc6273344", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "Con un escalador, el fotograma que ve NR se mueve una fracci\xc3\xb3n de p\xc3\xadxel en cada fotograma\\n(el jitter de c\xc3\xa1mara), algo que los vectores de movimiento del juego no incluyen. Activado,\\nel historial se toma de donde estaba realmente la muestra del fotograma anterior: el detalle\\nfino puede mantenerse m\xc3\xa1s estable. Necesita Historial temporal. Sin efecto sin un escalador." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/fr.inl": (
+        "f0d5e6b3971d9a580f2a4208bfad1e629717586c", "b823fbeb71f2082dd469838eceb847f7375a3061", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "Avec un upscaler, l\'image que NR voit bouge d\'une fraction de pixel \xc3\xa0 chaque image (le jitter\\nde la cam\xc3\xa9ra), ce que les vecteurs de mouvement du jeu n\'incluent pas. Activ\xc3\xa9, l\'historique est lu\\nl\xc3\xa0 o\xc3\xb9 \xc3\xa9tait vraiment l\'\xc3\xa9chantillon de l\'image pr\xc3\xa9c\xc3\xa9dente : les d\xc3\xa9tails fins peuvent mieux tenir.\\nN\xc3\xa9cessite Historique temporel. Sans effet sans upscaler." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/hr.inl": (
+        "d96aa42f46517eed4981088517d1629b3a170c91", "6595ce5ce7f6f9f8e7c22dd86c53b6c8041c2630", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "S upscalerom se okvir koji NR vidi svaki okvir pomi\xc4\x8de za djeli\xc4\x87 piksela (jitter\\nkamere), \xc5\xa1to motion vectors igre izostavljaju. Uklju\xc4\x8deno, povijest se\\ndohva\xc4\x87a tamo gdje je uzorak pro\xc5\xa1log okvira stvarno bio: finiji detalj mo\xc5\xbee biti mirniji.\\nTreba Temporalnu povijest. Bez u\xc4\x8dinka bez upscalera." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/hu.inl": (
+        "221adaf239cbf301649b260b6fb6b973614f76a7", "83040a4825ebb69bd31c62064c12834ac538a1eb", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "Felsk\xc3\xa1l\xc3\xa1z\xc3\xb3val a k\xc3\xa9pkocka, amit az NR l\xc3\xa1t, minden k\xc3\xa9pkock\xc3\xa1ban a pixel t\xc3\xb6rtr\xc3\xa9sz\xc3\xa9vel mozdul el (a\\nkamera jittere), amit a j\xc3\xa1t\xc3\xa9k mozg\xc3\xa1svektorai kihagynak. Bekapcsolva az el\xc5\x91zm\xc3\xa9nyeket onnan\\nveszi, ahol az el\xc5\x91z\xc5\x91 k\xc3\xa9pkocka mint\xc3\xa1ja val\xc3\xb3ban volt: a finomabb r\xc3\xa9szletek stabilabbak lehetnek.\\nId\xc5\x91beli el\xc5\x91zm\xc3\xa9nyek kellenek hozz\xc3\xa1. Felsk\xc3\xa1l\xc3\xa1z\xc3\xb3 n\xc3\xa9lk\xc3\xbcl nincs hat\xc3\xa1sa." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/id.inl": (
+        "0caacd18deed99cb53181693be6a626a15fc3eb2", "007f19595c8616c7e518ddb503fa52e4f8008589", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "Dengan upscaler, frame yang dilihat NR bergeser sepersekian piksel tiap frame (jitter\\nkamera), yang tidak tercakup motion vector game. On, riwayat diambil\\ndi tempat sampel frame terakhir sebenarnya berada: detail lebih halus bisa lebih stabil.\\nButuh Riwayat temporal. Tidak berpengaruh tanpa upscaler." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/it.inl": (
+        "58498d84e6f9bdf1b2f1bc6efbf5268281a7dd10", "1a8b56a6d47142e966df34f4efd14eca8f514b19", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "Con un upscaler il fotogramma che l\'NR vede si sposta di una frazione di pixel a ogni fotogramma\\n(il jitter della camera), cosa che i motion vector del gioco non includono. Se attivo, lo storico\\nviene preso dove si trovava davvero il campione dell\'ultimo fotogramma: il dettaglio fine pu\xc3\xb2\\nrestare pi\xc3\xb9 stabile. Serve Storico temporale. Nessun effetto senza un upscaler." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/ja.inl": (
+        "93ff44b9d53dcde3db3ec19f19c80452a0fcd631", "c24e711274f5b100ee5b253aa1efc7467b62fdb5", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "\xe3\x82\xa2\xe3\x83\x83\xe3\x83\x97\xe3\x82\xb9\xe3\x82\xb1\xe3\x83\xbc\xe3\x83\xa9\xe3\x83\xbc\xe3\x81\x8c\xe3\x81\x82\xe3\x82\x8b\xe3\x81\xa8\xe3\x80\x81NR \xe3\x81\x8c\xe8\xa6\x8b\xe3\x82\x8b\xe3\x83\x95\xe3\x83\xac\xe3\x83\xbc\xe3\x83\xa0\xe3\x81\xaf\xe6\xaf\x8e\xe3\x83\x95\xe3\x83\xac\xe3\x83\xbc\xe3\x83\xa0 1 \xe3\x83\x94\xe3\x82\xaf\xe3\x82\xbb\xe3\x83\xab\xe6\x9c\xaa\xe6\xba\x80\xe3\x81\x9a\xe3\x81\xa4\xe5\x8b\x95\xe3\x81\x8d\xe3\x81\xbe\xe3\x81\x99\\n\xef\xbc\x88\xe3\x82\xab\xe3\x83\xa1\xe3\x83\xa9\xe3\x82\xb8\xe3\x83\x83\xe3\x82\xbf\xe3\x83\xbc\xef\xbc\x89\xe3\x80\x82\xe3\x82\xb2\xe3\x83\xbc\xe3\x83\xa0\xe3\x81\xae\xe3\x83\xa2\xe3\x83\xbc\xe3\x82\xb7\xe3\x83\xa7\xe3\x83\xb3\xe3\x83\x99\xe3\x82\xaf\xe3\x82\xbf\xe3\x83\xbc\xe3\x81\xab\xe3\x81\xaf\xe5\x90\xab\xe3\x81\xbe\xe3\x82\x8c\xe3\x81\xbe\xe3\x81\x9b\xe3\x82\x93\xe3\x80\x82\xe3\x82\xaa\xe3\x83\xb3\xe3\x81\xab\xe3\x81\x99\xe3\x82\x8b\xe3\x81\xa8\xe3\x80\x81\\n\xe5\x89\x8d\xe3\x81\xae\xe3\x83\x95\xe3\x83\xac\xe3\x83\xbc\xe3\x83\xa0\xe3\x81\xae\xe3\x82\xb5\xe3\x83\xb3\xe3\x83\x97\xe3\x83\xab\xe3\x81\x8c\xe5\xae\x9f\xe9\x9a\x9b\xe3\x81\xab\xe3\x81\x82\xe3\x81\xa3\xe3\x81\x9f\xe4\xbd\x8d\xe7\xbd\xae\xe3\x81\x8b\xe3\x82\x89\xe5\xb1\xa5\xe6\xad\xb4\xe3\x82\x92\xe5\x8f\x96\xe5\xbe\x97\xe3\x81\x99\xe3\x82\x8b\xe3\x81\xae\xe3\x81\xa7\xe3\x80\x81\xe7\xb4\xb0\xe3\x81\x8b\xe3\x81\x84\xe3\x83\x87\xe3\x82\xa3\xe3\x83\x86\xe3\x83\xbc\xe3\x83\xab\xe3\x81\x8c\\n\xe3\x82\x88\xe3\x82\x8a\xe5\xae\x89\xe5\xae\x9a\xe3\x81\x99\xe3\x82\x8b\xe3\x81\x93\xe3\x81\xa8\xe3\x81\x8c\xe3\x81\x82\xe3\x82\x8a\xe3\x81\xbe\xe3\x81\x99\xe3\x80\x82\xe3\x80\x8c\xe3\x83\x86\xe3\x83\xb3\xe3\x83\x9d\xe3\x83\xa9\xe3\x83\xab\xe5\xb1\xa5\xe6\xad\xb4\xe3\x80\x8d\xe3\x81\x8c\xe5\xbf\x85\xe8\xa6\x81\xe3\x81\xa7\xe3\x81\x99\xe3\x80\x82\xe3\x82\xa2\xe3\x83\x83\xe3\x83\x97\xe3\x82\xb9\xe3\x82\xb1\xe3\x83\xbc\xe3\x83\xa9\xe3\x83\xbc\xe3\x81\xaa\xe3\x81\x97\xe3\x81\xa7\xe3\x81\xaf\\n\xe5\x8a\xb9\xe6\x9e\x9c\xe3\x81\x8c\xe3\x81\x82\xe3\x82\x8a\xe3\x81\xbe\xe3\x81\x9b\xe3\x82\x93\xe3\x80\x82" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/keys.inl": (
+        "83772dd85b27c00e3d66ebae1b178ce5ca10c027", "8ff11a36211a0f72bd501900d5657cbdd1d5299a", [
+        (1732, 1733, b'"With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.",\n'),
+    ]),
+    "OptiScaler/menu/i18n/ko.inl": (
+        "fdaf268d3898ce7e6b3a342f141cbc1e3c5c7a33", "40829e083b6fbb69a70b1f5b95b6157fb8a48e3f", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "\xec\x97\x85\xec\x8a\xa4\xec\xbc\x80\xec\x9d\xbc\xeb\x9f\xac\xeb\xa5\xbc \xec\x93\xb0\xeb\xa9\xb4 NR\xec\x9d\xb4 \xeb\xb3\xb4\xeb\x8a\x94 \xed\x94\x84\xeb\xa0\x88\xec\x9e\x84\xec\x9d\xb4 \xeb\xa7\xa4 \xed\x94\x84\xeb\xa0\x88\xec\x9e\x84 1\xed\x94\xbd\xec\x85\x80 \xeb\xaf\xb8\xeb\xa7\x8c\xec\x9c\xbc\xeb\xa1\x9c \xec\x9b\x80\xec\xa7\x81\xec\x9d\xb4\xeb\x8a\x94\xeb\x8d\xb0(\xec\xb9\xb4\xeb\xa9\x94\xeb\x9d\xbc\\n\xec\xa7\x80\xed\x84\xb0), \xea\xb2\x8c\xec\x9e\x84\xec\x9d\x98 \xeb\xaa\xa8\xec\x85\x98 \xeb\xb2\xa1\xed\x84\xb0\xec\x97\x90\xeb\x8a\x94 \xec\x9d\xb4\xea\xb2\x83\xec\x9d\xb4 \xeb\xb9\xa0\xec\xa0\xb8 \xec\x9e\x88\xec\x8a\xb5\xeb\x8b\x88\xeb\x8b\xa4. \xec\xbc\x9c\xeb\xa9\xb4 \xec\xa7\x81\xec\xa0\x84 \xed\x94\x84\xeb\xa0\x88\xec\x9e\x84\xec\x9d\x98 \xec\x83\x98\xed\x94\x8c\xec\x9d\xb4\\n\xec\x8b\xa4\xec\xa0\x9c\xeb\xa1\x9c \xec\x9e\x88\xeb\x8d\x98 \xec\x9c\x84\xec\xb9\x98\xec\x97\x90\xec\x84\x9c \xed\x9e\x88\xec\x8a\xa4\xed\x86\xa0\xeb\xa6\xac\xeb\xa5\xbc \xea\xb0\x80\xec\xa0\xb8\xec\x98\xa4\xeb\xaf\x80\xeb\xa1\x9c, \xeb\xaf\xb8\xec\x84\xb8 \xeb\x94\x94\xed\x85\x8c\xec\x9d\xbc\xec\x9d\xb4 \xeb\x8d\x94 \xec\x95\x88\xec\xa0\x95\xec\xa0\x81\xec\x9c\xbc\xeb\xa1\x9c \xec\x9c\xa0\xec\xa7\x80\xeb\x90\xa0 \xec\x88\x98\\n\xec\x9e\x88\xec\x8a\xb5\xeb\x8b\x88\xeb\x8b\xa4. \xed\x85\x9c\xed\x8f\xac\xeb\x9f\xb4 \xed\x9e\x88\xec\x8a\xa4\xed\x86\xa0\xeb\xa6\xac\xea\xb0\x80 \xed\x95\x84\xec\x9a\x94\xed\x95\xa9\xeb\x8b\x88\xeb\x8b\xa4. \xec\x97\x85\xec\x8a\xa4\xec\xbc\x80\xec\x9d\xbc\xeb\x9f\xac \xec\x97\x86\xec\x9d\xb4\xeb\x8a\x94 \xed\x9a\xa8\xea\xb3\xbc\xea\xb0\x80 \xec\x97\x86\xec\x8a\xb5\xeb\x8b\x88\xeb\x8b\xa4." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/lt.inl": (
+        "24daca73e5a2dd7bc9ed578f25eb30ec6497ea41", "47c445f2df1393308354d077f50a36420e7aee09", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "Su upscaleriu kadras, kur\xc4\xaf mato NR, kiekviename kadre pasislenka pikselio dalimi (kameros\\njitter), o \xc5\xbeaidimo judesio vektoriai to ne\xc4\xaftraukia. \xc4\xaejungus istorija\\nimama ten, kur i\xc5\xa1 tikr\xc5\xb3j\xc5\xb3 buvo paskutinio kadro m\xc4\x97ginys: smulkesn\xc4\x97s detal\xc4\x97s gali laikytis stabiliau.\\nReikia Laikin\xc4\x97 istorija. Be upscalerio neveikia." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/nl.inl": (
+        "3249ef2c4ebfe7c7b0532dd3b9777d1bbe53d4d4", "c0f2d2fda814e0bb4a07349a898095221c06e90e", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "Met een upscaler verschuift het frame dat NR ziet elk frame een fractie van een pixel (de\\ncamera-jitter), wat de motion vectors van de game weglaten. Aan: de geschiedenis wordt\\nopgehaald waar de sample van het vorige frame echt was: fijner detail kan stabieler blijven.\\nVereist Temporele geschiedenis. Geen effect zonder upscaler." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/pl.inl": (
+        "a858ea906a0c3101b964e8d5a4597a43fe187420", "c9e805e4e22f063943c21b83fb61830d9e726b2b", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "Z upscalerem klatka, kt\xc3\xb3r\xc4\x85 widzi NR, przesuwa si\xc4\x99 w ka\xc5\xbcdej klatce o u\xc5\x82amek piksela (jitter\\nkamery), czego wektory ruchu gry nie uwzgl\xc4\x99dniaj\xc4\x85. W\xc5\x82\xc4\x85czone: historia jest pobierana tam,\\ngdzie naprawd\xc4\x99 by\xc5\x82a pr\xc3\xb3bka z poprzedniej klatki: drobne detale mog\xc4\x85 by\xc4\x87 stabilniejsze.\\nWymaga opcji Historia temporalna. Bez efektu bez upscalera." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/pt-BR.inl": (
+        "9f614d6607f8b4cbeae8027e787876c22d492d37", "73c8678850db0dbae531f4a22181eb4fd52dd909", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "Com um upscaler, o quadro que o NR v\xc3\xaa se desloca uma fra\xc3\xa7\xc3\xa3o de pixel a cada quadro (o\\njitter da c\xc3\xa2mera), que os motion vectors do jogo deixam de fora. Ligado, o hist\xc3\xb3rico \xc3\xa9\\nbuscado onde a amostra do \xc3\xbaltimo quadro realmente estava: o detalhe fino pode ficar mais est\xc3\xa1vel.\\nPrecisa de Hist\xc3\xb3rico temporal. Sem efeito sem upscaler." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/ro.inl": (
+        "2b06cbb73a8c7a2df35ee702c0c7effc1259b1e3", "75c6302b6e4ebac1647e5b9ce65abc7b8f6c0ac8", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "Cu un upscaler, cadrul v\xc4\x83zut de NR se mi\xc8\x99c\xc4\x83 la fiecare cadru cu o frac\xc8\x9biune de pixel\\n(jitterul camerei), pe care vectorii de mi\xc8\x99care ai jocului \xc3\xael las\xc4\x83 deoparte. Pornit, istoricul e\\nluat de unde a fost cu adev\xc4\x83rat e\xc8\x99antionul ultimului cadru: detaliul mai fin se poate \xc8\x9bine mai stabil.\\nNecesit\xc4\x83 Istoric temporal. F\xc4\x83r\xc4\x83 efect f\xc4\x83r\xc4\x83 un upscaler." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/ru.inl": (
+        "092fde08754ab13b59b3e68ead9432df0eca549f", "d6cf773b245eed5614496b11dd01ba30ab918f8f", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "\xd0\xa1 \xd0\xb0\xd0\xbf\xd1\x81\xd0\xba\xd0\xb5\xd0\xb9\xd0\xbb\xd0\xb5\xd1\x80\xd0\xbe\xd0\xbc \xd0\xba\xd0\xb0\xd0\xb4\xd1\x80, \xd0\xba\xd0\xbe\xd1\x82\xd0\xbe\xd1\x80\xd1\x8b\xd0\xb9 \xd0\xb2\xd0\xb8\xd0\xb4\xd0\xb8\xd1\x82 NR, \xd0\xba\xd0\xb0\xd0\xb6\xd0\xb4\xd1\x8b\xd0\xb9 \xd0\xba\xd0\xb0\xd0\xb4\xd1\x80 \xd1\x81\xd0\xb4\xd0\xb2\xd0\xb8\xd0\xb3\xd0\xb0\xd0\xb5\xd1\x82\xd1\x81\xd1\x8f \xd0\xbd\xd0\xb0 \xd0\xb4\xd0\xbe\xd0\xbb\xd1\x8e \xd0\xbf\xd0\xb8\xd0\xba\xd1\x81\xd0\xb5\xd0\xbb\xd1\x8f (\xd0\xb4\xd0\xb6\xd0\xb8\xd1\x82\xd1\x82\xd0\xb5\xd1\x80\\n\xd0\xba\xd0\xb0\xd0\xbc\xd0\xb5\xd1\x80\xd1\x8b), \xd0\xb0 \xd0\xb2\xd0\xb5\xd0\xba\xd1\x82\xd0\xbe\xd1\x80\xd1\x8b \xd0\xb4\xd0\xb2\xd0\xb8\xd0\xb6\xd0\xb5\xd0\xbd\xd0\xb8\xd1\x8f \xd0\xb8\xd0\xb3\xd1\x80\xd1\x8b \xd1\x8d\xd1\x82\xd0\xbe \xd0\xbd\xd0\xb5 \xd1\x83\xd1\x87\xd0\xb8\xd1\x82\xd1\x8b\xd0\xb2\xd0\xb0\xd1\x8e\xd1\x82. \xd0\x92\xd0\xba\xd0\xbb.: \xd0\xb8\xd1\x81\xd1\x82\xd0\xbe\xd1\x80\xd0\xb8\xd1\x8f \xd0\xb1\xd0\xb5\xd1\x80\xd1\x91\xd1\x82\xd1\x81\xd1\x8f\\n\xd1\x82\xd0\xb0\xd0\xbc, \xd0\xb3\xd0\xb4\xd0\xb5 \xd0\xbd\xd0\xb0 \xd1\x81\xd0\xb0\xd0\xbc\xd0\xbe\xd0\xbc \xd0\xb4\xd0\xb5\xd0\xbb\xd0\xb5 \xd0\xb1\xd1\x8b\xd0\xbb \xd1\x81\xd1\x8d\xd0\xbc\xd0\xbf\xd0\xbb \xd0\xbf\xd1\x80\xd0\xbe\xd1\x88\xd0\xbb\xd0\xbe\xd0\xb3\xd0\xbe \xd0\xba\xd0\xb0\xd0\xb4\xd1\x80\xd0\xb0: \xd0\xbc\xd0\xb5\xd0\xbb\xd0\xba\xd0\xb8\xd0\xb5 \xd0\xb4\xd0\xb5\xd1\x82\xd0\xb0\xd0\xbb\xd0\xb8 \xd0\xbc\xd0\xbe\xd0\xb3\xd1\x83\xd1\x82 \xd0\xb4\xd0\xb5\xd1\x80\xd0\xb6\xd0\xb0\xd1\x82\xd1\x8c\xd1\x81\xd1\x8f \xd1\x81\xd1\x82\xd0\xb0\xd0\xb1\xd0\xb8\xd0\xbb\xd1\x8c\xd0\xbd\xd0\xb5\xd0\xb5.\\n\xd0\x9d\xd1\x83\xd0\xb6\xd0\xbd\xd0\xb0 \\"\xd0\x92\xd1\x80\xd0\xb5\xd0\xbc\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xb0\xd1\x8f \xd0\xb8\xd1\x81\xd1\x82\xd0\xbe\xd1\x80\xd0\xb8\xd1\x8f\\". \xd0\x91\xd0\xb5\xd0\xb7 \xd0\xb0\xd0\xbf\xd1\x81\xd0\xba\xd0\xb5\xd0\xb9\xd0\xbb\xd0\xb5\xd1\x80\xd0\xb0 \xd0\xbd\xd0\xb5 \xd0\xb4\xd0\xb5\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\xd1\x83\xd0\xb5\xd1\x82." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/th.inl": (
+        "b96a3a4e5332b09e6f1527f3323decc645dad61f", "1c404651f6d2b0b6ffc7531b455dcf10da8e442b", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "\xe0\xb9\x80\xe0\xb8\xa1\xe0\xb8\xb7\xe0\xb9\x88\xe0\xb8\xad\xe0\xb8\xa1\xe0\xb8\xb5 upscaler \xe0\xb9\x80\xe0\xb8\x9f\xe0\xb8\xa3\xe0\xb8\xa1\xe0\xb8\x97\xe0\xb8\xb5\xe0\xb9\x88 NR \xe0\xb9\x80\xe0\xb8\xab\xe0\xb9\x87\xe0\xb8\x99\xe0\xb8\x88\xe0\xb8\xb0\xe0\xb8\x82\xe0\xb8\xa2\xe0\xb8\xb1\xe0\xb8\x9a\xe0\xb9\x80\xe0\xb8\xa8\xe0\xb8\xa9\xe0\xb8\xaa\xe0\xb9\x88\xe0\xb8\xa7\xe0\xb8\x99\xe0\xb8\x82\xe0\xb8\xad\xe0\xb8\x87\xe0\xb8\x9e\xe0\xb8\xb4\xe0\xb8\x81\xe0\xb9\x80\xe0\xb8\x8b\xe0\xb8\xa5\xe0\xb8\x97\xe0\xb8\xb8\xe0\xb8\x81\xe0\xb9\x80\xe0\xb8\x9f\xe0\xb8\xa3\xe0\xb8\xa1 (jitter\\n\xe0\xb8\x82\xe0\xb8\xad\xe0\xb8\x87\xe0\xb8\x81\xe0\xb8\xa5\xe0\xb9\x89\xe0\xb8\xad\xe0\xb8\x87) \xe0\xb8\x8b\xe0\xb8\xb6\xe0\xb9\x88\xe0\xb8\x87 motion vector \xe0\xb8\x82\xe0\xb8\xad\xe0\xb8\x87\xe0\xb9\x80\xe0\xb8\x81\xe0\xb8\xa1\xe0\xb9\x84\xe0\xb8\xa1\xe0\xb9\x88\xe0\xb8\xa3\xe0\xb8\xa7\xe0\xb8\xa1\xe0\xb9\x84\xe0\xb8\xa7\xe0\xb9\x89 \xe0\xb9\x80\xe0\xb8\xa1\xe0\xb8\xb7\xe0\xb9\x88\xe0\xb8\xad\xe0\xb9\x80\xe0\xb8\x9b\xe0\xb8\xb4\xe0\xb8\x94 \xe0\xb8\x9b\xe0\xb8\xa3\xe0\xb8\xb0\xe0\xb8\xa7\xe0\xb8\xb1\xe0\xb8\x95\xe0\xb8\xb4\xe0\xb8\x88\xe0\xb8\xb0\xe0\xb8\x96\xe0\xb8\xb9\xe0\xb8\x81\\n\xe0\xb8\x94\xe0\xb8\xb6\xe0\xb8\x87\xe0\xb8\x88\xe0\xb8\xb2\xe0\xb8\x81\xe0\xb8\x95\xe0\xb8\xb3\xe0\xb9\x81\xe0\xb8\xab\xe0\xb8\x99\xe0\xb9\x88\xe0\xb8\x87\xe0\xb8\x97\xe0\xb8\xb5\xe0\xb9\x88 sample \xe0\xb8\x82\xe0\xb8\xad\xe0\xb8\x87\xe0\xb9\x80\xe0\xb8\x9f\xe0\xb8\xa3\xe0\xb8\xa1\xe0\xb8\x81\xe0\xb9\x88\xe0\xb8\xad\xe0\xb8\x99\xe0\xb8\xad\xe0\xb8\xa2\xe0\xb8\xb9\xe0\xb9\x88\xe0\xb8\x88\xe0\xb8\xa3\xe0\xb8\xb4\xe0\xb8\x87: \xe0\xb8\xa3\xe0\xb8\xb2\xe0\xb8\xa2\xe0\xb8\xa5\xe0\xb8\xb0\xe0\xb9\x80\xe0\xb8\xad\xe0\xb8\xb5\xe0\xb8\xa2\xe0\xb8\x94\xe0\xb9\x80\xe0\xb8\xa5\xe0\xb9\x87\xe0\xb8\x81\xe0\xb8\xad\xe0\xb8\xb2\xe0\xb8\x88\xe0\xb8\x99\xe0\xb8\xb4\xe0\xb9\x88\xe0\xb8\x87\xe0\xb8\x82\xe0\xb8\xb6\xe0\xb9\x89\xe0\xb8\x99\\n\xe0\xb8\x95\xe0\xb9\x89\xe0\xb8\xad\xe0\xb8\x87\xe0\xb9\x83\xe0\xb8\x8a\xe0\xb9\x89 \xe0\xb8\x9b\xe0\xb8\xa3\xe0\xb8\xb0\xe0\xb8\xa7\xe0\xb8\xb1\xe0\xb8\x95\xe0\xb8\xb4 temporal \xe0\xb9\x84\xe0\xb8\xa1\xe0\xb9\x88\xe0\xb8\xa1\xe0\xb8\xb5\xe0\xb8\x9c\xe0\xb8\xa5\xe0\xb8\x96\xe0\xb9\x89\xe0\xb8\xb2\xe0\xb9\x84\xe0\xb8\xa1\xe0\xb9\x88\xe0\xb8\xa1\xe0\xb8\xb5 upscaler" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/tr.inl": (
+        "a943c795e17d6f0beef086f700be4df8d6499c77", "b961ad5f84707dfa2538d3372cfeb2bbf7fd5474", [
+        (1731, 1732, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "Y\xc3\xbckseltici a\xc3\xa7\xc4\xb1kken NR g\xc3\xb6r\xc3\xbcnt\xc3\xbcs\xc3\xbc her karede alt piksel d\xc3\xbczeyinde kayar.\\nOyun hareket vekt\xc3\xb6rleri bu kamera kaymas\xc4\xb1n\xc4\xb1 i\xc3\xa7ermez. Bu se\xc3\xa7enek, ge\xc3\xa7mi\xc5\x9fi bir \xc3\xb6nceki\\n\xc3\xb6rne\xc4\x9fin ger\xc3\xa7ek konumundan al\xc4\xb1r. \xc4\xb0nce ayr\xc4\xb1nt\xc4\xb1lar daha kararl\xc4\xb1 g\xc3\xb6r\xc3\xbcnebilir.\\nZamansal ge\xc3\xa7mi\xc5\x9f gerekir. Y\xc3\xbckseltici kapal\xc4\xb1yken etkisizdir." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/uk.inl": (
+        "5bf328a0ec9a117adc878bd7daa22a766c433a31", "0c3bfd66c69dae1bd3ebbbb9598c464a1bc56e92", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "\xd0\x97 \xd0\xb0\xd0\xbf\xd1\x81\xd0\xba\xd0\xb5\xd0\xb9\xd0\xbb\xd0\xb5\xd1\x80\xd0\xbe\xd0\xbc \xd0\xba\xd0\xb0\xd0\xb4\xd1\x80, \xd1\x8f\xd0\xba\xd0\xb8\xd0\xb9 \xd0\xb1\xd0\xb0\xd1\x87\xd0\xb8\xd1\x82\xd1\x8c NR, \xd1\x89\xd0\xbe\xd0\xba\xd0\xb0\xd0\xb4\xd1\x80\xd1\x83 \xd0\xb7\xd1\x81\xd1\x83\xd0\xb2\xd0\xb0\xd1\x94\xd1\x82\xd1\x8c\xd1\x81\xd1\x8f \xd0\xbd\xd0\xb0 \xd1\x87\xd0\xb0\xd1\x81\xd1\x82\xd0\xba\xd1\x83 \xd0\xbf\xd1\x96\xd0\xba\xd1\x81\xd0\xb5\xd0\xbb\xd1\x8f (\xd0\xb4\xd0\xb6\xd0\xb8\xd1\x82\xd0\xb5\xd1\x80\\n\xd0\xba\xd0\xb0\xd0\xbc\xd0\xb5\xd1\x80\xd0\xb8), \xd1\x87\xd0\xbe\xd0\xb3\xd0\xbe \xd0\xb2\xd0\xb5\xd0\xba\xd1\x82\xd0\xbe\xd1\x80\xd0\xb8 \xd1\x80\xd1\x83\xd1\x85\xd1\x83 \xd0\xb3\xd1\x80\xd0\xb8 \xd0\xbd\xd0\xb5 \xd0\xb2\xd1\x80\xd0\xb0\xd1\x85\xd0\xbe\xd0\xb2\xd1\x83\xd1\x8e\xd1\x82\xd1\x8c. \xd0\xaf\xd0\xba\xd1\x89\xd0\xbe \xd0\xb2\xd0\xb2\xd1\x96\xd0\xbc\xd0\xba\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xbe, \xd1\x96\xd1\x81\xd1\x82\xd0\xbe\xd1\x80\xd1\x96\xd1\x8f \xd0\xb1\xd0\xb5\xd1\x80\xd0\xb5\xd1\x82\xd1\x8c\xd1\x81\xd1\x8f\\n\xd1\x82\xd0\xb0\xd0\xbc, \xd0\xb4\xd0\xb5 \xd0\xbd\xd0\xb0\xd1\x81\xd0\xbf\xd1\x80\xd0\xb0\xd0\xb2\xd0\xb4\xd1\x96 \xd0\xb1\xd1\x83\xd0\xb2 \xd1\x81\xd0\xb5\xd0\xbc\xd0\xbf\xd0\xbb \xd0\xbc\xd0\xb8\xd0\xbd\xd1\x83\xd0\xbb\xd0\xbe\xd0\xb3\xd0\xbe \xd0\xba\xd0\xb0\xd0\xb4\xd1\x80\xd1\x83: \xd0\xb4\xd1\x80\xd1\x96\xd0\xb1\xd0\xbd\xd1\x96 \xd0\xb4\xd0\xb5\xd1\x82\xd0\xb0\xd0\xbb\xd1\x96 \xd0\xbc\xd0\xbe\xd0\xb6\xd1\x83\xd1\x82\xd1\x8c \xd1\x82\xd1\x80\xd0\xb8\xd0\xbc\xd0\xb0\xd1\x82\xd0\xb8\xd1\x81\xd1\x8f \xd1\x81\xd1\x82\xd0\xb0\xd0\xb1\xd1\x96\xd0\xbb\xd1\x8c\xd0\xbd\xd1\x96\xd1\x88\xd0\xb5.\\n\xd0\x9f\xd0\xbe\xd1\x82\xd1\x80\xd1\x96\xd0\xb1\xd0\xbd\xd0\xb0 \xd0\xa7\xd0\xb0\xd1\x81\xd0\xbe\xd0\xb2\xd0\xb0 \xd1\x96\xd1\x81\xd1\x82\xd0\xbe\xd1\x80\xd1\x96\xd1\x8f. \xd0\x91\xd0\xb5\xd0\xb7 \xd0\xb0\xd0\xbf\xd1\x81\xd0\xba\xd0\xb5\xd0\xb9\xd0\xbb\xd0\xb5\xd1\x80\xd0\xb0 \xd0\xbd\xd0\xb5 \xd0\xb4\xd1\x96\xd1\x94." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/vi.inl": (
+        "6db425d50d75a9a5a946a21fbe51e335a948d0f1", "9dcd73c3d388677f4cb99003565c3f0d82030301", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "Khi c\xc3\xb3 upscaler, khung h\xc3\xacnh NR th\xe1\xba\xa5y d\xe1\xbb\x8bch m\xe1\xbb\x99t ph\xe1\xba\xa7n pixel m\xe1\xbb\x97i khung h\xc3\xacnh (jitter\\nc\xe1\xbb\xa7a camera), th\xe1\xbb\xa9 m\xc3\xa0 motion vector c\xe1\xbb\xa7a game kh\xc3\xb4ng t\xc3\xadnh. B\xe1\xba\xadt th\xc3\xac l\xe1\xbb\x8bch s\xe1\xbb\xad \xc4\x91\xc6\xb0\xe1\xbb\xa3c\\nl\xe1\xba\xa5y \xc4\x91\xc3\xbang \xe1\xbb\x9f n\xc6\xa1i m\xe1\xba\xabu c\xe1\xbb\xa7a khung h\xc3\xacnh tr\xc6\xb0\xe1\xbb\x9bc th\xe1\xbb\xb1c s\xe1\xbb\xb1 n\xe1\xba\xb1m: chi ti\xe1\xba\xbft nh\xe1\xbb\x8f c\xc3\xb3 th\xe1\xbb\x83 \xe1\xbb\x95n \xc4\x91\xe1\xbb\x8bnh h\xc6\xa1n.\\nC\xe1\xba\xa7n L\xe1\xbb\x8bch s\xe1\xbb\xad temporal. Kh\xc3\xb4ng c\xc3\xb3 t\xc3\xa1c d\xe1\xbb\xa5ng khi kh\xc3\xb4ng c\xc3\xb3 upscaler." },\n'),
+    ]),
+    "OptiScaler/menu/i18n/zh-CN.inl": (
+        "1a6bf55fc48659a74d4db2569a3d9574777f9170", "a77c3de5b6f92dc319656e07fb0697468b78e58f", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "\xe6\x9c\x89\xe8\xb6\x85\xe5\x88\x86\xe6\x97\xb6\xef\xbc\x8cNR \xe7\x9c\x8b\xe5\x88\xb0\xe7\x9a\x84\xe7\x94\xbb\xe9\x9d\xa2\xe6\xaf\x8f\xe5\xb8\xa7\xe9\x83\xbd\xe4\xbc\x9a\xe7\xa7\xbb\xe5\x8a\xa8\xe4\xb8\x8d\xe5\x88\xb0\xe4\xb8\x80\xe4\xb8\xaa\xe5\x83\x8f\xe7\xb4\xa0\xef\xbc\x88\xe7\x9b\xb8\xe6\x9c\xba\xe6\x8a\x96\xe5\x8a\xa8\xef\xbc\x89\xef\xbc\x8c\\n\xe8\x80\x8c\xe6\xb8\xb8\xe6\x88\x8f\xe7\x9a\x84\xe8\xbf\x90\xe5\x8a\xa8\xe7\x9f\xa2\xe9\x87\x8f\xe4\xb8\x8d\xe5\x8c\x85\xe5\x90\xab\xe8\xbf\x99\xe9\x83\xa8\xe5\x88\x86\xe3\x80\x82\xe5\xbc\x80\xe5\x90\xaf\xe5\x90\x8e\xef\xbc\x8c\xe5\x8e\x86\xe5\x8f\xb2\xe4\xbc\x9a\xe4\xbb\x8e\xe4\xb8\x8a\xe4\xb8\x80\xe5\xb8\xa7\xe9\x87\x87\xe6\xa0\xb7\\n\xe7\x9c\x9f\xe6\xad\xa3\xe6\x89\x80\xe5\x9c\xa8\xe7\x9a\x84\xe4\xbd\x8d\xe7\xbd\xae\xe8\xaf\xbb\xe5\x8f\x96\xef\xbc\x9a\xe7\xb2\xbe\xe7\xbb\x86\xe7\xbb\x86\xe8\x8a\x82\xe5\x8f\xaf\xe8\x83\xbd\xe6\x9b\xb4\xe7\xa8\xb3\xe3\x80\x82\\n\xe9\x9c\x80\xe8\xa6\x81\xe2\x80\x9c\xe6\x97\xb6\xe5\x9f\x9f\xe5\x8e\x86\xe5\x8f\xb2\xe2\x80\x9d\xe3\x80\x82\xe6\xb2\xa1\xe6\x9c\x89\xe8\xb6\x85\xe5\x88\x86\xe6\x97\xb6\xe6\x97\xa0\xe6\x95\x88\xe3\x80\x82" },\n'),
+    ]),
+    "OptiScaler/menu/i18n/zh-TW.inl": (
+        "347c3d7acf2f2d08b32bfb58e2e558b64558cb3f", "a18b20abfc59baaba0b3982ffc861b5768784b3e", [
+        (1560, 1561, b'{ "With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the\\ncamera jitter), which the game\'s motion vectors leave out. On, the history is\\nfetched where the last frame\'s sample really was: finer detail may hold steadier.\\nNeeds Temporal history. No effect without an upscaler.", "\xe6\x9c\x89\xe5\x8d\x87\xe9\xa0\xbb\xe5\x99\xa8\xe6\x99\x82\xef\xbc\x8cNR \xe7\x9c\x8b\xe5\x88\xb0\xe7\x9a\x84\xe7\x95\xab\xe9\x9d\xa2\xe6\xaf\x8f\xe5\x80\x8b\xe5\xbd\xb1\xe6\xa0\xbc\xe9\x83\xbd\xe6\x9c\x83\xe7\xa7\xbb\xe5\x8b\x95\xe4\xb8\x8d\xe5\x88\xb0\xe4\xb8\x80\xe5\x80\x8b\xe5\x83\x8f\xe7\xb4\xa0\xef\xbc\x88\xe6\x94\x9d\xe5\xbd\xb1\xe6\xa9\x9f\xe6\x8a\x96\xe5\x8b\x95\xef\xbc\x89\xef\xbc\x8c\\n\xe8\x80\x8c\xe9\x81\x8a\xe6\x88\xb2\xe7\x9a\x84\xe5\x8b\x95\xe6\x85\x8b\xe5\x90\x91\xe9\x87\x8f\xe4\xb8\x8d\xe5\x8c\x85\xe5\x90\xab\xe9\x80\x99\xe9\x83\xa8\xe5\x88\x86\xe3\x80\x82\xe9\x96\x8b\xe5\x95\x9f\xe6\x99\x82\xef\xbc\x8c\xe6\xad\xb7\xe5\x8f\xb2\xe6\x9c\x83\xe5\xbe\x9e\xe4\xb8\x8a\xe4\xb8\x80\xe5\x80\x8b\xe5\xbd\xb1\xe6\xa0\xbc\xe7\x9a\x84\xe5\x8f\x96\xe6\xa8\xa3\\n\xe7\x9c\x9f\xe6\xad\xa3\xe6\x89\x80\xe5\x9c\xa8\xe7\x9a\x84\xe4\xbd\x8d\xe7\xbd\xae\xe8\xae\x80\xe5\x8f\x96\xef\xbc\x9a\xe7\xb4\xb0\xe5\xbe\xae\xe7\xb4\xb0\xe7\xaf\x80\xe5\x8f\xaf\xe8\x83\xbd\xe6\x9b\xb4\xe7\xa9\xa9\xe3\x80\x82\\n\xe9\x9c\x80\xe8\xa6\x81\xe3\x80\x8c\xe6\x99\x82\xe5\x9f\x9f\xe6\xad\xb7\xe5\x8f\xb2\xe3\x80\x8d\xe3\x80\x82\xe6\xb2\x92\xe6\x9c\x89\xe5\x8d\x87\xe9\xa0\xbb\xe5\x99\xa8\xe6\x99\x82\xe6\xb2\x92\xe6\x9c\x89\xe4\xbd\x9c\xe7\x94\xa8\xe3\x80\x82" },\n'),
+    ]),
+    "OptiScaler/menu/menu_common.cpp": (
+        "459996e20f83d09c4a35dc27d424b47f2a208d50", "4a122b17383c05fcb2c7eed18494c7ccb9d861bb", [
+        (6867, 6868, b'                state.fgSettingsChanged = true;\n'),
+    ]),
+    "OptiScaler/misc/Benchmark222.h": (
+        "881cc7ebc7a89c0d94d10ae697cb776a61807dc4", "c371425ca1779a32de4fd239ce979ccf1670e35b", [
+        (50, 58, b''),
+        (76, 77, b'                   (!r.needsModel || (r.validModel && !r.interrupted && Duration - r.lastModel <= Break));\n'),
+        (172, 173, b'               unsigned w, unsigned h, unsigned route) noexcept\n'),
+        (178, 179, b'            if (!valid || !w || !h || !generationId)\n'),
+        (196, 207, b''),
+        (215, 216, b'    void Reject(Ticket id) noexcept { Model(id, 0, false, false, 0, 0, 0, 0); }\n'),
+        (242, 249, b''),
+        (316, 317, b'                        unsigned width, unsigned height, unsigned path) noexcept\n'),
+        (319, 320, b'        meter.Model(id, Now(), valid, delayed, epoch, width, height, path);\n'),
+    ]),
+}
+for file, (before, after, edits) in REVIEW_AUDIT222.items():
+    if file in REVIEW:
+        if before != REVIEW[file][1]:
+            raise ValueError("Unexpected parent of the 2.1.22 follow-up " + file)
+        before = REVIEW[file][0]
+    REVIEW[file] = (before, after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_FIXES222, REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_AUDIT222, REVIEW_FIXES222, REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

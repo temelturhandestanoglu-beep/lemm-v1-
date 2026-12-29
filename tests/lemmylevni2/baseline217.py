@@ -212,8 +212,8 @@ def original(entry):
     return meta + b'\t' + name + b'\0'
 
 
-original_entries = review['undo_additions222'](entries)
-reviewed = b''.join(original(e) for e in original_entries.split(b'\0') if e)
+reviewed = b''.join(original(e) for e in entries.split(b'\0') if e)
+reviewed = review['undo_additions222'](reviewed)
 if hashlib.sha256(reviewed).hexdigest() != pinned or git('diff', '--name-only', '--', *paths):
     raise SystemExit('Unreviewed timing, FG, DX9, configuration or installer change against 2.1.16')
 print('PASS baseline217:', entries.count(bytes(1)), 'blobs against 2.1.16. Continuity defaults, release titles and two checked DX9 readback files, one option for the motion repair, OpenNR 0.8.1 OpenFG and OpenSR keys')
