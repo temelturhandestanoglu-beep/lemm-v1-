@@ -67,6 +67,15 @@ foreach ($case in 'classic','ex') {
     Verify-Installed 'x86\OptiScalerDx9Host.exe' (Join-Path $hostDir 'OptiScalerDx9Host.exe')
     Verify-Installed 'OptiScaler.dll' (Join-Path $hostDir 'OptiScaler.dll')
     Verify-Installed 'MochizukiNrRuntime.dll' (Join-Path $hostDir 'MochizukiNrRuntime.dll')
+    $dll = Join-Path $hostDir 'OptiScaler.dll'
+    if ($env:DX9_VERSION -eq 'K2') {
+        if ($Hardware -or !$env:DX9_CANDIDATE -or $env:GITHUB_ACTIONS -ne 'true') { throw 'K2 needs a local CI test build' }
+        $digest = (Get-FileHash -LiteralPath $env:DX9_CANDIDATE).Hash
+        if ($digest -eq (Get-FileHash -LiteralPath $dll).Hash) { throw 'Unchanged module' }
+        Copy-Item -LiteralPath $env:DX9_CANDIDATE -Destination $dll -Force
+        if ($digest -ne (Get-FileHash -LiteralPath $dll).Hash) { throw 'Incorrect module' }
+    }
+    Write-Host "MEASURED_MODULE_SHA256 $((Get-FileHash -LiteralPath $dll).Hash)"
     if (!$Hardware) {
         Copy-Item -LiteralPath (Join-Path $Warp 'win32\d3d10warp.dll') -Destination $game
         Copy-Item -LiteralPath (Join-Path $Warp 'x64\d3d10warp.dll') -Destination $hostDir

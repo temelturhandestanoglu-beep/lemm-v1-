@@ -1,4 +1,4 @@
-name: 2.1.22 DX9 zaman çizelgesi
+name: 2.1.20–23 DX9 zaman çizelgesi
 on:
   push:
     branches: [work/lemmylevni-2.1.23-hale]
@@ -10,6 +10,7 @@ on:
       - tools/dx9-x86/**
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: dx9-denetim-${{ github.sha }}
   cancel-in-progress: false
@@ -44,17 +45,36 @@ jobs:
     name: dx9 (${{ matrix.version }}, ${{ matrix.trial }})
     env:
       DX9_VERSION: ${{ matrix.version }}
+      PACKAGE_VERSION: ${{ matrix.version == 'K2' && '2.1.22' || matrix.version }}
     strategy:
       fail-fast: false
       matrix:
         trial: [1, 2, 3]
-        version: ['2.1.22', '2.1.21']
+        version: ['2.1.22', '2.1.21', '2.1.20', 'K2']
     runs-on: windows-2022
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
         with:
+          submodules: ${{ matrix.version == 'K2' }}
           persist-credentials: false
+      - uses: microsoft/setup-msbuild@v2
+        if: matrix.version == 'K2'
+      - uses: jakoch/install-vulkan-sdk-action@v1
+        if: matrix.version == 'K2'
+        with:
+          vulkan_version: 1.4.309.0
+          install_runtime: false
+          cache: true
+          stripdown: true
+      - name: Yalnız aday DLL, geçici çalışma dizini
+        if: matrix.version == 'K2'
+        run: msbuild OptiScaler.sln /t:OptiScaler /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+      - name: Özgün deney arşivini indir ve doğrula
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tests/installed222/archive223.sh "$PACKAGE_VERSION" "$RUNNER_TEMP/paket.zip"
       - name: Bağımsız 2.1.21 kontrol ZIP
         if: env.DX9_VERSION == '2.1.21'
         shell: bash
@@ -62,19 +82,28 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           cd "$RUNNER_TEMP"
-          curl --retry 3 -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.21/Lemmylevni-2.1.21-Tam-Kurulum.zip" -o paket.zip
           echo 'c210936074d3862b5467ac905cf892b50c9c170ef94438c749040bacc885feea *paket.zip' | sha256sum -c -
           7z x -y -opaket paket.zip > /dev/null
           cd paket
           sha256sum --quiet --strict -c SHA256SUMS.txt
-      - name: Releases 2.1.22
-        if: env.DX9_VERSION == '2.1.22'
+      - name: 2.1.20 kararlılık referansı
+        if: env.DX9_VERSION == '2.1.20'
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           cd "$RUNNER_TEMP"
-          curl --retry 3 -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.22/Lemmylevni-2.1.22-Tam-Kurulum.zip" -o paket.zip
+          echo '1ca186d8aa2aed118312197b65b6da8bc6e0b7cde96f9a0e506f4729ddf3f90c *paket.zip' | sha256sum -c -
+          7z x -y -opaket paket.zip > /dev/null
+          cd paket
+          sha256sum --quiet --strict -c SHA256SUMS.txt
+      - name: Özgün 2.1.22
+        if: env.PACKAGE_VERSION == '2.1.22'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          cd "$RUNNER_TEMP"
           echo '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759 *paket.zip' | sha256sum -c -
           test "$(wc -c < paket.zip)" -eq 392057798
           7z x -y -opaket paket.zip > /dev/null
@@ -95,6 +124,16 @@ jobs:
           Get-ChildItem (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin') -Recurse -Filter d3d10warp.dll | ForEach-Object {
             $imza = Get-AuthenticodeSignature -LiteralPath $_.FullName
             if ($imza.Status -ne 'Valid' -or $imza.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "signature of $($_.FullName)" }
+          }
+      - name: İşlem kimliklerini doğrula
+        shell: powershell
+        run: |
+          $path = "$env:RUNNER_TEMP\paket\OptiScaler.dll"
+          Write-Host "ORIGINAL_SHA256 $((Get-FileHash $path).Hash)"
+          if ($env:DX9_VERSION -eq 'K2') {
+            $dll = "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler.dll"
+            if ((Get-FileHash $path).Hash -eq (Get-FileHash $dll).Hash) { throw 'Stale DLL' }
+            "DX9_CANDIDATE=$dll" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           }
       - name: Classic ve Ex
         shell: powershell

@@ -1,10 +1,11 @@
-name: 2.1.21–23 OpenGL sürümü ve menü önkoşulu
+name: 2.1.20–23 OpenGL sürümü ve menü önkoşulu
 on:
   push:
     branches: [work/lemmylevni-2.1.23-hale]
     paths: [.github/workflows/gl-ayir222.yml, tests/installed222/gl_ayir222.cpp, tests/installed222/gl222.cpp, tests/gl_window_smoke.cpp, tests/lab222/gl_context223.py, OptiScaler/menu/menu_overlay_gl.cpp]
 permissions:
   contents: read
+  actions: read
 jobs:
   ortam:
     runs-on: windows-2022
@@ -12,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ['2.1.21','2.1.22','K2']
+        version: ['2.1.20','2.1.21','2.1.22','K2']
     env:
       VER: ${{ matrix.version == 'K2' && '2.1.22' || matrix.version }}
       TEST: ${{ matrix.version }}
@@ -34,6 +35,11 @@ jobs:
         if: matrix.version == 'K2'
         run: msbuild OptiScaler.sln /t:OptiScaler /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
       - uses: ilammy/msvc-dev-cmd@v1
+      - name: Özgün deney arşivini indir ve doğrula
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tests/installed222/archive223.sh "$VER" "$RUNNER_TEMP/paket.zip"
       - name: Özgün çekirdek ve bağımsız uygulama
         shell: powershell
         run: |
@@ -42,9 +48,8 @@ jobs:
           cl /nologo /std:c++20 /EHsc /W4 /utf-8 tests\installed222\gl_ayir222.cpp "/Fe:$d\gl.exe" "/Fo:$d\gl.obj" /link opengl32.lib user32.lib gdi32.lib
           if ($LASTEXITCODE) { throw 'cl' }
           Set-Location $env:RUNNER_TEMP
-          $expected = if ($env:VER -eq '2.1.21') { 'c210936074d3862b5467ac905cf892b50c9c170ef94438c749040bacc885feea' } else { '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759' }
-          curl.exe -fsSL --retry 3 "https://github.com/$env:GITHUB_REPOSITORY/releases/download/lemmylevni-$env:VER/Lemmylevni-$env:VER-Tam-Kurulum.zip" -o paket.zip
-          if ($LASTEXITCODE -or (Get-FileHash paket.zip).Hash -ne $expected) { throw 'ZIP' }
+          $expected = if ($env:VER -eq '2.1.20') { '1ca186d8aa2aed118312197b65b6da8bc6e0b7cde96f9a0e506f4729ddf3f90c' } elseif ($env:VER -eq '2.1.21') { 'c210936074d3862b5467ac905cf892b50c9c170ef94438c749040bacc885feea' } else { '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759' }
+          if ((Get-FileHash paket.zip).Hash -ne $expected) { throw 'ZIP' }
           7z x -y -opaket paket.zip | Out-Null
           if ($LASTEXITCODE) { throw 'ZIP extraction' }
           if ($env:TEST -eq 'K2') {

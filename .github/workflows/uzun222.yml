@@ -1,10 +1,11 @@
-name: WARP süreç ömrü ve 2.1.22 ile K2 karşılaştırması
+name: WARP süreç ömrü ve 2.1.20, 2.1.22 ile K2 karşılaştırması
 on:
   push:
     branches: [work/lemmylevni-2.1.23-hale]
-    paths: [.github/workflows/uzun222.yml, tests/installed222/uzun222.cpp]
+    paths: [.github/workflows/uzun222.yml, tests/installed222/uzun222.cpp, tests/installed222/common223.ps1]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: uzun222-${{ github.sha }}
   cancel-in-progress: false
@@ -16,11 +17,11 @@ jobs:
       fail-fast: false
       matrix:
         load: [steady, variable]
-        mode: [off, installed, K2]
+        mode: [off, R20, installed, K2]
         trial: [1]
     env:
       MODE: ${{ matrix.mode == 'off' && 'off' || 'installed' }}
-      ARCHIVE: '2.1.22'
+      ARCHIVE: ${{ matrix.mode == 'R20' && '2.1.20' || '2.1.22' }}
       LOAD: ${{ matrix.load }}
     steps:
       - uses: actions/checkout@v4
@@ -50,14 +51,19 @@ jobs:
           [void][IO.Directory]::CreateDirectory($d)
           & cl /nologo /std:c++20 /EHsc /O2 /W4 /utf-8 tests/installed222/uzun222.cpp "/Fe:$d\acilis217.exe" "/Fo:$d\acilis217.obj" /link user32.lib
           if ($LASTEXITCODE) { throw 'MSVC' }
+      - name: Özgün deney arşivini indir ve doğrula
+        if: matrix.mode != 'off'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tests/installed222/archive223.sh "$ARCHIVE" "$RUNNER_TEMP/paket.zip"
       - name: Doğrulanmış tam kurulum
         if: matrix.mode != 'off'
         shell: powershell
         run: |
           Set-Location $env:RUNNER_TEMP
-          $expected = if ($env:ARCHIVE -eq '2.1.21') { 'c210936074d3862b5467ac905cf892b50c9c170ef94438c749040bacc885feea' } else { '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759' }
-          curl.exe -fsSL --retry 3 "https://github.com/$env:GITHUB_REPOSITORY/releases/download/lemmylevni-$env:ARCHIVE/Lemmylevni-$env:ARCHIVE-Tam-Kurulum.zip" -o paket.zip
-          if ($LASTEXITCODE -or (Get-FileHash paket.zip).Hash -ne $expected) { throw 'ZIP' }
+          $expected = if ($env:ARCHIVE -eq '2.1.20') { '1ca186d8aa2aed118312197b65b6da8bc6e0b7cde96f9a0e506f4729ddf3f90c' } else { '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759' }
+          if ((Get-FileHash paket.zip).Hash -ne $expected) { throw 'ZIP' }
           & 7z x -y -opaket paket.zip | Out-Null
           if ($LASTEXITCODE) { throw 'ZIP extraction' }
           & .\paket\KUR.bat -OyunKlasoru "$env:RUNNER_TEMP\oyun" -Exe acilis217.exe -Motor mochizuki -Proxy dxgi.dll -Sessiz | Select-Object -Last 3
@@ -70,6 +76,8 @@ jobs:
             if ((Get-FileHash oyun\dxgi.dll).Hash -ne $hash) { throw 'DLL mismatch' }
           }
           Write-Host "MEASURED_MODULE_SHA256 $((Get-FileHash oyun\dxgi.dll).Hash)"
+          & "$env:GITHUB_WORKSPACE\tests\installed222\common223.ps1" -Ini "$env:RUNNER_TEMP\oyun\OptiScaler.ini"
+          Write-Host "RUNTIME_SHA256 $((Get-FileHash oyun\MochizukiNrRuntime.dll).Hash)"
           $section = ''
           foreach ($line in (Get-Content oyun\OptiScaler.ini)) {
             if ($line -match '^\[(\w+)\]') { $section = $Matches[1] }

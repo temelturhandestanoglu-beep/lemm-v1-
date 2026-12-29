@@ -12,6 +12,7 @@ on:
       - OptiScaler/dlssnr/backend/Profile221.h
 permissions:
   contents: read
+  actions: read
 jobs:
   silver:
     runs-on: ubuntu-24.04
@@ -27,7 +28,7 @@ jobs:
     steps:
       - run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends ca-certificates git
+          apt-get install -y -qq --no-install-recommends ca-certificates git curl
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -46,11 +47,15 @@ jobs:
           sparse-checkout: |
             /arastirma/sade-v4/mochi/
             /arastirma/sade-v4/real/
+      - name: Özgün deney arşivini indir ve doğrula
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tests/installed222/archive223.sh "2.1.22" "$LEMMY_222_ZIP"
       - name: Wave32 ve imzaları sabitlenmiş yazılım bağımlılıkları
         run: |
           test "$(git -C prior rev-parse HEAD)" = e0aa05413f9da57d9d8dd0b14a1d62d4565efc5c
           (cd prior && bash "$MESA" "$LAB" deps)
-          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.22/Lemmylevni-2.1.22-Tam-Kurulum.zip" -o "$LEMMY_222_ZIP"
           git init -q /tmp/headers
           git -C /tmp/headers fetch -q --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git 69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
           git -C /tmp/headers checkout -q FETCH_HEAD

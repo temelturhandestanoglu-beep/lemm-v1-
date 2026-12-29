@@ -8,6 +8,7 @@ on:
       - '.github/workflows/hale223.yml'
 permissions:
   contents: read
+  actions: read
 jobs:
   windows:
     runs-on: windows-2022
@@ -45,12 +46,16 @@ jobs:
           CXX=g++ python3 -IB tests/lab222/save_sequence223.py
           CXX=g++ python3 -IB tests/lab222/fg_sequence223.py
           python3 -IB tests/lab222/fps/test_measure223.py
+      - name: Özgün deney arşivini indir ve doğrula
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tests/installed222/archive223.sh "2.1.22" "$RUNNER_TEMP/222.zip"
       - name: Gömülü Surface ve Apply ile kaynak HLSL
         run: |
           sudo apt-get update
           sudo apt-get install -y vkd3d-compiler glslang-tools spirv-tools libvulkan-dev mesa-vulkan-drivers python3-numpy
           export LEMMY_222_ZIP="$RUNNER_TEMP/222.zip"
-          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.22/Lemmylevni-2.1.22-Tam-Kurulum.zip" -o "$LEMMY_222_ZIP"
           /usr/bin/python3 -B tests/lab222/repro223.py
           /usr/bin/python3 -B tests/lab222/fixture_vk223.py
           /usr/bin/python3 -B tests/lab222/detail223.py

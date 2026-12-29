@@ -5,6 +5,7 @@ on:
     paths: [.github/workflows/zip222.yml]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: zip222-${{ github.sha }}
   cancel-in-progress: false
@@ -24,13 +25,15 @@ jobs:
         with:
           ref: ${{ env.PRODUCT }}
           persist-credentials: false
-      - name: Releases 2.1.22
+      - name: Özgün 2.1.22 arşivi
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$PRODUCT"
           cd "$RUNNER_TEMP"
-          curl --retry 3 -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.22/Lemmylevni-2.1.22-Tam-Kurulum.zip" -o paket.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18159712774/zip" > paket.zip
           echo '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759 *paket.zip' | sha256sum -c -
           test "$(wc -c < paket.zip)" -eq 392057798
           7z x -y -opaket paket.zip > /dev/null
@@ -59,10 +62,24 @@ jobs:
         shell: bash
         env:
           VER: ${{ matrix.case }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          curl -fLsS --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-$VER/Lemmylevni-$VER-Tam-Kurulum.zip" -o onceki.zip
+          case "$VER" in
+            2.1.19)
+              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17873061821/zip" > onceki.zip
+              test "$(wc -c < onceki.zip)" -eq 425732672 ;;
+            2.1.20)
+              curl -fLsS --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-$VER/Lemmylevni-$VER-Tam-Kurulum.zip" -o onceki.zip
+              echo '1ca186d8aa2aed118312197b65b6da8bc6e0b7cde96f9a0e506f4729ddf3f90c *onceki.zip' | sha256sum -c -
+              test "$(wc -c < onceki.zip)" -eq 425753596 ;;
+            2.1.21)
+              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18039665034/zip" > onceki.zip
+              echo 'c210936074d3862b5467ac905cf892b50c9c170ef94438c749040bacc885feea *onceki.zip' | sha256sum -c -
+              test "$(wc -c < onceki.zip)" -eq 425775609 ;;
+            *) exit 1 ;;
+          esac
           if [[ "$VER" == 2.1.19 ]]; then
             echo '1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda *onceki.zip' | sha256sum -c -
             7z x -y -oold onceki.zip > /dev/null
@@ -119,9 +136,10 @@ jobs:
           }
           download_build 18154209908 ac1f73c0604b065da2f0ecb2d1abbc819d81e45e930b82cb9ef1a25db3217519 build
           download_build 18153099441 277b47f294bde074f0f098b741e75f5df56b7a68d0fb8919b9ee9b7b4469fd50 open-runtimes
-          for v in 19 22; do
-            curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.$v/Lemmylevni-2.1.$v-Tam-Kurulum.zip" -o "$v.zip"
-          done
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17873061821/zip" > 19.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18159712774/zip" > 22.zip
+          test "$(wc -c < 19.zip)" -eq 425732672
+          test "$(wc -c < 22.zip)" -eq 392057798
           echo '1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda *19.zip' | sha256sum -c -
           echo '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759 *22.zip' | sha256sum -c -
       - name: Kopyaları boz ve özgün sürümün reddettiğini kanıtla
