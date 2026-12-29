@@ -2,6 +2,7 @@
 import hashlib
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import tempfile
 
@@ -88,6 +89,14 @@ code += '}\n'
 for file, (shader, digest, entries) in fixtures.items():
     src = (amd/(file+'.h')).read_text(encoding='utf-8')
     hlsl = re.search(r'char '+shader+r'\[\] = R"\((.*?)\)";', src, re.S)[1]
+    if file == 'BoilFilter':
+        # Compile the current host paths below. Pin the tiled shader separately,
+        # then use the reviewed inverse to check the original first-use fixture.
+        assert hashlib.sha256(hlsl.encode()).hexdigest() == 'f8dbed5cdda016c1ce0712dbf8e7af0daa6707dbbd4ec4fb1c1137849e819806'
+        proof = runpy.run_path(str(Path(__file__).with_name('timing_review217.py')))
+        key = 'OptiScaler/dlssnr/amd/BoilFilter.h'
+        prior = proof['undo'](key, src.encode(), proof['REVIEW_BOIL222'][key]).decode()
+        hlsl = prior.split('BoilFilterShader[] = R"(', 1)[1].split(')";', 1)[0]
     if file == 'Ghost503':
         # Reverse ONLY the reviewed grid-index fast path, then verify the unchanged d0cff78 hash.
         for now, before in (
