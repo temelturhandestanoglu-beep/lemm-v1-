@@ -1,0 +1,2 @@
+SORUNLAR:
+- LEMMY_217_CI_ZIP must point to the verified model-free 2.1.22 build

@@ -1,0 +1,9 @@
+PASS original installer {'zip_sha': '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759', 'bytes': 392057798, 'manifest_sha': '244c68677e29b20adddaeda438fd06546c4296a219a3157c4e3b91fbf3ad56b1', 'files': 1337}
+PASS rejected PE machine x86/d3d9.dll 'wrong architecture x86/d3d9.dll'
+PASS rejected PE machine x86/OptiScalerDx9Host.exe 'wrong architecture x86/OptiScalerDx9Host.exe'
+PASS rejected missing model dlssnr-amd/dlssnr.bin 'package contents'
+PASS rejected missing model dlssnr-amd/dlssnr-small.bin 'package contents'
+PASS rejected malformed hash KUR.bat 'invalid manifest row'
+PASS rejected wrong digest KUR.bat 'KUR.bat'
+PASS 6 negative controls and unchanged installer 5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759
+PASS truncated archive rejected, bytes 391118848 BadZipFile

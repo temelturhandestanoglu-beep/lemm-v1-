@@ -1,0 +1,190 @@
+cell,group,game,target,resolution,model,method,power,profile,camera,fg,status
+1,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,2,Original,static,off,ÖLÇÜLMEDİ
+2,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+3,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+4,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,2,Original,moving,off,ÖLÇÜLMEDİ
+5,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+6,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+7,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,2,Full N,static,off,ÖLÇÜLMEDİ
+8,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+9,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+10,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,2,Full N,moving,off,ÖLÇÜLMEDİ
+11,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+12,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+13,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,3,Original,static,off,ÖLÇÜLMEDİ
+14,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+15,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+16,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,3,Original,moving,off,ÖLÇÜLMEDİ
+17,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+18,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+19,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,3,Full N,static,off,ÖLÇÜLMEDİ
+20,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+21,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+22,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,3,Full N,moving,off,ÖLÇÜLMEDİ
+23,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+24,core,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+25,compat,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",1920x1080,Small,Sade,1,Balanced Cinema,moving,off,ÖLÇÜLMEDİ
+26,compat,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",3840x2160,Silver,single,1,Original,static,off,ÖLÇÜLMEDİ
+27,compat,Call of Duty 2,"Çözünürlük geçişi, uzaktaki asker, pencere önü",2560x1440,Silver Optimized,extrapolation,3,Full N,moving,off,ÖLÇÜLMEDİ
+28,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,2,Original,static,off,ÖLÇÜLMEDİ
+29,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+30,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+31,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,2,Original,moving,off,ÖLÇÜLMEDİ
+32,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+33,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+34,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,2,Full N,static,off,ÖLÇÜLMEDİ
+35,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+36,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+37,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,2,Full N,moving,off,ÖLÇÜLMEDİ
+38,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+39,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+40,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,3,Original,static,off,ÖLÇÜLMEDİ
+41,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+42,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+43,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,3,Original,moving,off,ÖLÇÜLMEDİ
+44,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+45,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+46,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,3,Full N,static,off,ÖLÇÜLMEDİ
+47,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+48,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+49,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,3,Full N,moving,off,ÖLÇÜLMEDİ
+50,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+51,core,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+52,compat,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",1920x1080,Small,Sade,1,Balanced Cinema,moving,off,ÖLÇÜLMEDİ
+53,compat,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",3840x2160,Silver,single,1,Original,static,off,ÖLÇÜLMEDİ
+54,compat,World at War,"Asker ve silah, duman, patlama, yaralanma, derinliksiz yol",2560x1440,Silver Optimized,extrapolation,3,Full N,moving,off,ÖLÇÜLMEDİ
+55,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,2,Original,static,off,ÖLÇÜLMEDİ
+56,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+57,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+58,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,2,Original,moving,off,ÖLÇÜLMEDİ
+59,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+60,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+61,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,2,Full N,static,off,ÖLÇÜLMEDİ
+62,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+63,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+64,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,2,Full N,moving,off,ÖLÇÜLMEDİ
+65,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+66,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+67,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,3,Original,static,off,ÖLÇÜLMEDİ
+68,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+69,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+70,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,3,Original,moving,off,ÖLÇÜLMEDİ
+71,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+72,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+73,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,3,Full N,static,off,ÖLÇÜLMEDİ
+74,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+75,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+76,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,3,Full N,moving,off,ÖLÇÜLMEDİ
+77,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+78,core,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+79,compat,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",1920x1080,Small,Sade,1,Balanced Cinema,moving,off,ÖLÇÜLMEDİ
+80,compat,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",3840x2160,Silver,single,1,Original,static,off,ÖLÇÜLMEDİ
+81,compat,Black Ops 2,"Silah, silüet, nişangâh ve hızlı kamera",2560x1440,Silver Optimized,extrapolation,3,Full N,moving,off,ÖLÇÜLMEDİ
+82,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,2,Original,static,off,ÖLÇÜLMEDİ
+83,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+84,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+85,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,2,Original,moving,off,ÖLÇÜLMEDİ
+86,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+87,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+88,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,2,Full N,static,off,ÖLÇÜLMEDİ
+89,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+90,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+91,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,2,Full N,moving,off,ÖLÇÜLMEDİ
+92,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+93,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+94,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,3,Original,static,off,ÖLÇÜLMEDİ
+95,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+96,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+97,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,3,Original,moving,off,ÖLÇÜLMEDİ
+98,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+99,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+100,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,3,Full N,static,off,ÖLÇÜLMEDİ
+101,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+102,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+103,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,3,Full N,moving,off,ÖLÇÜLMEDİ
+104,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+105,core,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+106,compat,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",1920x1080,Small,Sade,1,Balanced Cinema,moving,off,ÖLÇÜLMEDİ
+107,compat,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",3840x2160,Silver,single,1,Original,static,off,ÖLÇÜLMEDİ
+108,compat,Black Flag Resynced,"Gökyüzü ve deniz, saç, ip, yelken, odaklı NR geçişi",2560x1440,Silver Optimized,extrapolation,3,Full N,moving,off,ÖLÇÜLMEDİ
+109,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,2,Original,static,off,ÖLÇÜLMEDİ
+110,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+111,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+112,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,2,Original,moving,off,ÖLÇÜLMEDİ
+113,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+114,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+115,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,2,Full N,static,off,ÖLÇÜLMEDİ
+116,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+117,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+118,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,2,Full N,moving,off,ÖLÇÜLMEDİ
+119,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+120,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+121,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,3,Original,static,off,ÖLÇÜLMEDİ
+122,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+123,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+124,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,3,Original,moving,off,ÖLÇÜLMEDİ
+125,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+126,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+127,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,3,Full N,static,off,ÖLÇÜLMEDİ
+128,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+129,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+130,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,3,Full N,moving,off,ÖLÇÜLMEDİ
+131,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+132,core,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+133,compat,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",1920x1080,Small,Sade,1,Balanced Cinema,moving,off,ÖLÇÜLMEDİ
+134,compat,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",3840x2160,Silver,single,1,Original,static,off,ÖLÇÜLMEDİ
+135,compat,The Witcher 3,"Saç ve sakal, dallar, gün batımı ve hareketli arka plan",2560x1440,Silver Optimized,extrapolation,3,Full N,moving,off,ÖLÇÜLMEDİ
+136,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,2,Original,static,off,ÖLÇÜLMEDİ
+137,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+138,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+139,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,2,Original,moving,off,ÖLÇÜLMEDİ
+140,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+141,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+142,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,2,Full N,static,off,ÖLÇÜLMEDİ
+143,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+144,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+145,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,2,Full N,moving,off,ÖLÇÜLMEDİ
+146,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+147,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+148,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,3,Original,static,off,ÖLÇÜLMEDİ
+149,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+150,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+151,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,3,Original,moving,off,ÖLÇÜLMEDİ
+152,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+153,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+154,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,3,Full N,static,off,ÖLÇÜLMEDİ
+155,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+156,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+157,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,3,Full N,moving,off,ÖLÇÜLMEDİ
+158,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+159,core,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+160,compat,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",1920x1080,Small,Sade,1,Balanced Cinema,moving,off,ÖLÇÜLMEDİ
+161,compat,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",3840x2160,Silver,single,1,Original,static,off,ÖLÇÜLMEDİ
+162,compat,Cronos,"Koyu duvar, parlak ışık, kamera duruşu ve FSR",2560x1440,Silver Optimized,extrapolation,3,Full N,moving,off,ÖLÇÜLMEDİ
+163,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,2,Original,static,off,ÖLÇÜLMEDİ
+164,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+165,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,2,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+166,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,2,Original,moving,off,ÖLÇÜLMEDİ
+167,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+168,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,2,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+169,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,2,Full N,static,off,ÖLÇÜLMEDİ
+170,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+171,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,2,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+172,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,2,Full N,moving,off,ÖLÇÜLMEDİ
+173,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+174,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,2,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+175,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,3,Original,static,off,ÖLÇÜLMEDİ
+176,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 2x,ÖLÇÜLMEDİ
+177,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,3,Original,static,XeFG 3x,ÖLÇÜLMEDİ
+178,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,3,Original,moving,off,ÖLÇÜLMEDİ
+179,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 2x,ÖLÇÜLMEDİ
+180,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,3,Original,moving,XeFG 3x,ÖLÇÜLMEDİ
+181,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,3,Full N,static,off,ÖLÇÜLMEDİ
+182,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 2x,ÖLÇÜLMEDİ
+183,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,3,Full N,static,XeFG 3x,ÖLÇÜLMEDİ
+184,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,3,Full N,moving,off,ÖLÇÜLMEDİ
+185,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 2x,ÖLÇÜLMEDİ
+186,core,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,Sade,3,Full N,moving,XeFG 3x,ÖLÇÜLMEDİ
+187,compat,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",1920x1080,Small,Sade,1,Balanced Cinema,moving,off,ÖLÇÜLMEDİ
+188,compat,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",3840x2160,Silver,single,1,Original,static,off,ÖLÇÜLMEDİ
+189,compat,Resident Evil 9,"Ten, saç, yansıma, pozlama ve doğrulanmış transfer",2560x1440,Silver Optimized,extrapolation,3,Full N,moving,off,ÖLÇÜLMEDİ

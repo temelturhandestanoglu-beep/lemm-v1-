@@ -1,0 +1,5 @@
+g++ -std=c++23 -ffast-math -O2 -DNDEBUG -Wall -Wextra -Werror
+save223.py f77897c521c196403a4efc2ef74f42b66de1a07b8cf2b818f93af50961cc2c14
+save.cpp f7f93ba3cc5b0a8bb86fc75a778a17bcee3eb80475724eb65a73b493afaa4f35
+save c1826cd3af873505aeea9febafa38a5a052bd02f5815047f9b7ff932a8fffaf4
+PASS cases=540 passive_or_volatile=1620 edited=2160 reset=540 locales=3

@@ -37,6 +37,9 @@ def git(*args):
 
 
 tree = git("write-tree", "--missing-ok").strip().decode()
+ini = 'OptiScaler/PassStrengthIni.h'
+if git('ls-tree', '-z', tree, '--', ini) != b"100644 blob aa9515088c53784a2fe31dad50892c5021eb5915\t" + ini.encode() + b"\0":
+    raise SystemExit("Unreviewed strength codec")
 records = git("ls-tree", "-rz", tree, "--", *paths)
 # Verify each reviewed 2.1.21 delta, then apply the older checks to the exact parent.
 review = runpy.run_path(str(Path(__file__).with_name("timing_review217.py")))

@@ -1,0 +1,13 @@
+test_all_arms (__main__.Tests.test_all_arms) ... ok
+test_bound_and_stalls (__main__.Tests.test_bound_and_stalls) ... ok
+test_corrupt_proof (__main__.Tests.test_corrupt_proof) ... ok
+test_order_noise_latency (__main__.Tests.test_order_noise_latency) ... ok
+test_profiles (__main__.Tests.test_profiles) ... ok
+test_relabelled_duplicate (__main__.Tests.test_relabelled_duplicate) ... ok
+test_uniform_drop (__main__.Tests.test_uniform_drop) ... ok
+test_unique_output_and_present_receipts (__main__.Tests.test_unique_output_and_present_receipts) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 8.063s
+
+OK

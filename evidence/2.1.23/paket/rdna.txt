@@ -1,0 +1,2 @@
+RDNA 4 OPTIMIZED: Small 52/52, Silver 70/70, 88 distinct ACO records, 232 hashes verified
+RDNA 4: rejected one-byte header and body changes and invalid ACO code checksum

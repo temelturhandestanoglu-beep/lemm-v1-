@@ -1,0 +1,35 @@
+SHA256 1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda bytes 425732672
+SHA256 5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759 bytes 392057798
+SHA256 277b47f294bde074f0f098b741e75f5df56b7a68d0fb8919b9ee9b7b4469fd50 bytes 9120326
+RDNA 4 OPTIMIZED: Small 52/52, Silver 70/70, 88 distinct ACO records, 232 hashes verified
+VERIFIED_FILES 1336
+PASS full package inventory, CRC, 2.1.19 INI projection
+RUNTIME_FILES 501 PUBLISHED 497 GONE
+PASS open-runtimes exact bytes 501
+PASS truncated copy rejected 391118848 bytes
+MATCH dlssnr-amd/shaders/renodx/renodx_il.spv 5b6308c9ba5e3b67781ad6774dc88cfb038a50590e5a0ed1c891045a303fb52f
+MATCH dlssnr-amd/shaders/renodx/renodx_il_ga.spv e9c51a666c2cfe7e243a5a226f5b6f2400e6ec1f54e4f6c25bc550e2c9ef5bb7
+MATCH dlssnr-amd/shaders/renodx/renodx_il_sade.spv 9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea
+MATCH dlssnr-amd/shaders/renodx/renodx_il_sade_ga.spv 78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71
+MATCH dlssnr-amd/shaders/renodx/renodx_st_apply.spv ee9e24de74f23b9b8f41d680bba0dd7188b0d298d3b4906659c13e6940e2b301
+MATCH dlssnr-amd/shaders/renodx/renodx_st_prep.spv a0d391c24baf5ccce4634c8132d509f448346a829239fd9d11197dc072a1f5af
+MATCH dlssnr-amd/shaders/renodx/renodx_legacy_dark_decode.spv 69a826292b5e5018b46313fcb9007e032f390d0d979bc9cbfbf798ee00842e3d
+MATCH dlssnr-amd/shaders/renodx/renodx_legacy_dark_reduce.spv 926286e170906a986a6431c78fc8e91f70040ced5d2d6e57ce53d9d349077430
+MATCH dlssnr-amd/dlssnr.bin 2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd
+MATCH dlssnr-amd/dlssnr-small.bin 7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33
+RDNA 4 OPTIMIZED: Small 52/52, Silver 70/70, 88 distinct ACO records, 232 hashes verified
+REJECT resealed shader dlssnr-amd/shaders/renodx/renodx_il.spv
+RDNA 4 OPTIMIZED: Small 52/52, Silver 70/70, 88 distinct ACO records, 232 hashes verified
+REJECT resealed shader dlssnr-amd/shaders/renodx/renodx_il_ga.spv
+RDNA 4 OPTIMIZED: Small 52/52, Silver 70/70, 88 distinct ACO records, 232 hashes verified
+REJECT resealed shader dlssnr-amd/shaders/renodx/renodx_il_sade.spv
+RDNA 4 OPTIMIZED: Small 52/52, Silver 70/70, 88 distinct ACO records, 232 hashes verified
+REJECT resealed shader dlssnr-amd/shaders/renodx/renodx_il_sade_ga.spv
+RDNA 4 OPTIMIZED: Small 52/52, Silver 70/70, 88 distinct ACO records, 232 hashes verified
+REJECT resealed shader dlssnr-amd/shaders/renodx/renodx_st_apply.spv
+RDNA 4 OPTIMIZED: Small 52/52, Silver 70/70, 88 distinct ACO records, 232 hashes verified
+REJECT resealed shader dlssnr-amd/shaders/renodx/renodx_st_prep.spv
+RDNA 4 OPTIMIZED: Small 52/52, Silver 70/70, 88 distinct ACO records, 232 hashes verified
+REJECT resealed shader dlssnr-amd/shaders/renodx/renodx_legacy_dark_decode.spv
+RDNA 4 OPTIMIZED: Small 52/52, Silver 70/70, 88 distinct ACO records, 232 hashes verified
+REJECT resealed shader dlssnr-amd/shaders/renodx/renodx_legacy_dark_reduce.spv

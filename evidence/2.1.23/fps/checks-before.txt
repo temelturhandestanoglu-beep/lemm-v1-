@@ -1,0 +1,20 @@
+test_all_arms (__main__.Tests.test_all_arms) ... ok
+test_bound_and_stalls (__main__.Tests.test_bound_and_stalls) ... ok
+test_corrupt_proof (__main__.Tests.test_corrupt_proof) ... ok
+test_order_noise_latency (__main__.Tests.test_order_noise_latency) ... ok
+test_profiles (__main__.Tests.test_profiles) ... ok
+test_relabelled_duplicate (__main__.Tests.test_relabelled_duplicate) ... FAIL
+test_uniform_drop (__main__.Tests.test_uniform_drop) ... FAIL
+test_unique_output_and_present_receipts (__main__.Tests.test_unique_output_and_present_receipts) ...
+  test_unique_output_and_present_receipts (__main__.Tests.test_unique_output_and_present_receipts) (field='result_id', value=10000) ... FAIL
+  test_unique_output_and_present_receipts (__main__.Tests.test_unique_output_and_present_receipts) (field='nr_completed', value=False) ... FAIL
+  test_unique_output_and_present_receipts (__main__.Tests.test_unique_output_and_present_receipts) (field='generated_ids', value=[20000, 20001]) ... FAIL
+  test_unique_output_and_present_receipts (__main__.Tests.test_unique_output_and_present_receipts) (field='generated_ids', value=[20002, 20002]) ... FAIL
+  test_unique_output_and_present_receipts (__main__.Tests.test_unique_output_and_present_receipts) (field='generated_ids', value=[20003]) ... FAIL
+  test_unique_output_and_present_receipts (__main__.Tests.test_unique_output_and_present_receipts) (field='present_ids', value=[1, 2, 3]) ... FAIL
+  test_unique_output_and_present_receipts (__main__.Tests.test_unique_output_and_present_receipts) (field='present_ids', value=[4, 4, 6]) ... FAIL
+  test_unique_output_and_present_receipts (__main__.Tests.test_unique_output_and_present_receipts) (field='present_ids', value=[4, 5, 999]) ... FAIL
+----------------------------------------------------------------------
+Ran 8 tests in 8.600s
+
+FAILED (failures=10)
