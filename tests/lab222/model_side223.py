@@ -159,6 +159,11 @@ def inspect_pair(b, k, c, roi, injected, positive):
         raise ValueError('expected complete rows')
     mb, db = measure(b[sl], c[sl])
     mk, dk = measure(k[sl], c[sl])
+    for metrics,delta in [(mb,db),(mk,dk)]:
+        outside = delta[~injected[sl]]
+        metrics.update(columnSpan=(delta>=1/255).sum(axis=0).max(),
+                       outsideH=np.maximum(outside,0).sum(),outsideD=np.maximum(-outside,0).sum(),
+                       outsideE=abs(outside).sum())
     different = np.any(b!=k,axis=-1)
     was = np.any(b!=c,axis=-1)
     remains = np.any(k!=c,axis=-1)
@@ -170,7 +175,7 @@ def inspect_pair(b, k, c, roi, injected, positive):
     ratio = mk['E']/mb['E'] if positive and mb['E'] else None
     ok = (not (spill or new_dark or new_white) and gain is not None and
           mk['H']<=.1*mb['H'] and mk['E']<=.1*mb['E'] and
-          all(mk[t]<=mb[t] for t in ['D','rgb','peak','p95','p99','area','span'])) if positive else count==0
+          all(mk[t]<=mb[t] for t in ['D','rgb','peak','p95','p99','area','span','columnSpan','outsideH','outsideD','outsideE'])) if positive else count==0
     result = dict(changed=count, spill=spill, newDark=new_dark, newWhite=new_white,
                   outsideChanges=int((roi&~injected&different).sum()),
                   outsideErrors=int((roi&~injected&remains).sum()), G_B=gain, E_ratio=ratio,
@@ -312,6 +317,12 @@ def report(tmp, out, label, names, plans, trace):
         legacy = json.loads((EVIDENCE/'cap.json').read_text())
         if legacy['old']!=trace['released'] or legacy['original']!=trace['original']:
             raise ValueError('baseline readbacks differ from signed-only experiment')
+        origin = json.loads((EVIDENCE/'origin.json').read_text())
+        detail = json.loads((EVIDENCE/'detail.json').read_text())
+        if any(origin[k]['tap']!=trace['released'][k] for k in ['clean','strips']):
+            raise ValueError('different primary development capture')
+        if any(detail[k]!=trace['released'][k] for k in ['clean','moderate']):
+            raise ValueError('different secondary development capture')
         # The clean row there compares to Dual off. Only compare signed doses.
         cases = dict(zip(('dark1','bright1','dark4','dim'),('dark+1','bright+1','dark+4','bright-1')))
         with (EVIDENCE/'cap.csv').open(newline='') as stream:
@@ -346,6 +357,67 @@ def signed_reference(tmp, out, names, plans, locked):
     report(tmp,out,'signed',names,plans,trace)
 
 
+def preview(tmp, out, locked):
+    """Fixed Full N 3.00 cross sections. The first row covers just the upper ROI."""
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from halo223 import WEIGHTS
+
+    def image(folder,name):
+        game = np.frombuffer((tmp/(name+'.rgb')).read_bytes(),'u1').reshape(H,W,3)
+        return hold.read(tmp/folder/name,game)[2,1,3,0][3]
+
+    fig, ax = plt.subplots(3,5,figsize=(14.4,5.9),gridspec_kw={'width_ratios':[1,1,1,1,1.8]})
+    fig.subplots_adjust(top=.81,left=.06,bottom=.15,right=.98,wspace=.17,hspace=.28)
+    data, ys = [], []
+    fig.suptitle('Aynı düzenlemeyi koruma deneyi   ·   Full N   ·   Sade 3,00   ·   ilk kare',fontsize=15,y=.975)
+    for n,title in enumerate(['C  ·  hedef','B  ·  2.1.22','K  ·  yerel tahmin','K − C','Yatay luma farkı (SDR kodu)']):
+        ax[0,n].set_title(title,fontsize=11,pad=11)
+    for i,(key,title) in enumerate([('strips','Düz, 1 px'),('reverse','Ters, 5 px'),('concave','İçbükey, 9 px')]):
+        clean = 'clean' if i==0 else key+'_clean'
+        name = 'strips' if i==0 else key+'_positive'
+        c,b,k = image('released',clean),image('released',name),image('trial',name)
+        db = (b.astype('d')-c)@WEIGHTS
+        dk = (k.astype('d')-c)@WEIGHTS
+        y = 9 if i==0 else int(np.argmax(abs(dk[9:H-8]).sum(axis=1)))+9
+        ys.append(str(y))
+        centre = 64 if i==0 else locked['scenes'][key]['edge'][y]
+        cut = np.s_[y-9:y+9,centre-18:centre+18]
+        xx = np.arange(centre-18,centre+18)
+        ax[i,0].set_ylabel(title,fontsize=10)
+        for j,rgb in enumerate([c,b,k,dk]):
+            a = ax[i,j]
+            if j==3:
+                a.imshow(rgb[cut],cmap='RdBu_r',vmin=-3,vmax=3,interpolation='nearest')
+            else:
+                a.imshow(rgb[cut],interpolation='nearest')
+            a.set(xticks=[],yticks=[])
+            for line in a.spines.values():
+                line.set_visible(False)
+        axis = ax[i,4]
+        for d,color,label in [(db,'#ba5235','B − C'),(dk,'#034f7e','K − C')]:
+            axis.step(xx,d[y,xx],where='mid',lw=1.8,label=label,color=color)
+        axis.set(xlim=(xx.min()-.5,xx.max()+.5),ylim=(-3,65))
+        axis.grid(axis='y',alpha=.2)
+        axis.tick_params(labelsize=8)
+        if i==0:
+            axis.legend(loc='upper right',fontsize=8,frameon=False)
+        for x in xx:
+            row = dict(clip=name,x=x,y=y,B_minus_C=db[y,x],K_minus_C=dk[y,x])
+            for prefix,frame in [('C',c),('B',b),('K',k)]:
+                row.update({prefix+'_'+ch:v for ch,v in zip('RGB',frame[y,x])})
+            data.append(row)
+    fig.text(.07,.06,'36 × 18 piksel. K − C haritasında mavi koyu, kırmızı açık sapma. Doyum ±3 kod. Profiller y = '+', '.join(ys)+'.',fontsize=10)
+    fig.text(.07,.022,'İlk satırda düz sınırın ortası, kalan iki satırda tam kesit alınabilen en yüksek E değerli satır gösteriliyor.',fontsize=10)
+    fig.savefig(out/'profile.png',dpi=144)
+    plt.close(fig)
+    with (out/'profile.csv').open('w',newline='') as stream:
+        writer = csv.DictWriter(stream,fieldnames=list(data[0]),lineterminator='\n')
+        writer.writeheader()
+        writer.writerows(data)
+
+
 def run_all(tmp, out):
     host(tmp)
     compile_renodx(tmp)
@@ -364,6 +436,7 @@ def run_all(tmp, out):
         render(tmp,label,names,locked)
     report(tmp,out,'hold',names,plans,locked)
     signed_reference(tmp,out,names,plans,locked)
+    preview(tmp,out,locked)
 
 
 if __name__ == '__main__':
