@@ -15,11 +15,14 @@ menu = (opti / 'dlssnr/DlssNr_Menu.cpp').read_text(encoding='utf-8-sig')
 bridge = (opti / 'framegen/openfg/OpenFG_Bridge.cpp').read_text(encoding='utf-8-sig')
 state = (opti / 'State.h').read_text(encoding='utf-8-sig')
 types = (opti/'OptiTypes.h').read_text(encoding='utf-8-sig')
-fields = ['CustomOptional<::FGInput> FGInput { ::FGInput::NoFG };',
+fields = ['CustomOptional<bool, SoftDefault> FGEnabled { false };',
+          'CustomOptional<::FGInput> FGInput { ::FGInput::NoFG };',
           'CustomOptional<::FGOutput> FGOutput { ::FGOutput::NoFG };',
           'CustomOptional<::FGNvngxReplacement> FGNvngxReplacement { ::FGNvngxReplacement::Nukems };']
-load = [section(config, '            FGInput.set_from_config(', '            if (auto forceXell')]
-save = [section(config, '        std::string FGInputString =', '        ini.SetValue("FrameGen", "FGNvngxReplacement"') +
+load = [section(config, '            FGEnabled.set_from_config(', '            OpenFGEnabled.set_from_config('),
+        section(config, '            FGInput.set_from_config(', '            if (auto forceXell')]
+save = [section(config, '        ini.SetValue("FrameGen", "Enabled"', '        ini.SetValue("FrameGen", "OpenFGEnabled"'),
+        section(config, '        std::string FGInputString =', '        ini.SetValue("FrameGen", "FGNvngxReplacement"') +
         '        ini.SetValue("FrameGen", "FGNvngxReplacement", FGNvngxReplacementString.c_str());']
 for key in ('OpenFGUiRecompose', 'OpenFGFinalImage','OpenFGVulkan','OpenFGVulkanNative','OpenFGVulkanFinalImage','DlssNrPresent'):
     fields.append(re.search(r'CustomOptional<bool> '+key+r' [^;]+;', header)[0])
@@ -162,7 +165,8 @@ int main() {
         SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;
         FGInput activeFgInput=FGInput::Upscaler;
         FGOutput activeFgOutput=FGOutput::FSRFG;
-        bool fgSettingsChanged=false;
+        bool fgSettingsChanged=false, openFgActive=false;
+        FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
     };
     for(auto output:{FGOutput::OpenFG,FGOutput::FSRFG})for(bool native:{false,true})for(bool final:{false,true}){
         ini.Reset();
@@ -213,6 +217,31 @@ int main() {
         }
     }
     std::cout<<"20 XeFG automatic input disk edits, errors="<<errors<<std::endl;
+    int oldProfiles=0;
+    for(auto api:{API::DX9,API::DX11,API::Vulkan,API::OpenGL})
+    for(auto in:{FGInput::FSRFG,FGInput::FSRFG30,FGInput::XeFG})
+    for(auto out:{FGOutput::XeFG,FGOutput::FSRFG}) {
+        if(in==FGInput::XeFG && out==FGOutput::XeFG)continue; // native pass-through
+        ini.Reset();
+        assert(ini.LoadData("[XeFG]\nInterpolationCount=3\n[FrameGen]\nEnabled=true\n")>=0);
+        Config initial;
+        initial.Load(); initial.FGInput=in;initial.FGOutput=out;
+        reload(initial);
+        Config old;old.Load();State state{api};
+        const auto before=OpenFG::Resolve(OpenFG::Capture(old,false),API::NotSelected,SwapchainInteropApi::None,true);
+        state.activeFgInput=before.input;state.activeFgOutput=before.output;state.activeFgNvngx=before.provider;
+        check(!before.blocked && old.FGEnabled.value_or_default(),"profile accepted before API known");
+        const auto live=OpenFG::Confirm(old,state,api,true);
+        check(live.blocked && state.activeFgInput==FGInput::NoFG && state.activeFgOutput==FGOutput::NoFG &&
+              !old.FGEnabled.value_or_default(),"legacy input disabled only for this API");
+        reload(old);
+        Config next;next.Load();
+        const auto back=OpenFG::Resolve(OpenFG::Capture(next,false),API::DX12,SwapchainInteropApi::None,true);
+        check(next.FGEnabled.value_or_default() && !back.blocked && back.input==in && back.output==out,
+              "legacy profile preserved for DX12");
+        ++oldProfiles;
+    }
+    std::cout<<"Legacy API changes with DX12 recovery "<<oldProfiles<<" errors="<<errors<<std::endl;
     for (unsigned fast=0;fast<2;++fast) for(unsigned extrap=0;extrap<2;++extrap)
     for (unsigned variant=0;variant<5;++variant) for(unsigned old=0;old<5;++old)
     for (int target=0;target<7;++target) {

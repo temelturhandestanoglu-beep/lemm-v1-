@@ -16,6 +16,7 @@ flow = read('dlssnr/amd/PresentExperimental.h')
 identify = read('misc/IdentifyGpu.cpp')
 bridge = read('framegen/openfg/OpenFG_Bridge.cpp')
 hooks = read('hooks/FG_Hooks.cpp')
+vk = read('hooks/Vulkan_Hooks.cpp')
 selection = section(menu, '    /// FG INPUTS', '\n        if (state.openFgActive)\n        {')
 code = '\n'.join((
     '#include <random>\n#include <mutex>\n#define AUDIT_SEED '+str(seed)+'ULL',
@@ -23,6 +24,9 @@ code = '\n'.join((
     '#include <compare>\n#include <cstring>\n#include <string_view>',
     section(header, 'enum HasDefaultValue', 'constexpr inline int UnboundKey'),
     *(section(state, 'enum class '+kind+' :', '\n};')+'\n};' for kind in ('FGInput','FGOutput','FGNvngxReplacement')),
+    "template<class T> struct EnumConfig;",
+    section(state,'template <> struct EnumConfig<FGInput>', 'enum class FGOutput :'),
+    section(state,'template <> struct EnumConfig<FGOutput>', 'enum class FGNvngxReplacement :'),
     r"""
 #define LOG_INFO(...) ((void)0)
 template<class... T> void consume(T&&...){}
@@ -37,7 +41,12 @@ enum class SwapchainInteropApi {None,Dx9wDx12,Dx11wDx12};
 namespace MenuLocale {const char* ActiveCode(){return "tr";}}
 enum class VendorId {Nvidia,AMD};
 struct feature_version {int major,minor,patch;auto operator<=>(const feature_version&)const=default;};
+struct IFGFeature_Vk { virtual ~IFGFeature_Vk()=default; };
+struct FSRFG_Vk:IFGFeature_Vk{};
+struct DLSSG_Vk:IFGFeature_Vk{};
+struct Reprojection_Vk:IFGFeature_Vk{};
 struct State {
+    IFGFeature_Vk* currentVkFG=nullptr;
     static State& Instance(){static State s;return s;}
     FGInput activeFgInput=FGInput::NoFG;
     FGOutput activeFgOutput=FGOutput::NoFG;
@@ -67,7 +76,9 @@ struct GPU {VendorId vendorId=VendorId::AMD;} primaryGpu;
 bool host=false,ffxInitTried=false,xefgInitTried=false;
 bool GetModuleHandleW(const wchar_t* name){return !name||host;}
 namespace DlssNr::Backend {bool PresentRuntimeSupported(){return true;}}
-namespace FfxApiProxy {bool IsFGReady(bool=true){return false;} void InitFfxDx12(){}}
+namespace FSR4DriverProviderVk {bool InitFg(){return false;}}
+namespace StreamlineProxy {bool InitWithVulkan(){return true;}}
+namespace FfxApiProxy {bool InitFfxVk(){return true;} bool IsFGReady(bool=true){return false;} void InitFfxDx12(){}}
 namespace XeFGProxy {void* Module(){return nullptr;}void InitXeFG(){}}
 namespace XeFGInputs {bool Passthrough(){return State::Instance().activeFgInput==FGInput::XeFG &&
                                                 Config::Instance()->FGOutput.value_or_default()==FGOutput::XeFG;}}
@@ -129,6 +140,7 @@ void start(){
 """, section(dll, "        // The host that presents a 32-bit", '        // Init Kernel proxies'),
     """}
 """,section(child,'bool OpenFgWanted()', '// OpenFG in the child window:'),"""
+""",section(vk,'static IFGFeature_Vk* CreateFGFeature()', 'VALIDATE_HOOK(hkvkCreateWin32SurfaceKHR'),"""
 namespace OpenFG {
 std::mutex s_mutex; std::string s_nativeOff;bool s_vkUsed=true;
 """, section(bridge,'bool VkWanted()', 'bool VkNative()'), section(bridge, 'void VkNativeFallback(', '// Caller holds s_mutex'), """
@@ -511,6 +523,65 @@ int main(){
     std::cout<<"Explicit input still pending="<<s.fgSettingsChanged<<std::endl;
     errors+=!s.fgSettingsChanged;
     requestedInput=int(FGInput::NoFG);finalChoice=-1;draw();assert(!s.fgSettingsChanged);
+    // Existing profiles may contain any input/output pair, including inputs that this API's menu hides.
+    host=false;
+    unsigned trials=0, stale=0, badInput=0, nativeErrors=0, noProvider=0;
+    for(auto api:{API::DX9,API::DX11,API::DX12,API::Vulkan,API::OpenGL})
+    for(auto interop:{SwapchainInteropApi::None,SwapchainInteropApi::Dx9wDx12,SwapchainInteropApi::Dx11wDx12})
+    for(auto [input,inputName]:EnumConfig<FGInput>::mapping)
+    for(auto [output,outputName]:EnumConfig<FGOutput>::mapping)
+    for(bool present:{false,true})for(bool enabled:{false,true}) {
+        if(interop!=SwapchainInteropApi::None && api!=API::DX12)continue;
+        c=Config{};s=State{};s.swapchainApi=api;s.swapchainInteropApi=interop;
+        c.FGInput=input;c.FGOutput=output;c.FGEnabled=enabled;c.DlssNrPresent=present;
+        c.OpenFGVulkan=true;c.OpenFGFinalImage=true;
+        start();
+        const auto active=s.activeFgInput;
+        // Probe the actual Vulkan provider factory before the session is committed.
+        const bool allocated=api==API::Vulkan && CreateFGFeature()!=nullptr;
+        const auto decision=OpenFG::Confirm(c,s,api,true);
+        const auto again=OpenFG::Confirm(c,s,api,true);
+        assert(again.blocked==decision.blocked && again.reason==decision.reason);
+        const bool flagged=decision.blocked && (s.activeFgInput!=FGInput::NoFG || s.activeFgOutput!=FGOutput::NoFG ||
+                 s.activeFgNvngx!=FGNvngxReplacement::None || s.openFgActive || c.FGEnabled.value_or_default() ||
+                 c.FGInput.value_or_default()!=FGInput::NoFG || c.FGOutput.value_or_default()!=FGOutput::NoFG);
+        stale+=flagged;
+        const bool dx12=api==API::DX12 && interop==SwapchainInteropApi::None;
+        const bool passthrough=input==FGInput::XeFG && output==FGOutput::XeFG;
+        const bool xell=input==FGInput::ForceXeLL && output==FGOutput::XeFG;
+        const bool dx12Input=input==FGInput::FSRFG || input==FGInput::FSRFG30 || input==FGInput::XeFG;
+        if(!dx12 && dx12Input && output!=FGOutput::NoFG && !passthrough)badInput+=!decision.blocked;
+        if(passthrough) nativeErrors+=!XeFGInputs::Passthrough() || s.activeFgOutput!=FGOutput::NoFG || decision.blocked;
+        if(xell)nativeErrors+=s.activeFgInput!=FGInput::ForceXeLL || s.activeFgOutput!=FGOutput::XeFG ||
+                              c.FGEnabled.value_or_default()!=enabled;
+        if(input==FGInput::NoFG && output==FGOutput::DLSSG && !present)
+            nativeErrors+=decision.blocked || s.activeFgOutput!=FGOutput::NoFG;
+        if(input==FGInput::NvngxFG && output!=FGOutput::OpenFG)
+            nativeErrors+=decision.blocked || s.activeFgInput!=FGInput::NvngxFG || s.activeFgOutput!=FGOutput::NoFG ||
+                          s.activeFgNvngx!=FGNvngxReplacement::Nukems;
+        if(api==API::Vulkan && output==FGOutput::FSRFG &&
+           (input==FGInput::DLSSG || (!present && input==FGInput::Upscaler)))
+            assert(allocated && !decision.blocked && s.activeFgOutput==FGOutput::FSRFG);
+        if(dx12 && dx12Input && !passthrough && (output==FGOutput::XeFG || output==FGOutput::FSRFG))
+            assert(!decision.blocked && s.activeFgInput==input && s.activeFgOutput==output);
+        if(api==API::Vulkan && !xell && !decision.blocked && s.activeFgOutput!=FGOutput::NoFG &&
+           decision.path!=OpenFG::Path::ChildXe && decision.path!=OpenFG::Path::VkChild)
+            noProvider+=!allocated;
+        if(!present && enabled && interop==SwapchainInteropApi::None && input==FGInput::FSRFG &&
+           (output==FGOutput::XeFG || (api==API::Vulkan && output==FGOutput::FSRFG)))
+            std::cout<<"legacy API="<<int(api)<<" input="<<inputName<<" output="<<outputName
+                     <<" blocked="<<decision.blocked<<" active="<<int(s.activeFgOutput)
+                     <<" enabled="<<c.FGEnabled.value_or_default()<<" vkCreated="<<allocated<<std::endl;
+        if(api==API::Vulkan && !allocated && active!=FGInput::DLSSG && active!=FGInput::Upscaler)
+            assert(!s.currentVkFG);
+        assert(c.FGInput.value_as_chosen()==input && c.FGOutput.value_as_chosen()==output &&
+               c.FGEnabled.value_as_chosen()==enabled && !s.fgSettingsChanged);
+        delete s.currentVkFG;s.currentVkFG=nullptr;
+        ++trials;
+    }
+    std::cout<<"Legacy sessions "<<trials<<" stale="<<stale<<" unsupported="<<badInput
+             <<" unavailable Vulkan provider="<<noProvider<<" native errors="<<nativeErrors<<std::endl;
+    errors+=stale+badInput+noProvider+nativeErrors;
     std::cout<<"LEMMY_AUDIT_SEED="<<AUDIT_SEED<<" 4096 edits, total decision errors="<<errors<<std::endl;
     return errors ? 1 : 0;
 }

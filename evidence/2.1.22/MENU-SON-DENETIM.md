@@ -28,3 +28,12 @@ python3 -B tools/i18n/i18n.py check
 222, 7807420 ve 4294967295 tohumlarının her birinde 4.096 düzenleme geçti. Yerel sınamalarda 64 eski disk turu, 320 API ve giriş/çıkış birleşimi, 224 API ve köprü kararı, 34.803 NR menü kontrolü, 308 piksel genişlikte %100 ve %175 Türkçe/İngilizce görünümler ile 21 başarısız yardımcı profil döngüsü korundu. Çalışma zamanı görüntü gücü, model dosyaları, bekleme eşikleri, üretim çarpanları ve gecikme ayarları değiştirilmedi.
 
 Windows dalında `person222.py` ayrı test yardımcısıyla IPC'yi ve `person_partition.cpp --warp` ile gerçek D3D12 komutlarını, yapay maskeyi ve redden sonraki toparlanmayı sınar. Bu yerel Linux kaydı Windows sonucu içermez. Gerçek kişi modeli, ekran çıktısı, oyun, fiziksel gecikme ve takılma ölçülmedi. Bu belge yazılım kararlarıyla sınırlıdır.
+
+## M8. Başka API'den gelen profil
+
+**Yüksek öncelik, yanlış etkinlik ve sessiz FG kaybı.** DX12'de kaydedilmiş `[FrameGen]` bölümünde `FGInput=FSRFG`, `FGOutput=XeFG`, `Enabled=true` ile Vulkan, OpenGL veya DX9 açılışında karar ret olduğu halde XeFG çıkışı ve etkinlik açık kalıyordu. `OpenFG_Route.h` içindeki `Confirm` yalnız OpenFG ile OptiFG girişini temizliyordu. Ayrı bir Vulkan örneğinde FSRFG girişi ve FSRFG çıkışı kabul edildiği halde `Vulkan_Hooks.cpp` içindeki `CreateFGFeature` sağlayıcı oluşturmuyordu.
+
+`Resolve` artık D3D12 oyun kaynağı gerektiren FSRFG, FSRFG30 ve XeFG girişlerini Vulkan ve DX11 köprüsünde de reddediyor. `Confirm` reddedilen üretim yolunun oturum değerlerini temizliyor. ForceXeLL'in gecikme amaçlı sarmalayıcısı, oyunun kendi XeFG veya DLSSG yolu ve Nvngx sağlayıcısı ayrı değerlendiriliyor. Kayıtlı tercihler korunuyor.
+
+- `menu_routes222.py` beş API ile iki köprü durumunda sekiz giriş, altı çıkış, yükseltmesiz NR ve etkinlik anahtarlarıyla 1.344 oturum denedi. Gerçek Vulkan sağlayıcı seçim kodunda dış SDK çağrıları denetimli yanıtlar kullandı. İlk çalıştırmada ret sonrasında eski durum kalan 318 birleşim, desteklenmeyen D3D12 girişi kabul edilen 124 birleşim ve sağlayıcısız kabul edilen 48 Vulkan birleşimi görüldü. Kategoriler örtüşebilir. Düzeltmeden sonra bu üç sayaç sıfırlandı. Geçerli DX12 ve Vulkan örneklerinde izin ve sağlayıcı oluşturma olumlu kontrolleri geçti.
+- `menu_round222.py` gerçek SimpleIni okuma ve yazmayla 20 eski profili başka API'de açıp kaydetti ve DX12'ye geri getirdi. Başlangıçta 20 oturum denetimi başarısız oldu. Düzeltme sonrasında yirmisinde de geçersiz oturum kapandı, seçilen giriş, çıkış ve açık etkinlik DX12 açılışında korundu.

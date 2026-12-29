@@ -52,10 +52,26 @@ inline Route Resolve(Profile p, API api, SwapchainInteropApi interop, bool runti
     const bool final = opti && present;
     const bool game = OnGameDlssg(input) && (openOutput || (provider == FGNvngxReplacement::OpenFG &&
                       (input == FGInput::NvngxFG || output == FGOutput::DLSSG)));
+    // ForceXeLL uses the XeFG wrapper for latency only. The game's own XeFG and DLSSG
+    // pass-throughs have no OptiScaler output. None of these requests a Vulkan FG provider.
+    if (input == FGInput::ForceXeLL && output == FGOutput::XeFG)
+        return { input, output, FGNvngxReplacement::None, false, false };
+    if ((input == FGInput::XeFG && output == FGOutput::XeFG) ||
+        (input == FGInput::NoFG && output == FGOutput::DLSSG))
+        return { input, FGOutput::NoFG, FGNvngxReplacement::None, false, false };
+    if (input == FGInput::NvngxFG && !game)
+        output = FGOutput::NoFG;
+
     Path path = Path::Ordinary;
     if (known && (gl || dx9) && output != FGOutput::NoFG && (output != FGOutput::XeFG || !opti))
         return Denied(Reason::Api);
-    if (vk && output == FGOutput::XeFG && !opti)
+    // A profile saved on DX12 may be opened by another API. Vulkan's CreateFGFeature
+    // accepts only DLSSG and OptiFG. A DX11 presentation bridge supplies no DX12 game input.
+    if (vk && output != FGOutput::NoFG && !opti &&
+        (input != FGInput::DLSSG || output == FGOutput::XeFG))
+        return Denied(Reason::Api);
+    if (bridge && output != FGOutput::NoFG &&
+        (input == FGInput::FSRFG || input == FGInput::FSRFG30 || input == FGInput::XeFG))
         return Denied(Reason::Api);
     // DLSSG alone is the game's own provider. Every swapchain output needs a source
     // accepted by CheckForFGStatus after the optional final-image input is resolved.
@@ -123,8 +139,7 @@ inline Route Resolve(Profile p, API api, SwapchainInteropApi interop, bool runti
 
     if (output == FGOutput::NoFG && input != FGInput::NvngxFG && input != FGInput::ForceXeLL)
         input = FGInput::NoFG;
-    if (input == FGInput::NvngxFG || (input == FGInput::NoFG && output == FGOutput::DLSSG) ||
-        (input == FGInput::XeFG && output == FGOutput::XeFG))
+    if (input == FGInput::NvngxFG)
         output = FGOutput::NoFG;
     if (input != FGInput::NvngxFG && output != FGOutput::DLSSG)
         provider = FGNvngxReplacement::None;
@@ -234,7 +249,9 @@ template<class C, class S> Route Session(C& c, const S& state, API api, bool run
 template<class C, class S> Route Confirm(C& c, S& state, API api, bool runtime)
 {
     const auto route = Session(c, state, api, runtime);
-    if (route.blocked && (state.openFgActive || state.activeFgInput == FGInput::Upscaler))
+    // The game swapchain has identified its API. A denial also invalidates a non-OptiFG
+    // input restored from another API, but all saved choices must survive a later restart.
+    if (route.blocked)
         Block(c, state);
     return route;
 }
