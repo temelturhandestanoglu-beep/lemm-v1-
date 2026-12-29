@@ -1,7 +1,7 @@
 name: Lemmylevni 2.1.22 izole WARP deneyleri
 on:
   push:
-    branches: ['work/lemmylevni-2.1.22']
+    branches: ['work/lemmylevni-2.1.22', 'work/lemmylevni-2.1.23-hale']
 permissions:
   contents: read
 jobs:

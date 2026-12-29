@@ -1,0 +1,36 @@
+name: Sade · eşlenmiş renk ve koruma denetimi
+on:
+  push:
+    branches: [work/lemmylevni-2.1.23-hale]
+    paths:
+      - .github/workflows/kenar223.yml
+      - tests/lab222/kenar222.py
+      - OptiScaler/dlssnr/amd/GoruntuKoruma.h
+permissions:
+  contents: read
+jobs:
+  renk:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Aynı renk ve ton sınaması
+        shell: cmd
+        run: |
+          git worktree add --detach "%RUNNER_TEMP%\old" 9532cdcd5d791e10b106ff6b1c886a3a044bd35a || exit /b 1
+          git diff --exit-code 63312fbb6eed0e4ce8f803119dc171c88f5ac9be HEAD -- OptiScaler/dlssnr/amd/GoruntuKoruma.h tests/goruntu_koruma_warp.cpp || exit /b 1
+          python -m pip install --quiet numpy || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX "%RUNNER_TEMP%\old\tests\goruntu_koruma_warp.cpp" /Fe:"%RUNNER_TEMP%\old.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib windowscodecs.lib ole32.lib || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\goruntu_koruma_warp.cpp /Fe:"%RUNNER_TEMP%\new.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib windowscodecs.lib ole32.lib || exit /b 1
+          python -X utf8 -IB tests\lab222\kenar222.py "%RUNNER_TEMP%\old.exe" "%RUNNER_TEMP%\new.exe" "%RUNNER_TEMP%\roi.csv" || exit /b 1
+          python -X utf8 -IB arastirma\renk\warp_karsilastir.py "%RUNNER_TEMP%\new.exe" "%RUNNER_TEMP%\gk" || exit /b 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kenar-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/roi.csv
+          if-no-files-found: error
