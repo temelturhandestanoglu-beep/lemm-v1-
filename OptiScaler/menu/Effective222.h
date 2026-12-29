@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include <cstdio>
+#include <menu/GameAdvicePanel.h>
 #include <dlssnr/Status222.h>
 #include <dlssnr/person/PersonSummary.h>
 #include <framegen/openfg/OpenFG_Route.h>
@@ -219,6 +220,7 @@ inline void Draw(Config& c, State& state, bool basic)
         warn(DlssNr::Person::Describe(DlssNr::Person::Summary(c, v, before, now, DlssNr::AmdBridge::PersonAvailability), Turkish()));
     }
     if (!more) return;
+    GameAdvice::Panel(c, state, v, now, Turkish());
     if (v.valid)
     {
         const char* point = f.path == Path::Present ? "Present" : f.path == Path::Before ? "Pre-SR" : "Post-SR";

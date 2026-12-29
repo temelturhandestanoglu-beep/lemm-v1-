@@ -48,6 +48,7 @@ struct Config {
 """ + '\n'.join(decls)+r"""
 };
 struct State {
+ std::string gameExe, gameName;
  bool fgSettingsChanged=false,openFgActive=false;
  FGInput activeFgInput=FGInput::Upscaler;
  FGOutput activeFgOutput=FGOutput::XeFG;
@@ -263,6 +264,31 @@ int main(){
     contains(text,language[0]=='e'?"D3D12 child":"D3D12 çocuk pencere");
     contains(text,language[0]=='e'?"Next start":"Sonraki açılış");
  }
+ // Read-only game advice, real Dear ImGui and actual Status222::View.
+ c.MochizukiRenoPassesMode=1u;c.MochizukiRenoFastVariant=0u;c.MochizukiRenoFastUseExtrapolation=false;
+ c.DlssNrEnabled=true;c.MochizukiApplyModel=true;c.MochizukiInt4=true;c.MochizukiRenoFastStrength=2.f;
+ const auto before=Effective222::Values(c.MochizukiRenoFastStrength);
+ View av{};av.valid=av.modelKnown=true;av.model.optimized=1;av.model.pass=7;
+ av.model.frames=120;av.model.epoch=av.generation=4;
+ av.frame.path=Path::Before;av.frame.realDepth=av.frame.motion=true;av.frame.width=1705;av.frame.height=960;
+ auto show=[&](unsigned i, bool tr){
+    ImGui::NewFrame();ImGui::Begin("preview");ImGui::LogToBuffer();ImGui::SetNextItemOpen(true);
+    av.model.when=av.stamp=i*200;
+    av.frame.Confirm(Result(true,true,false,i,i,i,0));
+    GameAdvice::Panel(c,st,av,av.stamp,tr);
+    std::string result=GImGui->LogBuffer.c_str();
+    ImGui::LogFinish();ImGui::End();ImGui::Render();return result;
+ };
+ st.gameExe="OptiScalerDx9Host.exe";contains(show(1,true),"Ortak oyun");
+ contains(show(2,true),"bekleniyor");
+ contains(show(3,true),"Sade'yi koruyun");
+ st.gameExe="example.exe";av.generation++;av.model.epoch++;
+ contains(show(4,false),"Waiting");contains(show(5,false),"example.exe");
+ contains(show(6,false),"Keep Sade");
+ c.MochizukiRenoFastStrength=3.f;contains(show(7,false),"Waiting");
+ show(8,false);contains(show(9,false),"compare Sade 2.00");
+ assert(c.MochizukiRenoFastStrength.value_or_default()==3.f && c.MochizukiInt4.value_or_default());
+ c.MochizukiRenoFastStrength=2.f;assert(before==Effective222::Values(c.MochizukiRenoFastStrength));
  ImGui::DestroyContext();
  tick=1600;
  assert(!monitor.Read(3600).valid && !monitor.Read(3600).modelKnown);
