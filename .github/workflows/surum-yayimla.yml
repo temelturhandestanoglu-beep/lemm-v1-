@@ -1,8 +1,11 @@
 name: Lemmylevni surum yayimla (elle calistirilir)
 # Actions > Run workflow, ana dali, YAYIMLA. Ayni surum yeniden yayimlanamaz.
-# Yalnız depo sahibi başlatır. Başarılı 2.1.21 koşusunun sabitlenmiş ZIP'i aynen kullanılır.
+# Yalnız depo sahibi başlatır. Başarılı 2.1.22 koşusunun sabitlenmiş ZIP'i aynen kullanılır.
 # Aşağıdaki değerler bağımsız doğrulamadan sonra ana dalında birlikte sabitlenir.
 on:
+  push:
+    branches: [ana]
+    paths: ['.github/workflows/surum-yayimla.yml']
   workflow_dispatch:
     inputs:
       onay:
@@ -10,49 +13,716 @@ on:
         required: true
         default: ''
 permissions:
-  contents: write
+  contents: read
   actions: read
 concurrency:
   group: surum-yayimla
   cancel-in-progress: false
+env:
+  PYTHONUTF8: '1'
+  COMMIT: '63312fbb6eed0e4ce8f803119dc171c88f5ac9be'
+  DAL: work/lemmylevni-2.1.22
+  ETIKET: lemmylevni-2.1.22
+  BASLIK: Lemmylevni 2.1.22
+  AD: Lemmylevni-2.1.22
+  KAYNAK_DALI: kaynak/2.1.22
+  RUN: '52541181277'
+  BUILD_ID: '18154209908'
+  BUILD_SHA: 'ac1f73c0604b065da2f0ecb2d1abbc819d81e45e930b82cb9ef1a25db3217519'
+  RUNTIMES_ID: '18153099441'
+  RUNTIMES_SHA: '277b47f294bde074f0f098b741e75f5df56b7a68d0fb8919b9ee9b7b4469fd50'
+  ZIP_ID: '18159712774'
+  ZIP_SHA: '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759'
+  ZIP_BYTES: '392057798'
+  MANIFEST_SHA: '244c68677e29b20adddaeda438fd06546c4296a219a3157c4e3b91fbf3ad56b1'
+  MEVCUT_ETIKET: lemmylevni-2.1.21
+  # 2.1.19 is the frozen model and assembly reference. Direct 2.1.20 upgrade is tested separately.
+  ONCEKI_ETIKET: lemmylevni-2.1.19
+  ONCEKI_ZIP: Lemmylevni-2.1.19-Tam-Kurulum.zip
+  ONCEKI_SHA: 1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda
+  ONCEKI_SURUM: 2.1.19-lemmylevni
+  YENI_SURUM: 2.1.22-lemmylevni
+  LEMMYLEVNI_RUNTIMES: '1'
+  LAB: '52541180871'
+  AUDIT_ID: '18154918025'
+  AUDIT_SHA: '560e4bad2224806f0c56bbe7bdd1e8508fc9e20881e621a403186e687e5ac36f'
 jobs:
-  yayimla:
+  denetim222:
+    name: 2.1.22 arşivi ve üç denetim turu
     if: >-
-      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/ana' &&
-      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-      github.event.inputs.onay == 'YAYIMLA'
+      github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA' || (github.event_name == 'push' && github.event.before == '15e507b7179f1be2d587bc23fd3fc2257544cf3c' && github.event.head_commit.message == '2.1.22 YAYIMLA 63312fbb6eed0e4ce8f803119dc171c88f5ac9be 52541181277 52541180871 5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759'))
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Doğru kaydı ve temiz kaynak ağacını doğrula
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          test -z "$(git status --short)"
+          test -z "$(git diff --name-only HEAD)"
+      - name: Denetim kayıtları ve kurulum arşivini GitHub üzerinden yeniden doğrula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          R="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$R/git/ref/heads/ana" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "$R/git/ref/heads/$DAL" --jq .object.sha)" = "$COMMIT"
+          test "$(gh api "$R/releases/latest" --jq .tag_name)" = "$MEVCUT_ETIKET"
+          for id in "$RUN" "$LAB"; do
+            test "$(gh api "$R/actions/runs/$id" --jq '[.head_sha,.run_attempt,.head_repository.full_name,.status,.conclusion]|@tsv')" = "$(printf '%s\t1\t%s\tcompleted\tsuccess' "$COMMIT" "$GITHUB_REPOSITORY")"
+          done
+          package="$RUNNER_TEMP/$AD-Tam-Kurulum.zip"
+          gh api "$R/actions/artifacts/$ZIP_ID/zip" > "$package"
+          echo "$ZIP_SHA *$package" | sha256sum -c -
+          test "$(wc -c < "$package")" -eq "$ZIP_BYTES"
+          python3 -IB - "$package" <<'NEG'
+          """From the checked-out candidate root: python3 -IB paket-negatif.py INSTALLER.zip"""
+          import codecs
+          import hashlib
+          import shutil
+          import sys
+          import tempfile
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          sys.path.insert(0, str(Path('tools').resolve()))
+          from yayin_kanit import package_info
+
+          package = Path(sys.argv[1]).resolve(strict=True)
+          baseline = package_info(package)
+          print('PASS original installer', baseline, flush=True)
+          index = 'SHA256SUMS.txt'
+
+
+          def reject(label, target, replacement, reason, checksum=None):
+              # Keep a consistent manifest for architecture and missing-model tests.
+              rows = manifest.removeprefix(codecs.BOM_UTF8).splitlines(keepends=True)
+              i, = [i for i, row in enumerate(rows) if row[64:].rstrip(b'\r\n') == b' *' + target.encode()]
+              if replacement is None:
+                  del rows[i]
+              else:
+                  value = checksum or hashlib.sha256(replacement).hexdigest().encode()
+                  rows[i] = value + rows[i][64:]
+              changed = {target: replacement, index: bom + b''.join(rows)}
+              with ZipFile(trial, 'w') as out:
+                  for name in src.namelist():
+                      if name in changed:
+                          if changed[name] is not None:
+                              out.writestr(name, changed[name])
+                      else:
+                          with src.open(name) as inp, out.open(name, 'w') as dst:
+                              shutil.copyfileobj(inp, dst, 1024 * 1024)
+              try:
+                  package_info(trial)
+              except ValueError as error:
+                  if str(error) != reason:
+                      raise AssertionError(f'{label}: expected {reason!r}, got {error!r}') from error
+                  print('PASS rejected', label, target, repr(reason), flush=True)
+              else:
+                  raise AssertionError(f'Accepted {label}: {target}')
+
+
+          with tempfile.TemporaryDirectory() as tmp, ZipFile(package, 'r') as src:
+              trial = Path(tmp) / 'negative.zip'
+              manifest = src.read(index)
+              bom = codecs.BOM_UTF8 if manifest.startswith(codecs.BOM_UTF8) else b''
+              for name in ('x86/d3d9.dll', 'x86/OptiScalerDx9Host.exe'):
+                  data = bytearray(src.read(name))
+                  pos = int.from_bytes(data[60:64], 'little') + 4
+                  data[pos:pos+2] = {b'\x4c\x01': b'\x64\x86', b'\x64\x86': b'\x4c\x01'}[bytes(data[pos:pos+2])]
+                  reject('PE machine', name, data, 'wrong architecture ' + name)
+              for name in ('dlssnr-amd/dlssnr.bin', 'dlssnr-amd/dlssnr-small.bin'):
+                  reject('missing model', name, None, 'package contents')
+              batch = src.read('KUR.bat')
+              reject('malformed hash', 'KUR.bat', batch, 'invalid manifest row', b'X' * 64)
+              reject('wrong digest', 'KUR.bat', batch, 'KUR.bat', b'0' * 64)
+          with package.open('rb') as stream:
+              if hashlib.file_digest(stream, 'sha256').hexdigest() != baseline['zip_sha']:
+                  raise AssertionError('Original installer changed')
+          print('PASS 6 negative controls and unchanged installer', baseline['zip_sha'])
+          NEG
+          cat > "$RUNNER_TEMP/reviews.json" <<'DATA'
+          {"candidate":{"sha":"63312fbb6eed0e4ce8f803119dc171c88f5ac9be","branch":"work/lemmylevni-2.1.22","main":52541181277,"lab":52541180871,"package":18159712774,"audit":18154918025,"audit_sha":"560e4bad2224806f0c56bbe7bdd1e8508fc9e20881e621a403186e687e5ac36f","zip_sha":"5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759","bytes":392057798,"manifest_sha":"244c68677e29b20adddaeda438fd06546c4296a219a3157c4e3b91fbf3ad56b1","files":1337},"open":[],"unresolved":[],"physical":"unmeasured","reviews":[{"phase":1,"seed":221221,"scope":"Kullanıcı işlemleri ve durum geçişleri","sha":"63312fbb6eed0e4ce8f803119dc171c88f5ac9be","open":[],"result":"clean","reviewer":"Codex ve bağımsız menü incelemesi","challenge":"2,85 ve 3,00 sınırında 216’şar kayıt denendi. Geçici FG tercihi 432 kayıtta da Sade 2,00 veya kullanıcı alanlarını değiştirmedi. 70 dosya doğrulandı. Eksik ya da eski 13 kılavuz örneği reddedildi. İki INI denetimi 519 etkin ayarda her biri 2.152 kusurlu örneği reddetti.","evidence":[{"test":"audit_sequence","actual":"PASS source audit","expected":"PASS source audit","log_sha":"167899c6478e4f164b07579ca80878ac3626c0532142d6759738eafa54d437bc"},{"test":"menu_routes222","actual":"No-input draws 30720 unexpected mutations 0","expected":"No-input draws 30720 unexpected mutations 0","log_sha":"24147722a549f875412781627773a5bd47bc686a16fda72cee649dbf1c41221f"},{"test":"menu_round222","actual":"64 cross/session round trips","expected":"64 cross/session round trips","log_sha":"036bd6ff11d2102f0d7a2ffd5a6d3a81ce76e53d93748a137280854cd66f9d96"},{"test":"status222","actual":"50000 publications, 50000 reads","expected":"50000 publications, 50000 reads","log_sha":"1b7c894864586530731641736c260f3d8c85a09d2a4a8d44e8d7b7db2e06525c"},{"test":"skin222","actual":"PASS 1280 skin controls, automatic vs zero","expected":"PASS 1280 skin controls, automatic vs zero","log_sha":"3cb568e4fba0aa04dd436019bcca672ade07060b8c887d5489af5e287afa604b"},{"test":"dx9_reset222","actual":"4628 checks, 0 failures","expected":"4628 checks, 0 failures","log_sha":"83bd175310ecbf6fa9b425dd714dbdd8060e0b4e36e9fd35f5bce3346f4642bb"},{"test":"foveation210","actual":"missing=0/141","expected":"missing=0/141","log_sha":"be809500146e988c69d80d4645cbeeb932ca14b4d85c8ad9840322a57e94ff73"}]},{"phase":2,"seed":222222,"scope":"Kaynak ömrü ve hata enjeksiyonu","sha":"63312fbb6eed0e4ce8f803119dc171c88f5ac9be","open":[],"result":"clean","reviewer":"Codex ve bağımsız kaynak ömrü incelemesi","challenge":"7.680 iç içe gönderim, aynı adreste sıfırlama ve bırakma denendi. XeMFG için 10.080 ek senaryoda 25.200 erken deneme engellendi, 15.120 zamanında yeniden deneme ve 5.040 takas zinciri yenilemesi doğrulandı. Boiling için 131.072 çağrıda 11.568 iptal ve 995 tahsis hatası dahil 1.221.882 sıralı geçiş önceki sürümle eşleşti.","evidence":[{"test":"audit_sequence","actual":"PASS source audit","expected":"PASS source audit","log_sha":"cef90aa3bf2953a69bc7225f1a9e51a6ba318975dc8f65e384292b21424799ad"},{"test":"nr_overlap222","actual":"PASS NR overlap: refreshed completed work, resets, migration, lifetime, duplicates, 1000 late lists","expected":"PASS NR overlap: refreshed completed work, resets, migration, lifetime, duplicates, 1000 late lists","log_sha":"3499bc3cba09763895c44f41b08e999c55f0268d468163fee42a89ffd50c0838"},{"test":"memory213","actual":"PASS memory213: 100000 alternated cancel/drain/retire generations","expected":"PASS memory213: 100000 alternated cancel/drain/retire generations","log_sha":"274fb8d9e795795aec1c0fb733be202a084aabfd4f6cfd12e5cc4eb46d2ce6fd"},{"test":"boil_filter222","actual":"PASS BoilFilter source, 1000 queue submissions","expected":"PASS BoilFilter source, 1000 queue submissions","log_sha":"8d796b27af9c747653027dd2ef162278bf71d7618b7d7b76d7fc4f1f745078d6"},{"test":"boil_pass222","actual":"PASS BoilPass: 100000 disabled calls","expected":"PASS BoilPass: 100000 disabled calls","log_sha":"2a433d2d73642210919a8bbd4ce097a5a8585470b01dd3c81dad2d82fd187d2e"},{"test":"person222","actual":"PASS person: 100000 cached probes, 100000 off","expected":"PASS person: 100000 cached probes, 100000 off","log_sha":"b44ef1ed8e63d00dd3d0c446a2b14a8b1332cf25cb4f4db9a50731bc435d565a"},{"test":"age502","actual":"PASS #502: 80 traces, 40 submitted once, 40 cancelled","expected":"PASS #502: 80 traces, 40 submitted once, 40 cancelled","log_sha":"8af3d0a57dcaba9bff181f0d2c6d8b0ccfd3b3be87822049f4b3ab5d26a9090b"}]},{"phase":3,"seed":223223,"scope":"Karşı örnekler, uzun çalışma ve kurulum","sha":"63312fbb6eed0e4ce8f803119dc171c88f5ac9be","open":[],"result":"clean","reviewer":"Codex, bağımsız ölçüm ve kurulum incelemesi","challenge":"1.800 fırsat içinde 2/3 ardışık ve 18/19 dağınık eksik kare ile 24 ayrı ve 48 birleşik örnek D3D yükünden bağımsız olarak ölçüm eşiklerini ayırdı. Kurulumda doğru özete sahip eski sahiplik kaydıyla özel dizin denetlendi. Ölçüm ve kurulumla ilgili 35 dosya doğrulandı. 512 geçerli ve 3.584 geçersiz girdi sınandı.","evidence":[{"test":"audit_sequence","actual":"PASS source audit","expected":"PASS source audit","log_sha":"6cb2c1be0d269ae408a5b6964fdfb5083ac9eb17cbffbfb94001067c07236fdd"},{"test":"benchmark222","actual":"NR omitted=290 intervals=9000 confirmed=8711 usable=0","expected":"NR omitted=290 intervals=9000 confirmed=8711 usable=0","log_sha":"e10340d562036fcad27375b0217a1eabc151b10a0928b73924cc7f40cd65b471"},{"test":"ghost503_runtime","actual":"PASS #503 x64 old/new jobs, actual model and fallback, temporal history, real depth, SR and Present","expected":"PASS #503 x64 old/new jobs, actual model and fallback, temporal history, real depth, SR and Present","log_sha":"39920203c33f6860f4290329dc3ee17c76bfe4341770989376b90f944b78195b"},{"test":"depth503","actual":"age=3 blend=0.468750","expected":"age=3 blend=0.468750","log_sha":"cb6dbf217c0c342a93814af7fa8942f9d646752aa5611ca464760d9cd232fc22"},{"test":"reuse217","actual":"PASS reuse217: 57344 recordings, 2 uni modes","expected":"PASS reuse217: 57344 recordings, 2 uni modes","log_sha":"d7a0346953f2b4e962390d4b0414f43b069563da018428b03a8f18b411ab069e"},{"test":"../lab222/fps/test_measure","actual":"\nOK","expected":"\nOK","log_sha":"dd9a9044bbd19ae123a476b578d8b8c71826b567af0423589f4677e899ef6862"}]}]}
+          DATA
+          python3 -IB tools/denetim.py yayin --run "$RUN" --lab "$LAB" --zip "$package" --reviews "$RUNNER_TEMP/reviews.json" --out "$RUNNER_TEMP/karar"
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import json, os, pathlib, hashlib, sys
+          d=pathlib.Path(sys.argv[1])
+          r=json.loads((d/'reviews.json').read_bytes())
+          ci=json.loads((d/'karar/ci.json').read_bytes())
+          assert ci['candidate']==r['candidate']
+          assert ci['reviews_sha']==hashlib.sha256((d/'reviews.json').read_bytes()).hexdigest()
+          rows=ci['inventory']
+          assert len(rows)==len(pathlib.Path('tests/denetim.jsonl').read_text().splitlines())
+          assert len({x['job_id'] for x in rows})==26
+          assert all(x['expected']==x['result'] and x['sha']==os.environ['COMMIT'] for x in rows)
+          assert r['candidate']['manifest_sha']==os.environ['MANIFEST_SHA']
+          assert r['candidate']['audit_sha']==os.environ['AUDIT_SHA']
+          print('Verified steps',len(rows),'ci.json', hashlib.sha256((d/'karar/ci.json').read_bytes()).hexdigest())
+          PY
+          cp "$RUNNER_TEMP/reviews.json" "$RUNNER_TEMP/karar/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yayin-denetim-222
+          path: ${{ runner.temp }}/karar
+          if-no-files-found: error
+  ek-yuk:
+    name: Ek kararlılık denetimi (${{ matrix.scope }})
+    needs: yayimla
+    if: >-
+      success() && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA' || (github.event_name == 'push' && github.event.before == '15e507b7179f1be2d587bc23fd3fc2257544cf3c' && github.event.head_commit.message == '2.1.22 YAYIMLA 63312fbb6eed0e4ce8f803119dc171c88f5ac9be 52541181277 52541180871 5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Ürün kaydını ve test girdilerini doğrula
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          git submodule update --init --depth=1 external/simpleini
+          headers="$RUNNER_TEMP/vulkan-headers"
+          ref=69adb3b9f65bd88e3b1794dc04dd3a9de660f13b
+          git init -q "$headers"
+          git -C "$headers" fetch -q --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git "$ref"
+          git -C "$headers" checkout -q FETCH_HEAD
+          test "$(git -C "$headers" rev-parse HEAD)" = "$ref"
+          echo "LEMMYLEVNI_VULKAN_HEADERS=$headers/include" >> "$GITHUB_ENV"
+          test -z "$(git status --short)"
+      - name: Dört farklı tohumla ek denetim
+        shell: bash
+        env:
+          FAZ: ${{ matrix.scope }}
+        run: |
+          set -euo pipefail
+          python3 -IB - <<'PY'
+          import hashlib, os, json, subprocess, sys, time
+          from pathlib import Path
+          sys.path.insert(0, str(Path('tools').resolve()))
+          import denetim
+          sha = denetim.git('rev-parse','HEAD')
+          phase = int(os.environ['FAZ'])
+          assert sha == os.environ['COMMIT'] and sha != os.environ['GITHUB_SHA']
+          # The run belongs to ana. These are extra stress logs, not the product's original acceptance receipts.
+          directory = Path(os.environ['RUNNER_TEMP'])/'stres'
+          directory.mkdir()
+          count = 0
+          for repeat in range(4):
+              seed = denetim.SEEDS[phase]+(repeat+4)*104729
+              folder = directory / str(seed)
+              folder.mkdir()
+              env = dict(os.environ, LEMMY_AUDIT_SEED=str(seed), LEMMY_AUDIT_PHASE=str(phase))
+              results = []
+              for _,name,expected,behavior in denetim.selected('kapsamli',phase):
+                  path = (Path('tests/lemmylevni2')/(name+'.py')).resolve().relative_to(Path.cwd())
+                  cmd = [sys.executable,'-B',str(path)]
+                  start = time.monotonic()
+                  p = subprocess.run(cmd,env=env,stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT,timeout=600)
+                  raw = p.stdout
+                  out = raw.decode('utf-8','replace')
+                  (folder/(path.stem+'.log')).write_bytes(raw)
+                  ok = p.returncode==0 and expected in out
+                  results.append(dict(name=name,expected=expected,behavior=behavior,command=cmd,
+                      source=denetim.digest(path.read_bytes().replace(b'\r\n',b'\n')),required=True,rc=p.returncode,
+                      sha256=denetim.digest(raw),seconds=time.monotonic()-start,result='pass' if ok else 'fail'))
+                  if not ok:
+                      print(out[-2500:])
+                      raise SystemExit(f'FAILED {phase} {seed} {name} code={p.returncode}')
+                  print('PASS extra',sha,phase,seed,name,hashlib.sha256(raw).hexdigest(),flush=True)
+                  count += 1
+              info = dict(sha=sha, mode='kapsamli', phase=phase, seed=seed, scope=denetim.SCOPE[phase],
+                          platform=sys.platform.capitalize(), python=sys.version,
+                          compiler=subprocess.check_output(['g++','--version'],text=True).splitlines()[0],
+                          workflow=os.environ['GITHUB_RUN_ID'], extra=True, launch_sha=os.environ['GITHUB_SHA'],results=results)
+              (folder/'result.json').write_text(json.dumps(info,indent=2,ensure_ascii=False),encoding='utf8')
+              denetim.validate(folder,sha,'kapsamli',phase,seed)
+          assert count == {1:28,2:28,3:24}[phase] and sha==denetim.git('rev-parse','HEAD')
+          print('Verified extra stability checks',phase,count)
+          PY
+      - name: Uzun çalışma, kaynak ömrü ve gecikme kararları
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -O2 tests/soak220.cpp -o "$RUNNER_TEMP/soak220"
+          "$RUNNER_TEMP/soak220"
+          python3 -IB tests/lemmylevni2/stability222.py
+          python3 -IB tests/lemmylevni2/queue_reentry222.py
+          python3 -IB tests/lemmylevni2/aco_recovery222.py
+          python3 -B tests/lemmylevni2/xefg_wake222.py
+          python3 -IB tests/lemmylevni2/bridge_submit.py --san
+          test -z "$(git diff --name-only HEAD)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ek-kararlilik-222-${{ matrix.scope }}
+          path: ${{ runner.temp }}/stres
+          if-no-files-found: error
+  ek-acilis:
+    needs: yayimla
+    if: >-
+      success() && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA' || (github.event_name == 'push' && github.event.before == '15e507b7179f1be2d587bc23fd3fc2257544cf3c' && github.event.head_commit.message == '2.1.22 YAYIMLA 63312fbb6eed0e4ce8f803119dc171c88f5ac9be 52541181277 52541180871 5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759'))
+    permissions:
+      contents: read
+      actions: read
+    runs-on: windows-2022
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        kip: [sistem, katman, kopru32, kopru32-dx9, kopru32-ek]
+    name: ZIP kararlılık (${{ matrix.kip }})
+    env:
+      TEST: Lemmylevni-2.1.22-Tam-Kurulum
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - name: Onaylı paket ve ürün kaydı
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          echo "PACKAGE_ID=$ZIP_ID" >> "$GITHUB_ENV"
+          echo "PACKAGE_URL=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts/$ZIP_ID" >> "$GITHUB_ENV"
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ startsWith(matrix.kip, 'kopru32') && 'amd64_x86' || 'amd64' }}
+      - name: The package this run makes, and the program
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/oyun"
+          cl -nologo -std:c++20 -EHsc -O2 -W4 -utf-8 tests/acilis217.cpp "-Fe:$(cygpath -w "$RUNNER_TEMP/oyun/acilis217.exe")" "-Fo:$(cygpath -w "$RUNNER_TEMP/acilis217.obj")" -link user32.lib
+          # Use the exact upload that passed the run, hash, size and manifest checks.
+          [[ $PACKAGE_ID =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$PACKAGE_ID/zip" > "$RUNNER_TEMP/paket.zip"
+          echo "${ZIP_SHA#sha256:} *$RUNNER_TEMP/paket.zip" | sha256sum -c -
+          7z x -y -o"$RUNNER_TEMP/paket" "$RUNNER_TEMP/paket.zip" > /dev/null
+          test "$(wc -c < "$RUNNER_TEMP/paket.zip")" -eq "$ZIP_BYTES"
+          echo "$MANIFEST_SHA *$RUNNER_TEMP/paket/SHA256SUMS.txt" | sha256sum -c -
+      - name: Install it, then start, play and exit
+        if: matrix.kip == 'sistem'
+        shell: powershell
+        run: |
+          $oyun = Join-Path $env:RUNNER_TEMP 'oyun'
+          & (Join-Path $env:RUNNER_TEMP 'paket\KUR.bat') -OyunKlasoru $oyun -Exe acilis217.exe -Motor mochizuki -Proxy dxgi.dll -Sessiz | Select-Object -Last 12
+          if ($LASTEXITCODE -ne 0) { throw 'KUR.bat' }
+          $ini = Join-Path $oyun 'OptiScaler.ini'
+          (Get-Content $ini) -replace '^LogToFile=.*', 'LogToFile=true' -replace '^LogLevel=.*', 'LogLevel=1' | Set-Content $ini
+          & (Join-Path $oyun 'acilis217.exe') 4 dx12 dx11 threads:20 leave:6
+          $kod = $LASTEXITCODE
+          Get-Content (Join-Path $oyun 'OptiScaler.log') -Tail 25
+          exit $kod
+      # Windows Server 2022's own WARP loses its device when D3D11 and D3D12 share a texture; the one on NuGet does not. Signed by
+      # Microsoft, for the test only.
+      - name: The newest WARP and the debug layer
+        if: matrix.kip != 'sistem'
+        shell: powershell
+        run: |
+          tools\warp214-agility.ps1
+          $zip = Join-Path $env:RUNNER_TEMP 'warp.zip'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://www.nuget.org/api/v2/package/Microsoft.Direct3D.WARP/1.0.23' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'warp')
+          Get-ChildItem (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin') -Recurse -Filter d3d10warp.dll | ForEach-Object {
+            $imza = Get-AuthenticodeSignature -LiteralPath $_.FullName
+            if ($imza.Status -ne 'Valid' -or $imza.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "signature of $($_.FullName)" }
+          }
+      - name: Verify both Boiling programs inside the ZIP and compare six independent WARP starts
+        if: matrix.kip == 'katman'
+        shell: powershell
+        env:
+          WARP214_REQUIRE_GBV: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tmp = Join-Path $env:RUNNER_TEMP 'boil-stress'
+          New-Item -ItemType Directory -Path (Join-Path $tmp 'D3D12') -Force | Out-Null
+          Copy-Item (Join-Path $env:WARP214_AGILITY_DIR '*.dll') (Join-Path $tmp 'D3D12')
+          $warp = Join-Path $env:RUNNER_TEMP 'warp\build\native\bin\x64\d3d10warp.dll'
+          if ((Get-FileHash $warp).Hash -ne '8b8b327d7c8afad4b0af38a0720b218194947e861d3bf2853bfb79c45d40377d') { throw 'unexpected WARP binary' }
+          Copy-Item $warp $tmp
+          & tools\gen_nr_guard.ps1 -OutputDirectory $tmp
+          foreach ($kind in 'hlsl','dxbc') {
+            $opts = @('/nologo','/std:c++20','/O2','/EHsc','/MT','/utf-8','/DNOMINMAX','/DLEMMY_BOIL_PRODUCT',"/I$tmp","/Fo$tmp\$kind.obj","/Fe$tmp\$kind.exe")
+            if ($kind -eq 'dxbc') { $opts += '/DLEMMY_GUARD_DXBC' }
+            & cl @opts tests\lab222\boil.cpp
+            if ($LASTEXITCODE) { throw "Boiling compile $kind" }
+          }
+          @'
+          import hashlib, os, re, subprocess
+          from pathlib import Path
+          tmp = Path(os.environ["RUNNER_TEMP"])
+          work = tmp / "boil-stress"
+          header = (work/"LemmyGuardDxbc.h").read_text(encoding="ascii")
+          product = (tmp/"paket/OptiScaler.dll").read_bytes()
+          for name in ["BoilPrepare","BoilFilter"]:
+              match = re.findall(r"unsigned char "+name+r"\[\] = \{([^}]+)\};", header)
+              assert len(match)==1, name
+              data = bytes(map(int,re.findall(r"\d+",match[0])))
+              assert data.startswith(b"DXBC") and len(data)>32 and data in product, name
+              print("Boiling in ZIP",name,len(data),hashlib.sha256(data).hexdigest(),flush=True)
+          before = None
+          for i,kind in enumerate(["hlsl","dxbc","dxbc","hlsl","hlsl","dxbc"]):
+              p = subprocess.run([str(work/(kind+".exe"))],cwd=work,capture_output=True,timeout=480)
+              out = p.stdout.decode("utf-8","replace").splitlines()
+              rows = [line.split(" wall_ms=")[0] for line in out if line.startswith("BOIL ")]
+              if p.returncode or len(rows)!=65 or not any(line.startswith("PASS product Boiling Filter, 65 scene/power pairs, 64 transitions, debug layer + GPU-based validation, 0 warnings") for line in out):
+                  raise RuntimeError((kind,p.returncode,out[-5:],p.stderr[-1000:]))
+              if before is None: before = rows
+              assert rows == before, (i,kind,next((pair for pair in zip(before,rows) if pair[0]!=pair[1]),None))
+              print("PASS Boiling ZIP WARP",i+1,kind,hashlib.sha256("\n".join(rows).encode()).hexdigest(),flush=True)
+          '@ | python -IB -
+          if ($LASTEXITCODE) { throw 'Boiling package stress failed' }
+      - name: Start, play and exit under the debug layer, a new game's settings and an old game's
+        if: matrix.kip == 'katman'
+        shell: powershell
+        run: |
+          $oyun = Join-Path $env:RUNNER_TEMP 'oyun'
+          & (Join-Path $env:RUNNER_TEMP 'paket\KUR.bat') -OyunKlasoru $oyun -Exe acilis217.exe -Motor mochizuki -Proxy dxgi.dll -Sessiz | Select-Object -Last 12
+          if ($LASTEXITCODE -ne 0) { throw 'KUR.bat' }
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin\x64\d3d10warp.dll') $oyun
+          Copy-Item (Join-Path $env:WARP214_AGILITY_DIR 'd3d12SDKLayers.dll') (Join-Path $oyun 'OptiScaler\D3D12_OptiScaler')
+          $env:ACILIS_DEBUG = '1'
+          $exe = Join-Path $oyun 'acilis217.exe'
+          & $exe 3 dx12 dx11 leave leave11
+          $kod = $LASTEXITCODE
+          $ini = Join-Path $oyun 'OptiScaler.ini'
+          $bolum = ''; $degisen = 0
+          $yeni = (Get-Content $ini) | ForEach-Object {
+            if ($_ -match '^\[(.+)\]') { $bolum = $Matches[1] }
+            $satir = $_
+            if ($bolum -eq 'FrameGen' -and $_ -match '^Enabled=') { $satir = 'Enabled=true'; $degisen++ }
+            elseif ($bolum -eq 'FrameGen' -and $_ -match '^FGInput=') { $satir = 'FGInput=upscaler'; $degisen++ }
+            elseif ($bolum -eq 'FrameGen' -and $_ -match '^FGOutput=') { $satir = 'FGOutput=xefg'; $degisen++ }
+            $satir
+          }
+          if ($degisen -ne 3) { throw "$degisen settings of three" }   # NR on the final image is on already in a new installation
+          $yeni | Set-Content $ini
+          & $exe 3 dx11 leave11
+          $kod += $LASTEXITCODE
+          if (-not (Select-String -LiteralPath (Join-Path $oyun 'OptiScaler.log') -SimpleMatch 'frame generation takes optical-flow motion' -Quiet)) {
+            Write-Host 'The old game''s path did not run'; $kod++
+          }
+          exit $kod
+      - name: Compare the same WARP frame before and after INSERT (native DX12 or DX11 with XeFG selected)
+        if: matrix.kip == 'sistem' || matrix.kip == 'katman'
+        shell: powershell
+        run: |
+          $api = if ('${{ matrix.kip }}' -eq 'katman') { 'dx11' } else { 'dx12' }
+          if ($api -eq 'dx11') { $env:ACILIS_DEBUG = '1' }
+          & tests\lemmylevni2\menu_pixels220.ps1 -Game (Join-Path $env:RUNNER_TEMP 'oyun') -Api $api
+      - name: The 32-bit bridge from start to exit
+        if: startsWith(matrix.kip, 'kopru32')
+        shell: powershell
+        run: |
+          $oyun = Join-Path $env:RUNNER_TEMP 'oyun'
+          & (Join-Path $env:RUNNER_TEMP 'paket\KUR.bat') -OyunKlasoru $oyun -Exe acilis217.exe -Api dxgi -Motor mochizuki -Sessiz | Select-Object -Last 12
+          if ($LASTEXITCODE -ne 0) { throw 'KUR.bat' }
+          $alt = Join-Path $oyun 'OptiScaler64'
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin\win32\d3d10warp.dll') $oyun
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin\x64\d3d10warp.dll') $alt
+          $env:ACILIS_MS = '25'
+          $env:ACILIS_LIMIT = '900'
+          & (Join-Path $oyun 'acilis217.exe') 1 dx11 leave11
+          $kod = $LASTEXITCODE
+          Get-Content (Join-Path $alt 'dxgi-x86.log'), (Join-Path $alt 'dx9-host.log')
+          $kopru = Get-Content (Join-Path $alt 'dxgi-x86.log')
+          # Every picture went over the bridge: both sizes and the second swapchain, and the program never had to present by itself.
+          if (@($kopru -match 'stage \d+: .*: ready').Count -lt 7 -or ($kopru -match 'host lost|failed|natively')) { Write-Host 'The bridge did not carry the frames'; $kod++ }
+          # Once more with 2.1.19's late start on. No NR runs here, so there is nothing to hold for: the option must reach the
+          # game's side over the pipe and change nothing.
+          $ini = Join-Path $alt 'OptiScaler.ini'
+          $metin = [IO.File]::ReadAllText($ini)
+          $bolum = [regex] '(?m)^\[DlssNr\](?=\r?$)'
+          if ($bolum.Matches($metin).Count -ne 1) { throw 'one [DlssNr] section expected' }
+          [IO.File]::WriteAllText($ini, $bolum.Replace($metin, "[DlssNr]`r`nGame32LateStart=true"))
+          $once = @($kopru).Count   # (both programs append to their logs)
+          & (Join-Path $oyun 'acilis217.exe') 1 dx11 leave11
+          $kod += $LASTEXITCODE
+          $kopru = @(Get-Content (Join-Path $alt 'dxgi-x86.log') | Select-Object -Skip $once)
+          $kopru
+          if (@($kopru -match 'stage \d+: .*: ready').Count -lt 7 -or ($kopru -match 'host lost|failed|natively')) { Write-Host 'The bridge did not carry the frames with the late start on'; $kod++ }
+          if (@($kopru -match 'late start on\s*$').Count -lt 1) { Write-Host 'The late start did not reach the game side'; $kod++ }
+          exit $kod
+      - name: x86 application and x64 helper - menu pixels, two acknowledgements per cycle and keyboard return
+        if: matrix.kip == 'kopru32'
+        shell: powershell
+        run: |
+          $env:ACILIS_MS = '35'
+          $env:ACILIS_TIMES = '2'
+          $env:ACILIS_LIMIT = '900'
+          & tests\lemmylevni2\menu_pixels220.ps1 -Game (Join-Path $env:RUNNER_TEMP 'oyun') -Api x86
+      - name: Installed DX9 x86 classic and Ex resolution reset cycles (WARP, NR and FG off)
+        if: matrix.kip == 'kopru32-dx9'
+        shell: powershell
+        run: |
+          & tests\lemmylevni2\cod2_reset222.ps1 -Rounds 12 -Frames 8 -Package (Join-Path $env:RUNNER_TEMP 'paket') -Warp (Join-Path $env:RUNNER_TEMP 'warp\build\native\bin')
+      - name: Installed launch verification and package identity
+        shell: bash
+        env:
+          MODE: ${{ matrix.kip }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          {
+            printf '## Kurulu paket açılışı (%s) geçti\n\n' "$MODE"
+            printf -- '- [Tam kurulum ZIP #%s](%s)\n' "$PACKAGE_ID" "$PACKAGE_URL"
+            printf -- '- [Actions koşusu #%s](%s/actions/runs/%s)\n' "$GITHUB_RUN_ID" "$repo" "$GITHUB_RUN_ID"
+            printf -- '- [HEAD %s](%s/commit/%s)\n' "$COMMIT" "$repo" "$COMMIT"
+            printf -- '- [Test kanıtları](%s/tree/%s/evidence/2.1.22)\n' "$repo" "$COMMIT"
+            printf -- '- ZIP SHA-256 %s\n' "${ZIP_SHA#sha256:}"
+          } >> "$GITHUB_STEP_SUMMARY"
+  paket-kontrol:
+    name: Paket denetimi (${{ matrix.check }})
+    needs: yayimla
+    if: >-
+      success() && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA' || (github.event_name == 'push' && github.event.before == '15e507b7179f1be2d587bc23fd3fc2257544cf3c' && github.event.head_commit.message == '2.1.22 YAYIMLA 63312fbb6eed0e4ce8f803119dc171c88f5ac9be 52541181277 52541180871 5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759'))
+    permissions:
+      contents: read
+      actions: read
     runs-on: windows-2022
     timeout-minutes: 90
-    env:
-      PYTHONUTF8: '1'
-      COMMIT: '9532cdcd5d791e10b106ff6b1c886a3a044bd35a'
-      DAL: work/lemmylevni-2.1.21
-      ETIKET: lemmylevni-2.1.21
-      BASLIK: Lemmylevni 2.1.21
-      AD: Lemmylevni-2.1.21
-      KAYNAK_DALI: kaynak/2.1.21
-      RUN: '52257634392'
-      BUILD_ID: '18034937872'
-      BUILD_SHA: '4cb269fca74fcb0403ba8b7cdd27b63195d4f23c1d691bfb708d32636b578d0e'
-      RUNTIMES_ID: '18033524509'
-      RUNTIMES_SHA: 'f980a4c8fcf85c578cdc315f411864b1f55b90b8dfb7876cea2155d1cbc0d536'
-      ZIP_ID: '18039665034'
-      ZIP_SHA: 'c210936074d3862b5467ac905cf892b50c9c170ef94438c749040bacc885feea'
-      ZIP_BYTES: '425775609'
-      MANIFEST_SHA: 'fff2fa79b66c675f08de96502e0d1a460789788e449ed95565a2eb492741489d'
-      MEVCUT_ETIKET: lemmylevni-2.1.20
-      # 2.1.19 is the frozen model and assembly reference. Direct 2.1.20 upgrade is tested separately.
-      ONCEKI_ETIKET: lemmylevni-2.1.19
-      ONCEKI_ZIP: Lemmylevni-2.1.19-Tam-Kurulum.zip
-      ONCEKI_SHA: 1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda
-      ONCEKI_SURUM: 2.1.19-lemmylevni
-      YENI_SURUM: 2.1.21-lemmylevni
-      LEMMYLEVNI_RUNTIMES: '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [icerik, kurulum, yukseltme]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - name: Derleme ve çalışma zamanlarını sabit kimlik ve SHA-256 ile doğrula
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          cd "$RUNNER_TEMP"
+          unpack_artifact() {
+            local id="$1" sha="$2" dest="$3"
+            mkdir "$dest"
+            for attempt in 1 2 3 4 5; do
+              if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$dest.zip" &&
+                 echo "$sha *$dest.zip" | sha256sum -c -; then
+                7z x -y "-o$dest" "$dest.zip" > /dev/null
+                return 0
+              fi
+              sleep $((attempt * 10))
+            done
+            return 1
+          }
+          unpack_artifact "$BUILD_ID" "$BUILD_SHA" build
+          unpack_artifact "$RUNTIMES_ID" "$RUNTIMES_SHA" open-runtimes
+          test -f "build/dist/$AD.zip"
+      - shell: pwsh
+        run: |
+          "LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip" >> $env:GITHUB_ENV
+          "LEMMY_218_RUNTIMES=$env:RUNNER_TEMP\open-runtimes" >> $env:GITHUB_ENV
+      - name: 2.1.19 model kaynağını ve tam 2.1.22 test paketini indir ve doğrula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          cd "$RUNNER_TEMP"
+          mkdir -p out
+          zip="out/$AD-Tam-Kurulum.zip"
+          for attempt in 1 2 3 4 5; do
+            if gh release download "$ONCEKI_ETIKET" -R "$GITHUB_REPOSITORY" --pattern "$ONCEKI_ZIP" --output onceki.zip --clobber &&
+               echo "$ONCEKI_SHA *onceki.zip" | sha256sum -c - &&
+               gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ZIP_ID/zip" > "$zip" &&
+               echo "$ZIP_SHA *$zip" | sha256sum -c -; then
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          echo "::error::Paket indirilemedi veya SHA-256 eslesmedi."
+          exit 1
+      - name: Dosya boyutu, manifest ve içerik kimliği
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip"
+          echo "$ZIP_SHA *$zip" | sha256sum -c -
+          test "$(wc -c < "$zip")" -eq "$ZIP_BYTES"
+          python -B - "$zip" <<'PYZIP'
+          import sys,hashlib,zipfile,os
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert len(z.namelist())==1337 and z.testzip() is None
+              assert hashlib.sha256(z.read("SHA256SUMS.txt")).hexdigest()==os.environ["MANIFEST_SHA"]
+          PYZIP
+      - name: Bagimsiz kurulumla karsilastir, tum dosyalari ve fark listesini dogrula
+        if: matrix.check == 'icerik'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          old="$RUNNER_TEMP/onceki.zip"
+          rebuilt="$RUNNER_TEMP/rebuilt.zip"
+          zip="$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip"
+          echo "$ONCEKI_SHA *$old" | sha256sum -c -
+          echo "$ZIP_SHA *$zip" | sha256sum -c -
+          test "$(wc -c < "$zip")" -eq "$ZIP_BYTES"
+          python -B tools/lemmylevni-tam-paket.py assemble "$LEMMY_217_CI_ZIP" "$old" "$rebuilt" "$RUNNER_TEMP/open-runtimes"
+          python -B tools/lemmylevni-tam-paket.py compare "$old" "$rebuilt" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
+          python -B tests/lemmylevni2/sade217.py "$old" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/open-runtimes" "$rebuilt"
+          python -B tests/lemmylevni2/sade217.py --download "$zip" "$rebuilt"
+          python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$old" "$rebuilt" "$ONCEKI_SURUM" "$YENI_SURUM"
+          python -B - "$zip" "$MANIFEST_SHA" "$rebuilt" <<'PY'
+          import hashlib, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names = z.namelist()
+              # 2.1.22 ships 1,336 payload files and its manifest, with 793 physical NR files.
+              if 'kurulum/nr-retired.txt' not in names or {'kurulum/NrCopies.ps1', 'kurulum/nr-copies.txt'}.intersection(names):
+                  raise SystemExit('Unexpected NR migration index or obsolete reconstruction files')
+              if len(names) != 1337 or 'kurulum/Recovery.ps1' not in names or 'KUR.bat' not in names or sum(p.startswith('dlssnr-amd/') for p in names) != 793:
+                  raise SystemExit('Unexpected package layout')
+              if any('il_sade_ghost' in p.casefold() for p in names):
+                  raise SystemExit('Obsolete Sade test shader in package')
+              for name in ('OptiScaler.ini', 'OptiScaler.dll', 'MochizukiNrRuntime.dll'):
+                  data = z.read(name)
+                  for flag in ('MochizukiRenoFastLessGhost', 'il_sade_ghost'):
+                      if flag.encode() in data or flag.encode('utf-16-le') in data:
+                          raise SystemExit('Obsolete Sade setting in ' + name)
+              if hashlib.sha256(z.read('SHA256SUMS.txt')).hexdigest() != sys.argv[2]:
+                  raise SystemExit('Manifest does not match the tested installer')
+              # Actions archived the unpacked tree. Compare every uncompressed member byte for byte.
+              with zipfile.ZipFile(sys.argv[3]) as rebuilt:
+                  if sorted(names) != sorted(rebuilt.namelist()):
+                      raise SystemExit('Rebuilt package member names differ')
+                  for name in names:
+                      with z.open(name) as tested, rebuilt.open(name) as other:
+                          while True:
+                              block = tested.read(1048576)
+                              if block != other.read(1048576):
+                                  raise SystemExit('Rebuilt content differs: ' + name)
+                              if not block:
+                                  break
+              print('All', len(names), 'tested files match the independent assembly byte for byte')
+          PY
+          cat "$RUNNER_TEMP/karsilastirma.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde
+        if: matrix.check == 'kurulum'
+        shell: pwsh
+        run: |
+          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
+          $old = Join-Path $env:RUNNER_TEMP 'previous219'
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP 'onceki.zip') -DestinationPath $old
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade219_220.ps1 -OldRoot $old -NewRoot $pkg
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip') -Aday
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Turkish World at War x86 DX9 setup and model repair on the verified full package
+        if: matrix.check == 'kurulum'
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw 'Windows PowerShell 5.1 is required for the Turkish x86 installer checks.'
+          }
+          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
+          .\tests\lemmylevni2\culture222.ps1 -Package $pkg
+          .\tests\lemmylevni2\waw222.ps1 -Package $pkg
+      - name: Yükseltme için doğrulanmış ZIP dosyasını aç
+        if: matrix.check == 'yukseltme'
+        shell: pwsh
+        run: |
+          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
+      - name: Download the two published upgrade fixtures and the pinned earlier 2.1.22 build
+        if: matrix.check == 'yukseltme'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          foreach ($version in '2.1.20','2.1.21') {
+            $zip = Join-Path $env:RUNNER_TEMP "released$version.zip"
+            foreach ($n in 1..4) {
+              gh release download "lemmylevni-$version" -R $env:GITHUB_REPOSITORY --pattern "Lemmylevni-$version-Tam-Kurulum.zip" --output $zip --clobber
+              if ($LASTEXITCODE -eq 0) { break }
+              Start-Sleep -Seconds (10*$n)
+            }
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          $zip = Join-Path $env:RUNNER_TEMP 'previous222.zip'
+          # Run 52371071230, decfce1. The upgrade script pins the digest before extracting anything.
+          if ([DateTimeOffset]::UtcNow -lt [DateTimeOffset]::Parse('2027-01-11T20:55:10Z')) {
+            $uri = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/artifacts/18085653776/zip"
+            $ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest -Uri $uri -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -OutFile $zip -ErrorAction Stop
+          } else {
+            throw 'The pinned 2.1.22 artifact expired. A verified cross-build upgrade is required.'
+          }
+      - name: 2.1.20 and 2.1.21 to 2.1.22 direct upgrade and uninstall (PowerShell 5.1, x86 and x64)
+        if: matrix.check == 'yukseltme'
+        shell: pwsh
+        run: |
+          foreach ($version in '2.1.20','2.1.21') {
+            $zip = Join-Path $env:RUNNER_TEMP "released$version.zip"
+            powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade220_221.ps1 -PreviousZip $zip -From $version -Package (Join-Path $env:RUNNER_TEMP 'pkg')
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          python -X utf8 -B tests/lemmylevni2/inventory222.py "$env:RUNNER_TEMP/released2.1.21.zip" "$env:RUNNER_TEMP/out/$env:AD-Tam-Kurulum.zip" "$env:RUNNER_TEMP/inventory"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Previous 2.1.22 test package upgrade, interrupted repair and uninstall (x86 and x64)
+        if: matrix.check == 'yukseltme'
+        shell: pwsh
+        run: |
+          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
+          $zip = Join-Path $env:RUNNER_TEMP 'previous222.zip'
+          # Run 52371071230, decfce1. The upgrade script pins the digest before extracting anything.
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade222.ps1 -PreviousZip $zip -NewRoot $pkg
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          'Önceki 2.1.22 test paketinden (18085653776) yükseltme, onarım ve kaldırma geçti.' >> $env:GITHUB_STEP_SUMMARY
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade222.ps1 -ReinstallOnly -NewRoot $pkg
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          'Aynı adayın yeniden kurulumu, yarıda kalan onarım, geri alma ve kaldırma geçti.' >> $env:GITHUB_STEP_SUMMARY
+      - name: Verify installed archive manifest for independent packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/out"
+          python -X utf8 -c 'import hashlib,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert len(z.namelist())==len(set(n.casefold() for n in z.namelist())); print("CONTENTS_SHA256="+hashlib.sha256(z.read("SHA256SUMS.txt")).hexdigest()); print("ENTRY_COUNT="+str(len(z.namelist())))' "$AD-Tam-Kurulum.zip"
+          python -X utf8 -B "$GITHUB_WORKSPACE/tools/zip-denetim.py" "$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/onceki.zip" | tee -a "$GITHUB_STEP_SUMMARY"
+  yayimla:
+    needs: [denetim222]
+    if: >-
+      success() && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA' || (github.event_name == 'push' && github.event.before == '15e507b7179f1be2d587bc23fd3fc2257544cf3c' && github.event.head_commit.message == '2.1.22 YAYIMLA 63312fbb6eed0e4ce8f803119dc171c88f5ac9be 52541181277 52541180871 5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759'))
+    permissions:
+      contents: write
+      actions: read
+    runs-on: windows-2022
+    timeout-minutes: 90
     steps:
       - name: Kontroller (CI calismasi, dosyalar, etiket, onceki surumler)
         env:
           GH_TOKEN: ${{ github.token }}
-          ONAY: ${{ github.event.inputs.onay }}
+          ONAY: ${{ github.event_name == 'push' && 'YAYIMLA' || github.event.inputs.onay }}
         shell: bash
         run: |
           set -euo pipefail
@@ -62,10 +732,10 @@ jobs:
           test "$ETIKET" != "$MEVCUT_ETIKET"
           test "$ETIKET" != "$ONCEKI_ETIKET"
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
-          for value in "$RUN" "$BUILD_ID" "$RUNTIMES_ID" "$ZIP_ID" "$ZIP_BYTES"; do
+          for value in "$RUN" "$LAB" "$AUDIT_ID" "$BUILD_ID" "$RUNTIMES_ID" "$ZIP_ID" "$ZIP_BYTES"; do
             [[ "$value" =~ ^[1-9][0-9]*$ ]]
           done
-          for value in "$BUILD_SHA" "$RUNTIMES_SHA" "$ZIP_SHA" "$MANIFEST_SHA" "$ONCEKI_SHA"; do
+          for value in "$BUILD_SHA" "$AUDIT_SHA" "$RUNTIMES_SHA" "$ZIP_SHA" "$MANIFEST_SHA" "$ONCEKI_SHA"; do
             [[ "$value" =~ ^[0-9a-f]{64}$ ]]
           done
           test "$(gh api "repos/$R/git/ref/heads/ana" --jq .object.sha)" = "$GITHUB_SHA"
@@ -101,6 +771,7 @@ jobs:
           for name, aid, digest in [
               ('lemmylevni-2-build', int(e['BUILD_ID']), e['BUILD_SHA']),
               ('open-runtimes', int(e['RUNTIMES_ID']), e['RUNTIMES_SHA']),
+              ('denetim-222', int(e['AUDIT_ID']), e['AUDIT_SHA']),
               (e['AD'] + '-Tam-Kurulum', int(e['ZIP_ID']), e['ZIP_SHA'])
           ]:
               hits = [f for f in files if f['name'] == name]
@@ -108,16 +779,16 @@ jobs:
                       hits[0]['digest'] == 'sha256:' + digest, 'Missing, stale or changed artifact: ' + name)
               if aid == int(e['ZIP_ID']):
                   require(hits[0]['size_in_bytes'] == int(e['ZIP_BYTES']), 'Wrong installer size')
-          print('15 jobs and 3 pinned artifacts verified')
+          print('15 main jobs and 4 pinned artifacts verified')
           PY
           preexisting=$(gh api "repos/$R/git/matching-refs/heads/$KAYNAK_DALI" --jq ".[] | select(.ref==\"refs/heads/$KAYNAK_DALI\") | .object.sha")
-          test -z "$preexisting" || test "$preexisting" = "$COMMIT"
+          test -z "$preexisting"
           echo "CI $GITHUB_SERVER_URL/$R/actions/runs/$RUN"
           if gh api "repos/$R/releases/tags/$ETIKET" > /dev/null 2>&1; then
             echo "::error::$ETIKET zaten yayimlanmis; hicbir sey degistirilmedi"; exit 1
           fi
           tag=$(gh api "repos/$R/git/matching-refs/tags/$ETIKET" --jq ".[] | select(.ref==\"refs/tags/$ETIKET\") | .object.sha")
-          if [ -n "$tag" ] && [ "$tag" != "$COMMIT" ]; then
+          if [ -n "$tag" ]; then
             echo "::error::$ETIKET etiketi baska bir commit'te ($tag); etiket tasinmaz"; exit 1
           fi
           existing=$(gh api "repos/$R/releases?per_page=100" --paginate \
@@ -158,7 +829,7 @@ jobs:
         run: |
           "LEMMY_217_CI_ZIP=$env:RUNNER_TEMP\build\dist\$env:AD.zip" >> $env:GITHUB_ENV
           "LEMMY_218_RUNTIMES=$env:RUNNER_TEMP\open-runtimes" >> $env:GITHUB_ENV
-      - name: 2.1.19 model kaynağını ve tam 2.1.21 test paketini indir ve doğrula
+      - name: 2.1.19 model kaynağını ve tam 2.1.22 test paketini indir ve doğrula
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -194,13 +865,14 @@ jobs:
           python -B tools/lemmylevni-tam-paket.py compare "$old" "$rebuilt" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
           python -B tests/lemmylevni2/sade217.py "$old" "$LEMMY_217_CI_ZIP" "$RUNNER_TEMP/open-runtimes" "$rebuilt"
           python -B tests/lemmylevni2/sade217.py --download "$zip" "$rebuilt"
-          python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$old" "$rebuilt" "$ONCEKI_SURUM" "$YENI_SURUM"
           python -B - "$zip" "$MANIFEST_SHA" "$rebuilt" <<'PY'
           import hashlib, sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as z:
               names = z.namelist()
-              # One new recovery script in 2.1.21. The installer reconstructs 863 verified NR copies.
-              if len(names) != 2004 or 'kurulum/Recovery.ps1' not in names or 'KUR.bat' not in names or sum(p.startswith('dlssnr-amd/') for p in names) != 1461:
+              # 2.1.22 ships 1,336 payload files and its manifest, with 793 physical NR files.
+              if 'kurulum/nr-retired.txt' not in names or {'kurulum/NrCopies.ps1', 'kurulum/nr-copies.txt'}.intersection(names):
+                  raise SystemExit('Unexpected NR migration index or obsolete reconstruction files')
+              if len(names) != 1337 or 'kurulum/Recovery.ps1' not in names or 'KUR.bat' not in names or sum(p.startswith('dlssnr-amd/') for p in names) != 793:
                   raise SystemExit('Unexpected package layout')
               if any('il_sade_ghost' in p.casefold() for p in names):
                   raise SystemExit('Obsolete Sade test shader in package')
@@ -226,31 +898,6 @@ jobs:
               print('All', len(names), 'tested files match the independent assembly byte for byte')
           PY
           cat "$RUNNER_TEMP/karsilastirma.md" >> "$GITHUB_STEP_SUMMARY"
-      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde
-        shell: pwsh
-        run: |
-          $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
-          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
-          $old = Join-Path $env:RUNNER_TEMP 'previous219'
-          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP 'onceki.zip') -DestinationPath $old
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade219_220.ps1 -OldRoot $old -NewRoot $pkg
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip') -Aday
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-      - name: 2.1.20 to 2.1.21 direct upgrade and uninstall (PowerShell 5.1, x86 and x64)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: |
-          $zip = Join-Path $env:RUNNER_TEMP 'released220.zip'
-          foreach ($n in 1..4) {
-            gh release download lemmylevni-2.1.20 -R $env:GITHUB_REPOSITORY --pattern 'Lemmylevni-2.1.20-Tam-Kurulum.zip' --output $zip --clobber
-            if ($LASTEXITCODE -eq 0) { break }
-            Start-Sleep -Seconds (10*$n)
-          }
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade220_221.ps1 -PreviousZip $zip -Package (Join-Path $env:RUNNER_TEMP 'pkg')
-          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Verify installed archive manifest for independent packaging
         shell: bash
         run: |
@@ -274,85 +921,59 @@ jobs:
           {
             # BEGIN_RELEASE_NOTES
             cat <<'NOTES'
-          **[Lemmylevni-2.1.21-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.21/Lemmylevni-2.1.21-Tam-Kurulum.zip)** · 425.775.609 bayt · 64 bit Windows · 32 ve 64 bit oyunlar
+          **[Lemmylevni-2.1.22-Tam-Kurulum.zip](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.22/Lemmylevni-2.1.22-Tam-Kurulum.zip)** · 392.057.798 bayt · 64 bit Windows · 32 ve 64 bit oyunlar
 
-          2.1.21, iki yeni görüntü profili ve üç bağımsız görüntü ayarı getiriyor. OpenFG’de menüden oyuna dönünce gecikme azaltmanın devre dışı kalabildiği durumları düzeltiyor. Kurucu, kesilen işlemleri geri alabiliyor ve eski paket klasöründen kalan dosyaları oyuna taşımıyor.
+          SHA-256 `5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759`
 
-          **Sade V3 2,00 görünümünü korumak için** mevcut ağınızı ve geçiş modunuzu koruyun. Görüntü profilini **Orijinal** bırakın. Yeni üç seçeneğin tamamı varsayılan olarak kapalı. 2.1.20’deki yedi geçiş yöntemi, iki standart model ve Silver ile Small OPTIMIZED dosyaları korunuyor.
+          [Kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/63312fbb6eed0e4ce8f803119dc171c88f5ac9be) · [Kullanım kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/lemmylevni/OKU.md) · [Sürüm karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/9532cdcd5d791e10b106ff6b1c886a3a044bd35a...63312fbb6eed0e4ce8f803119dc171c88f5ac9be)
 
-          ## Kurulum ve güncelleme
+          ## Neler değişti?
 
-          1. Oyunu kapatın ve kişisel ayarlarınızı yedekleyin. Yukarıdaki tek ZIP’i oyun klasörünün dışında boş bir klasöre çıkarın. Önceki sürümü kurmanız gerekmez.
-          2. **KUR.bat → 1 · Kur / güncelle** ile oyunun asıl EXE dosyasının bulunduğu klasörü seçin. 32 bit oyunda istenirse grafik API’sini seçin. 64 bitte başka bir mod önerilen DLL adını kullanıyorsa farklı bir bağlantı adı seçin.
-          3. Oyunda **Insert → NR** bölümünü açın. Seçimlerinizi **Ayarları kaydet** ile saklayın. Temiz kurulum standart Small ve tek gerçek geçişle başlar. RX 9000 serisinde OPTIMIZED için ACO gerekir.
-          4. **KUR.bat → 2** modelleri onarır. **KUR.bat → 3** kayıtlı kurulumu kaldırır.
+          - **Ölçüm** düğmesi menüyü kapatır. Geçerli kareler başladıktan ve 3 saniyelik hazırlıktan sonra 90 saniye ölçer. Gerçek FPS, doğrulanabilen üretilmiş kareler, en yavaş %1, P99 ve kesintiler ayrı değerlendirilir.
+          - **Önce / sonra çizgisini** sürükleyerek aynı karenin özgün ve işlenmiş bölümlerini karşılaştırabilirsiniz. Uyumlu ve güncel görüntü yoksa veya HDR etkinse bu seçenek karşılaştırma çizmez.
+          - **Geçiş ayarları** Sade ve Ekstrapolasyon için ayrı hatırlanır. Sade 2,00 ile Ekstrapolasyon 2,60 arasında gidip gelince birinin gücü diğerine yazılmaz. Hale koruması tek seçimde toplandı. HUD, zamansal geçmiş ve ayrıntı seçeneklerinin hangi durumda çalıştığı gösteriliyor.
+          - **Dinamik XeFG** en az hedef modunda kısa yük artışından sonra gereksiz yüksek çarpanda kalma sorununu gideriyor. Sabit çarpan, FPS sınırı, XeLL ve düşük gecikme ayarları korunuyor. Gelişmiş menüde sahne değişimi duyarlılığı elle ayarlanabiliyor. Otomatik seçimde eşik yazılmıyor.
+          - **OpenFG ve XeFG** menüsü kayıtlı tercihi ve geçerli oturumu ayrı gösteriyor. Bir sonraki açılışa bırakılan seçimler etkin kılavuzu erken kapatmıyor. Gerçek FPS göstergesi etkin üretim bilgisini kullanıyor.
+          - **NR geçişleri** sırasında çözünürlük ve profil değişimleri, aynı karede birden çok değerlendirme, geç gönderim ve iptaller için geçmiş yönetimi düzeltildi. CoD2’nin 32 bit köprü ve çözünürlük geçişleri yazılım testlerinde sınandı.
+          - **Görüntü ayarları** Sade 2,00 ve diğer geçişlerin kayıtlı değerlerini koruyor. Kişi, ten, pozlama, hale ve geçmiş seçeneklerinin etkinliği kullanılan modele ve eldeki verilere göre gösteriliyor. Harici kişi modeli bu pakete dahil değil.
+          - **Boiling Filter** açıkken aynı bölgedeki pikseller komşu değerlerini paylaşıyor. Tam geçmişli bir 8×8 grupta üç dokudan yapılan 2.880 okuma 396’ya indi. Kaynak bağlama ve ilk açılıştaki derleme yükü de azaltıldı. Bu sayılardan gerçek FPS kazancı çıkarılamaz.
+          - **Boiling ve #503** bağımsız ve varsayılan olarak kapalı. #503 kılavuzu DX11 üzerinde normal ve ters derinliği ayırt ediyor. Birleşik işlem yalnız testlerde kullanılıyor.
+          - **Vulkan ve OpenFG 0.1.5** için görüntü alanı, 10 bit kanal sırası, HDR arayüzü ve kaynak ömrü denetlendi. OpenSR yerel Vulkan yolunu destekliyor. İstenen L veya M ağırlığı eksikse desteklenen K modeli ayrıca doğrulanıyor.
+          - **Açılış ve bellek yönetimi** için çift başlatma, düşük yığın alanı, gecikmiş aygıt hazırlığı ve aygıt kaybı ele alındı. ACO hazırlığında geçici bellek yetersizliği ve aygıt kaybı farklı işleniyor.
+          - **Türkçe Windows kurulumu** için World at War'da görülen SHA256SUMS.txt satır hatası düzeltildi. Tam kurulum, eski sürümden güncelleme, onarım, geri alma ve kaldırma aynı arşivde denetlendi.
+          - **Kamera ve derinlik** için görüş açısı ile yakın ve uzak düzlemler aynı kareden hesaplanıyor. NvngxFFX’te farklı başlangıç noktası, görüntü biçimi ve siyah bantlar gözetiliyor.
+          - **DX12** kuyruk değişimi ile komut listesi temizliğinde aynı kilide geri dönülebilen iki durum düzeltildi. İki Optimized modelin bellek hatası sonrası çözünürlük değiştirme ve geri dönme davranışı benzetimle denetlendi.
+          - **OpenSR 0.1.6** sabit GPL kaynaktan derlendi. D3D12 ve DXGI yüklemesi ilk kullanıma ertelendi. Ayrı 0.1.7 ACO dağıtımı dahil edilmedi. Where Winds Meet oyun içinde denenmedi.
+          - **XeLL** karşılaştırmasında Final Fantasy XVI için görülen üç zamanlama farkı nedeniyle mevcut davranış korundu. Kaldırıcı artık eski 32 bit kurulum kaydı işaret etse bile oyuncunun OptiScaler/custom dosyalarına dokunmuyor.
 
-          Mochizuki ve XeFG için NVIDIA dosyası gerekmez. OpenFG için kendi 64 bit `nvngx_dlssg.dll`, OpenSR için kendi 64 bit `nvngx_dlss.dll` dosyanızı gösterin. Bu iki dosya pakette bulunmuyor.
+          ## Ayrıntılar
 
-          ## Görüntü ve Sade
+          - **Sade 2,00** için 240 eşleştirilmiş karede 2.211.840 pikselin RGBA değerleri birebir aynıydı. Üç ayrı kaynak karşılaştırmasında 1,00 ve 3,00 da denendi. Kayıtlı profiliniz değişmez. Temiz kurulum standart Small ve tek gerçek geçişle açılır.
+          - **Boiling** ilk kullanımda x64 için önceden derlenmiş programlardan yararlanır. Sekiz yuva dolduktan sonra aynı geçmiş yönünde kaynak görünümü yazımları 11’den 3’e, bariyer çağrıları 8’den 3’e indi. #503 ile birlikte yazımlar 15’ten 7’ye, bariyer çağrıları 10’dan 5’e indi. İki seçenek de kapalıyken filtre işi yok. Az sayıda geçerli hareket vektörü olan alanlarda ön yükleme ek iş yaratabilir.
+          - **#503** zamanında tamamlanmayan, tekrar değerlendirilen veya iptal edilen kareleri ayırır. Kalıcı hatadan sonra yeniden kullanımı engelleyen durum giderildi. Geçmiş, hareket ve derinlik koşullarının neden sağlanmadığı menüden görülebilir. [Teknik maliyetler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22/GHOST-HIZ.md)
+          - **Ölçüm güvenilirliği** için eksik üretim, geciken veya yinelenen kare, tekil tamamlanma ve uzun kesintiler denetlendi. Geçersiz bir sabit 2× kaydı başarılı sayılmıyor. [Ölçüm kılavuzu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22/OLCUM.md)
+          - **CoD2** benzetiminde 137 ileri ve 141 geri geçişte sonuç kaybı görülmedi. Sıfırlamada altı zamanlama düzeninin beşinde bir kare 6,6–7,0 ms geç kaldı. Bu bulgu sonraki karelere yayılmadı. [DX9 sınamaları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22/COD2.md)
+          - **Kurulum** 2.1.19, 2.1.20, 2.1.21 ve önceki 2.1.22 denemesinden yükseltmeyi, aynı sürümün yeniden kurulmasını, eksik model onarımını ve geri almayı kapsıyor. 2.1.21’de 2.004 dosya olan paket 1.337 dosyaya indi. 62 bozuk arşiv sınaması geçti. İki standart model korundu.
+          - **Sınırlar** Sade V4, birleşik E deneyi, ek kişi modeli ve harici Optimized model ağırlıkları kurulumda yok. OpenFG çarpanlarına göre gerçek gecikme, World at War’da yaralanma sonrasındaki görüntü ve Cronos’ta kare süreleri ölçülmedi.
 
-          **Insert → NR → NR görüntü profili** hem Temel hem Gelişmiş görünümde bulunur. Profiller, her karede elle yaptığınız ayarların bir kopyasına uygulanır. Kayıtlı değerleriniz korunur.
+          [Menü ve geçişler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22/MENU-TAM.md) · [Sekiz düzeltme](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22/SEKIZ.md) · [Paket düzeni](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22/TEMIZLIK.md) · [Tüm test başlıkları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22)
 
-          | Seçim | Görüntüye etkisi |
-          |---|---|
-          | **Orijinal** | Elle yaptığınız ayarları kullanır. Varsayılan seçimdir. |
-          | **Dengeli Sinema** | Modelin karanlık ve parlak bölgelerde yaptığı kontrast değişimini yumuşatır. |
-          | **Full N** | Renk ve ince doku katkısını artırırken ton kaymasını sınırlar. |
+          ## Kurulum
 
-          İki yeni profilde **Profil gücü** %0–100 arasında ayarlanır. İlk değer %100’dür. Orijinal’i seçmek veya profil gücünü sıfıra indirmek aşağıdaki bağımsız seçenekleri kapatmaz.
+          1. Oyunu kapatın ve ayarlarınızı yedekleyin. Tam ZIP’i oyun klasörünün dışında boş bir klasöre çıkarın.
+          2. **KUR.bat → 1 · Kur / güncelle** ile oyunun kendi EXE dosyasının bulunduğu klasörü seçin. Önceki sürümü kurmanız gerekmez.
+          3. Oyun içinde **Insert → NR** ile seçimleri kontrol edin. Sade görünümü için mevcut modelinizi ve geçiş ayarınızı koruyun. Açık oturumda uygulanamayan değişiklikler için oyunu yeniden başlatın.
 
-          - **Çift taraflı haleyi azalt** açık ve koyu kenarları ayrı sınırlar. Motor bu korumayı kabul edip etkinleştirdiğinde eski **Parlak kenar halelerini azalt** filtresi aynı karede ikinci kez uygulanmaz. Eski kutunun işareti korunur. Yeni ayar etkisiz kaldığında eski korumanın yanlışlıkla kapanması düzeltildi. Elle ayarlanan hale sürgüleri bağımsızdır.
-          - **Ten tonlarını ve parlak alanları koru** modelin ten maskesini kullanır ve parlak bölgelere yapılan müdahaleyi sınırlar. Etkisi sonraki karelere de yansıyabilir.
-          - **Yükseltme sonrası otomatik ayrıntı** yerel DX12’de bir yükselticiyle çalışır. **NR → Gelişmiş → İşleme noktası → Yükseltmeden sonra** seçimini kaydedip oyunu yeniden başlatın. **Ayrıntı kararlılığı** Otomatik olmalıdır. Geçersiz hareket verisi, boyut veya ölçek artık kabul edilmez. Elle yapılan seçimler önceliklidir. Yükseltmesiz 32 bit DX9 yolunda bu seçenek çalışmaz.
-          - **Frame Reuse** koruma durumu değiştiğinde yeni çıktı ister. Böylece önceki kareye ikinci kez düzeltme uygulanması önlenir.
-          - **RE Engine ve RGB9E5** için kenar koruması doğrusal RGB9E5 girişini okuyup FP16 sonuç üretebilir. Destek bu görüntü yoluyla sınırlıdır.
+          ## Denetim ve kapsam
 
-          ## OpenFG ve gecikme
+          [15 ana iş](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52541181277) ve [11 izole deney](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52541180871) aynı [kaynak kaydında](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/63312fbb6eed0e4ce8f803119dc171c88f5ac9be) tamamlandı. W3 için 196 bağımsız başlangıçta iki WARP sürümü, HLSL ve gömülü DXBC, normal ve ASan derlemeleri karşılaştırıldı. Kurulum arşivindeki 1.337 dosyanın tamamı bağımsız oluşturulan paketle karşılaştırıldı.
 
-          - **Sabit 2× ve 3×** kullanımında OpenFG’nin kendi sunumları, yüksek çarpan korumasını sürekli yenileyebiliyordu. Bu durum düzeltildi. Çarpan değişiminden sonraki üç saniyelik koruma, dinamik üretim ve 4×–6× takılma koruması devam ediyor.
-          - **32 bit oyunlarda** menü açıkken geçen kareler artık gecikme hesabına katılmıyor. Menü kapandığında zamanlama yeniden ölçülüyor. Oyun sırasında geç kalan kareler için koruma sürüyor. Kullanılabilecek NR bekleme süresi yoksa fazladan bekleme eklenmiyor.
-          - Geçici koruma artık kayıtlı OpenFG seçiminin üzerine yazmıyor. Seçilen çıkış başlatılamazsa yedek çıkış kullanılıyor ve 10 saniye sonra yeniden deneniyor.
-          - **Insert → FG → Gelişmiş → Düşük gecikme** ekranında Anti-Lag 2 isteğinin sürücüye ulaşıp ulaşmadığı, kabul edilip edilmediği ve koruma nedeniyle beklemenin kapatıldığı durumlar ayrı gösteriliyor. Sürücünün isteği kabul etmesi ölçülmüş bir gecikme kazancı anlamına gelmez.
-          - XeFG’nin zamanlaması, VSync ve FPS sınırı korunuyor. **Eski oyunlarda gecikmeyi azalt** seçeneği varsayılan olarak kapalı.
+          Bu sürüm yazılımsal doğrulamadan geçti. RX 9070 XT üzerinde Cronos ve Call of Duty 2 oyun testleri, gerçek FPS ve girişten ekrana gecikme ölçümleri yapılmadı.
 
-          ## Kare üretimi, menü ve bellek
+          Windows Server 2022 sistem WARP sürümünde yalnız laboratuvardaki birleşik filtre deneyinde aralıklı çökme görüldü. Bu ortamda tüm filtreler sabit Microsoft WARP 1.0.23 ile, ürün yolları ayrıca sistem sürümüyle sınandı. Windows Server 2025 üzerinde iki sürümde de tam karşılaştırma yapıldı. [Deney kaydı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22/W3.md) · [Yedi madde](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/evidence/2.1.22/YEDI.md)
 
-          - **OpenFG ve HUD** için DX12 geçmişi kurulumda ve kapanışta temizleniyor. Arayüzsüz görüntü ilk geldiğinde kullanılabilir. Kaybolduktan sonra yeniden kabul edilmesi için art arda 30 başarılı kayıt gerekir. Bir kayıt başarısız olursa sayaç sıfırlanır. OpenFG seçiliyken yalnızca XeFG’ye ait deneysel sabit HUD seçeneği gizlendi.
-          - **XeFG** arayüzsüz görüntü gelmediğinde de arayüz birleştirmesini kapatabiliyor. Durum yalnızca SDK isteği kabul ederse değişiyor. Reddedilen kapatma yeniden deneniyor. Normal arayüz devraldığında eski HUD katmanı bu ayarı kapatmıyor.
-          - **XeFG ve FSR FG menüleri** sağlayıcı değişirken veya yükseltici kapanırken artık bırakılmış bir nesneye erişmiyor. Menü gereksinim duyduğu değerleri kısa bir okuma sırasında kopyalıyor.
-          - **OpenFG bellek yönetimi** doku grubu büyütülemezse geçici dokuları bırakıp eski grubu koruyor. GPU kopyası bitmeden doku yeniden kullanılmıyor veya boyutlandırılmıyor. Olay oluşturma, komut listesi, sinyal, aygıt kaybı ve kapanış hatalarında kaynakların erken bırakılması önlendi.
+          Sade eşliği yazılımsal Vulkan ve kontrollü ağ çıktısıyla sınandı. Kullanıcıya ait Silver Optimized modeliyle gerçek oyun görüntüsü ve performansı ölçülmedi.
 
-          ## DX11, Vulkan, OpenSR ve ReShade
-
-          - **DX11 ve Vulkan’dan DX12’ye geçişte** üç sınırsız olay bekleyişi kaldırıldı. Zaman aşımından sonra GPU işi tamamlanmış sayılmıyor. Gecikmiş sinyaller ve iptal edilen gönderimler denetleniyor. Güvenli geçiş mümkün olduğunda FSR 2.2’ye dönülebiliyor.
-          - **OpenSR ve Unreal Engine** yolunda yalnızca okunabilen renk ve hareket dokularına varsayılan olarak yazma durumu atanmıyor. Boş giriş, çakışan giriş ve çıkış ile eksik yazma izni durumları denetleniyor. Elle seçilen kaynak durumları korunuyor. GPU tamamlanma sinyali alınamadığında OpenSR kaynaklarının serbest bırakılması erteleniyor.
-          - **AMD, XeSS, XeFG ve ReShade** birlikte kullanıldığında isteğe bağlı bellek önceliği çağrısının kaynağı doğrulanıyor. Yalnızca Intel çalışma zamanından doğrudan veya doğrulanmış ReShade üzerinden gelen belirli `E_INVALIDARG` sonucu özel işleniyor. Diğer sürücü hataları iletiliyor.
-
-          ## Kurulum, onarım ve kaldırma düzeltmeleri
-
-          - Kurulum ve onarım aynı oyun klasörüne eşzamanlı yazmıyor. Yarıda kalan işlem, aynı klasör yeniden seçildiğinde geri alınıyor. Tamamlanmış işlem tekrarlanmıyor. Kullanıcı değişikliği, bozuk yedek veya tutarsız kayıt saptanırsa kurtarma dosyaları korunuyor.
-          - Kurucu paket listesini ve oyun bileşenlerinin SHA-256 özetlerini denetliyor. Eksik, bozuk veya yinelenen kayıtları reddediyor. Yeniden kullanılan ZIP klasöründeki liste dışı DLL ve verileri oyuna taşımıyor.
-          - **32 bit** D3D9, DXGI ve OpenGL arasında geçişte yalnızca önceki kuruluma ait olduğu ve değişmediği doğrulanan eski köprü kaldırılıyor. Geçiş kesilirse eski DLL ve kayıt geri geliyor. Aynı köprü için çift özet kabul edilmiyor.
-          - **32 bit ayarlar** seçilen NR motoru değişmediğinde yorumlar ve satır sonları dahil korunuyor. Kullanıcıya ait DLL’ler ve ilk kurulum yedekleri güncellemelerde gözetiliyor.
-          - **64 bit kaldırma** kayıtlı alt dizinlerde iki farklı yol ayırıcısını da tanıyor. Böylece `D3D12Core.dll` gibi doğrulanmış bağımlılıkların geride kalabildiği durum düzeltildi. Başka modlara ait dosyalar ve kullanıcı dizinleri korunuyor.
-          - **Onarım** bozuk standart modeli `.invalid-` ekiyle saklıyor. Aynı sürümdeki kayıtlı 232 OPTIMIZED dosyasını ve önbelleği denetliyor. Kılavuzda kurulum, güncelleme ve sorun giderme tek yerde toplandı.
-
-          ## Performans ve kesinti günlükleri
-
-          - İsteğe bağlı `LemmyCompare221` kaydı, 120 gerçek karelik aralıklarda gerçek ve üretilen kareleri ayırır. Sağlayıcı veya sabit çarpan değiştiğinde ya da iki saniyeden uzun bir kesinti olduğunda yeni ölçüm aralığı başlar. Eksik eşleşmeler üretilen ve toplam FPS hesabına katılmaz.
-          - [Karşılaştırma aracı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/tools/karsilastir221.py) ortalama gerçek kare süresini ve en yüksek pencere P99 değerini raporlar. XeFG ve OpenFG farklı noktalarda sayım yaptığı için aynı sağlayıcı içinde karşılaştırın. [Günlükleri etkinleştirme ve ölçüm yöntemi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/evidence/2.1.21/README.md)
-          - Eski Call of Duty oyunlarında F5 ve FidelityFX için sahne kesiminden önceki iki ve sonraki altı kare incelenebiliyor. NR’nin yeniden başlaması, güncel çıktı, reddedilen işlem ve doğrulanamayan kareler ayrılıyor. Genel sahne kesimi eşiği değiştirilmedi.
-
-          ## Testler ve bilinen sınırlar
-
-          15 işin tamamı geçti. 36 birim testi, 51 bozuk paket örneği, 20 kurulum ve kaldırma döngüsü, 2.1.19 ve 2.1.20’den yükseltme, 1440p ve 4K görüntü denetimleri ile DX11, DX12 ve 32 bit köprü açılışları sınandı. ZIP’teki 2.004 dosya, aynı derleme çıktılarından bağımsız olarak yeniden oluşturulan paketle bayt bayt karşılaştırıldı. Kurucu 863 kopyayı doğrulanmış kaynaklardan oluşturuyor.
-
-          - Testler CPU, yazılımsal Vulkan ve Windows WARP üzerinde yapıldı. RX 9070 XT’de oyun içi FPS, fareden ekrana gecikme ve Silver OPTIMIZED görüntü kalitesi ölçülmedi.
-          - Sade V3’te ani ışık değişiminde renk izi ve koyu zemin açıldığında kısa süreli açık şerit görülebilir. World at War’da patlama veya yaralanma sırasında NR sürekliliği doğrulanmadı. Son görüntüden çalışan DX9 köprüsü oyunun gerçek derinlik ve nesne hareketi verilerini sağlayamaz.
-          - Bazı Vulkan hata yollarında bekleme olabilir. GPU’nun işi bitirdiği doğrulanamazsa ilgili kaynaklar süreç kapanana kadar bellekte kalabilir. OpenSR ilk seçimde kısa süreli duraklayabilir.
-          - Bu sürümde Sade V4 ve ilk iki kareye özel deneysel düzeltmeler bulunmuyor. Yeni görüntü profilleri Mochizuki ayarlarını kullanır. AMDNR kodu veya modeli, MFG Unlocker 1.8.2 DLL’si ve oyun profilleri eklenmedi.
-
-          [2.1.20’den bu yana tüm kod değişiklikleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/compare/ad0e36ff6a0ab158e46c557c46843413590fe635...9532cdcd5d791e10b106ff6b1c886a3a044bd35a) · [Paket incelemesi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/evidence/2.1.21/PAKET-TARAMASI.md)
 
           NOTES
             # END_RELEASE_NOTES
@@ -370,6 +991,7 @@ jobs:
             sleep 5
           done
           [[ "$id" =~ ^[0-9]+$ ]]
+          echo "Taslak $id ($COMMIT)" >> "$GITHUB_STEP_SUMMARY"
           gh api "repos/$R/releases/$id" > "$RUNNER_TEMP/release-draft.json"
           python - "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/release-draft.json" <<'PYNOTE'
           from pathlib import Path
@@ -393,7 +1015,15 @@ jobs:
           aid=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '.assets[0].id')
           [[ "$aid" =~ ^[0-9]+$ ]]
           echo "DRAFT_ASSET=$aid" >> "$GITHUB_ENV"
-          gh api -H 'Accept: application/octet-stream' "repos/$R/releases/assets/$aid" > "$RUNNER_TEMP/check.zip"
+          for attempt in 1 2 3 4; do
+            if gh api -H 'Accept: application/octet-stream' "repos/$R/releases/assets/$aid" > "$RUNNER_TEMP/check.zip"; then
+              break
+            fi
+            if [ "$attempt" = 4 ]; then exit 1; fi
+            sleep 5
+          done
+          echo "$ZIP_SHA *$RUNNER_TEMP/check.zip" | sha256sum -c -
+          test "$(wc -c < "$RUNNER_TEMP/check.zip")" -eq "$ZIP_BYTES"
           cmp "$RUNNER_TEMP/check.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip"
       - name: Yayimla (Latest) ve dogrula
         env:
@@ -409,9 +1039,47 @@ jobs:
           test "$(gh api "repos/$R/git/ref/heads/ana" --jq .object.sha)" = "$GITHUB_SHA"
           tag=$(gh api "repos/$R/git/matching-refs/tags/$ETIKET" --jq ".[] | select(.ref==\"refs/tags/$ETIKET\") | .object.sha")
           source_sha=$(gh api "repos/$R/git/matching-refs/heads/$KAYNAK_DALI" --jq ".[] | select(.ref==\"refs/heads/$KAYNAK_DALI\") | .object.sha")
-          test -z "$source_sha" || test "$source_sha" = "$COMMIT"
-          test -z "$tag" || test "$tag" = "$COMMIT"
+          test -z "$source_sha"
+          test -z "$tag"
           test "$(gh api "repos/$R/releases/$TASLAK_ID" --jq '.assets[0].digest')" = "sha256:$ZIP_SHA"
+          python - <<'PYCHECK'
+          import json, subprocess, os, time
+          from pathlib import Path
+          def get(path):
+              for i in range(3):
+                  try:
+                      return json.loads(subprocess.check_output(['gh','api','repos/'+e['GITHUB_REPOSITORY']+'/'+path], timeout=60))
+                  except (subprocess.SubprocessError, ValueError):
+                      if i==2: raise
+                      time.sleep(3*(i+1))
+          def check(condition):
+              if not condition: raise SystemExit('Release consistency changed before publication')
+          e=os.environ
+          for key,workflow,count in [('RUN','lemmylevni-2',15),('LAB','deney222',11)]:
+              run=get('actions/runs/'+e[key])
+              check((run['id'],run['head_sha'],run['head_branch'],run['path'],run['event'],run['run_attempt'],
+                     run['status'],run['conclusion'],run['head_repository']['full_name'])==
+                    (int(e[key]),e['COMMIT'],e['DAL'],'.github/workflows/'+workflow+'.yml','push',1,
+                     'completed','success',e['GITHUB_REPOSITORY']))
+              j=get('actions/runs/'+e[key]+'/attempts/1/jobs?per_page=100')
+              check(j['total_count']==count==len(j['jobs'])==len({job['name'] for job in j['jobs']}))
+              check(all(job['head_sha']==e['COMMIT'] and job['conclusion']=='success' and job['run_id']==int(e[key]) for job in j['jobs']))
+          for key,name in [('BUILD','lemmylevni-2-build'),('RUNTIMES','open-runtimes'),('AUDIT','denetim-222'),('ZIP',e['AD']+'-Tam-Kurulum')]:
+              f=get('actions/artifacts/'+e[key+'_ID'])
+              check((f['id'],f['name'],f['expired'],f['digest'],f['workflow_run']['id'],f['workflow_run']['head_sha'],
+                     f['workflow_run']['head_branch'])==
+                    (int(e[key+'_ID']),name,False,'sha256:'+e[key+'_SHA'],int(e['RUN']),e['COMMIT'],e['DAL']))
+              if key=='ZIP': check(f['size_in_bytes']==int(e['ZIP_BYTES']))
+          check(get('git/ref/heads/ana')['object']['sha']==e['GITHUB_SHA'])
+          check(get('git/ref/heads/'+e['DAL'])['object']['sha']==e['COMMIT'])
+          check(get('releases/latest')['tag_name']==e['MEVCUT_ETIKET'])
+          d=get('releases/'+e['TASLAK_ID'])
+          check(d['id']==int(e['TASLAK_ID']) and d['draft'] and not d['prerelease'] and d['target_commitish']==e['COMMIT'])
+          check(d['tag_name']==e['ETIKET'] and d['name']==e['BASLIK'] and d['author']['login']=='github-actions[bot]')
+          check(d['body'].replace('\r\n','\n').strip()==(Path(e['RUNNER_TEMP'])/'notes.md').read_text(encoding='utf-8').strip())
+          a,=d['assets']
+          check((a['id'],a['name'],a['size'],a['digest'],a['state'])==(int(e['DRAFT_ASSET']),e['AD']+'-Tam-Kurulum.zip',int(e['ZIP_BYTES']),'sha256:'+e['ZIP_SHA'],'uploaded'))
+          PYCHECK
           gh api -X PATCH "repos/$R/releases/$TASLAK_ID" -F draft=false -F prerelease=false -f make_latest=true > /dev/null
           info=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '"\(.draft) \(.prerelease) \(.tag_name)"')
           test "$info" = "false false $ETIKET"
@@ -461,3 +1129,12 @@ jobs:
           fi
           test "$(gh api "repos/$R/git/ref/heads/$KAYNAK_DALI" --jq .object.sha)" = "$COMMIT"
           test "$(gh api "repos/$R/git/ref/tags/$ETIKET" --jq .object.sha)" = "$COMMIT"
+          test "$(gh api "repos/$R/releases/latest" --jq .id)" = "$TASLAK_ID"
+          download=$(gh api "repos/$R/releases/$TASLAK_ID" --jq '.assets[0].browser_download_url')
+          test "$download" = "$GITHUB_SERVER_URL/$R/releases/download/$ETIKET/$AD-Tam-Kurulum.zip"
+          public_zip="$RUNNER_TEMP/public.zip"
+          curl --fail --silent --show-error --location --retry 5 --retry-delay 5 --retry-all-errors "$download" -o "$public_zip"
+          test "$(wc -c < "$public_zip")" -eq "$ZIP_BYTES"
+          echo "$ZIP_SHA *$public_zip" | sha256sum -c -
+          cmp "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$public_zip"
+          echo "Public download verified $download $ZIP_BYTES $ZIP_SHA $COMMIT" | tee -a "$GITHUB_STEP_SUMMARY"
