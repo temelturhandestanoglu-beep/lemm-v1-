@@ -3597,6 +3597,10 @@ REVIEW_TRIAL223 = {
         "57bbb1cbbcdfe7fcf8ddbd8ac8104aa5e3937e9b", "017437f769d3f9fa9a756568cf6fd30875866792", [
         (1470, 1474, b''),
     ]),
+    "OptiScaler/menu/menu_common.cpp": (
+        "4a122b17383c05fcb2c7eed18494c7ccb9d861bb", "41778f6eef0e707a887ea9059fa90a38eabf5eb8", [
+        (11902, 11903, b'        Effective222::Draw(*ctx.config, ctx.state, basic);\n'),
+    ]),
     "OptiScaler/dlssnr/amd/PresentExperimental.h": (
         "fd9f8ad97760a55e5962fcc32831d0695cb59b1f", "d6c1681ef6308cbee490067c86d288b2fe591413", [
         (1864, 1865, b'                                        statusTicket, in.width, in.height, unsigned(DlssNr::Status222::Path::Present), proof.input);\n'),
@@ -3608,9 +3612,17 @@ REVIEW_TRIAL223 = {
         (53, 55, b''),
     ]),
     "OptiScaler/menu/BenchmarkPanel222.h": (
-        "8832c05227a321d4cc04e5f2f0d790219086dc45", "ad6e06c5f99b52473d9a58bb057864ee8adba9cf", [
+        "8832c05227a321d4cc04e5f2f0d790219086dc45", "dcbc662fef925bb307c6a0c9b9ded60d17ac1c82", [
         (16, 17, b''),
         (57, 59, b'                worker.summary = Text(worker.samples.Summarize());\n'),
+        (106, 113, b'    Tick launched = 0;\n'),
+        (153, 154, b''),
+        (204, 205, b'                phase = Phase::Armed;\n'),
+    ]),
+    "OptiScaler/menu/Effective222.h": (
+        "64578916a33119102be194fca89feed1fc34272e", "9a28b37d987cb7d8b0b7ca63efc46d897a1308d5", [
+        (102, 103, b'inline void Draw(Config& c, State& state, bool basic)\n'),
+        (222, 223, b'    GameAdvice::Panel(c, state, v, now, Turkish());\n'),
     ]),
     "OptiScaler/misc/Benchmark222.h": (
         "c371425ca1779a32de4fd239ce979ccf1670e35b", "93169d1cdd18f8af1e7bace99ac283e3ee4d62a0", [

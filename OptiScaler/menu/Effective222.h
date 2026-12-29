@@ -100,7 +100,7 @@ inline const char* Latency(LowLatencyMode mode)
     default: return Unknown();
     }
 }
-inline void Draw(Config& c, State& state, bool basic)
+inline void Draw(Config& c, State& state, bool basic, GameAdvice::Probe probe = {})
 {
     using namespace DlssNr::Status222;
     const auto now = GetTickCount64();
@@ -220,7 +220,7 @@ inline void Draw(Config& c, State& state, bool basic)
         warn(DlssNr::Person::Describe(DlssNr::Person::Summary(c, v, before, now, DlssNr::AmdBridge::PersonAvailability), Turkish()));
     }
     if (!more) return;
-    GameAdvice::Panel(c, state, v, now, Turkish());
+    GameAdvice::Panel(c, state, v, now, Turkish(), basic, probe);
     if (v.valid)
     {
         const char* point = f.path == Path::Present ? "Present" : f.path == Path::Before ? "Pre-SR" : "Post-SR";

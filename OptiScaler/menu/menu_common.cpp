@@ -11900,7 +11900,7 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
         RenderMainMenuModeSwitch(ctx);
     const bool basic = ctx.config->MenuBasic.value_or_default();
     if (selectedTab < 6)
-        Effective222::Draw(*ctx.config, ctx.state, basic);
+        Effective222::Draw(*ctx.config, ctx.state, basic, {ctx.currentFeature, ctx.primaryGpu.get(), _handle});
 
     // Upstream's boxes draw only while an upscaler runs (GetMenuBoxes), the side bar keeps that rule
     const bool upscalerActive = IsUpscalerActive(ctx.currentFeature);

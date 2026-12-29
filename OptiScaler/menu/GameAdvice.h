@@ -90,7 +90,9 @@ struct Conditions
     uint64_t vram = 0, adapter = 0, window = 0, driver = 0;
     Colour input = Colour::Unknown, output = Colour::Unknown;
     bool focus = false, software = false, runtime = false, jittered = false, refused = false;
-    bool dynamic = false, host = false, bridge = false;
+    bool dynamic = false, host = false, bridge = false, direct = false, hostDefault = false;
+    unsigned modelW = 0, modelH = 0;
+    unsigned fgInput = 0, fgOutput = 0, fgProvider = 0;
     bool operator==(const Conditions&) const = default;
 };
 struct Choice
@@ -98,6 +100,8 @@ struct Choice
     bool on = false, silver = false, aco = false, temporal = false, extrapolate = false;
     unsigned mode = 0, passes = 0, variant = 0, profile = 0;
     float power = 0, amount = 0;
+    float scale = 1, intensity = 1, motionX = 1, motionY = 1, boiling = 0;
+    bool reuse = false, ghost = false, bright = false, dual = false;
     bool Sade() const noexcept { return mode == 1 && !extrapolate && !variant; }
     bool operator==(const Choice&) const = default;
 };
@@ -138,7 +142,8 @@ inline Stop Check(const View& v, const Conditions& c, const Choice& a, uint64_t 
         !(a.Sade() ? v.model.pass == 7 : a.mode == 0 && a.passes == 1 && v.model.pass == 1))
         return Stop::Selection;
     const auto mv = Guide(f,c);
-    if (!a.temporal || (f.barriers & (TemporalOff | DirectionUnknown)) || f.foveated ||
+    if (!InRange(a.motionX,-2,2) || !InRange(a.motionY,-2,2) || !a.motionX || !a.motionY ||
+        !a.temporal || (f.barriers & (TemporalOff | DirectionUnknown)) || f.foveated ||
         DepthOf(f) == Depth::Unverified || (!present && DepthOf(f) != Depth::Real) ||
         (present ? mv != Motion::Optical && mv != Motion::F5 : mv != Motion::Engine)) return Stop::Guides;
     const auto known = [](Colour x) { return x == Colour::SDR || x == Colour::HDR; };

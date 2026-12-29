@@ -67,9 +67,15 @@ namespace DlssNr::AmdBridge {
  auto health=Person::Availability::MissingWorker;
  Person::Availability PersonAvailability(int,unsigned){return health;}
 }
+#include <misc/Benchmark222.h>
 namespace LemmyBench222 {
- enum class Phase {Idle, Done};
- struct {Phase phase=Phase::Idle; struct { std::atomic<bool> busy{false}; bool copy=false,success=false;
+""" + extract((opti/'menu/BenchmarkPanel222.h').read_text(),'struct Setup','enum class Phase') + r"""
+ enum class Phase {Idle, Armed, Running, Cancelling, Done};
+ struct {Phase phase=Phase::Idle; Tick launched=0, finished=0;
+   Setup initial{}; uint64_t request=0;
+   void Arm(){++request;phase=Phase::Armed;}
+   bool Ticking() const{return phase==Phase::Armed || phase==Phase::Running;}
+   struct { Report report{}; std::atomic<bool> busy{false}; bool copy=false,success=false;
    std::string summary; } worker; } panel;
 }
 struct FrameLimit {static float targetFps(){return 120;}};
@@ -290,6 +296,9 @@ int main(){
  show(8,false);contains(show(9,false),"compare Sade 2.00");
  assert(c.MochizukiRenoFastStrength.value_or_default()==3.f && c.MochizukiInt4.value_or_default());
  c.MochizukiRenoFastStrength=2.f;assert(before==Effective222::Values(c.MochizukiRenoFastStrength));
+ contains(show(10,false),"Cost");
+ contains(show(11,true),"Maliyet");
+ contains(show(12,true),"Sade 3.00");
  // Use the production CustomOptional, including absent keys, chosen and session-only values.
  {
     using namespace GameAdvice;
@@ -332,11 +341,109 @@ int main(){
     assert(ab.Start(c,scene,ReadChoice(c),0,{Field::Profile,2},Stop::None,true));
     assert(ab.Undo(c) && c.LemmyLookProfile.has_value() && c.LemmyLookProfile.value()==0u);
     c.MochizukiRenoPassesMode=0u;
+    c.MochizukiFrameReuse=false;
     c.MochizukiRenoSadeStrength=2.f;
     assert(!ab.Start(c,scene,ReadChoice(c),0,{Field::Pass,1},Stop::None,true));
     c.MochizukiRenoFastStrength=2.f;
     assert(ab.Start(c,scene,ReadChoice(c),0,{Field::Pass,1},Stop::None,true));
     assert(ab.Undo(c) && c.MochizukiRenoPassesMode.value()==0u);
+ }
+ // Actual ImGui button activation. A missing output transfer must invalidate a pending B.
+ {
+    using namespace GameAdvice;
+    c.MochizukiRenoPassesMode=1u;
+    c.MochizukiRenoMVecScaleX=1.f; c.MochizukiRenoMVecScaleY=1.f;
+    c.MochizukiTemporal=true; c.MochizukiAco=true; c.MochizukiRenoPasses=1u;
+    Probe probe;
+    auto& live=probe.snapshot;
+    live.key=301; live.identity=9;
+    auto& env=live.conditions;
+    env.input=Colour::HDR; env.output=Colour::SDR;
+    env.runtime=env.focus=true;
+    env.api=env.origin=2; env.upscaler=1; env.device=4;
+    env.vram=16ull<<30; env.renderW=1705; env.renderH=960; env.outputW=2560; env.outputH=1440;
+    io.FontGlobalScale=1.f;
+    io.DisplaySize={640,3000};
+    unsigned seq=100;
+    const auto ui=[&](const char* click=nullptr,bool open=true,bool tr=false){
+       ImGui::NewFrame();
+       ImGui::SetNextWindowSize({308,2800});ImGui::SetNextWindowPos({0,0});
+       ImGui::Begin("approval"); ImGui::LogToBuffer(0); ImGui::SetNextItemOpen(open);
+       av.model.when=av.stamp=200*++seq;
+       av.frame.Confirm(Result(true,true,false,seq,seq,seq,0));
+       GameAdvice::Panel(c,st,av,av.stamp,tr,false,probe);
+       if(click){
+          ImGui::PushID("Game suggestions (preview)###gameAdvice");
+          ImGui::ActivateItemByID(ImGui::GetID(click));ImGui::PopID();
+       }
+       std::string result=GImGui->LogBuffer.c_str();
+       ImGui::LogFinish();ImGui::End();ImGui::Render();
+       return result;
+    };
+    ui();ui();contains(ui(),"Measure A");
+    session.draft={Field::Power,3.f};
+    contains(ui("Approve and try B"),"Approve and try B");
+    env.output=Colour::Unknown; ui();
+    assert(!session.trial.active && !c.MochizukiRenoFastStrength.is_session_override());
+    env.output=Colour::SDR;
+    ui();ui();ui();
+    session.draft={Field::Power,3.f};
+    ui("Approve and try B");ui();
+    assert(session.trial.active && c.MochizukiRenoFastStrength.value()==3.f);
+    ui("Undo / end A/B");ui();
+    assert(!session.trial.active && c.MochizukiRenoFastStrength.value()==2.f);
+    session.locks=Bit(Field::Power);
+    env.origin=0;live.key=0;ui();
+    env.origin=2;live.key=301;ui();
+    assert(session.locks==Bit(Field::Power));
+    ui();ui();ui(nullptr,false);
+    contains(ui(),"Waiting");
+    for(float scale:{1.f,1.25f,1.5f,1.75f}){
+       io.FontGlobalScale=scale;
+       for(bool tr:{false,true}){
+          const auto output=ui(nullptr,true,tr);
+          contains(output,tr?"Gerçek derinlik":"Real depth");
+          contains(output,"1705x960 -> 2560x1440");
+          contains(output,"HDR / SDR");
+          assert(!session.trial.active && c.MochizukiRenoFastStrength.value()==2.f);
+       }
+    }
+    assert(!profiles.key && !profiles.busy);
+    // Model, source, scope, request number and completion time all have to match.
+    Comparison cmp;
+    auto& meter=LemmyBench222::panel;
+    auto choice=ReadChoice(c);
+    auto scene=Describe(av,env,live.identity);
+    const auto finish=[&]{
+       meter.phase=LemmyBench222::Phase::Done;
+       meter.finished=10;
+       auto& setup=meter.initial;
+       setup.neural=true;setup.api=env.api;setup.passes=choice.mode;setup.passCount=choice.passes;
+       setup.profile=choice.profile;setup.profileStrength=choice.amount;setup.strength=choice.power;
+       setup.temporal=choice.temporal;setup.int4=choice.silver;setup.aco=choice.aco;
+       setup.upscaler=env.upscaler;setup.width=env.outputW;setup.height=env.outputH;
+       auto& r=meter.worker.report;
+       meter.worker.success=true;
+       r.epoch=scene.generation;r.stream=scene.stream;r.width=scene.width;r.height=scene.height;
+       r.route=unsigned(scene.path);r.count=4500;r.realInputs=r.validModel=4501;r.elapsed=90000000;
+       r.firstInput=1;r.lastInput=4501;r.lastModel=LemmyBench222::Duration;r.p99=20000;
+       r.needsModel=r.usable=true;r.kind=LemmyBench222::Source::Base;
+    };
+    cmp.Arm(scene,choice,false);finish();cmp.Poll(scene,choice);
+    assert(cmp.first.Fresh(11) && !cmp.first.Fresh(180000010));
+    for(int i=0;i<6;++i){
+       cmp.Arm(scene,choice,false);finish();
+       if(i==0) ++meter.request;
+       if(i==1) ++meter.worker.report.stream;
+       if(i==2) ++meter.worker.report.epoch;
+       if(i==3) meter.initial.strength=1.f;
+       if(i==4) ++meter.initial.width;
+       if(i==5) ++meter.worker.report.width;
+       cmp.Poll(scene,choice);
+       assert(cmp.rejected && !cmp.first.count);
+    }
+    cmp.Arm(scene,choice,false); cmp.Cancel();
+    assert(meter.phase==LemmyBench222::Phase::Cancelling);
  }
  ImGui::DestroyContext();
  tick=1600;
@@ -395,4 +502,4 @@ with tempfile.TemporaryDirectory() as tmp:
                     (opti/'menu/Effective222.h').read_text(encoding='utf-8-sig').replace('#include <misc/FrameLimit.h>','')
                      .replace('"Inventory222.inc"','"menu/Inventory222.inc"').replace('#pragma once','')))
     subprocess.run([str(out)],check=True,timeout=40)
-print('PASS actual ImGui 308px, 100/175%, keyboard, TR/EN, 50000 publications, 50000 reads, status and saved overrides')
+print('PASS actual ImGui 308px, 100/125/150/175%, explicit A/B, stale measurement veto, keyboard, TR/EN, 50000 publications, 50000 reads, status and saved overrides')

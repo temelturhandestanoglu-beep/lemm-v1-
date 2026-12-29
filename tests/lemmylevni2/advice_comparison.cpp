@@ -39,7 +39,7 @@ int main()
         assert(!Cost(r).count);
     }
     Choice a {};
-    a.mode=1; a.power=3.f; a.amount=1.f;
+    a.mode=1; a.passes=1; a.power=3.f; a.amount=1.f;
     assert(Suggest(Stop::None,a,0,{}).field==Field::None);
     assert(Suggest(Stop::None,a,0,cost).field==Field::Power);
     assert(Suggest(Stop::None,a,Bit(Field::Power),cost).field==Field::None);

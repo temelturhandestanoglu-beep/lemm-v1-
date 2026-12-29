@@ -10,6 +10,11 @@ struct Timing
     double mean = 0, p99 = 0;
     unsigned count = 0, gaps = 0;
     LemmyBench222::Source source {};
+    LemmyBench222::Tick finished = 0;
+    bool Fresh(LemmyBench222::Tick now) const
+    {
+        return count && finished && now >= finished && now-finished < 180000000;
+    }
 };
 inline Timing Cost(const LemmyBench222::Report& r)
 {
@@ -33,10 +38,11 @@ inline bool Allowed(const Choice& a, unsigned locks, Edit e)
     switch (e.field)
     {
     // No dormant variant, extrapolation, multi-pass or shared-strength change can be bundled into B.
-    case Field::Pass: return !a.mode && !a.extrapolate && !a.variant && e.value == 1;
+    case Field::Pass: return !a.reuse && a.passes == 1 && !a.extrapolate && !a.variant &&
+                             ((!a.mode && e.value == 1) || (a.Sade() && e.value == 0));
     case Field::Power: return a.Sade() && InRange(e.value,1,3) && a.power != e.value;
     case Field::Profile: return InRange(e.value,0,2) && e.value == unsigned(e.value) &&
-                                a.profile != unsigned(e.value) && a.amount > 0;
+                                a.profile != unsigned(e.value);
     case Field::Amount: return a.profile && InRange(e.value,0,1) && a.amount != e.value;
     default: return false;
     }
@@ -58,7 +64,11 @@ template<class C> Choice ReadChoice(const C& c)
              c.MochizukiTemporal.value_or_default(), c.MochizukiRenoFastUseExtrapolation.value_or_default(),
              c.MochizukiRenoPassesMode.value_or_default(), c.MochizukiRenoPasses.value_or_default(),
              c.MochizukiRenoFastVariant.value_or_default(), c.LemmyLookProfile.value_or_default(),
-             c.MochizukiRenoFastStrength.value_or_default(), c.LemmyLookStrength.value_or_default() };
+             c.MochizukiRenoFastStrength.value_or_default(), c.LemmyLookStrength.value_or_default(),
+             c.MochizukiRenoResolutionScale.value_or_default(), c.MochizukiRenoIntensity.value_or_default(),
+             c.MochizukiRenoMVecScaleX.value_or_default(), c.MochizukiRenoMVecScaleY.value_or_default(),
+             c.MochizukiBoilFilter.value_or_default(), c.MochizukiFrameReuse.value_or_default(),
+             c.MochizukiGhost503.value_or_default(), c.LemmyGuardHalo.value_or_default(), c.LemmyDualHalo.value_or_default() };
 }
 
 // Single field transaction. Copy the CustomOptional itself to retain a missing
@@ -88,7 +98,7 @@ template<class C> class Trial
     {
         if (!approved || reason != Stop::None || active || !Allowed(expected, locks, e) || ReadChoice(c) != expected)
             return false;
-        if (e.field == Field::Pass && c.MochizukiRenoSadeStrength.value_or(expected.power) != expected.power)
+        if (e.field == Field::Pass && e.value == 1 && c.MochizukiRenoSadeStrength.value_or(expected.power) != expected.power)
             return false;
         scene = current;
         edit = e;

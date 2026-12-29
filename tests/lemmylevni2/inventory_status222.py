@@ -194,6 +194,10 @@ def controls(name, source, code, fields):
             options, role = set(), 'Read-only status search / pagination'
         elif name == 'plugins/PluginApi.cpp':
             role = 'Plugin owns its value (PluginApi)'
+        elif (name == 'menu/GameAdvicePanel.h' and routine == 'EditOne' and
+              kind == 'SliderFloat' and label.startswith('"##candidate",&value,')):
+            options = {'MochizukiRenoFastStrength', 'LemmyLookStrength'}
+            role = 'A/B draft only. Applies one session override after approval'
         elif name.endswith('BenchmarkPanel222.h'):
             role = 'Measurement command (Benchmark222)'
         elif name.endswith('DividerMenu222.h'):

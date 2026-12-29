@@ -104,7 +104,13 @@ struct Panel
     Phase phase = Phase::Idle;
     Setup initial {};
     Worker worker;
-    Tick launched = 0;
+    Tick launched = 0, finished = 0;
+    uint64_t request = 0;
+    void Arm()
+    {
+        ++request;
+        phase = Phase::Armed;
+    }
     bool changed = false;
 
     bool Ticking() const noexcept
@@ -145,6 +151,7 @@ struct Panel
             }
             if (!meter.Finish(&worker.samples))
                 return;
+            finished = now;
             worker.samples.run.changed |= changed;
             worker.Submit(false);
             phase = Phase::Done;
@@ -195,7 +202,7 @@ struct Panel
             if (ImGui::Button(phase == Phase::Idle ? Tr(u8"Ölçümü başlat") : Tr(u8"Tekrar başlat")) &&
                 !worker.busy.load(std::memory_order_acquire))
             {
-                phase = Phase::Armed;
+                Arm();
                 ImGui::CloseCurrentPopup();
                 launch = true;
             }
