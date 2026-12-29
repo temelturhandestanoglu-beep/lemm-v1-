@@ -3,9 +3,6 @@ name: Lemmylevni surum yayimla (elle calistirilir)
 # Yalnız depo sahibi başlatır. Başarılı 2.1.22 koşusunun sabitlenmiş ZIP'i aynen kullanılır.
 # Aşağıdaki değerler bağımsız doğrulamadan sonra ana dalında birlikte sabitlenir.
 on:
-  push:
-    branches: [ana]
-    paths: ['.github/workflows/surum-yayimla.yml']
   workflow_dispatch:
     inputs:
       onay:
@@ -50,7 +47,7 @@ jobs:
   denetim222:
     name: 2.1.22 arşivi ve üç denetim turu
     if: >-
-      github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA' || (github.event_name == 'push' && github.event.before == '15e507b7179f1be2d587bc23fd3fc2257544cf3c' && github.event.head_commit.message == '2.1.22 YAYIMLA 63312fbb6eed0e4ce8f803119dc171c88f5ac9be 52541181277 52541180871 5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759'))
+      github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA')
     permissions:
       actions: read
       contents: read
@@ -181,7 +178,7 @@ jobs:
     name: Ek kararlılık denetimi (${{ matrix.scope }})
     needs: yayimla
     if: >-
-      success() && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA' || (github.event_name == 'push' && github.event.before == '15e507b7179f1be2d587bc23fd3fc2257544cf3c' && github.event.head_commit.message == '2.1.22 YAYIMLA 63312fbb6eed0e4ce8f803119dc171c88f5ac9be 52541181277 52541180871 5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759'))
+      success() && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA')
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     permissions:
@@ -281,7 +278,7 @@ jobs:
   ek-acilis:
     needs: yayimla
     if: >-
-      success() && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA' || (github.event_name == 'push' && github.event.before == '15e507b7179f1be2d587bc23fd3fc2257544cf3c' && github.event.head_commit.message == '2.1.22 YAYIMLA 63312fbb6eed0e4ce8f803119dc171c88f5ac9be 52541181277 52541180871 5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759'))
+      success() && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA')
     permissions:
       contents: read
       actions: read
@@ -499,7 +496,7 @@ jobs:
     name: Paket denetimi (${{ matrix.check }})
     needs: yayimla
     if: >-
-      success() && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA' || (github.event_name == 'push' && github.event.before == '15e507b7179f1be2d587bc23fd3fc2257544cf3c' && github.event.head_commit.message == '2.1.22 YAYIMLA 63312fbb6eed0e4ce8f803119dc171c88f5ac9be 52541181277 52541180871 5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759'))
+      success() && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA')
     permissions:
       contents: read
       actions: read
@@ -712,7 +709,7 @@ jobs:
   yayimla:
     needs: [denetim222]
     if: >-
-      success() && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA' || (github.event_name == 'push' && github.event.before == '15e507b7179f1be2d587bc23fd3fc2257544cf3c' && github.event.head_commit.message == '2.1.22 YAYIMLA 63312fbb6eed0e4ce8f803119dc171c88f5ac9be 52541181277 52541180871 5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759'))
+      success() && github.repository == 'temelturhandestanoglu-beep/lemm-v1-' && github.ref == 'refs/heads/ana' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name == 'workflow_dispatch' && github.event.inputs.onay == 'YAYIMLA')
     permissions:
       contents: write
       actions: read
@@ -722,7 +719,7 @@ jobs:
       - name: Kontroller (CI calismasi, dosyalar, etiket, onceki surumler)
         env:
           GH_TOKEN: ${{ github.token }}
-          ONAY: ${{ github.event_name == 'push' && 'YAYIMLA' || github.event.inputs.onay }}
+          ONAY: ${{ github.event.inputs.onay }}
         shell: bash
         run: |
           set -euo pipefail

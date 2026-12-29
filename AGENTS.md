@@ -43,7 +43,21 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Oyunda denenmeyen bir şey "çalışıyor" diye işaretlenmez. Oyun kabul matrisini depo sahibi doldurur.
 - Bir test geçmezse sürüm üretilmez.
 
-## 4b. Güncel temel · 2.1.21
+## 4b. Güncel temel · 2.1.22
+
+[Çalışma dizini](DAL-ENVANTERI.md#çalışma-dizini) · [Doğrulama raporu](evidence/2.1.22/README.md) · [GitHub geçmişi](evidence/2.1.22/GITHUB-GECMISI.md)
+
+[2.1.22 sürümü](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.22) · [Sabit kaynak `kaynak/2.1.22`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.22) · [Etiket `lemmylevni-2.1.22`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.22)
+
+Ürün kaydı [`63312fbb6eed0e4ce8f803119dc171c88f5ac9be`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/63312fbb6eed0e4ce8f803119dc171c88f5ac9be)
+
+[Ana testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52541181277) · [İzole deneyler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52541180871) · [Yayın doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52561062029)
+
+Yeni çalışmaya `kaynak/2.1.22` üzerinden başlayın. Eski sürümlerdeki dal adları ve tek seferlik yayın tetikleyicileri yalnız o döneme aittir. Sonraki yayını depo sahibi elle başlatır.
+
+<a name="4b-güncel-temel--2121"></a>
+
+## 4c. Tarihsel kayıt · 2.1.21
 
 [Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.21) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.21) · [15 test işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52257634392) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52271901720)
 

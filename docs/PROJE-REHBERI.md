@@ -2,7 +2,21 @@
 
 [Geliştirme sırası, kaynaklar ve araştırmalar](../DAL-ENVANTERI.md#çalışma-dizini) · [Oyun analizleri](../evidence/README.md)
 
-## Güncel temel · 2.1.21
+## Güncel temel · 2.1.22
+
+[Doğrulama raporu](../evidence/2.1.22/README.md) · [GitHub geçmişi](../evidence/2.1.22/GITHUB-GECMISI.md) · [Kurulum ve ayarlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/lemmylevni/OKU.md)
+
+[2.1.22 sürümü](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.22) · [Sabit kaynak `kaynak/2.1.22`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.22) · [Etiket `lemmylevni-2.1.22`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.22)
+
+Ürün kaydı [`63312fbb6eed0e4ce8f803119dc171c88f5ac9be`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/63312fbb6eed0e4ce8f803119dc171c88f5ac9be)
+
+[Ana testler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52541181277) · [İzole deneyler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52541180871) · [Yayın doğrulaması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52561062029)
+
+Temiz kurulum standart Small ve tek gerçek geçişle başlar. Sade ve Ekstrapolasyon için ayrı güç değerleri kaydedilebilir. Boiling Filter ve `#503` birbirinden bağımsızdır ve başlangıçta kapalıdır.
+
+<a name="güncel-temel--2121"></a>
+
+## Tarihsel kayıt · 2.1.21
 
 [Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.21) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.21) · [15 test işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52257634392) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52271901720)
 
