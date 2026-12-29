@@ -18,3 +18,7 @@ XeFG, açık Upscaler girişi ve son görüntü açıkken menüden son görünt�
 - `tests/lab222/fps/test_measure.py` 1.800 fırsatta 18 dağınık kayıp ile 19 kaybı, art arda iki kayıp ile üç kaybı ayırır. Yerel 14 test geçti. Gerçek kart performansı bu sentetik girdilerden çıkarılamaz.
 - Hızlı tarama ayrı boş dizinde, üç kapsamlı tur kendi boş dizininde başlar. Mevcut ana ve izole işlerin zorunlu adımları korunur.
 - [W3 tanı kaydı](W3.md) bağımsızdır. Yerel sonuçlar nihai Windows, Vulkan, arşiv veya yayın onayı vermez.
+
+## T11 · P1 · Görüntü envanterinin önceki kayda dönüş sırası
+
+[42af84dd test217 adım 10](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52517530232/job/162478409683) ilk kez yeni yönlendirme başlığında durdu. Zamanlama denetimindeki MENU222 düzeltmesi bağımsız görüntü denetiminin geri alma sırasına eklenmemişti. `visual220.py` artık bu kayıtlı farkı AUDIT222 öncesinde aynı satır ve dosya kimliği kontrolleriyle geri alıyor. Eski denetim yeni dosyayı reddetti. Düzeltilmiş sıra aynı girdiden d899434b121875cf600068127a9bc9ccda4d02bb nesnesini oluşturdu ve ilave tek karakteri reddetti. Korunan eski ağaç özeti ve listesi aynıdır.
