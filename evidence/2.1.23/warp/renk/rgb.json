@@ -1,0 +1,611 @@
+{
+  "plan": "98aa61f50566c1b8bfcede6d6985cda9ca2460a9f2eecbc2a1684aa87b5100e0",
+  "tool": "84777144f1feb80a542f3e092e03f5fdf5fd374b4bbe5d4b286e31cb298ee0fc",
+  "source": "a3450277e93e2dac44de3e3a7050d3bc60272aad",
+  "archives": {
+    "18184871085": {
+      "raw": "5057d0a3b9ed02671a6912f8f194357d46f06df008c1a814b4316fe48e9180cc",
+      "host": "Windows-2025Server-10.0.26100-SP0",
+      "driver": "system",
+      "dlls": {
+        "d3d10warp.dll": "c23e2c3b518fd1a610e7ed40e3e3ed830afdc6e4d99fcec7dbcccab402246010",
+        "D3D12Core.dll": "07d286c306f8117321422affd9e6388c12d0fb4be1c7fc689d9e899324feeb24",
+        "d3d12SDKLayers.dll": "ec8027b0183d79b9877715e1f482ec516c2b878d4281e391d8445215ac54de33"
+      },
+      "complete": 36,
+      "unmeasured": [],
+      "verifiedFrames": 1044
+    },
+    "18183258454": {
+      "raw": "d0e433a826d872d3969bb3f4f8f9b21b80b7fa86cbe9d0b8b0f67e2476354720",
+      "host": "Windows-2025Server-10.0.26100-SP0",
+      "driver": "signed",
+      "dlls": {
+        "d3d10warp.dll": "8b8b327d7c8afad4b0af38a0720b218194947e861d3bf2853bfb79c45d40377d",
+        "D3D12Core.dll": "07d286c306f8117321422affd9e6388c12d0fb4be1c7fc689d9e899324feeb24",
+        "d3d12SDKLayers.dll": "ec8027b0183d79b9877715e1f482ec516c2b878d4281e391d8445215ac54de33"
+      },
+      "complete": 36,
+      "unmeasured": [],
+      "verifiedFrames": 1044
+    },
+    "18182879951": {
+      "raw": "29ce3716d4f12024f1ef8cad9080ec7b03e0d49f9b63a10b017a052b2036cfbc",
+      "host": "Windows-2022Server-10.0.20348-SP0",
+      "driver": "system",
+      "dlls": {
+        "d3d10warp.dll": "94d57b2b1a50bb921fb86e0cca1dad488ada6ba88dccedd3dd02c0dc7717ddb3"
+      },
+      "complete": 24,
+      "unmeasured": [
+        "A-Surface-8",
+        "A-Surface-10",
+        "B-Surface-8",
+        "B-Surface-10",
+        "C-Surface-8",
+        "C-Surface-10",
+        "A-unroll-Surface-8",
+        "A-unroll-Surface-10",
+        "B-unroll-Surface-8",
+        "B-unroll-Surface-10",
+        "C-unroll-Surface-8",
+        "C-unroll-Surface-10"
+      ],
+      "verifiedFrames": 696
+    }
+  },
+  "scorer": "392256875c86e316eaf9e4bcf89a9982530a7ac7d787501848a721b44a2fd153",
+  "package": "5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759",
+  "dll": "55b94fa4fd2169576a98a8f333426c404673ed09457b869e372a6688e8a0511b",
+  "verifiedCases": 1044,
+  "maxFloatDifference": 2.842170943040401e-14,
+  "repeats": 2,
+  "development8": {
+    "programs": {
+      "product-Surface": {
+        "source": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+        "spirv": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+        "fp32": "eb93f1e39782c869925d51b1f2fa79729d37529234976707d53c465de839a74c",
+        "fp16": "bac8ea3d7ced881e3a72be33dfb8c69a4d926e1b12cb9adaf067afa2c39e039b"
+      },
+      "product-Apply": {
+        "source": "2ee20abaf9370968b29db18da3530993a58c9727cc3e33bcfb887228e2fe923d",
+        "spirv": "878d98abc34f2fd9e6e082a2468c080584b051e2d5153c3de111f5382988be61",
+        "fp32": "97a2cb1e4a878e97ebba34fad4fd5cd214e9c3aa7fce239eb39c54881dee16f9",
+        "fp16": "814fccf7ccc1f57de242cb3acfe8af5869154898e287f7ac2af975974d9ae1d6"
+      },
+      "product-RGB": {
+        "source": "b0204367fc56bc5bceb6527461a7267b1fe372146789105500d5fc25ef570a4d",
+        "spirv": "bf282c12b1d8984310b4acc3b0e09293f645ff8a684c863ec9c36a69a4328d31",
+        "fp32": "21b07743e71646805816345fe6a14058b022232fccf6b08a3c1b560e50da1199",
+        "fp16": "814fccf7ccc1f57de242cb3acfe8af5869154898e287f7ac2af975974d9ae1d6"
+      },
+      "A-Surface": {
+        "source": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+        "spirv": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+        "fp32": "9b8860a1937929fb2384b29c86eb611031afda52f75d88fea7c7a8cdd298ece5",
+        "fp16": "a07ddd4c3684d5b139bc6f95a014c27086bae034855a89c8c444cdda02ace2fe"
+      },
+      "A-Apply": {
+        "source": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+        "spirv": "73a6703da54eccd5b7c0a8d3f049e346ea0133813f036c81e3f202cbc0bc5496",
+        "fp32": "0bc6a2528f1181b8919c93e585c81a6db733c635031b7a2b1ba23efb5023856e",
+        "fp16": "ba7a21c08e4f78acbe49c984e8ca3f68ca3a6d6add4cfa2e13a7b264596c0045"
+      },
+      "A-RGB": {
+        "source": "230492fb994aaaee22175e0472477f783b8dce3a01cfeefd9661fb28e08ae171",
+        "spirv": "3ddd22a77bb6ee5485fafed129c8094b17ee76012e5c49d3beaba3b147877812",
+        "fp32": "7529993e9b662c2a78a6c08dcfbe8d3052221275eda699d43343805988147326",
+        "fp16": "63b75c4b97ae6430332b967aee2635541d0afbe99a059b79197d2de8f950e692"
+      },
+      "B-Surface": {
+        "source": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+        "spirv": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+        "fp32": "0b36b0fa8f34f2355d3895b2fe9bc20f600d61ef4c666acd2955b6c6409e2a75",
+        "fp16": "5b1853a4dd712edac1986704ce2918ea786b315168a2845b024900b6af3f3245"
+      },
+      "B-Apply": {
+        "source": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+        "spirv": "54eb06f7052e6b453338d49df3a9ca4caf980c632c3e29b15357b9288a8217c2",
+        "fp32": "381acba4775cb710528c5dfb2d1cbb171b324df455404a1e9a5b27c64135c959",
+        "fp16": "a6b98764a8c142a87aece1e197110a5da77ac1f2f4f946038d477f502b62fe86"
+      },
+      "B-RGB": {
+        "source": "0d68523cd229c21aaae56673f57f951c7eba34fa21ebfe5c84f4556935e9b384",
+        "spirv": "c76402c7e677b7382d6e0b04fe1f0990da3a363b1afb19dd89d9a1944642ce7e",
+        "fp32": "cd8447247376b3a23b593daa60a56e44315901f1d43519e0724483aa67a75b4f",
+        "fp16": "e4d3079ecf073262b42ad00155055d739aacefc1d7b4681f867c4d8ac5ff9804"
+      },
+      "C-Surface": {
+        "source": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+        "spirv": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+        "fp32": "ce9acbb17d3fc7f78121f5dbf5c9e175c0db427188ba9b8bd1ae725404a9c951",
+        "fp16": "0786c2be4a563a86344480dd3a7e2c0afce560aa571b403986ca2064304b2f53"
+      },
+      "C-Apply": {
+        "source": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+        "spirv": "b437bdd63576e5e42671e30cd36b2385f96ee0769cb8561b5de8e4f469d9f54f",
+        "fp32": "bf73bb209c56947579fc7b40cdb4a598511c70509e9346409d4abbea181ed061",
+        "fp16": "8e60d3c18cfbafed6b540955838c39d6640bd5dbc1a0451eadddc596a7e2a5aa"
+      },
+      "C-RGB": {
+        "source": "f3f488a61f9596fb07d8dcb6ac874f7f115f4f7cb7c2d8d2ccaf7f8c5cc08b4e",
+        "spirv": "0ddfda2736ff25283ca4025a98141e377449e1a7f0b9638b582e78845938cb98",
+        "fp32": "7b3500fdc4b925b04e5a1a3cf0ff5fafdafc3db0c3952188ca1f5fac7b139d42",
+        "fp16": "79cd121d4081ee8bdca3c3d993867473dd9fcedc5f5d8dfa28f03dc34c34ba20"
+      },
+      "D-Surface": {
+        "source": "b8882850a764939a0cd49d1c9f14773f5d25f150152137915e14ce3ec8e21c43",
+        "spirv": "96616414aac2abbede19e96660bccbc95145e0f711faf862539029c4ed01b56e",
+        "fp32": "d240b45a1095c25e31ad1e2525ded42791ef273be16cecb0504d2494149ed696",
+        "fp16": "62f4f14b8e78b6c3373d83a881a319db0010318261f20112c0963037137b169f"
+      },
+      "D-Apply": {
+        "source": "b8882850a764939a0cd49d1c9f14773f5d25f150152137915e14ce3ec8e21c43",
+        "spirv": "7a2d6ff20cbba05a30ffb041fec439851bf004faeb5bac4f06f411f0ea9756c5",
+        "fp32": "c04979fb60815cd39f03f41fe2372dbf32f5624783f4bd0aa84ace5a793c18e3",
+        "fp16": "bdfc5da79d3690fa981e96ab9bf385564b002a783ea8ca34d7eccc13fef10f6f"
+      },
+      "D-RGB": {
+        "source": "34740c68e2ede113bf2d9ff87a7296be4b954b036ffa786c64067defb14aede8",
+        "spirv": "2ffafea2fea7b7e3482eda2f832a732cd702648de4b8cb94d35fb7fda5cb96ff",
+        "fp32": "fad034e170ee41add039a87f299002b4e093c0ce347f70306349cd642f518a98",
+        "fp16": "4df585f64fbe686f57ee0bd398de7700ebfac9f80b16315c2ae295a9ef4426cd"
+      },
+      "A-unroll-Surface": {
+        "source": "502f28496f02d72a0f7ca28bd478668504b9f6dc28e4487a1621130fadce702e",
+        "spirv": "f8c77ecda9dedcf075251065511e1993f1a109469126bb9061866a7c5136a453",
+        "fp32": "9b8860a1937929fb2384b29c86eb611031afda52f75d88fea7c7a8cdd298ece5",
+        "fp16": "a07ddd4c3684d5b139bc6f95a014c27086bae034855a89c8c444cdda02ace2fe"
+      },
+      "A-unroll-Apply": {
+        "source": "502f28496f02d72a0f7ca28bd478668504b9f6dc28e4487a1621130fadce702e",
+        "spirv": "15ed7243569ecc9a53a82af9d6ff7eb50565e9ac56185da3568cc1a518bc5d88",
+        "fp32": "0bc6a2528f1181b8919c93e585c81a6db733c635031b7a2b1ba23efb5023856e",
+        "fp16": "ba7a21c08e4f78acbe49c984e8ca3f68ca3a6d6add4cfa2e13a7b264596c0045"
+      },
+      "B-unroll-Surface": {
+        "source": "22dc92c001a171f11fe80c8596e7e2630bd2568d68450857a20a005666487856",
+        "spirv": "9c0620e7249b35291a31ced33e9c52ac5c70a54a812dc9f98d88ddceac658610",
+        "fp32": "0b36b0fa8f34f2355d3895b2fe9bc20f600d61ef4c666acd2955b6c6409e2a75",
+        "fp16": "5b1853a4dd712edac1986704ce2918ea786b315168a2845b024900b6af3f3245"
+      },
+      "B-unroll-Apply": {
+        "source": "22dc92c001a171f11fe80c8596e7e2630bd2568d68450857a20a005666487856",
+        "spirv": "f097add2f41706587dc546ad8ce19226fbda518544984f7bd7dcb75cf574e5dd",
+        "fp32": "381acba4775cb710528c5dfb2d1cbb171b324df455404a1e9a5b27c64135c959",
+        "fp16": "a6b98764a8c142a87aece1e197110a5da77ac1f2f4f946038d477f502b62fe86"
+      },
+      "C-unroll-Surface": {
+        "source": "908b6271096cd2c59e94ff93975d4690f92ef98ac753c4559d166f44ffcd8962",
+        "spirv": "3763041da4f22d5e05b84986363589ddb86d618c0390174cba59bc8d527e85b1",
+        "fp32": "ce9acbb17d3fc7f78121f5dbf5c9e175c0db427188ba9b8bd1ae725404a9c951",
+        "fp16": "0786c2be4a563a86344480dd3a7e2c0afce560aa571b403986ca2064304b2f53"
+      },
+      "C-unroll-Apply": {
+        "source": "908b6271096cd2c59e94ff93975d4690f92ef98ac753c4559d166f44ffcd8962",
+        "spirv": "fefe1a05b008d54014d958fde77953ef8c8281cd8c199632242bcb452de67636",
+        "fp32": "bf73bb209c56947579fc7b40cdb4a598511c70509e9346409d4abbea181ed061",
+        "fp16": "8e60d3c18cfbafed6b540955838c39d6640bd5dbc1a0451eadddc596a7e2a5aa"
+      },
+      "D-unroll-Surface": {
+        "source": "90747f6f6efeb936ee469974f70788da0740ae995fc5ff9b2dca1ad80ff231d4",
+        "spirv": "c9d3b85e416aec7bb242d966985fc5fb4ecf6a970e6f69c2e76916218ddd0d53",
+        "fp32": "d240b45a1095c25e31ad1e2525ded42791ef273be16cecb0504d2494149ed696",
+        "fp16": "62f4f14b8e78b6c3373d83a881a319db0010318261f20112c0963037137b169f"
+      },
+      "D-unroll-Apply": {
+        "source": "90747f6f6efeb936ee469974f70788da0740ae995fc5ff9b2dca1ad80ff231d4",
+        "spirv": "b6b72389b2f18236ca10e80aef0ec54a31ffe678751574c224c88abe8f547576",
+        "fp32": "c04979fb60815cd39f03f41fe2372dbf32f5624783f4bd0aa84ace5a793c18e3",
+        "fp16": "bdfc5da79d3690fa981e96ab9bf385564b002a783ea8ca34d7eccc13fef10f6f"
+      }
+    },
+    "inputs": {
+      "F": "fe03eba45aba9ae0a48855bf0bef8c07aee00c06cfaef0d70bedf37bed5e1754",
+      "C": "d132203e47fd1f55fce20a601a622c79343d3610992c46d914d3dddbffb044aa",
+      "U": "39d0c8a0b125dee463d6b1526768f53f32524c89f959606168d35b941f8b7fdd",
+      "masks": "49ac270733f00128828c4bca9e2d2321eca982a512921e04ae6768f9b29b62f2"
+    },
+    "runtime": {
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "store": "RGBA32F"
+    },
+    "clean": {
+      "source": "2ee20abaf9370968b29db18da3530993a58c9727cc3e33bcfb887228e2fe923d",
+      "spirv": "878d98abc34f2fd9e6e082a2468c080584b051e2d5153c3de111f5382988be61",
+      "fp32": "070dddc43206d3f442a36d556d657ef6873b5bd76db53e988004fea961ca6a5b",
+      "fp16": "4336e77ba2bfaf46571e81b2113754ae1b782df2d4b0df3704b72bcd3aee5060"
+    }
+  },
+  "development10": {
+    "programs": {
+      "product-Surface": {
+        "source": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+        "spirv": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+        "fp32": "08cd3481a8ce49675ab201ee233e00be03e9864f0c1e2b46c5fcb086163c9e37",
+        "fp16": "6b4babd07f47f8aee04798723464d0f1d5ff83867330be397de57a51a3a457a7"
+      },
+      "product-Apply": {
+        "source": "2ee20abaf9370968b29db18da3530993a58c9727cc3e33bcfb887228e2fe923d",
+        "spirv": "878d98abc34f2fd9e6e082a2468c080584b051e2d5153c3de111f5382988be61",
+        "fp32": "674bfe03b36a95564e8c0c25353bb7925ded8428cabee6c1e74503d93fde00a8",
+        "fp16": "0b581e42a215332525050c2d18ead2c46cec45851178e0094e9134e147368dbc"
+      },
+      "product-RGB": {
+        "source": "b0204367fc56bc5bceb6527461a7267b1fe372146789105500d5fc25ef570a4d",
+        "spirv": "bf282c12b1d8984310b4acc3b0e09293f645ff8a684c863ec9c36a69a4328d31",
+        "fp32": "199b807334070887fd9d409c5a134719846739ad9edaa7fa5386921cc26944da",
+        "fp16": "0b581e42a215332525050c2d18ead2c46cec45851178e0094e9134e147368dbc"
+      },
+      "A-Surface": {
+        "source": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+        "spirv": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+        "fp32": "4d13f49b2068361173398da2dd800f5c22b834af2c93fb09e0cca4f3ee8f12e9",
+        "fp16": "7284a828c333f799c518ea1a5df43b1714acd34a2922005f16823a4043168a76"
+      },
+      "A-Apply": {
+        "source": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+        "spirv": "73a6703da54eccd5b7c0a8d3f049e346ea0133813f036c81e3f202cbc0bc5496",
+        "fp32": "ef2f4cb63daa1b0cc0b5fb9cd46070fef3fb441e90a98f509ef43892b17ea5c1",
+        "fp16": "4190e5fa8095922230c02682ad5b172e0906d7124a98a742ac6949518d8cb049"
+      },
+      "A-RGB": {
+        "source": "230492fb994aaaee22175e0472477f783b8dce3a01cfeefd9661fb28e08ae171",
+        "spirv": "3ddd22a77bb6ee5485fafed129c8094b17ee76012e5c49d3beaba3b147877812",
+        "fp32": "677716f397ff3ab6a1b040340b830522cc8c1859515f30dac46440d7ad413411",
+        "fp16": "a1baa075430308d8276ece2c1f1275663c685b0b3511c35a726c2441f16317aa"
+      },
+      "B-Surface": {
+        "source": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+        "spirv": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+        "fp32": "6667b5b343f76d47afb3cc9d61a5c152484cb3fa6f3561277b6f8fd0be24bde8",
+        "fp16": "03042eed12b6b7fa9bbef389e3e743a1251bad87902847d5fa6910ca5027158c"
+      },
+      "B-Apply": {
+        "source": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+        "spirv": "54eb06f7052e6b453338d49df3a9ca4caf980c632c3e29b15357b9288a8217c2",
+        "fp32": "ba30a16c74a0632d76c474e602721652260e95917ba639d0aa33a82f912d500a",
+        "fp16": "9a2c8ce38eafc453e4ffaae49c62277d46935793f2fefcd70a110a917fddfaeb"
+      },
+      "B-RGB": {
+        "source": "0d68523cd229c21aaae56673f57f951c7eba34fa21ebfe5c84f4556935e9b384",
+        "spirv": "c76402c7e677b7382d6e0b04fe1f0990da3a363b1afb19dd89d9a1944642ce7e",
+        "fp32": "8a7b36fa14fbd20bf774dea04a0737b83322eb19a4900b65eaec2d57095d5801",
+        "fp16": "170145439620dab4f8f013cce0b1748497ff328cbfc8e6eb69c6252e52b80c35"
+      },
+      "C-Surface": {
+        "source": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+        "spirv": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+        "fp32": "1108c449c8912468bc580cf086fec019ba37b4b111a27c4d41bf74843d69a4a1",
+        "fp16": "6020444ff7905be6e0c555ddfa0cd17640258cfc64863535936027bb39be712a"
+      },
+      "C-Apply": {
+        "source": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+        "spirv": "b437bdd63576e5e42671e30cd36b2385f96ee0769cb8561b5de8e4f469d9f54f",
+        "fp32": "947ebbf23517151d44417f9435f72ac38a01e2fd82ab6e0463cabb32ff75c830",
+        "fp16": "041b0a2248b4a2491a87a011361398b414c53d1b05ad6995aa693cafe226c074"
+      },
+      "C-RGB": {
+        "source": "f3f488a61f9596fb07d8dcb6ac874f7f115f4f7cb7c2d8d2ccaf7f8c5cc08b4e",
+        "spirv": "0ddfda2736ff25283ca4025a98141e377449e1a7f0b9638b582e78845938cb98",
+        "fp32": "efe44721aa28348c4d62857e5c3f1809d85acb4caac4842b2aa89fe12bc421c5",
+        "fp16": "94d4fbb82a1bb5579a219564204b5bb77c9b1a8ab519d244fe435a0bbfe5d39a"
+      },
+      "D-Surface": {
+        "source": "b8882850a764939a0cd49d1c9f14773f5d25f150152137915e14ce3ec8e21c43",
+        "spirv": "96616414aac2abbede19e96660bccbc95145e0f711faf862539029c4ed01b56e",
+        "fp32": "90231af7a3e2fe0f426c1c0048812b4eb20e9dfed1b54256731faba6991de904",
+        "fp16": "7e878655ab1c4949fbe5f69228ac10054f1c60395004ddb552eb751a6b0f72d5"
+      },
+      "D-Apply": {
+        "source": "b8882850a764939a0cd49d1c9f14773f5d25f150152137915e14ce3ec8e21c43",
+        "spirv": "7a2d6ff20cbba05a30ffb041fec439851bf004faeb5bac4f06f411f0ea9756c5",
+        "fp32": "b936869295d15b048e47bbf1584815f58c6f80c349d8cc5b613c2b2ae0452450",
+        "fp16": "fe751ef2bdb17f7c59919fada3f288f17de6495dbbc91dce3cc1fce8bced1978"
+      },
+      "D-RGB": {
+        "source": "34740c68e2ede113bf2d9ff87a7296be4b954b036ffa786c64067defb14aede8",
+        "spirv": "2ffafea2fea7b7e3482eda2f832a732cd702648de4b8cb94d35fb7fda5cb96ff",
+        "fp32": "f9b9409df530ac7c5f3c04bad2d6190c2eefba3638288e8d1842ff0e2761669b",
+        "fp16": "13cad65f35c1c7b7df3d611e35b188036f009d35767c36a3c466c76004c38b14"
+      },
+      "A-unroll-Surface": {
+        "source": "502f28496f02d72a0f7ca28bd478668504b9f6dc28e4487a1621130fadce702e",
+        "spirv": "f8c77ecda9dedcf075251065511e1993f1a109469126bb9061866a7c5136a453",
+        "fp32": "4d13f49b2068361173398da2dd800f5c22b834af2c93fb09e0cca4f3ee8f12e9",
+        "fp16": "7284a828c333f799c518ea1a5df43b1714acd34a2922005f16823a4043168a76"
+      },
+      "A-unroll-Apply": {
+        "source": "502f28496f02d72a0f7ca28bd478668504b9f6dc28e4487a1621130fadce702e",
+        "spirv": "15ed7243569ecc9a53a82af9d6ff7eb50565e9ac56185da3568cc1a518bc5d88",
+        "fp32": "ef2f4cb63daa1b0cc0b5fb9cd46070fef3fb441e90a98f509ef43892b17ea5c1",
+        "fp16": "4190e5fa8095922230c02682ad5b172e0906d7124a98a742ac6949518d8cb049"
+      },
+      "B-unroll-Surface": {
+        "source": "22dc92c001a171f11fe80c8596e7e2630bd2568d68450857a20a005666487856",
+        "spirv": "9c0620e7249b35291a31ced33e9c52ac5c70a54a812dc9f98d88ddceac658610",
+        "fp32": "6667b5b343f76d47afb3cc9d61a5c152484cb3fa6f3561277b6f8fd0be24bde8",
+        "fp16": "03042eed12b6b7fa9bbef389e3e743a1251bad87902847d5fa6910ca5027158c"
+      },
+      "B-unroll-Apply": {
+        "source": "22dc92c001a171f11fe80c8596e7e2630bd2568d68450857a20a005666487856",
+        "spirv": "f097add2f41706587dc546ad8ce19226fbda518544984f7bd7dcb75cf574e5dd",
+        "fp32": "ba30a16c74a0632d76c474e602721652260e95917ba639d0aa33a82f912d500a",
+        "fp16": "9a2c8ce38eafc453e4ffaae49c62277d46935793f2fefcd70a110a917fddfaeb"
+      },
+      "C-unroll-Surface": {
+        "source": "908b6271096cd2c59e94ff93975d4690f92ef98ac753c4559d166f44ffcd8962",
+        "spirv": "3763041da4f22d5e05b84986363589ddb86d618c0390174cba59bc8d527e85b1",
+        "fp32": "1108c449c8912468bc580cf086fec019ba37b4b111a27c4d41bf74843d69a4a1",
+        "fp16": "6020444ff7905be6e0c555ddfa0cd17640258cfc64863535936027bb39be712a"
+      },
+      "C-unroll-Apply": {
+        "source": "908b6271096cd2c59e94ff93975d4690f92ef98ac753c4559d166f44ffcd8962",
+        "spirv": "fefe1a05b008d54014d958fde77953ef8c8281cd8c199632242bcb452de67636",
+        "fp32": "947ebbf23517151d44417f9435f72ac38a01e2fd82ab6e0463cabb32ff75c830",
+        "fp16": "041b0a2248b4a2491a87a011361398b414c53d1b05ad6995aa693cafe226c074"
+      },
+      "D-unroll-Surface": {
+        "source": "90747f6f6efeb936ee469974f70788da0740ae995fc5ff9b2dca1ad80ff231d4",
+        "spirv": "c9d3b85e416aec7bb242d966985fc5fb4ecf6a970e6f69c2e76916218ddd0d53",
+        "fp32": "90231af7a3e2fe0f426c1c0048812b4eb20e9dfed1b54256731faba6991de904",
+        "fp16": "7e878655ab1c4949fbe5f69228ac10054f1c60395004ddb552eb751a6b0f72d5"
+      },
+      "D-unroll-Apply": {
+        "source": "90747f6f6efeb936ee469974f70788da0740ae995fc5ff9b2dca1ad80ff231d4",
+        "spirv": "b6b72389b2f18236ca10e80aef0ec54a31ffe678751574c224c88abe8f547576",
+        "fp32": "b936869295d15b048e47bbf1584815f58c6f80c349d8cc5b613c2b2ae0452450",
+        "fp16": "fe751ef2bdb17f7c59919fada3f288f17de6495dbbc91dce3cc1fce8bced1978"
+      }
+    },
+    "inputs": {
+      "F": "d5556d5ee5d6026057a35a189fb6fe4d3be02e2786098497299358709b79d6ad",
+      "C": "1d54815b5b791ef765340b546ab6988e2846f16a899be498ff381735a0c7871a",
+      "U": "409113236fb749dd6794684fc74554987776c04b76d358d92176e7a0c516acf3",
+      "masks": "49ac270733f00128828c4bca9e2d2321eca982a512921e04ae6768f9b29b62f2"
+    },
+    "runtime": {
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "store": "RGBA32F"
+    },
+    "clean": {
+      "source": "2ee20abaf9370968b29db18da3530993a58c9727cc3e33bcfb887228e2fe923d",
+      "spirv": "878d98abc34f2fd9e6e082a2468c080584b051e2d5153c3de111f5382988be61",
+      "fp32": "3a956932df7b20c2bf208eb85d3b44b79a117e14f5ee6b19417f7ad6d67682a9",
+      "fp16": "8e6ec859bf0252db6b068c8f69564451b4c41c5c5c58772a406f68e04c88fa2b"
+    }
+  },
+  "separate8": {
+    "programs": {
+      "product-Surface": {
+        "source": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+        "spirv": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+        "fp32": "6531a86c3a5ab72e302738b2fdda1700066a370e5bd863ac58fda553c5fe8af7",
+        "fp16": "9cd407ba412521c2bdd4eabfeabba249085f16143bc7558256f7051f78aa769d"
+      },
+      "product-Apply": {
+        "source": "2ee20abaf9370968b29db18da3530993a58c9727cc3e33bcfb887228e2fe923d",
+        "spirv": "878d98abc34f2fd9e6e082a2468c080584b051e2d5153c3de111f5382988be61",
+        "fp32": "dc4c62271bbbbc654e092c91c4c7eb891763bb76b80beafe6af0d016c8c94bc8",
+        "fp16": "685648186e82ec3f14a9bba6eacee0c751e944c3cc09fa8cca23764bb9fd2535"
+      },
+      "product-RGB": {
+        "source": "b0204367fc56bc5bceb6527461a7267b1fe372146789105500d5fc25ef570a4d",
+        "spirv": "bf282c12b1d8984310b4acc3b0e09293f645ff8a684c863ec9c36a69a4328d31",
+        "fp32": "6d756df497a7822e29195af085956d7af09d7e0460193cfd71caa8a076be82d9",
+        "fp16": "685648186e82ec3f14a9bba6eacee0c751e944c3cc09fa8cca23764bb9fd2535"
+      },
+      "A-Surface": {
+        "source": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+        "spirv": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+        "fp32": "ed0d5558effc3340a697d1416f885a736bdecd6fb72814869da1971ebe6d112c",
+        "fp16": "874d9c7f590ce1f36f9760fadbf5502e2f1766b9469a99837106bae400a281ca"
+      },
+      "A-Apply": {
+        "source": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+        "spirv": "73a6703da54eccd5b7c0a8d3f049e346ea0133813f036c81e3f202cbc0bc5496",
+        "fp32": "94480d45548a27012fe3c3010bf736c4695eefc63761aa1e0125869bc8f37846",
+        "fp16": "4ab0de400eda942957ede484dc0615dba3d3d7763e399cca9c55a42fda7c18aa"
+      },
+      "A-RGB": {
+        "source": "230492fb994aaaee22175e0472477f783b8dce3a01cfeefd9661fb28e08ae171",
+        "spirv": "3ddd22a77bb6ee5485fafed129c8094b17ee76012e5c49d3beaba3b147877812",
+        "fp32": "7ae14fd2311decee852c69ef9b0ccb9e5cd3d630fc3e0edd312178e5d0b330ac",
+        "fp16": "f14ef65b59adb35b39811195fc1fd4f14712b9622be74b11a700b8c3e4572447"
+      },
+      "B-Surface": {
+        "source": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+        "spirv": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+        "fp32": "b984ae374749e69f879de1a75996f436f4e68da4a07b03792ae039e8e57f52a0",
+        "fp16": "4d97292ebfea09a8fa7f31895044c978cb7fac8ff0a2b253991acbd1e304f8fc"
+      },
+      "B-Apply": {
+        "source": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+        "spirv": "54eb06f7052e6b453338d49df3a9ca4caf980c632c3e29b15357b9288a8217c2",
+        "fp32": "9e127fbf9bc7869beaf88f8ba7fcbd972afb1bf99306fd66a49eb5878ef09a93",
+        "fp16": "3020de8913216087b4aafb388d5fe8f67d01b6fd299acbf6a1af7c8451ccb41e"
+      },
+      "B-RGB": {
+        "source": "0d68523cd229c21aaae56673f57f951c7eba34fa21ebfe5c84f4556935e9b384",
+        "spirv": "c76402c7e677b7382d6e0b04fe1f0990da3a363b1afb19dd89d9a1944642ce7e",
+        "fp32": "375cebaeedfac38a21a967b343f2793e5829d817b4efc186fc9a2602c2ec7f5f",
+        "fp16": "b5123843f3acdb8cf9465f3385454769351a2a3849c31451f32074bbf1652529"
+      },
+      "C-Surface": {
+        "source": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+        "spirv": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+        "fp32": "818d42cf87cfcdf3bbb411fbe9da9e14437289d9821b07df94e61ade8692c530",
+        "fp16": "bd41a66d95aa5ccdde34893f87dd023cb0767ce548c21424a4277596781f9a14"
+      },
+      "C-Apply": {
+        "source": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+        "spirv": "b437bdd63576e5e42671e30cd36b2385f96ee0769cb8561b5de8e4f469d9f54f",
+        "fp32": "a67e9ffdc39daa285a8b1f44add909bbbfdbd7200e1a284b1ae2dd3dff699d00",
+        "fp16": "3d68a8376cbadedc2e4112373c6e03f7bebb609bb34c2497121b5296258c7ab3"
+      },
+      "C-RGB": {
+        "source": "f3f488a61f9596fb07d8dcb6ac874f7f115f4f7cb7c2d8d2ccaf7f8c5cc08b4e",
+        "spirv": "0ddfda2736ff25283ca4025a98141e377449e1a7f0b9638b582e78845938cb98",
+        "fp32": "24569e859d3a476f9b8745ae7f5819756e1aef92593a7eed93c0bdd3301bf47f",
+        "fp16": "9d17d06553d10ff9affe837eaef385070f65f1b19bdca5f6048b9d150dfed90f"
+      },
+      "D-Surface": {
+        "source": "b8882850a764939a0cd49d1c9f14773f5d25f150152137915e14ce3ec8e21c43",
+        "spirv": "96616414aac2abbede19e96660bccbc95145e0f711faf862539029c4ed01b56e",
+        "fp32": "9ab07aa5e8f0a54c791830b952f32a1bd6d85e857c7ba353636e1920ee137efa",
+        "fp16": "996b39fc190980327e10a931427a4333d8b0056d1696619e0741ffce40ab587f"
+      },
+      "D-Apply": {
+        "source": "b8882850a764939a0cd49d1c9f14773f5d25f150152137915e14ce3ec8e21c43",
+        "spirv": "7a2d6ff20cbba05a30ffb041fec439851bf004faeb5bac4f06f411f0ea9756c5",
+        "fp32": "5a34a5a6c6d1cd22ff3edb0e9bc59cff4de1d00f23bb39fba50fb46974f43a39",
+        "fp16": "7dfbd3571cf639e0d935c8530f5ebc47df794ce0635186796a15fe64227d11f3"
+      },
+      "D-RGB": {
+        "source": "34740c68e2ede113bf2d9ff87a7296be4b954b036ffa786c64067defb14aede8",
+        "spirv": "2ffafea2fea7b7e3482eda2f832a732cd702648de4b8cb94d35fb7fda5cb96ff",
+        "fp32": "f4ca7e1ff75e49a6c90d6815df55e681f97dc5475d0438fd9c13d50af1ab7fcb",
+        "fp16": "592a29777854b6700a0c65caa837be5956448803dc8d29344668ad8a78e65963"
+      }
+    },
+    "inputs": {
+      "F": "b46a7abb51a57e41109670df63ee3845a533ed6ada54d449ba9f219d49c15a6d",
+      "C": "4d7ac44d67b850861dc80214ecb48667ab2b1ff8f549fc830965aa0bf3f23928",
+      "U": "6343eda8a5a2c45af56f04b5ff55a63915bc1f7c687198bcf43803ada92dd618",
+      "masks": "c9d6e730d631d8b71ca4490790019d653bb44b577a5f437324c899f6d58afd32"
+    },
+    "runtime": {
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "store": "RGBA32F"
+    },
+    "clean": {
+      "source": "2ee20abaf9370968b29db18da3530993a58c9727cc3e33bcfb887228e2fe923d",
+      "spirv": "878d98abc34f2fd9e6e082a2468c080584b051e2d5153c3de111f5382988be61",
+      "fp32": "5740d59d7a9e2f1b15ed1d8ce034e18cdb76e54433cb83354f8fb888fc58205a",
+      "fp16": "c2c941746ac346661b98e7d3d82de6eff7cb34a23a7e38d4b6b84200667f3448"
+    }
+  },
+  "separate10": {
+    "programs": {
+      "product-Surface": {
+        "source": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+        "spirv": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+        "fp32": "a05e76401b6abc9c5fb8bd6932861bfeafc3317ae23bd8ddff74a8ec8addf8ba",
+        "fp16": "734766591f9cd16c2b42801ff6cca72b0b1f4d47f3575aa25a9adabd752f23eb"
+      },
+      "product-Apply": {
+        "source": "2ee20abaf9370968b29db18da3530993a58c9727cc3e33bcfb887228e2fe923d",
+        "spirv": "878d98abc34f2fd9e6e082a2468c080584b051e2d5153c3de111f5382988be61",
+        "fp32": "12901801d2ad4078785c1a34563ad242d5997e3d85a7af3090e8d96ed8e9a284",
+        "fp16": "f259ee9767d876336e642fb48a8fd5294778b743ec42b5f49fd7d441b3e2aa83"
+      },
+      "product-RGB": {
+        "source": "b0204367fc56bc5bceb6527461a7267b1fe372146789105500d5fc25ef570a4d",
+        "spirv": "bf282c12b1d8984310b4acc3b0e09293f645ff8a684c863ec9c36a69a4328d31",
+        "fp32": "b0d41f64a06c042ff27f6b8c24cf010034d443c4c4d1707a2547a3c83b811f7f",
+        "fp16": "f259ee9767d876336e642fb48a8fd5294778b743ec42b5f49fd7d441b3e2aa83"
+      },
+      "A-Surface": {
+        "source": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+        "spirv": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+        "fp32": "8a7bf457b14a5aca95167f92cedfaf7d7ecd8b40019bf2f3fb986f4943f275ec",
+        "fp16": "cc2d9a494695760ff1b01bae87189fb11f991217312f35b8b65a11175128b686"
+      },
+      "A-Apply": {
+        "source": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+        "spirv": "73a6703da54eccd5b7c0a8d3f049e346ea0133813f036c81e3f202cbc0bc5496",
+        "fp32": "d882d76f560930eef1c528b6141cf785318e9071ccdf7ce68a844b8b28f1f29d",
+        "fp16": "0be044fc56ce18cb827c95cd804169a6fb85c5098e13bc52d041cfb003f6b3be"
+      },
+      "A-RGB": {
+        "source": "230492fb994aaaee22175e0472477f783b8dce3a01cfeefd9661fb28e08ae171",
+        "spirv": "3ddd22a77bb6ee5485fafed129c8094b17ee76012e5c49d3beaba3b147877812",
+        "fp32": "df6549847f8c94e785d11d4d5d5f4fb58f55ab6a630b807d3e82def3e7a1aab7",
+        "fp16": "bbe91558f60a072de9d984a5b189d90664e1628d2390fce70154e402164fdac2"
+      },
+      "B-Surface": {
+        "source": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+        "spirv": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+        "fp32": "22817630c03563ab3d8894eb069d34ac565cd6d6d14f7541f55abd5f5363d7bd",
+        "fp16": "e4270ff39f713627e6a919b383c7d433fa5090fc410f84005129db60ce2834e9"
+      },
+      "B-Apply": {
+        "source": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+        "spirv": "54eb06f7052e6b453338d49df3a9ca4caf980c632c3e29b15357b9288a8217c2",
+        "fp32": "40712046d988b6c56012a5c96fc983f43d6a0f2c91bb56b437c477194c2104dc",
+        "fp16": "b2523d1a5aff64dc3960bd3cc47c44b63e413b9f5c144f21e89fea955c852156"
+      },
+      "B-RGB": {
+        "source": "0d68523cd229c21aaae56673f57f951c7eba34fa21ebfe5c84f4556935e9b384",
+        "spirv": "c76402c7e677b7382d6e0b04fe1f0990da3a363b1afb19dd89d9a1944642ce7e",
+        "fp32": "9439f1a79b9c7cc5b07e73a391ef640b50e92eb789d5b858b24e92a5cdcfcae1",
+        "fp16": "295c254db8f54ee5967519996b8cfbee5aade00d01893cd253fa1ba87f7e4c58"
+      },
+      "C-Surface": {
+        "source": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+        "spirv": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+        "fp32": "268a7d4b7cb97507b181c70e04781b7641afe4861652eae41ba507ec95da586e",
+        "fp16": "114bf11b104fdcddaf7edb3bacacb60a675e5bc6631ea32c39e07a89c7a09317"
+      },
+      "C-Apply": {
+        "source": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+        "spirv": "b437bdd63576e5e42671e30cd36b2385f96ee0769cb8561b5de8e4f469d9f54f",
+        "fp32": "0281d5fc475de1aef95c68d5d2a28dbfa2fb3764bffab1387f426c00cb778c85",
+        "fp16": "f7949e87130565ea96b7c7a0db99d86e07c577f4fcdae683f669f8e179078b56"
+      },
+      "C-RGB": {
+        "source": "f3f488a61f9596fb07d8dcb6ac874f7f115f4f7cb7c2d8d2ccaf7f8c5cc08b4e",
+        "spirv": "0ddfda2736ff25283ca4025a98141e377449e1a7f0b9638b582e78845938cb98",
+        "fp32": "22ca18dc8fd9545cc368a6301313037f38d6913e15e1e8b3bb50b165ec0deec9",
+        "fp16": "d3cfc3be2c9f3365789480853013c82ac1b0f3df9cf4d187697a03670f478860"
+      },
+      "D-Surface": {
+        "source": "b8882850a764939a0cd49d1c9f14773f5d25f150152137915e14ce3ec8e21c43",
+        "spirv": "96616414aac2abbede19e96660bccbc95145e0f711faf862539029c4ed01b56e",
+        "fp32": "78bcf97380ece567910adebd832083da83eaeaaf2b90bf133fc4c52f5dc0464d",
+        "fp16": "2514a709f3bd6ddbea489fbc9bfec31b000e06f9d4dfd736fdf0018f4997d11c"
+      },
+      "D-Apply": {
+        "source": "b8882850a764939a0cd49d1c9f14773f5d25f150152137915e14ce3ec8e21c43",
+        "spirv": "7a2d6ff20cbba05a30ffb041fec439851bf004faeb5bac4f06f411f0ea9756c5",
+        "fp32": "60194a21e02d29ee9907c8ece0f8c29b4d145b0fd5c4e174b4c3045da9e16647",
+        "fp16": "80dbd1db70066a48a85b52cb758735ec4325c9af727ea95d300bb8e7cc07e728"
+      },
+      "D-RGB": {
+        "source": "34740c68e2ede113bf2d9ff87a7296be4b954b036ffa786c64067defb14aede8",
+        "spirv": "2ffafea2fea7b7e3482eda2f832a732cd702648de4b8cb94d35fb7fda5cb96ff",
+        "fp32": "a507d2a1d7a95686a5688dbea0251365be4d9b5ff53e88e344718f448fa5a252",
+        "fp16": "a18ae40540b2878991a7786f73d8a973f6248948f065fcbd174877fb54029e93"
+      }
+    },
+    "inputs": {
+      "F": "21e29c9702d8cac7de7f433753e6132b9c96ff1b4b21d265e25a8c2c799b699c",
+      "C": "b519a3e05bd273cdef8cc5045339ddb29714816e23d7b89199dc08d29f6f27dc",
+      "U": "8a62f670d25ab2fca9ce59f04be2780aa13e4e9e33ed626cb45e7ae54fdc64d2",
+      "masks": "c9d6e730d631d8b71ca4490790019d653bb44b577a5f437324c899f6d58afd32"
+    },
+    "runtime": {
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "store": "RGBA32F"
+    },
+    "clean": {
+      "source": "2ee20abaf9370968b29db18da3530993a58c9727cc3e33bcfb887228e2fe923d",
+      "spirv": "878d98abc34f2fd9e6e082a2468c080584b051e2d5153c3de111f5382988be61",
+      "fp32": "e4ec76b388fe9b1a3279859bbc58e6b66c6d812c44614d7acadbf1bf28db11d3",
+      "fp16": "5247b4e55f73206d07ce524887ccc29e6f801381590db5f2743bf758ce0c9297"
+    }
+  },
+  "figure": "e989499efef5bfa28b86a8622cd5edb35e041906c2c2e66dcfb0d2ee8a5c816a",
+  "profiles": "08eaf29857364131c01554041c1c67a32e07fae229c6cb9aaa7d7c0bb8ebce7d",
+  "archivedOriginal": 0,
+  "archivedStrict": 0,
+  "gates": "97c2a68daf4d316ee5d1c58f2d2a7a4c597149b633ba323ca024e4e4115e7585",
+  "trialOriginal": 5,
+  "rawAccepted": 5,
+  "csv": "3c79f00e7bb440c71ead0d70fad800029009c16c2a6e5cd0051090ca9f1d5f56"
+}
