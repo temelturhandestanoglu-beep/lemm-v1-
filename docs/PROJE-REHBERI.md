@@ -2,11 +2,29 @@
 
 [Geliştirme sırası, kaynaklar ve araştırmalar](../DAL-ENVANTERI.md#çalışma-dizini) · [Oyun analizleri](../evidence/README.md)
 
-## Güncel temel · 2.1.22
+## Güncel yayın · 2.1.20
+
+[Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.20) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.20) · [15 test işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52145065267) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52162654903)
+
+`kaynak/2.1.20` ve `lemmylevni-2.1.20` aynı [`ad0e36ff6a0ab158e46c557c46843413590fe635`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ad0e36ff6a0ab158e46c557c46843413590fe635) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.20`. Test 3 üzerine dört Fast Pass yöntemi getirildi. Temiz kurulum standart Small ve Gerçek geçişlerle başlar. Sade V3, Ekstrapolasyon ve eski profiller korunur. Ortak Hızlı menüde yoktur.
+
+[Kurulum](../README.md#kurulum) · [Ayarlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/lemmylevni/OKU.md) · [Test raporu](../evidence/2.1.20/README.md) · [Mochizuki hotfix kapsamı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/evidence/2.1.20/mochi/README.md)
+
+`MochizukiRenoPassesMode=0` gerçek geçişleri seçer. Hızlı modda önce `MochizukiRenoFastUseExtrapolation` okunur. Açıkken Ekstrapolasyon kullanılır. Kapalıyken `MochizukiRenoFastVariant` anahtarının 0–4 değerleri sırasıyla Sade, Geri besleme, Karma, Düzenleme gücü ve Dönüşümlü seçer. Bu anahtar yalnız ana uygulamadadır. Eski profilin `MochizukiRenoFastMethod` değeri yöntemi kendiliğinden değiştirmez. Temel ve gelişmiş menüler aynı seçiciyi kullanır.
+
+[İki menünün testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/tests/lemmylevni2/nr_menu218.py) · [Profil geçişleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/tests/lemmylevni2/profile218.py) · [Görüntü koruma denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/tests/lemmylevni2/visual220.py)
+
+[Yayın notları ve çalışma kayıtları](arsiv/2026-12-30/README.md) · [2.1.20 kurulum ZIP’i](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-2.1.20/Lemmylevni-2.1.20-Tam-Kurulum.zip)
+
+<a name="güncel-temel--2122"></a>
+
+## 2.1.22 · Yeni sürümün kod tabanı
+
+Yeni sürüm [2.1.22 kaynak kodu](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/63312fbb6eed0e4ce8f803119dc171c88f5ac9be) üzerinde geliştiriliyor. [2.1.20](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/ad0e36ff6a0ab158e46c557c46843413590fe635) kararlılık karşılaştırması ve geri dönüş için korunuyor. [Yayın değişikliği ve test bağımlılıkları](arsiv/2026-12-30/BAKIM.md)
 
 [Doğrulama raporu](../evidence/2.1.22/README.md) · [GitHub geçmişi](../evidence/2.1.22/GITHUB-GECMISI.md) · [Kurulum ve ayarlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/63312fbb6eed0e4ce8f803119dc171c88f5ac9be/lemmylevni/OKU.md)
 
-[2.1.22 sürümü](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.22) · [Sabit kaynak `kaynak/2.1.22`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.22) · [Etiket `lemmylevni-2.1.22`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.22)
+[2.1.22 arşiv notları](../docs/arsiv/2026-12-30/notlar/2.1.22.md) · [Sabit kaynak `kaynak/2.1.22`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.22) · [Etiket `lemmylevni-2.1.22`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/lemmylevni-2.1.22)
 
 Ürün kaydı [`63312fbb6eed0e4ce8f803119dc171c88f5ac9be`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/63312fbb6eed0e4ce8f803119dc171c88f5ac9be)
 
@@ -18,7 +36,7 @@ Temiz kurulum standart Small ve tek gerçek geçişle başlar. Sade ve Ekstrapol
 
 ## Tarihsel kayıt · 2.1.21
 
-[Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.21) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.21) · [15 test işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52257634392) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52271901720)
+[2.1.21 arşiv notları](../docs/arsiv/2026-12-30/notlar/2.1.21.md) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.21) · [15 test işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52257634392) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52271901720)
 
 `kaynak/2.1.21` ve `lemmylevni-2.1.21` aynı [`9532cdcd5d791e10b106ff6b1c886a3a044bd35a`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/9532cdcd5d791e10b106ff6b1c886a3a044bd35a) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.21`. Temiz kurulum standart Small, tek gerçek geçiş ve Orijinal profil ile başlar. Yedi geçiş yöntemi korunur. Üç yeni görüntü seçeneği kapalıdır.
 
@@ -27,18 +45,6 @@ Temiz kurulum standart Small ve tek gerçek geçişle başlar. Sade ve Ekstrapol
 Görüntü profili elle girilen değerlerin bir kopyasını değiştirir. Orijinal ve %0 profil gücü bağımsız korumaları kapatmaz. Çift taraflı hale koruması gerçekten etkinleştiğinde eski parlak kenar filtresi aynı karede atlanır. Sade V3 korunur. V4 denemeleri pakete alınmadı.
 
 Windows denetimleri 2.1.19’u model ve karşılaştırma kaynağı olarak kullanır. [2.1.20’den doğrudan yükseltme ve kaldırma](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/9532cdcd5d791e10b106ff6b1c886a3a044bd35a/tests/lemmylevni2/upgrade220_221.ps1) ayrıca sınanır. Yayın, test edilen ZIP’i bağımsız kurulumla dosya dosya karşılaştırır. CPU, WARP ve yazılımsal Vulkan sonuçları fiziksel kartta oyun içi görüntü, FPS veya gecikme ölçümü sağlamaz.
-
-## Önceki temel · 2.1.20
-
-[Ana paket](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-2.1.20) · [Sabit kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/2.1.20) · [15 test işi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52145065267) · [Yayın denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52162654903)
-
-`kaynak/2.1.20` ve `lemmylevni-2.1.20` aynı [`ad0e36ff6a0ab158e46c557c46843413590fe635`](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/ad0e36ff6a0ab158e46c557c46843413590fe635) kaydına bağlıdır. Geliştirme dalı `work/lemmylevni-2.1.20`. Test 3 üzerine dört Fast Pass yöntemi getirildi. Temiz kurulum standart Small ve Gerçek geçişlerle başlar. Sade V3, Ekstrapolasyon ve eski profiller korunur. Ortak Hızlı menüde yoktur.
-
-[Kurulum](../README.md#kurulum) · [Ayarlar](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/lemmylevni/OKU.md) · [Test raporu](../evidence/2.1.20/README.md) · [Mochizuki hotfix kapsamı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/evidence/2.1.20/mochi/README.md)
-
-`MochizukiRenoPassesMode=0` gerçek geçişleri seçer. Hızlı modda önce `MochizukiRenoFastUseExtrapolation` okunur. Açıkken Ekstrapolasyon kullanılır. Kapalıyken `MochizukiRenoFastVariant` anahtarının 0–4 değerleri sırasıyla Sade, Geri besleme, Karma, Düzenleme gücü ve Dönüşümlü seçer. Bu anahtar yalnız ana uygulamadadır. Eski profilin `MochizukiRenoFastMethod` değeri yöntemi kendiliğinden değiştirmez. Temel ve gelişmiş menüler aynı seçiciyi kullanır.
-
-[İki menünün testi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/tests/lemmylevni2/nr_menu218.py) · [Profil geçişleri](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/tests/lemmylevni2/profile218.py) · [Görüntü koruma denetimi](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/ad0e36ff6a0ab158e46c557c46843413590fe635/tests/lemmylevni2/visual220.py)
 
 ## 2.1.19
 
