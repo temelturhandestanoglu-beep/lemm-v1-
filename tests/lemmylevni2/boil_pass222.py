@@ -81,6 +81,7 @@ struct BoilFilter {
     }
     ~BoilFilter() {++destroyed;}
     void Idle() {Invalidate();}
+    void DiscardRecording(ID3D12CommandList*) {Invalidate();}
     void Invalidate() {invalid=true;}
     void Submitted(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c) {
         assert(tracked && q==&queue && n==1 && c && *c==&list);

@@ -396,6 +396,17 @@ std::string LocalVram(LUID luid) { return VramUsage(luid); }
 bool Exiting() { return DlssNr::Backend::MochizukiCut::g_exiting.load(std::memory_order_acquire); }
 ID3D12CommandQueue* AcquireConfirmedRenderQueue() { return s_confirmedRenderQueue.Get(); }
 void UpdateConfirmedRenderQueue(ID3D12CommandQueue* q) { SetConfirmedRenderQueueInternal(q); }
+
+// Never take frameMutex from a list callback. The SR host and these passes live for the process.
+// While the backend cancels this job a new recording cannot be admitted.
+void DiscardRecording(ID3D12CommandList* list)
+{
+    boil->DiscardRecording(list);
+    person->DiscardRecording(list);
+    stabilizer->Invalidate();
+    edgeGuard->Invalidate();
+    historyBreak.store(true, std::memory_order_release);
+}
 bool EnsureSubmissionHook(ID3D12CommandQueue* q)
 {
     if (!q)
@@ -882,6 +893,25 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     }
     const bool dynamicResolution =
         mochizuki && Config::Instance()->MochizukiDynamicResolution.value_or_default() != "exact";
+    params->Get(NVSDK_NGX_Parameter_Reset, &reset);
+    f.reset = reset != 0;
+    const auto& cfg = *Config::Instance();
+    const bool jitteredMotion = cfg.JitterCancellation.has_value()
+                                    ? cfg.JitterCancellation.value()
+                                    : haveFlags && (flags & NVSDK_NGX_DLSS_Feature_Flags_MVJittered) != 0;
+    if (!jitteredMotion)
+    {
+        params->Get(NVSDK_NGX_Parameter_Jitter_Offset_X, &f.jitterX);
+        params->Get(NVSDK_NGX_Parameter_Jitter_Offset_Y, &f.jitterY);
+    }
+    // A duplicate is not a game frame. Recognize it before advancing continuity, timers,
+    // mask state or the descriptor ring used by a foveated input.
+    auto* sr = static_cast<DlssNr::Backend::MochizukiBackend*>(b);
+    if (sr->PendingDuplicate(cmd, f))
+    {
+        --runSerial;
+        return true;
+    }
     constexpr float sessionScale = 1.f;
     constexpr float requestedScale = sessionScale;
     // What the gate settles on: the render subrect, or with mochizuki's dynamic resolution the colour allocation.
@@ -1144,7 +1174,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // history (the runtime restarts it too).
     static UINT subrectWidth = 0, subrectHeight = 0;
     const bool changedSubrect = dynamicResolution && (subrectWidth != f.width || subrectHeight != f.height);
-    params->Get(NVSDK_NGX_Parameter_Reset, &reset);
     f.reset = reset != 0 || continuity.reset || changedSubrect;
     f.subrectOnly = changedSubrect && subrectWidth && subrectHeight && !afterUpscale && !keyChanged && !resetNext &&
                     !reset && !continuity.reset;
@@ -1155,15 +1184,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     subrectWidth = f.width;
     subrectHeight = f.height;
     f.depthInverted = (flags & NVSDK_NGX_DLSS_Feature_Flags_DepthInverted) != 0;
-    const auto& cfg = *Config::Instance();
-    const bool jitteredMotion = cfg.JitterCancellation.has_value()
-                                    ? cfg.JitterCancellation.value()
-                                    : haveFlags && (flags & NVSDK_NGX_DLSS_Feature_Flags_MVJittered) != 0;
-    if (!jitteredMotion)
-    {
-        params->Get(NVSDK_NGX_Parameter_Jitter_Offset_X, &f.jitterX);
-        params->Get(NVSDK_NGX_Parameter_Jitter_Offset_Y, &f.jitterY);
-    }
     if (afterUpscale)
         f.colourState = cfg.OutputResourceBarrier.has_value()
                             ? static_cast<D3D12_RESOURCE_STATES>(cfg.OutputResourceBarrier.value())
@@ -1296,7 +1316,9 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // The warp has no corresponding depth transform. Only pass a native, aligned guide.
     AmdPreSr::Frame in = f, source = f;
     source.depth = nullptr;
-    if (foveated)
+    // Do not write a new warp into textures referenced by a still unsubmitted list.
+    const bool heldGrid = foveated && sr->PendingGameList();
+    if (foveated && !heldGrid)
     {
         AmdPreSr::Foveation::Passes::Options o;
         o.allocWidth = fixedGrid.workWidth;
@@ -1327,7 +1349,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             LOG_ERROR("AMD pre-SR: foveated NR off for this session: {}", e.what());
         }
     }
-    else
+    else if (!sr->PendingGameList())
         foveation->Idle();
     if (mochizuki && in.depth)
     {
@@ -1344,6 +1366,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     in.dualHaloApplied = &dualHaloApplied;
     bool duplicate = false;
     in.duplicateEvaluation = &duplicate;
+    if (in.colour != f.colour)
+        in.evaluationInput = &f;
     // #503 samples the game's original guides after NR. A guessed/padded render extent, warped
     // input, stale crop or reset cannot seed it. Keep the runtime's own depth routing unchanged.
     bool ghost503Ready = false;
@@ -1355,7 +1379,24 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if (!continuity.keep || in.continuityCrop)
     {
         DlssNr::Perf212::Scope record212(DlssNr::Perf212::Stage::Record);
-        replacement = b->Record(cmd, in, s);
+        if (!heldGrid)
+            replacement = b->Record(cmd, in, s);
+    }
+    if (duplicate)
+    {
+        // The pending job still owns the answer. This call is neither a new input nor an idle frame.
+        // Close any timestamp opened above, without consuming another GPU sample or publishing status.
+        if (neuralTimer)
+            neuralTimer->End(cmd);
+        --runSerial;
+        return true;
+    }
+    // A real gap invalidates temporal data. It is not permission to retire pending textures.
+    const bool preserveRecording = !replacement && sr->PendingGameList();
+    if (heldGrid)
+    {
+        foveationJitter = false;
+        historyBreak.store(true, std::memory_order_release);
     }
     const char* missingReason = continuity.keep && !in.continuityCrop ? "warp" : "backend-no-result";
     if (replacement && in.colour != f.colour)
@@ -1388,6 +1429,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         if (const auto report = person->DiagnosticReport(); !report.empty())
             LOG_INFO("{}", report);
     }
+    else if (preserveRecording)
+        person->Invalidate();
     else
         person->Idle();
     // Filter the restored grid once, after the person mask and before any optional residual smoothing.
@@ -1416,7 +1459,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     const float stabilizerStrength = cfg.MochizukiStabilizerStrength.value_or_default();
     if (ghost503Enabled)
         DlssNr::Status222::monitor.Cover(statusTicket, false, boil->LastCompleted());
-    if (!duplicate && (bench || DlssNr::Status222::monitor.Wanted()))
+    if (bench || DlssNr::Status222::monitor.Wanted())
     {
         using namespace DlssNr::Status222;
         Sample entry { afterUpscale ? Path::After : Path::Before, f.width, f.height, replacement != nullptr,
@@ -1434,7 +1477,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         if (replacement && mochizuki)
         {
             // StartBackend installs only Mochizuki. SR records a split list and submits it later.
-            static_cast<DlssNr::Backend::MochizukiBackend*>(b)->ObserveRecord(cmd, view, bench);
+            sr->ObserveRecord(cmd, view, bench);
         }
         else
         {
@@ -1474,6 +1517,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             LOG_ERROR("AMD pre-SR: residual stabilizer off for this session: {}", e.what());
         }
     }
+    else if (preserveRecording)
+        stabilizer->Invalidate();
     else
         stabilizer->Idle();
     // Compare the restored render grid, never the foveated network input, with the actual NR output.
@@ -1498,6 +1543,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             LOG_ERROR("NR bright edge guard off for this session: {}", e.what());
         }
     }
+    else if (preserveRecording)
+        edgeGuard->Invalidate();
     else
         edgeGuard->Idle();
     bool measured = false;

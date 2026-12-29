@@ -83,6 +83,14 @@ class MochizukiBackend final : public Host
         float jitterX = 0.f, jitterY = 0.f;
         ULONGLONG tick = 0;     // GetTickCount64 when it was recorded
         ULONGLONG interval = 0; // from the frame before it, 0 when unknown
+
+        bool Matches(const AmdPreSr::Frame& input, ULONGLONG elapsed) const noexcept
+        {
+            const bool jittered = input.jitterX != 0.f || input.jitterY != 0.f;
+            return !input.reset && input.colour == colour && input.width == width && input.height == height &&
+                   input.jitterX == jitterX && input.jitterY == jitterY &&
+                   (jittered || (interval && elapsed * 2 < interval));
+        }
     } lastFrame;
     bool repeatLogged = false;
     bool boundaryLogged = false;
@@ -120,6 +128,18 @@ class MochizukiBackend final : public Host
 
     ID3D12Resource* Record(ID3D12GraphicsCommandList*, const AmdPreSr::Frame&, const AmdPreSr::Settings&) override;
     bool CanKeepNetwork(ID3D12CommandQueue*) override;
+    bool PendingGameList() const noexcept { return pendingList.load(std::memory_order_acquire) != nullptr; }
+    // Query only a live reservation. A concurrent submission falls back to Record's ordinary recheck.
+    bool PendingDuplicate(ID3D12CommandList* list, const AmdPreSr::Frame& input) const
+    {
+        if (!PendingGameList())
+            return false;
+        std::unique_lock lock(jobMutex, std::try_to_lock);
+        // FinishRecord publishes lastFrame under this mutex. A new frame cannot overwrite it until
+        // the pending job is retired or cancelled under the same mutex.
+        return lock && pendingJobInfo.job && pendingJobInfo.cmd && pendingJobInfo.reservation &&
+               (pendingJobInfo.cmd == list || lastFrame.Matches(input, GetTickCount64() - lastFrame.tick));
+    }
     // Set by the synchronous Record on this thread only. An older status snapshot or a
     // different game's Present path must not classify an ordinary refusal as startup.
     inline static thread_local bool waitingForBuild = false;

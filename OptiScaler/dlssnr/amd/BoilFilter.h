@@ -305,6 +305,24 @@ class BoilFilter
         }
     }
 
+    // Only the backend's successful proxy Reset or final Release proves a pending list was discarded.
+    // Claim exactly as Submitted does. A submit, failed Signal or queue change already owns its slot.
+    void DiscardRecording(ID3D12CommandList* list) noexcept
+    {
+        void* expected = list;
+        if (!list || !pending.compare_exchange_strong(expected, this, std::memory_order_acq_rel))
+            return;
+        Invalidate();
+        // No GPU work consumed this descriptor set or advanced the fence. Do not skip the free slot
+        // and wrap into a set still in flight. Older submitted work must still retire before resize.
+        set = static_cast<UINT>(submitted % kSets);
+        if (lastGhostUse > submitted)
+            lastGhostUse = submitted;
+        if (lastBoilUse > submitted)
+            lastBoilUse = submitted;
+        pending.store(nullptr, std::memory_order_release);
+    }
+
     UINT64 LastCompleted() const noexcept { return observedFence; }
     UINT64 GhostTicket() const noexcept { return usedGhost ? lastGhostUse : 0; }
     bool GhostActive() const { return usedGhost; }

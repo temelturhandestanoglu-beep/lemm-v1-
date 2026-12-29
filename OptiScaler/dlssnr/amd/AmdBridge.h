@@ -30,6 +30,8 @@ bool After(ID3D12GraphicsCommandList*, NVSDK_NGX_Parameter*, ID3D12CommandQueue*
 void Restore(NVSDK_NGX_Parameter*);
 bool HasReplacement(NVSDK_NGX_Parameter*);
 void InvalidateHistory();
+// Backend callback for a game list conclusively discarded without submission.
+void DiscardRecording(ID3D12CommandList* list);
 // Person protection's state and its worker's (model loaded, CPU time of the last mask), for the menu.
 std::string PersonStatus();
 Person::Availability PersonAvailability(int model, unsigned faceSize);

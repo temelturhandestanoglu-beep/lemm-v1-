@@ -57,7 +57,8 @@ class Partition
         {
             Free,
             Recorded,
-            Submitted
+            Submitted,
+            Unsignalled
         } state = Free;
         Resource readback;
         ID3D12CommandList* list = nullptr; // compared only, never dereferenced
@@ -212,6 +213,8 @@ class Partition
         if (!fence)
             return;
         const UINT64 completed = fence->GetCompletedValue();
+        if (completed == UINT64_MAX)
+            return; // A removed device has no completion proof.
         Capture* newest = nullptr;
         std::vector<Capture*> done;
         for (auto& c : captures)
@@ -219,7 +222,7 @@ class Partition
             bool finished = c.state == Capture::Submitted && completed >= c.fence;
             // A list never seen at submission (a layer wrapping the game's lists): its capture writes the frame
             // number last, so once that reached the readback the copy has.
-            if (c.state == Capture::Recorded && frame > c.frame + 2)
+            if ((c.state == Capture::Recorded || c.state == Capture::Unsignalled) && frame > c.frame + 2)
             {
                 float* marker = nullptr;
                 D3D12_RANGE range { kCapture * 4, (kCapture + 1) * 4 };
@@ -229,8 +232,6 @@ class Partition
                     D3D12_RANGE none {};
                     c.readback->Unmap(0, &none);
                 }
-                if (!finished && frame > c.frame + 120)
-                    c.state = Capture::Free; // the list was dropped unexecuted
             }
             if (!finished)
                 continue;
@@ -555,6 +556,16 @@ class Partition
         }
     }
 
+    // The backend still owns the exact job. A submitted readback remains protected by its fence.
+    void DiscardRecording(ID3D12CommandList* list)
+    {
+        Invalidate();
+        std::lock_guard lock(captureMutex);
+        for (auto& cap : captures)
+            if (cap.state == Capture::Recorded && cap.list == list)
+                cap.state = Capture::Free;
+    }
+
     // After the game's lists were handed to the queue: a capture recorded on one of them is read back once the
     // fence signalled here has passed. Any thread.
     void Submitted(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists)
@@ -567,7 +578,11 @@ class Partition
                     if (lists[i] == cap.list)
                     {
                         if (!signal && FAILED(q->Signal(fence.Get(), fenceValue + 1)))
-                            return;
+                        {
+                            // Already handed to the GPU. A later reset of the same proxy cannot free it.
+                            cap.state = Capture::Unsignalled;
+                            break;
+                        }
                         signal = true;
                         cap.state = Capture::Submitted;
                         cap.fence = fenceValue + 1;

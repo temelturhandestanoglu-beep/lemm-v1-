@@ -9,6 +9,8 @@ end = src.index('    // Crucially before EnsureSession:', begin)
 gate = src[begin:end]
 assert not any(op in gate for op in ('CancelUnsubmitted', 'Retire(', 'Sleep(', 'WaitFor', 'yield(', 'while ('))
 
+header = (Path(__file__).resolve().parents[2]/'OptiScaler/dlssnr/backend/MochizukiBackend.h').read_text()
+matches = header[header.index('        bool Matches('):header.index('    } lastFrame;')]
 cpp = r'''
 #include <atomic>
 #include <cassert>
@@ -25,9 +27,13 @@ struct Frame {
     float jitterX=.25f, jitterY=.5f;
     bool reset=false;
     bool* duplicateEvaluation=nullptr;
+    const Frame* evaluationInput=nullptr;
 };
+namespace AmdPreSr {using ::Frame;}
 struct Harness {
-    struct LastFrame : Frame { ULONGLONG tick=100, interval=17; } lastFrame;
+    struct LastFrame : Frame { ULONGLONG tick=100, interval=17;
+''' + matches + r'''
+    } lastFrame;
     Harness() {lastFrame.colour=&first;}
     struct { void *job=&first; ID3D12CommandList *cmd=&previous; } pendingJobInfo;
     std::mutex jobMutex;

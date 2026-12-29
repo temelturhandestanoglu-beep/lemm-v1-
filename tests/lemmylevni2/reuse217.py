@@ -28,6 +28,7 @@ cpp = r"""
 #include "../Status222.h"
 #include "../../misc/Benchmark222.h"
 namespace Status222=DlssNr::Status222;
+namespace DlssNr::AmdBridge { void DiscardRecording(void*){} }
 #include <cassert>
 #include <cstring>
 #include <memory>

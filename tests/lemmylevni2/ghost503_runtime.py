@@ -21,7 +21,8 @@ def cut(text, start, end):
 assert host.index('api->table.PrepareFrame(') < host.index('*frame.ghost503Ready =') < host.index(
     'return RecordProducer(cmd, job.handle')
 assert runtime.index('job->private_output = s->result;') < runtime.index('job->current_silver =')
-assert 'if (!duplicate && (bench || DlssNr::Status222::monitor.Wanted()))' in bridge
+assert bridge.index('replacement = b->Record(') < bridge.index('    if (duplicate)') < bridge.index(
+    'person->Record(') < bridge.index('if (bench || DlssNr::Status222::monitor.Wanted())')
 assert bridge.index('in.ghost503Ready =') < bridge.index('replacement = b->Record(') < bridge.index('boil->Record(')
 assert present.index('cmd->CopyResource(depth.Get(), realDepth);') < present.index('in.ghost503Ready =') < present.index(
     'result = mochizuki->Record(') < present.index('boil.Record(')

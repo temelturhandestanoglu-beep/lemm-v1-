@@ -112,6 +112,12 @@ class BoilPass
             pass->Submitted(queue, count, lists);
     }
 
+    void DiscardRecording(ID3D12CommandList* list) noexcept
+    {
+        if (auto* pass = published.load(std::memory_order_acquire))
+            pass->DiscardRecording(list);
+    }
+
     // May arrive on another thread in the SR bridge. Present serializes all access.
     void Invalidate()
     {

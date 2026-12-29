@@ -1081,12 +1081,9 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
         // A second Evaluate of that same frame on another list (NBA 2K27, ~5 ms later) keeps the history: the next
         // frame follows the pending one. Same colour, extent and jitter, and, when the game hands no jitter, well
         // inside one frame interval; anything else may be a new frame and resets as before.
-        const LastFrame& lf = lastFrame;
-        const bool jittered = frame.jitterX != 0.f || frame.jitterY != 0.f;
-        const ULONGLONG elapsed = GetTickCount64() - lf.tick;
-        const bool sameFrame = !frame.reset && frame.colour == lf.colour && frame.width == lf.width &&
-                               frame.height == lf.height && frame.jitterX == lf.jitterX &&
-                               frame.jitterY == lf.jitterY && (jittered || (lf.interval && elapsed * 2 < lf.interval));
+        const ULONGLONG elapsed = GetTickCount64() - lastFrame.tick;
+        const bool sameFrame = pendingCmd && lastFrame.Matches(frame.evaluationInput ? *frame.evaluationInput : frame,
+                                                              elapsed);
         if (sameFrame)
         {
             if (frame.duplicateEvaluation)
@@ -1182,11 +1179,12 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     fi.frame_id = ++frameId;
     {
         const ULONGLONG now = GetTickCount64();
-        lastFrame = { frame.colour,
-                      frame.width,
-                      frame.height,
-                      frame.jitterX,
-                      frame.jitterY,
+        const auto& input = frame.evaluationInput ? *frame.evaluationInput : frame;
+        lastFrame = { input.colour,
+                      input.width,
+                      input.height,
+                      input.jitterX,
+                      input.jitterY,
                       now,
                       lastFrame.tick ? now - lastFrame.tick : 0 };
     }
@@ -1800,6 +1798,7 @@ void MochizukiBackend::ListRecycled(ID3D12CommandList* list)
     if (jobSession && cancel)
         cancel(jobSession, job);
     MochizukiCut::ClearPendingEnqueueIf(list, job);
+    DlssNr::AmdBridge::DiscardRecording(list);
     // The cancelled frame took a frame id, so the next frame would otherwise pass as continuous with it.
     if (jobSession && resetHistory)
         resetHistory(jobSession);

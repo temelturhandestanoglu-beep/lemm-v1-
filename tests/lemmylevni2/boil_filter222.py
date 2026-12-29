@@ -64,7 +64,8 @@ struct Filter {
     Ref<Fence> textures[6];
     std::atomic<bool> invalid{false};
     unsigned idle=0;
-    UINT64 lastGhostUse=0;
+    UINT64 lastGhostUse=0, lastBoilUse=0;
+    unsigned set=0;
     bool trackSubmission=true, usedGhost=false, usedHistory503=false;
     struct Ghost { bool set=false; bool allocated() const {return set;} void Retire(){set=false;} } ghost;
 """ + extract('    UINT64 submitted = 0;', '    float jitterX') + extract(
@@ -141,3 +142,73 @@ with tempfile.TemporaryDirectory() as tmp:
                    input=source, text=True, check=True)
     subprocess.run([exe], check=True)
 print('PASS BoilFilter source, 1000 queue submissions, delayed and rejected signals, ownership and surface checks')
+# Exercise the producer, both proxy discard paths and the post-filter as one chain.
+# Only the driver, timer, face worker and model inference are doubles.
+import os
+import sys
+
+here = Path(__file__).resolve().parents[1] / 'lab222'
+sys.path.insert(0, str(here))
+from ghost_cost import probe
+code = probe(False).split('constexpr auto rgba=')[0].replace(
+    'struct ID3D12CommandQueue {', 'struct ID3D12CommandQueue { void AddRef(){} void Release(){}')
+nr = root / 'OptiScaler/dlssnr'
+def read(path):
+    return (nr / path).read_text(encoding='utf-8-sig')
+
+def cut(text, first, stop):
+    pos = text.index(first)
+    return text[pos:text.index(stop, pos)]
+
+def function(text, signature, indent=''):
+    start = text.index(signature)
+    return text[start:text.index('\n' + indent + '}', start)+len(indent)+2]
+
+backend = read('backend/MochizukiBackend.cpp')
+header = read('backend/MochizukiBackend.h')
+bridge = read('amd/AmdBridge.cpp')
+proxy = read('submission/CommandListProxy.h')
+cut_api = read('backend/MochizukiEvaluateCut.h')
+person = read('person/PersonPartition.h')
+post = read('amd/BoilPass.h')
+test = (here / 'filter_chain.cpp').read_text(encoding='utf-8')
+parts = {
+    'driver': code,
+    'boil': cut(post,'class BoilPass','} // namespace AmdPreSr'),
+    'notify': function(proxy,'    void NotifyRecycled()', '    '),
+    'release': function(proxy,'    ULONG STDMETHODCALLTYPE Release()', '    '),
+    'reset': function(proxy,'    HRESULT STDMETHODCALLTYPE Reset(', '    '),
+    'pending': cut(header, '    struct PendingJobInfo', '    // mochizuki\'s guides'),
+    'last': cut(header,'    struct LastFrame','    bool boundaryLogged'),
+    'reservation': cut(cut_api,'using EnqueueNetworkFn', 'inline void BetweenThunk') +
+                   function(cut_api,'inline uint64_t SetPendingEnqueue('),
+    'route': cut(backend,'    // A backend with its own lists', '\n}'),
+    'gate': cut(backend,'    bool previousPending = false;', '    // Crucially before EnsureSession:'),
+    'identity': cut(backend, '    fi.frame_id = ++frameId;', '    fi.command_list = cmd;'),
+    'finish': function(backend,'ID3D12Resource* MochizukiBackend::FinishRecord('),
+    'retire': function(backend,'void MochizukiBackend::Submitted('),
+    'recycle': function(backend,'void MochizukiBackend::OnListRecycled(') +
+               function(backend,'void MochizukiBackend::ListRecycled('),
+    'person': cut(person,'    struct Capture\n','    Microsoft::WRL::ComPtr<ID3D12Device>'),
+    'personSubmit': function(person, '    void Submitted(', '    '),
+    'personDiscard': function(person,'    void DiscardRecording(', '    ') if 'void DiscardRecording(' in person else '',
+    'discard': function(bridge,'void DiscardRecording(') if 'void DiscardRecording(' in bridge else '',
+    'submit': cut(bridge,'    if (b && person)\n', '\n}'),
+    'probe': cut(header, '    bool PendingGameList()', '    // Set by the synchronous Record'),
+    'recognize': cut(bridge,'    if (sr->PendingDuplicate(cmd, f))', '    constexpr float sessionScale ='),
+    'record': cut(bridge,'    if (!continuity.keep || in.continuityCrop)', '    const char* missingReason ='),
+    'post': cut(bridge,'    uint64_t personMaskUntil = 0;', '    if (ghost503Enabled)\n        DlssNr::Status222::monitor.Cover'),
+    'stable': cut(bridge, '    const float stabilizerThreshold = cfg.', '    // Compare the restored render grid'),
+}
+for key, body in parts.items():
+    assert test.count('@'+key+'@') == 1, key
+    test = test.replace('@'+key+'@', body)
+with tempfile.TemporaryDirectory() as tmp:
+    exe = Path(tmp) / 'filter-chain'
+    cpp = Path(tmp) / 'generated.cpp'
+    cpp.write_text(test, encoding='utf-8')
+    subprocess.run(['g++','-std=c++20','-O1','-ffast-math','-pthread','-Wall','-Wextra','-Werror','-no-pie',
+                    '-fsanitize=address,undefined','-fno-sanitize-recover=all','-I',str(nr),str(cpp),'-o',str(exe)],
+                   check=True)
+    seed = int(os.environ.get('LEMMY_AUDIT_SEED') or '222')
+    subprocess.run([exe, str(seed)], cwd=tmp, check=True)
