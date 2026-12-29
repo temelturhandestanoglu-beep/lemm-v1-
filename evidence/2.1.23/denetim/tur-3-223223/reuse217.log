@@ -1,0 +1,3 @@
+PASS recycled SR lists invalidate only the pending measurement and matching status
+PASS SR submitted vs recorded, ten source, diagnostic, retire and generation cases
+PASS reuse217: 57344 recordings, 2 uni modes, all 7 periods, 4K motion, crop/guide resets and failed jobs

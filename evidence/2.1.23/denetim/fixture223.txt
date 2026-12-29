@@ -1,0 +1,134 @@
+CPU Vulkan hlsl runner 7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f
+PASS halo210 64 dark/light/dark, real line, colour, alpha
+PASS halo210 128 dark/light/dark, real line, colour, alpha
+PASS halo210 8 dark/light/dark, real line, colour, alpha
+PASS helmet 64 0 mean excess 0.375 to 0.01401356
+PASS helmet 64 1 mean excess 0.375 to 0.0146845225
+PASS helmet 64 2 mean excess 0.28026164 to 0.07034259
+PASS helmet 64 3 mean excess 0.282282 to 0.14802267
+PASS helmet 8 0 mean excess 46.0 to 2.3972287
+PASS helmet 8 1 mean excess 46.0 to 2.4064665
+PASS helmet 8 2 mean excess 26.905117 to 7.4195347
+PASS helmet 8 3 mean excess 27.099072 to 14.66357
+PASS halo211 64 24 surfaces, worst remaining lift 0.46875
+PASS halo211 128 24 surfaces, worst remaining lift 0.46875
+PASS halo211 256 24 surfaces, worst remaining lift 0.4444444477558136
+8 outline 0: above both sides, 99% 2.5 codes, with the older filter 37.5
+8 light 0: above both sides, 99% 9.9 codes, with the older filter 37.5
+8 outline 1: above both sides, 99% 5.1 codes, with the older filter 41.5
+8 light 1: above both sides, 99% 10.1 codes, with the older filter 41.5
+8 outline 2: above both sides, 99% 2.9 codes, with the older filter 34.6
+8 light 2: above both sides, 99% 10.0 codes, with the older filter 34.6
+8 outline 3: above both sides, 99% 4.6 codes, with the older filter 34.6
+8 light 3: above both sides, 99% 15.8 codes, with the older filter 34.6
+8 texture: 0.01% of the pixels changed
+8 stripes: 0.00% of the pixels changed
+8 strokes: 0.00% of the pixels changed
+PASS edge_line217 8
+256 outline 0: above both sides, 99% 2.5 codes, with the older filter 38.0
+256 light 0: above both sides, 99% 9.9 codes, with the older filter 38.0
+256 outline 1: above both sides, 99% 5.1 codes, with the older filter 42.0
+256 light 1: above both sides, 99% 10.1 codes, with the older filter 42.0
+256 outline 2: above both sides, 99% 2.9 codes, with the older filter 35.1
+256 light 2: above both sides, 99% 10.0 codes, with the older filter 35.1
+256 outline 3: above both sides, 99% 4.6 codes, with the older filter 35.1
+256 light 3: above both sides, 99% 15.8 codes, with the older filter 35.1
+256 texture: 0.01% of the pixels changed
+256 stripes: 0.00% of the pixels changed
+256 strokes: 0.00% of the pixels changed
+PASS edge_line217 256
+64 outline 0: above both sides, 99% 1.8 codes, with the older filter 38.1
+64 light 0: above both sides, 99% 10.0 codes, with the older filter 38.1
+64 outline 1: above both sides, 99% 4.7 codes, with the older filter 42.0
+64 light 1: above both sides, 99% 10.0 codes, with the older filter 42.0
+64 outline 2: above both sides, 99% 2.0 codes, with the older filter 35.5
+64 light 2: above both sides, 99% 10.0 codes, with the older filter 35.5
+64 outline 3: above both sides, 99% 3.2 codes, with the older filter 35.5
+64 light 3: above both sides, 99% 14.5 codes, with the older filter 35.5
+64 texture: 0.00% of the pixels changed
+64 stripes: 0.00% of the pixels changed
+64 strokes: 0.00% of the pixels changed
+PASS edge_line217 64
+128 outline 0: above both sides, 99% 1.9 codes, with the older filter 38.3
+128 light 0: above both sides, 99% 10.0 codes, with the older filter 38.3
+128 outline 1: above both sides, 99% 4.7 codes, with the older filter 42.2
+128 light 1: above both sides, 99% 10.1 codes, with the older filter 42.2
+128 outline 2: above both sides, 99% 1.9 codes, with the older filter 35.4
+128 light 2: above both sides, 99% 9.3 codes, with the older filter 35.4
+128 outline 3: above both sides, 99% 3.2 codes, with the older filter 35.3
+128 light 3: above both sides, 99% 14.4 codes, with the older filter 35.3
+128 texture: 0.01% of the pixels changed
+128 stripes: 0.00% of the pixels changed
+128 strokes: 0.00% of the pixels changed
+PASS edge_line217 128
+llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1
+tests/lemmylevni2/edge_line217.py:219: RuntimeWarning: overflow encountered in multiply
+  assert (z <= np.maximum(y, 0) * 1.002 + 1e-5)[valid & (y >= 0)].all(), (i, 'brighter than NR')
+PASS edge_line217 special values: 1514 infinite or invalid pixels kept, none made
+CPU Vulkan dxbc runner 7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f
+PASS halo210 64 dark/light/dark, real line, colour, alpha
+PASS halo210 128 dark/light/dark, real line, colour, alpha
+PASS halo210 8 dark/light/dark, real line, colour, alpha
+PASS helmet 64 0 mean excess 0.375 to 0.01401356
+PASS helmet 64 1 mean excess 0.375 to 0.0146845225
+PASS helmet 64 2 mean excess 0.28026164 to 0.07034259
+PASS helmet 64 3 mean excess 0.282282 to 0.14802267
+PASS helmet 8 0 mean excess 46.0 to 2.3972287
+PASS helmet 8 1 mean excess 46.0 to 2.4064665
+PASS helmet 8 2 mean excess 26.905117 to 7.4195347
+PASS helmet 8 3 mean excess 27.099072 to 14.66357
+PASS halo211 64 24 surfaces, worst remaining lift 0.46875
+PASS halo211 128 24 surfaces, worst remaining lift 0.46875
+PASS halo211 256 24 surfaces, worst remaining lift 0.4444444477558136
+8 outline 0: above both sides, 99% 2.5 codes, with the older filter 37.5
+8 light 0: above both sides, 99% 9.9 codes, with the older filter 37.5
+8 outline 1: above both sides, 99% 5.1 codes, with the older filter 41.5
+8 light 1: above both sides, 99% 10.1 codes, with the older filter 41.5
+8 outline 2: above both sides, 99% 2.9 codes, with the older filter 34.6
+8 light 2: above both sides, 99% 10.0 codes, with the older filter 34.6
+8 outline 3: above both sides, 99% 4.6 codes, with the older filter 34.6
+8 light 3: above both sides, 99% 15.8 codes, with the older filter 34.6
+8 texture: 0.01% of the pixels changed
+8 stripes: 0.00% of the pixels changed
+8 strokes: 0.00% of the pixels changed
+PASS edge_line217 8
+256 outline 0: above both sides, 99% 2.5 codes, with the older filter 38.0
+256 light 0: above both sides, 99% 9.9 codes, with the older filter 38.0
+256 outline 1: above both sides, 99% 5.1 codes, with the older filter 42.0
+256 light 1: above both sides, 99% 10.1 codes, with the older filter 42.0
+256 outline 2: above both sides, 99% 2.9 codes, with the older filter 35.1
+256 light 2: above both sides, 99% 10.0 codes, with the older filter 35.1
+256 outline 3: above both sides, 99% 4.6 codes, with the older filter 35.1
+256 light 3: above both sides, 99% 15.8 codes, with the older filter 35.1
+256 texture: 0.01% of the pixels changed
+256 stripes: 0.00% of the pixels changed
+256 strokes: 0.00% of the pixels changed
+PASS edge_line217 256
+64 outline 0: above both sides, 99% 1.8 codes, with the older filter 38.1
+64 light 0: above both sides, 99% 10.0 codes, with the older filter 38.1
+64 outline 1: above both sides, 99% 4.7 codes, with the older filter 42.0
+64 light 1: above both sides, 99% 10.0 codes, with the older filter 42.0
+64 outline 2: above both sides, 99% 2.0 codes, with the older filter 35.5
+64 light 2: above both sides, 99% 10.0 codes, with the older filter 35.5
+64 outline 3: above both sides, 99% 3.2 codes, with the older filter 35.5
+64 light 3: above both sides, 99% 14.5 codes, with the older filter 35.5
+64 texture: 0.00% of the pixels changed
+64 stripes: 0.00% of the pixels changed
+64 strokes: 0.00% of the pixels changed
+PASS edge_line217 64
+128 outline 0: above both sides, 99% 1.9 codes, with the older filter 38.3
+128 light 0: above both sides, 99% 10.0 codes, with the older filter 38.3
+128 outline 1: above both sides, 99% 4.7 codes, with the older filter 42.2
+128 light 1: above both sides, 99% 10.1 codes, with the older filter 42.2
+128 outline 2: above both sides, 99% 1.9 codes, with the older filter 35.4
+128 light 2: above both sides, 99% 9.3 codes, with the older filter 35.4
+128 outline 3: above both sides, 99% 3.2 codes, with the older filter 35.3
+128 light 3: above both sides, 99% 14.4 codes, with the older filter 35.3
+128 texture: 0.01% of the pixels changed
+128 stripes: 0.00% of the pixels changed
+128 strokes: 0.00% of the pixels changed
+PASS edge_line217 128
+llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1
+tests/lemmylevni2/edge_line217.py:219: RuntimeWarning: overflow encountered in multiply
+  assert (z <= np.maximum(y, 0) * 1.002 + 1e-5)[valid & (y >= 0)].all(), (i, 'brighter than NR')
+PASS edge_line217 special values: 1514 infinite or invalid pixels kept, none made

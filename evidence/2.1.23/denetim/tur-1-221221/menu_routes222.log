@@ -1,0 +1,29 @@
+Ratio conflicts and edit errors 0
+No-input draws 30720 unexpected mutations 0 Nvngx/OpenFG preview 5 warning 0
+Vulkan native final=-1 allowed=1
+Vulkan native final=0 allowed=1
+Vulkan native final=1 allowed=1
+Only NR changed out=5 warning=1
+Only NR changed out=1 warning=1
+224 OpenFG API/bridge choices, 8 Vulkan refusals and NR-only edits passed
+OpenFG gap=1 visible=0 pending=0 reset=1
+OpenFG gap=6 visible=0 pending=0 reset=1
+XeFG gap=1 visible=0 pending=0 reset=1
+XeFG gap=6 visible=0 pending=0 reset=1
+Vulkan child guide gaps, focus and FG toggles, errors=0
+Auto input removed: blocked=1 warnings=1 hook=0 session off=1
+Auto input removed: blocked=1 warnings=1 hook=0 session off=1
+SR fallback allowed=0 refused swapchain=0 blocked=1 wanted=0 active=0
+SR fallback allowed=0 refused swapchain=1 blocked=1 wanted=0 active=0
+SR fallback allowed=1 refused swapchain=0 blocked=0 wanted=1 active=1
+SR fallback allowed=1 refused swapchain=1 blocked=1 wanted=0 active=0
+Restored FinalImage pending=0
+Explicit input still pending=1
+legacy API=1 input=FSRFG output=XeFG blocked=1 active=0 enabled=0 vkCreated=0
+legacy API=2 input=FSRFG output=XeFG blocked=1 active=0 enabled=0 vkCreated=0
+legacy API=3 input=FSRFG output=XeFG blocked=0 active=3 enabled=1 vkCreated=0
+legacy API=4 input=FSRFG output=FSRFG blocked=1 active=0 enabled=0 vkCreated=0
+legacy API=4 input=FSRFG output=XeFG blocked=1 active=0 enabled=0 vkCreated=0
+legacy API=5 input=FSRFG output=XeFG blocked=1 active=0 enabled=0 vkCreated=0
+Legacy sessions 1344 stale=0 unsupported=0 unavailable Vulkan provider=0 native errors=0
+LEMMY_AUDIT_SEED=221221 4096 edits, total decision errors=0

@@ -1,0 +1,13 @@
+PASS native Vulkan OpenFG input, no inferred output, provider fallback, failed and late presents
+PASS exact source/stage, 90s, model warm-up, real/generated, low 1%, P99, top 3, pauses, clock, loss, dynamic, concurrency
+NR omitted=0 intervals=9000 confirmed=9001 usable=1
+NR omitted=100 intervals=9000 confirmed=8901 usable=0
+NR omitted=290 intervals=9000 confirmed=8711 usable=0
+NR omitted=301 intervals=9000 confirmed=8700 usable=0
+NR omitted=250 intervals=9000 confirmed=37 usable=0
+NR omitted=-1 intervals=9000 confirmed=9000 usable=0
+NR omitted=-2 intervals=9000 confirmed=9000 usable=0
+NR omitted=-3 intervals=9000 confirmed=9001 usable=0
+NR omitted=-4 intervals=9000 confirmed=9001 usable=0
+PASS menu close/stop/restart, setting change, missing NR, deferred worker + mock clipboard
+PASS same-frame gate, delayed answer, invalid HDR/crop, 0/50/100, drag, stale menu tickets

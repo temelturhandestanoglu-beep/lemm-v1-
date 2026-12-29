@@ -1,0 +1,6 @@
+1920x1080 motion scale X=0 person gate=0
+1920x1080 motion scale X=1 person gate=1
+Person guide admission 37/37
+File rows after manual check 8/8, failure: person worker exited (7)
+Empty worker distinct from missing: 1
+PASS person: 100000 cached probes, 100000 off, missing/empty/unreadable, repair, activation, model and 6275 mask weights

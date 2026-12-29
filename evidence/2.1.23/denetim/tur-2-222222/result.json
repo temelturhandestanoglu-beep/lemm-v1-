@@ -1,0 +1,125 @@
+{
+  "sha": "e83c4c96f6e96f220b6d1f0d321cfdfc44a8e6f6",
+  "mode": "kapsamli",
+  "phase": 2,
+  "seed": 222222,
+  "scope": "Kaynak ömrü ve hata enjeksiyonu",
+  "platform": "Linux",
+  "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "workflow": null,
+  "results": [
+    {
+      "name": "audit_sequence",
+      "expected": "PASS source audit",
+      "behavior": "Girdi kimliği, eksik, gecikmiş veya yinelenmiş bildirim",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/audit_sequence.py"
+      ],
+      "source": "f620f78d4134339ce9ddc2f92898c8b52505f59a36dc6e0eb1d2b7ad0022fcad",
+      "required": true,
+      "rc": 0,
+      "sha256": "cef90aa3bf2953a69bc7225f1a9e51a6ba318975dc8f65e384292b21424799ad",
+      "seconds": 5.604371390999972,
+      "result": "pass"
+    },
+    {
+      "name": "nr_overlap222",
+      "expected": "PASS NR overlap: refreshed completed work, resets, migration, lifetime, duplicates, 1000 late lists",
+      "behavior": "Bekleyen iş, ikinci değerlendirme, iptal",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/nr_overlap222.py"
+      ],
+      "source": "3095ad1491a8507d03cb10cb662a05b44297e81d187fcec07d4146d21d661acb",
+      "required": true,
+      "rc": 0,
+      "sha256": "3499bc3cba09763895c44f41b08e999c55f0268d468163fee42a89ffd50c0838",
+      "seconds": 0.7498336490000383,
+      "result": "pass"
+    },
+    {
+      "name": "memory213",
+      "expected": "PASS memory213: 100000 alternated cancel/drain/retire generations",
+      "behavior": "Kaynak bırakma, hata ve aygıt kaybı",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/memory213.py"
+      ],
+      "source": "2bd3c8525a607ba1c1f9eac7fc9cd11159f220ecc7640500b5108ba22c3a011c",
+      "required": true,
+      "rc": 0,
+      "sha256": "274fb8d9e795795aec1c0fb733be202a084aabfd4f6cfd12e5cc4eb46d2ce6fd",
+      "seconds": 11.588778869999942,
+      "result": "pass"
+    },
+    {
+      "name": "boil_filter222",
+      "expected": "PASS BoilFilter source, 1000 queue submissions",
+      "behavior": "Kuyruk, yükleme, sahiplik ve çit",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/boil_filter222.py"
+      ],
+      "source": "031d5ec4651734feb220feb15f102534327740fdf686cdedd290c9cb341a77b3",
+      "required": true,
+      "rc": 0,
+      "sha256": "8d796b27af9c747653027dd2ef162278bf71d7618b7d7b76d7fc4f1f745078d6",
+      "seconds": 32.31157485699998,
+      "result": "pass"
+    },
+    {
+      "name": "boil_pass222",
+      "expected": "PASS BoilPass: 100000 disabled calls",
+      "behavior": "Hata sonrası yeniden kullanım ve iki filtre",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/boil_pass222.py"
+      ],
+      "source": "2852d07f03a946e52cb8e3d7531c3413e7c21e63bd0c3c4b2dfde0b228e39cf4",
+      "required": true,
+      "rc": 0,
+      "sha256": "2a433d2d73642210919a8bbd4ce097a5a8585470b01dd3c81dad2d82fd187d2e",
+      "seconds": 4.460557076999976,
+      "result": "pass"
+    },
+    {
+      "name": "person222",
+      "expected": "PASS person: 100000 cached probes, 100000 off",
+      "behavior": "İsteğe bağlı yardımcı, eksik dosya, maske",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/person222.py"
+      ],
+      "source": "812ddddda6910d6c1f586f5dfab1aa04d56d9b4130eacbc3775dee5dfd08eb1e",
+      "required": true,
+      "rc": 0,
+      "sha256": "b44ef1ed8e63d00dd3d0c446a2b14a8b1332cf25cb4f4db9a50731bc435d565a",
+      "seconds": 5.816672417999939,
+      "result": "pass"
+    },
+    {
+      "name": "age502",
+      "expected": "PASS #502: 80 traces, 40 submitted once, 40 cancelled",
+      "behavior": "Gönderim ve iptal sırasında kaynak yaşı",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/age502.py"
+      ],
+      "source": "f93cee1d7df594bf7ce1ad2bafc11fdfe43b2c0f4a079b4f143dd834646cc541",
+      "required": true,
+      "rc": 0,
+      "sha256": "8af3d0a57dcaba9bff181f0d2c6d8b0ccfd3b3be87822049f4b3ab5d26a9090b",
+      "seconds": 3.2036245399999643,
+      "result": "pass"
+    }
+  ]
+}

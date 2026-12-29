@@ -1,0 +1,1 @@
+PASS oturum222 {'cases': 152, 'expected': 90, 'detected': 90, 'false_positive': 0, 'missed': 0} rules {'OT01': 1, 'OT02': 2, 'OT03': 8, 'OT04': 2, 'OT05': 1, 'OT06': 6, 'OT07': 3, 'OT08': 2, 'OT09': 1, 'OT10': 2, 'OT11': 3, 'OT12': 1, 'OT13': 5, 'OT14': 1, 'OT15': 17, 'OT90': 35}

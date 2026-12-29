@@ -1,0 +1,61 @@
+probe,seed,pid,seconds,exit,cases,evidence
+soak,1,8764,0.548064,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,2,8777,0.584315,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,3,8784,0.879697,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,4,8788,0.532536,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,5,8794,0.546853,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,6,8798,0.499611,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,7,8818,0.584854,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,8,8821,0.474341,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,9,8825,0.449835,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,10,8832,0.479269,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,11,8836,0.559135,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,12,8839,0.553799,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,13,8860,0.617884,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,14,8877,0.589029,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,15,8881,0.569229,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,16,8883,0.574237,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,17,8890,0.608461,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,18,8897,0.542841,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,19,8911,0.893231,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+soak,20,8979,0.726494,0,1,"PASS 864000 simulated 120 Hz periods, 500 NR toggles, 200 FG flag changes, 100 resizes, 100 resumes, 1000 synthetic outages recovered, 2052 invalid references refused. 1080000 further controller periods, 941700 holds, 300 misses."
+cache,1,9066,0.027863,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,2,9068,0.035171,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,3,9078,0.050247,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,4,9091,0.033865,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,5,9101,0.049241,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,6,9103,0.024808,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,7,9112,0.027253,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,8,9124,0.059682,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,9,9129,0.027579,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,10,9133,0.056497,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,11,9141,0.033418,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,12,9143,0.032938,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,13,9145,0.043864,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,14,9147,0.018857,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,15,9149,0.020442,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,16,9151,0.078441,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,17,9156,0.032284,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,18,9160,0.039173,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,19,9162,0.024107,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+cache,20,9164,0.024121,0,9,1920 0 116121600 116121600 116121600 13 13 13 | 1920 1 0 0 0 6 7 6 | 1920 2 0 0 0 6 7 6 | 2560 0 206438400 206438400 206438400 13 13 13 | 2560 1 0 0 0 6 7 6 | 2560 2 0 0 0 6 7 6 | 3840 0 0 0 0 6 7 6 | 3840 1 0 0 0 6 7 6 | 3840 2 0 0 0 6 7 6
+bridge,1,9202,0.029865,0,1,834
+bridge,2,9204,0.061448,0,1,838
+bridge,3,9206,0.029048,0,1,842
+bridge,4,9208,0.028584,0,1,846
+bridge,5,9210,0.059014,0,1,850
+bridge,6,9212,0.039137,0,1,854
+bridge,7,9214,0.06195,0,1,858
+bridge,8,9216,0.038437,0,1,862
+bridge,9,9218,0.065085,0,1,866
+bridge,10,9226,0.063355,0,1,870
+bridge,11,9241,0.053233,0,1,874
+bridge,12,9254,0.060253,0,1,862
+bridge,13,9256,0.03731,0,1,850
+bridge,14,9258,0.058081,0,1,838
+bridge,15,9260,0.035882,0,1,826
+bridge,16,9262,0.030212,0,1,830
+bridge,17,9264,0.052016,0,1,834
+bridge,18,9266,0.044254,0,1,838
+bridge,19,9268,0.052302,0,1,842
+bridge,20,9270,0.030918,0,1,846

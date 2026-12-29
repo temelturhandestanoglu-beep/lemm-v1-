@@ -1,0 +1,7 @@
+split failure mode 0: delayed A holds 7/7, newest C holds 4/4
+split failure mode 1: delayed A holds 7/7, newest C holds 4/4
+split failure mode 2: delayed A holds 7/7, newest C holds 4/4
+cancelled buffers held 7/7, stale after drain 0, newest 4/4
+100000 pending producer polls, Vulkan queries 0
+PASS memory213: 100000 alternated cancel/drain/retire generations, device loss and partial failures
+PASS INT4 readback: 33554449 bytes covered, largest block 65536 bytes, three CNG failures

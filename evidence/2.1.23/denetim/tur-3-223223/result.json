@@ -1,0 +1,109 @@
+{
+  "sha": "e83c4c96f6e96f220b6d1f0d321cfdfc44a8e6f6",
+  "mode": "kapsamli",
+  "phase": 3,
+  "seed": 223223,
+  "scope": "Karşı örnekler, uzun çalışma ve kurulum",
+  "platform": "Linux",
+  "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "workflow": null,
+  "results": [
+    {
+      "name": "audit_sequence",
+      "expected": "PASS source audit",
+      "behavior": "Girdi kimliği, eksik, gecikmiş veya yinelenmiş bildirim",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/audit_sequence.py"
+      ],
+      "source": "f620f78d4134339ce9ddc2f92898c8b52505f59a36dc6e0eb1d2b7ad0022fcad",
+      "required": true,
+      "rc": 0,
+      "sha256": "6cb2c1be0d269ae408a5b6964fdfb5083ac9eb17cbffbfb94001067c07236fdd",
+      "seconds": 9.239569200999995,
+      "result": "pass"
+    },
+    {
+      "name": "benchmark222",
+      "expected": "NR omitted=290 intervals=9000 confirmed=8711 usable=0",
+      "behavior": "Seyrek kanıtla geçersiz ölçüm",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/benchmark222.py"
+      ],
+      "source": "14574e017af439b4c7f37b0d82cccf8a9d1f7458c0aba0f280b6ac259d688820",
+      "required": true,
+      "rc": 0,
+      "sha256": "e10340d562036fcad27375b0217a1eabc151b10a0928b73924cc7f40cd65b471",
+      "seconds": 10.891120682000064,
+      "result": "pass"
+    },
+    {
+      "name": "ghost503_runtime",
+      "expected": "PASS #503 x64 old/new jobs, actual model and fallback, temporal history, real depth, SR and Present",
+      "behavior": "Model, hareket, derinlik ve geçmiş engelleri",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/ghost503_runtime.py"
+      ],
+      "source": "8e70368b31050a878980d225ae5a627df338f1129f3be1dcd52992e27beb45d8",
+      "required": true,
+      "rc": 0,
+      "sha256": "39920203c33f6860f4290329dc3ee17c76bfe4341770989376b90f944b78195b",
+      "seconds": 0.539893124999935,
+      "result": "pass"
+    },
+    {
+      "name": "depth503",
+      "expected": "age=3 blend=0.468750",
+      "behavior": "İki derinlik yönü, bilinmeyen durum",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/depth503.py"
+      ],
+      "source": "fdec067da92283047c4ee0a0c927e0685ec299af88d2bf1b08fc36d7afc9a590",
+      "required": true,
+      "rc": 0,
+      "sha256": "cb6dbf217c0c342a93814af7fa8942f9d646752aa5611ca464760d9cd232fc22",
+      "seconds": 1.0536968069999375,
+      "result": "pass"
+    },
+    {
+      "name": "reuse217",
+      "expected": "PASS reuse217: 57344 recordings, 2 uni modes",
+      "behavior": "Gecikmiş kaynak ve iş kimliği",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/reuse217.py"
+      ],
+      "source": "1b743a5650213d570d11039979c3349e21fbe947a5cfb477e4385a2c9b1d91b3",
+      "required": true,
+      "rc": 0,
+      "sha256": "d7a0346953f2b4e962390d4b0414f43b069563da018428b03a8f18b411ab069e",
+      "seconds": 90.99979577099998,
+      "result": "pass"
+    },
+    {
+      "name": "../lab222/fps/test_measure",
+      "expected": "\nOK",
+      "behavior": "Görüntüleme süreleri, üretim, GPU tamamlanması",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lab222/fps/test_measure.py"
+      ],
+      "source": "81e8e16d3d6ec37894b131c9e18082fe11e05c68a73a31a40c9181f1d35fbbc2",
+      "required": true,
+      "rc": 0,
+      "sha256": "4589c8676839768a7db1f8916cf764c4ff20a6219d34cb609e28c491ad585d8f",
+      "seconds": 64.25831190299994,
+      "result": "pass"
+    }
+  ]
+}

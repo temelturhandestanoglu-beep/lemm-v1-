@@ -1,0 +1,125 @@
+{
+  "sha": "e83c4c96f6e96f220b6d1f0d321cfdfc44a8e6f6",
+  "mode": "kapsamli",
+  "phase": 1,
+  "seed": 221221,
+  "scope": "Kullanıcı işlemleri ve durum geçişleri",
+  "platform": "Linux",
+  "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "workflow": null,
+  "results": [
+    {
+      "name": "audit_sequence",
+      "expected": "PASS source audit",
+      "behavior": "Girdi kimliği, eksik, gecikmiş veya yinelenmiş bildirim",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/audit_sequence.py"
+      ],
+      "source": "f620f78d4134339ce9ddc2f92898c8b52505f59a36dc6e0eb1d2b7ad0022fcad",
+      "required": true,
+      "rc": 0,
+      "sha256": "167899c6478e4f164b07579ca80878ac3626c0532142d6759738eafa54d437bc",
+      "seconds": 8.286334578000037,
+      "result": "pass"
+    },
+    {
+      "name": "menu_routes222",
+      "expected": "No-input draws 30720 unexpected mutations 0",
+      "behavior": "Pasif çizim, rota seçimi ve ret",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/menu_routes222.py"
+      ],
+      "source": "64aa9559350a03dd9dd980075ba11c73c3b3d8044044e23a22139683bcf69636",
+      "required": true,
+      "rc": 0,
+      "sha256": "24147722a549f875412781627773a5bd47bc686a16fda72cee649dbf1c41221f",
+      "seconds": 16.059311942000022,
+      "result": "pass"
+    },
+    {
+      "name": "menu_round222",
+      "expected": "64 cross/session round trips",
+      "behavior": "Tercihleri diske kaydetme ve yeniden başlatma",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/menu_round222.py"
+      ],
+      "source": "9007094d8f8d9fe949705b3a332f31205131da9a4244eb2494461c2318e25941",
+      "required": true,
+      "rc": 0,
+      "sha256": "036bd6ff11d2102f0d7a2ffd5a6d3a81ce76e53d93748a137280854cd66f9d96",
+      "seconds": 22.81934555500004,
+      "result": "pass"
+    },
+    {
+      "name": "status222",
+      "expected": "50000 publications, 50000 reads",
+      "behavior": "İki dilde etkin durum ve eski örnek",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/status222.py"
+      ],
+      "source": "99818b49b4be759fe1815e8ed31c7bc47b11d24b4aafdca4c50d217a2f2a5c2c",
+      "required": true,
+      "rc": 0,
+      "sha256": "1b7c894864586530731641736c260f3d8c85a09d2a4a8d44e8d7b7db2e06525c",
+      "seconds": 25.81425035799998,
+      "result": "pass"
+    },
+    {
+      "name": "skin222",
+      "expected": "PASS 1280 skin controls, automatic vs zero",
+      "behavior": "Ten, otomatik güç ve eski ayarlar",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/skin222.py"
+      ],
+      "source": "9e1b96f5c99c48a689c9f22dd6c68827cf1df7de95ce245877ac802b70216a5d",
+      "required": true,
+      "rc": 0,
+      "sha256": "3cb568e4fba0aa04dd436019bcca672ade07060b8c887d5489af5e287afa604b",
+      "seconds": 8.498809207000022,
+      "result": "pass"
+    },
+    {
+      "name": "dx9_reset222",
+      "expected": "4628 checks, 0 failures",
+      "behavior": "Köprü nesli, boyut değişimi ve yeniden bağlama",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/dx9_reset222.py"
+      ],
+      "source": "c2fffe465a1ad9c00eeb11071112f9b48783d5ba22c591d23d0c070d4ad06702",
+      "required": true,
+      "rc": 0,
+      "sha256": "83bd175310ecbf6fa9b425dd714dbdd8060e0b4e36e9fd35f5bce3346f4642bb",
+      "seconds": 3.046905551000009,
+      "result": "pass"
+    },
+    {
+      "name": "foveation210",
+      "expected": "missing=0/141",
+      "behavior": "İç grid ve model teslimi, iki yön",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "tests/lemmylevni2/foveation210.py"
+      ],
+      "source": "8f1f7aa3bede17c026c56e74a2ddca3a1363b90f05fed519619d5fcb0add7111",
+      "required": true,
+      "rc": 0,
+      "sha256": "be809500146e988c69d80d4645cbeeb932ca14b4d85c8ad9840322a57e94ff73",
+      "seconds": 14.902661489000025,
+      "result": "pass"
+    }
+  ]
+}

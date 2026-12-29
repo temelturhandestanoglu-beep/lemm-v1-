@@ -1,0 +1,2 @@
+RGB-only controls {"noop": false, "bypass": false, "darken": false, "blur": false, "black": false, "shift": false, "target": true, "alternating": false, "real-light": false, "empty": false, "no light": false, "wrong": false, "NaN": false, "inf": false, "cropped": false, "RGB": false} GB=75 GU=95 rejected
+PASS verified the full held-out SDR8 Surface render, scores and 4590 measurements

@@ -1,0 +1,145 @@
+aba,beside each other,999,17.840,held,0,9288
+aba,beside each other,1000,366.940,window,0,0
+aba,beside each other,1099,25.700,probe,6565,0
+aba,beside each other,1100,360.360,window,0,0
+aba,half and half,999,19.700,held,0,10153
+aba,half and half,1000,368.240,window,0,0
+aba,half and half,1099,27.840,probe,6990,0
+aba,half and half,1100,360.780,window,0,0
+aba,drawing first,999,19.680,held,0,10814
+aba,drawing first,1000,368.840,window,0,0
+aba,drawing first,1099,27.820,probe,6988,0
+aba,drawing first,1100,360.780,window,0,0
+aba,slices of 4 ms,999,19.980,held,0,8036
+aba,slices of 4 ms,1000,368.900,window,0,0
+aba,slices of 4 ms,1099,28.320,probe,7000,0
+aba,slices of 4 ms,1100,360.780,window,0,0
+aba,slices of 8 ms,999,19.980,held,0,880
+aba,slices of 8 ms,1000,361.740,window,0,0
+aba,slices of 8 ms,1099,28.320,probe,7000,0
+aba,slices of 8 ms,1100,360.780,window,0,0
+aba,after all of NR,999,19.960,tight,0,0
+aba,after all of NR,1000,352.720,tight,0,0
+aba,after all of NR,1099,28.340,tight,0,0
+aba,after all of NR,1100,353.780,tight,0,0
+same,beside each other,999,17.840,held,0,9288
+same,beside each other,1000,316.940,window,0,0
+same,beside each other,1099,17.700,probe,5039,0
+same,beside each other,1100,17.720,probe,5039,0
+same,half and half,999,19.700,held,0,10153
+same,half and half,1000,318.240,window,0,0
+same,half and half,1099,19.840,probe,5466,0
+same,half and half,1100,19.900,probe,5466,0
+same,drawing first,999,19.680,held,0,10814
+same,drawing first,1000,318.840,window,0,0
+same,drawing first,1099,19.820,probe,5464,0
+same,drawing first,1100,19.880,probe,5464,0
+same,slices of 4 ms,999,19.980,held,0,8036
+same,slices of 4 ms,1000,318.900,window,0,0
+same,slices of 4 ms,1099,20.320,probe,5562,0
+same,slices of 4 ms,1100,20.380,probe,5562,0
+same,slices of 8 ms,999,19.980,held,0,880
+same,slices of 8 ms,1000,311.740,window,0,0
+same,slices of 8 ms,1099,20.320,probe,5563,0
+same,slices of 8 ms,1100,20.380,probe,5563,0
+same,after all of NR,999,19.960,tight,0,0
+same,after all of NR,1000,302.720,tight,0,0
+same,after all of NR,1099,20.340,tight,0,0
+same,after all of NR,1100,20.540,tight,0,0
+two_pauses,beside each other,999,17.840,held,0,9288
+two_pauses,beside each other,1000,366.940,window,0,0
+two_pauses,beside each other,1099,17.700,probe,5039,0
+two_pauses,beside each other,1100,358.820,window,0,0
+two_pauses,half and half,999,19.700,held,0,10153
+two_pauses,half and half,1000,368.240,window,0,0
+two_pauses,half and half,1099,19.840,probe,5466,0
+two_pauses,half and half,1100,359.260,window,0,0
+two_pauses,drawing first,999,19.680,held,0,10814
+two_pauses,drawing first,1000,368.840,window,0,0
+two_pauses,drawing first,1099,19.820,probe,5464,0
+two_pauses,drawing first,1100,359.260,window,0,0
+two_pauses,slices of 4 ms,999,19.980,held,0,8036
+two_pauses,slices of 4 ms,1000,368.900,window,0,0
+two_pauses,slices of 4 ms,1099,20.320,probe,5562,0
+two_pauses,slices of 4 ms,1100,359.360,window,0,0
+two_pauses,slices of 8 ms,999,19.980,held,0,880
+two_pauses,slices of 8 ms,1000,361.740,window,0,0
+two_pauses,slices of 8 ms,1099,20.320,probe,5563,0
+two_pauses,slices of 8 ms,1100,359.360,window,0,0
+two_pauses,after all of NR,999,19.960,tight,0,0
+two_pauses,after all of NR,1000,352.720,tight,0,0
+two_pauses,after all of NR,1099,20.340,tight,0,0
+two_pauses,after all of NR,1100,353.780,tight,0,0
+load_only,beside each other,999,17.840,held,0,9288
+load_only,beside each other,1000,17.260,held,0,9286
+load_only,beside each other,1099,25.620,held,0,12254
+load_only,beside each other,1100,26.360,held,0,12354
+load_only,half and half,999,19.700,held,0,10153
+load_only,half and half,1000,19.660,held,0,10152
+load_only,half and half,1099,27.740,held,0,13119
+load_only,half and half,1100,28.180,held,0,13219
+load_only,drawing first,999,19.680,held,0,10814
+load_only,drawing first,1000,19.500,held,0,10814
+load_only,drawing first,1099,27.760,held,0,13723
+load_only,drawing first,1100,28.420,held,0,13823
+load_only,slices of 4 ms,999,19.980,held,0,8036
+load_only,slices of 4 ms,1000,20.160,held,0,8037
+load_only,slices of 4 ms,1099,28.520,held,0,10772
+load_only,slices of 4 ms,1100,28.280,held,0,10872
+load_only,slices of 8 ms,999,19.980,held,0,880
+load_only,slices of 8 ms,1000,12.480,held,0,881
+load_only,slices of 8 ms,1099,28.520,held,0,7006
+load_only,slices of 8 ms,1100,28.280,held,0,7106
+load_only,after all of NR,999,19.960,tight,0,0
+load_only,after all of NR,1000,19.920,tight,0,0
+load_only,after all of NR,1099,28.340,tight,0,0
+load_only,after all of NR,1100,28.540,tight,0,0
+pause_at_1000,beside each other,999,17.840,held,0,9288
+pause_at_1000,beside each other,1000,366.940,window,0,0
+pause_at_1000,beside each other,1099,25.700,probe,6565,0
+pause_at_1000,beside each other,1100,25.720,probe,6567,0
+pause_at_1000,half and half,999,19.700,held,0,10153
+pause_at_1000,half and half,1000,368.240,window,0,0
+pause_at_1000,half and half,1099,27.840,probe,6990,0
+pause_at_1000,half and half,1100,27.900,probe,6993,0
+pause_at_1000,drawing first,999,19.680,held,0,10814
+pause_at_1000,drawing first,1000,368.840,window,0,0
+pause_at_1000,drawing first,1099,27.820,probe,6988,0
+pause_at_1000,drawing first,1100,27.880,probe,6990,0
+pause_at_1000,slices of 4 ms,999,19.980,held,0,8036
+pause_at_1000,slices of 4 ms,1000,368.900,window,0,0
+pause_at_1000,slices of 4 ms,1099,28.320,probe,7000,0
+pause_at_1000,slices of 4 ms,1100,28.380,probe,7088,0
+pause_at_1000,slices of 8 ms,999,19.980,held,0,880
+pause_at_1000,slices of 8 ms,1000,361.740,window,0,0
+pause_at_1000,slices of 8 ms,1099,28.320,probe,7000,0
+pause_at_1000,slices of 8 ms,1100,28.380,probe,7088,0
+pause_at_1000,after all of NR,999,19.960,tight,0,0
+pause_at_1000,after all of NR,1000,352.720,tight,0,0
+pause_at_1000,after all of NR,1099,28.340,tight,0,0
+pause_at_1000,after all of NR,1100,28.540,tight,0,0
+pause_at_1100,beside each other,999,17.840,held,0,9288
+pause_at_1100,beside each other,1000,17.260,held,0,9286
+pause_at_1100,beside each other,1099,25.620,held,0,12254
+pause_at_1100,beside each other,1100,376.360,window,0,0
+pause_at_1100,half and half,999,19.700,held,0,10153
+pause_at_1100,half and half,1000,19.660,held,0,10152
+pause_at_1100,half and half,1099,27.740,held,0,13119
+pause_at_1100,half and half,1100,377.640,window,0,0
+pause_at_1100,drawing first,999,19.680,held,0,10814
+pause_at_1100,drawing first,1000,19.500,held,0,10814
+pause_at_1100,drawing first,1099,27.760,held,0,13723
+pause_at_1100,drawing first,1100,378.340,window,0,0
+pause_at_1100,slices of 4 ms,999,19.980,held,0,8036
+pause_at_1100,slices of 4 ms,1000,20.160,held,0,8037
+pause_at_1100,slices of 4 ms,1099,28.520,held,0,10772
+pause_at_1100,slices of 4 ms,1100,376.660,window,0,0
+pause_at_1100,slices of 8 ms,999,19.980,held,0,880
+pause_at_1100,slices of 8 ms,1000,12.480,held,0,881
+pause_at_1100,slices of 8 ms,1099,28.520,held,0,7006
+pause_at_1100,slices of 8 ms,1100,376.900,window,0,0
+pause_at_1100,after all of NR,999,19.960,tight,0,0
+pause_at_1100,after all of NR,1000,19.920,tight,0,0
+pause_at_1100,after all of NR,1099,28.340,tight,0,0
+pause_at_1100,after all of NR,1100,353.780,tight,0,0
+case,card,k,handed_interval_ms,reason,early_us,after_us

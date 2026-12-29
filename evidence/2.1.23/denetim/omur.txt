@@ -1,0 +1,11 @@
+soak 20 processes completed
+cache 20 processes completed
+PASS DX11 static/feature contexts, queue changes, stale generations, no new waits
+PASS deferred queue: 27 refusal combinations, timeout and aborted submit
+PASS deferred queue recovery after two refusals and late Vulkan input, no replay
+PASS 10000 blocked Vulkan switches, single quarantine, owned and borrowed parameters
+PASS Vulkan cancelled submissions, first frame, refused signal, shared fence monotonicity
+PASS Vulkan owner, init, queue, both copies, pending callback, missing timeline and device loss
+PASS poll-only suspension until completion, 1000 late polls, one release
+PASS bridge 10009 bounded wait cases, stale signals, failure, late completion and device removal
+bridge 20 processes completed

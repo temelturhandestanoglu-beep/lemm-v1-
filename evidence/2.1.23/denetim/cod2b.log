@@ -1,0 +1,7 @@
+222 Latency219.h 1033b536ba5256a7229b97156cda978d445604d6c7ba996476068cb357e7bdd8
+222 late [('beside each other', 1099, 6.58), ('half and half', 1099, 7.0), ('drawing first', 1099, 7.0), ('slices of 4 ms', 1099, 7.0), ('slices of 8 ms', 1099, 7.0)]
+221 Latency219.h 1033b536ba5256a7229b97156cda978d445604d6c7ba996476068cb357e7bdd8
+221 late [('beside each other', 1099, 6.58), ('half and half', 1099, 7.0), ('drawing first', 1099, 7.0), ('slices of 4 ms', 1099, 7.0), ('slices of 8 ms', 1099, 7.0)]
+222 Latency219.h 1033b536ba5256a7229b97156cda978d445604d6c7ba996476068cb357e7bdd8
+222-trace late [('beside each other', 1099, 6.58), ('half and half', 1099, 7.0), ('drawing first', 1099, 7.0), ('slices of 4 ms', 1099, 7.0), ('slices of 8 ms', 1099, 7.0)]
+PASS CoD2 synthetic pairs 8282d2dbbe8f16bcf0dbeb5c41016d7b988e8e3a00ac918f547c0a513b757d2b

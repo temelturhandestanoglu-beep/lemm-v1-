@@ -1,0 +1,1 @@
+PASS retained partial stdout and failed all three interruptions

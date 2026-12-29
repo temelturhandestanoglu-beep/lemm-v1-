@@ -1,0 +1,23 @@
+PASS actual host/API vote, frozen controls, current sources, disabled/resize, five allocation faults and recovery
+grid audit seed=221221
+grid profiles=624 not_installed=0 missing=0
+grid profiles=192 not_installed=0 missing=0
+model scenario=0 wrong=4 requests=100000 accepted=100000 missing=0 reason=ready launches=2 installed=1
+model scenario=1 wrong=2 requests=100000 accepted=99998 missing=2 reason=single_queue launches=1 installed=1
+model scenario=2 wrong=2 requests=100000 accepted=100000 missing=0 reason=previous_refusal launches=1 installed=1
+PASS game step/subrect DRS 0/1/2 and legacy aspect guard
+PASS independent grid/model holds: 100000 fresh frames, 2 initial queries, two recoveries
+PASS 256 seeded profile/model/guide/cancellation sequences, fresh transient inputs=26928
+grid cancellation after jitter change lost=0/272
+grid temporal start lost=0/408
+jitter mv=16 change=0 lost=0/136
+jitter mv=16 change=68 lost=0/136
+jitter mv=34 change=0 lost=0/136
+jitter mv=34 change=68 lost=0/136
+grid regression failures=0
+missing=0/137
+missing=0/141
+CoD2 typed RG32F: 276 fresh old-grid frames, 2 switches, no missing results (builder replay)
+BGRA8: 100 swaps, 7100 retained frames, format and unknown budget vetoes
+Frame-aware grid: settings, output and motion refused, fresh fallback, OOM/VRAM/lock recovery, final model installed
+AC4: 900 swaps, 135450 current frames retained; cancellation, replacement, errors and 13 fallback checks passed.

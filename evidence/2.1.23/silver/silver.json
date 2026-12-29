@@ -1,0 +1,245 @@
+{
+  "source": "8bb2d7434e5489f8343a2138b3d175406759a7af",
+  "fixture": "e55ac1242de6c44651a4f506fdcd7001ac495fa1f3b9669eed68aedcba824d4b",
+  "tool": "bbe4a70f002bcacae67d6856724fe9f71fe41ba32a835dbaaaa5ac0d9735c19e",
+  "weights": "2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd",
+  "sha": "e83c4c96f6e96f220b6d1f0d321cfdfc44a8e6f6",
+  "pair": {
+    "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+    "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71"
+  },
+  "artifacts": [
+    [
+      "warm",
+      17985033994,
+      "da773cf0311b1997bcec336b4438882ed29973d188576316552f2c45c3e65946",
+      "b22507c0488e72c358d30cebf6eca4059422076ebb4c3635c883d27d25b739d0",
+      "4ab120952ca9d1279e37f63c402aa8f804169a411b61a51e10873955f99f2fde"
+    ],
+    [
+      "cool",
+      17989329368,
+      "a3778df28beb00e3164e561702e9a23b7afea00c82a095e66544ebd4ac40e43b",
+      "22c6146464e8000c260a6eecd5d12bb1ca4ce10c9daffa77b4a2ac143495b3aa",
+      "7b6dbe96c0be9a2fc2445a051cebf8d5a9104a1a4661c8496af81fb9508d1fb9"
+    ]
+  ],
+  "runs": {
+    "warm-release": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "2.1.22 DXBC",
+      "shader_sha256": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+      "spirv_sha256": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+      "output_sha256": "965f5f4b2a18261b38624eb0479caea01bd798496a26b6ea315c9900bb16f994",
+      "package_sha256": "5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759",
+      "dll_sha256": "55b94fa4fd2169576a98a8f333426c404673ed09457b869e372a6688e8a0511b"
+    },
+    "warm-source": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "source",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "965f5f4b2a18261b38624eb0479caea01bd798496a26b6ea315c9900bb16f994"
+    },
+    "warm-A": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+      "spirv_sha256": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+      "output_sha256": "0c7f767c1329a8bcf7b53bac6c9310c4998f6e1574e20e63da628b4160de76b2"
+    },
+    "warm-B": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+      "spirv_sha256": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+      "output_sha256": "98ffca3d4abbb2acab7b6fcac7fb1b3b242975dc575017a412ab45c865f616fe"
+    },
+    "warm-C": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+      "spirv_sha256": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+      "output_sha256": "cfde2f33e01876d0c96a11f769880984dc2a2a20153f0b53efbccb58b7b4495c"
+    },
+    "cool-release": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "2.1.22 DXBC",
+      "shader_sha256": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+      "spirv_sha256": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+      "output_sha256": "18a5c6bf1164e4ac721f72cd2db2fff1ed412a03c8c7fa20d87a337730a2d386",
+      "package_sha256": "5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759",
+      "dll_sha256": "55b94fa4fd2169576a98a8f333426c404673ed09457b869e372a6688e8a0511b"
+    },
+    "cool-source": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "source",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "18a5c6bf1164e4ac721f72cd2db2fff1ed412a03c8c7fa20d87a337730a2d386"
+    },
+    "cool-A": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "5e48975daabf7fb5deb382a02e9665fdd901f28eebdd3125d7b01a2d80f0c831",
+      "spirv_sha256": "c333ed26f5863438cac7156ad1d2524f6749a97460cf63dc359b1e5c681a941e",
+      "output_sha256": "947e1dcd7dd5e161166c9a790006f7f8a89bb71410c69f60e633e64f0d68160d"
+    },
+    "cool-B": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+      "spirv_sha256": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+      "output_sha256": "af8dbf635ef53a95823c8b31449f1c077dacb7c2cdfa083e67e9b6af124489a5"
+    },
+    "cool-C": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        320,
+        320
+      ],
+      "shape": [
+        16,
+        320,
+        320,
+        4
+      ],
+      "store": "RGBA16F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+      "spirv_sha256": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+      "output_sha256": "040deac5dbfa381e489e9e3d346334dd83c706be7f4e8e8d3ab691442a49a6cf"
+    }
+  },
+  "warm_mismatched_source_dxbc": 0,
+  "cool_mismatched_source_dxbc": 0
+}

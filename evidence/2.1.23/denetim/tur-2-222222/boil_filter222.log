@@ -1,0 +1,35 @@
+filter chain seed=222222
+mode=0 repeat=0 kept=0/1000 serial=1000 observed=0 mask=999 stabilizer=999
+mode=0 repeat=1 kept=0/1000 serial=1000 observed=0 mask=999 stabilizer=999
+mode=0 repeat=2 kept=0/1000 serial=1000 observed=0 mask=999 stabilizer=999
+mode=0 repeat=3 kept=0/1000 serial=1000 observed=0 mask=999 stabilizer=999
+mode=0 repeat=4 kept=0/1000 serial=1000 observed=0 mask=999 stabilizer=999
+mode=1 repeat=0 kept=999/1000 serial=1000 observed=1000 mask=999 stabilizer=999
+mode=1 repeat=1 kept=999/1000 serial=1000 observed=1000 mask=999 stabilizer=999
+mode=1 repeat=2 kept=999/1000 serial=1000 observed=1000 mask=999 stabilizer=999
+mode=1 repeat=3 kept=999/1000 serial=1000 observed=1000 mask=999 stabilizer=999
+mode=1 repeat=4 kept=999/1000 serial=1000 observed=1000 mask=999 stabilizer=999
+mode=2 repeat=0 kept=999/1000 serial=1000 observed=0 mask=999 stabilizer=999
+mode=2 repeat=1 kept=999/1000 serial=1000 observed=0 mask=999 stabilizer=999
+mode=2 repeat=2 kept=999/1000 serial=1000 observed=0 mask=999 stabilizer=999
+mode=2 repeat=3 kept=999/1000 serial=1000 observed=0 mask=999 stabilizer=999
+mode=2 repeat=4 kept=999/1000 serial=1000 observed=0 mask=999 stabilizer=999
+mode=3 repeat=0 kept=999/1000 serial=1000 observed=1000 mask=999 stabilizer=999
+mode=3 repeat=1 kept=999/1000 serial=1000 observed=1000 mask=999 stabilizer=999
+mode=3 repeat=2 kept=999/1000 serial=1000 observed=1000 mask=999 stabilizer=999
+mode=3 repeat=3 kept=999/1000 serial=1000 observed=1000 mask=999 stabilizer=999
+mode=3 repeat=4 kept=999/1000 serial=1000 observed=1000 mask=999 stabilizer=999
+discard=Reset ready=1024/1024 signals=1024 mask_idle=0 stable_kept=1023
+discard=Release ready=1024/1024 signals=1024 mask_idle=0 stable_kept=1023
+mixed seed=222222 recorded=3636 repeated=5323 cancelled=527 missed=460 history=2764
+case=0 result=OK expectedTicket=1 done=1
+case=1 result=OK expectedTicket=1 done=1
+case=2 result=validation fence wait failed expectedTicket=1 done=0
+case=3 result=validation fence incomplete before resource reuse expectedTicket=1 done=0
+case=4 result=device removed expectedTicket=1 done=18446744073709551615
+case=5 result=SetEventOnCompletion expectedTicket=1 done=0
+case=6 result=create validation fence event expectedTicket=1 done=0
+case=7 result=validation fence incomplete before resource reuse expectedTicket=1 done=18446744073709551615
+PASS boil_tiles222 2772 cases, 31770 groups, 764640 pixels, 155919 history, 852462 padded, 416178 clipped
+PASS 1404 full history groups, Filter neighborhood Load 2880 -> 396, E 640 -> 100 per 8x8 group
+PASS BoilFilter source, 1000 queue submissions, delayed and rejected signals, ownership and surface checks
