@@ -1,0 +1,2 @@
+PASS 20 tone and colour migrations, rollback, reset and explicit off
+PASS: 13 INI keys, tone and colour migration, explicit/default/auto/volatile, custom and stable foveation, continuity

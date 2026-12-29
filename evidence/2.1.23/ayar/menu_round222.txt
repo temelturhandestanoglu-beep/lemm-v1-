@@ -1,0 +1,7 @@
+OpenFG 6/6 explicit selections, 64 cross/session round trips
+320 additional API/input/output disk restarts passed
+20 XeFG automatic input disk edits, errors=0
+5 explicit XeFG guide transitions, errors=0
+Legacy API changes with DX12 recovery 20 errors=0
+100 original mode combinations, 700 selections with save and reload
+Seven provider overrides, independent pass values, three save cycles and shared strength rollback passed
