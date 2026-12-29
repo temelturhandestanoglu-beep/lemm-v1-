@@ -1088,7 +1088,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit 1 }
             'Önceki 2.1.22 test paketinden (18085653776) yükseltme, onarım ve kaldırma geçti.' >> $env:GITHUB_STEP_SUMMARY
           } else {
-            Write-Warning 'The pinned 2.1.22 artifact expired. Reinstall only, no cross-build upgrade result.'
+            throw 'The pinned 2.1.22 artifact expired. A verified cross-build upgrade is required.'
           }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade222.ps1 -ReinstallOnly -NewRoot $pkg
           if ($LASTEXITCODE -ne 0) { exit 1 }

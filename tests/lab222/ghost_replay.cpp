@@ -31,6 +31,22 @@ using Clock = std::chrono::steady_clock;
 constexpr auto readState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 constexpr UINT width=144, height=56;
 
+// Leave the normal unhandled status intact. Log the actual Windows fault site, even for a worker thread.
+LONG WINAPI ReplayFault(EXCEPTION_POINTERS* fault)
+{
+    auto& record=*fault->ExceptionRecord;
+    HMODULE image=nullptr;
+    char path[MAX_PATH+1]{};
+    if(GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<LPCSTR>(record.ExceptionAddress),&image))
+        GetModuleFileNameA(image,path,MAX_PATH);
+    std::fprintf(stderr,"WARP replay exception=0x%08lx thread=%lu image=%s offset=0x%llx\n",
+        record.ExceptionCode,GetCurrentThreadId(),path,
+        static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(record.ExceptionAddress)-reinterpret_cast<uintptr_t>(image)));
+    std::fflush(stderr);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 void Programs()
 {
     // Produce the baseline and experimental DXBC in a temporary directory only.
@@ -132,9 +148,13 @@ struct Snapshot
         Add(g,3,boil?pass.textures[Filter::Change].Get():nullptr);
         Add(g,4,pass.GhostActive()?pass.ghost.last.Get():nullptr);
     }
-    void Read(Gpu& g)
+    void Read(Gpu& g, UINT guideWidth, UINT guideHeight, bool expectedGuide)
     {
         for(UINT i=0;i<5;++i)bytes[i]=used[i]?g.Bytes(rb[i]):Bytes{};
+        if(bytes[0].size()!=8ull*width*height || rb[0].width!=width || rb[0].height!=height ||
+           bytes[4].size()!=(expectedGuide?8ull*guideWidth*guideHeight:0ull) ||
+           (expectedGuide && (rb[4].width!=guideWidth || rb[4].height!=guideHeight)))
+            Fail("unexpected output or packed guide dimensions");
     }
     bool Equal(const Snapshot& rhs,UINT frame,const char* path) const
     {
@@ -254,6 +274,7 @@ void VerifyDepthGuide503(Gpu& g,GhostReplayScene& scene)
     // wall, direction change, DSV type change, cut, synthetic plane (no request).
     for(UINT mode=0;mode<8;++mode)
     {
+        std::printf("guide trial %u\n",mode);
         const bool inverse=mode!=0 && mode!=2;
         f.depthInverted=inverse;
         f.depthSourceFormat=DXGI_FORMAT_D32_FLOAT;
@@ -278,7 +299,7 @@ void VerifyDepthGuide503(Gpu& g,GhostReplayScene& scene)
         auto out=pass.Record(cmd,f,scene.answer.Get(),true,0.f,mode!=7);
         captured.Capture(g,pass,out,false);
         g.Run();
-        captured.Read(g);
+        captured.Read(g,f.width,f.height,mode!=7);
         if(pass.GhostActive()!=(mode!=7) || pass.GhostHistory()!=(mode<4) || pass.GhostFailed())
             Fail("DX11 guide continuity");
         const UINT age=mode==2 || mode==3 ? 3u : 0u;
@@ -323,6 +344,7 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
     const UINT frames=mode<4?25:12;
     for(UINT t=0;t<frames;++t)
     {
+        std::printf("replay mode %u frame %u recording\n",mode,t);
         const auto f=scene.Load(g,t);
         const UINT selection=mode==5?(t==2?0:t==4?1:t==6?2:3):std::min(mode,3u);
         const bool ghost=(selection&1)!=0, boil=(selection&2)!=0;
@@ -361,7 +383,9 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
         Barrier(cmd,f.colour,f.colourState,readState);
         if(wantJoint)++joinedFrames;
         if(warm){ time.Resolve(g); ++measured; }
+        std::printf("replay mode %u frame %u submitting\n",mode,t);
         g.Run();
+        std::printf("replay mode %u frame %u readback\n",mode,t);
         if(warm)time.Collect(g);
         if(runBoil || runGhost)
         {
@@ -372,7 +396,7 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
             reviewed.Submitted(g.queue.Get(),1,lists);
             g.Wait(); // Test fixture releases the list and its readbacks before reuse.
         }
-        for(auto& snap:snapshots)snap.Read(g);
+        for(auto& snap:snapshots)snap.Read(g,f.width,f.height,runGhost);
         if(!snapshots[0].Equal(snapshots[1],t,"independent"))
             Fail("regression against d0cff78");
         if(!snapshots[3].Equal(snapshots[1],t,"reviewed"))
@@ -432,7 +456,11 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
 
 int main()
 {
+    std::setvbuf(stdout,nullptr,_IONBF,0);
+    SetUnhandledExceptionFilter(ReplayFault);
+    std::puts("compiling reference shaders");
     Programs();
+    std::puts("initializing WARP and GPU validation");
     Gpu g;
     g.Init(true,true);
     if(!g.gpuBased)Fail("GPU-based validation unavailable");

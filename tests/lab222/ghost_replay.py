@@ -119,7 +119,10 @@ def main():
                             *(['/DLEMMY_GUARD_DXBC'] if embedded else []),
                             *['/I'+str(p) for p in [tmp, dxbc, root/amd, here]],
                             str(here/'ghost_replay.cpp'), '/Fe:'+str(exe)], cwd=tmp, check=True)
-            subprocess.run([str(exe)], cwd=tmp, check=True, timeout=300)
+            # Three fresh devices/processes per path. Never retry or mask a failure.
+            for trial in range(1,4):
+                print(exe.name, 'cold start', trial, flush=True)
+                subprocess.run([str(exe)], cwd=tmp, check=True, timeout=300)
 
 
 if __name__ == '__main__':
