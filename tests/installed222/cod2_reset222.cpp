@@ -39,6 +39,15 @@ int64_t Now()
     return Microseconds(t.QuadPart);
 }
 
+// UTC FILETIME allows the external observer to order these two test events
+// with both process exit times, even if stdout is drained after they exit.
+unsigned long long UtcTicks()
+{
+    FILETIME t {};
+    GetSystemTimeAsFileTime(&t);
+    return (static_cast<unsigned long long>(t.dwHighDateTime) << 32) | t.dwLowDateTime;
+}
+
 void Pump()
 {
     MSG msg {};
@@ -223,6 +232,7 @@ int wmain(int argc, wchar_t** argv)
     Check(reset(params), "drain final generation");
     const auto done = status();
     Require(done.bridged == initial + samples.size() && done.native == warm.native, "incorrect final frame count");
+    std::printf("DX9 drained=%u utc_filetime=%llu\n", done.bridged, UtcTicks());
     std::sort(samples.begin(), samples.end());
     auto p = [&](unsigned percent) { return samples[(samples.size() * percent + 99) / 100 - 1]; };
     auto above = [&](int64_t us) { return unsigned(samples.end() - std::upper_bound(samples.begin(), samples.end(), us)); };
@@ -230,6 +240,9 @@ int wmain(int argc, wchar_t** argv)
                 "present_us max=%lld p95=%lld p99=%lld above_33.3ms=%u above_50ms=%u above_100ms=%u\n",
                 unsigned(ARRAYSIZE(modes) * rounds), unsigned(samples.size()), done.native - warm.native, done.hostStarts,
                 p(100), p(95), p(99), above(33300), above(50000), above(100000));
+    // Ordinary client shutdown. The installed bridge owns its job and pipe,
+    // so this is not an injected Quit request to the host.
+    std::printf("DX9 shutdown utc_filetime=%llu\n", UtcTicks());
     extended.Reset();
     base.Reset();
     DestroyWindow(window);

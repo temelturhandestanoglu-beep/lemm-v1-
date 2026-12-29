@@ -13,11 +13,13 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'cod2_reader222.ps1')
 $Package = (Resolve-Path -LiteralPath $Package).ProviderPath
 if (!$Hardware -and (!$Warp -or $FG -ne 'off')) { throw 'Specify -Warp, or -Hardware for NR and optional FG' }
 if ($FG -eq 'openfg' -and !$NvngxDlssg) { throw 'OpenFG requires an authorized local -NvngxDlssg path' }
 $testDir = Join-Path ([IO.Path]::GetTempPath()) ('cod2-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($testDir)
+$timeline = if ($env:DX9_TIMELINE) { $env:DX9_TIMELINE } else { Join-Path $testDir 'timeline.jsonl' }
 Write-Host "DX9 application, timings and logs at $testDir"
 $client = Join-Path $testDir 'CoD2SP_s.exe'
 & cl /nologo /std:c++20 /utf-8 /EHsc /O2 /MT /W4 (Join-Path $PSScriptRoot '../installed222/cod2_reset222.cpp') "/Fe:$client" "/Fo:$testDir\cod2.obj" /link user32.lib
@@ -82,36 +84,66 @@ foreach ($case in 'classic','ex') {
     $err = Join-Path $game 'errors.txt'
     $proc = Start-Process -WorkingDirectory $game -FilePath $app -PassThru -ArgumentList @($case,$Frames,$Rounds) -RedirectStandardOutput $out -RedirectStandardError $err
     [void]$proc.Handle  # Keep the process handle until PS 5.1 has read the exit code.
-    if (!$proc.WaitForExit([int](150000 + 1000 * $Frames * $Rounds))) {
-        $proc.Kill()
-        throw "D3D9 $case test timeout"
+    $child = $null
+    $hostExe = Join-Path $hostDir 'OptiScalerDx9Host.exe'
+    try {
+        Write-Dx9Event 'client-start' @{pid=$proc.Id; frames=$Frames; rounds=$Rounds} $proc.StartTime
+        $child = Get-Dx9Child $proc $hostExe
+        Write-Dx9Event 'helper-start' @{pid=$child.Id; parent=$proc.Id} $child.StartTime
+        if (!$proc.WaitForExit([int](150000 + 1000 * $Frames * $Rounds))) {
+            Write-Dx9Event 'client-timeout' @{pid=$proc.Id}
+            throw "D3D9 $case test timeout"
+        }
+        $hostLog = Join-Path $hostDir 'dx9-host.log'
+        $observed = [datetime]::UtcNow
+        $readable = $false
+        try {
+            # Probe only. A successful open during shutdown is NOT the snapshot.
+            $probe = [IO.File]::Open($hostLog,'Open','Read','ReadWrite')
+            $probe.Dispose()
+            $readable = $true
+        } catch [IO.IOException] { $readable = $false }
+        try {
+            Wait-Dx9Child $child
+        } finally {
+            Write-Dx9Event 'client-exit' @{pid=$proc.Id; code=$proc.ExitCode} $proc.ExitTime
+            Write-Dx9Event 'host-log-probe' @{readable=$readable} $observed
+            if ($child.HasExited) { Write-Dx9Event 'helper-exit' @{pid=$child.Id; code=$child.ExitCode} $child.ExitTime }
+        }
+        if ($null -eq $proc.ExitCode -or $proc.ExitCode -ne 0) {
+            Get-Content -LiteralPath $err
+            throw "D3D9 $case failed with code $($proc.ExitCode)"
+        }
+        $remaining = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($proc.Id) AND Name='OptiScalerDx9Host.exe'" -OperationTimeoutSec 3 |
+            Where-Object { $_.ExecutablePath -eq $hostExe })
+        Write-Dx9Event 'residual-processes' @{clients=[int](!$proc.HasExited); helpers=$remaining.Count}
+        if ($remaining.Count) { throw 'DX9 helper still running' }
+        $result = @(Read-Dx9Record $out)
+        $proxy = @(Read-Dx9Record (Join-Path $hostDir 'dx9-x86.log'))
+        $helper = @(Read-Dx9Record $hostLog)
+        $result
+        $proxy | Select-Object -Last 30
+        $helper | Select-Object -Last 30
+        Get-Content -LiteralPath $err
+        $summary = Confirm-Dx9Record $result $proxy $helper $proc.Id $child.Id $proc.ExitCode $child.ExitCode $case $Rounds $Frames ($FG -eq 'off')
+        Write-Dx9Event 'last-ack' @{pid=$proc.Id; total=$summary.acks; test_frames=(9*$Rounds*$Frames)} $summary.last
+        Write-Dx9Event 'client-shutdown-request' @{pid=$proc.Id} $summary.shutdown
+        if ($summary.last -lt $child.StartTime.ToUniversalTime() -or $summary.shutdown -gt $proc.ExitTime.ToUniversalTime() -or
+            $summary.shutdown -gt $child.ExitTime.ToUniversalTime()) { throw 'DX9 lifecycle order mismatch' }
+        Write-Dx9Event 'verified' @{pid=$proc.Id; helper=$child.Id; generations=$summary.generations; present_samples=$summary.samples;
+            host_trailer=$summary.trailer; frames=(9*$Rounds*$Frames)}
+        if ($Hardware) { Write-Host "NR and FG need separate runtime evidence. Inspect $hostDir" }
+    } finally {
+        # No broad process-name cleanup. Bound even failure-path waits.
+        foreach ($owned in $proc,$child) {
+            if ($null -eq $owned) { continue }
+            try {
+                if (!$owned.HasExited) {
+                    Write-Dx9Event 'test-cleanup' @{pid=$owned.Id}
+                    $owned.Kill()
+                    if (!$owned.WaitForExit(5000)) { throw 'DX9 test cleanup timeout' }
+                }
+            } finally { $owned.Dispose() }
+        }
     }
-    $proc.WaitForExit()
-    Get-Content -LiteralPath $out,$err
-    $proxyLog = Join-Path $hostDir 'dx9-x86.log'
-    $hostLog = Join-Path $hostDir 'dx9-host.log'
-    foreach ($log in $proxyLog,$hostLog) {
-        if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 30 }
-    }
-    if ($proc.ExitCode -ne 0) { throw "D3D9 $case failed with code $($proc.ExitCode)" }
-    $proxy = @(Get-Content -LiteralPath $proxyLog)
-    $helper = @(Get-Content -LiteralPath $hostLog)
-    if (@($helper -match "host \d+ for game $($proc.Id), OptiScaler\.dll loaded").Count -ne 1) { throw 'Wrong host identity' }
-    if (@($helper -match 'frame 1 presented \(1 so far\) at interval 0, Present 00000000').Count -ne 1) { throw 'First Present failed' }
-    if (($proxy + $helper) -match 'host lost|ResizeBuffers failed|: refused|device lost|no valid answer') { throw 'DX9 bridge failed' }
-    $posted = @($proxy -match 'stage \d+: \d+x\d+ D3D9 format \d+ through .*: ready')
-    $built = @($helper -match 'stage \d+: \d+x\d+ format 87 through ')
-    if ($posted.Count -ne 9 * $Rounds -or $posted.Count -ne $built.Count) { throw 'Unexpected surface generations' }
-    for ($i = 0; $i -lt $posted.Count; $i++) {
-        $id = $i + 1
-        if ($posted[$i] -notmatch "stage ${id}: (\d+x\d+) D3D9 format (21|22) through (.*): ready") { throw 'Proxy order' }
-        $dims = $Matches[1]
-        $transport = $Matches[3]
-        if ($case -eq 'classic' -and $transport -ne 'shared memory') { throw 'Wrong CoD2 transport' }
-        if ($built[$i] -notmatch "stage ${id}: $dims format 87 through $transport") { throw 'Unmatched host generation' }
-    }
-    if ($case -eq 'ex' -and !($posted -match 'a shared texture')) {
-        Write-Host 'D3D9Ex used the memory fallback. No shared texture result on this adapter.'
-    }
-    if ($Hardware) { Write-Host "NR and FG need separate runtime evidence. Inspect $hostDir" }
 }
