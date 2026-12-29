@@ -3543,8 +3543,36 @@ for file, (before, after, edits) in REVIEW_BOIL222.items():
     REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
 
 
+
+# Reverse only the reviewed 2.1.23 edits before applying every earlier check.
+REVIEW_223 = {
+    'OptiScaler/Config.cpp': ('caf948b54f5489e140ce1392a1bfa2a0066168f3', 'c07cad14e65d76d863442b219c320e724ef9f0d6', [
+        (766, 767, b'            if (sade || extrapolation)\n            {\n'),
+        (772, 773, b''),
+        (2144, 2146, b'#define MZR_F(name, def, lo, hi, group, label, member, help)                                                           \\\n    ini.SetValue("DlssNr", #name, GetFloatValue(Instance()->name.value_for_config()).c_str());\n'),
+        (2154, 2156, b'        // Pass memory: older versions can read the currently selected strength, including an explicit 2.00.\n        if (MochizukiRenoSadeStrength.has_value() && MochizukiRenoExtrapolationStrength.has_value())\n'),
+        (2157, 2170, b'            ini.SetValue("DlssNr", "MochizukiRenoSadeStrength",\n                         GetFloatValue(MochizukiRenoSadeStrength.value_as_chosen()).c_str());\n            ini.SetValue("DlssNr", "MochizukiRenoExtrapolationStrength",\n                         GetFloatValue(MochizukiRenoExtrapolationStrength.value_as_chosen()).c_str());\n            ini.SetValue("DlssNr", "MochizukiRenoFastStrength",\n                         GetFloatValue(MochizukiRenoFastStrength.value_as_chosen()).c_str());\n        }\n        else\n        {\n            ini.Delete("DlssNr", "MochizukiRenoSadeStrength", false);\n            ini.Delete("DlssNr", "MochizukiRenoExtrapolationStrength", false);\n        }\n        // End pass memory\n'),
+        (2953, 2956, b''),
+    ]),
+    'OptiScaler/Config.h': ('3ede5cd7cc53d98042e385a83321b24e0ab1f314', 'a7f46b3f64ec2c9fdaf9178b3160c40280999089', [
+        (4, 5, b'\n'),
+        (504, 505, b'\n'),
+    ]),
+    'OptiScaler/low_latency/low_latency_tech/ll_antilag2.cpp': ('b9c142f9f5f29f89376aa95ecc64926adc5758c4', 'd77015a63963a78fad0392b288d23fc4bdd33317', [
+        (46, 48, b'    static std::chrono::steady_clock::time_point holds[5] {};\n'),
+        (49, 50, b''),
+        (96, 100, b'        const auto oldest = holds[holdNext % 5];\n        holds[holdNext++ % 5] = start;\n'),
+        (101, 102, b'        if (oldest.time_since_epoch().count() != 0 && start - oldest < std::chrono::seconds(10))\n'),
+    ]),
+}
+for file, (before, after, edits) in REVIEW_223.items():
+    if file in REVIEW and before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent of 2.1.23 edit " + file)
+    REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_BOIL222, REVIEW_COMPAT222, REVIEW_MENU222, REVIEW_AUDIT222, REVIEW_FIXES222, REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_223, REVIEW_BOIL222, REVIEW_COMPAT222, REVIEW_MENU222, REVIEW_AUDIT222, REVIEW_FIXES222, REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

@@ -446,7 +446,13 @@ def inventory():
 def main(write):
     files, counts = inventory()
     for path, data in files.items():
-        if write:
+        if path.name == 'AYARLAR.tsv':
+            # The archived inventory predates FG-01. Only these two references moved.
+            old = 'll_antilag2.cpp#134,low_latency/low_latency_tech/ll_antilag2.cpp#49'
+            new = 'll_antilag2.cpp#138,low_latency/low_latency_tech/ll_antilag2.cpp#51'
+            check(data.count(new) == 1 and old not in data, 'unexpected Anti-Lag references')
+            data = data.replace(new, old)
+        if write and '2.1.22' not in path.parts:
             path.write_bytes(data.encode('utf8'))
         elif not path.is_file() or read(path) != data:
             raise SystemExit('Stale status inventory: '+str(path))

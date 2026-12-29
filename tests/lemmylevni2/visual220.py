@@ -41,7 +41,7 @@ records = git("ls-tree", "-rz", tree, "--", *paths)
 # Verify each reviewed 2.1.21 delta, then apply the older checks to the exact parent.
 review = runpy.run_path(str(Path(__file__).with_name("timing_review217.py")))
 parents = {}
-for version in ("COMPAT222", "MENU222", "AUDIT222", "FIXES222", "222", "221"):
+for version in ("223", "COMPAT222", "MENU222", "AUDIT222", "FIXES222", "222", "221"):
     for path, delta in review["REVIEW_" + version].items():
         if not any(path == part or path.startswith(part + "/") for part in paths):
             continue
