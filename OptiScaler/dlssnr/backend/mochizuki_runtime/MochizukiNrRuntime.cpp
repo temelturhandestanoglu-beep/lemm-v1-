@@ -2800,7 +2800,7 @@ struct Session
 
     // A game queue idle within 30 s (kDrainWaitMs at process exit): S_OK, HRESULT_FROM_WIN32(ERROR_TIMEOUT) or what
     // failed.
-    HRESULT DrainD3D12(ID3D12CommandQueue* q)
+    HRESULT DrainD3D12(ID3D12CommandQueue* q, bool& waitFailed)
     {
         ID3D12Fence* f = nullptr;
         HRESULT hr = device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&f));
@@ -2815,8 +2815,18 @@ struct Session
         hr = q->Signal(f, 1);
         if (SUCCEEDED(hr))
             hr = f->SetEventOnCompletion(1, ev);
-        if (SUCCEEDED(hr) && WaitForSingleObject(ev, atExit ? kDrainWaitMs : 30000) != WAIT_OBJECT_0)
-            hr = HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+        if (SUCCEEDED(hr))
+        {
+            const auto wait = WaitForSingleObject(ev, atExit ? kDrainWaitMs : 30000);
+            if (wait == WAIT_FAILED)
+            {
+                const auto error = GetLastError(); // CloseHandle may overwrite the wait error.
+                waitFailed = true;
+                hr = HRESULT_FROM_WIN32(error ? error : ERROR_GEN_FAILURE);
+            }
+            else if (wait != WAIT_OBJECT_0)
+                hr = HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+        }
         CloseHandle(ev);
         f->Release();
         return hr;
@@ -2826,6 +2836,7 @@ struct Session
     struct Queues
     {
         std::vector<ID3D12CommandQueue*> list;
+        bool waitFailed = false; // Unknown completion remains terminal, regardless of the Win32 error.
 
         Queues() = default;
         Queues(const Queues&) = delete;
@@ -2860,7 +2871,7 @@ struct Session
                 q->AddRef();
         }
         for (ID3D12CommandQueue* q : queues.list)
-            if (const HRESULT hr = DrainD3D12(q); FAILED(hr))
+            if (const HRESULT hr = DrainD3D12(q, queues.waitFailed); FAILED(hr))
                 return hr;
         return S_OK;
     }
@@ -2920,8 +2931,8 @@ struct Session
             char text[96];
             std::snprintf(text, sizeof text, "drain of the game queue failed, HRESULT 0x%08lX",
                           static_cast<unsigned long>(hr));
-            throw NrError(hr == HRESULT_FROM_WIN32(ERROR_TIMEOUT) ? NrError::DeviceLost : KindOf(hr), text, VK_SUCCESS,
-                          hr);
+            const bool terminal = queues.waitFailed || hr == HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+            throw NrError(terminal ? NrError::DeviceLost : KindOf(hr), text, VK_SUCCESS, hr);
         }
         if (vk.device)
         {

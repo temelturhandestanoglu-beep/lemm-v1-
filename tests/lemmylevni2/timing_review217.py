@@ -3543,8 +3543,25 @@ for file, (before, after, edits) in REVIEW_BOIL222.items():
     REVIEW[file] = (REVIEW[file][0] if file in REVIEW else before, after, edits)
 
 
+# Drain wait error reporting only. Retain the reviewed 2.1.22 source as the exact parent.
+REVIEW_DRAIN223 = {
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": (
+        "9c981b58cdada324b070ba94aa99feeeff47ad66", "d09b5a0375d89ecc8077d8aac8b1bdf88e8c7a1c", [
+        (2802, 2803, b'    HRESULT DrainD3D12(ID3D12CommandQueue* q)\n'),
+        (2817, 2829, b'        if (SUCCEEDED(hr) && WaitForSingleObject(ev, atExit ? kDrainWaitMs : 30000) != WAIT_OBJECT_0)\n            hr = HRESULT_FROM_WIN32(ERROR_TIMEOUT);\n'),
+        (2838, 2839, b''),
+        (2873, 2874, b'            if (const HRESULT hr = DrainD3D12(q); FAILED(hr))\n'),
+        (2933, 2935, b'            throw NrError(hr == HRESULT_FROM_WIN32(ERROR_TIMEOUT) ? NrError::DeviceLost : KindOf(hr), text, VK_SUCCESS,\n                          hr);\n'),
+    ]),
+}
+for file, (before, after, edits) in REVIEW_DRAIN223.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent of drain edit " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_BOIL222, REVIEW_COMPAT222, REVIEW_MENU222, REVIEW_AUDIT222, REVIEW_FIXES222, REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_DRAIN223, REVIEW_BOIL222, REVIEW_COMPAT222, REVIEW_MENU222, REVIEW_AUDIT222, REVIEW_FIXES222, REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

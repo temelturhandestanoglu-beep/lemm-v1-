@@ -70,7 +70,7 @@ struct Session {
     bool deviceLost=false;
     int fail=0;
     uint64_t retireDuringDrain=0;
-    struct Queues {};
+    struct Queues { bool waitFailed=false; };
     std::vector<int> producers;
     struct {UINT64 value=0;UINT64 GetCompletedValue() const{return value;}} fence;
     struct To {decltype(Session::fence)* fence;} toVk{&fence};
@@ -383,7 +383,8 @@ if len(sys.argv) == 1:
     import runpy
     review = runpy.run_path(str(Path(__file__).with_name("timing_review217.py")))
     name = runtime.relative_to(root).as_posix()
-    checked = review["undo"](name, src.encode(), review["REVIEW_AUDIT222"][name])
+    prior = review["undo"](name, src.encode(), review["REVIEW_DRAIN223"][name])
+    checked = review["undo"](name, prior, review["REVIEW_AUDIT222"][name])
     current = review["undo"](name, checked, review["REVIEW_FIXES222"][name])
     legacy = review["undo"](name, current, review["REVIEW_222"][name]).decode()
     assert not any(key in src for key in ("MakeInt4Weights(", "MakeSmallOptimizedWeights(", "MakeOptimizedWeights("))
