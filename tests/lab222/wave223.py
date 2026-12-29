@@ -26,7 +26,8 @@ from edge_vk223 import PACKAGE
 PIN = 'e0aa05413f9da57d9d8dd0b14a1d62d4565efc5c'
 SILVER = '2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd'
 FROZEN = 'f315c580c0157e5e9c4c3cb5f79aabf05f18b25fe913b3cd98e851d011302aa5'
-ROUTES = ('off', 'dual', 'trial')
+ROUTES = ('off', 'dual', 'trial', 'bands')
+ORIGINAL_TOOL='e9c74e3d3cd6d3a58d9022c69e604c448ef56a7aa81ea173aa004de41410c115'
 SCENE = '''            const unsigned edge=y<160 ? 160 : 144+8*t;
             const bool moving=(y>=160 && x<edge && t!=0);
             auto p=colour.mapped+y*colour.pitch+4*x;
@@ -158,10 +159,15 @@ def build(lab, prior):
     check(program['candidate']==FROZEN and program['original']==b.sha(shaders/'renodx_look_compose.spv'),'wrong frozen trial')
     # Container checkout ownership may differ from the compiler user. Limit Git
     # to this checkout for this read only, and verify the event SHA separately.
+    import bands223
+    shared=lab/'preband'
+    shutil.copytree(shaders,shared/'spv')
+    pair=bands223.build(shared)
+    check(pair['candidate']==bands223.LOCKED and len(pair['candidate'])==2,'different pre-band program')
     head=subprocess.check_output(['git','-c','safe.directory='+str(BASE),'rev-parse','HEAD'],
                                  cwd=BASE,text=True).strip()
     check(head==os.environ.get('GITHUB_SHA',head),'event or checkout has moved')
-    info = {'source':head,
+    info = {'source':head,'preband':pair,
             'host_source':PIN, 'package':PACKAGE,'standard_silver':SILVER,'look':program,
             'version':subprocess.check_output(['g++','--version'],text=True).splitlines()[0],
             'build':{p.name:b.sha(p) for p in [Path(__file__),src/'wave.cpp',src/'probe.cpp',src/'trained',
@@ -184,7 +190,7 @@ def run(lab):
         for profile in (0,2):
             for mode in ROUTES:
                 key=f'{power}-{profile}-{mode}'
-                shaders=lab/('candidate' if mode=='trial' else 'spv')
+                shaders=lab/{'trial':'candidate','bands':'preband/candidate'}.get(mode,'spv')
                 def execute(attempt):
                     stem=out/(key+'-'+attempt)
                     exe=src/('control' if attempt=='plain' else 'trained')
@@ -208,7 +214,7 @@ def run(lab):
                     if attempt!='plain':
                         shutil.move(work/'stages.bin',stem.with_suffix('.bin'))
                 with concurrent.futures.ThreadPoolExecutor(2) as pool:
-                    starts=['a','b']+(['plain'] if mode!='trial' else [])
+                    starts=['a','b']+(['plain'] if mode in ('off','dual') else [])
                     trials=[pool.submit(execute,label) for label in starts]
                     for label,trial in zip(starts,trials,strict=True):
                         try:
@@ -248,10 +254,18 @@ def analyze(out):
     build_id=json.loads((out/'build.json').read_bytes())
     check(build_id['package']==PACKAGE and build_id['standard_silver']==SILVER and
           build_id['look']['candidate']==FROZEN and build_id['host_source']==PIN,'build')
-    ids, hashes, edge, changes, graphs = {}, {}, [], [], []
+    import bands223
+    first=build_id['build']['wave223.py']==ORIGINAL_TOOL
+    if first:
+        check('preband' not in build_id,'unexpected shader on initial capture')
+    else:
+        check(build_id['build']['wave223.py']==sha(Path(__file__).read_bytes())
+              and build_id['preband']['candidate']==bands223.LOCKED and len(bands223.LOCKED)==2,'unregistered tool')
+    routes=ROUTES[:-1] if first else ROUTES
+    ids, hashes, edge, changes, graphs, guides = {}, {}, [], [], [], {}
     for power in (2,3):
         for profile in (0,2):
-            for mode in ROUTES:
+            for mode in routes:
                 key=f'{power}-{profile}-{mode}'
                 def read(attempt,ext):
                     name=f'{key}-{attempt}.{ext}'
@@ -261,17 +275,20 @@ def analyze(out):
                 blob=read('a','bin')
                 rgba=read('a','rgba')
                 check(blob==read('b','bin') and rgba==read('b','rgba'),'independent runs disagree')
-                if mode!='trial':
+                if mode in ('off','dual'):
                     check(rgba==read('plain','rgba'),'capture changed output')
                 if mode=='dual':
                     base=np.frombuffer(rgba,'u1').reshape(4,320,320,4)
                 for t, row in frames(blob,rgba):
-                    if mode=='trial':
+                    if mode!='off':
+                        guide=row['look'][...,3].tobytes()
+                        check(guides.setdefault((power,profile,t),guide)==guide,'look guide drift')
+                    if mode in ('trial','bands'):
                         diff=np.any(row['SDR']!=base[t],axis=-1)
                         y,x=np.indices(diff.shape)
                         boundary=np.where(y<160,160,144+t*8)
                         changes.append([power,profile,t,int(diff.sum()),int(diff[160:192,80:82].sum()),
-                                        int(diff[(x<boundary-16)|(x>=boundary+16)].sum())])
+                                        int(diff[(x<boundary-16)|(x>=boundary+16)].sum())]+([] if first else [mode]))
                     for plane,px in row.items():
                         if plane not in ('SDR','look'):
                             ident=(plane,t,power if plane=='Sade' else 0)
@@ -295,12 +312,13 @@ def analyze(out):
     for name, header, table in [
         ('edges','setting frame scene stage side far H D maximum minimum y x'.split(),edge),
         ('profile','setting frame scene stage'.split()+list(range(-80,80)),graphs),
-        ('changes','power profile frame changed light outside'.split(),changes)]:
+        ('changes','power profile frame changed light outside'.split()+([] if first else ['mode']),changes)]:
         with (out/(name+'.csv')).open('w',newline='') as stream:
             writer=csv.writer(stream,lineterminator='\n')
             writer.writerow(header)
             writer.writerows(table)
-    report=dict(files=hashes, source=build_id, independent_repeats=2, runs=32, frames=128, network_calls=160,
+    runs=32 if first else 40
+    report=dict(files=hashes, source=build_id, independent_repeats=2, runs=runs, frames=runs*4, network_calls=runs*5,
                 changed=sum(x[3] for x in changes), light=sum(x[4] for x in changes), outside=sum(x[5] for x in changes),
                 description='CPU Wave32, standard Silver, synthetic frames. No quality or device approval.')
     (out/'report.json').write_text(json.dumps(report,indent=2)+'\n')

@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/wave223.yml
       - tests/lab222/wave223.py
+      - tests/lab222/bands223.*
       - tests/lab222/model_side223.*
       - tests/lab222/origin223.py
       - third_party/mochizuki/windows/src/core/**
