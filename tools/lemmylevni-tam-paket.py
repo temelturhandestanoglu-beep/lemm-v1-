@@ -14,7 +14,7 @@ compare fails when:
   LEMMY_217_CI_ZIP is this run's model-free ZIP and LEMMY_218_RUNTIMES its open-runtimes directory.
 - a frame generation binary (OptiScaler/*fg*, *framegeneration*, *xell*) or any prebuilt OptiScaler/ dependency
   differs,
-- OptiScaler.ini differs other than the product version - or, given UPSTREAM_INI_DIFF (the base's own INI moved to a
+- OptiScaler.ini differs outside the reviewed version-specific edits - or, given UPSTREAM_INI_DIFF (the base's own INI moved to a
   new OpenNR: a file of "+[Section] Key" / "-[Section] Key" lines), loses a key that list does not remove or gains one it
   does not add,
 - a required file is missing, a forbidden file is present, or the inner SHA256SUMS.txt does not verify.
@@ -243,6 +243,41 @@ def check_fast_build(new, changed, problems, current, previous, runtimes):
         problems.append(f'wrong {current} installer guide')
 
 
+def installer_ini_222(published):
+    """Exact forward projection from the approved installer, never from the candidate."""
+    text = published.replace('\r\n', '\n')
+    edits = (
+        ('; Product 2.1.19-lemmylevni - Mochizuki Vulkan NR.\n',
+         '; Product 2.1.22-lemmylevni - Mochizuki Vulkan NR.\n'),
+        ("""ResizeReleasedSwapchain=auto
+
+; Use manual input polling instead of hooking WndProc
+; Might help games which does not capture inputs properly
+; As a downside it will not be able to block inputs when menu is open
+; true or false - Default (auto) is false
+ManualInputPolling=auto
+
+; Simulate waitable object event signals for FG swapchain
+""", """ResizeReleasedSwapchain=auto
+
+; Simulate waitable object event signals for FG swapchain
+"""),
+        ("""; switches without a restart. Its weights are made once from dlssnr.bin at its first use. OptimizedLayers: 0 Quality
+; (no int4 layers), 1 Balanced, 2 Performance (also fixed attention on the first full-resolution layers), 3 Ultra
+; Performance (more int4 layers, the fastest, the default).
+MochizukiAco=true
+""", """; switches without a restart. The optimized model fixes the layer layout. The layer keys remain readable
+; for compatibility with older profiles.
+MochizukiAco=true
+"""),
+    )
+    for before, after in edits:
+        if text.count(before) != 1:
+            raise ValueError('unrecognized 2.1.19 installer INI context')
+        text = text.replace(before, after)
+    return text
+
+
 def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
     problems, lines = [], []
     with zipfile.ZipFile(old_zip) as old, zipfile.ZipFile(new_zip) as new:
@@ -363,11 +398,13 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
                         scripts_changed.append(target)
                     else:
                         problems.append(f'installer script differs from the previous full installer: {n}')
-        ini_old_text = old.read('OptiScaler.ini').decode('utf-8').replace(old_ver, new_ver)
+        published_ini = old.read('OptiScaler.ini').decode('utf-8')
+        ini_old_text = installer_ini_222(published_ini) if upgrade_2122 else published_ini.replace(old_ver, new_ver)
         ini_new_text = new.read('OptiScaler.ini').decode('utf-8')
+        exact_ini = ini_old_text.replace('\r\n', '\n') == ini_new_text.replace('\r\n', '\n')
         if upgrade_2110 or same_files or upgrade_2122:
-            if ini_old_text.splitlines() != ini_new_text.splitlines() or new_ver not in ini_new_text:
-                problems.append(f'{new_ver} must preserve the complete {old_ver} INI except for the product version')
+            if not exact_ini or new_ver not in ini_new_text:
+                problems.append(f'{new_ver} must preserve the complete {old_ver} INI except for reviewed edits')
             if upgrade_2122:
                 if layout222.RECEIPT not in b or sha(new.read(layout222.RECEIPT)) != layout222.PIN:
                     problems.append('installer retirement list changed')
@@ -420,7 +457,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
             if b'mochizukinrcankeep' not in body:
                 problems.append(f'not a paired continuity build: {dll}')
         if not upstream_ini and active_ini(ini_old) != active_ini(ini_new):
-            problems.append('OptiScaler.ini differs from the previous full installer beyond the version')
+            problems.append('OptiScaler.ini differs from the previous full installer beyond reviewed edits')
         dl = [n for n in b if n.startswith('dlssnr-amd/')]
         fg = sorted(n for n in b if FG.search(n) and n not in RUNTIME_FILES)
         lines += [
@@ -437,7 +474,7 @@ def compare(old_zip, new_zip, old_ver, new_ver, report, upstream_ini=None):
             (f'- `OptiScaler.ini`: OpenNR 0.7.2 ile gelen anahtarlar eklendi ({", ".join(ini_added) or "yok"}), kaldırılanlar '
              f'({", ".join(ini_removed) or "yok"}); başka anahtar değişmedi'
              if upstream_ini else
-             '- `OptiScaler.ini` yalnızca sürüm satırında değişir.'
+             f'- `OptiScaler.ini` sürümü, kullanılmayan ManualInputPolling satırı ve katman açıklaması dışında aynı mı? {"Evet" if exact_ini else "Hayır"}.'
              if upgrade_2122 else
              f'- `OptiScaler.ini` etkin ayarları korunuyor: {"evet" if active_ini(ini_old) == active_ini(ini_new) else "HAYIR"}'),
             f'- Tek giriş KUR.bat. Kurulum bileşenleri ({len(SCRIPTS)}) izin verilen değişikliklere uygun: '

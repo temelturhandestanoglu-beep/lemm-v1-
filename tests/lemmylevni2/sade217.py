@@ -113,10 +113,28 @@ def from_runtimes(folder, base):
 
 
 def new_ini(old, new):
-    # Only the version line is allowed to change.
-    require(old.count(b'; Product 2.1.19-lemmylevni') == 1, 'old product version')
-    old = old.replace(b'; Product 2.1.19-lemmylevni', b'; Product 2.1.22-lemmylevni')
-    require(old.replace(b'\r\n', b'\n') == new.replace(b'\r\n', b'\n'), 'OptiScaler.ini: more than the version changed')
+    # Independently reverse the two reviewed blocks and compare every byte of
+    # the original published template, including comments and line order.
+    original = old.replace(b'\r\n', b'\n')
+    candidate = new.replace(b'\r\n', b'\n')
+    require(original.count(b'; Product 2.1.19-lemmylevni') == 1, 'old product version')
+    require(candidate.count(b'; Product 2.1.22-lemmylevni') == 1, 'new product version')
+    require(candidate.count(b'ManualInputPolling=') == 0, 'obsolete Hotfix key in template')
+    restored = candidate.replace(b'; Product 2.1.22-lemmylevni', b'; Product 2.1.19-lemmylevni')
+    anchor = b'; Simulate waitable object event signals for FG swapchain\n'
+    legacy = (b'; Use manual input polling instead of hooking WndProc\n'
+              b'; Might help games which does not capture inputs properly\n'
+              b'; As a downside it will not be able to block inputs when menu is open\n'
+              b'; true or false - Default (auto) is false\nManualInputPolling=auto\n\n')
+    require(restored.count(anchor) == 1 and original.count(legacy + anchor) == 1, 'Hotfix section')
+    restored = restored.replace(anchor, legacy + anchor)
+    current = (b'; switches without a restart. The optimized model fixes the layer layout. The layer keys remain readable\n'
+               b'; for compatibility with older profiles.\n')
+    before = (b'; switches without a restart. Its weights are made once from dlssnr.bin at its first use. OptimizedLayers: 0 Quality\n'
+              b'; (no int4 layers), 1 Balanced, 2 Performance (also fixed attention on the first full-resolution layers), 3 Ultra\n'
+              b'; Performance (more int4 layers, the fastest, the default).\n')
+    require(restored.count(current) == 1 and original.count(before) == 1, 'layer documentation')
+    require(restored.replace(current, before) == original, 'OptiScaler.ini: unreviewed bytes')
 
 
 def from_ci(path, base):

@@ -463,7 +463,9 @@ foreach ($name in @('install-amd-presr.ps1', 'uninstall-amd-presr.ps1')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $helpers -Force
 }
 # Keep upstream attribution without presenting its generic setup instructions at the package root.
-Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination (Join-Path $stage 'Licenses/OpenNR_README.md') -Force
+# The branch README contains developer links which are absent from a player's ZIP.
+# Keep the upstream notice independent of the branch documentation.
+Copy-Item -LiteralPath (Join-Path $lemmy 'OpenNR_README.md') -Destination (Join-Path $stage 'Licenses/OpenNR_README.md') -Force
 
 # 绊线：这些文件名一旦出现在 stage 里就拒绝打包（含子目录，例如 Agility 误扫入 version.dll）。
 $forbidden = '(?i)^(.*\.nrb(?:\.tmp)?|Lmxxf.*|Rdna2NrRuntime.*|nvngx.*\.dll|dlssnr_amd_pass.*\.dll|dlssnr_on_amd_weights\.bin|version(-[0-9.]+)?\.dll|dlssnr_on_amd_setup\.exe|neuralhub_host\.dll|neuralhub_stub\.dll|neuralhub.*\.exe|dlssnr(-small)?\.bin|CC_(SILVER_AARDWOLD|SMALL_FP8)[A-Za-z0-9_]*\.bin)$'

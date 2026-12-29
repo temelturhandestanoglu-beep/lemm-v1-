@@ -20,3 +20,12 @@
 ### Kaynakta kalan eski ağırlık üreticileri
 
 MochizukiNrRuntime.cpp'deki özel MakeSmallOptimizedWeights ve MakeOptimizedWeights işlevlerini çağıran hiçbir üretim yolu yoktu. MakeInt4Weights yalnız ilkinden çağrılıyordu. Üçü de üretimden çıkarıldı. Etkin MakeWeights, PrepareRdna4, sınırlı okuma ve bağımsız üçüncü taraf dönüştürücü korundu. memory213 önceki iki dönüştürücü denetimini ters uygulanan 2.1.21 kodunda, tek etkin dosya yazma denetimini yeni kaynakta yapar. model211 ve rdna4_219 üretimden alınan işlevi yeni bitiş sınırıyla derler. Dört denetim de geçti. Derleyicinin kullanmadığı işlevlerin kaldırılması için ayrıca bayt tasarrufu hesaplanmadı.
+
+## P11 ve P12 · Paket sapmaları
+
+[İlk paket karşılaştırması](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52522708647/job/162523558939) 7. adımda durdu. İki neden ayrı ayrı yeniden üretildi.
+
+- P11 · Depo README'sine eklenen iki çalışma bağlantısı kurulumda bulunmayan dizinlere gidiyordu. Üretici artık 2.1.19 ve 2.1.21'de kullanılan aynı OpenNR belgesini ayrı bir kaynak dosyasından alıyor. Git nesnesi `695e35a0148235e02db6da59a2b4dbfe52ad7431`. Paket içinde dosya adı, içerik ve yer aynı kalmalı.
+- P12 · Eski karşılaştırma yalnız sürüm değişimini tanıyordu. 2.1.22'nin tüketicisi kaldırılan Hotfix.ManualInputPolling anahtarını tanıtmaması ve Optimized katman açıklamasını düzeltmesi gerekiyor. Yeni kurulumda bu eski seçenek geri eklenmedi. Mevcut kullanıcı INI'sini değiştiren yeni bir işlem yok.
+
+2.1.19 ile 2.1.21 etiketlerinin şablonları ve paketleyicileri bağımsız üretildiğinde yalnız ürün sürümü farklıydı. 2.1.22 için 519 ayarın tamamı önceki sırada ve değerde kaldı. Karşılaştırıcı eski şablona yalnız tam bağlamı doğrulanmış üç düzenlemeyi uygular. Bağımsız denetleyici adaydan geriye gider, yayımlanan dosyayla satır sonu gösterimi dışındaki her baytı karşılaştırır. Ayarları ada göre toptan yok sayan kural yok. LF ve CRLF ile ayrı benzetimde 519 ayarın tek tek değiştirilmesi ve dört bozuk şablon reddedildi. Windows'ta gerçek paket kopyaları için ayrıca eski anahtarın dönmesi, katman açıklaması ve değeri ile depo bağlantısının lisans belgesine sızması olumsuz kontrollere eklendi. ExtraPacing, süreklilik ve fazladan INI satırı kontrolleri korunuyor.

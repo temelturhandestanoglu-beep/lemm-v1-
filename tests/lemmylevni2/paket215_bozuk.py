@@ -69,6 +69,15 @@ def main(old, new, old_ver, new_ver):
                     c[path] = z.read(path)
             return change
 
+        ini_error = f'{new_ver} must preserve the complete {old_ver} INI'
+        for label, needle, changed in (
+                ('obsolete hotfix key', b'ResizeReleasedSwapchain=auto', b'ResizeReleasedSwapchain=auto\r\nManualInputPolling=auto'),
+                ('incorrect layer note', b'The optimized model fixes the layer layout.', b'Different layer setting.'),
+                ('changed layer value', b'MochizukiOptimizedLayers=3', b'MochizukiOptimizedLayers=2')):
+            cases.append((label, replace('OptiScaler.ini', needle, changed), ini_error))
+        cases.append(('branch README in package', replace('Licenses/OpenNR_README.md', b'# OpenNR OptiScaler',
+                      b'# OpenNR OptiScaler\n[branch](evidence/2.1.22/README.md)'),
+                      f'unexpected {current} change: Licenses/OpenNR_README.md'))
         key = b'MochizukiContinuity=auto'
         for value in (b'false', b'true', b'auto\r\nMochizukiContinuity=false'):
             cases.append((f'wrong clean default {value}', replace('OptiScaler.ini', key, b'MochizukiContinuity=' + value),
