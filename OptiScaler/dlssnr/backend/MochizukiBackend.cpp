@@ -1748,6 +1748,13 @@ void MochizukiBackend::ListRecycled(ID3D12CommandList* list)
         // prepare the next job on this session nor rebuild or migrate the session meanwhile. The session and the
         // table were set before the job was, and stay while it is pending.
         job = pendingJobInfo.job;
+        if (observation.reservation && observation.reservation == pendingJobInfo.reservation)
+        {
+            if (observation.bench)
+                LemmyBench222::meter.Reject(observation.bench);
+            Status222::monitor.Cancel(observation.view.generation);
+            observation.reservation = 0;
+        }
         pendingJobInfo.cmd = nullptr;
         pendingList.store(nullptr, std::memory_order_release);
         cancelling = true;

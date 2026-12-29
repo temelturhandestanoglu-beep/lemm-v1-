@@ -69,6 +69,11 @@ class Monitor
 
   public:
     void Clear() noexcept { generation.fetch_add(1, std::memory_order_release); }
+    void Cancel(uint64_t ticket) noexcept
+    {
+        // A late list-reset callback must not invalidate a replacement session.
+        generation.compare_exchange_strong(ticket, ticket + 1, std::memory_order_release, std::memory_order_relaxed);
+    }
     uint64_t Ticket() const noexcept { return generation.load(std::memory_order_acquire); }
     bool Wanted() const noexcept { return requested.load(std::memory_order_relaxed); }
     // Existing fence observations only. SR and Present have independent counters.

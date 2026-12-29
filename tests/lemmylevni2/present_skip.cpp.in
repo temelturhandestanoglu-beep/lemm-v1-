@@ -2,6 +2,7 @@
 
 #if __has_include(<dlssnr/amd/Divider222.h>)
 #include <dlssnr/amd/Divider222.h>
+#include <dlssnr/Status222.h>
 #endif
 #include <memory>
 #include <atomic>
@@ -93,6 +94,10 @@ struct Context
     Item device, heldBack, retired[2], olderGuides[2];
     int olderUntil = 0;
     bool stopped = false, lastFlowValid = true, stableLast = true, lastNeural = true, formatReported = false;
+#if __has_include(<dlssnr/amd/Divider222.h>)
+    const uint64_t statusStream = DlssNr::Status222::NewStream();
+    uint64_t observedSubmission = 0;
+#endif
     int serial = 0, retiredUntil = 0, input = 1, output = 1, motion = 1, depth = 1, format = 1, foveationGrid = 0;
     bool depthHalf = true; // 2.1.14: the synthetic depth holds 0.5 until a new texture or ResetSize
     unsigned width = 1920, height = 1080;

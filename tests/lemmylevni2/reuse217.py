@@ -393,6 +393,30 @@ int main(){
         }
         assert(meter.Finish(nullptr));
     }
+    for(bool stale : {false,true}){
+        using namespace DlssNr::Status222;
+        Backend probe;
+        monitor.Clear();
+        auto epoch=monitor.Ticket();
+        auto stamp=GetTickCount64();
+        auto& meter=LemmyBench222::meter;
+        assert(meter.Begin(LemmyBench222::Source::Base,10,false,false,true));
+        meter.Model(meter.Token(),20,true,false,epoch,100,50,0);
+        assert(meter.Start());
+        probe.arm();probe.pendingJobInfo.reservation=24;
+        Sample row;row.width=100;row.height=50;
+        probe.ObserveRecord(&list,View{row,stamp,epoch},meter.Token());
+        if(stale)monitor.Clear();
+        monitor.Read(stamp);
+        monitor.Publish(monitor.Ticket(),[&]{return View{row,stamp};});
+        probe.ListRecycled(&other);
+        assert(monitor.Read(stamp).valid);
+        probe.ListRecycled(&list);
+        LemmyBench222::Samples stopped;
+        assert(meter.Finish(&stopped) && stopped.run.changed);
+        assert(!probe.observation.reservation && monitor.Read(stamp).valid==stale);
+    }
+    std::puts("PASS recycled SR lists invalidate only the pending measurement and matching status");
     std::puts("PASS SR submitted vs recorded, ten source, diagnostic, retire and generation cases");
     std::puts("PASS reuse217: 57344 recordings, 2 uni modes, all 7 periods, 4K motion, crop/guide resets and failed jobs");
 }
