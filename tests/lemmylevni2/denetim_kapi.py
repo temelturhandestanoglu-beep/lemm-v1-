@@ -1,5 +1,8 @@
 """Negative controls. No API writes. Synthetic jobs are not release inputs."""
+import argparse
 import copy
+import os
+import shutil
 import json
 import sys
 from pathlib import Path
@@ -68,9 +71,16 @@ with tempfile.TemporaryDirectory() as temp:
             rows.append(d.digest(b'')+' *'+name)
         archive.writestr('SHA256SUMS.txt','\n'.join(rows))
     refuse(g.package_info,package)
-if len(sys.argv)>1:
-    for phase,seed in d.SEEDS.items():
-        origin=Path(sys.argv[1])/f'tur-{phase}-{seed}'
+cli=argparse.ArgumentParser()
+cli.add_argument('folder',type=Path,nargs='?')
+cli.add_argument('--ek',type=int,choices=range(4))
+args=cli.parse_args()
+if args.folder:
+    receipts=d.validate_all(args.folder,sha,args.ek)
+    print('Verified inventory',len(receipts),'directories',sum(len(x['results']) for x in receipts),'invocations')
+    for item in receipts:
+        phase,seed=item['phase'],item['seed']
+        origin=args.folder/f'tur-{phase}-{seed}'
         options=(sha,'kapsamli',phase,seed)
         data=d.validate(origin,*options)
         with tempfile.TemporaryDirectory() as temp:
@@ -78,7 +88,11 @@ if len(sys.argv)>1:
             for log in origin.glob('*.log'):
                 (folder/log.name).write_bytes(log.read_bytes())
             receipt=folder/'result.json'
-            for mutation in (dict(scope='other'),dict(compiler='x'),dict(results=[dict(r,command=[]) for r in data['results']]),
+            for mutation in (dict(scope='other'),dict(compiler='x'),
+                             dict(results=[dict(r,rc=1) for r in data['results']]),
+                             dict(results=[dict(r,rc=124) for r in data['results']]),
+                             dict(results=[dict(r,seconds=0) for r in data['results']]),
+                             dict(results=[data['results'][0]]*len(data['results'])),dict(results=[dict(r,command=[]) for r in data['results']]),
                              dict(results=[dict(r,source='0'*64) for r in data['results']]),dict(results=[]),dict(sha='0'*40),dict(seed=seed+1),dict(results=data['results'][1:]),
                              dict(results=[dict(r,result='skipped') for r in data['results']])):
                 receipt.write_text(json.dumps(dict(data,**mutation)))
@@ -97,4 +111,32 @@ if len(sys.argv)>1:
             receipt.write_text(json.dumps(data))
             (folder/'audit_sequence.log').write_text('PASS')
             refuse(d.validate,folder,*options)
+    if len(receipts)>3:
+        extra=len(receipts)//3-1
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/'audit'
+            shutil.copytree(args.folder,root)
+            key=f"tur-3-{d.SEEDS[3]+extra*104729}"
+            hidden=Path(tmp)/'omitted'
+            (root/key).rename(hidden)
+            refuse(d.validate_all,root,sha,extra)
+            hidden.rename(root/key)
+            receipt=root/key/'result.json'
+            raw=receipt.read_bytes()
+            data=json.loads(raw)
+            receipt.write_text(json.dumps(dict(data,seed=data['seed']+1)))
+            refuse(d.validate_all,root,sha,extra)
+            receipt.write_bytes(raw)
+            # Preserve all default scopes. A repeated previous seed is still invalid.
+            log=root/key/'audit_sequence.log'
+            log.write_bytes((root/f'tur-3-{d.SEEDS[3]}'/'audit_sequence.log').read_bytes())
+            data['results'][0]['sha256']=d.digest(log.read_bytes())
+            receipt.write_text(json.dumps(data))
+            refuse(d.validate_all,root,sha,extra)
+            print('PASS missing, modified and repeated extra seed rejected',key)
+    with tempfile.TemporaryDirectory() as tmp:
+        log=Path(tmp)/'timeout.log'
+        rc=d.record([sys.executable,'-c','import time;print("PASS",flush=True);time.sleep(30)'],
+                    log,os.environ,timeout=1)
+        d.check(rc==124 and log.read_bytes().endswith(b'TIMEOUT\n'),'timeout not recorded')
 print('PASS audit negative controls',failures)

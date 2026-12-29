@@ -1,5 +1,8 @@
 """Single project audit command. Runs checks and verifies evidence, never publishes."""
 import argparse
+import csv
+import math
+import signal
 import hashlib
 import json
 import os
@@ -56,6 +59,43 @@ def selected(mode, phase):
     return [c for c in CASES if (c[1] in QUICK if mode=='hizli' else c[0] in (0,phase))]
 
 
+def matrix(extra):
+    check(type(extra) is int and 0 <= extra <= 3, 'invalid extra count')
+    return [(phase, seed + i * 104729) for i in range(extra + 1) for phase, seed in SEEDS.items()]
+
+
+def plan(sha, extra):
+    return dict(sha=sha, extra=extra, folders=[f'tur-{p}-{s}' for p,s in matrix(extra)])
+
+
+def validate_all(root, sha, expected=None):
+    """Old three-folder receipts remain valid. New runs declare their plan before starting."""
+    manifest = root/'plan.json'
+    dirs = {f.name for f in root.iterdir() if f.is_dir() or f.name.startswith('tur-')}
+    if manifest.exists():
+        data = json.loads(manifest.read_text(encoding='utf8'))
+        check(data == plan(sha, data['extra']), 'changed seed plan')
+        if expected is None:
+            expected = data['extra']
+        check(expected == data['extra'], 'unexpected seed count')
+    if expected is None:
+        # Compatibility with the output of the original --ek command.
+        expected = len(dirs) // len(SEEDS) - 1
+    pairs = matrix(expected)
+    check(dirs == set(plan(sha, expected)['folders']), 'missing or extra scope/seed')
+    receipts = []
+    for phase, seed in pairs:
+        folder = root/f'tur-{phase}-{seed}'
+        check(folder.is_dir() and not folder.is_symlink(), 'redirected receipt')
+        check({f.name for f in folder.iterdir()} == {'result.json'} |
+              {Path(c[1]).name+'.log' for c in selected('kapsamli',phase)}, 'unexpected evidence')
+        check(all(f.is_file() and not f.is_symlink() for f in folder.iterdir()), 'redirected evidence')
+        receipts.append(validate(folder, sha, 'kapsamli', phase, seed))
+    check(len({r['workflow'] for r in receipts}) == 1, 'mixed runs')
+    check(len({r['results'][0]['sha256'] for r in receipts}) == len(pairs), 'repeated sequence')
+    return receipts
+
+
 def validate(folder, sha, mode, phase, seed):
     data = json.loads((folder/'result.json').read_text(encoding='utf8'))
     check((data['sha'],data['mode'],data['phase'],data['seed'])==(sha,mode,phase,seed),'wrong receipt scope')
@@ -66,7 +106,8 @@ def validate(folder, sha, mode, phase, seed):
     check(len(data['results'])==len(wanted)>0,'incomplete inventory')
     for row, (_,name,expected,behavior) in zip(data['results'],wanted):
         check((row['name'],row['expected'],row['behavior'])==(name,expected,behavior),'wrong test')
-        check(type(row['rc']) is int and row['rc']==0 and row['required'] is True and row['seconds']>0,name)
+        check(type(row['rc']) is int and row['rc']==0 and row['required'] is True and
+              type(row['seconds']) in (int,float) and math.isfinite(row['seconds']) and row['seconds']>0,name)
         cmd=row['command']
         script=(ROOT/'tests/lemmylevni2'/(name+'.py')).resolve()
         check(len(cmd)==3 and re.fullmatch(r'(?:.*/)?python(?:3(?:\.\d+)?)?',cmd[0])
@@ -75,7 +116,7 @@ def validate(folder, sha, mode, phase, seed):
         raw=(folder/(Path(name).name+'.log')).read_bytes()
         text=raw.decode('utf8','replace')
         check(digest(raw)==row['sha256'] and expected in text and row['result']=='pass' and
-              not re.search(r'(?im)^(?:FAIL(?:ED)?\b|SKIP(?:PED)?\b)|\bskipped=\d+|Ran 0 tests',text),name+' invalid log')
+              raw.endswith(b'\n') and not re.search(r'(?im)^(?:TIMEOUT|CANCELLED|Traceback|FAIL(?:ED)?\b|SKIP(?:PED)?\b)|\bskipped=\d+|Ran 0 tests',text),name+' invalid log')
         if name.endswith('/test_measure'):
             ran=re.findall(r'^Ran (\d+) tests in [0-9.]+s$',text,re.M)
             passed=re.findall(r'^test_(\w+) \(__main__\.Check\.test_\1\) \.\.\. ',text,re.M)
@@ -103,6 +144,50 @@ def validate(folder, sha, mode, phase, seed):
     return data
 
 
+def record(cmd, log, env, timeout=600):
+    # Stream even when CI sends an interrupt. All descendants belong to this test.
+    with log.open('xb') as out:
+        proc = subprocess.Popen(cmd, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT,
+                                env=env, start_new_session=True)
+        try:
+            return proc.wait(timeout=timeout)
+        except (subprocess.TimeoutExpired, KeyboardInterrupt) as err:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait()
+            if isinstance(err, KeyboardInterrupt):
+                out.write(b'\nCANCELLED\n')
+                raise
+            out.write(b'\nTIMEOUT\n')
+            return 124
+
+
+def summary(root, folders, failure):
+    rows, findings = [], []
+    for folder in folders:
+        receipt = folder/'result.json'
+        if not receipt.exists():
+            continue
+        data = json.loads(receipt.read_text(encoding='utf8'))
+        for row in data['results']:
+            key = f"{data['phase']}-{data['seed']}-{Path(row['name']).name}"
+            rows.append([key,row['seconds'],row['rc'],row['result'],row['sha256']])
+            if row['result'] != 'pass':
+                findings.append(dict(id='TEST-'+key, cikis=row['rc'], neden='Zaman aşımı' if row['rc']==124 else 'Test veya kanıt hatası'))
+    if failure:
+        findings.append(dict(id='DENETIM-01', neden=failure))
+    (root/'bulgular.json').write_text(json.dumps(findings,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
+    with (root/'sureler.csv').open('w',newline='',encoding='utf8') as f:
+        csv.writer(f).writerows([['kimlik','saniye','cikis','sonuc','sha256'],*rows])
+    status = 'Başarısız veya eksik' if findings else 'Geçti'
+    text = [f'# Yazılım denetimi — {status}', '', f'{len(rows)} test çağrısı kaydedildi. Tekrarlar ek işlev kapsamı sayılmaz.',
+            'Fiziksel ekran kartı ve oyun ölçülmedi.', '']
+    text.extend(f"- {r['id']} — {r['neden']}" for r in findings)
+    (root/'OZET.md').write_text('\n'.join(text)+'\n',encoding='utf8')
+
+
 def execute(folder, mode, phase, seed):
     folder.mkdir(parents=True,exist_ok=False)
     sha=git('rev-parse','HEAD')
@@ -117,12 +202,12 @@ def execute(folder, mode, phase, seed):
         script=(ROOT/'tests/lemmylevni2'/(name+'.py')).resolve()
         cmd=[sys.executable,'-B',str(script.relative_to(ROOT))]
         start=time.monotonic()
-        run=subprocess.run(cmd,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env=env,timeout=600)
-        raw=run.stdout
-        (folder/(Path(name).name+'.log')).write_bytes(raw)
-        ok=run.returncode==0 and expected.encode() in raw
+        log=folder/(Path(name).name+'.log')
+        rc=record(cmd,log,env)
+        raw=log.read_bytes()
+        ok=rc==0 and expected.encode() in raw
         rows.append(dict(name=name,expected=expected,behavior=behavior,command=cmd,
-                         source=digest(script.read_bytes().replace(b'\r\n',b'\n')),required=True,rc=run.returncode,
+                         source=digest(script.read_bytes().replace(b'\r\n',b'\n')),required=True,rc=rc,
                          sha256=digest(raw),seconds=time.monotonic()-start,result='pass' if ok else 'fail'))
         (folder/'result.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n',encoding='utf8')
         print('PASS' if ok else 'FAIL',name,phase,seed,digest(raw),flush=True)
@@ -135,7 +220,9 @@ def execute(folder, mode, phase, seed):
 
 def main():
     cli=argparse.ArgumentParser()
-    cli.add_argument('mode',choices=['hizli','kapsamli','yayin'])
+    cli.add_argument('mode',choices=['hizli','kapsamli','tam','oturum','yayin'])
+    cli.add_argument('logs',nargs='?',type=Path)
+    cli.add_argument('--sha',help='oturum için beklenen ürün kaydı')
     cli.add_argument('--tur',type=int,choices=SCOPE)
     cli.add_argument('--seed',type=int)
     cli.add_argument('--ek',type=int,choices=[0,1,2,3],default=0)
@@ -146,18 +233,49 @@ def main():
     cli.add_argument('--reviews',type=Path)
     args=cli.parse_args()
     out=(args.out or Path(tempfile.mkdtemp(prefix='lemm-audit-'))).resolve()
+    if args.mode=='oturum':
+        check(args.logs and args.logs.is_dir(),'oturum için günlük dizini gerekli')
+        extra=['--sha',args.sha] if args.sha else []
+        return subprocess.run([sys.executable,'-IB',ROOT/'tools/oturum222.py',args.logs,'--out',out,*extra]).returncode
+    check(args.logs is None and not args.sha,'unexpected argument')
     if args.mode=='yayin':
         check(all((args.run,args.lab,args.zip,args.reviews)) and not (args.ek or args.tur or args.seed is not None),
               'yayin requires --run, --lab, --zip and --reviews')
         sys.path.insert(0,str(ROOT/'tools'))
         import yayin_kanit
         return yayin_kanit.verify(out,args.run,args.lab,args.zip.resolve(),args.reviews.resolve())
-    for repeat in range(1+args.ek):
-        for phase in ([args.tur] if args.tur else [1] if args.mode=='hizli' else [1,2,3]):
-            seed=(args.seed if args.seed is not None else SEEDS[phase])+repeat*104729
-            check(0<=seed<2**64,'seed out of range')
-            execute(out/f'tur-{phase}-{seed}',args.mode,phase,seed)
+    full = args.mode=='tam'
+    if full:
+        check(args.seed is None and args.tur is None and not args.ek, 'tam uses the pinned 12 directories')
+        args.mode, args.ek = 'kapsamli', 3
+    complete = args.mode=='kapsamli' and args.tur is None and args.seed is None
+    # Keep the original single-seed release artifact layout byte-for-byte compatible.
+    report = args.mode=='hizli' or args.ek or not os.getenv('GITHUB_ACTIONS')
+    out.mkdir(parents=True,exist_ok=True)
+    folders = []
+    error = None
+    if complete and args.ek:
+        with (out/'plan.json').open('x',encoding='utf8') as f:
+            json.dump(plan(git('rev-parse','HEAD'),args.ek),f)
+    try:
+        for repeat in range(1+args.ek):
+            for phase in ([args.tur] if args.tur else [1] if args.mode=='hizli' else [1,2,3]):
+                seed=(args.seed if args.seed is not None else SEEDS[phase])+repeat*104729
+                check(0<=seed<2**64,'seed out of range')
+                folders.append(out/f'tur-{phase}-{seed}')
+                execute(folders[-1],args.mode,phase,seed)
+        if complete:
+            validate_all(out,git('rev-parse','HEAD'),args.ek)
+        if full:
+            subprocess.run([sys.executable,'-IB',ROOT/'tests/lemmylevni2/denetim_kapi.py',out,'--ek','3'],check=True)
+    except (Exception, KeyboardInterrupt) as exc:
+        error = type(exc).__name__
+        raise
+    finally:
+        if report:
+            summary(out,folders,error)
 
 
 if __name__=='__main__':
-    main()
+    signal.signal(signal.SIGTERM,signal.default_int_handler)
+    sys.exit(main())
