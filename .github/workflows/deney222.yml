@@ -11,7 +11,9 @@ jobs:
       matrix:
         case: [upstream-before, upstream-after, road-before, road-after, boil]
     runs-on: windows-2022
-    timeout-minutes: 40
+    # On slower runners 20 full ASan passes plus 20 direct checks need >40 minutes.
+    # Keep the 480 s per-process guard and every cold start.
+    timeout-minutes: ${{ matrix.case == 'boil' && 90 || 40 }}
     steps:
       - uses: actions/checkout@v4
         with:
