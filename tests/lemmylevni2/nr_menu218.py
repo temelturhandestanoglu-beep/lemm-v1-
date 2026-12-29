@@ -568,6 +568,7 @@ with tempfile.TemporaryDirectory() as tmp:
 # Use the actual options here: the edit counters above cannot distinguish an unset value from a saved default.
 header = (nr.parent / 'Config.h').read_text(encoding='utf-8')
 reset = r'''
+#include "PassStrengthIni.h"
 #include <bit>
 #include <limits>
 #include <cassert>
