@@ -1,0 +1,89 @@
+name: 2.1.22 pencere ve eşlenmiş renk denetimi
+on:
+  push:
+    branches: [work/lemmylevni-2.1.22-denetim]
+    paths:
+      - .github/workflows/goruntu222.yml
+      - tests/lab222/kenar222.py
+      - tests/installed222/gl222.cpp
+permissions:
+  contents: read
+jobs:
+  renk:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Aynı renk ve ton sınaması
+        shell: cmd
+        run: |
+          git worktree add --detach "%RUNNER_TEMP%\old" 9532cdcd5d791e10b106ff6b1c886a3a044bd35a || exit /b 1
+          git diff --exit-code 63312fbb6eed0e4ce8f803119dc171c88f5ac9be HEAD -- OptiScaler tests/goruntu_koruma_warp.cpp || exit /b 1
+          python -m pip install --quiet numpy || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX "%RUNNER_TEMP%\old\tests\goruntu_koruma_warp.cpp" /Fe:"%RUNNER_TEMP%\old.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib windowscodecs.lib ole32.lib || exit /b 1
+          cl /nologo /std:c++20 /O2 /EHsc /MT /utf-8 /DNOMINMAX tests\goruntu_koruma_warp.cpp /Fe:"%RUNNER_TEMP%\new.exe" /link d3d12.lib dxgi.lib d3dcompiler.lib windowscodecs.lib ole32.lib || exit /b 1
+          python -X utf8 -IB tests\lab222\kenar222.py "%RUNNER_TEMP%\old.exe" "%RUNNER_TEMP%\new.exe" "%RUNNER_TEMP%\roi.csv" || exit /b 1
+          python -X utf8 -IB arastirma\renk\warp_karsilastir.py "%RUNNER_TEMP%\new.exe" "%RUNNER_TEMP%\gk" || exit /b 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kenar-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/roi.csv
+          if-no-files-found: error
+  gl:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64_x86, amd64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+      - name: OpenGL yazılım pencereleri
+        shell: powershell
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'gl'
+          [void][IO.Directory]::CreateDirectory($d)
+          cl /nologo /std:c++20 /EHsc /W4 /utf-8 tests\installed222\gl222.cpp "/Fe:$d\gl.exe" "/Fo:$d\gl.obj" /link opengl32.lib user32.lib gdi32.lib
+          if ($LASTEXITCODE) { throw 'cl' }
+          Set-Location $d
+          function Invoke-Windows222 {
+            foreach ($mode in 'recreate','resize','two','twosame') {
+              $rows = @(& .\gl.exe $mode)
+              $rc = $LASTEXITCODE
+              $rows | Select-Object -Last 4 | Out-Host
+              if ($rc -ne 0 -or $rows[-1] -ne 'PASS') { $script:errors += 1 }
+            }
+          }
+          $script:errors = 0
+          Invoke-Windows222
+          Set-Location $env:RUNNER_TEMP
+          curl.exe -fsSL --retry 3 "https://github.com/$env:GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.22/Lemmylevni-2.1.22-Tam-Kurulum.zip" -o paket.zip
+          if ($LASTEXITCODE -or (Get-FileHash paket.zip).Hash -ne '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759') { throw 'ZIP' }
+          7z x -y -opaket paket.zip | Out-Null
+          if ($LASTEXITCODE) { throw 'ZIP extraction' }
+          if ('${{ matrix.arch }}' -eq 'amd64_x86') {
+            & .\paket\KUR.bat -Islem Kur -OyunKlasoru $d -Exe gl.exe -Motor mochizuki -Api opengl32 -Sessiz | Select-Object -Last 3
+            if ($LASTEXITCODE) { throw 'x86 installer' }
+            $source = 'paket\x86\opengl32.dll'
+            $ini = 'gl\OptiScaler64\OptiScaler.ini'
+          } else {
+            # x64 uses the manual test-gl-window.ps1 layout, never claim KUR supports this name.
+            $source = 'paket\OptiScaler.dll'
+            Copy-Item $source gl\opengl32.dll
+            $ini = 'gl\OptiScaler.ini'
+          }
+          if ((Get-FileHash gl\opengl32.dll).Hash -ne (Get-FileHash $source).Hash) { throw 'proxy' }
+          @('[Log]','LogToFile=true','LogLevel=1','[DlssNr]','Enabled=false','[FrameGen]','Enabled=false','[Hotfix]','CheckForUpdate=false') | Set-Content -Encoding ASCII $ini
+          Set-Location $d
+          Invoke-Windows222
+          if ($script:errors) { throw "Failed $script:errors cases" }
