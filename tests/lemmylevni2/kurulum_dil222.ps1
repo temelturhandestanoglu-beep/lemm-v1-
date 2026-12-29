@@ -45,7 +45,19 @@ foreach ($arch in 'x86','x64') {
         $user[$file]=Digest $p
     }
     $user['Game.exe']=Digest (Join-Path $game 'Game.exe')
-    Entry $Previous $opts
+    if ($Version -eq '2.1.21' -and $Culture -eq 'tr-TR') {
+        # 2.1.21 cannot parse its own shipped manifest with the Turkish casing rules.
+        # Install it unchanged under en-US, then restore tr-TR BEFORE running the target.
+        if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires disposable hosted VM' }
+        try {
+            Set-Culture -CultureInfo 'en-US'
+            if ((& powershell.exe -NoProfile -Command '(Get-Culture).Name') -ne 'en-US') { throw 'Source culture' }
+            Write-Host "Source 2.1.21 $arch en-US"
+            Entry $Previous $opts
+        } finally { Set-Culture -CultureInfo 'tr-TR' }
+    } else { Entry $Previous $opts }
+    if ((& powershell.exe -NoProfile -Command '(Get-Culture).Name') -ne $Culture) { throw 'Target culture' }
+    Write-Host "Target 2.1.22 $arch $Culture"
     if ((Digest $core) -ne (Digest (Join-Path $Previous 'OptiScaler.dll'))) { throw 'Previous package' }
     $ini = Join-Path $live 'OptiScaler.ini'
     [IO.File]::AppendAllLines($ini,[string[]]@('', '[Player]', 'Keep=2.1.22'))
