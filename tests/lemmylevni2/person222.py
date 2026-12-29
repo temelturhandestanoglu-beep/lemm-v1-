@@ -19,6 +19,7 @@ using namespace DlssNr::Status222;
 template<class T> struct Field {
     T value;
     T value_or_default() const { return value; }
+    void operator=(T v){value=v;}
 };
 struct Profile {
     Field<bool> NrPersonPartition{false}, DlssNrEnabled{true}, NrPersonDebugMask{false}, MochizukiRenoUnlockPasses{false};
@@ -144,6 +145,75 @@ int main(){
     std::puts("PASS person: 100000 cached probes, 100000 off, missing/empty/unreadable, repair, activation, model and 6275 mask weights");
 }
 '''
+# Render the actual panel and compose the actual diagnostic text with deterministic UI and worker responses.
+def extract(path, start, end):
+    text=path.read_text(encoding='utf-8-sig')
+    begin=text.index(start)
+    return text[begin:text.index(end,begin)]
+
+menu=extract(inc.parent/'DlssNr_Menu.cpp', 'static void PersonProtectionControls(', "// mochizuki's RenoDX stage")
+report=extract(inc.parent/'amd/AmdBridge.cpp','std::string PersonStatus()', 'void TraceContextRelease(')
+probe=r'''
+#include "FaceModel.h"
+#include <cstring>
+#include <utility>
+using UINT=unsigned;
+struct Config : Profile { Field<bool> DlssNrPresent{false}; };
+struct State {
+    bool currentFeature=true;
+    static State& Instance(){static State state;return state;}
+};
+uint64_t GetTickCount64(){return 100;}
+namespace MenuLocale { const char* ActiveCode(){return "en";} }
+namespace DlssNr::Backend {
+enum class MochizukiPlace {BeforeSr,AfterSr};
+MochizukiPlace MochizukiPlacementNow(){return MochizukiPlace::BeforeSr;}
+}
+namespace DlssNr::Person {
+struct WorkerMessage { std::string Status(){return "person worker exited (7)";} };
+WorkerMessage Worker(){return {};}
+}
+namespace DlssNr::AmdBridge {
+int refreshes=0;
+Person::Inspection PersonFiles(int,bool refresh){
+    refreshes+=int(refresh);
+    return {Availability::MissingWorker,File::Missing,File::Missing,File::Missing};
+}
+Person::Availability PersonAvailability(int,unsigned){return Availability::Failed;}
+bool PersonRunning(){return false;}
+void InvalidateHistory(){std::abort();}
+struct Component { std::string Status(){return "Person protection active";} } component;
+auto* person=&component;
+struct Backend { bool load(){return true;} } backend;
+''' + report + r'''
+}
+namespace DlssNr {
+namespace ImGui {
+bool click=false;
+int fileRows=0;
+bool Checkbox(const char*,bool*){return false;}
+bool SliderFloat(const char*,float*,float,float,const char*){return false;}
+template<class... T> bool Combo(const char*,int*,T...){return false;}
+bool Button(const char*){return std::exchange(click,false);}
+template<class... T> void TextWrapped(const char* fmt,T...){fileRows+=!!std::strstr(fmt,"person-worker.exe");}
+}
+void HelpMarker(const char*){}
+''' + menu + r'''
+void PanelCheck() {
+    Config c;
+    for(int i=0;i<100;++i)PersonProtectionControls(&c,1);
+    assert(!ImGui::fileRows && !AmdBridge::refreshes);
+    ImGui::click=true;
+    for(int i=0;i<8;++i)PersonProtectionControls(&c,1);
+    const auto message=AmdBridge::PersonStatus();
+    std::cout<<"File rows after manual check "<<ImGui::fileRows<<"/8, failure: "<<message<<std::endl;
+    assert(ImGui::fileRows==8 && AmdBridge::refreshes==1);
+    assert(message=="person worker exited (7)");
+}
+}
+'''
+source=source.replace('int main(){',probe+'\nint main(){ DlssNr::PanelCheck();')
+
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
     if os.name == 'nt':

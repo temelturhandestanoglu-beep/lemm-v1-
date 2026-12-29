@@ -1576,7 +1576,7 @@ void InvalidateHistory()
 std::string PersonStatus()
 {
     std::string text;
-    if (backend.load())
+    if (backend.load() && PersonRunning())
         text = person->Status();
     const std::string worker = DlssNr::Person::Worker().Status();
     return text.empty() ? worker : text + " | " + worker;

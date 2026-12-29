@@ -320,6 +320,7 @@ static void GoruntuKorumaControls(Config* config)
 // Person protection (NrPersonPartition, person/), drawn in the mochizuki pages: passes are the page's.
 static void PersonProtectionControls(Config* config, UINT passes)
 {
+    static int checkedModel = -1;
     bool on = config->NrPersonPartition.value_or_default();
     using Availability = DlssNr::Person::Availability;
     int model = std::clamp(config->NrPersonModel.value_or_default(), 0, 2);
@@ -330,6 +331,7 @@ static void PersonProtectionControls(Config* config, UINT passes)
     };
     if (ImGui::Checkbox("Person protection", &on))
     {
+        checkedModel = -1;
         config->NrPersonPartition = on;
         invalidate();
     }
@@ -341,6 +343,7 @@ static void PersonProtectionControls(Config* config, UINT passes)
     const bool changed = ImGui::Combo("Person model", &model, "PP-HumanSeg\0YOLO11n-seg\0YuNet (faces only)\0");
     if (changed)
     {
+        checkedModel = -1;
         config->NrPersonModel = model;
         invalidate();
     }
@@ -354,7 +357,11 @@ static void PersonProtectionControls(Config* config, UINT passes)
     const bool before = Backend::MochizukiPlacementNow() == Backend::MochizukiPlace::BeforeSr &&
                         (!config->DlssNrPresent.value_or_default() || State::Instance().currentFeature);
     const auto request = Person::Summary(*config, view, before, now, AmdBridge::PersonAvailability);
-    if (refresh || (request != Availability::Off && request != Availability::Unsupported && request != Availability::Ineffective))
+    // Keep the manual report visible. Only clicks and model changes probe the files.
+    if (refresh)
+        checkedModel = model;
+    if (checkedModel == model ||
+        (request != Availability::Off && request != Availability::Unsupported && request != Availability::Ineffective))
     {
         const auto files = DlssNr::AmdBridge::PersonFiles(model, refresh || changed);
         ImGui::TextWrapped("Optional files are outside the standard package. Use person-model next to the DLL.");
