@@ -1,0 +1,42 @@
+{
+  "run": "CPU, virtual clock, simulated driver",
+  "machine": "x86_64",
+  "python": "3.12.14",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "driver_sha256": "db137d6342c5ea25e593fddf1ee662716f0fba83f40cfad6f927f0d73f61da4a",
+  "fixture_sha256": "e8c1cf67310da926003297010214f79e0721c5700458413962c3c22b0a85c879",
+  "tests": {
+    "fg_probe222": {
+      "test_sha256": "96e198cc5d418af36c2261ca5e9c09eed36d725b2299a6cbdbdd51d768b6cca8",
+      "binary_sha256": [
+        "a16b29e732bc23a01cadc8f3118e4a5569227d45001c2587c5c28adfd3f49c4f",
+        "c7d63be5b53374a09e0640615f8a22899f6f5812b318182f0a4a4e31a1a165c7",
+        "75ce222a6347327a2e929d8dcf0d0bf30ea019cd6ea411315e3b606fe005ad32"
+      ],
+      "csv_sha256": "c00f737a11dbdf3c5417e21e352b0c4fd763da551cb1d7f9f9f56c0dc47e4fa2",
+      "rows": 340,
+      "failures": 0,
+      "exit": 0
+    },
+    "fg_holds222": {
+      "test_sha256": "d237ac233ad0d8595350106ed4ccf17b3ba6eb68a705f59bf2fa9389978f7d5d",
+      "binary_sha256": [
+        "3571d4a86d8a0c74c01d4d2b3254246f9ab169af302bbd826ad339884ff25b1b"
+      ],
+      "csv_sha256": "75630ecfe5a02857e0a0bc4a59bc7f0eccf5f8916499f4584a5681a025994b90",
+      "rows": 105,
+      "failures": 0,
+      "exit": 0
+    },
+    "fg_window223": {
+      "test_sha256": "ddc4d45eea37d5715abed3953c9ac088297c1e507209a6887656a2f396ebea0a",
+      "binary_sha256": [
+        "d9644df55755d04016af04050a9a4922f4e62e3e6efb1e4ef16beea6b1996daa"
+      ],
+      "csv_sha256": "5748f7800e51ffadf4d0cbe8e1fdd9db70a2e72de9539ea7c65ced5ec2fa18ff",
+      "rows": 315,
+      "failures": 0,
+      "exit": 0
+    }
+  }
+}

@@ -44,8 +44,10 @@ inline HRESULT AntiLag2::al2_sleep()
     // at 4X+ for the rest of the session (what test 15/16 saw: ~190 ms every few seconds), said in the log
     static bool al2At4XGaveUp = false;
     static std::chrono::steady_clock::time_point lastLongHold {};
-    static std::chrono::steady_clock::time_point holds[5] {};
+    constexpr uint32_t holdCount = 5;
+    static std::chrono::steady_clock::time_point holds[holdCount] {};
     static uint32_t holdNext = 0;
+    static bool holdsFull = false;
     const bool wanted4X = Config::Instance()->OpenFGAntiLagAt4X.value_or_default();
 
     if (enabled && at4X && (!wanted4X || al2At4XGaveUp))
@@ -92,10 +94,12 @@ inline HRESULT AntiLag2::al2_sleep()
     // sleep is not just taking the queue off (at most about one frame), it holds the game. Off the same way.
     else if (accepted && enabled && at4X && interval > 0.0 && ms > 1.5 * interval)
     {
-        const auto oldest = holds[holdNext % 5];
-        holds[holdNext++ % 5] = start;
+        // Include this hold in the five. Once full, the next slot is the oldest of those five.
+        holds[holdNext] = start;
+        holdNext = (holdNext + 1) % holdCount;
+        holdsFull = holdsFull || holdNext == 0;
 
-        if (oldest.time_since_epoch().count() != 0 && start - oldest < std::chrono::seconds(10))
+        if (holdsFull && start - holds[holdNext] < std::chrono::seconds(10))
         {
             al2At4XGaveUp = true;
             const auto why = std::format("5 holds over 1.5 real frames within 10 s (last {:.1f} ms, real frame {:.1f} ms)",

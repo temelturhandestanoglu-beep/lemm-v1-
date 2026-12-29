@@ -1,0 +1,29 @@
+fg221
+PASS OpenFG event allocation, failed registration, device removal, partial initialization, 1000 timeout/reset/close/signal cycles
+PASS 3600 OpenFG 2X/3X driver calls, 3000 transition steps, 4X-6X, dynamic, opt-in and long-hold protection, FPS cap
+PASS OpenFG 2X-6X game/menu/game late start and unchanged XeFG beat
+OpenFG input: transient guards, manual choices, exemptions and fallback retry passed
+OpenFG D3D12 HUD: rebuild, shutdown, gaps and rejected inputs passed
+PASS AMD residency: direct Intel, verified ReShade, rejected chains, errors, 15000 untouched results
+PASS 2000 HUD cycles, 9000 partial allocations, 0 remaining, mixed FPS windows and invalid owners
+PASS 1000 failed resizes, no early destruction, reclaim during backoff
+PASS 56000 multiplier requests, 56000 HUD on/off, 7000 busy resize refusals, 1000 retry delays, 4000 ReShade combinations, no remaining simulated textures
+PASS 2000 XeFG opaque HUD handoffs and rejected disables with retry
+Menu owner: detached values, replacement, two present readers, 20000 releases passed under ASan/UBSan
+xefg_al2_217
+5x -> 1 start/early/late: R/R/R
+2x markers every present/every real: RG/RG
+3x markers every present/every real: RGG/RGG
+4x markers every present/every real: RGGG/RGGG
+5x markers every present/every real: RGGGG/RGGGR
+6x markers every present/every real: RGGGGG/RGGGRR
+7x markers every present/every real: RGGGGGG/RGGGRRR
+8x markers every present/every real: RGGGGGGG/RGGGRRRR
+35494 simulated presents + 3 queued, 28 shortened batches with late status. Frame order unknown. No driver, no latency measurement.
+xell217
+XeLL CPU stub: 100000 sequential IDs, gaps, rollover, failed/disabled sleep, context reset, fallback and markers-only passed
+xell_compare222
+PASS xell_compare222 24 schedules, 3 FF16 differences, 2048 slot checks
+
+xefg_wake222 (python3 -B)
+XeFG wake: off, destroy, resume, ten-frame guard and debug SDK transitions passed
