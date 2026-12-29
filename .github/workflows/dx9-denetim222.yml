@@ -6,6 +6,7 @@ on:
       - .github/workflows/dx9-denetim222.yml
       - tests/installed222/cod2_reset222.cpp
       - tests/installed222/dx9_resources222.h
+      - OptiScaler/PassStrengthIni.h
       - tests/lemmylevni2/cod2*.ps1
       - tools/dx9-x86/**
 permissions:

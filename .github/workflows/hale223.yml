@@ -20,6 +20,8 @@ jobs:
           git submodule update --init --depth=1 external/simpleini || exit /b 1
           python -X utf8 -IB tests/lemmylevni2/locale_round222.py || exit /b 1
           python -X utf8 -IB tests/lab222/locale223.py || exit /b 1
+          cl /nologo /std:c++latest /O2 /fp:fast /W4 /EHsc /utf-8 tests\lab222\fps_input223.cpp /Fe:fps_input223.exe || exit /b 1
+          fps_input223.exe || exit /b 1
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -33,6 +35,10 @@ jobs:
           python3 -IB tests/lemmylevni2/locale_round222.py
           python3 -IB tests/lab222/locale223.py --all
           python3 -IB tests/lab222/decimal223.py
+          for cxx in g++ clang++; do
+            "$cxx" -std=c++20 -O2 -Wall -Wextra -Werror -ffast-math tests/lab222/fps_input223.cpp -o "$RUNNER_TEMP/cap"
+            "$RUNNER_TEMP/cap"
+          done
           python3 -IB tests/lab222/fg_window223.py --out "$RUNNER_TEMP/fg"
           python3 -B tests/lab222/grid223.py
           python3 -B tests/lab222/grid_budget223.py

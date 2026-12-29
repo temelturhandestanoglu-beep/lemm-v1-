@@ -13,6 +13,7 @@ $keys = [ordered]@{
     MochizukiAco='true'
     MochizukiOriginalModel='true'
     MochizukiInt4='true'
+    MochizukiOptimizedLayers='0'
     MochizukiExperimental='false'
     MochizukiApplyModel='true'
     MochizukiRenoPassesMode='1'
@@ -48,4 +49,13 @@ $after = foreach ($line in $before) {
 }
 if ($count -ne 1 -or $foundFG -ne 1) { throw 'Incorrect section or FG key count' }
 [IO.File]::WriteAllLines($path,[string[]]$after,[Text.UTF8Encoding]::new($false))
+$section = ''
+$saved = foreach ($line in [IO.File]::ReadAllLines($path)) {
+    if ($line -match '^\s*\[([^\]]+)\]') { $section=$Matches[1] }
+    if ($section -eq 'DlssNr') { $line }
+}
+foreach ($k in $keys.Keys) {
+    $matchesSaved = @($saved | Where-Object { $_ -match ("^\s*" + [regex]::Escape($k) + "\s*=") })
+    if ($matchesSaved.Count -ne 1 -or $matchesSaved[0] -cne "$k=$($keys[$k])") { throw "Unverified setting $k" }
+}
 Write-Host "TEST_INI_SHA256 $((Get-FileHash $path).Hash)"

@@ -1,0 +1,25 @@
+GitHub Actions 52610298122 job 162798483908 success
+artifact 18186278531 uzun-variable-K2-1-1 sha256:8c4e4eb1af84ce47812c04c93dcb4c75aec32d616713c4e4f2ea67e442b11111
+MEASURED_MODULE_SHA256 FB968ACB5C67CE6C4AFB4760DDBC6305E0AF980DCFE0ED824B294A8392EFDE2A
+SETTING FrameGen Enabled=false
+SETTING FrameGen FGOutput=auto
+SETTING Framerate FramerateLimit=auto
+SETTING Menu OverlayMenu=auto
+SETTING Log LogToFile=true
+SETTING Log LogLevel=2
+SETTING DlssNr Enabled = true
+SETTING DlssNr RunBeforeSR=true
+SETTING DlssNr PresentWithoutUpscaler = true
+SETTING DlssNr NrBackend=mochizuki
+READY pid=4516 init_ms=78 duration=1800000
+PASS elapsed_ms=1800484 frames=4888 ABA=115
+LOG_COUNT OptiScaler.log 683
+MARKER OptiScaler.log LemmyFrame213 59
+MARKER OptiScaler.log \[W\] 22
+MARKER OptiScaler.log Mochizuki 112
+MARKER OptiScaler.log disabled 1
+MARKER OptiScaler.log fallback 1
+MARKER OptiScaler.log D3D12 5
+MARKER OptiScaler.log driver 3
+MISSING mochizuki_nr.log
+MISSING amd_bridge.log

@@ -1,0 +1,21 @@
+off last A after B: ms, frames, A-B KiB 16 1 -36.0
+B-A count,median KiB,slope KiB/min 112 18968.0 0.0
+1920 n,net KiB,span KiB,Sen MiB/min 112 -12.0 56.0 0.0
+medians KiB [28264.0, 28232.0, 28264.0, 28264.0] last Q count,delta KiB,span KiB,Sen KiB/min 28 0.0 28.0 0.0
+2560 n,net KiB,span KiB,Sen MiB/min 113 -12.0 56.0 0.0
+medians KiB [47232.0, 47200.0, 47232.0, 47218.0] last Q count,delta KiB,span KiB,Sen KiB/min 28 0.0 28.0 0.0
+handle/thread pairs after min 5 [(266, 5), (266, 6)]
+installed last A after B: ms, frames, A-B KiB 1500 10 8076.0
+B-A count,median KiB,slope KiB/min 108 55132.0 0.0
+1920 n,net KiB,span KiB,Sen MiB/min 108 868.0 1020.0 0.003632450421371094
+medians KiB [117072.0, 117680.0, 117672.0, 117676.0] last Q count,delta KiB,span KiB,Sen KiB/min 27 328.0 436.0 50.2103721611381
+2560 n,net KiB,span KiB,Sen MiB/min 109 880.0 1120.0 0.007520667272573527
+medians KiB [172188.0, 172816.0, 172804.0, 172808.0] last Q count,delta KiB,span KiB,Sen KiB/min 27 320.0 392.0 54.59232674518526
+handle/thread pairs after min 5 [(443, 9)]
+K2 last A after B: ms, frames, A-B KiB 1141 8 -40.0
+B-A count,median KiB,slope KiB/min 107 55136.0 0.0
+1920 n,net KiB,span KiB,Sen MiB/min 107 1308.0 1336.0 0.043496170456084386
+medians KiB [117976.0, 118320.0, 118904.0, 118918.0] last Q count,delta KiB,span KiB,Sen KiB/min 26 -8.0 88.0 0.0
+2560 n,net KiB,span KiB,Sen MiB/min 108 1272.0 1436.0 0.04236429739300046
+medians KiB [173108.0, 173456.0, 174044.0, 174048.0] last Q count,delta KiB,span KiB,Sen KiB/min 27 -4.0 76.0 0.0
+handle/thread pairs after min 5 [(449, 9)]

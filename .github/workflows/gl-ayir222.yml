@@ -2,7 +2,7 @@ name: 2.1.20–23 OpenGL sürümü ve menü önkoşulu
 on:
   push:
     branches: [work/lemmylevni-2.1.23-hale]
-    paths: [.github/workflows/gl-ayir222.yml, tests/installed222/gl_ayir222.cpp, tests/installed222/gl222.cpp, tests/gl_window_smoke.cpp, tests/lab222/gl_context223.py, OptiScaler/menu/menu_overlay_gl.cpp]
+    paths: [.github/workflows/gl-ayir222.yml, tests/installed222/gl_ayir222.cpp, tests/installed222/gl222.cpp, tests/gl_window_smoke.cpp, tests/lab222/gl_context223.py, OptiScaler/menu/menu_overlay_gl.cpp, OptiScaler/PassStrengthIni.h]
 permissions:
   contents: read
   actions: read
