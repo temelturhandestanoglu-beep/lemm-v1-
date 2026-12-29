@@ -2586,6 +2586,7 @@ struct Session
     bool building = false, buildDone = false;
     bool gridBuild = false, gridWait = false; // render thread: a speculative Present grid, and this frame's vote
     bool gridStale = false; // the speculative build no longer represents the requested setting
+    bool gridReady = false; // worker completed and joined, awaiting the actual host resources
     bool gridVoted = false; // one frame only, consumed by EnsureFrameNetwork
     UINT64 gridGeneration = 0;
     // Destroy during a build (Abandon): the build stops between two pipelines, and when it has not ended within
@@ -2653,7 +2654,7 @@ struct Session
     // from another thread than the render thread.
     std::mutex controlsMutex;
     SessionControls controls;
-    UINT64 controlGeneration = 0; // under controlsMutex, incremented on accepted SetControls only
+    UINT64 controlGeneration = 0; // controlsMutex, only accepted network and allocation settings
     uint32_t lastPasses = 0; // the previous frame's pass count; a change drops the history
 
     // What GetInfo reports: atomics and a copy of the last error, never the runtime, since it may ask from any thread.
@@ -4855,16 +4856,29 @@ struct Session
                                    (!frame || (frame->generation == gridGeneration && frame->key == buildKey &&
                                                net.width == oldW && net.height == oldH && result && !failed));
             // Never inspect resources before the worker publishes buildDone.
-            const bool complete = requested && buildDone && built && builtBuffers;
+            const bool done = gridReady || buildDone;
+            const bool complete = requested && done && built && builtBuffers && fp16Off.empty();
             const bool exact = complete && (!frame || (frame->geometry == builtBuffers->geometry &&
                                                         SameDesc(frame->output, builtBuffers->resultDesc)));
-            gridWait = requested && !buildDone;
+            gridWait = requested && !done;
             gridStale = !requested || (complete && !exact);
             if (gridStale)
                 return decision(GridChoice::Deferred, "superseded");
             if (gridWait)
                 return decision(GridChoice::Preparing, "building");
-            return exact ? decision(GridChoice::Ready, "ready") : decision(GridChoice::Deferred, "incomplete");
+            if (!exact)
+                return decision(GridChoice::Deferred, "incomplete");
+            if (frame && !gridReady)
+            {
+                // Consume the *existing* completed-worker join here instead
+                // of in EnsureNetwork. No second try-lock can revoke a ready
+                // vote after the host has committed to the new warp.
+                builder.join();
+                building = buildDone = false;
+                infoBuilding = false;
+                gridReady = true;
+            }
+            return decision(GridChoice::Ready, "ready");
         }
         if (building)
         {
@@ -4920,15 +4934,25 @@ struct Session
                 buildHold.Refused(target, cause);
             return decision(unavailable, cause);
         }
-        auto buffers = std::make_unique<FrameBuffers>();
-        buffers->geometry = next;
-        buffers->resultDesc = frame ? frame->output : ResultDesc(result, next);
-        buffers->resultDesc.Format = targetColour;
-        buffers->resultDesc.Width = w;
-        buffers->resultDesc.Height = h;
-        buildKey = target;
-        gridGeneration = frame ? frame->generation : 0;
-        StartBuild({}, 0, std::move(buffers), true);
+        try
+        {
+            auto buffers = std::make_unique<FrameBuffers>();
+            buffers->geometry = next;
+            buffers->resultDesc = frame ? frame->output : ResultDesc(result, next);
+            buffers->resultDesc.Format = targetColour;
+            buffers->resultDesc.Width = w;
+            buffers->resultDesc.Height = h;
+            buildKey = target;
+            gridGeneration = frame ? frame->generation : 0;
+            StartBuild({}, 0, std::move(buffers), true);
+        }
+        catch (const std::exception&)
+        {
+            // StartBuild has rolled back the builder. The request is optional,
+            // so keep this frame and avoid recreating a thread on every call.
+            buildHold.Refused(target, "grid start");
+            return decision(GridChoice::Deferred, "start_failed");
+        }
         gridStale = false;
         gridBuild = gridWait = true;
         return decision(GridChoice::Preparing, "building");
@@ -4948,10 +4972,10 @@ struct Session
         if (!voted && Serves(key) && (!(net == key) || !(geometry == g)))
             gridStale = true;
         const bool keep = std::exchange(gridWait, false);
-        std::unique_lock lock(buildMutex, std::try_to_lock);
+        std::unique_lock lock(buildMutex, std::defer_lock);
         // The worker can finish after the caller has chosen the old grid. Never install the new network
         // on that frame. A reverted or superseded selection leaves no vote on the next frame.
-        if (!lock || !buildDone || (keep && built && builtBuffers))
+        if ((!gridReady && (!lock.try_lock() || !buildDone)) || (keep && built && builtBuffers))
         {
             if (Serves(key) && geometry == g)
                 return true;
@@ -4959,17 +4983,26 @@ struct Session
             return false;
         }
         gridBuild = false;
+        const bool joined = std::exchange(gridReady, false);
         if (!gridStale && built && builtBuffers && buildKey == key && builtBuffers->geometry == g &&
             SameDesc(builtBuffers->resultDesc, ResultDesc(colour, g)))
         {
+            if (joined)
+            {
+                Install(); // exact key, same retirement and single reset as EnsureNetwork
+                return true;
+            }
             lock.unlock();
-            return EnsureNetwork(key, g, colour, why); // normal swap, history reset and resource retirement
+            return EnsureNetwork(key, g, colour, why); // legacy caller
         }
         // A cancelled or failed speculative build must never uninstall the network the game is still using.
-        builder.join(); // buildDone under buildMutex, as in EnsureNetwork
-        building = buildDone = false;
-        infoBuilding = false;
-        lock.unlock();
+        if (!joined)
+        {
+            builder.join(); // buildDone under buildMutex, as in EnsureNetwork
+            building = buildDone = false;
+            infoBuilding = false;
+            lock.unlock();
+        }
         if (!built)
         {
             if (buildErrorKind == NrError::DeviceLost)
@@ -7570,8 +7603,18 @@ int32_t SetControls(void* context, const MochizukiNrControls* in)
         std::memcpy(&c, in, std::min<size_t>(in->struct_size, sizeof c) & ~size_t(3));
         SessionControls sanitised = Sanitise(c);
         std::lock_guard lock(s->controlsMutex);
+        // Post-processing sliders can move every frame. They must not
+        // continuously discard an otherwise eligible working-grid build.
+        const auto& old = s->controls;
+        const auto& a = old.reno;
+        const auto& b = sanitised.reno;
+        if (old.historyF16 != sanitised.historyF16 || old.linearMode != sanitised.linearMode ||
+            old.drsMode != sanitised.drsMode || old.renodx != sanitised.renodx ||
+            a.source_encoding != b.source_encoding || a.linear_unit_nits != b.linear_unit_nits ||
+            a.resolution_scale != b.resolution_scale || a.follow_input_res != b.follow_input_res ||
+            nr::renodx::stack_passes(a) != nr::renodx::stack_passes(b))
+            ++s->controlGeneration;
         s->controls = std::move(sanitised);
-        ++s->controlGeneration;
         return int32_t(MZ_NR_OK);
     }
     catch (const std::exception& e)

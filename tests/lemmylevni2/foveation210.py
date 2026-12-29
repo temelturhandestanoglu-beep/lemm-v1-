@@ -63,7 +63,7 @@ bool SameDesc(Desc a,Desc b){return a==b;}
 struct FrameBuffers {Geometry geometry;Desc resultDesc;void Release(int){}};
 namespace nr { void logf(const char*,...){} }
 namespace nr::renodx {
- struct Settings {UINT source_encoding=0; float linear_unit_nits=0; UINT passes=1;};
+ struct Settings {UINT source_encoding=0; float linear_unit_nits=0; UINT passes=1; float resolution_scale=1; bool follow_input_res=false;};
  UINT stack_passes(const Settings& s){return s.passes;}
  void working_resolution(const Settings&,UINT w,UINT h,UINT,UINT,UINT* outW,UINT* outH){*outW=w;*outH=h;}
 }
@@ -82,11 +82,16 @@ struct Session {
  struct {
     UINT linearMode=0,drsMode=1;
     bool historyF16=true,renodx=true;
+    float cosmetic=0;
     nr::renodx::Settings reno;
  } controls;
  UINT64 gridGeneration=0,controlGeneration=1,session220=2;
- bool gridVoted=false;
+ bool gridVoted=false,gridReady=false;
  Gate controlsMutex;
+ void change(auto sanitised) {
+    auto* s=this;
+    @EPOCH@
+ }
  struct {int queue=0,buildQueue=1,device=0;} vk;
  struct {void join(){}} builder;
  bool failed=false,building=false,buildDone=false,infoBuilding=false;
@@ -97,7 +102,7 @@ struct Session {
  const char* buildError="injected";
  UINT64 buildBaseUsage=0;
  UINT64 budget=11805ull<<20;
- bool known=true;
+ bool known=true,throwStart=false;
  ID3D12Resource texture;
  ID3D12Resource* result=&texture;
  NetworkKey net,buildKey;
@@ -119,6 +124,7 @@ struct Session {
  bool VramAdmits(UINT64 bytes,UINT,UINT,const char*,std::string&,UINT64* use){++reads;*use=known?1:0;return bytes<=budget;}
  @SERVES@
  void StartBuild(std::unique_ptr<int> old,UINT64,std::unique_ptr<FrameBuffers> f,bool keep){
+    if(throwStart)throw std::bad_alloc();
     assert(!old && keep && !building && f); launches++; building=true; pending=std::move(f);
  }
  void done(int status=0){
@@ -126,11 +132,20 @@ struct Session {
     if(status!=1)built=std::make_unique<int>(42);
     if(!status)builtBuffers=std::move(pending);
  }
+ void Install(){
+    assert(!building && !buildDone && built && builtBuffers);
+    runtime=std::move(built);
+    geometry=builtBuffers->geometry;
+    builtBuffers.reset();
+    net=buildKey;
+    installed++;
+    buildHold={};
+ }
  bool EnsureNetwork(const NetworkKey& k,const Geometry& g,ID3D12Resource*,std::string&){
     if(building) {
        assert(buildDone && built && builtBuffers && buildKey==k && builtBuffers->geometry==g);
-       runtime=std::move(built);builtBuffers.reset();geometry=g;net=buildKey;installed++;
        building=buildDone=false;
+       Install();
     }
     return Serves(k);
  }
@@ -346,6 +361,37 @@ int main(){
     assert(vote(s)==Choice::Ready && s.frame(2240,1344));
     assert(s.installed==1 && s.output==s.input && s.launches==1);
  }
+ // Only network/allocation controls advance the epoch, including changes
+ // which were reverted before the vote. Post processing must not starve it.
+ for(int fault=0;fault<10;++fault){
+    Session s;
+    assert(vote(s)==Choice::Preparing && s.frame());
+    auto c=s.controls;
+    const auto original=c;
+    for(int i=0;i<250;++i){
+        c.cosmetic+=0.05f;
+        s.change(c);
+        assert(s.controlGeneration==1 && vote(s)==Choice::Preparing && s.frame() && s.output==s.input);
+    }
+    s.done();
+    if(fault==0)c.historyF16=false;
+    if(fault==1)c.linearMode=1;
+    if(fault==2)c.drsMode=0;
+    if(fault==3)c.renodx=false;
+    if(fault==4)c.reno.source_encoding=1;
+    if(fault==5)c.reno.linear_unit_nits=80;
+    if(fault==6)c.reno.resolution_scale=.75f;
+    if(fault==7)c.reno.follow_input_res=true;
+    if(fault==8)c.reno.passes=2;
+    s.change(c);
+    s.change(original);
+    if(fault<9) {
+        assert(s.controlGeneration==3 && vote(s)==Choice::Deferred && s.frame() && s.retired==1);
+        assert(vote(s)==Choice::Preparing && s.frame());
+        s.done();
+    } else assert(s.controlGeneration==1 && !s.retired);
+    assert(vote(s)==Choice::Ready && s.frame(2240,1344) && s.installed==1 && s.output==s.input);
+ }
  // Late change to any identity component must invalidate that exact candidate.
  for(int fault=0;fault<14;++fault){
     Session s;
@@ -374,6 +420,23 @@ int main(){
     lock.blocked=false;
     assert(vote(s)==Choice::Ready && s.frame(2240,1344) && s.installed==1);
  }
+ // Completion already published at the choice must not be lost to an
+ // unrelated status reader between that choice and the frame admission.
+ Session polled;
+ assert(vote(polled)==Choice::Preparing && polled.frame());polled.done();
+ assert(vote(polled)==Choice::Ready);
+ polled.buildMutex.blocked=true;
+ assert(polled.frame(2240,1344) && polled.installed==1 && polled.output==polled.input);
+ polled.buildMutex.blocked=false;
+ Session failedStart;
+ failedStart.throwStart=true;
+ assert(vote(failedStart)==Choice::Deferred && failedStart.frame() && failedStart.buildHold.active);
+ failedStart.throwStart=false;
+ for(int i=0;i<500;++i)
+    assert(vote(failedStart)==Choice::Deferred && failedStart.frame() && !failedStart.launches);
+ tick+=kVramRetryMs;
+ assert(vote(failedStart)==Choice::Preparing && failedStart.frame());failedStart.done();
+ assert(vote(failedStart)==Choice::Ready && failedStart.frame(2240,1344) && failedStart.installed==1);
  // A failed late warp/allocation leaves the old frame admissible and backs off.
  Session warp;
  assert(vote(warp)==Choice::Preparing && warp.frame());warp.done();
@@ -418,6 +481,7 @@ for name, value in {
     'TEMPORAL': extract('    const bool temporalOn = frame.grid.passes', '    const bool temporal =',backend),
     'JITTER': extract('            const bool jitterOn = frame.grid.passes','            // Every frame',backend),
     'LOGIC': logic,
+    'EPOCH': extract('        const auto& old = s->controls;', '        return int32_t(MZ_NR_OK);'),
     'KEY': extract('struct NetworkKey\n', '// Track the actual inputs accepted'),
     'GEOMETRY': extract('struct Geometry\n', "// A file's bytes"),
     'SERVES': extract('    bool Serves(const NetworkKey& key)', "    // A finished build's network"),
