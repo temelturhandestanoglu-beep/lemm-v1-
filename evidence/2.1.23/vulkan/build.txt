@@ -1,0 +1,1209 @@
+tests/fast217.comp
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/v6_linearize.cs_5_1.hlsl:15:32
+   |
+15 | min(folded < source_size ? folded : period - folded, source_size - 1u);
+   |                          ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/v6_encode.cs_5_1.hlsl:27:34
+   |
+27 | : (texel > 0.0 ? 65504.0 : 0.0)) * w;
+   |                ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/v6_encode.cs_5_1.hlsl:26:19
+   |
+26 | ? texel
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E39001]: explicit binding overlap
+ --> third_party/mochizuki/windows/shaders/renodx/v6_pedestal_reduce.cs_5_1.hlsl:3:35
+  |
+3 | VK_BINDING(4) RWTexture2D<float4> BlockMean : register(u0);
+  |                                   ^^^^^^^^^ explicit binding for parameter 'BlockMean' overlaps with parameter 'Output'
+--'
+
+note: see declaration of 'Output'
+ --- third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:6:35
+  |
+6 | VK_BINDING(4) RWTexture2D<float4> Output : register(u0);
+  |                                   ------
+--'
+warning[E39001]: explicit binding overlap
+ --> third_party/mochizuki/windows/shaders/renodx/v6_pedestal_reduce.cs_5_1.hlsl:3:35
+  |
+3 | VK_BINDING(4) RWTexture2D<float4> BlockMean : register(u0);
+  |                                   ^^^^^^^^^ explicit binding for parameter 'BlockMean' overlaps with parameter 'Output'
+--'
+
+note: see declaration of 'Output'
+ --- third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:6:35
+  |
+6 | VK_BINDING(4) RWTexture2D<float4> Output : register(u0);
+  |                                   ------
+--'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E39001]: explicit binding overlap
+ --> third_party/mochizuki/windows/shaders/renodx/v6_pedestal_reduce.cs_5_1.hlsl:3:35
+  |
+3 | VK_BINDING(4) RWTexture2D<float4> BlockMean : register(u0);
+  |                                   ^^^^^^^^^ explicit binding for parameter 'BlockMean' overlaps with parameter 'Output'
+--'
+
+note: see declaration of 'Output'
+ --- third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:6:35
+  |
+6 | VK_BINDING(4) RWTexture2D<float4> Output : register(u0);
+  |                                   ------
+--'
+warning[E39001]: explicit binding overlap
+ --> third_party/mochizuki/windows/shaders/renodx/v6_pedestal_reduce.cs_5_1.hlsl:3:35
+  |
+3 | VK_BINDING(4) RWTexture2D<float4> BlockMean : register(u0);
+  |                                   ^^^^^^^^^ explicit binding for parameter 'BlockMean' overlaps with parameter 'Output'
+--'
+
+note: see declaration of 'Output'
+ --- third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:6:35
+  |
+6 | VK_BINDING(4) RWTexture2D<float4> Output : register(u0);
+  |                                   ------
+--'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/legacy_encode.cs_5_1.hlsl:34:54
+   |
+34 | : (texel > 0.0 ? 65504.0 : 0.0),
+   |                ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/legacy_encode.cs_5_1.hlsl:33:39
+   |
+33 | ? texel
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/legacy_decode_up.cs_5_1.hlsl:73:55
+   |
+73 | const float3 neural_up = original_up >= kRatioFloor ? original_up * gain
+   |                                                     ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/look_upsample.cs_5_1.hlsl:109:34
+    |
+109 | : (original >= kRatioFloor ? original * gain
+    |                            ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E39001]: explicit binding overlap
+ --> third_party/mochizuki/windows/shaders/renodx/v6_pedestal_reduce.cs_5_1.hlsl:3:35
+  |
+3 | VK_BINDING(4) RWTexture2D<float4> BlockMean : register(u0);
+  |                                   ^^^^^^^^^ explicit binding for parameter 'BlockMean' overlaps with parameter 'Output'
+--'
+
+note: see declaration of 'Output'
+ --- third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:6:35
+  |
+6 | VK_BINDING(4) RWTexture2D<float4> Output : register(u0);
+  |                                   ------
+--'
+warning[E39001]: explicit binding overlap
+ --> third_party/mochizuki/windows/shaders/renodx/v6_pedestal_reduce.cs_5_1.hlsl:3:35
+  |
+3 | VK_BINDING(4) RWTexture2D<float4> BlockMean : register(u0);
+  |                                   ^^^^^^^^^ explicit binding for parameter 'BlockMean' overlaps with parameter 'Output'
+--'
+
+note: see declaration of 'Output'
+ --- third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:6:35
+  |
+6 | VK_BINDING(4) RWTexture2D<float4> Output : register(u0);
+  |                                   ------
+--'
+third_party/mochizuki/windows/shaders/renodx-prep/renodx_prep.comp
+third_party/mochizuki/windows/shaders/renodx-prep/renodx_prep.comp
+third_party/mochizuki/windows/shaders/renodx-prep/renodx_prep_encode.comp
+third_party/mochizuki/windows/shaders/renodx-prep/renodx_debug.comp
+third_party/mochizuki/windows/shaders/renodx-fast/st_fb_in.comp
+third_party/mochizuki/windows/shaders/renodx-fast/st_prep.comp
+third_party/mochizuki/windows/shaders/renodx-fast/st_box.comp
+third_party/mochizuki/windows/shaders/renodx-fast/st_apply.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il0.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il_mv.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il_pp.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il0.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+Vulkan 1.4 llvmpipe (LLVM 19.1.7, 256 bits) type=4 maxPushConstantsSize=256
+maintenance4=1 storageExtendedFormats=1 storageReadWithoutFormat=1 storageWriteWithoutFormat=1
+validation library mapped, VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT
+[nr] RenoDX stage: 128x72 (network 128x72), SDR (legacy codec), frame format 37
+[nr] RenoDX stage: the frame copied in, the answer copied out
+[nr] RenoDX stage: Detail stability reads the motion vectors in place
+[nr] RenoDX fast first use 128x72: pipelines 1896.665 ms, images+barriers 173.727 ms (CPU)
+[nr] RenoDX stage: Interleaved depth preference on (depth mode 1)
+[nr] RenoDX stage: Fast 2 display rule: Sade
+malloc_trim result=1
+PASS 20 warm + 100 measured cycles, 8192 fixed frames, byte-identical repeats and all fence receipts
+tests/fast217.comp
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/v6_linearize.cs_5_1.hlsl:15:32
+   |
+15 | min(folded < source_size ? folded : period - folded, source_size - 1u);
+   |                          ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/v6_encode.cs_5_1.hlsl:27:34
+   |
+27 | : (texel > 0.0 ? 65504.0 : 0.0)) * w;
+   |                ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/v6_encode.cs_5_1.hlsl:26:19
+   |
+26 | ? texel
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E39001]: explicit binding overlap
+ --> third_party/mochizuki/windows/shaders/renodx/v6_pedestal_reduce.cs_5_1.hlsl:3:35
+  |
+3 | VK_BINDING(4) RWTexture2D<float4> BlockMean : register(u0);
+  |                                   ^^^^^^^^^ explicit binding for parameter 'BlockMean' overlaps with parameter 'Output'
+--'
+
+note: see declaration of 'Output'
+ --- third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:6:35
+  |
+6 | VK_BINDING(4) RWTexture2D<float4> Output : register(u0);
+  |                                   ------
+--'
+warning[E39001]: explicit binding overlap
+ --> third_party/mochizuki/windows/shaders/renodx/v6_pedestal_reduce.cs_5_1.hlsl:3:35
+  |
+3 | VK_BINDING(4) RWTexture2D<float4> BlockMean : register(u0);
+  |                                   ^^^^^^^^^ explicit binding for parameter 'BlockMean' overlaps with parameter 'Output'
+--'
+
+note: see declaration of 'Output'
+ --- third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:6:35
+  |
+6 | VK_BINDING(4) RWTexture2D<float4> Output : register(u0);
+  |                                   ------
+--'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E39001]: explicit binding overlap
+ --> third_party/mochizuki/windows/shaders/renodx/v6_pedestal_reduce.cs_5_1.hlsl:3:35
+  |
+3 | VK_BINDING(4) RWTexture2D<float4> BlockMean : register(u0);
+  |                                   ^^^^^^^^^ explicit binding for parameter 'BlockMean' overlaps with parameter 'Output'
+--'
+
+note: see declaration of 'Output'
+ --- third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:6:35
+  |
+6 | VK_BINDING(4) RWTexture2D<float4> Output : register(u0);
+  |                                   ------
+--'
+warning[E39001]: explicit binding overlap
+ --> third_party/mochizuki/windows/shaders/renodx/v6_pedestal_reduce.cs_5_1.hlsl:3:35
+  |
+3 | VK_BINDING(4) RWTexture2D<float4> BlockMean : register(u0);
+  |                                   ^^^^^^^^^ explicit binding for parameter 'BlockMean' overlaps with parameter 'Output'
+--'
+
+note: see declaration of 'Output'
+ --- third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:6:35
+  |
+6 | VK_BINDING(4) RWTexture2D<float4> Output : register(u0);
+  |                                   ------
+--'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/legacy_encode.cs_5_1.hlsl:34:54
+   |
+34 | : (texel > 0.0 ? 65504.0 : 0.0),
+   |                ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/legacy_encode.cs_5_1.hlsl:33:39
+   |
+33 | ? texel
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/legacy_decode_up.cs_5_1.hlsl:73:55
+   |
+73 | const float3 neural_up = original_up >= kRatioFloor ? original_up * gain
+   |                                                     ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/look_upsample.cs_5_1.hlsl:109:34
+    |
+109 | : (original >= kRatioFloor ? original * gain
+    |                            ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:13:7
+   |
+13 | ? color * 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+  --> third_party/mochizuki/windows/shaders/renodx/codec_math.hlsli:20:7
+   |
+20 | ? color / 12.92
+   | ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+---'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:167:40
+    |
+167 | return sign(encoded) * (a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4));
+    |                                      ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E30056]: non-short-circuiting `?:` is deprecated
+   --> third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:172:38
+    |
+172 | return sign(lin) * (a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1.0 / 2.4) - 0.055);
+    |                                    ^ non-short-circuiting `?:` operator is deprecated, use 'select' instead.
+----'
+warning[E39001]: explicit binding overlap
+ --> third_party/mochizuki/windows/shaders/renodx/v6_pedestal_reduce.cs_5_1.hlsl:3:35
+  |
+3 | VK_BINDING(4) RWTexture2D<float4> BlockMean : register(u0);
+  |                                   ^^^^^^^^^ explicit binding for parameter 'BlockMean' overlaps with parameter 'Output'
+--'
+
+note: see declaration of 'Output'
+ --- third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:6:35
+  |
+6 | VK_BINDING(4) RWTexture2D<float4> Output : register(u0);
+  |                                   ------
+--'
+warning[E39001]: explicit binding overlap
+ --> third_party/mochizuki/windows/shaders/renodx/v6_pedestal_reduce.cs_5_1.hlsl:3:35
+  |
+3 | VK_BINDING(4) RWTexture2D<float4> BlockMean : register(u0);
+  |                                   ^^^^^^^^^ explicit binding for parameter 'BlockMean' overlaps with parameter 'Output'
+--'
+
+note: see declaration of 'Output'
+ --- third_party/mochizuki/windows/shaders/renodx/v6_common.hlsli:6:35
+  |
+6 | VK_BINDING(4) RWTexture2D<float4> Output : register(u0);
+  |                                   ------
+--'
+third_party/mochizuki/windows/shaders/renodx-prep/renodx_prep.comp
+third_party/mochizuki/windows/shaders/renodx-prep/renodx_prep.comp
+third_party/mochizuki/windows/shaders/renodx-prep/renodx_prep_encode.comp
+third_party/mochizuki/windows/shaders/renodx-prep/renodx_debug.comp
+third_party/mochizuki/windows/shaders/renodx-fast/st_fb_in.comp
+third_party/mochizuki/windows/shaders/renodx-fast/st_prep.comp
+third_party/mochizuki/windows/shaders/renodx-fast/st_box.comp
+third_party/mochizuki/windows/shaders/renodx-fast/st_apply.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il0.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il_mv.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il_pp.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il0.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+third_party/mochizuki/windows/shaders/renodx-fast/il.comp
+Vulkan 1.4 llvmpipe (LLVM 19.1.7, 256 bits) type=4 maxPushConstantsSize=256
+maintenance4=1 storageExtendedFormats=1 storageReadWithoutFormat=1 storageWriteWithoutFormat=1
+validation library mapped, VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT
+[nr] RenoDX stage: 128x72 (network 128x72), SDR (legacy codec), frame format 37
+[nr] RenoDX stage: the frame copied in, the answer copied out
+[nr] RenoDX stage: Detail stability reads the motion vectors in place
+[nr] RenoDX fast first use 128x72: pipelines 1585.601 ms, images+barriers 7.662 ms (CPU)
+[nr] RenoDX stage: Interleaved depth preference on (depth mode 1)
+[nr] RenoDX stage: Fast 2 display rule: Sade
+malloc_trim result=1
+PASS 20 warm + 100 measured cycles, 8192 fixed frames, byte-identical repeats and all fence receipts
+PASS two arms, 383 samples and 10 rejected mutations per arm

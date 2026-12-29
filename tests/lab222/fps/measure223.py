@@ -240,8 +240,13 @@ def evaluate(folder, row, target, seen):
             for rate in ('low1_fps', 'low01_fps'):
                 result[key].pop(rate)
             if key != 'halo_gpu_ms':
-                require(result[key]['median_ms'] > 0, 'empty timing')
+                require(all(f[key] > 0 for f in frames), 'empty timing')
     stamps = [f['qpc'] for f in frames]+[result['end_qpc']]
+    # PresentMon records 90 s. A half-open application trace drops the partial
+    # edge intervals. Retain the lab's 1 s cap and also bound the error in QPC
+    # ticks by the observed first and last periods, without changing FPS time.
+    edges = (stamps[1]-stamps[0]) + (stamps[-1]-stamps[-2])
+    require(abs(stamps[-1]-stamps[0]-90*row['qpc_hz']) <= edges, '90 s capture exceeds edge intervals')
     result['application'] = timing([1000*(b-a)/row['qpc_hz'] for a,b in zip(stamps, stamps[1:])])
     display = checked_display(folder/row['csv'], frames, stamps, seen)
     require(len(display) == result['displayed'], 'display range mismatch')

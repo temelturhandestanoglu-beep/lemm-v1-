@@ -212,6 +212,44 @@ class Tests(unittest.TestCase):
         stats = h.timing([10]*1000+[34,51,101])
         self.assertEqual((stats['over33'],stats['over50'],stats['over100'],stats['jumps']), (3,2,1,3))
 
+    def test_capture_edge_intervals(self):
+        # The 90 s label alone cannot justify more than two partial edge intervals.
+        target = h.plan(config())['runs'][0]
+        for span_ms, valid in ((89100,False), (90900,False), (89900,True), (90000,True)):
+            with self.subTest(span_ms=span_ms):
+                row = copy.deepcopy(target)
+                n = 900
+                proof = fixture(self.folder,row,0,n)
+                first = row['window']['first_qpc']
+                row['window']['end_qpc'] = first+span_ms*1000
+                csv_path = self.folder / row['csv']
+                lines = csv_path.read_text().splitlines()
+                for j in range(n+1):
+                    parts = lines[j+1].split(',')
+                    parts[2] = str(first+j*span_ms*1000//n)
+                    parts[3] = str(span_ms/n)
+                    lines[j+1] = ','.join(parts)
+                    if j<n:
+                        proof['frames'][j]['qpc'] = int(parts[2])
+                csv_path.write_text('\n'.join(lines))
+                (self.folder / row['proof']).write_text(json.dumps(proof))
+                if valid:
+                    self.assertFalse(h.evaluate(self.folder,row,target,set())['reasons'])
+                else:
+                    with self.assertRaisesRegex(ValueError,'edge intervals'):
+                        h.evaluate(self.folder,row,target,set())
+
+    def test_missing_instrument_samples(self):
+        target = h.plan(config())['runs'][0]
+        for field in ('cpu_ms', 'gpu_ms'):
+            with self.subTest(field=field):
+                row = copy.deepcopy(target)
+                proof = fixture(self.folder,row,0)
+                proof['frames'][5][field] = 0
+                (self.folder / row['proof']).write_text(json.dumps(proof))
+                with self.assertRaisesRegex(ValueError,'empty timing'):
+                    h.evaluate(self.folder,row,target,set())
+
     def test_real_measurement_order(self):
         # Manifest order is nominal. Validate the recorded clock windows independently.
         for mode in ('reversed', 'overlap', 'short-settle', 'mixed-frequency'):

@@ -1,0 +1,47 @@
+SPIRV-Tools v2025.1 unknown hash, 2025-03-18T14:15:19+00:00
+PASS net.spv
+PASS spv/renodx_debug.spv
+PASS spv/renodx_il.spv
+PASS spv/renodx_il0.spv
+PASS spv/renodx_il0_ga.spv
+PASS spv/renodx_il_ga.spv
+PASS spv/renodx_il_mv.spv
+PASS spv/renodx_il_pp.spv
+PASS spv/renodx_il_sade.spv
+PASS spv/renodx_il_sade_ga.spv
+PASS spv/renodx_legacy_apply.spv
+PASS spv/renodx_legacy_dark_decode.spv
+PASS spv/renodx_legacy_dark_reduce.spv
+PASS spv/renodx_legacy_decode.spv
+PASS spv/renodx_legacy_decode_reduce.spv
+PASS spv/renodx_legacy_decode_up.spv
+PASS spv/renodx_legacy_encode.spv
+PASS spv/renodx_legacy_reduce.spv
+PASS spv/renodx_legacy_reduce_unshaped.spv
+PASS spv/renodx_look_band.spv
+PASS spv/renodx_look_compose.spv
+PASS spv/renodx_look_upsample.spv
+PASS spv/renodx_prep.spv
+PASS spv/renodx_prep_encode.spv
+PASS spv/renodx_prep_fused.spv
+PASS spv/renodx_st_apply.spv
+PASS spv/renodx_st_box.spv
+PASS spv/renodx_st_fb_in.spv
+PASS spv/renodx_st_prep.spv
+PASS spv/renodx_v6_autoscale.spv
+PASS spv/renodx_v6_commit.spv
+PASS spv/renodx_v6_commit_exposure.spv
+PASS spv/renodx_v6_encode.spv
+PASS spv/renodx_v6_exposure_scale.spv
+PASS spv/renodx_v6_linearize.spv
+PASS spv/renodx_v6_pedestal_reduce.spv
+PASS spv/renodx_v6_pedestal_reduce_unshaped.spv
+PASS spv/renodx_v6_pedestal_reduce_unshaped_prep.spv
+PASS spv/renodx_v6_resolve.spv
+PASS spv/renodx_v6_resolve_commit.spv
+PASS spv/renodx_v6_resolve_commit_prep.spv
+PASS spv/renodx_v6_resolve_commit_up.spv
+PASS spv/renodx_v6_resolve_prep.spv
+spv/renodx_v6_pedestal_reduce.spv                OpDecorate %BlockMean Binding 4
+spv/renodx_v6_pedestal_reduce_unshaped.spv                OpDecorate %BlockMean Binding 4
+spv/renodx_v6_pedestal_reduce_unshaped_prep.spv                OpDecorate %BlockMean Binding 4

@@ -1,0 +1,47 @@
+test_capture_edge_intervals (__main__.Tests.test_capture_edge_intervals) ...
+  test_capture_edge_intervals (__main__.Tests.test_capture_edge_intervals) (span_ms=89100) ... FAIL
+  test_capture_edge_intervals (__main__.Tests.test_capture_edge_intervals) (span_ms=90900) ... FAIL
+test_missing_instrument_samples (__main__.Tests.test_missing_instrument_samples) ...
+  test_missing_instrument_samples (__main__.Tests.test_missing_instrument_samples) (field='cpu_ms') ... FAIL
+  test_missing_instrument_samples (__main__.Tests.test_missing_instrument_samples) (field='gpu_ms') ... FAIL
+
+======================================================================
+FAIL: test_capture_edge_intervals (__main__.Tests.test_capture_edge_intervals) (span_ms=89100)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 239, in test_capture_edge_intervals
+    with self.assertRaisesRegex(ValueError,'edge intervals'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_capture_edge_intervals (__main__.Tests.test_capture_edge_intervals) (span_ms=90900)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 239, in test_capture_edge_intervals
+    with self.assertRaisesRegex(ValueError,'edge intervals'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_missing_instrument_samples (__main__.Tests.test_missing_instrument_samples) (field='cpu_ms')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 250, in test_missing_instrument_samples
+    with self.assertRaisesRegex(ValueError,'empty timing'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_missing_instrument_samples (__main__.Tests.test_missing_instrument_samples) (field='gpu_ms')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "test_measure223.py", line 250, in test_missing_instrument_samples
+    with self.assertRaisesRegex(ValueError,'empty timing'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.234s
+
+FAILED (failures=4)

@@ -1,0 +1,11 @@
+Vulkan 1.4 llvmpipe (LLVM 19.1.7, 256 bits) type=4 maxPushConstantsSize=256
+maintenance4=1 storageExtendedFormats=1 storageReadWithoutFormat=1 storageWriteWithoutFormat=1
+validation library mapped, VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT
+[nr] RenoDX stage: 128x72 (network 128x72), SDR (legacy codec), frame format 37
+[nr] RenoDX stage: the frame copied in, the answer copied out
+[nr] RenoDX stage: Detail stability reads the motion vectors in place
+[nr] RenoDX fast first use 128x72: pipelines 1585.601 ms, images+barriers 7.662 ms (CPU)
+[nr] RenoDX stage: Interleaved depth preference on (depth mode 1)
+[nr] RenoDX stage: Fast 2 display rule: Sade
+malloc_trim result=1
+PASS 20 warm + 100 measured cycles, 8192 fixed frames, byte-identical repeats and all fence receipts

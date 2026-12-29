@@ -1,0 +1,1016 @@
+{
+  "reference": {
+    "sha": "63312fbb6eed0e4ce8f803119dc171c88f5ac9be",
+    "rgb_sha256": "938f69b0d76c02026af8b21af66a8c4bd35313add60ee8d29c1166aef21e6a36",
+    "start": {
+      "phase": "start",
+      "index": 0,
+      "elapsed_ms": 0.455,
+      "frames": 0,
+      "submits": 0,
+      "completed": 0,
+      "calls": 0,
+      "resets": 0,
+      "rss_kib": 2292,
+      "hwm_kib": 2292,
+      "threads": 1,
+      "fds": 4,
+      "memory_handles": 0,
+      "bytes": 0,
+      "peak_bytes": 0,
+      "allocations": 0,
+      "frees": 0,
+      "sets": 0,
+      "tickets": 0,
+      "images": 0,
+      "views": 0,
+      "buffers": 0,
+      "pools": 0,
+      "set_layouts": 0,
+      "pipelines": 0,
+      "pipeline_layouts": 0,
+      "modules": 0,
+      "command_pools": 0,
+      "fences": 0
+    },
+    "warmup_ms": 43420.855,
+    "cycles": {
+      "memory_handles": {
+        "start": 69,
+        "min": 69,
+        "max": 69,
+        "end": 69,
+        "slope_per_sample": 0.0
+      },
+      "bytes": {
+        "start": 2725120,
+        "min": 2725120,
+        "max": 2725120,
+        "end": 2725120,
+        "slope_per_sample": 0.0
+      },
+      "sets": {
+        "start": 396,
+        "min": 396,
+        "max": 396,
+        "end": 396,
+        "slope_per_sample": 0.0
+      },
+      "tickets": {
+        "start": 0,
+        "min": 0,
+        "max": 0,
+        "end": 0,
+        "slope_per_sample": 0.0
+      },
+      "images": {
+        "start": 65,
+        "min": 65,
+        "max": 65,
+        "end": 65,
+        "slope_per_sample": 0.0
+      },
+      "views": {
+        "start": 128,
+        "min": 128,
+        "max": 128,
+        "end": 128,
+        "slope_per_sample": 0.0
+      },
+      "buffers": {
+        "start": 4,
+        "min": 4,
+        "max": 4,
+        "end": 4,
+        "slope_per_sample": 0.0
+      },
+      "pools": {
+        "start": 68,
+        "min": 68,
+        "max": 68,
+        "end": 68,
+        "slope_per_sample": 0.0
+      },
+      "set_layouts": {
+        "start": 18,
+        "min": 18,
+        "max": 18,
+        "end": 18,
+        "slope_per_sample": 0.0
+      },
+      "pipelines": {
+        "start": 28,
+        "min": 28,
+        "max": 28,
+        "end": 28,
+        "slope_per_sample": 0.0
+      },
+      "pipeline_layouts": {
+        "start": 18,
+        "min": 18,
+        "max": 18,
+        "end": 18,
+        "slope_per_sample": 0.0
+      },
+      "modules": {
+        "start": 17,
+        "min": 17,
+        "max": 17,
+        "end": 17,
+        "slope_per_sample": 0.0
+      },
+      "command_pools": {
+        "start": 1,
+        "min": 1,
+        "max": 1,
+        "end": 1,
+        "slope_per_sample": 0.0
+      },
+      "fences": {
+        "start": 1,
+        "min": 1,
+        "max": 1,
+        "end": 1,
+        "slope_per_sample": 0.0
+      },
+      "rss_kib": {
+        "start": 434124,
+        "min": 434124,
+        "max": 434124,
+        "end": 434124,
+        "slope_per_sample": 0.0
+      },
+      "threads": {
+        "start": 14,
+        "min": 14,
+        "max": 14,
+        "end": 14,
+        "slope_per_sample": 0.0
+      },
+      "fds": {
+        "start": 6,
+        "min": 6,
+        "max": 6,
+        "end": 6,
+        "slope_per_sample": 0.0
+      }
+    },
+    "peak_rss_kib": 434148,
+    "cycles_ms": 24998.321,
+    "fixed_per_32_frames": {
+      "memory_handles": {
+        "start": 61,
+        "min": 42,
+        "max": 61,
+        "end": 42,
+        "slope_per_sample": -0.001733
+      },
+      "bytes": {
+        "start": 2282752,
+        "min": 1520896,
+        "max": 2282752,
+        "end": 1520896,
+        "slope_per_sample": -69.478599
+      },
+      "sets": {
+        "start": 374,
+        "min": 335,
+        "max": 374,
+        "end": 335,
+        "slope_per_sample": -0.005269
+      },
+      "tickets": {
+        "start": 0,
+        "min": 0,
+        "max": 0,
+        "end": 0,
+        "slope_per_sample": 0.0
+      },
+      "images": {
+        "start": 57,
+        "min": 38,
+        "max": 57,
+        "end": 38,
+        "slope_per_sample": -0.001733
+      },
+      "views": {
+        "start": 120,
+        "min": 101,
+        "max": 120,
+        "end": 101,
+        "slope_per_sample": -0.001733
+      },
+      "buffers": {
+        "start": 4,
+        "min": 4,
+        "max": 4,
+        "end": 4,
+        "slope_per_sample": 0.0
+      },
+      "pools": {
+        "start": 68,
+        "min": 68,
+        "max": 68,
+        "end": 68,
+        "slope_per_sample": 0.0
+      },
+      "set_layouts": {
+        "start": 18,
+        "min": 18,
+        "max": 18,
+        "end": 18,
+        "slope_per_sample": 0.0
+      },
+      "pipelines": {
+        "start": 28,
+        "min": 28,
+        "max": 28,
+        "end": 28,
+        "slope_per_sample": 0.0
+      },
+      "pipeline_layouts": {
+        "start": 18,
+        "min": 18,
+        "max": 18,
+        "end": 18,
+        "slope_per_sample": 0.0
+      },
+      "modules": {
+        "start": 17,
+        "min": 17,
+        "max": 17,
+        "end": 17,
+        "slope_per_sample": 0.0
+      },
+      "command_pools": {
+        "start": 1,
+        "min": 1,
+        "max": 1,
+        "end": 1,
+        "slope_per_sample": 0.0
+      },
+      "fences": {
+        "start": 1,
+        "min": 1,
+        "max": 1,
+        "end": 1,
+        "slope_per_sample": 0.0
+      },
+      "rss_kib": {
+        "start": 433852,
+        "min": 433304,
+        "max": 433852,
+        "end": 433304,
+        "slope_per_sample": -0.097668
+      },
+      "threads": {
+        "start": 14,
+        "min": 14,
+        "max": 14,
+        "end": 14,
+        "slope_per_sample": 0.0
+      },
+      "fds": {
+        "start": 6,
+        "min": 6,
+        "max": 6,
+        "end": 6,
+        "slope_per_sample": 0.0
+      }
+    },
+    "fixed_after_256_per_32_frames": {
+      "memory_handles": {
+        "start": 42,
+        "min": 42,
+        "max": 42,
+        "end": 42,
+        "slope_per_sample": 0.0
+      },
+      "bytes": {
+        "start": 1520896,
+        "min": 1520896,
+        "max": 1520896,
+        "end": 1520896,
+        "slope_per_sample": 0.0
+      },
+      "sets": {
+        "start": 335,
+        "min": 335,
+        "max": 335,
+        "end": 335,
+        "slope_per_sample": 0.0
+      },
+      "tickets": {
+        "start": 0,
+        "min": 0,
+        "max": 0,
+        "end": 0,
+        "slope_per_sample": 0.0
+      },
+      "images": {
+        "start": 38,
+        "min": 38,
+        "max": 38,
+        "end": 38,
+        "slope_per_sample": 0.0
+      },
+      "views": {
+        "start": 101,
+        "min": 101,
+        "max": 101,
+        "end": 101,
+        "slope_per_sample": 0.0
+      },
+      "buffers": {
+        "start": 4,
+        "min": 4,
+        "max": 4,
+        "end": 4,
+        "slope_per_sample": 0.0
+      },
+      "pools": {
+        "start": 68,
+        "min": 68,
+        "max": 68,
+        "end": 68,
+        "slope_per_sample": 0.0
+      },
+      "set_layouts": {
+        "start": 18,
+        "min": 18,
+        "max": 18,
+        "end": 18,
+        "slope_per_sample": 0.0
+      },
+      "pipelines": {
+        "start": 28,
+        "min": 28,
+        "max": 28,
+        "end": 28,
+        "slope_per_sample": 0.0
+      },
+      "pipeline_layouts": {
+        "start": 18,
+        "min": 18,
+        "max": 18,
+        "end": 18,
+        "slope_per_sample": 0.0
+      },
+      "modules": {
+        "start": 17,
+        "min": 17,
+        "max": 17,
+        "end": 17,
+        "slope_per_sample": 0.0
+      },
+      "command_pools": {
+        "start": 1,
+        "min": 1,
+        "max": 1,
+        "end": 1,
+        "slope_per_sample": 0.0
+      },
+      "fences": {
+        "start": 1,
+        "min": 1,
+        "max": 1,
+        "end": 1,
+        "slope_per_sample": 0.0
+      },
+      "rss_kib": {
+        "start": 433312,
+        "min": 433304,
+        "max": 433312,
+        "end": 433304,
+        "slope_per_sample": -0.042295
+      },
+      "threads": {
+        "start": 14,
+        "min": 14,
+        "max": 14,
+        "end": 14,
+        "slope_per_sample": 0.0
+      },
+      "fds": {
+        "start": 6,
+        "min": 6,
+        "max": 6,
+        "end": 6,
+        "slope_per_sample": 0.0
+      }
+    },
+    "fixed_ms": 147291.921,
+    "released_stage": {
+      "phase": "stage_released",
+      "index": 0,
+      "elapsed_ms": 215814.271,
+      "frames": 9632,
+      "submits": 9632,
+      "completed": 9632,
+      "calls": 9993,
+      "resets": 481,
+      "rss_kib": 428096,
+      "hwm_kib": 433708,
+      "threads": 14,
+      "fds": 5,
+      "memory_handles": 0,
+      "bytes": 0,
+      "peak_bytes": 2946304,
+      "allocations": 529,
+      "frees": 529,
+      "sets": 1,
+      "tickets": 0,
+      "images": 0,
+      "views": 0,
+      "buffers": 0,
+      "pools": 1,
+      "set_layouts": 1,
+      "pipelines": 1,
+      "pipeline_layouts": 1,
+      "modules": 0,
+      "command_pools": 1,
+      "fences": 0
+    },
+    "before_trim": {
+      "phase": "released",
+      "index": 0,
+      "elapsed_ms": 215911.597,
+      "frames": 9632,
+      "submits": 9632,
+      "completed": 9632,
+      "calls": 9993,
+      "resets": 481,
+      "rss_kib": 349404,
+      "hwm_kib": 433708,
+      "threads": 1,
+      "fds": 4,
+      "memory_handles": 0,
+      "bytes": 0,
+      "peak_bytes": 2946304,
+      "allocations": 529,
+      "frees": 529,
+      "sets": 0,
+      "tickets": 0,
+      "images": 0,
+      "views": 0,
+      "buffers": 0,
+      "pools": 0,
+      "set_layouts": 0,
+      "pipelines": 0,
+      "pipeline_layouts": 0,
+      "modules": 0,
+      "command_pools": 0,
+      "fences": 0
+    },
+    "after_trim": {
+      "phase": "exit",
+      "index": 0,
+      "elapsed_ms": 215991.161,
+      "frames": 9632,
+      "submits": 9632,
+      "completed": 9632,
+      "calls": 9993,
+      "resets": 481,
+      "rss_kib": 72792,
+      "hwm_kib": 433708,
+      "threads": 1,
+      "fds": 4,
+      "memory_handles": 0,
+      "bytes": 0,
+      "peak_bytes": 2946304,
+      "allocations": 529,
+      "frees": 529,
+      "sets": 0,
+      "tickets": 0,
+      "images": 0,
+      "views": 0,
+      "buffers": 0,
+      "pools": 0,
+      "set_layouts": 0,
+      "pipelines": 0,
+      "pipeline_layouts": 0,
+      "modules": 0,
+      "command_pools": 0,
+      "fences": 0
+    },
+    "rejected_controls": [
+      "short sample set",
+      "missing completion",
+      "repeated index",
+      "nonfinite sample",
+      "live ticket",
+      "cycle allocation growth",
+      "fixed descriptor growth",
+      "missing call",
+      "live fence before trim",
+      "unreleased image"
+    ]
+  },
+  "candidate": {
+    "sha": "a3450277e93e2dac44de3e3a7050d3bc60272aad",
+    "rgb_sha256": "938f69b0d76c02026af8b21af66a8c4bd35313add60ee8d29c1166aef21e6a36",
+    "start": {
+      "phase": "start",
+      "index": 0,
+      "elapsed_ms": 0.057,
+      "frames": 0,
+      "submits": 0,
+      "completed": 0,
+      "calls": 0,
+      "resets": 0,
+      "rss_kib": 2372,
+      "hwm_kib": 2372,
+      "threads": 1,
+      "fds": 4,
+      "memory_handles": 0,
+      "bytes": 0,
+      "peak_bytes": 0,
+      "allocations": 0,
+      "frees": 0,
+      "sets": 0,
+      "tickets": 0,
+      "images": 0,
+      "views": 0,
+      "buffers": 0,
+      "pools": 0,
+      "set_layouts": 0,
+      "pipelines": 0,
+      "pipeline_layouts": 0,
+      "modules": 0,
+      "command_pools": 0,
+      "fences": 0
+    },
+    "warmup_ms": 8349.629,
+    "cycles": {
+      "memory_handles": {
+        "start": 69,
+        "min": 69,
+        "max": 69,
+        "end": 69,
+        "slope_per_sample": 0.0
+      },
+      "bytes": {
+        "start": 2725120,
+        "min": 2725120,
+        "max": 2725120,
+        "end": 2725120,
+        "slope_per_sample": 0.0
+      },
+      "sets": {
+        "start": 396,
+        "min": 396,
+        "max": 396,
+        "end": 396,
+        "slope_per_sample": 0.0
+      },
+      "tickets": {
+        "start": 0,
+        "min": 0,
+        "max": 0,
+        "end": 0,
+        "slope_per_sample": 0.0
+      },
+      "images": {
+        "start": 65,
+        "min": 65,
+        "max": 65,
+        "end": 65,
+        "slope_per_sample": 0.0
+      },
+      "views": {
+        "start": 128,
+        "min": 128,
+        "max": 128,
+        "end": 128,
+        "slope_per_sample": 0.0
+      },
+      "buffers": {
+        "start": 4,
+        "min": 4,
+        "max": 4,
+        "end": 4,
+        "slope_per_sample": 0.0
+      },
+      "pools": {
+        "start": 68,
+        "min": 68,
+        "max": 68,
+        "end": 68,
+        "slope_per_sample": 0.0
+      },
+      "set_layouts": {
+        "start": 18,
+        "min": 18,
+        "max": 18,
+        "end": 18,
+        "slope_per_sample": 0.0
+      },
+      "pipelines": {
+        "start": 28,
+        "min": 28,
+        "max": 28,
+        "end": 28,
+        "slope_per_sample": 0.0
+      },
+      "pipeline_layouts": {
+        "start": 18,
+        "min": 18,
+        "max": 18,
+        "end": 18,
+        "slope_per_sample": 0.0
+      },
+      "modules": {
+        "start": 17,
+        "min": 17,
+        "max": 17,
+        "end": 17,
+        "slope_per_sample": 0.0
+      },
+      "command_pools": {
+        "start": 1,
+        "min": 1,
+        "max": 1,
+        "end": 1,
+        "slope_per_sample": 0.0
+      },
+      "fences": {
+        "start": 1,
+        "min": 1,
+        "max": 1,
+        "end": 1,
+        "slope_per_sample": 0.0
+      },
+      "rss_kib": {
+        "start": 298620,
+        "min": 298620,
+        "max": 298620,
+        "end": 298620,
+        "slope_per_sample": 0.0
+      },
+      "threads": {
+        "start": 11,
+        "min": 11,
+        "max": 11,
+        "end": 11,
+        "slope_per_sample": 0.0
+      },
+      "fds": {
+        "start": 6,
+        "min": 6,
+        "max": 6,
+        "end": 6,
+        "slope_per_sample": 0.0
+      }
+    },
+    "peak_rss_kib": 298740,
+    "cycles_ms": 14300.663,
+    "fixed_per_32_frames": {
+      "memory_handles": {
+        "start": 61,
+        "min": 42,
+        "max": 61,
+        "end": 42,
+        "slope_per_sample": -0.001733
+      },
+      "bytes": {
+        "start": 2282752,
+        "min": 1520896,
+        "max": 2282752,
+        "end": 1520896,
+        "slope_per_sample": -69.478599
+      },
+      "sets": {
+        "start": 374,
+        "min": 335,
+        "max": 374,
+        "end": 335,
+        "slope_per_sample": -0.005269
+      },
+      "tickets": {
+        "start": 0,
+        "min": 0,
+        "max": 0,
+        "end": 0,
+        "slope_per_sample": 0.0
+      },
+      "images": {
+        "start": 57,
+        "min": 38,
+        "max": 57,
+        "end": 38,
+        "slope_per_sample": -0.001733
+      },
+      "views": {
+        "start": 120,
+        "min": 101,
+        "max": 120,
+        "end": 101,
+        "slope_per_sample": -0.001733
+      },
+      "buffers": {
+        "start": 4,
+        "min": 4,
+        "max": 4,
+        "end": 4,
+        "slope_per_sample": 0.0
+      },
+      "pools": {
+        "start": 68,
+        "min": 68,
+        "max": 68,
+        "end": 68,
+        "slope_per_sample": 0.0
+      },
+      "set_layouts": {
+        "start": 18,
+        "min": 18,
+        "max": 18,
+        "end": 18,
+        "slope_per_sample": 0.0
+      },
+      "pipelines": {
+        "start": 28,
+        "min": 28,
+        "max": 28,
+        "end": 28,
+        "slope_per_sample": 0.0
+      },
+      "pipeline_layouts": {
+        "start": 18,
+        "min": 18,
+        "max": 18,
+        "end": 18,
+        "slope_per_sample": 0.0
+      },
+      "modules": {
+        "start": 17,
+        "min": 17,
+        "max": 17,
+        "end": 17,
+        "slope_per_sample": 0.0
+      },
+      "command_pools": {
+        "start": 1,
+        "min": 1,
+        "max": 1,
+        "end": 1,
+        "slope_per_sample": 0.0
+      },
+      "fences": {
+        "start": 1,
+        "min": 1,
+        "max": 1,
+        "end": 1,
+        "slope_per_sample": 0.0
+      },
+      "rss_kib": {
+        "start": 298348,
+        "min": 297808,
+        "max": 298740,
+        "end": 298740,
+        "slope_per_sample": 2.2045
+      },
+      "threads": {
+        "start": 11,
+        "min": 11,
+        "max": 11,
+        "end": 11,
+        "slope_per_sample": 0.0
+      },
+      "fds": {
+        "start": 6,
+        "min": 6,
+        "max": 6,
+        "end": 6,
+        "slope_per_sample": 0.0
+      }
+    },
+    "fixed_after_256_per_32_frames": {
+      "memory_handles": {
+        "start": 42,
+        "min": 42,
+        "max": 42,
+        "end": 42,
+        "slope_per_sample": 0.0
+      },
+      "bytes": {
+        "start": 1520896,
+        "min": 1520896,
+        "max": 1520896,
+        "end": 1520896,
+        "slope_per_sample": 0.0
+      },
+      "sets": {
+        "start": 335,
+        "min": 335,
+        "max": 335,
+        "end": 335,
+        "slope_per_sample": 0.0
+      },
+      "tickets": {
+        "start": 0,
+        "min": 0,
+        "max": 0,
+        "end": 0,
+        "slope_per_sample": 0.0
+      },
+      "images": {
+        "start": 38,
+        "min": 38,
+        "max": 38,
+        "end": 38,
+        "slope_per_sample": 0.0
+      },
+      "views": {
+        "start": 101,
+        "min": 101,
+        "max": 101,
+        "end": 101,
+        "slope_per_sample": 0.0
+      },
+      "buffers": {
+        "start": 4,
+        "min": 4,
+        "max": 4,
+        "end": 4,
+        "slope_per_sample": 0.0
+      },
+      "pools": {
+        "start": 68,
+        "min": 68,
+        "max": 68,
+        "end": 68,
+        "slope_per_sample": 0.0
+      },
+      "set_layouts": {
+        "start": 18,
+        "min": 18,
+        "max": 18,
+        "end": 18,
+        "slope_per_sample": 0.0
+      },
+      "pipelines": {
+        "start": 28,
+        "min": 28,
+        "max": 28,
+        "end": 28,
+        "slope_per_sample": 0.0
+      },
+      "pipeline_layouts": {
+        "start": 18,
+        "min": 18,
+        "max": 18,
+        "end": 18,
+        "slope_per_sample": 0.0
+      },
+      "modules": {
+        "start": 17,
+        "min": 17,
+        "max": 17,
+        "end": 17,
+        "slope_per_sample": 0.0
+      },
+      "command_pools": {
+        "start": 1,
+        "min": 1,
+        "max": 1,
+        "end": 1,
+        "slope_per_sample": 0.0
+      },
+      "fences": {
+        "start": 1,
+        "min": 1,
+        "max": 1,
+        "end": 1,
+        "slope_per_sample": 0.0
+      },
+      "rss_kib": {
+        "start": 297808,
+        "min": 297808,
+        "max": 298740,
+        "end": 298740,
+        "slope_per_sample": 1.822847
+      },
+      "threads": {
+        "start": 11,
+        "min": 11,
+        "max": 11,
+        "end": 11,
+        "slope_per_sample": 0.0
+      },
+      "fds": {
+        "start": 6,
+        "min": 6,
+        "max": 6,
+        "end": 6,
+        "slope_per_sample": 0.0
+      }
+    },
+    "fixed_ms": 76792.338,
+    "released_stage": {
+      "phase": "stage_released",
+      "index": 0,
+      "elapsed_ms": 99470.187,
+      "frames": 9632,
+      "submits": 9632,
+      "completed": 9632,
+      "calls": 9993,
+      "resets": 481,
+      "rss_kib": 293588,
+      "hwm_kib": 298712,
+      "threads": 11,
+      "fds": 5,
+      "memory_handles": 0,
+      "bytes": 0,
+      "peak_bytes": 2946304,
+      "allocations": 529,
+      "frees": 529,
+      "sets": 1,
+      "tickets": 0,
+      "images": 0,
+      "views": 0,
+      "buffers": 0,
+      "pools": 1,
+      "set_layouts": 1,
+      "pipelines": 1,
+      "pipeline_layouts": 1,
+      "modules": 0,
+      "command_pools": 1,
+      "fences": 0
+    },
+    "before_trim": {
+      "phase": "released",
+      "index": 0,
+      "elapsed_ms": 99491.287,
+      "frames": 9632,
+      "submits": 9632,
+      "completed": 9632,
+      "calls": 9993,
+      "resets": 481,
+      "rss_kib": 270752,
+      "hwm_kib": 298712,
+      "threads": 1,
+      "fds": 4,
+      "memory_handles": 0,
+      "bytes": 0,
+      "peak_bytes": 2946304,
+      "allocations": 529,
+      "frees": 529,
+      "sets": 0,
+      "tickets": 0,
+      "images": 0,
+      "views": 0,
+      "buffers": 0,
+      "pools": 0,
+      "set_layouts": 0,
+      "pipelines": 0,
+      "pipeline_layouts": 0,
+      "modules": 0,
+      "command_pools": 0,
+      "fences": 0
+    },
+    "after_trim": {
+      "phase": "exit",
+      "index": 0,
+      "elapsed_ms": 99512.454,
+      "frames": 9632,
+      "submits": 9632,
+      "completed": 9632,
+      "calls": 9993,
+      "resets": 481,
+      "rss_kib": 44140,
+      "hwm_kib": 298712,
+      "threads": 1,
+      "fds": 4,
+      "memory_handles": 0,
+      "bytes": 0,
+      "peak_bytes": 2946304,
+      "allocations": 529,
+      "frees": 529,
+      "sets": 0,
+      "tickets": 0,
+      "images": 0,
+      "views": 0,
+      "buffers": 0,
+      "pools": 0,
+      "set_layouts": 0,
+      "pipelines": 0,
+      "pipeline_layouts": 0,
+      "modules": 0,
+      "command_pools": 0,
+      "fences": 0
+    },
+    "rejected_controls": [
+      "short sample set",
+      "missing completion",
+      "repeated index",
+      "nonfinite sample",
+      "live ticket",
+      "cycle allocation growth",
+      "fixed descriptor growth",
+      "missing call",
+      "live fence before trim",
+      "unreleased image"
+    ]
+  }
+}

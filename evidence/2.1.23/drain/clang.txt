@@ -1,0 +1,62 @@
+split failure mode 0: delayed A holds 7/7, newest C holds 4/4
+split failure mode 1: delayed A holds 7/7, newest C holds 4/4
+split failure mode 2: delayed A holds 7/7, newest C holds 4/4
+cancelled buffers held 7/7, stale after drain 0, newest 4/4
+100000 pending producer polls, Vulkan queries 0
+PASS memory213: 100000 alternated cancel/drain/retire generations, device loss and partial failures
+PASS INT4 readback: 33554449 bytes covered, largest block 65536 bytes, three CNG failures
+test a70411c9932595a769c4bf1f7167ff01d9adae4b87dd9ccd430907cfccffc230
+runtime 2e2476198e5a5c08af7a90fe930523f8c7913d7290cb8b6cd1fd2aa6577bef84
+drain223 clang++ product fixture 8604f7009374f64c1c5d5a3d590c9bdd319a1e956c1fddbcd01ccfb5b3781bad
+drain223 clang++ product binary fcab5b511e8b41f08c1642e1c8dbc76e2251d468d6443f719ad2bb6c1225bdef
+exit=0 case=ok d3d_waits=3 per_wait_ms=30000 vk_timeline=1 vk_fences=1 result=complete hr=00000000 resources_live=0 producer_refs=2 caller_held_us=0
+exit=0 case=no_fence d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=out of memory hr=8007000e resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=no_event d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=out of memory hr=8007000e resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=signal_lost d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=device lost hr=887a0005 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=register_error d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=invalid hr=80070057 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=wait_timeout d3d_waits=2 per_wait_ms=30000 vk_timeline=0 vk_fences=0 result=device lost hr=800705b4 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=wait_failed d3d_waits=2 per_wait_ms=30000 vk_timeline=0 vk_fences=0 result=device lost hr=800705b4 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=empty_error d3d_waits=2 per_wait_ms=30000 vk_timeline=0 vk_fences=0 result=device lost hr=800705b4 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=timeline_timeout d3d_waits=3 per_wait_ms=30000 vk_timeline=1 vk_fences=0 result=timeout hr=00000000 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=fence_timeout d3d_waits=3 per_wait_ms=30000 vk_timeline=1 vk_fences=1 result=timeout hr=00000000 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=device_lost d3d_waits=3 per_wait_ms=30000 vk_timeline=1 vk_fences=0 result=device lost hr=00000000 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=blocked d3d_waits=3 per_wait_ms=30000 vk_timeline=1 vk_fences=1 result=complete hr=00000000 resources_live=0 producer_refs=2 caller_held_us=25093
+exit=1 case=ok d3d_waits=3 per_wait_ms=2000 vk_timeline=1 vk_fences=1 result=complete hr=00000000 resources_live=0 producer_refs=2 caller_held_us=0
+exit=1 case=no_fence d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=out of memory hr=8007000e resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=no_event d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=out of memory hr=8007000e resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=signal_lost d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=device lost hr=887a0005 resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=register_error d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=invalid hr=80070057 resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=wait_timeout d3d_waits=2 per_wait_ms=2000 vk_timeline=0 vk_fences=0 result=device lost hr=800705b4 resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=wait_failed d3d_waits=2 per_wait_ms=2000 vk_timeline=0 vk_fences=0 result=device lost hr=800705b4 resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=empty_error d3d_waits=2 per_wait_ms=2000 vk_timeline=0 vk_fences=0 result=device lost hr=800705b4 resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=timeline_timeout d3d_waits=3 per_wait_ms=2000 vk_timeline=1 vk_fences=0 result=timeout hr=00000000 resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=fence_timeout d3d_waits=3 per_wait_ms=2000 vk_timeline=1 vk_fences=1 result=timeout hr=00000000 resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=device_lost d3d_waits=3 per_wait_ms=2000 vk_timeline=1 vk_fences=0 result=device lost hr=00000000 resources_live=7 producer_refs=6 caller_held_us=0
+FAIL controlled_drains=23 unexpected_hresult=4
+drain223 clang++ test_only fixture 36528b461d41daf4113c137a66c834dd042d9675595a5f64584adb4a752c4a0e
+drain223 clang++ test_only binary e6ca46b6ff44f11f23ba99b95ce31b13ad732c5bf10d48aa426d05f89e067cf1
+exit=0 case=ok d3d_waits=3 per_wait_ms=30000 vk_timeline=1 vk_fences=1 result=complete hr=00000000 resources_live=0 producer_refs=2 caller_held_us=0
+exit=0 case=no_fence d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=out of memory hr=8007000e resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=no_event d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=out of memory hr=8007000e resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=signal_lost d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=device lost hr=887a0005 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=register_error d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=invalid hr=80070057 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=wait_timeout d3d_waits=2 per_wait_ms=30000 vk_timeline=0 vk_fences=0 result=device lost hr=800705b4 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=wait_failed d3d_waits=2 per_wait_ms=30000 vk_timeline=0 vk_fences=0 result=device lost hr=80070006 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=empty_error d3d_waits=2 per_wait_ms=30000 vk_timeline=0 vk_fences=0 result=device lost hr=8007001f resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=timeline_timeout d3d_waits=3 per_wait_ms=30000 vk_timeline=1 vk_fences=0 result=timeout hr=00000000 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=fence_timeout d3d_waits=3 per_wait_ms=30000 vk_timeline=1 vk_fences=1 result=timeout hr=00000000 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=device_lost d3d_waits=3 per_wait_ms=30000 vk_timeline=1 vk_fences=0 result=device lost hr=00000000 resources_live=7 producer_refs=6 caller_held_us=0
+exit=0 case=blocked d3d_waits=3 per_wait_ms=30000 vk_timeline=1 vk_fences=1 result=complete hr=00000000 resources_live=0 producer_refs=2 caller_held_us=25078
+exit=1 case=ok d3d_waits=3 per_wait_ms=2000 vk_timeline=1 vk_fences=1 result=complete hr=00000000 resources_live=0 producer_refs=2 caller_held_us=0
+exit=1 case=no_fence d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=out of memory hr=8007000e resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=no_event d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=out of memory hr=8007000e resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=signal_lost d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=device lost hr=887a0005 resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=register_error d3d_waits=0 per_wait_ms=0 vk_timeline=0 vk_fences=0 result=invalid hr=80070057 resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=wait_timeout d3d_waits=2 per_wait_ms=2000 vk_timeline=0 vk_fences=0 result=device lost hr=800705b4 resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=wait_failed d3d_waits=2 per_wait_ms=2000 vk_timeline=0 vk_fences=0 result=device lost hr=80070006 resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=empty_error d3d_waits=2 per_wait_ms=2000 vk_timeline=0 vk_fences=0 result=device lost hr=8007001f resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=timeline_timeout d3d_waits=3 per_wait_ms=2000 vk_timeline=1 vk_fences=0 result=timeout hr=00000000 resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=fence_timeout d3d_waits=3 per_wait_ms=2000 vk_timeline=1 vk_fences=1 result=timeout hr=00000000 resources_live=7 producer_refs=6 caller_held_us=0
+exit=1 case=device_lost d3d_waits=3 per_wait_ms=2000 vk_timeline=1 vk_fences=0 result=device lost hr=00000000 resources_live=7 producer_refs=6 caller_held_us=0
+PASS controlled_drains=23 unexpected_hresult=0
+PASS red product and green diagnostic-only controls
