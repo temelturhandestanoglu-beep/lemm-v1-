@@ -5,33 +5,64 @@ on:
     paths:
       - .github/workflows/warp223.yml
       - tests/lab222/warp223.py
+      - tests/lab222/warp223_diagnostics.h
       - tests/lab222/halo223.py
       - tests/lab222/edge_vk223.py
       - tests/lab222/*223.hlsli
+      - tests/goruntu_koruma_warp.cpp
+      - tests/warp214.h
+      - tools/warp214-agility.ps1
+      - tools/warp222-replay.ps1
       - OptiScaler/dlssnr/amd/GoruntuKoruma.h
 permissions:
   contents: read
 jobs:
   renk:
-    runs-on: windows-2022
-    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            driver: system
+            agility: false
+          - os: windows-2025
+            driver: system
+            agility: true
+          - os: windows-2025
+            driver: signed
+            agility: true
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: İmzalı Agility SDK ve doğrulama katmanı
+        if: matrix.agility
+        shell: powershell
+        run: tools\warp214-agility.ps1
+      - name: İmzalı Microsoft WARP 1.0.23
+        if: matrix.driver == 'signed'
+        shell: powershell
+        run: tools\warp222-replay.ps1
       - name: WARP oynatma, tekrar ve etkinlik
         shell: pwsh
         run: |
           python -m pip install --quiet numpy
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -X utf8 -IB tests/lab222/warp223.py "$env:RUNNER_TEMP/warp223"
+          $dll = if ($env:GHOST_WARP) { $env:GHOST_WARP } else { "$env:WINDIR\System32\d3d10warp.dll" }
+          Write-Host "WARP version $((Get-Item $dll).VersionInfo.FileVersion) SHA256 $((Get-FileHash $dll).Hash)"
+          python -X utf8 -IB tests/lab222/warp223.py "$env:RUNNER_TEMP/warp223" --warp ${{ matrix.driver }} ${{ matrix.agility && '--agility' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: warp223-${{ github.run_attempt }}
+          name: warp223-${{ matrix.os }}-${{ matrix.driver }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/warp223/warp223.json
           if-no-files-found: error
-      - name: Deneysel A B C D kalite kararı
+      - name: Deneysel A B C D ve açılmış döngülerin kalite kararı
+        if: always()
         shell: pwsh
-        run: python -X utf8 -IB tests/lab222/warp223.py "$env:RUNNER_TEMP/warp223" --quality
+        run: python -X utf8 -IB tests/lab222/warp223.py "$env:RUNNER_TEMP/warp223" --quality --warp ${{ matrix.driver }} ${{ matrix.agility && '--agility' || '' }}

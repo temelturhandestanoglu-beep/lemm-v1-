@@ -3,6 +3,9 @@
 python -X utf8 -IB tests/lab222/warp223.py OUTPUT
 python -X utf8 -IB tests/lab222/warp223.py OUTPUT --quality
 Default tests playback integrity. --quality checks the recorded development scores.
+Use the same --warp and --agility options for both commands. A signed run expects
+tools/warp222-replay.ps1 and --agility expects tools/warp214-agility.ps1 in CI.
+Each original and unrolled program has two independent starts in each mode.
 No Silver inference, bundled DXBC, physical GPU or game frames. Experimental
 sources live in the temporary build directory and never enter an installer.
 """
@@ -12,6 +15,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,12 +25,14 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from halo223 import BASE, controls, program, score, sha, source, synthetic
 
+HERE = Path(__file__).resolve().parent
 LAB = BASE / 'tests/lab222'
 AMD = BASE / 'OptiScaler/dlssnr/amd'
 GUARD = AMD / 'GoruntuKoruma.h'
 FIXTURE = BASE / 'tests/goruntu_koruma_warp.cpp'
 SEED = 22301
-LABELS = ('product', 'A', 'B', 'C', 'D')
+SIGNED_SHA = '8b8b327d7c8afad4b0af38a0720b218194947e861d3bf2853bfb79c45d40377d'
+LABELS = ('product', 'A', 'B', 'C', 'D') + tuple(x + '-unroll' for x in 'ABCD')
 MODES = ('Surface', 'Apply')
 
 
@@ -42,14 +48,28 @@ def replace(text, prior, after, n=1):
 
 def harness():
     text = FIXTURE.read_text(encoding='utf-8-sig')
-    text = replace(text, '../OptiScaler/dlssnr/amd/GoruntuKoruma.h', 'trial.h')
+    text = replace(text, '#include "../OptiScaler/dlssnr/amd/GoruntuKoruma.h"', '''#include "warp223_diagnostics.h"
+#define D3DCompile Replay223::Compile
+#include "trial.h"
+#undef D3DCompile''')
+    # Reuse the W3 debug queue and the established test device. Leave the
+    # original pitched uploads, render paths, readback and off check intact.
+    begin = text.index('struct Gpu\n{')
+    text = text[:begin] + text[text.index('static void Barrier(', begin):]
+    begin = text.index('    Gpu g;')
+    text = text[:begin] + '    Replay223::Device g;\n    g.Start();\n' + text[text.index('    auto frame = g.Texture', begin):]
+    text = replace(text, '        g.queue->ExecuteCommandLists(1, lists);',
+                   '        g.Before(i);\n        g.queue->ExecuteCommandLists(1, lists);')
+    text = replace(text, 'Check(g.cmd->Close(), "Close");',
+                   'const auto closed = g.cmd->Close(); g.Messages(); Check(closed, "Close");', 2)
+    text = replace(text, '    std::printf("tamam:', '    g.Finish(frames);\n    std::printf("tamam:')
     text = replace(text, '    double elapsed = 0;', '''    if (argc != 13 || mode != 262152 || !s.sade || !s.halo)
         return 51;
     const bool sr = std::atoi(argv[11]) != 0;
     const bool ten = std::atoi(argv[12]) != 0;
     const auto fmt = ten ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
     double elapsed = 0;''')
-    text = replace(text, 'g.Texture(w, h, DXGI_FORMAT_R8G8B8A8_UNORM)', 'g.Texture(w, h, fmt)', 2)
+    text = replace(text, 'g.Texture(w, h, DXGI_FORMAT_R8G8B8A8_UNORM)', 'g.Texture(w, h, fmt, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST)', 2)
     text = replace(text, '''            result = guard.Record(g.cmd.Get(), frame.Get(), answer.Get(), activeW, activeH, s,
                                   i == 0 || ((mode & 16) && i == 3), false);''', '''            if (sr) {
                 AmdPreSr::Frame input{};
@@ -69,6 +89,7 @@ def harness():
                     != answer.Get()) return 54;
                 result = guard.Record(g.cmd.Get(), frame.Get(), answer.Get(), activeW, activeH, s, i == 0, ten);
             }
+            g.Messages();
             if (!result || result->GetDesc().Format != DXGI_FORMAT_R16G16B16A16_FLOAT ||
                 result->GetDesc().Width != w || result->GetDesc().Height != h) return 55;''')
     return replace(text, 'const auto resultState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;',
@@ -80,11 +101,18 @@ def trial(label):
     hlsl = source()
     if label == 'product':
         return text, hlsl
+    label, _, variant = label.partition('-')
     if label == 'D':
         code = (LAB / 'depth223.hlsli').read_text(encoding='utf-8')
         hlsl = replace(hlsl, 'float3 EdgeLine(', code + '\nfloat3 LegacyEdgeLine(')
     else:
         hlsl = program(label)
+    if variant:
+        require(variant == 'unroll', 'unknown code generation variant')
+        start = hlsl.index('float3 EdgeLine(')
+        stop = hlsl.index('\n}', start)
+        # Only the active candidate loop changes, never other product programs.
+        hlsl = hlsl[:start] + replace(hlsl[start:stop], '[loop] for', '[unroll] for') + hlsl[stop:]
     # Preserve the exact shader text in adjacent short MSVC raw literals.
     require(')"' not in hlsl and hlsl.isascii(), 'raw HLSL delimiter or encoding')
     chunks = [hlsl[i:i+8000] for i in range(0, len(hlsl), 8000)]
@@ -139,13 +167,38 @@ def prepare(folder, bits):
     return rows
 
 
-def replay(exe, folder, entry, rows, bits):
+def invoke(cmd, folder, env, log):
+    try:
+        proc = subprocess.run(cmd, cwd=folder, env=env, timeout=180, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        rc, raw = proc.returncode, proc.stdout
+    except subprocess.TimeoutExpired as exc:
+        rc, raw = 'timeout', exc.stdout or b''
+    output = raw.decode('utf-8', 'replace')
+    for path in (folder, BASE, Path.home()):
+        output = output.replace(str(path), '<dir>')
+    log.update(exit=rc, log=output.splitlines())
+    if rc:
+        print(output, flush=True)
+        raise RuntimeError(f'process exit {rc}')
+    return output
+
+
+def replay(exe, folder, entry, rows, bits, env, log):
     paths = [folder / f'cikis-{i:03d}.f16' for i in range(len(rows))]
     for path in paths:
         path.unlink(missing_ok=True)
     cmd = [exe, '.', '97', '65', str(len(rows)), '0', '0', '0', '0', '262152', '0',
            str(int(entry == 'Surface')), str(int(bits == 10))]
-    subprocess.run(cmd, cwd=folder, check=True, timeout=180)
+    dxbc = folder / 'current.dxbc'
+    dxbc.unlink(missing_ok=True)
+    try:
+        output = invoke(cmd, folder, env, log)
+    finally:
+        log['readbacks'] = sum(p.exists() for p in paths)
+        if dxbc.exists():
+            log['dxbc'] = sha(dxbc.read_bytes())
+    require('dxbc' in log and 'DXBC ' + entry + ' bytes=' in output, 'unexpected program')
+    require('WARP verified=' in output and 'checked_frames=29 warnings=0 errors=0' in output, 'missing checks')
     frames = np.stack([np.fromfile(p, '<f2').reshape(65, 97, 4) for p in paths])
     require(np.isfinite(frames).all(), 'non-finite output')
     expected = np.stack([row[1] for row in rows])
@@ -169,22 +222,145 @@ def measure(rows, baseline, frames):
     return metrics
 
 
+def drivers(folder, warp, agility):
+    env = dict(os.environ)
+    dll = (Path(env['GHOST_WARP']) if warp == 'signed' else
+           Path(env['WINDIR']) / 'System32/d3d10warp.dll').resolve(strict=True)
+    digest = sha(dll.read_bytes())
+    require(warp != 'signed' or digest == SIGNED_SHA, 'wrong signed WARP digest')
+    env.update(WARP223_EXPECTED=str(dll), WARP223_SIGNED=str(int(warp == 'signed')))
+    files = {'d3d10warp.dll': digest}
+    if agility:
+        library = Path(env['WARP214_AGILITY_DIR']).resolve(strict=True)
+        require(env.get('WARP214_REQUIRE_DEBUG') == '1', 'missing required Agility debug setting')
+        target = folder / 'D3D12'
+        target.mkdir()
+        for name in ('D3D12Core.dll', 'd3d12SDKLayers.dll'):
+            path = Path(shutil.copyfile(library / name, target / name))
+            files[name] = sha(path.read_bytes())
+        require(files['D3D12Core.dll'] == sha((BASE / 'external/directx_agility_sdk/lib/D3D12Core.dll').read_bytes()),
+                'Agility core mismatch')
+    return env, files
+
+
+def files():
+    return {p.name: sha(p.read_bytes()) for p in (
+        Path(__file__), GUARD, FIXTURE, LAB / 'halo223.py', LAB / 'edge_vk223.py', LAB / 'side223.hlsli',
+        LAB / 'depth223.hlsli', HERE / 'warp223_diagnostics.h', BASE / 'tests/warp214.h')}
+
+
+def revision():
+    return subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=BASE, text=True).strip()
+
+
 def check_quality(report):
-    expected = {f'{label}-{entry}-{bits}' for label in LABELS for entry in MODES for bits in (8, 10)}
-    require(report['playback'] == 'PASS' and set(report['runs']) == expected, 'incomplete WARP run')
     failed = []
-    for key in sorted(expected):
-        rows = report['runs'][key]['cases']
-        require(len(rows) == len({x['scene'] for x in rows}) == 29, 'missing frames')
-        if not key.startswith('product') and not all(x['accepted'] for x in rows):
-            failed.append(key)
+    incomplete = []
+    for label in LABELS:
+        for entry in MODES:
+            for bits in (8, 10):
+                key = f'{label}-{entry}-{bits}'
+                run = report['runs'].get(key, {})
+                rows = run.get('cases', [])
+                if (run.get('playback') != 'PASS' or len(rows) != 29 or len({x['scene'] for x in rows}) != 29
+                        or run['first'] != run['repeat'] or not run['peak'] > .01):
+                    incomplete.append(key)
+                elif label != 'product' and not all(x['accepted'] == 1 for x in rows):
+                    failed.append(key)
+    print('Missing or failed playback', incomplete, flush=True)
     print('Development quality failures', failed, flush=True)
-    return int(bool(failed))
+    require(len(report['runs']) == len(LABELS) * len(MODES) * 2, 'unexpected WARP matrix')
+    return int(bool(incomplete or failed or report['playback'] != 'PASS'))
+
+
+def run_cell(item, key, exe, folder, entry, bits, rows, env, outputs, label):
+    collected = []
+    for start in (1, 2):
+        # Each invocation gets its own D3D12 device. A failure never erases the
+        # first process's error or prevents the next cold start.
+        attempt = dict(start=start)
+        item['attempts'].append(attempt)
+        try:
+            frames = replay(exe, folder, entry, rows, bits, env, attempt)
+            attempt['output'] = sha(frames.tobytes())
+            collected.append(frames)
+        except Exception as error:
+            attempt['failure'] = type(error).__name__ + ': ' + str(error)
+            print(key, start, attempt['failure'], flush=True)
+    require(len(collected) == 2, 'missing or invalid cold start')
+    first, second = collected
+    require(first.tobytes() == second.tobytes(), 'non-repeatable ' + key)
+    a, b = item['attempts']
+    require(a['dxbc'] == b['dxbc'], 'different program between cold starts')
+    item.update(first=a['output'], repeat=b['output'], off_or_unsupported='identity')
+    baseline = first if label == 'product' else outputs.get(('product', entry, bits))
+    require(baseline is not None, 'missing product comparison')
+    result = measure(rows, baseline, first)
+    peak = max(r['peak_vs_input' if label == 'product' else 'peak_vs_product']
+               for r in result if r['injected_pixels'])
+    rejected = [r['scene'] for r in result if r['accepted'] != 1] if label != 'product' else []
+    item.update(cases=result, peak=peak, rejected=rejected)
+    require(peak > .01, 'no meaningful response ' + key)
+    item.update(playback='PASS', quality='REFERENCE' if label == 'product' else 'FAIL' if rejected else 'PASS')
+    if label.endswith('-unroll'):
+        original = outputs.get((label[0], entry, bits))
+        item['pixels_different_from_loop'] = (None if original is None else
+            int(np.any(first.view('<u2') != original.view('<u2'), axis=-1).sum()))
+    else:
+        outputs[label, entry, bits] = first
+    print(key, 'peak', peak, 'quality', item['quality'], flush=True)
+
+
+def execute(folder, report, record, env, generation=False):
+    outputs = {}
+    data = {}
+    for bits in (8, 10):
+        work = folder / str(bits)
+        work.mkdir()
+        rows = data[bits] = prepare(work, bits)
+        if generation:
+            inputs = np.stack([x[1] for x in rows])
+            require(len(measure(rows, inputs, inputs)) == 29, 'scorer')
+    for label in LABELS:
+        exe = folder / f'{label}.exe'
+        info = report['builds'][label] = {}
+        try:
+            text, hlsl = trial(label)
+            header = folder / 'trial.h'
+            header.write_bytes(text.encode())
+            info.update(header=sha(header.read_bytes()), hlsl=sha(hlsl.encode()))
+            if generation:
+                continue
+            cmd = ['cl', '/nologo', '/std:c++20', '/O2', '/EHsc', '/MT', '/utf-8', '/DNOMINMAX',
+                   '/I'+str(HERE), '/I'+str(AMD), 'warp.cpp', '/Fe:'+exe.name]
+            if not report['agility']:
+                cmd.insert(1, '/DWARP214_NO_AGILITY')
+            invoke(cmd, folder, env, info)
+            info['exe'] = sha(exe.read_bytes())
+        except Exception as error:
+            if generation:
+                raise
+            info['failure'] = type(error).__name__ + ': ' + str(error)
+            print(label, 'build failure', info['failure'], flush=True)
+        record()
+        for bits in (8, 10):
+            for entry in MODES:
+                key = f'{label}-{entry}-{bits}'
+                item = report['runs'][key] = dict(playback='FAIL', quality='UNMEASURED', attempts=[])
+                try:
+                    require('exe' in info, 'build failed')
+                    run_cell(item, key, exe, folder / str(bits), entry, bits, data[bits], env, outputs, label)
+                except Exception as error:
+                    item.update(failure=type(error).__name__ + ': ' + str(error), playback='FAIL')
+                    print(key, item['failure'], flush=True)
+                record()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--warp', choices=['system', 'signed'], default='system')
+    parser.add_argument('--agility', action='store_true')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--quality', action='store_true')
     mode.add_argument('--check-generation', action='store_true')
@@ -192,69 +368,45 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     summary = args.output / 'warp223.json'
     if args.quality:
-        return check_quality(json.loads(summary.read_text(encoding='utf-8')))
+        report = json.loads(summary.read_text(encoding='utf-8'))
+        require(report['source'] == revision() and report['files'] == files(), 'stale WARP record')
+        require(report['driver'] == args.warp and report['agility'] == args.agility, 'wrong WARP runtime')
+        return check_quality(report)
     if not args.check_generation:
         require(os.name == 'nt', 'MSVC on Windows required')
     cpp = harness()
-    report = dict(seed=SEED, playback='UNMEASURED', driver='D3D12 system WARP', shader='D3DCompile cs_5_0',
-                  source=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=BASE, text=True).strip(),
-                  host=platform.platform(), python=platform.python_version(), numpy=np.__version__,
-                  cl=os.environ.get('VCToolsVersion'), harness=sha(cpp.encode()), mode=262152,
+    report = dict(seed=SEED, playback='UNMEASURED', driver=args.warp, agility=args.agility,
+                  shader='D3DCompile cs_5_0', source=revision(), host=platform.platform(),
+                  python=platform.python_version(), numpy=np.__version__, cl=os.environ.get('VCToolsVersion'),
+                  harness=sha(cpp.encode()), mode=262152, development_quality='UNMEASURED',
                   inputs='97x65 SDR RGBA8, RGB10A2, synthetic F.a depth for D, FP16 readback',
-                  files={p.name: sha(p.read_bytes()) for p in (Path(__file__), GUARD, FIXTURE, LAB / 'halo223.py',
-                         LAB / 'edge_vk223.py', LAB / 'side223.hlsli', LAB / 'depth223.hlsli')},
-                  builds={}, runs={})
+                  files=files(), builds={}, runs={})
     dest = args.output / 'generation.json' if args.check_generation else summary
+
     def record():
-        dest.write_text(json.dumps(report, indent=2, default=lambda x: x.item(), allow_nan=False) + '\n',
-                        encoding='utf-8')
+        pending = dest.with_suffix('.tmp')
+        pending.write_text(json.dumps(report, indent=2, default=lambda x: x.item(), allow_nan=False) + '\n',
+                           encoding='utf-8')
+        pending.replace(dest)
+
+    record()
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         (folder / 'warp.cpp').write_bytes(cpp.encode())
-        baseline = {}
-        for label in LABELS:
-            text, hlsl = trial(label)
-            header = folder / 'trial.h'
-            header.write_bytes(text.encode())
-            info = dict(header=sha(header.read_bytes()), hlsl=sha(hlsl.encode()))
-            report['builds'][label] = info
+        env = dict(os.environ)
+        if not args.check_generation:
+            env, report['runtime_dlls'] = drivers(folder, args.warp, args.agility)
             record()
-            if not args.check_generation:
-                exe = folder / f'{label}.exe'
-                subprocess.run(['cl', '/nologo', '/std:c++20', '/O2', '/EHsc', '/MT', '/utf-8', '/DNOMINMAX',
-                                '/I'+str(AMD), 'warp.cpp', '/Fe:'+exe.name], cwd=folder, check=True, timeout=180)
-                info['exe'] = sha(exe.read_bytes())
-            for bits in (8, 10):
-                rows = prepare(folder, bits)
-                if args.check_generation:
-                    inputs = np.stack([x[1] for x in rows])
-                    require(len(measure(rows, inputs, inputs)) == 29, 'scorer')
-                    continue
-                for entry in MODES:
-                    key = f'{label}-{entry}-{bits}'
-                    first = replay(exe, folder, entry, rows, bits)
-                    second = replay(exe, folder, entry, rows, bits)
-                    require(first.tobytes() == second.tobytes(), 'non-repeatable ' + key)
-                    if label == 'product':
-                        baseline[entry, bits] = first
-                    result = measure(rows, baseline[entry, bits], first)
-                    peak = max(r['peak_vs_input' if label == 'product' else 'peak_vs_product']
-                               for r in result if r['injected_pixels'])
-                    bad = [r['scene'] for r in result if not r['accepted']]
-                    report['runs'][key] = dict(cases=result, first=sha(first.tobytes()), repeat=sha(second.tobytes()),
-                                               off_or_unsupported='identity', peak=peak,
-                                               quality='REFERENCE' if label == 'product' else 'FAIL' if bad else 'PASS',
-                                               rejected=bad if label != 'product' else [])
-                    record()
-                    print(key, 'peak', peak, 'quality', report['runs'][key]['quality'], flush=True)
-                    require(peak > .01, 'no meaningful response ' + key)
+        execute(folder, report, record, env, args.check_generation)
     if args.check_generation:
-        print('Generated fixture, five shaders, two input layouts and scoring verified. WARP not run.')
+        print('Generated fixture, nine shader variants, two input layouts and scoring verified. WARP not run.')
+        record()
         return 0
-    report['playback'] = 'PASS'
+    failed = [key for key, item in report['runs'].items() if item['playback'] != 'PASS']
+    report['playback'] = 'FAIL' if failed else 'PASS'
     report['development_quality'] = 'FAIL' if check_quality(report) else 'PASS'
     record()
-    return 0
+    return int(bool(failed))
 
 
 if __name__ == '__main__':
