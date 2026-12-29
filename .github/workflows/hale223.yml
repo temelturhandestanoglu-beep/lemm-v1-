@@ -49,3 +49,30 @@ jobs:
           curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/lemmylevni-2.1.22/Lemmylevni-2.1.22-Tam-Kurulum.zip" -o "$LEMMY_222_ZIP"
           /usr/bin/python3 -B tests/lab222/repro223.py
           /usr/bin/python3 -B tests/lab222/fixture_vk223.py
+          /usr/bin/python3 -B tests/lab222/detail223.py
+  trafik:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Slang, yazılımsal Vulkan ve RDNA4 seçimleri
+        run: |
+          set -euo pipefail
+          source tests/ci_vulkan218.sh
+          {
+            python3 -IB tests/lab222/ghost_traffic.py
+            python3 -IB tests/lemmylevni2/vram220.py
+            bash tests/mochi_core219.sh
+            python3 -B tests/lemmylevni2/rdna4_219.py
+            python3 -IB tests/lemmylevni2/rdna4_modes219.py
+          } 2>&1 | tee "$RUNNER_TEMP/trafik.log"
+          if grep -Eq 'SKIP|Validation Error|SYNC-HAZARD|VUID-' "$RUNNER_TEMP/trafik.log"; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trafik-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/trafik.log
+          if-no-files-found: error

@@ -1,0 +1,37 @@
+name: Hale adaylarının Windows WARP görüntü kararı
+on:
+  push:
+    branches: [work/lemmylevni-2.1.23-hale]
+    paths:
+      - .github/workflows/warp223.yml
+      - tests/lab222/warp223.py
+      - tests/lab222/halo223.py
+      - tests/lab222/edge_vk223.py
+      - tests/lab222/*223.hlsli
+      - OptiScaler/dlssnr/amd/GoruntuKoruma.h
+permissions:
+  contents: read
+jobs:
+  renk:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: WARP oynatma, tekrar ve etkinlik
+        shell: pwsh
+        run: |
+          python -m pip install --quiet numpy
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -X utf8 -IB tests/lab222/warp223.py "$env:RUNNER_TEMP/warp223"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: warp223-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/warp223/warp223.json
+          if-no-files-found: error
+      - name: Deneysel A B C D kalite kararı
+        shell: pwsh
+        run: python -X utf8 -IB tests/lab222/warp223.py "$env:RUNNER_TEMP/warp223" --quality
