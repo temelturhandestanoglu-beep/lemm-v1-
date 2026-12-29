@@ -217,6 +217,35 @@ int main() {
         }
     }
     std::cout<<"20 XeFG automatic input disk edits, errors="<<errors<<std::endl;
+    // Explicit OptiFG needs the same final-image guides as automatic input on child and D3D9 routes.
+    for(auto api:{API::Vulkan,API::OpenGL,API::DX9,API::DX12})
+    for(auto interop:{SwapchainInteropApi::None,SwapchainInteropApi::Dx9wDx12}){
+        if(interop!=SwapchainInteropApi::None && api!=API::DX12) continue;
+        ini.Reset();
+        assert(ini.LoadData("[XeFG]\nInterpolationCount=3\n[FrameGen]\nEnabled=true\nFGInput=Upscaler\n"
+                            "FGOutput=XeFG\n[DlssNr]\nPresentWithoutUpscaler=true\n")>=0);
+        Config live;live.Load();
+        State s{api,interop};
+        const auto init=OpenFG::Resolve(OpenFG::Capture(live,false),API::NotSelected,interop,true);
+        s.activeFgInput=init.input;s.activeFgOutput=init.output;
+        const auto session=OpenFG::Confirm(live,s,api,true);
+        const bool required=api!=API::DX12 || interop==SwapchainInteropApi::Dx9wDx12;
+        assert(session.input==FGInput::Upscaler && session.output==FGOutput::XeFG && !session.blocked);
+        for(bool on:{false,true,false}){
+            OpenFG::EditPresent(live,s,on,true);
+            check(live.DlssNrPresent.value_or_default()==(required || on),"XeFG live guide state");
+            assert(live.DlssNrPresent.value_as_chosen()==on && s.fgSettingsChanged==!on);
+            assert(OpenFG::Pending(live,s,true).blocked==(required && !on));
+            assert(OpenFG::Session(live,s,api,true).path==session.path && live.FGEnabled.value_or_default());
+        }
+        reload(live);
+        Config next;next.Load();
+        assert(!next.DlssNrPresent.value_or_default() && next.FGInput.value_as_chosen()==FGInput::Upscaler);
+        OpenFG::Capture(next,false);
+        assert(OpenFG::Confirm(next,s,api,true).blocked==required);
+        assert(next.FGOutput.value_as_chosen()==FGOutput::XeFG && next.FGEnabled.value_as_chosen()==true);
+    }
+    std::cout<<"5 explicit XeFG guide transitions, errors="<<errors<<std::endl;
     int oldProfiles=0;
     for(auto api:{API::DX9,API::DX11,API::Vulkan,API::OpenGL})
     for(auto in:{FGInput::FSRFG,FGInput::FSRFG30,FGInput::XeFG})

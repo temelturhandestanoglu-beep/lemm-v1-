@@ -285,6 +285,31 @@ class Check(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'undocumented'):
             m.trace(csv, 17, 1000000, 'XeFG 2x', app)
 
+    def test_fixed_coverage_limits(self):
+        # Documented cuts only. Hold display duration, QPC and game frame count fixed.
+        csv = self.root/'limits.csv'
+        for omitted, expected in ((set(range(0,1800,100)), set()),
+                                  (set(range(0,1800,100)) | {1799}, {'insufficient_generation_coverage'}),
+                                  ({1798,1799}, set()), ({1797,1798,1799}, {'generation_outage'})):
+            rows = ['ProcessID,SwapChainAddress,CPUStartQPC,DisplayedTime,FrameType']
+            frames, events = [], []
+            for i in range(1801):
+                t = 1 + 50000*i
+                rows.append(f'17,0xA,{t},{50 if i in omitted else 25},Application')
+                if i == 1800:
+                    break
+                f = dict(qpc=t, input_id=i+1, generated=int(i not in omitted))
+                if i in omitted:
+                    f['skip'] = dict(reason='cut', event=f'cut-{i}')
+                    events.append(dict(f['skip'], input_id=i+1, qpc=t+49999))
+                else:
+                    rows.append(f'17,0xA,{t},25,Intel XeSS-FG')
+                frames.append(f)
+            csv.write_text('\n'.join(rows), encoding='utf8')
+            result = m.trace(csv, 17, 1000000, 'XeFG 2x', frames, events)
+            self.assertEqual(set(result['reasons']), expected, result)
+            self.assertEqual((result['real'], result['generated']), (1800, 1800-len(omitted)))
+
     def test_display_stalls(self):
         doc = self.fixture(True)
         for row in doc['runs']:

@@ -3359,8 +3359,26 @@ for file, (before, after, edits) in REVIEW_AUDIT222.items():
     REVIEW[file] = (before, after, edits)
 
 
+# Pending present setting and active provider readout only. Preserve the complete audited source as parent.
+REVIEW_MENU222 = {
+    "OptiScaler/framegen/openfg/OpenFG_Route.h": (
+        "34d5677043a4382b70d067b433bbf8c19f6d1ffc", "3de20ea9c731deb2227ee06b4ec441514917eaca", [
+        (206, 209, b''),
+        (210, 211, b'        (state.activeFgOutput == FGOutput::FSRFG || launched.input == FGInput::NoFG))\n'),
+    ]),
+    "OptiScaler/menu/Effective222.h": (
+        "93b517fb0b4bc45649df19792a38f255e0fd324d", "c4757d6c9678be15ccf8559f612f742c9e2e4c74", [
+        (249, 252, b'    const float real = native && open && Nvngx_OpenFG::Generating() ? Nvngx_OpenFG::RealFps() : 0.f;\n'),
+    ]),
+}
+for file, (before, after, edits) in REVIEW_MENU222.items():
+    if before != REVIEW[file][1]:
+        raise ValueError("Unexpected parent of the 2.1.22 menu correction " + file)
+    REVIEW[file] = (REVIEW[file][0], after, edits)
+
+
 def reverse(path, data):
-    for layer in (REVIEW_AUDIT222, REVIEW_FIXES222, REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
+    for layer in (REVIEW_MENU222, REVIEW_AUDIT222, REVIEW_FIXES222, REVIEW_222, REVIEW_221, REVIEW_220_FAST, REVIEW_220_TEST3, REVIEW_220_TEST2, REVIEW_220_CONTROL, REVIEW_220, REVIEW_219_RDNA4, REVIEW_219_TIP, REVIEW_219_NR_MENU, REVIEW_219_ONR, REVIEW_219, REVIEW_218_SADE, REVIEW_EDGE_LINE, REVIEW_SADE_VERSIONS, REVIEW_OPENNR081, REVIEW_RENK, REVIEW_REPAIR, REVIEW_RELEASE, REVIEW_SADE, REVIEW_EXTRAPOLATION, FINAL_217, EARLY_217):
         if path in layer:
             data = undo(path, data, layer[path])
     return data

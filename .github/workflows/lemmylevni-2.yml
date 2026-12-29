@@ -246,6 +246,7 @@ jobs:
           EXTRA_SEEDS: ${{ inputs.extra_seeds || '0' }}
         run: |
           set -euo pipefail
+          python3 -IB tools/denetim.py hizli --out "$RUNNER_TEMP/audit-quick"
           python3 -IB tools/denetim.py kapsamli --ek "$EXTRA_SEEDS" --out "$RUNNER_TEMP/audit"
           python3 -IB tests/lemmylevni2/denetim_kapi.py "$RUNNER_TEMP/audit"
       - uses: actions/upload-artifact@v4

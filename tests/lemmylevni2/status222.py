@@ -5,6 +5,7 @@ opti=Path(__file__).resolve().parents[2]/'OptiScaler'
 imgui=opti/'include/imgui'
 config=(opti/'Config.h').read_text(encoding='utf-8-sig')
 state=(opti/'State.h').read_text(encoding='utf-8-sig')
+types_header=(opti/'OptiTypes.h').read_text(encoding='utf-8-sig')
 fsr=(opti/'framegen/ffx/FSRFG_Vk.cpp').read_text(encoding='utf-8-sig')
 def extract(src, start, end):
     i=src.index(start)
@@ -31,10 +32,9 @@ src=r"""
 template<class T> struct EnumConfig;
 """ + extract(config,'enum HasDefaultValue','constexpr inline int UnboundKey') + extract(
     config,'enum class LowLatencyMode','enum class ReprojectionFill') + extract(
-    state,'enum class FGInput','enum class FGNvngxReplacement') + extract(state,'enum class FGNvngxReplacement','};')+r"""
-};
-enum class API { NotSelected, DX9, DX11, DX12, Vulkan, OpenGL };
-enum class SwapchainInteropApi { None, Dx9wDx12, Dx11wDx12 };
+    state,'enum class FGInput','enum class WorkingMode') + extract(
+    types_header,'typedef enum API','enum class Upscaler') + extract(
+    state,'enum class SwapchainInteropApi','enum class ColorTransfer')+r"""
 #include "dlssnr/person/PersonFiles.h"
 #include "dlssnr/backend/Selector.h"
 namespace DlssNr::Backend {
@@ -52,6 +52,7 @@ struct State {
  FGInput activeFgInput=FGInput::Upscaler;
  FGOutput activeFgOutput=FGOutput::XeFG;
  FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
+ int dlssgDetectedInterpolationCount=0;
  API swapchainApi=API::DX12;
  SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;
  bool currentFeature=true;
@@ -59,7 +60,7 @@ struct State {
 };
 namespace MenuLocale {const char* code="en"; const char* ActiveCode(){return code;}}
 namespace OpenFG {std::string Status(){return "C 2160p";}}
-namespace Nvngx_OpenFG {bool Generating(){return true;} float RealFps(){return 74.5f;}}
+namespace Nvngx_OpenFG {bool generating=true;bool Generating(){return generating;} float RealFps(){return 74.5f;}}
 namespace InputCommon {auto active_output(){return LowLatencyMode::XeLL;}}
 namespace DlssNr::AmdBridge {
  auto health=Person::Availability::MissingWorker;
@@ -172,8 +173,25 @@ int main(){
    }
  }
  MenuLocale::code="en";c.MochizukiTemporal=true;
- st.activeFgInput=FGInput::NvngxFG; st.activeFgNvngx=FGNvngxReplacement::OpenFG;
- contains(draw(false),"Real FPS 74.5"); st.activeFgInput=FGInput::Upscaler;
+ // Game DLSSG can select the OpenFG provider without changing its input to NvngxFG.
+ for(auto input:{FGInput::NvngxFG,FGInput::DLSSG}){
+    c.FGInput=input;c.FGOutput=FGOutput::DLSSG;c.FGNvngxReplacement=FGNvngxReplacement::OpenFG;
+    const auto route=OpenFG::Resolve(OpenFG::Capture(c,false),API::DX12,SwapchainInteropApi::None,true);
+    assert(route.path==OpenFG::Path::Game && route.input==input && route.provider==FGNvngxReplacement::OpenFG);
+    st.activeFgInput=route.input;st.activeFgOutput=route.output;st.activeFgNvngx=route.provider;
+    for(const auto locale:{"en","tr"})for(bool basic:{false,true}){
+       MenuLocale::code=locale;
+       st.dlssgDetectedInterpolationCount=2;
+       contains(draw(basic),locale[0]=='e'?"Real FPS 74.5":"Gerçek FPS 74.5");
+       Nvngx_OpenFG::generating=false;
+       assert(draw(basic).find("74.5")==std::string::npos);
+       Nvngx_OpenFG::generating=true;
+       st.dlssgDetectedInterpolationCount=0;
+       assert(draw(basic).find("74.5")==std::string::npos);
+    }
+ }
+ st=State{};MenuLocale::code="en";
+ c.FGNvngxReplacement=FGNvngxReplacement::None;
  c.MochizukiAco=true; monitor.Observe({epoch,tick,120,1,0,4,2,3,true});
  contains(draw(true),"Preparing (ACO requested)");
  c.DlssNrEnabled=false; contains(draw(false),"NR off");

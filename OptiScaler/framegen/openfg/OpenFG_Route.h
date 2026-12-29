@@ -204,8 +204,11 @@ template<class C, class S> void EditPresent(C& c, S& state, bool value, bool run
 {
     c.DlssNrPresent = value;
     // Do not remove or inject the running OptiFG swapchain's guides when only the pending route changes.
+    const auto path = Resolve(launched, state.swapchainApi, state.swapchainInteropApi, runtime).path;
+    const bool needsFinalImage = state.activeFgOutput == FGOutput::XeFG &&
+                                 (path == Path::ChildXe || path == Path::Dx9Xe);
     if (value != launched.present && state.activeFgInput == FGInput::Upscaler &&
-        (state.activeFgOutput == FGOutput::FSRFG || launched.input == FGInput::NoFG))
+        (state.activeFgOutput == FGOutput::FSRFG || launched.input == FGInput::NoFG || needsFinalImage))
         c.DlssNrPresent.set_volatile_value(launched.present);
     UpdateWarning(c, state, runtime);
 }

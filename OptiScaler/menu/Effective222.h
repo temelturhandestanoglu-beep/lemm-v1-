@@ -247,7 +247,9 @@ inline void Draw(Config& c, State& state, bool basic)
     ImGui::TextWrapped("%s %.1f  /  %s %.1f  /  %s %.1f", T("XeFG target",u8"XeFG hedefi"),
         c.FGXeFGFramerateTargetDMFG.value_or_default(), T("Global limit",u8"Genel sınır"), c.FramerateLimit.value_or_default(),
         T("Limiter target",u8"Sınırlayıcı hedefi"), FrameLimit::targetFps());
-    const float real = native && open && Nvngx_OpenFG::Generating() ? Nvngx_OpenFG::RealFps() : 0.f;
+    const bool generating = state.activeFgNvngx == FGNvngxReplacement::OpenFG &&
+                            state.dlssgDetectedInterpolationCount > 0 && Nvngx_OpenFG::Generating();
+    const float real = generating ? Nvngx_OpenFG::RealFps() : 0.f;
     auto& p = LemmyBench222::panel;
     if (real > 0.f) ImGui::TextWrapped("%s %.1f", T("Real FPS",u8"Gerçek FPS"), real);
     else if (p.phase == LemmyBench222::Phase::Done && !p.worker.busy.load(std::memory_order_acquire) &&

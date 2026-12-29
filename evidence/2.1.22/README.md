@@ -2,6 +2,8 @@
 
 Taban [2.1.21](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/9532cdcd5d791e10b106ff6b1c886a3a044bd35a). Yalnız `work/lemmylevni-2.1.22` üzerinde test. Kurulum ZIP’i CI doğrulaması içindir. Yayım ve etiket üretilmez.
 
+**29 Aralık güncellemesi.** [W3](W3.md) ve [oturum denetimi](OTURUM-VE-OLCUM.md) son bulguları içerir. Aşağıdaki donanım bekliyor kayıtları gerçek oyun ölçümleri içindir. 2.1.22 için güncel yayın koşulu aynı kaynakta tüm yazılım işlerinin, üç incelemenin ve arşiv denetiminin geçmesidir. Yayın iş akışı ana dalda ayrıca denetlenir.
+
 [Son denetim](SON-DENETIM.md) · [Sekiz düzeltme](SEKIZ.md) · [Önce oku](#once) · [Kurulum](../../lemmylevni/OKU.md) · [Bilinen sorunlar](#risk) · [Testler ve ölçümler](#tests) · [Kalan işler](#kalan)
 
 <a id="once"></a>
