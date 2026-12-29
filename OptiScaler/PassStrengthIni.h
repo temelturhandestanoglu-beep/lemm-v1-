@@ -20,7 +20,10 @@ constexpr bool Applies(std::string_view key)
 // The same rate feeds 32-bit microsecond timers, including frame generation batches.
 inline bool ValidCap(float value)
 {
-    const auto bits = std::bit_cast<uint32_t>(value);
+    // Keep the zero check integer-only. Under fast math Clang can otherwise emit
+    // an unordered float compare and treat NaN or a subnormal menu input as zero.
+    const volatile auto raw = std::bit_cast<uint32_t>(value);
+    const uint32_t bits = raw;
     return (bits & 0x7fffffffu) == 0 || (bits >= std::bit_cast<uint32_t>(0.01f) && bits < 0x7f800000u);
 }
 
