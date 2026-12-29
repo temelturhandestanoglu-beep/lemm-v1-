@@ -354,10 +354,10 @@ bool FSRFG_Vk::CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* 
     return true;
 }
 
-// The native route ([FrameGen] OpenFGVulkanNative) never leaves OpenFG waiting for a swapchain it can't get
+// A refused OpenFG swapchain cannot supply either the native or the SR path.
 bool FSRFG_Vk::Refuse(const char* reason)
 {
-    if (OpenFG::VkNative())
+    if (OpenFG::VkWanted())
     {
         _nativeOff = true;
         OpenFG::VkNativeFallback(reason);

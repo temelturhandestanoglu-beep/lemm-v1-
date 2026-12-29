@@ -18,7 +18,8 @@ Availability Summary(Config& c, const Status222::View& v, bool beforeSr, uint64_
         return Availability::Ineffective;
     const int model = std::clamp(c.NrPersonModel.value_or_default(), 0, 2);
     const auto state = health(model, c.NrFaceInputSize.value_or_default());
-    if (state == Availability::Ready && v.valid && v.frame.result && v.frame.personModel == model &&
+    if (state == Availability::Ready && v.valid && v.frame.result && v.frame.realDepth && v.frame.motion &&
+        v.frame.receipt.output == Status222::Output::Current && v.frame.personModel == model &&
         v.frame.personMaskUntil > now)
         return Availability::Applied;
     return state;

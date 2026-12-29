@@ -7,6 +7,9 @@
 #define NOMINMAX
 #include "../OptiScaler/dlssnr/person/PersonPartition.h"
 #include <dxgi1_6.h>
+#include <d3d12sdklayers.h>
+#include <limits>
+#include <string_view>
 #include <cstdio>
 #include <fstream>
 #include <vector>
@@ -52,13 +55,20 @@ struct Gpu
     ComPtr<ID3D12GraphicsCommandList> list;
     ComPtr<ID3D12Fence> fence;
     UINT64 value = 0;
-    Gpu()
+    explicit Gpu(bool warp)
     {
         // The debug layer, when the SDK's is installed: its errors fail the test (DebugErrors).
         ComPtr<ID3D12Debug> debug;
         if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&debug))))
             debug->EnableDebugLayer();
-        Check(D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device)), "device");
+        ComPtr<IDXGIAdapter> adapter;
+        if (warp)
+        {
+            ComPtr<IDXGIFactory4> factory;
+            Check(CreateDXGIFactory1(IID_PPV_ARGS(&factory)), "factory");
+            Check(factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter)), "WARP");
+        }
+        Check(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device)), "device");
         D3D12_COMMAND_QUEUE_DESC qd {};
         Check(device->CreateCommandQueue(&qd, IID_PPV_ARGS(&queue)), "queue");
         Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator)), "allocator");
@@ -263,7 +273,7 @@ void EndToEnd(Gpu& gpu, const std::filesystem::path& dllFolder, const std::wstri
 
 int wmain(int argc, wchar_t** argv)
 {
-    Gpu gpu;
+    Gpu gpu(argc == 2 && std::wstring_view(argv[1]) == L"--warp");
     const float base[4] { .2f, .2f, .2f, .37f }, first[4] { .3f, .3f, .3f, .9f }, final[4] { .7f, .7f, .7f, .9f };
     const float zero[2] {}, nearKey[1] { .5f }, farKey[1] { .9f };
     auto colour = gpu.Texture(DXGI_FORMAT_R32G32B32A32_FLOAT, 4, base);
@@ -342,6 +352,31 @@ int wmain(int argc, wchar_t** argv)
     partition.Invalidate();
     px = run(before);
     Expect(std::abs(px[left][0] - .7f) < .002f, "after Invalidate an older mask is refused", px[left][0], .7);
+
+    // Give each invalid case a real command list and a fresh mask. The original resource must be returned.
+    auto reject = [&](AmdPreSr::Frame bad, const char* label) {
+        uint64_t until = UINT64_MAX;
+        auto* answer = partition.Record(gpu.list.Get(), bad, pass1.Get(), result.Get(), false, true, leftHalf(),
+                                        {}, &until);
+        gpu.Submit(&partition);
+        Expect(answer == result.Get() && until == 0, label, double(until), 0);
+    };
+    auto bad = f;
+    bad.motionScaleX = 0;
+    reject(bad, "zero motion scale bypasses mask");
+    bad = f;
+    bad.motionScaleY = std::numeric_limits<float>::infinity();
+    reject(bad, "infinite motion scale bypasses mask");
+    bad = f;
+    bad.depth = bad.motion;
+    reject(bad, "motion cannot act as depth");
+    bad = f;
+    bad.motionWidth = TW + 1;
+    bad.motionHeight = H;
+    reject(bad, "insufficient motion extent");
+    run(nullptr);
+    px = run(leftHalf());
+    Expect(std::abs(px[left][0] - .3f) < .002f, "valid mask after guide recovery", px[left][0], .3);
 
     for (int model = 0; argc > 2 && model < 3; ++model)
         EndToEnd(gpu, argv[1], argv[2], model);

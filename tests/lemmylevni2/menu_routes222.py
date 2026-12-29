@@ -1,7 +1,9 @@
 """Compile actual startup + FG panel and visit it without input or with one explicit edit."""
 from pathlib import Path
 from case218 import HEAD, section
-import subprocess, tempfile
+import os, subprocess, tempfile
+seed=int(os.environ.get("LEMMY_AUDIT_SEED", "222"))
+assert 0 <= seed < 2**64
 root = Path(__file__).resolve().parents[2] / 'OptiScaler'
 def read(name): return (root/name).read_text(encoding='utf-8-sig')
 menu = read('menu/menu_common.cpp')
@@ -10,17 +12,23 @@ state = read('State.h')
 header = read('Config.h')
 dll = read('dllmain.cpp')
 child = read('dlssnr/amd/VulkanPresentExperimental.cpp')
+flow = read('dlssnr/amd/PresentExperimental.h')
 identify = read('misc/IdentifyGpu.cpp')
+bridge = read('framegen/openfg/OpenFG_Bridge.cpp')
+hooks = read('hooks/FG_Hooks.cpp')
 selection = section(menu, '    /// FG INPUTS', '\n        if (state.openFgActive)\n        {')
 code = '\n'.join((
+    '#include <random>\n#include <mutex>\n#define AUDIT_SEED '+str(seed)+'ULL',
     HEAD.split('struct Ini {')[0],
     '#include <compare>\n#include <cstring>\n#include <string_view>',
     section(header, 'enum HasDefaultValue', 'constexpr inline int UnboundKey'),
     *(section(state, 'enum class '+kind+' :', '\n};')+'\n};' for kind in ('FGInput','FGOutput','FGNvngxReplacement')),
     r"""
 #define LOG_INFO(...) ((void)0)
-#define LOG_WARN(...) ((void)0)
+template<class... T> void consume(T&&...){}
+#define LOG_WARN(...) consume(__VA_ARGS__)
 #define LOG_DEBUG(...) ((void)0)
+#define LOG_ERROR(...) ((void)0)
 namespace spdlog {template<class... A>void warn(A...){} template<class... A>void info(A...){}}
 namespace magic_enum {template<class T>int enum_name(T){return 0;}}
 enum class API {NotSelected,DX9,DX11,DX12,Vulkan,OpenGL};
@@ -101,9 +109,10 @@ void TextWrapped(const char*,const char* effect,const char* reason){
     assert(strstr(effect,"kapalı olacak") && *reason);++warnings;
 }
 }
-int requested=-1,displayed=-1;
+int requested=-1,requestedInput=-1,displayed=-1;
 bool allowOpen=false;
 template<class T, class S>void PopulateCombo(const std::string& name,S& target,const std::vector<MenuOption<T>>& options) {
+    if(name=="FG Input" && requestedInput>=0)target=T(requestedInput);
     if (name=="FG Output") allowOpen=!options.at(int(FGOutput::OpenFG)).disabled;
     if (name=="FG Nvngx") {
         if constexpr(std::is_same_v<T,S>) displayed=int(target);
@@ -120,7 +129,128 @@ void start(){
 """, section(dll, "        // The host that presents a 32-bit", '        // Init Kernel proxies'),
     """}
 """,section(child,'bool OpenFgWanted()', '// OpenFG in the child window:'),"""
-void draw(){
+namespace OpenFG {
+std::mutex s_mutex; std::string s_nativeOff;bool s_vkUsed=true;
+""", section(bridge,'bool VkWanted()', 'bool VkNative()'), section(bridge, 'void VkNativeFallback(', '// Caller holds s_mutex'), """
+}
+bool inputGate(){
+""", section(hooks, '    if (State::Instance().activeFgInput == FGInput::NoFG', '    // A native Vulkan preference'), """
+    return true;
+}
+""",
+    r"""
+namespace Window {
+struct Guides {bool motion=true,depth=true; unsigned width=1920,height=1080;bool reset=false;};
+// Run the production engine switch, warm-up counter and guide publication with a successful optical-flow dispatch.
+struct Flow {
+    bool lastUsedF5=true,flowCreated=true,sceneReadbackPending=true,f5WasValid=true;
+    int flowFrames=15;
+    struct F5{int resets=0;void Reset(){++resets;}} previous,*f5=&previous;
+    Guides tick(bool usedF5) {
+""", section(flow, '        if (usedF5 != lastUsedF5)', '        // 2.1.14: motion arrives'), """
+        if(usedF5)return {};
+""", section(flow, '        const bool valid = flowFrames++ >= 6;', '        Transition('), """
+        struct Context{
+            bool stopped=false,lastFlowValid=false;
+            struct Motion{bool Of(bool motion){return motion;}} fgMotion;
+            bool motion=true, depth=true;
+            unsigned width=1920,height=1080;
+            bool lastReset=false;
+        } data;
+        auto* context=&data;context->lastFlowValid=valid;
+        Guides result{false,false,0,0};
+        auto* guides=&result;
+""", section(flow.split('inline bool RenderResource(')[1],'        if (guides && !context->stopped && context->lastFlowValid)','        return !context->stopped;'), """
+        return result;
+    }
+};
+struct Resource {
+    Resource* operator->(){return this;}
+    Resource* Get(){return this;}
+    struct Desc{int Format=1;};
+    Desc GetDesc(){return {};}
+};
+bool open=false;
+bool OpenFgWanted(){return open;}
+using HWND=void*;
+bool fgLive=false;
+namespace AmdPresentExperimental{bool childFgShown=false;int childFgOutputFps=0;}
+namespace XeFGProxy{auto SetEnabled(){return [](bool,bool){};}}
+constexpr int SW_SHOWNA=1,SW_HIDE=0;
+int hidden=0,waits=0,released=0;
+void ShowWindowAsync(HWND,int action){hidden+=action==SW_HIDE;}
+struct Presenter {
+    HWND window=this;
+    bool enabled=true,visible=true,resetOnResume=false;
+    bool Create(HWND,Resource*,Resource*,unsigned,unsigned,int,bool){window=this;return true;}
+    void Release(){++released;visible=false;window=nullptr;resetOnResume=true;}
+};
+struct Xe:Presenter {
+    bool context=true;
+    unsigned previous=0,outputStart=0,outputFrames=0;
+    void Idle(){++waits;}
+""", section(child,'    void Show(bool show)','    bool Reached('),
+     section(child,'    void Pause()', '    void Release()'), """
+};
+struct Open:Presenter {
+""",section(child.split('struct OpenFgPresenter')[1],'    void Show(bool show)','    void Release()'), """
+};
+struct Frame {
+    Xe fg;
+    Open ofg;
+    Guides fgGuides;
+    bool fgPending=false,fgFailed=false,stopped=false,overlay12=true;
+    int presentMode=0,VK_PRESENT_MODE_IMMEDIATE_KHR=0,overlayImage=0,overlayMemory=0;
+    unsigned fgImage=0,imageIndex=1;
+    struct Extent{unsigned width=1920,height=1080;} extent;
+    HWND hwnd=this;
+    Resource shared12,d12,queue12;
+    bool CreateShared(int,int,bool){return true;}
+    void submit(bool wantFg,bool background) {
+        fgPending=false;
+""",section(child, '        const bool openFg = wantFg && OpenFgWanted();', '        if (!Begin(out))'),"""
+    }
+};
+int check() {
+    int errors=0;
+    for(bool useOpen:{true,false}) for(int lost=0;lost<5;++lost) {
+        open=useOpen;
+        Frame b;
+        (open?b.fg.window:b.ofg.window)=nullptr;
+        Presenter& w=open?static_cast<Presenter&>(b.ofg):static_cast<Presenter&>(b.fg);
+        waits=hidden=released=0;
+        b.submit(true,false);assert(b.fgPending && w.visible);
+        // F5 to FidelityFX warm-up: skip all six missing guide frames, never replay the previous window.
+        Flow engine;
+        if(lost==1)b.fgGuides.motion=false;
+        if(lost==2)b.fgGuides.depth=false;
+        if(lost==3)b.fgGuides.width=0;
+        if(lost==4)b.fgGuides.height=0;
+        for(int i=1;i<=6;++i){
+            if(!lost)b.fgGuides=engine.tick(false);
+            b.submit(true,false);
+            if(!lost && (i==1||i==6))
+                std::cout<<(open?"OpenFG":"XeFG")<<" gap="<<i<<" visible="<<w.visible<<" pending="
+                         <<b.fgPending<<" reset="<<w.resetOnResume<<std::endl;
+            errors+=w.visible || !w.resetOnResume || b.fgPending || released || hidden!=1 || (open && waits);
+        }
+        b.fgGuides=lost?Guides{}:engine.tick(false);
+        if(!lost)assert(engine.previous.resets==1 && engine.flowFrames==7 && !engine.sceneReadbackPending);
+        b.submit(true,false);
+        errors+=!b.fgPending || !w.resetOnResume || !w.window;
+        w.visible=true; w.enabled=true; w.resetOnResume=false;
+        b.submit(true,true);
+        assert(!b.fgPending && !w.visible && w.resetOnResume);
+        b.submit(true,false);assert(b.fgPending && w.window);
+        b.submit(false,false);assert(!b.fgPending && !w.visible);
+        b.submit(true,false);assert(b.fgPending && w.resetOnResume);
+    }
+    std::cout<<"Vulkan child guide gaps, focus and FG toggles, errors="<<errors<<std::endl;
+    return errors;
+}
+}
+""",
+    """void draw(){
     auto& state=State::Instance();
     auto config=Config::Instance();
 """,selection,
@@ -170,7 +300,7 @@ int main(){
         assert(finalPreview==saved);
         finalChoice=-1;
         draw();
-        assert(finalPreview==(to<0?saved:to) && s.fgSettingsChanged==(to>=0));
+        assert(finalPreview==(to<0?saved:to) && s.fgSettingsChanged==(to>=0 && to!=saved));
     }
     for(auto api:{API::DX9,API::DX11,API::DX12,API::Vulkan,API::OpenGL})
     for(int i=0;i<8;++i) for(int o=0;o<6;++o) for(int bit=0;bit<16;++bit) {
@@ -305,6 +435,83 @@ int main(){
         assert(c.OpenFGFinalImage.value_as_chosen().has_value()==(final>=0));
     }
     std::cout<<routes<<" OpenFG API/bridge choices, 8 Vulkan refusals and NR-only edits passed"<<std::endl;
+    errors+=Window::check();
+    // A real auto-input session loses its input on the next start. The hook must agree with both previews.
+    for(bool basic:{false,true}) {
+        c=Config{}; s=State{}; host=false; c.MenuBasic=basic;
+        c.FGInput=FGInput::NoFG; c.FGOutput=FGOutput::XeFG; c.DlssNrPresent=true;
+        start();
+        assert(s.activeFgInput==FGInput::Upscaler && inputGate());
+        ImGui::presentEdit=true;
+        nrEdit(&c); ImGui::warnings=0; draw();
+        const bool blocked=OpenFG::Pending(c,s,true).blocked;
+        Config saved;
+        saved.DlssNrPresent=c.DlssNrPresent.value_as_chosen();
+        saved.FGInput=c.FGInput.value_as_chosen();
+        saved.FGOutput=c.FGOutput.value_as_chosen();
+        assert(saved.FGInput.value_as_chosen()==FGInput::NoFG && saved.FGOutput.value_as_chosen()==FGOutput::XeFG);
+        assert(!*saved.DlssNrPresent.value_as_chosen());
+        const bool pending=c.DlssNrPresent.value_or_default() && s.fgSettingsChanged;
+        c=saved; s=State{}; start();
+        std::cout<<"Auto input removed: blocked="<<blocked<<" warnings="<<ImGui::warnings
+                 <<" hook="<<inputGate()<<" session off="<<(s.activeFgOutput==FGOutput::NoFG)<<std::endl;
+        errors+=!blocked || !pending || ImGui::warnings!=1 || inputGate() || s.activeFgOutput!=FGOutput::NoFG;
+        assert(c.FGOutput.value_as_chosen()==FGOutput::XeFG);
+        nrEdit(&c);
+        errors+=OpenFG::Pending(c,s,true).blocked || !s.fgSettingsChanged;
+    }
+    for(auto out:{FGOutput::FSRFG,FGOutput::Reprojection}) {
+        auto r=OpenFG::Resolve({FGInput::NoFG,out,FGNvngxReplacement::None},API::DX12,SwapchainInteropApi::None,true);
+        errors+=!r.blocked || r.output!=FGOutput::NoFG;
+    }
+    // Native alone needs the accepted device. Explicit Vulkan SR can back it up only with a working swapchain.
+    for(bool sr:{false,true})for(bool swapRefused:{false,true}) {
+        c=Config{}; s=State{}; s.swapchainApi=API::Vulkan;
+        c.FGInput=FGInput::Upscaler;c.FGOutput=FGOutput::OpenFG;
+        c.OpenFGVulkanNative=true;c.OpenFGVulkan=sr;
+        start(); assert(OpenFG::VkWanted());
+        if(swapRefused)OpenFG::VkNativeFallback("injected swapchain failure");
+        else c.OpenFGVulkanNative.set_volatile_value(false);
+        const auto session=OpenFG::Confirm(c,s,s.swapchainApi,true);
+        const bool expected=sr && !swapRefused;
+        std::cout<<"SR fallback allowed="<<sr<<" refused swapchain="<<swapRefused<<" blocked="<<session.blocked
+                 <<" wanted="<<OpenFG::VkWanted()<<" active="<<s.openFgActive<<std::endl;
+        errors+=session.blocked==expected || OpenFG::VkWanted()!=expected || s.openFgActive!=expected ||
+                (!expected && session.reason!=OpenFG::Reason::Device);
+        assert(c.OpenFGVulkanNative.value_as_chosen()==true && c.OpenFGVulkan.value_as_chosen()==sr);
+        assert(OpenFG::Pending(c,s,true).path==OpenFG::Path::VkUpscaler);
+    }
+    c=Config{};s=State{};c.FGInput=FGInput::Upscaler;c.FGOutput=FGOutput::OpenFG;
+    c.OpenFGFinalImage=true;c.DlssNrPresent=true;start();
+    finalChoice=1;draw(); assert(s.fgSettingsChanged);
+    finalChoice=2;draw();
+    std::cout<<"Restored FinalImage pending="<<s.fgSettingsChanged<<std::endl;
+    errors+=s.fgSettingsChanged;
+    // Edits in another panel are still pending. Passive views do not clear the warning.
+    ImGui::presentEdit=true;
+    nrEdit(&c);finalChoice=1;draw();finalChoice=2;draw();
+    assert(s.fgSettingsChanged);
+    nrEdit(&c); assert(!s.fgSettingsChanged);
+    std::mt19937_64 generator(AUDIT_SEED);
+    for(int i=0;i<4096;++i) {
+        const auto step=generator()%5;
+        finalChoice=step<3?int(step):-1;
+        if(step==3) nrEdit(&c);
+        draw();
+        const bool edited=c.OpenFGFinalImage.value_as_chosen()!=true || c.DlssNrPresent.value_as_chosen()!=true;
+        errors+=edited!=s.fgSettingsChanged;
+        assert(s.openFgActive && s.activeFgInput==FGInput::Upscaler && c.OpenFGFinalImage.value_or_default());
+    }
+    // Explicit OptiFG and automatic input currently map to the same route. Restoring
+    // Final Image must not lose the explicit choice needed after the next restart.
+    c=Config{};s=State{};host=false;
+    c.FGInput=FGInput::NoFG;c.FGOutput=FGOutput::XeFG;c.DlssNrPresent=true;c.OpenFGFinalImage=true;
+    start();requestedInput=int(FGInput::Upscaler);finalChoice=-1;draw();
+    requestedInput=-1;finalChoice=1;draw();finalChoice=2;draw();
+    std::cout<<"Explicit input still pending="<<s.fgSettingsChanged<<std::endl;
+    errors+=!s.fgSettingsChanged;
+    requestedInput=int(FGInput::NoFG);finalChoice=-1;draw();assert(!s.fgSettingsChanged);
+    std::cout<<"LEMMY_AUDIT_SEED="<<AUDIT_SEED<<" 4096 edits, total decision errors="<<errors<<std::endl;
     return errors ? 1 : 0;
 }
 """))

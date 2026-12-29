@@ -1237,8 +1237,16 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         person->Invalidate();
         lastPersonSerial = 0;
     }
+    const auto independentDepth = [&] { return f.depth && f.depth != f.colour && f.depth != f.motion; };
+    const auto currentMotion = [&] {
+        return renderWidth && renderHeight && haveFlags && f.motion && scaleXKnown && scaleYKnown &&
+               f.motionScaleX && f.motionScaleY && (afterUpscale ? f.postMotionConfirmed :
+                   (flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared);
+    };
     const bool personReady = (installed || !DlssNr::Person::Worker().Off()) &&
-                             DlssNr::Person::Prepare(installed, Directory(), personModel, faceSize) && !continuity.keep;
+                             DlssNr::Person::Prepare(installed, Directory(), personModel, faceSize) &&
+                             !continuity.keep && !jitteredMotion && independentDepth() && currentMotion() &&
+                             DlssNr::Person::ReliableGuides(f);
     s.firstPass = personReady && personPasses > 1;
     // Foveated NR: this frame's grid warps it, the fixed extent's sizes the textures and is the one logged; a new one
     // restarts the history (a dynamic resolution step restarts it anyway).
@@ -1340,12 +1348,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // input, stale crop or reset cannot seed it. Keep the runtime's own depth routing unchanged.
     bool ghost503Ready = false;
     const bool ghost503Enabled = mochizuki && cfg.MochizukiGhost503.value_or_default();
-    const auto independentDepth = [&] { return f.depth && f.depth != f.colour && f.depth != f.motion; };
-    const auto currentMotion = [&] {
-        return renderWidth && renderHeight && haveFlags && f.motion && scaleXKnown && scaleYKnown &&
-               f.motionScaleX && f.motionScaleY && (afterUpscale ? f.postMotionConfirmed :
-                   (flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) || displayMotionDeclared);
-    };
     if (ghost503Enabled && cfg.MochizukiTemporal.value_or_default() && cfg.MochizukiInt4.value_or_default() &&
         cfg.MochizukiUseDepth.value_or_default() && cfg.MochizukiApplyModel.value_or_default() &&
         !foveated && !continuity.keep && !f.reset && independentDepth() && currentMotion())

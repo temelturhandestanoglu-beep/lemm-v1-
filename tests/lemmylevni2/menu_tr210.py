@@ -26,6 +26,8 @@ assert not missing, f'{len(missing)} missing RenoDX strings, e.g. {missing[:4]}'
 assert not set(main).intersection(extra)
 ghost_help = next(main[key] for key in main if key.startswith("Only works while Silver Optimized is running."))
 assert all(term in ghost_help for term in ("güncel hareket", "gerçek derinlik", "Boiling Filter", "NR etkisi"))
+jitter=next(key for key in main if key.startswith("With an upscaler the frame NR sees"))
+assert all(t in jitter and t in main[jitter] for t in ("RG16F","RG32F"))
 for key, text in {**main, **extra}.items():
     assert text.strip() and not i18n.problems(key, text), (key, text, i18n.problems(key, text))
 for key in reno | {'Upscaler', 'Paper white', 'Floor Filter', 'Frame Reuse mode', 'Preset', 'ON', 'OFF',

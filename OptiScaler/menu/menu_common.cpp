@@ -6865,7 +6865,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 config->OpenFGFinalImage = value == 0 ? std::optional<bool>{} : std::optional<bool>{ value == 2 };
                 if (state.openFgActive && config->OpenFGFinalImage.value_or_default() != OpenFG::launched.finalImage)
                     config->OpenFGFinalImage.set_volatile_value(OpenFG::launched.finalImage);
-                state.fgSettingsChanged = true;
+                OpenFG::UpdateWarning(*config, state, runtime);
             }
             ShowTooltip("Auto enables the final-image path on the 32-bit host. Save and restart to change the route."
                         "\nHUD recomposition is under NR, HUD controls.");

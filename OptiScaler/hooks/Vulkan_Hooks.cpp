@@ -1422,7 +1422,8 @@ static VkResult hkvkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateI
     {
         const auto route = OpenFG::Confirm(*Config::Instance(), State::Instance(), API::Vulkan,
                                            DlssNr::Backend::PresentRuntimeSupported());
-        if (route.path == OpenFG::Path::VkNative && !State::Instance().currentVkFG)
+        if ((route.path == OpenFG::Path::VkNative || route.path == OpenFG::Path::VkUpscaler) &&
+            !State::Instance().currentVkFG)
             OpenFG::VkNativeFallback("no Vulkan frame generation provider");
     }
 

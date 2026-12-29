@@ -187,6 +187,32 @@ int main() {
         assert(actual.path==next.path && actual.reason==next.reason && actual.blocked==next.blocked);
         assert(actual.blocked==(output==FGOutput::FSRFG || (!final && !native)));
     }
+    for(auto api:{API::DX9,API::DX11,API::DX12,API::Vulkan,API::OpenGL}) {
+        ini.Reset();
+        assert(ini.LoadData("[XeFG]\nInterpolationCount=3\n[FrameGen]\n")>=0);
+        Config base;
+        base.FGInput=FGInput::NoFG;base.FGOutput=FGOutput::XeFG;base.DlssNrPresent=true;
+        reload(base);
+        for(bool on:{false,true,false,true}){
+            Config live;live.Load();
+            const auto old=OpenFG::Resolve(OpenFG::Capture(live,false),api,SwapchainInteropApi::None,true);
+            State s{api,SwapchainInteropApi::None,old.input,old.output};
+            if(old.input==FGInput::Upscaler)live.FGInput.set_volatile_value(FGInput::Upscaler);
+            OpenFG::EditPresent(live,s,on,true);
+            const auto pending=OpenFG::Pending(live,s,true);
+            check(s.fgSettingsChanged && pending.blocked!=on, "XeFG automatic input preview");
+            reload(live);
+            Config next; next.Load();
+            check(next.DlssNrPresent.value_as_chosen()==on && next.FGInput.value_as_chosen()==FGInput::NoFG &&
+                  next.FGOutput.value_as_chosen()==FGOutput::XeFG,"XeFG saved preferences");
+            auto init=OpenFG::Resolve(OpenFG::Capture(next,false),API::NotSelected,SwapchainInteropApi::None,true);
+            auto session=OpenFG::Session(next,s,api,true);
+            check(init.blocked!=on && session.blocked!=on && pending.reason==session.reason &&
+                  init.input==(on?FGInput::Upscaler:FGInput::NoFG) && init.output==(on?FGOutput::XeFG:FGOutput::NoFG),
+                  "XeFG automatic input restart");
+        }
+    }
+    std::cout<<"20 XeFG automatic input disk edits, errors="<<errors<<std::endl;
     for (unsigned fast=0;fast<2;++fast) for(unsigned extrap=0;extrap<2;++extrap)
     for (unsigned variant=0;variant<5;++variant) for(unsigned old=0;old<5;++old)
     for (int target=0;target<7;++target) {

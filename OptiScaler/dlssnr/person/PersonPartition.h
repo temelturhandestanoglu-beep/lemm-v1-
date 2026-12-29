@@ -295,8 +295,21 @@ class Partition
         const auto depthFormat = f.depth && !(depthDesc.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE)
                                      ? AmdPreSr::DepthReadFormat(depthDesc.Format)
                                      : DXGI_FORMAT_UNKNOWN;
-        if (!first || !final || !f.colour || !f.motion || depthFormat == DXGI_FORMAT_UNKNOWN || jitteredMotion ||
-            c->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT)
+        const auto motionDesc = f.motion ? f.motion->GetDesc() : D3D12_RESOURCE_DESC {};
+        const auto motionFormat = AmdPreSr::ReadFormat(motionDesc.Format);
+        const auto fits = [](const D3D12_RESOURCE_DESC& d, UINT width, UINT height) {
+            return d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && d.DepthOrArraySize == 1 &&
+                   d.SampleDesc.Count == 1 && !(d.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) &&
+                   d.Width >= width && d.Height >= height;
+        };
+        if (!first || !final || !ReliableGuides(f) || first == f.motion || first == f.depth ||
+            final == f.motion || final == f.depth || depthFormat == DXGI_FORMAT_UNKNOWN || jitteredMotion ||
+            !fits(depthDesc, f.width, f.height) ||
+            !fits(motionDesc, f.motionWidth ? f.motionWidth : f.width, f.motionHeight ? f.motionHeight : f.height) ||
+            (motionFormat != DXGI_FORMAT_R16G16_FLOAT && motionFormat != DXGI_FORMAT_R32G32_FLOAT &&
+             motionFormat != DXGI_FORMAT_R16G16_SNORM && motionFormat != DXGI_FORMAT_R16G16B16A16_FLOAT &&
+             motionFormat != DXGI_FORMAT_R32G32B32A32_FLOAT) ||
+            !c || c->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT)
         {
             Restart(ResetReason::Guides);
             SetStatus("Person protection bypassed: no first pass, or no reliable motion and depth");
@@ -439,7 +452,7 @@ class Partition
             srv(f.colour, AmdPreSr::ReadFormat(f.colour->GetDesc().Format));
             srv(first, AmdPreSr::ReadFormat(first->GetDesc().Format));
             srv(final, AmdPreSr::ReadFormat(size.Format));
-            srv(f.motion, AmdPreSr::ReadFormat(f.motion->GetDesc().Format));
+            srv(f.motion, motionFormat);
             srv(f.depth, depthFormat);
             srv(g.texture.Get(), DXGI_FORMAT_R32G32B32A32_FLOAT);
             for (unsigned i = 1; i <= HistoryCount; ++i)

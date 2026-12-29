@@ -1471,7 +1471,9 @@ void RenderMenu(Config* config, float menuResScale)
                 HelpMarker("With an upscaler the frame NR sees moves by a fraction of a pixel every frame (the"
                            "\ncamera jitter), which the game's motion vectors leave out. On, the history is"
                            "\nfetched where the last frame's sample really was: finer detail may hold steadier."
-                           "\nNeeds Temporal history. No effect without an upscaler.");
+                           "\nNeeds Temporal history. Without an upscaler the shift is zero. Enabling this uses"
+                           "\nRG32F motion vectors instead of RG16F. During an internal resolution change the"
+                           "\ncurrent format can stay in use until the new resolution is ready.");
                 ImGui::EndDisabled();
                 MochizukiRenoGroup(config, 6, "MochizukiRenoDetailStability");
                 TemporalDetail(config);

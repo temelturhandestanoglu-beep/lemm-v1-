@@ -1115,10 +1115,13 @@ std::string VkNativeOffReason()
 
 void VkNativeFallback(const std::string& reason)
 {
-    if (!Config::Instance()->OpenFGVulkanNative.value_or_default())
+    auto* config = Config::Instance();
+    if (!config->OpenFGVulkanNative.value_or_default() && !config->OpenFGVulkan.value_or_default())
         return;
 
-    Config::Instance()->OpenFGVulkanNative.set_volatile_value(false);
+    // This failure concerns the common FFX swapchain itself, including the SR route.
+    config->OpenFGVulkanNative.set_volatile_value(false);
+    config->OpenFGVulkan.set_volatile_value(false);
     s_vkUsed = false;
     {
         std::lock_guard<std::mutex> lock(s_mutex);
@@ -1126,7 +1129,7 @@ void VkNativeFallback(const std::string& reason)
     }
     const auto route = Confirm(*Config::Instance(), State::Instance(), API::Vulkan,
                                DlssNr::Backend::PresentRuntimeSupported());
-    LOG_WARN("OpenFG Vulkan native: off on this device ({}), {}", reason,
+    LOG_WARN("OpenFG Vulkan swapchain: off on this device ({}), {}", reason,
              route.path == Path::VkChild ? "using the authorized D3D12 child window" : "no final-image child window");
 }
 

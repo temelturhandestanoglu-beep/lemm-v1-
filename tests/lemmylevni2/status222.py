@@ -162,6 +162,19 @@ int main(){
  contains(draw(true),"Preparing (ACO requested)");
  c.DlssNrEnabled=false; contains(draw(false),"NR off");
  MenuLocale::code="tr";contains(draw(false),"Etkin ayarlar");
+ st=State{};st.swapchainApi=API::Vulkan;
+ c.FGInput=FGInput::Upscaler;c.FGOutput=FGOutput::OpenFG;c.DlssNrPresent=false;
+ c.OpenFGVulkanNative=true;c.OpenFGVulkan=false;OpenFG::Capture(c,false);
+ st.openFgActive=true;st.activeFgOutput=FGOutput::FSRFG;
+ c.OpenFGVulkanNative.set_volatile_value(false);
+ OpenFG::Confirm(c,st,st.swapchainApi,true);
+ for(const auto language:{"en","tr"})for(bool basic:{false,true})for(float scale:{1.f,1.75f}){
+   MenuLocale::code=language;io.FontGlobalScale=scale;
+   const auto text=draw(basic);
+   contains(text,language[0]=='e'?"Session FG off.":"Oturumda FG kapalı.");
+   contains(text,language[0]=='e'?"Next start":"Sonraki açılış");
+   assert(text.find(" /  FG OpenFG")==text.npos);
+ }
  ImGui::DestroyContext();
  tick=1600;
  assert(!monitor.Read(3600).valid && !monitor.Read(3600).modelKnown);

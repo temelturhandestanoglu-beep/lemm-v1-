@@ -605,10 +605,17 @@ struct OpenFgPresenter
         visible = fgLive = AmdPresentExperimental::childFgShown = show;
     }
 
+    // A brief guide gap must uncover the game, without draining queues or rebuilding the pacer.
+    void Pause()
+    {
+        if (visible)
+            Show(false);
+        resetOnResume = true;
+    }
+
     void Release()
     {
-        if (window)
-            Show(false);
+        Pause();
         Reached(serial);
         // the pacer waits for its queues and its thread
         swap.Reset();
@@ -1426,7 +1433,8 @@ struct Bridge
             if (!wantFg)
                 fgFailed = false;
         }
-        if (wantFg && !background && !fgFailed && fgGuides.motion && fgGuides.depth)
+        if (wantFg && !background && !fgFailed && !stopped && fgGuides.motion && fgGuides.depth &&
+            fgGuides.width && fgGuides.height)
         {
             const bool immediate = presentMode == VK_PRESENT_MODE_IMMEDIATE_KHR;
             const auto format12 = shared12->GetDesc().Format;
@@ -1444,8 +1452,14 @@ struct Bridge
             fgPending = (openFg ? ofg.window : fg.window) != nullptr;
             fgImage = imageIndex;
         }
-        else if (fg.window && !fgGuides.motion)
-            fg.Pause();
+        else if (wantFg && !background)
+        {
+            // Both children otherwise cover the game with the last submitted image during a flow warm-up.
+            if (fg.window && (fg.enabled || fg.visible))
+                fg.Pause();
+            if (ofg.window)
+                ofg.Pause();
+        }
 
         if (!Begin(out))
             return false;
@@ -1466,7 +1480,12 @@ struct Bridge
         // A frame marked before a present that failed further down is not this one; it is skipped.
         const uint32_t imageIndex = present.pImageIndices[0];
         if (imageIndex != fgImage)
+        {
+            if (fg.window)
+                fg.Pause();
+            ofg.Pause();
             return true;
+        }
         Step& copy = steps[set][link ? 2 : 0];
         if (!Begin(copy))
             return false;
@@ -1693,6 +1712,10 @@ bool Process(VkQueue queue, VkPresentInfoKHR& present)
     if (!bridge.Process(present, neural, wantFg))
     {
         bridge.stopped = true;
+        bridge.fgPending = false;
+        if (bridge.fg.window)
+            bridge.fg.Pause();
+        bridge.ofg.Pause();
         AmdPresentExperimental::Report("Vulkan NR: copy or synchronization failed; NR is off until the game restarts");
         return bridge.Settle();
     }
@@ -1720,6 +1743,7 @@ bool PresentGenerated(VkPresentInfoKHR& present)
     }
     bridge.stopped = true;
     bridge.fg.Release();
+    bridge.ofg.Pause();
     AmdPresentExperimental::Report("Vulkan NR: copy or synchronization failed; NR is off until the game restarts");
     return bridge.Settle();
 }

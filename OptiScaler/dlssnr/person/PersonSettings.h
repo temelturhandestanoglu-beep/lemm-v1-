@@ -1,6 +1,7 @@
 #pragma once
 // Person protection (NrPersonPartition), from TheAutomatic/dlss-5-amd-project (GPL-3.0), dlssnr/person/.
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 
@@ -35,6 +36,17 @@ template<class Config> unsigned PassCount(const Config& cfg)
 inline bool Wanted(bool enabled, bool afterUpscale, unsigned passes, const Settings& settings)
 {
     return enabled && !afterUpscale && (passes > 1 || settings.ChangesSinglePass());
+}
+
+// Preserves negative vector scales. Test bits so /fp:fast cannot erase the NaN/Inf rejection.
+template<class Frame> bool ReliableGuides(const Frame& f)
+{
+    const auto magnitude = [](float v) { return std::bit_cast<uint32_t>(v) & 0x7fffffffu; };
+    const auto scale = [&](float v) { return magnitude(v) != 0 && magnitude(v) < 0x7f800000u; };
+    return !f.afterUpscale && f.width && f.height && f.colour && f.depth && f.motion &&
+           f.depth != f.colour && f.depth != f.motion && f.motion != f.colour && f.fastMotionAvailable &&
+           (bool(f.motionWidth) == bool(f.motionHeight)) && scale(f.motionScaleX) && scale(f.motionScaleY) &&
+           magnitude(f.jitterX) < 0x7f800000u && magnitude(f.jitterY) < 0x7f800000u;
 }
 
 // Fade only the last 50 ms of an already valid result. Invalid/expired masks

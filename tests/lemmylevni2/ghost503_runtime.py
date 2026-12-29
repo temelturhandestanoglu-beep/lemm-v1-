@@ -35,7 +35,8 @@ parts = {
     'FEATURE_READ': cut(host, '    const uint32_t features = frame.', '    {\n        // mochizuki\'s own keys'),
     'REQUEST': cut(host, '    if (frame.ghost503Ready &&', '    // Person protection\'s first pass'),
     'RESULT': cut(host, '    if (frame.ghost503Ready)\n', '\n#endif'),
-    'SR': cut(bridge, '    bool ghost503Ready = false;', '    if (!continuity.keep || in.continuityCrop)'),
+    'SR': cut(bridge, '    const auto independentDepth =', '    const bool personReady =') +
+          cut(bridge, '    bool ghost503Ready = false;', '    if (!continuity.keep || in.continuityCrop)'),
     'PRESENT': cut(present, '        bool ghost503Ready = false;', '        bool refusedConsumer ='),
     'SAMELIST': cut(host, '    if (sameList)\n', '    // Every other decline'),
     'SAMEFRAME': cut(host, '        if (sameFrame)\n', '        // A submission on another thread'),

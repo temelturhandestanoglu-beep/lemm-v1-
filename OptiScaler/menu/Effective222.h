@@ -142,7 +142,12 @@ inline void Draw(Config& c, State& state, bool basic)
     });
     const auto session = OpenFG::Session(c, state, state.swapchainApi, runtime);
     if (session.blocked)
+    {
         ImGui::TextWrapped("%s %s", T("Session FG off.",u8"Oturumda FG kapalı."), OpenFG::Explain(session.reason, Turkish()));
+        const auto next = OpenFG::Pending(c, state, runtime);
+        if (session.reason == OpenFG::Reason::Device && !next.blocked && next.open)
+            warn(T("Next start will request OpenFG again.",u8"Sonraki açılışta OpenFG yeniden istenecek."));
+    }
     else if (open)
     {
         using P = OpenFG::Path;

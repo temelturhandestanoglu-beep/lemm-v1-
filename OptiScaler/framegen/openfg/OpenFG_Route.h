@@ -56,7 +56,9 @@ inline Route Resolve(Profile p, API api, SwapchainInteropApi interop, bool runti
         return Denied(Reason::Api);
     if (vk && output == FGOutput::XeFG && !opti)
         return Denied(Reason::Api);
-    if (openOutput && input == FGInput::NoFG)
+    // DLSSG alone is the game's own provider. Every swapchain output needs a source
+    // accepted by CheckForFGStatus after the optional final-image input is resolved.
+    if (input == FGInput::NoFG && output != FGOutput::NoFG && output != FGOutput::DLSSG)
         return Denied(Reason::Input);
     if (final && !guides && output != FGOutput::NoFG)
         return Denied(Reason::PresentInput);
@@ -94,7 +96,8 @@ inline Route Resolve(Profile p, API api, SwapchainInteropApi interop, bool runti
                 else if (nativeRefused) return Denied(Reason::Device);
                 else return Denied(child && finalImage ? Reason::Runtime : Reason::VulkanFinal);
             }
-            else if (vulkan || native) path = Path::VkUpscaler;
+            else if (vulkan || (native && !nativeRefused)) path = Path::VkUpscaler;
+            else if (nativeRefused) return Denied(Reason::Device);
             else return Denied(Reason::VulkanInput);
         }
         else
@@ -132,10 +135,12 @@ inline Route Resolve(Profile p, API api, SwapchainInteropApi interop, bool runti
 // become the next launch's choices. The x86 helper is a D3D12 host, not a D3D9 interop swapchain.
 inline Profile launched;
 inline bool helperHost = false;
+inline std::optional<bool> finalPreference;
 
 template<class C> Profile Capture(C& c, bool host)
 {
     helperHost = host;
+    finalPreference = c.OpenFGFinalImage.value_as_chosen();
     if (host && !c.OpenFGFinalImage.has_value())
         c.OpenFGFinalImage.set_volatile_value(true);
     launched = { c.FGInput.value_or_default(), c.FGOutput.value_or_default(), c.FGNvngxReplacement.value_or_default(),
@@ -165,11 +170,14 @@ template<class C, class S> void UpdateWarning(C& c, S& state, bool runtime)
     const auto next = Preview(c);
     const auto route = Resolve(next, state.swapchainApi, state.swapchainInteropApi, runtime);
     const auto old = Resolve(launched, state.swapchainApi, state.swapchainInteropApi, runtime);
-    state.fgSettingsChanged = route.input != old.input || route.output != old.output ||
+    // Auto and explicit OptiFG can resolve identically until the next NR edit.
+    state.fgSettingsChanged = next.input != launched.input || next.output != launched.output ||
+                              route.input != old.input || route.output != old.output ||
                               route.provider != old.provider || route.open != old.open ||
                               route.reason != old.reason || route.path != old.path ||
                               (next.present != launched.present && (next.input == FGInput::Upscaler ||
-                               launched.input == FGInput::Upscaler)) || next.finalImage != launched.finalImage;
+                               launched.input == FGInput::Upscaler)) ||
+                              c.OpenFGFinalImage.value_as_chosen() != finalPreference;
 }
 
 template<class C, class S> void EditPresent(C& c, S& state, bool value, bool runtime)
@@ -177,7 +185,7 @@ template<class C, class S> void EditPresent(C& c, S& state, bool value, bool run
     c.DlssNrPresent = value;
     // Do not remove or inject the running OptiFG swapchain's guides when only the pending route changes.
     if (value != launched.present && state.activeFgInput == FGInput::Upscaler &&
-        state.activeFgOutput == FGOutput::FSRFG)
+        (state.activeFgOutput == FGOutput::FSRFG || launched.input == FGInput::NoFG))
         c.DlssNrPresent.set_volatile_value(launched.present);
     UpdateWarning(c, state, runtime);
 }
@@ -195,8 +203,18 @@ template<class C, class S> void Block(C& c, S& state)
 
 template<class C, class S> Route Session(C& c, const S& state, API api, bool runtime)
 {
-    auto route = Resolve(launched, api, state.swapchainInteropApi, runtime,
-                         api == API::Vulkan && launched.native && !c.OpenFGVulkanNative.value_or_default());
+    auto current = launched;
+    const bool vk = api == API::Vulkan;
+    const bool refused = vk && current.native && !c.OpenFGVulkanNative.value_or_default();
+    // A native-only rejection may leave the explicit SR route available. A rejected
+    // FFX swapchain removes both paths, without editing the saved Vulkan choices.
+    if (vk && current.vulkan && !c.OpenFGVulkan.value_or_default())
+    {
+        current.vulkan = false;
+        if (!current.native && !current.present && current.output == FGOutput::OpenFG)
+            return Denied(Reason::Device);
+    }
+    const auto route = Resolve(current, api, state.swapchainInteropApi, runtime, refused);
     // A DX11 game may request a bridge for next launch. A plain DX11 presenter has no live OpenFG output.
     if (route.path == Path::Bridge && state.swapchainInteropApi != SwapchainInteropApi::Dx11wDx12)
         return Denied(Reason::Bridge);
@@ -216,7 +234,7 @@ inline const char* Explain(Reason reason, bool tr)
 {
     switch (reason)
     {
-    case Reason::Input: return tr ? Utf8(u8"OpenFG için geçerli bir FG girişi seçin.") : "Choose a compatible FG input for OpenFG.";
+    case Reason::Input: return tr ? Utf8(u8"FG girişi seçin veya desteklenen çıkış için yükseltmesiz NR’yi açın.") : "Choose an FG input or enable NR without upscaling for a supported output.";
     case Reason::Bridge: return tr ? Utf8(u8"DX11 için gerekli DX12 sunum köprüsü etkin değil.") : "The required DX11 to DX12 bridge is inactive.";
     case Reason::Runtime: return tr ? Utf8(u8"Son görüntü için Mochizuki gerekir.") : "Final-image guides require Mochizuki.";
     case Reason::FinalImage: return tr ? Utf8(u8"OpenFG son görüntü ayarını açın (OpenFGFinalImage).") :
@@ -228,8 +246,8 @@ inline const char* Explain(Reason reason, bool tr)
     case Reason::PresentInput: return tr ? Utf8(u8"Yükseltmesiz NR ayarını kapatın veya uyumlu bir FG çıkışı seçin.") :
                                             "Disable NR without upscaling or choose a compatible FG output.";
     case Reason::ChildXe: return tr ? Utf8(u8"XeFG için yükseltmesiz NR ve Mochizuki gerekir.") : "XeFG requires NR without upscaling and Mochizuki.";
-    case Reason::Device: return tr ? Utf8(u8"Vulkan Native kullanılamıyor. İzin verilen çocuk pencere yolu yok.") :
-                                      "Vulkan Native unavailable. No permitted child window fallback.";
+    case Reason::Device: return tr ? Utf8(u8"Vulkan aygıtı bu oturumda OpenFG yolunu reddetti. Uygun yedek yol yok.") :
+                                      "The Vulkan device rejected this OpenFG route. No compatible fallback is available.";
     case Reason::Allowed: return "";
     default: return tr ? Utf8(u8"Bu API veya köprü için başka bir FG girişi ya da çıkışı seçin.") :
                           "Choose a different FG input or output for this API or bridge.";

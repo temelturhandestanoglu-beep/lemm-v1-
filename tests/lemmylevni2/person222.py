@@ -119,6 +119,14 @@ int main(){
     v.frame.path=Path::Before;v.frame.result=true;
     assert(inspect(Availability::Ready)==Availability::Ready);
     v.frame.personModel=0;v.frame.personMaskUntil=201;
+    v.frame.Confirm(Result(true,true,false,2,2,2,0));
+    assert(inspect(Availability::Ready)==Availability::Ready);
+    v.frame.motion=true;
+    assert(inspect(Availability::Ready)==Availability::Ready);
+    v.frame.realDepth=true;
+    v.frame.Confirm(Result(true,true,false,2,2,1,1));
+    assert(inspect(Availability::Ready)==Availability::Ready);
+    v.frame.Confirm(Result(true,true,false,2,2,2,0));
     assert(inspect(Availability::Ready)==Availability::Applied);
     assert(inspect(Availability::Failed)==Availability::Failed);
     assert(inspect(Availability::Loading)==Availability::Loading);
@@ -170,7 +178,7 @@ enum class MochizukiPlace {BeforeSr,AfterSr};
 MochizukiPlace MochizukiPlacementNow(){return MochizukiPlace::BeforeSr;}
 }
 namespace DlssNr::Person {
-struct WorkerMessage { std::string Status(){return "person worker exited (7)";} };
+struct WorkerMessage { bool Off(){return true;} std::string Status(){return "person worker exited (7)";} };
 WorkerMessage Worker(){return {};}
 }
 namespace DlssNr::AmdBridge {
@@ -214,15 +222,115 @@ void PanelCheck() {
 '''
 source=source.replace('int main(){',probe+'\nint main(){ DlssNr::PanelCheck();')
 
+# Use the actual AmdBridge admission and Partition::Record refusal, with non-GPU resource descriptors.
+bridge=inc.parent/'amd/AmdBridge.cpp'
+ready=extract(bridge,'    const auto independentDepth =','    s.firstPass =')
+admission=extract(inc/'PersonPartition.h','        const auto depthDesc =','        try\n')
+guard=r"""
+#include <limits>
+namespace DlssNr::Person {
+bool Prepare(bool installed,int,int,unsigned){return installed;}
+}
+namespace PersonTest {
+using UINT=unsigned;
+constexpr int DXGI_FORMAT_UNKNOWN=0, DXGI_FORMAT_R16G16_FLOAT=34, DXGI_FORMAT_R32G32_FLOAT=16,
+ DXGI_FORMAT_R16G16_SNORM=37, DXGI_FORMAT_R16G16B16A16_FLOAT=10, DXGI_FORMAT_R32G32B32A32_FLOAT=2;
+constexpr int D3D12_COMMAND_LIST_TYPE_DIRECT=0,D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE=8,
+ D3D12_RESOURCE_DIMENSION_TEXTURE2D=3,NVSDK_NGX_DLSS_Feature_Flags_MVLowRes=1;
+struct D3D12_RESOURCE_DESC {
+    unsigned Width=1920, Height=1080, DepthOrArraySize=1;
+    struct {unsigned Count=1;} SampleDesc;
+    int Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D,Flags=0,Format=DXGI_FORMAT_R16G16_FLOAT;
+};
+struct Texture { D3D12_RESOURCE_DESC descriptor; auto GetDesc(){return descriptor;} };
+namespace AmdPreSr {
+int DepthReadFormat(int fmt){return fmt==41?41:DXGI_FORMAT_UNKNOWN;}
+[[maybe_unused]] int ReadFormat(int fmt){return fmt;}
+}
+int Directory(){return 0;}
+struct Trial {
+    Texture colour,motion,depth,one,out;
+    struct Frame {
+        Texture *colour,*motion,*depth;
+        unsigned width=1920,height=1080,motionWidth=0,motionHeight=0;
+        float motionScaleX=1.f,motionScaleY=1.f,jitterX=0.f,jitterY=0.f;
+        bool afterUpscale=false, fastMotionAvailable=true,postMotionConfirmed=false;
+    } f{&colour,&motion,&depth};
+    Trial(){depth.descriptor.Format=41;}
+    unsigned flags=1, renderWidth=1920,renderHeight=1080,personModel=0,faceSize=320;
+    bool installed=true,haveFlags=true,scaleXKnown=true,scaleYKnown=true,displayMotionDeclared=false,
+         jitteredMotion=false,afterUpscale=false;
+    struct {bool keep=false;} continuity;
+    int GetType(){return D3D12_COMMAND_LIST_TYPE_DIRECT;}
+    enum class ResetReason {Guides};
+    void Restart(ResetReason){}
+    void SetStatus(const char*){}
+    Texture* record(){
+        auto *first=&one,*final=&out;
+        auto* c=this;
+""" + admission + r"""
+        return first;
+    }
+    bool active() {
+        using namespace DlssNr;
+""" + ready + r"""
+        return personReady && record()!=&out;
+    }
+};
+void test(){
+    int errors=0,checks=0;
+    const auto probe=[&](auto edit,bool expected){
+        Trial t;edit(t);++checks;
+        const bool active=t.active();
+        errors+=active!=expected;
+        if(checks<=2)std::cout<<"1920x1080 motion scale X="<<t.f.motionScaleX<<" person gate="<<active<<std::endl;
+    };
+    probe([](Trial& t){t.f.motionScaleX=0.f;},false);
+    probe([](Trial&){},true);
+    for(float scale:{-0.f,0.f,std::numeric_limits<float>::infinity(),-std::numeric_limits<float>::infinity(),
+                     std::numeric_limits<float>::quiet_NaN(),-2.f,1.f}) {
+        bool valid=scale==-2.f || scale==1.f;
+        probe([=](Trial& t){t.f.motionScaleX=scale;},valid);
+        probe([=](Trial& t){t.f.motionScaleY=scale;},valid);
+    }
+    probe([](Trial& t){t.f.depth=t.f.colour;},false);
+    probe([](Trial& t){t.f.depth=t.f.motion;t.motion.descriptor.Format=41;},false);
+    probe([](Trial& t){t.f.motion=t.f.colour;},false);
+    probe([](Trial& t){t.f.depth=nullptr;},false);
+    probe([](Trial& t){t.haveFlags=false;},false);
+    probe([](Trial& t){t.scaleXKnown=false;},false);
+    probe([](Trial& t){t.scaleYKnown=false;},false);
+    probe([](Trial& t){t.renderWidth=0;},false);
+    probe([](Trial& t){t.f.fastMotionAvailable=false;},false);
+    probe([](Trial& t){t.f.motionWidth=1920;},false);
+    probe([](Trial& t){t.jitteredMotion=true;},false);
+    probe([](Trial& t){t.flags=0;},false);
+    probe([](Trial& t){t.continuity.keep=true;},false);
+    probe([](Trial& t){t.motion.descriptor.Width=1919;},false);
+    probe([](Trial& t){t.motion.descriptor.Format=41;},false);
+    probe([](Trial& t){t.depth.descriptor.Height=1079;},false);
+    probe([](Trial& t){t.depth.descriptor.DepthOrArraySize=2;},false);
+    probe([](Trial& t){t.motion.descriptor.Flags=D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;},false);
+    probe([](Trial& t){t.motion.descriptor.SampleDesc.Count=2;},false);
+    probe([](Trial& t){t.flags=0;t.displayMotionDeclared=true;t.f.motionWidth=2560;t.f.motionHeight=1440;},false);
+    probe([](Trial& t){t.flags=0;t.displayMotionDeclared=true;t.f.motionWidth=2560;t.f.motionHeight=1440;
+                       t.motion.descriptor.Width=2560;t.motion.descriptor.Height=1440;},true);
+    std::cout<<"Person guide admission "<<checks-errors<<"/"<<checks<<std::endl;
+    assert(!errors);
+}
+}
+"""
+source=source.replace('int main(){',guard+'\nint main(){ PersonTest::test();')
+
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
     if os.name == 'nt':
         src = tmp/'probe.cpp'
         src.write_text(source, encoding='utf-8')
-        def build(path, output):
+        def build(path, output, *libs):
             exe = tmp/(output+'.exe')
             subprocess.run(['cl','/nologo','/std:c++20','/EHsc','/MT','/O2','/utf-8','/I'+str(inc),
-                            str(path), '/Fe'+str(exe)], cwd=tmp, check=True)
+                            str(path), '/Fe'+str(exe), *libs], cwd=tmp, check=True)
             return exe
         subprocess.run([build(src,'probe')],cwd=tmp,check=True,timeout=30)
         fixture=tmp/'fixture'
@@ -230,6 +338,8 @@ with tempfile.TemporaryDirectory() as tmp:
         build(root/'tests/person_worker_fixture.cpp','fixture/person-worker')
         ipc=build(root/'tests/person_worker_ipc.cpp','peer')
         subprocess.run([ipc,fixture],cwd=tmp,check=True,timeout=100)
+        warp=build(root/'tests/person_partition.cpp','partition','/link','d3d12.lib','dxgi.lib','d3dcompiler.lib')
+        subprocess.run([warp,'--warp'],cwd=tmp,check=True,timeout=120)
     else:
         exe=tmp/'person'
         subprocess.run(['g++','-std=c++20','-Wall','-Werror','-pthread','-O1','-no-pie','-fsanitize=address,undefined',
