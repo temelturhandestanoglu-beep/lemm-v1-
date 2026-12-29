@@ -497,6 +497,8 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode,const std::
         std::printf("W3 probe mode=%u paths=%s frames=%u complete\n",mode,order.c_str(),frames);
         return {};
     }
+    if(differs || (mode==3 && joinedFrames!=23) || (mode==5 && joinedFrames!=7))
+        Fail("W3 joint output or coverage changed");
     if((mode==0 && changed) || (mode==4 && !e.jointFailed) || (mode==3 && !joinedFrames))
         Fail("incomplete replay");
     if(mode==1)for(auto n:ages)if(!n)Fail("missing timer phase");

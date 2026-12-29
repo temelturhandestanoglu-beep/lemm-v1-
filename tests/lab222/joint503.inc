@@ -4,7 +4,8 @@ bool joined=false, jointHistory=false, forceSeparate=false, injectFailure=false,
 Microsoft::WRL::ComPtr<ID3D12RootSignature> jointRoot;
 Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> jointHeap;
 Microsoft::WRL::ComPtr<ID3D12PipelineState> jointPipeline;
-static constexpr UINT jointViews=14;
+// Only the three actual outputs are writable. Inputs t5/t6 stay read-only.
+static constexpr UINT jointInputs=9, jointOutputs=3, jointViews=jointInputs+jointOutputs;
 
 bool PrepareJoint()
 {
@@ -13,8 +14,8 @@ bool PrepareJoint()
     try
     {
         D3D12_DESCRIPTOR_RANGE ranges[] = {
-            { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 9, 0, 0, 0 },
-            { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 5, 0, 0, 9 } };
+            { D3D12_DESCRIPTOR_RANGE_TYPE_SRV, jointInputs, 0, 0, 0 },
+            { D3D12_DESCRIPTOR_RANGE_TYPE_UAV, jointOutputs, 0, 0, jointInputs } };
         D3D12_ROOT_PARAMETER params[2] {};
         params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         params[0].DescriptorTable = { 2, ranges };
@@ -76,8 +77,7 @@ void RecordJoint(ID3D12GraphicsCommandList* c, const Frame& f, ID3D12Resource* r
         device->CreateShaderResourceView(r,&v,cpu);
         cpu.ptr+=stride;
     }
-    for(auto* r : { textures[Output].Get(), textures[NextEdit].Get(), textures[NextIn].Get(),
-                    textures[Change].Get(), ghost.next.Get() })
+    for(auto* r : { textures[Output].Get(), textures[NextEdit].Get(), ghost.next.Get() })
     {
         D3D12_UNORDERED_ACCESS_VIEW_DESC v {};
         v.Format=r->GetDesc().Format;

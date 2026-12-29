@@ -26,6 +26,13 @@ def fuse():
     # Reuse Filter and its edit exactly. The new tail follows the FP16 write and precedes
     # the old #503 output. No extra table or descriptor is requested by the retail build.
     boil = literal('BoilFilterShader', 'BoilFilter')
+    # Prepare remains a separate, unmodified production dispatch. The fused Filter
+    # reads its outputs at t5/t6. Do not also bind those two inputs as writable.
+    start=boil.index('[numthreads(8,8,1)]void Prepare(')
+    end=boil.index('[numthreads(8,8,1)]void Filter(',start)
+    boil=boil[:start]+boil[end:]
+    boil=once(boil,'RWTexture2D<float4> nextIn:register(u2);','')
+    boil=once(boil,'RWTexture2D<float2> nextChange:register(u3);','')
     ghost = literal('GhostShader503', 'Ghost503')
     helpers = ghost[ghost.index('bool inside503'):ghost.index('[numthreads')]
     apply = ghost[ghost.index('    if (inside503(p))'):ghost.index('    Output[p]=value;')]
@@ -36,7 +43,7 @@ def fuse():
     boil = once(boil, 'uint history,pad;}', '''uint history,pad;uint2 depthSize;uint ghostFlags,inverted;}
 Texture2D<float> Depth:register(t7);
 Texture2D<uint2> Previous:register(t8);
-RWTexture2D<uint2> NextGuide:register(u4);
+RWTexture2D<uint2> NextGuide:register(u2);
 ''' + helpers)
     # The intermediate typed FP16 store is observable even when age=0. Keep the early
     # out for the allocation padding (a single identical conversion of the source).
@@ -109,6 +116,8 @@ def generate(tmp, control=False):
                            ('current',False,False), ('joined',False,True)]:
         (tmp/(name+'.hpp')).write_text(header(old,exp,control), encoding='utf8')
     shader = fuse()
+    if re.findall(r'register\(u(\d+)\)', shader)!=['0','1','2'] or 'void Prepare(' in shader:
+        raise ValueError('unexpected joint output layout')
     if len(shader.encode()) > 16380:
         raise ValueError('MSVC literal size')
     (tmp/'joint_source.h').write_text('inline constexpr char JointShader[] = R"('+shader+')";\n', encoding='utf8')
@@ -150,9 +159,13 @@ def main():
                 # Independent reference generation also works if the first device fails.
                 subprocess.run([exe,'--programs'],cwd=tmp,check=True)
                 print('W3 sha256 reference_dxbc.h',digest(tmp/'reference_dxbc.h'))
-            trials=[([],n) for n in range(1,4)]
+            # Ten independent boots per HLSL/DXBC in each of the original
+            # Windows and ASan regression jobs. Preserve the full paired matrix.
+            boots=10 if len(sys.argv)==3 or case=='--asan-control' else 3
+            trials=[([],n) for n in range(1,boots+1)]
             if case=='routes':
                 trials=[([route,'direct'],1) for route in ('0123','0','1','2','3','01','23','3210')]
+                trials += [(['2','direct'],n) for n in range(2,11)]
             for runtime in (['system','signed'] if signed else ['system']):
                 env=dict(os.environ)
                 env.pop('W3_SIGNED_WARP',None)
