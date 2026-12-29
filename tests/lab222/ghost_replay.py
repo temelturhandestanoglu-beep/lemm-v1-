@@ -1,5 +1,8 @@
 """Isolated Windows D3D12 replay. No changes to the headers used by the product."""
 from pathlib import Path
+import os
+import hashlib
+import platform
 import re
 import subprocess
 import sys
@@ -111,28 +114,76 @@ def generate(tmp, control=False):
     (tmp/'joint_source.h').write_text('inline constexpr char JointShader[] = R"('+shader+')";\n', encoding='utf8')
 
 
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def main():
     dxbc = Path(sys.argv[1]).resolve()
     out = Path(sys.argv[2]).resolve()
     assert (dxbc/'LemmyGuardDxbc.h').is_file() and (out/'D3D12').is_dir()
+    case = sys.argv[3] if len(sys.argv)>3 else 'current'
+    if case not in ('--asan-control','control','current','asan-current','asan-control','routes'):
+        raise ValueError('unexpected arguments')
+    control = case.endswith('control')
+    asan = 'asan' in case
+    compare = case in ('control','asan-control','current','asan-current') and len(sys.argv)>3
+    signed = Path(os.environ['GHOST_WARP']).resolve() if compare or case=='routes' else None
+    print('W3',case,'filters',task if control else 'candidate',platform.platform(),flush=True)
+    failures=[]
     with tempfile.TemporaryDirectory() as folder:
-        tmp = Path(folder)
-        control=sys.argv[3:]==['--asan-control']
-        if not control and sys.argv[3:]:
-            raise ValueError('unexpected arguments')
-        print('WARP replay under MSVC ASan '+task if control else 'WARP replay candidate',flush=True)
-        generate(tmp, control)
+        tmp=Path(folder)
+        generate(tmp,control)
+        for file in [here/'ghost_replay.cpp',here/'joint503.inc',dxbc/'LemmyGuardDxbc.h',
+                     out/'D3D12/D3D12Core.dll',out/'D3D12/d3d12SDKLayers.dll',*sorted(tmp.glob('*.h*'))]:
+            print('W3 sha256',file.name,digest(file))
         for embedded in [False, True]:
             exe = out/('ghost-replay-dxbc.exe' if embedded else 'ghost-replay.exe')
-            subprocess.run(['cl','/nologo','/std:c++20','/O2','/EHsc','/MT','/utf-8','/DNOMINMAX','/bigobj',
-                            *(['/fsanitize=address','/Zi'] if control else []),
-                            *(['/DLEMMY_GUARD_DXBC'] if embedded else []),
-                            *['/I'+str(p) for p in [tmp, dxbc, root/amd, here]],
-                            str(here/'ghost_replay.cpp'), '/Fe:'+str(exe)], cwd=tmp, check=True)
-            # Three fresh devices/processes per path. Never retry or mask a failure.
-            for trial in range(1,4):
-                print(exe.name, 'cold start', trial, flush=True)
-                subprocess.run([str(exe)], cwd=tmp, check=True, timeout=300)
+            args=['cl','/nologo','/std:c++20','/O2','/EHsc','/MT','/utf-8','/DNOMINMAX','/bigobj',
+                  *(['/fsanitize=address','/Zi'] if asan else []),
+                  *(['/DLEMMY_GUARD_DXBC'] if embedded else []),
+                  *['/I'+str(p) for p in [tmp, dxbc, root/amd, here]],
+                  str(here/'ghost_replay.cpp'), '/Fe:'+str(exe)]
+            print('W3 build',*args,flush=True)
+            subprocess.run(args,cwd=tmp,check=True)
+            if not embedded:
+                # Independent reference generation also works if the first device fails.
+                subprocess.run([exe,'--programs'],cwd=tmp,check=True)
+                print('W3 sha256 reference_dxbc.h',digest(tmp/'reference_dxbc.h'))
+            trials=[([],n) for n in range(1,4)]
+            if case=='routes':
+                trials=[([route,'direct'],1) for route in ('0123','0','1','2','3','01','23','3210')]
+            for runtime in (['system','signed'] if signed else ['system']):
+                env=dict(os.environ)
+                env.pop('W3_SIGNED_WARP',None)
+                if runtime=='signed':
+                    env['W3_SIGNED_WARP']=str(signed)
+                for paths,trial in trials:
+                    key=f"{case} {runtime} {exe.name} cold start {trial} {' '.join(paths) or '0123 sequence'}"
+                    print('W3 START',key,flush=True)
+                    try:
+                        proc=subprocess.run([exe,*paths],cwd=tmp,env=env,stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT,timeout=480)
+                        status=proc.returncode
+                        raw=proc.stdout
+                    except subprocess.TimeoutExpired as error:
+                        status='timeout'
+                        raw=error.stdout or b''
+                    log=raw.decode('utf8','replace')
+                    marker='PASS W3 route probe' if paths else 'PASS WARP independent chain and fallback.'
+                    ok=(status==0 and marker in log and 'DX11 503 packed guide' in log and
+                        'validation=debug layer + GPU-based validation' in log and
+                        (bool(paths) or log.count('d0cff78/61846f32/current bit exact')==6))
+                    for line in log.splitlines():
+                        if line.startswith(('W3 pid=', 'mode=', 'DIFF ', 'PASS ', 'DX11 503', 'WARP diagnostic')) and (
+                            'stage=' not in line or 'frame=0 ' in line and 'mode=3 ' in line):
+                            print(line)
+                    if not ok:
+                        failures.append(key)
+                        print(log[-3200:])
+                    print('W3 END',key,'rc',status,'ok',ok,'log',hashlib.sha256(raw).hexdigest(),flush=True)
+    if failures:
+        raise SystemExit('W3 failed cells: '+repr(failures))
 
 
 if __name__ == '__main__':

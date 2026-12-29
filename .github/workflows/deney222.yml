@@ -61,3 +61,46 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -IB tests/lab222/xefg_scene.py
+
+  w3:
+    runs-on: windows-2022
+    timeout-minutes: 95
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [control, asan-control, current, asan-current, routes]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Microsoft WARP 1.0.23 and DirectX Agility 1.615.1 for Janblade
+        shell: powershell
+        run: |
+          tools\warp214-agility.ps1
+          $zip = Join-Path $env:RUNNER_TEMP 'ghost-warp.zip'
+          $path = Join-Path $env:RUNNER_TEMP 'ghost-warp'
+          curl.exe --fail --silent --show-error --location --retry 4 --output $zip https://www.nuget.org/api/v2/package/Microsoft.Direct3D.WARP/1.0.23
+          if ($LASTEXITCODE -ne 0) { throw 'WARP download' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $path
+          $file = Join-Path $path 'build/native/bin/x64/d3d10warp.dll'
+          $sig = Get-AuthenticodeSignature -LiteralPath $file
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'WARP signature' }
+          Write-Host "Microsoft WARP $((Get-FileHash -LiteralPath $file).Hash)"
+          "GHOST_WARP=$file" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          foreach ($dll in @("$env:WINDIR\System32\d3d10warp.dll", $file)) {
+            Write-Host "W3 $dll version $((Get-Item $dll).VersionInfo.FileVersion) SHA256 $((Get-FileHash $dll).Hash)"
+          }
+      - name: W3 prepare reference filters and embedded shader bytes
+        shell: cmd
+        run: |
+          git fetch --depth=1 --no-tags origin 780a74201156f2295a0f7774d1ee16286f46c2bd d0cff7863364c86dece00a3cd44921d6da5492aa 61846f325a507993dc4e08cc1cfc097a398b3105 || exit /b 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\gen_nr_guard.ps1 -OutputDirectory "%RUNNER_TEMP%\reference" || exit /b 1
+          mkdir "%RUNNER_TEMP%\w3\D3D12" || exit /b 1
+          copy /y "%WARP214_AGILITY_DIR%\*.dll" "%RUNNER_TEMP%\w3\D3D12\" || exit /b 1
+      - name: W3 source and embedded on separate fresh devices with GBV
+        shell: cmd
+        env:
+          WARP214_REQUIRE_GBV: '1'
+        run: |
+          python -X utf8 -IB tests\lab222\ghost_replay.py "%RUNNER_TEMP%\reference" "%RUNNER_TEMP%\w3" ${{ matrix.case }} || exit /b 1

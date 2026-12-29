@@ -30,7 +30,7 @@ def inventory(path):
         if entry['workflow']==path:
             check(entry['digest']==sha, 'workflow changed since inventory')
             jobs.setdefault(entry['job'],[]).append(entry)
-    check(len(jobs)==(15 if path==MAIN else 6), 'incomplete matrix')
+    check(len(jobs)==(15 if path==MAIN else 11), 'incomplete matrix')
     return jobs
 
 

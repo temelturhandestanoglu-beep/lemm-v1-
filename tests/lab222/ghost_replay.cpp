@@ -8,6 +8,7 @@
 #include <bit>
 #include <chrono>
 #include <fstream>
+#include <filesystem>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -339,7 +340,8 @@ void VerifyDepthGuide503(Gpu& g,GhostReplayScene& scene)
     std::puts("DX11 503 packed guide, RGB, alpha, turns, DSV format, cut and synthetic bypass verified");
 }
 
-std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
+// Route probes are additional experiments. Only the complete, original order is acceptance evidence.
+std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode,const std::string& order)
 {
     Before::BoilFilter a(g.device.Get(),true);
     Reviewed::BoilFilter reviewed(g.device.Get(),true);
@@ -353,6 +355,7 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
     time.Init(g);
     // 0..3: A..D, 4: injected allocation failure before joint PSO creation, 5: switches.
     e.injectFailure=mode==4;
+    const bool partial=order.size()!=4;
     const UINT frames=mode<4?25:12;
     for(UINT t=0;t<frames;++t)
     {
@@ -367,7 +370,7 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
         const bool wantJoint=runBoil && runGhost && !e.forceSeparate && !e.injectFailure;
         auto cmd=g.cmd.Get();
         // Exclude initial allocation, cuts, new sizes, interruptions and switches from warm diagnostics.
-        const bool warm=mode<4 && t>=2 && t<=5;
+        const bool warm=!partial && mode<4 && t>=2 && t<=5;
         auto record=[&](auto& pass,UINT i)
         {
             *counts[i]=0;
@@ -387,16 +390,42 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
                 Fail("dispatch count, fallback or actual eligibility");
             snapshots[i].Capture(g,pass,out,runBoil);
         };
-        record(a,0);
-        record(b,1);
-        record(e,2);
-        record(reviewed,3);
+        for(char route:order)
+        {
+            switch(route)
+            {
+            case '0': record(a,0);break;
+            case '1': record(b,1);break;
+            case '2': record(e,2);break;
+            case '3': record(reviewed,3);break;
+            default: Fail("bad path");
+            }
+        }
         Barrier(cmd,f.motion,f.motionState,readState);
         Barrier(cmd,f.colour,f.colourState,readState);
         if(wantJoint)++joinedFrames;
         if(warm){ time.Resolve(g); ++measured; }
         std::printf("replay mode %u frame %u submitting\n",mode,t);
-        g.Run();
+        auto trace=[&](const char* stage) {
+            if(!t || mode==3)
+                std::printf("W3 pid=%lu mode=%u frame=%u paths=%s list=%p queue=%p gen=%llu target=%llu done=%llu stage=%s\n",
+                    GetCurrentProcessId(),mode,t,order.c_str(),static_cast<void*>(cmd),static_cast<void*>(g.queue.Get()),
+                    g.validated,g.value+1,g.fence->GetCompletedValue(),stage);
+        };
+        trace("close");
+        Check(cmd->Close(),"W3 Close");
+        ID3D12CommandList* submittedList[]={cmd};
+        trace("execute");
+        g.queue->ExecuteCommandLists(1,submittedList);
+        trace("signal-wait");
+        g.Wait();
+        trace("validated-fence");
+        ++g.validated;
+        g.Messages();
+        g.uploads.clear();
+        trace("reset");
+        Check(g.allocator->Reset(),"W3 allocator reset");
+        Check(cmd->Reset(g.allocator.Get(),nullptr),"W3 list reset");
         std::printf("replay mode %u frame %u readback\n",mode,t);
         if(warm)time.Collect(g);
         if(runBoil || runGhost)
@@ -408,7 +437,17 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
             reviewed.Submitted(g.queue.Get(),1,lists);
             g.Wait(); // Test fixture releases the list and its readbacks before reuse.
         }
-        for(auto& snap:snapshots)snap.Read(g,f.width,f.height,runGhost);
+        for(char route:order)snapshots[route-'0'].Read(g,f.width,f.height,runGhost);
+        if(partial)
+        {
+            for(char route:order)
+            {
+                const auto& v=snapshots[route-'0'].bytes[0];
+                for(UINT i=0;i<width*height;++i)
+                    if(std::memcmp(v.data()+8*i+6,&scene.nr[4*i+3],2))Fail("probe alpha");
+            }
+            continue;
+        }
         if(!snapshots[0].Equal(snapshots[1],t,"independent"))
             Fail("regression against d0cff78");
         if(!snapshots[3].Equal(snapshots[1],t,"reviewed"))
@@ -453,6 +492,11 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
             changed+=different;
         }
     }
+    if(partial)
+    {
+        std::printf("W3 probe mode=%u paths=%s frames=%u complete\n",mode,order.c_str(),frames);
+        return {};
+    }
     if((mode==0 && changed) || (mode==4 && !e.jointFailed) || (mode==3 && !joinedFrames))
         Fail("incomplete replay");
     if(mode==1)for(auto n:ages)if(!n)Fail("missing timer phase");
@@ -473,26 +517,49 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode)
 }
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
     std::setvbuf(stdout,nullptr,_IONBF,0);
     SetUnhandledExceptionFilter(ReplayFault);
     std::puts("compiling reference shaders");
     Programs();
+    if(argc==2 && std::string(argv[1])=="--programs")return 0;
+    const std::string order=argc>1?argv[1]:"0123";
+    const bool direct=argc>2 && std::string(argv[2])=="direct";
+    if(order.empty() || order.size()>4 || order.find_first_not_of("0123")!=std::string::npos)
+        Fail("invalid path request");
+    for(char c:order)if(order.find(c)!=order.rfind(c))Fail("duplicate path");
+    if(order.size()!=4 && !direct)Fail("partial sequence");
+    const wchar_t* requested=_wgetenv(L"W3_SIGNED_WARP");
+    HMODULE selected=nullptr;
+    if(requested)
+    {
+        if(!std::filesystem::path(requested).is_absolute())Fail("WARP path must be absolute");
+        selected=LoadLibraryExW(requested,nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if(!selected)Fail("cannot load test WARP");
+    }
     std::puts("initializing WARP and GPU validation");
     Gpu g;
     g.Init(true,true);
-    if(!g.gpuBased)Fail("GPU-based validation unavailable");
+    if(!g.gpuBased || !g.debugLayer || !g.info)Fail("GPU-based validation unavailable");
+    wchar_t file[32768]{};
+    auto loaded=GetModuleHandleW(L"d3d10warp.dll");
+    if(!loaded || !GetModuleFileNameW(loaded,file,32768))Fail("identify WARP");
+    if(requested && (loaded!=selected || !std::filesystem::equivalent(requested,file)))Fail("unexpected WARP");
+    std::printf("W3 pid=%lu dll=%ls sdk=%u validation=%s paths=%s direct=%d\n",
+        GetCurrentProcessId(),file,D3D12SDKVersion,g.Mode(),order.c_str(),int(direct));
     GhostReplayScene scene;
     scene.Init(g);
     VerifyDepthGuide503(g,scene);
     std::array<double,3> times[6];
-    for(UINT i=0;i<6;++i)times[i]=Replay(g,scene,i);
-    if(std::isfinite(times[3][2]))
+    if(direct)Replay(g,scene,3,order);
+    else for(UINT i=0;i<6;++i)times[i]=Replay(g,scene,i,order);
+    if(!direct && std::isfinite(times[3][2]))
         std::printf("WARP diagnostic GPU intervals ms, no game or FPS inference. A change=%.5f B change=%.5f "
                     "B-A=%.5f D-C=%.5f E-D=%.5f\n",times[0][1]-times[0][0],times[1][1]-times[1][0],
                     times[1][1]-times[0][1],times[3][1]-times[2][1],times[3][2]-times[3][1]);
     g.Messages();
     if(g.warnings)Fail("D3D12 warning");
-    std::puts("PASS WARP independent chain and fallback. Joint results are experimental only.");
+    if(direct)std::puts("PASS W3 route probe");
+    else std::puts("PASS WARP independent chain and fallback. Joint results are experimental only.");
 }
