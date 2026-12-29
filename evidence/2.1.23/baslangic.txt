@@ -1,0 +1,37 @@
+f7e4da160dd6db77a618a00b6581572adeb66b11
+ana
+origin	https://github.com/temelturhandestanoglu-beep/lemm-v1-.git (fetch)
+origin	https://github.com/temelturhandestanoglu-beep/lemm-v1-.git (push)
+* ana
+  remotes/origin/ana
+63312fbb6eed0e4ce8f803119dc171c88f5ac9be
+work/lemmylevni-2.1.23-hale
+origin	https://github.com/temelturhandestanoglu-beep/lemm-v1-.git (fetch)
+origin	https://github.com/temelturhandestanoglu-beep/lemm-v1-.git (push)
+0	0
+ .github/workflows/blok503.yml          |  50 +++
+ evidence/2.1.22/blocks503/README.md    | 102 +++++
+ evidence/2.1.22/blocks503/cpu.json     | 769 +++++++++++++++++++++++++++++++++
+ evidence/2.1.22/blocks503/silver.json  | 306 +++++++++++++
+ evidence/2.1.22/blocks503/traffic.json |  72 +++
+ evidence/2.1.22/blocks503/warp.json    | 769 +++++++++++++++++++++++++++++++++
+ tests/lab222/blocks503/benchmark.py    |  64 +++
+ tests/lab222/blocks503/cells.hlsl      |  63 +++
+ tests/lab222/blocks503/check.py        |  54 +++
+ tests/lab222/blocks503/dx12.cpp        | 203 +++++++++
+ tests/lab222/blocks503/exact.hlsl      |  12 +
+ tests/lab222/blocks503/oracle.py       | 141 ++++++
+ tests/lab222/blocks503/protocol.md     |   9 +
+ tests/lab222/blocks503/run.py          | 172 ++++++++
+ tests/lab222/blocks503/scenes.py       | 136 ++++++
+ tests/lab222/blocks503/shader.py       |  72 +++
+ tests/lab222/blocks503/silver.py       | 143 ++++++
+ tests/lab222/blocks503/traffic.py      |  91 ++++
+ 18 files changed, 3228 insertions(+)
+f7e4da160dd6db77a618a00b6581572adeb66b11	refs/heads/ana
+9532cdcd5d791e10b106ff6b1c886a3a044bd35a	refs/heads/kaynak/2.1.21
+63312fbb6eed0e4ce8f803119dc171c88f5ac9be	refs/heads/kaynak/2.1.22
+63312fbb6eed0e4ce8f803119dc171c88f5ac9be	refs/heads/work/lemmylevni-2.1.22
+8bb2d7434e5489f8343a2138b3d175406759a7af	refs/heads/work/lemmylevni-2.1.22-503-blok
+0b1cff3282a45e0f8f90eabc622eccd6994e4260	refs/heads/work/lemmylevni-2.1.22-denetim
+63312fbb6eed0e4ce8f803119dc171c88f5ac9be	refs/tags/lemmylevni-2.1.22
