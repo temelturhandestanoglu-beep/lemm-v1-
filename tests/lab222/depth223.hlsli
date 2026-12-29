@@ -1,6 +1,9 @@
 // Diagnostic only. The host can pack registered synthetic Z in F.a because
 // the unchanged production Surface takes alpha only from the real NR answer.
 // Negative F.a marks an explicitly unavailable guide. No other auxiliary data.
+#ifndef SCREEN_RADIUS
+#define SCREEN_RADIUS 18
+#endif
 float3 EdgeLine(int2 p, float3 f, float3 e, bool hdr)
 {
     const float3 Y = float3(.2126,.7152,.0722);
@@ -16,8 +19,8 @@ float3 EdgeLine(int2 p, float3 f, float3 e, bool hdr)
     float3 result=e;
     [loop] for (int j=0; j<8; j++) {
         int2 dir=int2(sign(float2(Ring(j,3))));
-        int2 a=clamp(p+dir*18,0,end);
-        int2 b=clamp(p-dir*18,0,end);
+        int2 a=clamp(p+dir*SCREEN_RADIUS,0,end);
+        int2 b=clamp(p-dir*SCREEN_RADIUS,0,end);
         float4 other=frame.Load(int3(b,0));
         float4 mat=frame.Load(int3(a,0));
         float gap = abs(dot(other.rgb-f,Y));
@@ -49,7 +52,7 @@ float3 EdgeLine(int2 p, float3 f, float3 e, bool hdr)
         }
         if (refs!=2 || continuity==0) continue;
         // A second material on the same ray invalidates the reference.
-        float4 mid=frame.Load(int3(clamp(p+dir*9,0,end),0));
+        float4 mid=frame.Load(int3(clamp(p+dir*(SCREEN_RADIUS/2),0,end),0));
         if (any(abs(mid.rgb-f)>unit*.07) || (depth&&abs(mid.a-z)>.01)) continue;
         result=min(e,max(0.,f+base));
         best=dot(surplus,Y);

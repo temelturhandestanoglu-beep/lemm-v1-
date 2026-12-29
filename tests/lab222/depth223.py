@@ -129,7 +129,11 @@ def report(folder,seed,rev,arm):
                 raise ValueError('unstable render')
             return out
         b=render('old',baseline)
-        k=render('new',shader)
+        # Physical scale is common to all images of this resolution.
+        # Neither the width of the strip nor its grid is available to the shader.
+        radius=(18*f.shape[2]+96)//97
+        meta['radius']=radius
+        k=render('new',f'#define SCREEN_RADIUS {radius}\n'+shader)
         rows=[]
         for i,key in enumerate(keys):
             r=score(c[i],u[i],b[i],k[i],mask[i],d[i])
