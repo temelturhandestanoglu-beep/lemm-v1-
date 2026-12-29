@@ -1,0 +1,72 @@
+{
+  "fixtures": {
+    "full_bytes": 39332432,
+    "pixels": 989872,
+    "variants": {
+      "2": {
+        "writes": 295633,
+        "extra": 33579,
+        "lookups": 820212,
+        "changed": 0,
+        "logical_bytes": 34047152,
+        "saving_pct": 13.4375
+      },
+      "4": {
+        "writes": 223402,
+        "extra": 120676,
+        "lookups": 820212,
+        "changed": 0,
+        "logical_bytes": 34166080,
+        "saving_pct": 13.1351
+      }
+    }
+  },
+  "sloped": {
+    "full_bytes": 39332432,
+    "pixels": 989872,
+    "variants": {
+      "2": {
+        "writes": 989872,
+        "extra": 611760,
+        "lookups": 820212,
+        "changed": 0,
+        "logical_bytes": 44226512,
+        "saving_pct": -12.4429
+      },
+      "4": {
+        "writes": 989872,
+        "extra": 767862,
+        "lookups": 820212,
+        "changed": 0,
+        "logical_bytes": 45475328,
+        "saving_pct": -15.6179
+      }
+    }
+  },
+  "exact_hlsl": {
+    "2": "4aeb340613281c012f601c75941901222d43dd795f2176db77a8d6cc73323b96",
+    "4": "1b87b57e1842786871fe96469aca75afd74d1927b8e8b8b5bbde4829991f7bcd"
+  },
+  "standard_silver": {
+    "full_bytes": 128973696,
+    "pixels": 3276800,
+    "variants": {
+      "2": {
+        "writes": 820208,
+        "extra": 952,
+        "lookups": 2867200,
+        "changed": 0,
+        "logical_bytes": 109328576,
+        "saving_pct": 15.2319
+      },
+      "4": {
+        "writes": 207320,
+        "extra": 2436,
+        "lookups": 2867200,
+        "changed": 0,
+        "logical_bytes": 104437344,
+        "saving_pct": 19.0243
+      }
+    }
+  }
+}
