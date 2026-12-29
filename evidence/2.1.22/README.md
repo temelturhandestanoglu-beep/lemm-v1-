@@ -2,7 +2,7 @@
 
 Taban [2.1.21](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/9532cdcd5d791e10b106ff6b1c886a3a044bd35a). Yalnız `work/lemmylevni-2.1.22` üzerinde test. Kurulum ZIP’i CI doğrulaması içindir. Yayım ve etiket üretilmez.
 
-[Önce oku](#once) · [Kurulum](../../lemmylevni/OKU.md) · [Bilinen sorunlar](#risk) · [Testler ve ölçümler](#tests) · [Kalan işler](#kalan)
+[Sekiz düzeltme](SEKIZ.md) · [Önce oku](#once) · [Kurulum](../../lemmylevni/OKU.md) · [Bilinen sorunlar](#risk) · [Testler ve ölçümler](#tests) · [Kalan işler](#kalan)
 
 <a id="once"></a>
 ## Önce oku
