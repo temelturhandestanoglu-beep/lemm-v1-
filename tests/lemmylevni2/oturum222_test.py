@@ -177,5 +177,25 @@ old_rows, _ = fixture("", logs={**logs, MAIN: header + stamp + gap + logs[MAIN],
                               HOST: logs[HOST].replace("host 32", "host 33"),
                               MZ: record + record.replace("session=6", "session=7")})
 assert not any(r["source"] in (MZ, HOST) for r in old_rows)
+# host.cpp records one Present at 1, 600, 1200... and may append a trailer.
+first = logs[HOST]
+sample = first.splitlines(keepends=True)[-1]
+next_sample = sample.replace("frame 1 presented (1", "frame 600 presented (600")
+trailer = "10:00:07.005 host leaving with 0 after 600 frames\n"
+pipe = "10:00:07.000 pipe closed or malformed request; leaving\n"
+fixture("", logs={HOST: first + next_sample + trailer})
+fixture("", logs={HOST: first + trailer.replace("600", "599")})
+fixture("OT90", logs={HOST: first + trailer})
+fixture("OT90", logs={HOST: first + sample})
+fixture("OT90", logs={HOST: first + next_sample.partition(", menu")[0] + "\n"})
+fixture("OT90", logs={HOST: first + pipe})
+fixture("OT15", logs={HOST: first + next_sample + pipe + trailer.replace("with 0", "with 1")})
+fixture("OT15", logs={HOST: first + first.splitlines(keepends=True)[0].replace("loaded", "missing")})
+fixture("OT15", logs={HOST: first.replace("00000000", "80004005")})
+fixture("", logs={HOST: first.replace("00000000", "087A0001")})  # DXGI_STATUS_OCCLUDED
+for failure in ("frame 2: copy out of the game's frame did not finish", "ResizeBuffers failed 80004005",
+                "cannot reach the game's pipe"):
+    fixture("OT15", logs={HOST: first + "10:00:01.121 " + failure + "\n"})
+fixture("OT90", logs={"OptiScaler.previous.log": header + stamp + fg})
 assert set(ids) == set(api["RULES"])
 print("PASS oturum222", totals, "rules", dict(sorted(ids.items())))

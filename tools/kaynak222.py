@@ -21,11 +21,13 @@ LEAK = "doğrulandı"
 def natural(value):
     if not value.isascii() or not value.isdecimal():
         raise ValueError("negatif, ondalıklı ya da eksik sayaç")
+    if len(value) > 20 or int(value) >= 1 << 64:
+        raise ValueError("sayaç uint64 sınırını aşıyor")
     return int(value)
 
 
 def parse(paths):
-    streams, events = defaultdict(list), defaultdict(list)
+    streams, events, units = defaultdict(list), defaultdict(list), {}
     for path in paths:
         with path.open(encoding="utf-8-sig", newline="") as f:
             reader = csv.DictReader(f)
@@ -52,6 +54,8 @@ def parse(paths):
                 else:
                     if phase not in ("warm", "sample", "settled") or unit not in ("B", "count"):
                         raise ValueError("bilinmeyen aşama veya birim")
+                    if units.setdefault(key + (row["metric"],), unit) != unit:
+                        raise ValueError("aynı seride sayaç birimi değişti")
                     data = streams[key + (row["metric"], unit)]
                     if data and (data[-1][0] >= t or cycle < data[-1][1] or
                                  (phase == "warm" and data[-1][2] != "warm")):
@@ -92,7 +96,7 @@ def ledger(key, rows):
                 raise ValueError("eksik tahsis veya çift bırakma")
             holder, resource, size = live[allocation]
             if op == "alias":
-                if holder in ended or value:
+                if holder != who or holder in ended or value:
                     raise ValueError("geçersiz paylaşım")
                 aliases += 1
             else:
@@ -135,9 +139,15 @@ def measure(key, data, noise):
         return info
     q = len(vals)//4
     a, b, c, d = (median(x) for x in (vals[:q], vals[q:2*q], vals[-2*q:-q], vals[-q:]))
+    info["quartiles"] = [a, b, c, d]
     if b > a and d > c and c >= b:
+        info["trend"] = "iki yarıda artış"
         info["state"] = RISK if d-a >= tol else UNKNOWN
-    elif rows[0][2] == "settled" and (d <= a or max(vals[-2*q:])-min(vals[-2*q:]) <= noise/scale):
+    elif b < c < d and vals[-1] > vals[-q]:
+        # A high initial pool can mask a persistent rise after the first quarter.
+        info["trend"] = "geç artış"
+        info["state"] = RISK if d-b >= tol else UNKNOWN
+    elif rows[0][2] == "settled" and ((d <= a and d <= c) or max(vals[-2*q:])-min(vals[-2*q:]) <= noise/scale):
         info["state"] = CLEAR
     return info
 

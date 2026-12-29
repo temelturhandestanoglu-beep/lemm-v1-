@@ -96,6 +96,20 @@ class TestResource(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.run_rows(heap + records)
 
+    def test_late_growth(self):
+        # A high first sample can conceal the subsequent sustained increase.
+        row = self.run_rows(series([500,500,50,50,80,90,100,110]))[0]
+        self.assertEqual(row["state"], RISK)
+        self.assertEqual(row["trend"], "geç artış")
+        self.assertEqual(self.run_rows(series([500,500,50,50,80,90,90,90]))[0]["state"], UNKNOWN)
+
+    def test_cross_owner_and_units(self):
+        for bad in ([event(0,"alloc",1), event(1,"alias",0,"12")],
+                    series([1]*8)+[series([1]*9)[-1][:10]+["count",1,"","",""]],
+                    [series([2**64])[0]]):
+            with self.assertRaises(ValueError):
+                self.run_rows(bad)
+
     def test_cli(self):
         for data, status in ((series(range(8)), 1), (series([3]*8), 0), (series([1]*7), 2)):
             self.write(data)

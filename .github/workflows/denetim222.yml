@@ -36,7 +36,10 @@ jobs:
           set -euo pipefail
           python3 -IB tests/lemmylevni2/oturum222_test.py
           python3 -IB tests/lemmylevni2/kaynak222_test.py
+          python3 -IB tests/lemmylevni2/uzun222_test.py
+          pwsh -NoProfile -File tests/lemmylevni2/kaynak222_ps_test.ps1 -OutputCsv "$RUNNER_TEMP/ps-kaynak.csv"
           python3 -IB tests/lemmylevni2/denetim_kapi.py
+          python3 -IB tests/lemmylevni2/kesinti222.py
   kapsam:
     if: contains(github.event.head_commit.message, '[tam]')
     runs-on: ubuntu-24.04

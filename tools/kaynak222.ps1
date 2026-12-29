@@ -16,6 +16,8 @@ if ($GamePid -le 0 -or $HelperPid -lt 0 -or $GamePid -eq $HelperPid -or
     $GamePid -eq $PID -or $HelperPid -eq $PID) { throw 'Geçersiz hedef PID' }
 if ($Seconds -lt $WarmSeconds + 8*$Interval) { throw 'Isınmadan sonra en az sekiz örnek gerekli' }
 if (Test-Path -LiteralPath $OutFile) { throw 'Var olan kayıt değiştirilemez' }
+if ($Mode -eq 'off') { $Mode = 'off' }
+$Resolution = $Resolution.ToLowerInvariant()
 $targets = @{'game' = $GamePid}
 if ($HelperPid) {
     $helper = Get-CimInstance Win32_Process -Filter "ProcessId=$HelperPid"
@@ -28,6 +30,9 @@ $birth = @{}
 foreach ($id in $targets.Values) {
     $birth[$id] = (Get-Process -Id $id).StartTime.ToUniversalTime().Ticks
 }
+if ($HelperPid -and $birth[$HelperPid] -lt $birth[$GamePid]) {
+    throw 'Yardımcı oyun sürecinden daha eski'
+}
 $session = [guid]::NewGuid().ToString('N')
 $clock = [Diagnostics.Stopwatch]::StartNew()
 function New-Sample([string]$Name, [string]$Unit, [UInt64]$Value) {
@@ -37,8 +42,8 @@ function New-Sample([string]$Name, [string]$Unit, [UInt64]$Value) {
         value=$Value; owner=''; generation=''; allocation=''
     }
 }
-$gpu = $true
-$reported = $false
+$unavailable = @{}
+$reported = @{}
 $sampleCount = 0
 while ($clock.Elapsed.TotalSeconds -lt $Seconds) {
     $stamp = $clock.ElapsedMilliseconds
@@ -52,7 +57,7 @@ while ($clock.Elapsed.TotalSeconds -lt $Seconds) {
             New-Sample 'handles' 'count' $p.HandleCount
             New-Sample 'threads' 'count' $p.Threads.Count
         )
-        if ($gpu) {
+        if (-not $unavailable[$role]) {
             try {
                 $rows = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -Filter "Name LIKE 'pid_${id}_%'" -OperationTimeoutSec 10
                 foreach ($row in $rows) {
@@ -61,13 +66,13 @@ while ($clock.Elapsed.TotalSeconds -lt $Seconds) {
                     foreach ($counter in 'DedicatedUsage','SharedUsage','LocalUsage','NonLocalUsage') {
                         if ($null -ne $row.$counter) {
                             $sample += New-Sample "$counter.$device" 'B' $row.$counter
-                            $reported = $true
+                            if ($phase -eq 'sample') { $reported[$role] = $true }
                         }
                     }
                 }
             } catch {
-                $gpu = $false
-                Write-Warning 'WDDM süreç sayaçları alınamadı. Eksik GPU verisi sıfır sayılmadı.'
+                $unavailable[$role] = $true
+                Write-Warning "$role WDDM süreç sayaçları alınamadı. Eksik GPU verisi sıfır sayılmadı."
             }
         }
         if ($p.HasExited) { throw 'Örnek alınırken süreç sonlandı' }
@@ -78,6 +83,8 @@ while ($clock.Elapsed.TotalSeconds -lt $Seconds) {
     $left = $Seconds*1000 - $clock.ElapsedMilliseconds
     if ($left -gt 0) { Start-Sleep -Milliseconds ([Math]::Min([long]($Interval*1000),[long]$left)) }
 }
-if (-not $reported) { Write-Warning 'GPU ölçülemedi' }
+foreach ($role in $targets.Keys) {
+    if (-not $reported[$role]) { Write-Warning "$role GPU ölçülemedi" }
+}
 if ($sampleCount -lt 8) { throw 'Yetersiz örnek' }
 Write-Output "$session $sampleCount örnek. GPU işinin tamamlanması için bağımsız kayıt gerekli."

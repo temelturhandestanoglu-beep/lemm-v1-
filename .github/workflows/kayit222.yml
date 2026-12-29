@@ -40,6 +40,30 @@ jobs:
           echo '{}' > "$r/ilk/tur-3-537410/result.json"
           python3 -IB tests/lemmylevni2/denetim_kapi.py "$r/ilk"
           echo 'Özgün kapı bozuk ek dizini görmedi. Bu test yayın onayı vermez.'
+      - name: Aynı tarihsel üç makbuza yeni denetleyici ile uyum kontrolü
+        run: |
+          set -euo pipefail
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git show "$GITHUB_SHA:tools/denetim.py" > tools/test_reader.py
+          python3 -IB - "$RUNNER_TEMP/ilk" <<'PYTHON'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'tools')
+          import test_reader as d
+          sha = '63312fbb6eed0e4ce8f803119dc171c88f5ac9be'
+          if d.git('rev-parse','HEAD') != sha:
+              raise ValueError('wrong product SHA')
+          for i, seed in d.SEEDS.items():
+              receipt = d.validate(Path(sys.argv[1])/f'tur-{i}-{seed}',sha,'kapsamli',i,seed)
+              d.check(str(receipt['workflow'])=='52541181277','foreign receipt')
+          try:
+              d.validate_all(Path(sys.argv[1]),sha,0)
+          except ValueError as exc:
+              d.check('missing or extra scope/seed' in str(exc),str(exc))
+          else:
+              raise ValueError('accepted malformed extra')
+          print('PASS 3 original receipts. Rejected malformed extra.')
+          PYTHON
   onbellek:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

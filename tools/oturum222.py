@@ -34,6 +34,7 @@ RULES = {
     "OT12": ("≥6 artan örnek, ≥60000 ms, ≥32 MiB", "Isınma sonrası sürekli büyüme şüphesi"),
     "OT13": (">50000 µs", "Etkin akışta süre sıçraması"),
     "OT14": ("1 ilk şans istisnası", "Modül istisnası, çıkış doğrulanmadı"),
+    "OT15": ("1 açık yardımcı hatası", "DX9 yardımcı günlüğünde başarısızlık"),
     "OT90": ("1 geçersiz kayıt", "Eksik, tekrarlı veya okunamayan kanıt"),
 }
 
@@ -413,7 +414,7 @@ class Audit:
             begin = 0
             if name == HOST:
                 ids = [(i, int(m[1]), int(m[2])) for i, s in enumerate(lines)
-                       if (m := re.search(r"host (\d+) for game (\d+), OptiScaler\.dll loaded", s))]
+                       if (m := re.search(r"host (\d+) for game (\d+), OptiScaler\.dll (?:loaded|missing)$", s))]
                 games = {g for _, _, g in ids}
                 if not ids:
                     continue
@@ -432,6 +433,7 @@ class Audit:
                     begin, pid, game = ids[-1]
                 session = self.identity.get("session", f"host-{pid}-{begin}")
                 generation = None
+                last_count, next_count = 0, 1
             elif name == PROXY:
                 begin = max([i for i, s in enumerate(lines) if "host 1 starting for window " in s] or [0])
             for i, s in enumerate(lines[begin:], begin+1):
@@ -479,12 +481,33 @@ class Audit:
                         row["phase"] = "unbound"
                     row.update(generation=gen)
                     self.emit(dict(row, event="stage", size=shape))
-                elif name == HOST and (m := re.search(r"frame (\d+) presented .*Present ([0-9a-fA-F]{8})", s)):
-                    self.emit(dict(row, event="present", frame=int(m[1]), state=m[2]))
+                elif name == HOST and re.search(r"frame \d+ presented", s):
+                    m = re.search(r"frame (\d+) presented \((\d+) so far\) at interval \d+, "
+                                  r"Present ([0-9a-fA-F]{8}), menu [01], frame generation [01]$", s)
+                    # host.cpp records successful and failed HRESULTs after the copy, at 1 and every 600.
+                    check(m and int(m[1]) > 0 and int(m[2]) == next_count)
+                    last_count, next_count = next_count, (next_count // 600 + 1) * 600
+                    r = dict(row, event="present", frame=int(m[1]), state=m[3], samples=last_count)
+                    self.emit(r)
+                    if int(m[3], 16) & 0x80000000:
+                        self.alarm("OT15", r, note="Present HRESULT")
                 elif name == HOST and "device lost, Present" in s:
                     self.sample(dict(row, event="device"))
-                elif name == HOST and "host leaving with" in s:
-                    self.emit(dict(row, event="exit_request"))
+                elif name == HOST and any(message in s for message in (
+                        "OptiScaler.dll missing", "cannot reach the game's pipe",
+                        "copy out of the game's frame did not finish", "ResizeBuffers failed")):
+                    r = dict(row, event="bridge_error")
+                    self.emit(r)
+                    self.alarm("OT15", r, note="Yükleme, bağlantı, kopyalama veya boyut değişimi başarısız")
+                elif name == HOST and "host leaving" in s:
+                    m = re.search(r"host leaving with (\d+) after (\d+) frames$", s)
+                    check(m and i == len(lines) and last_count <= int(m[2]) < next_count)
+                    r = dict(row, event="exit_request", state=m[1], samples=int(m[2]))
+                    self.emit(r)
+                    if int(m[1]):
+                        self.alarm("OT15", r, note="Yardımcının bildirdiği kapanış kodu sıfır değil")
+                elif name == HOST and "pipe closed or malformed request; leaving" in s:
+                    check(i < len(lines) and "host leaving with " in lines[i])
                 elif name == PROXY and re.search(r"host (?:[2-9]|[1-9]\d+) starting for window ", s):
                     self.sample(dict(row, event="restart", session=f"proxy-{begin}"))
         self.matched["DX9 çift uçlu QPC anahtarı"] = sum(len(v) == 2 for v in endpoints.values())
@@ -496,7 +519,7 @@ class Audit:
         for name in FILES:
             self.here = dict(source=name, line=1)
             path = folder / name
-            rotated = any(p.name.startswith(name + ".") or
+            rotated = any(p.name == path.stem + ".previous.log" or p.name.startswith(name + ".") or
                           re.fullmatch(re.escape(path.stem)+r"[.-]\d+\.log", p.name) for p in paths)
             if not path.exists():
                 self.status[name] = "yalnız döndürülmüş" if rotated else "yok"

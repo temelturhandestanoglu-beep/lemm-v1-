@@ -43,6 +43,7 @@ Ana günlükteki derleme önekini doğrulamak için ilk komuta `--sha 63312fbb6e
 | OT12 | Isınmadan sonra özel RAM en az altı örnekte kesintisiz artarak en az 60 s içinde en az 32 MiB büyümüş. Bu bir inceleme işaretidir. |
 | OT13 | Etkin çağrı aralığı 50.000 µs üzerinde. Çağrı aralığı, gösterilen kare aralığı veya giriş gecikmesi yerine kullanılamaz. |
 | OT14 | Bağlı ilk şans istisnası. Çıkış kanıtı ayrıca aranır. |
+| OT15 | DX9 yardımcı günlüğünde DLL yükleme, bağlantı, kopya veya boyut değişimi hatası, başarısız Present HRESULT değeri ya da sıfır dışı kapanış bildirimi. Bu son satır işletim sisteminden alınan çıkış kodunun yerini tutmaz. |
 | OT90 | Eksik, çelişkili ya da geçersiz kanıt |
 
 ## İsteğe bağlı bağımsız olaylar
@@ -71,4 +72,6 @@ Her satırda pozitif sayısal `session`, `pid`, aynı açılışın artan `t_ms`
 
 ## Sınama kapsamı
 
-105 sentetik senaryoda beklenen 53 bulgunun 53'ü yakalandı. Bunların 22'si kanıt reddi, 31'i olay alarmıydı. Bu örneklerde yanlış alarm ve kaçan bulgu sayıları sıfırdı. Testler gerçek günlük biçimlerinden oluşturulan örnekleri ve bağımsız olay şemasını birlikte kapsar. İşlem çıkışı, girdisiz ayar kayması, yardımcı sürecin kapanması ve tam özel RAM eğimi için oyun günlükleri tek başına yeterli değildir. Gerçek oyuncu oturumlarında yakalama oranı ölçülmedi.
+İkinci incelemede altı bozuk DX9 örneği ilk okuyucudan geçti. Eksik DLL, sıfır dışı kapanış, başarısız Present, yarım Present, yinelenen Present ve tamamlanamayan kopya. Artık bu kayıtlar reddediliyor. Yardımcı 1, 600, 1200 ve sonraki 600'ün katlarında örnek yazıyor. Kapanış özeti varsa sayaç ve örnek dizisi tutarlı olmalı. `OptiScaler.previous.log` döndürülmüş dosya olarak ayrılıyor.
+
+119 sentetik senaryoda beklenen 64 bulgunun 64'ü yakalandı. Bunların 27'si kanıt reddi, 37'si olay alarmıydı. Bu örneklerde yanlış alarm ve kaçan bulgu sayıları sıfırdı. Testler gerçek günlük biçimlerinden oluşturulan örnekleri ve bağımsız olay şemasını birlikte kapsar. İşlem çıkışı, girdisiz ayar kayması, yardımcı sürecin kapanması ve tam özel RAM eğimi için oyun günlükleri tek başına yeterli değildir. Gerçek oyuncu oturumlarında yakalama oranı ölçülmedi.

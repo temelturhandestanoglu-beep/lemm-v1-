@@ -41,6 +41,22 @@ CASES = [
 QUICK = {'audit_sequence','nr_overlap222','ghost503_runtime','benchmark222'}
 SEEDS = {1:221221, 2:222222, 3:223223}
 
+# CASES also identifies historical receipts. Keep those strings unchanged and
+# separately verify the complete final record and minimum number of records.
+TERMINAL = {
+    'menu_round222': (7, 'Seven provider overrides, independent pass values, three save cycles and shared strength rollback passed'),
+    'status222': (1, 'PASS actual ImGui 308px, 100/175%, keyboard, TR/EN, 50000 publications, 50000 reads, status and saved overrides'),
+    'skin222': (2, 'PASS 1280 skin controls, automatic vs zero, legacy, mask, overrides, SimpleIni reloads'),
+    'dx9_reset222': (1, 'DX9 reset CPU: 4628 checks, 0 failures'),
+    'foveation210': (23, 'AC4: 900 swaps, 135450 current frames retained; cancellation, replacement, errors and 13 fallback checks passed.'),
+    'memory213': (7, 'PASS INT4 readback: 33554449 bytes covered, largest block 65536 bytes, three CNG failures'),
+    'boil_pass222': (3, 'PASS BoilPass: 100000 disabled calls, SR/Present history, setting edits, submission, teardown, errors'),
+    'person222': (6, 'PASS person: 100000 cached probes, 100000 off, missing/empty/unreadable, repair, activation, model and 6275 mask weights'),
+    'age502': (1, 'PASS #502: 80 traces, 40 submitted once, 40 cancelled, 34 hypothetical record-age misses'),
+    'benchmark222': (13, 'PASS same-frame gate, delayed answer, invalid HDR/crop, 0/50/100, drag, stale menu tickets'),
+    'reuse217': (3, 'PASS reuse217: 57344 recordings, 2 uni modes, all 7 periods, 4K motion, crop/guide resets and failed jobs'),
+}
+
 
 def check(ok, message):
     if not ok:
@@ -117,30 +133,53 @@ def validate(folder, sha, mode, phase, seed):
         text=raw.decode('utf8','replace')
         check(digest(raw)==row['sha256'] and expected in text and row['result']=='pass' and
               raw.endswith(b'\n') and not re.search(r'(?im)^(?:(?:TIMEOUT|CANCELLED)\s*$|Traceback|FAIL(?:ED)?\b|SKIP(?:PED)?\b)|\bskipped=\d+|Ran 0 tests',text),name+' invalid log')
+        lines = [s for s in text.splitlines() if s.strip()]
+        if name in TERMINAL or name in ('nr_overlap222', 'ghost503_runtime'):
+            minimum, final = TERMINAL.get(name, (1, expected))
+            check(len(lines) >= minimum and lines[-1] == final and lines.count(final) == 1, name+' incomplete output')
         if name.endswith('/test_measure'):
             ran=re.findall(r'^Ran (\d+) tests in [0-9.]+s$',text,re.M)
-            passed=re.findall(r'^test_(\w+) \(__main__\.Check\.test_\1\) \.\.\. ',text,re.M)
+            # unittest progress on stderr can surround diagnostics on stdout.
+            # Require the literal ok in this test's own block, never a later test's.
+            passed=re.findall(r'^test_(\w+) \(__main__\.Check\.test_\1\) \.\.\. '
+                              r'(?:(?!test_|FAIL|ERROR|skip|expected failure|unexpected success|-{10})[^\n]+\n)*?ok$',text,re.M)
             methods=re.findall(r'^    def test_(\w+)\(self\):',script.read_text(encoding='utf8'),re.M)
             check(len(methods)>=13 and sorted(passed)==sorted(methods) and ran==[str(len(methods))]
-                  and re.search(r'^OK$',text,re.M),name+' partial unittest run')
+                  and len(re.findall(r'^test_',text,re.M))==len(methods) and lines.count('OK')==1,name+' partial unittest run')
         if name=='depth503':
-            check(text.count('age=0')==2 and re.search(r'DX11 normal \S+ age=0 reverse \S+ age=0 wrong \S+ age=3',text),
+            check(text.count('age=0')==2 and re.fullmatch(r'DX11 normal \d+\.\d+ age=0 reverse \d+\.\d+ age=0 '
+                                                         r'wrong \d+\.\d+ age=3 blend=0\.468750',lines[-1]),
                   'incomplete depth trials')
         if name=='menu_routes222':
-            check(f'LEMMY_AUDIT_SEED={seed} 4096 edits, total decision errors=0' in text,'missing menu edits')
+            check(len(lines)>=29 and lines[-1]==f'LEMMY_AUDIT_SEED={seed} 4096 edits, total decision errors=0','missing menu edits')
         if name=='foveation210':
-            check(f'grid audit seed={seed % 2**32}' in text and 'grid regression failures=0' in text and
-                  all(f'grid profiles={n} not_installed=0 missing=0' in text for n in (624,192)),'grid trials')
+            check(f'grid audit seed={seed % 2**32}' in lines and 'grid regression failures=0' in lines and
+                  all(f'missing=0/{n}' in lines for n in (137,141)) and
+                  all(f'grid profiles={n} not_installed=0 missing=0' in lines for n in (624,192)),'grid trials')
         if name=='boil_filter222':
-            check(f'mixed seed={seed % 2**32} recorded=' in text and
-                  all(f'discard={action} ready=1024/1024' in text for action in ('Reset','Release')),
+            # The Python source check can flush before or after the native
+            # subprocesses. The last native check is always the tile replay.
+            source='PASS BoilFilter source, 1000 queue submissions, delayed and rejected signals, ownership and surface checks'
+            native='PASS 1404 full history groups, Filter neighborhood Load 2880 -> 396, E 640 -> 100 per 8x8 group'
+            check(len(lines)>=35 and lines.count(source)==lines.count(native)==1 and
+                  [s for s in lines if s!=source][-1]==native,'incomplete filter replay')
+            mixed=re.findall(rf'^mixed seed={seed % 2**32} recorded=(\d+) repeated=(\d+) '
+                             r'cancelled=(\d+) missed=(\d+) history=(\d+)$',text,re.M)
+            check(len(mixed)==1 and f'filter chain seed={seed % 2**32}' in lines,'missing mixed trial')
+            recorded,repeated,cancelled,missed,history=map(int,mixed[0])
+            check(recorded+missed==4096 and 0<repeated<=3*recorded and 0<cancelled<recorded and
+                  0<history<recorded and missed>0,'invalid mixed counts')
+            check(all(f'discard={action} ready=1024/1024 signals=1024 mask_idle=0 stable_kept=1023' in lines
+                      for action in ('Reset','Release')),
                   'missing discard trials')
         if name=='benchmark222':
-            check('NR omitted=0 intervals=9000 confirmed=9001 usable=1' in text and
-                  'NR omitted=250 intervals=9000 confirmed=37 usable=0' in text,'missing benchmark controls')
+            omitted={0:9001,100:8901,290:8711,301:8700,250:37,-1:9000,-2:9000,-3:9001,-4:9001}
+            check(all(lines.count(f'NR omitted={n} intervals=9000 confirmed={count} usable={int(n==0)}')==1
+                      for n,count in omitted.items()),'missing benchmark controls')
         if name=='audit_sequence':
             counts='valid=512 invalid=3584' if phase==3 else 'valid=64 invalid=448'
-            check(f'phase={phase} seed={seed} {counts}' in text, 'wrong seed or zero trials')
+            check(lines[-1]==f'PASS source audit phase={phase} seed={seed} {counts}' and
+                  text.count('PASS source audit')==1, 'wrong seed or zero trials')
     return data
 
 

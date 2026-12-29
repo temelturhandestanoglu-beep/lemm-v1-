@@ -2,6 +2,7 @@
 import argparse
 import copy
 import os
+import re
 import shutil
 import json
 import sys
@@ -97,17 +98,33 @@ if args.folder:
                              dict(results=[dict(r,result='skipped') for r in data['results']])):
                 receipt.write_text(json.dumps(dict(data,**mutation)))
                 refuse(d.validate,folder,*options)
-            if phase==3:
-                for test,fake in [('depth503','age=3 blend=0.468750'),('benchmark222',d.CASES[13][2]),
-                                  ('test_measure','\nOK\n'),('test_measure','Ran 13 tests in 1.00s\nOK\n')]:
-                    copy_data=copy.deepcopy(data)
-                    row=next(r for r in copy_data['results'] if Path(r['name']).name==test)
-                    raw=fake.encode()
-                    (folder/(test+'.log')).write_bytes(raw)
-                    row['sha256']=d.digest(raw)
-                    receipt.write_text(json.dumps(copy_data))
-                    refuse(d.validate,folder,*options)
-                    (folder/(test+'.log')).write_bytes((origin/(test+'.log')).read_bytes())
+            # Recompute the receipt digest so the test exercises the content
+            # check even for a validly hashed, newline-terminated partial log.
+            def original(test):
+                return (origin/(test+'.log')).read_bytes()
+
+            fake_logs=[('audit_sequence',re.sub(rb'invalid=(\d+)',rb'invalid=\g<1>0',original('audit_sequence'),count=1))]
+            if phase==1:
+                fake_logs.append(('menu_round222',original('menu_round222').splitlines(keepends=True)[0]))
+            elif phase==2:
+                fake_logs.extend([
+                    ('memory213',b''.join(original('memory213').splitlines(keepends=True)[:-1])),
+                    ('boil_filter222',re.sub(rb'mixed seed=(\d+) recorded=\d+',rb'mixed seed=\1 recorded=0',
+                                             original('boil_filter222'),count=1))])
+            elif phase==3:
+                fake_logs.extend([('depth503',b'age=3 blend=0.468750'),('benchmark222',d.CASES[13][2].encode()),
+                                  ('test_measure',b'\nOK\n'),('test_measure',b'Ran 13 tests in 1.00s\nOK\n')])
+                for status in (b'skipped',b'FAIL'):
+                    fake_logs.append(('test_measure', original('test_measure').replace(b'... ok\n',b'... '+status+b'\n',1)))
+            for test,raw in fake_logs:
+                d.check(raw!=original(test),'negative control unchanged: '+test)
+                copy_data=copy.deepcopy(data)
+                row=next(r for r in copy_data['results'] if Path(r['name']).name==test)
+                (folder/(test+'.log')).write_bytes(raw)
+                row['sha256']=d.digest(raw)
+                receipt.write_text(json.dumps(copy_data))
+                refuse(d.validate,folder,*options)
+                (folder/(test+'.log')).write_bytes(original(test))
             receipt.write_text(json.dumps(data))
             for marker in ('TIMEOUT','CANCELLED','FAILED'):
                 raw=(origin/'audit_sequence.log').read_bytes()+marker.encode()+b'\n'
