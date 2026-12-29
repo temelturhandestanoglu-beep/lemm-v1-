@@ -75,7 +75,7 @@ def _age(y, x, z, mv, previous, step, limit, count):
     return age
 
 
-def simulate(frames, step, stats=None):
+def simulate(frames, step, stats=None, *, truncate=False):
     """Return N x H x W x 4 FP16. Optional counters accumulate across clips."""
     if step not in (1, 2, 4):
         raise ValueError('unsupported step')
@@ -118,7 +118,14 @@ def simulate(frames, step, stats=None):
         before = answer[apply, :3].astype(np.float32)
         src = original[apply, :3].astype(np.float32)
         weight = age[apply, None].astype(np.float32) * .15625
-        image[apply, :3] = before + weight * (src - before)
+        rgb = before + weight * (src - before)
+        rounded = rgb.astype(np.float16)
+        if truncate:
+            # Alternate conversion for typed UAV stores. Keep the original
+            # nearest-even calculation available as a separate control.
+            up = np.abs(rounded.astype(np.float32)) > np.abs(rgb)
+            rounded[up] = np.nextafter(rounded[up], np.float16(0))
+        image[apply, :3] = rounded
         images.append(image)
     if stats is not None:
         for key, value in count.items():
