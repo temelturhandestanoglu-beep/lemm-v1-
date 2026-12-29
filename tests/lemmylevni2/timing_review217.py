@@ -3553,9 +3553,13 @@ REVIEW_223 = {
         (53, 65, b''),
         (71, 72, b'    _backend = ImGui_ImplOpenGL3_Init(GlslVersion());\n'),
     ]),
-    'OptiScaler/Config.cpp': ('caf948b54f5489e140ce1392a1bfa2a0066168f3', 'c07cad14e65d76d863442b219c320e724ef9f0d6', [
+    'OptiScaler/Config.cpp': ('caf948b54f5489e140ce1392a1bfa2a0066168f3', '99ff966a90cd8d4573a5be728ec506af519d6859', [
+        (45, 47, b'    std::istringstream iss(str);\n    return (iss >> value) && iss.eof();\n'),
         (766, 767, b'            if (sade || extrapolation)\n            {\n'),
         (772, 773, b''),
+        (1430, 1431, b'    return std::to_string(value.value());\n'),
+        (1742, 1744, b'        ini.SetValue("Framerate", "FramerateLimit",\n                     GetFloatValue(Instance()->FramerateLimit.value_for_config()).c_str());\n'),
+        (2064, 2065, b'        ini.SetValue("DlssNr", "LemmyLookStrength", GetFloatValue(Instance()->LemmyLookStrength.value_as_chosen()).c_str());\n'),
         (2144, 2146, b'#define MZR_F(name, def, lo, hi, group, label, member, help)                                                           \\\n    ini.SetValue("DlssNr", #name, GetFloatValue(Instance()->name.value_for_config()).c_str());\n'),
         (2154, 2156, b'        // Pass memory: older versions can read the currently selected strength, including an explicit 2.00.\n        if (MochizukiRenoSadeStrength.has_value() && MochizukiRenoExtrapolationStrength.has_value())\n'),
         (2157, 2170, b'            ini.SetValue("DlssNr", "MochizukiRenoSadeStrength",\n                         GetFloatValue(MochizukiRenoSadeStrength.value_as_chosen()).c_str());\n            ini.SetValue("DlssNr", "MochizukiRenoExtrapolationStrength",\n                         GetFloatValue(MochizukiRenoExtrapolationStrength.value_as_chosen()).c_str());\n            ini.SetValue("DlssNr", "MochizukiRenoFastStrength",\n                         GetFloatValue(MochizukiRenoFastStrength.value_as_chosen()).c_str());\n        }\n        else\n        {\n            ini.Delete("DlssNr", "MochizukiRenoSadeStrength", false);\n            ini.Delete("DlssNr", "MochizukiRenoExtrapolationStrength", false);\n        }\n        // End pass memory\n'),

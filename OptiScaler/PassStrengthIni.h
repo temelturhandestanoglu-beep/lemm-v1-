@@ -16,10 +16,10 @@ constexpr bool Applies(std::string_view key)
            key == "MochizukiRenoExtrapolationStrength";
 }
 
-inline std::optional<float> Parse(std::string text)
+inline std::optional<float> Parse(std::string text, bool fpsLimit = false)
 {
-    // Legacy std::to_string could emit a comma. There is no thousands grouping for a 1..3
-    // strength. Accept one decimal point or comma, never a mixed or repeated separator.
+    // Legacy std::to_string could emit a comma. These INI values have no digit grouping.
+    // Accept one decimal point or comma, never a mixed or repeated separator.
     if (const auto comma = text.find(','); comma != std::string::npos)
         text[comma] = '.';
 
@@ -39,7 +39,32 @@ inline std::optional<float> Parse(std::string text)
         (std::bit_cast<uint32_t>(value) & 0x7f800000u) == 0x7f800000u)
         return std::nullopt;
 
+    // FrameLimit converts microseconds to uint64_t before clamping. Zero disables the limit.
+    constexpr float overflowBoundary = 1'000'000.f * 0x1p-64f;
+    if (fpsLimit && (value < 0.f || (value > 0.f && value <= overflowBoundary)))
+        return std::nullopt;
+
     return value;
+}
+
+inline bool TryParse(const std::string& text, float& value)
+{
+    if (const auto number = Parse(text))
+    {
+        value = *number;
+        return true;
+    }
+    return false;
+}
+
+// Match the six fractional digits used by the old writer, without inheriting LC_NUMERIC.
+inline std::string Fixed(float value)
+{
+    if ((std::bit_cast<uint32_t>(value) & 0x7f800000u) == 0x7f800000u)
+        return "auto";
+    char text[64];
+    const auto result = std::to_chars(text, text + sizeof(text), value, std::chars_format::fixed, 6);
+    return result.ec == std::errc {} ? std::string(text, result.ptr) : "auto";
 }
 
 // Loading a partial profile fills the missing side from the old shared value, and restoring
@@ -60,7 +85,8 @@ template <class Ini>
 void SetValue(const char* section, const char* key, Ini& ini, std::optional<float> chosen)
 {
     const auto old = ini.GetValue(section, key, nullptr);
-    if (chosen == (old ? Parse(old) : std::nullopt))
+    const bool fpsLimit = std::string_view(key) == "FramerateLimit";
+    if (chosen == (old ? Parse(old, fpsLimit) : std::nullopt))
         return; // No edit: preserve spelling, including an old comma, explicit default or absent key.
 
     if (!chosen)
