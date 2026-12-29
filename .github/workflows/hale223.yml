@@ -33,6 +33,7 @@ jobs:
           python3 -IB tests/lab222/locale223.py --all
           python3 -IB tests/lab222/fg_window223.py --out "$RUNNER_TEMP/fg"
           python3 -B tests/lab222/grid223.py
+          python3 -B tests/lab222/grid_budget223.py
           python3 -IB tests/lemmylevni2/oturum222_test.py
           python3 -IB tests/lemmylevni2/kaynak222_test.py
           python3 -IB tests/lemmylevni2/uzun222_test.py

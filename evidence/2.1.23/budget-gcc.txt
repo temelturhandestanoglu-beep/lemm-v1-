@@ -1,0 +1,49 @@
+PASS actual host/API vote, frozen controls, current sources, disabled/resize, five allocation faults and recovery
+grid audit seed=222
+grid profiles=624 not_installed=0 missing=0
+grid profiles=192 not_installed=0 missing=0
+model scenario=0 wrong=4 requests=100000 accepted=100000 missing=0 reason=ready launches=2 installed=1
+model scenario=1 wrong=2 requests=100000 accepted=99998 missing=2 reason=single_queue launches=1 installed=1
+model scenario=2 wrong=2 requests=100000 accepted=100000 missing=0 reason=previous_refusal launches=1 installed=1
+PASS game step/subrect DRS 0/1/2 and legacy aspect guard
+PASS independent grid/model holds: 100000 fresh frames, 2 initial queries, two recoveries
+PASS 256 seeded profile/model/guide/cancellation sequences, fresh transient inputs=25450
+grid cancellation after jitter change lost=0/272
+grid temporal start lost=0/408
+jitter mv=16 change=0 lost=0/136
+jitter mv=16 change=68 lost=0/136
+jitter mv=34 change=0 lost=0/136
+jitter mv=34 change=68 lost=0/136
+grid regression failures=0
+missing=0/137
+missing=0/141
+CoD2 typed RG32F: 276 fresh old-grid frames, 2 switches, no missing results (builder replay)
+BGRA8: 100 swaps, 7100 retained frames, format and unknown budget vetoes
+Frame-aware grid: settings, output and motion refused, fresh fallback, OOM/VRAM/lock recovery, final model installed
+AC4: 900 swaps, 135450 current frames retained; cancellation, replacement, errors and 13 fallback checks passed.
+grid_budget223 g++ runtime 2e2476198e5a5c08af7a90fe930523f8c7913d7290cb8b6cd1fd2aa6577bef84
+grid_budget223 g++ fixture 6187f50a211ee337c7bcc302fa1254e45c7a356a946e91212213b7395cc558bc
+grid_budget223 g++ binary c94a034fd82e88628584d0fe71f4f807be14240d3357eaf29228f8e482b9df98
+motion=34 old_model=1542688768 target_model=1296695296 buffers=102629376 margin=67108864 warp=25657344 unwarp=20428800 direct=1466433536 optional=1512519680 bytes
+motion=34 drs=0 optional admitted=3 held=5 fresh=544 missing=0 drains=0 waits=0
+motion=34 drs=1 optional admitted=3 held=5 fresh=544 missing=0 drains=0 waits=0
+motion=34 drs=0 direct case=one_byte_short direct_missing=67 active_at_67=0 launches_at_67=0 drains=2 waits=2 retry_ms=10000 frame68=0 first_recovered_id=70
+motion=34 drs=0 direct case=exact direct_missing=67 active_at_67=0 launches_at_67=1 drains=0 waits=0 retry_ms=0 frame68=68 first_recovered_id=68
+motion=34 drs=0 direct case=unknown direct_missing=67 active_at_67=0 launches_at_67=1 drains=0 waits=0 retry_ms=0 frame68=68 first_recovered_id=68
+motion=34 drs=0 direct case=larger_measurement direct_missing=67 active_at_67=0 launches_at_67=0 drains=2 waits=2 retry_ms=10000 frame68=0 first_recovered_id=70
+motion=34 drs=1 direct case=one_byte_short direct_missing=67 active_at_67=0 launches_at_67=0 drains=2 waits=2 retry_ms=10000 frame68=0 first_recovered_id=70
+motion=34 drs=1 direct case=exact direct_missing=67 active_at_67=0 launches_at_67=1 drains=0 waits=0 retry_ms=0 frame68=68 first_recovered_id=68
+motion=34 drs=1 direct case=unknown direct_missing=67 active_at_67=0 launches_at_67=1 drains=0 waits=0 retry_ms=0 frame68=68 first_recovered_id=68
+motion=34 drs=1 direct case=larger_measurement direct_missing=67 active_at_67=0 launches_at_67=0 drains=2 waits=2 retry_ms=10000 frame68=0 first_recovered_id=70
+motion=16 old_model=1542688768 target_model=1296695296 buffers=102629376 margin=67108864 warp=42762240 unwarp=20428800 direct=1466433536 optional=1529624576 bytes
+motion=16 drs=0 optional admitted=3 held=5 fresh=544 missing=0 drains=0 waits=0
+motion=16 drs=1 optional admitted=3 held=5 fresh=544 missing=0 drains=0 waits=0
+motion=16 drs=0 direct case=one_byte_short direct_missing=67 active_at_67=0 launches_at_67=0 drains=2 waits=2 retry_ms=10000 frame68=0 first_recovered_id=70
+motion=16 drs=0 direct case=exact direct_missing=67 active_at_67=0 launches_at_67=1 drains=0 waits=0 retry_ms=0 frame68=68 first_recovered_id=68
+motion=16 drs=0 direct case=unknown direct_missing=67 active_at_67=0 launches_at_67=1 drains=0 waits=0 retry_ms=0 frame68=68 first_recovered_id=68
+motion=16 drs=0 direct case=larger_measurement direct_missing=67 active_at_67=0 launches_at_67=0 drains=2 waits=2 retry_ms=10000 frame68=0 first_recovered_id=70
+motion=16 drs=1 direct case=one_byte_short direct_missing=67 active_at_67=0 launches_at_67=0 drains=2 waits=2 retry_ms=10000 frame68=0 first_recovered_id=70
+motion=16 drs=1 direct case=exact direct_missing=67 active_at_67=0 launches_at_67=1 drains=0 waits=0 retry_ms=0 frame68=68 first_recovered_id=68
+motion=16 drs=1 direct case=unknown direct_missing=67 active_at_67=0 launches_at_67=1 drains=0 waits=0 retry_ms=0 frame68=68 first_recovered_id=68
+motion=16 drs=1 direct case=larger_measurement direct_missing=67 active_at_67=0 launches_at_67=0 drains=2 waits=2 retry_ms=10000 frame68=0 first_recovered_id=70
+PASS grid budget boundaries, observed size override, direct pressure and optional retention
