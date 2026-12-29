@@ -1,0 +1,108 @@
+{
+  "original": "753223348714ccb512495592399cbfa488defd79946e421a800558e010a20b63",
+  "trial": "4ebfb22b77fc056c7f822276f3cc0caa01da74866b507f83e511594e5185cca7",
+  "header": "1f56da47172d2532a9c198fc67e7d05cb0a68ddc2d5bea3bac1ce87f6063de1e",
+  "seed": 792319,
+  "repeats": 2,
+  "binary": "5b4b43edad05949fc2296a6c7d78d1ee6f61e4d6b78429e787789bb72c91cc2c",
+  "scenes": {
+    "inclined": {
+      "center": 51,
+      "slope": 0.278624184397662,
+      "rgb": [
+        [
+          52,
+          62,
+          72
+        ],
+        [
+          162,
+          203,
+          215
+        ]
+      ],
+      "edit512": [
+        [
+          11,
+          14,
+          5
+        ],
+        [
+          12,
+          7,
+          12
+        ]
+      ],
+      "stand_in": "972d380f398932639800180d1e0de712501d955923eb64ccb2289b32704cc16b",
+      "input": "072ee328fdfb83806bcacfb81b641a6758dcf426baecf62b78a507a616e4c128",
+      "spv": "a9f82ac98965543658bceeef875371148945a6308a8556575f74019448a4cf73",
+      "capped": "417d8e830c00011da84a6eeffea59d13e8704d7c450fceadc22be628e35566a1"
+    },
+    "reversed": {
+      "center": 76,
+      "slope": -0.3293334722649391,
+      "rgb": [
+        [
+          32,
+          31,
+          67
+        ],
+        [
+          187,
+          196,
+          204
+        ]
+      ],
+      "edit512": [
+        [
+          7,
+          9,
+          10
+        ],
+        [
+          14,
+          11,
+          15
+        ]
+      ],
+      "stand_in": "aff276068518a4d167b02c9d5815f1a212084fdccff10f195bb5a509a9c0cee2",
+      "input": "7a6efaf50054b29ec5ff1618393870a4db1f4b3fd72bbecf678264bbd2d9c16b",
+      "spv": "1c7e522f0d403b043e678042f240ef49a320f42da5c64a1236e1178cf4a0de04",
+      "capped": "269403bfc90aa280902274ab9ded10bf5ba705c86779569832509628fa5f57ff"
+    },
+    "curved": {
+      "center": 69,
+      "slope": 0.45200021951150177,
+      "rgb": [
+        [
+          38,
+          55,
+          40
+        ],
+        [
+          205,
+          175,
+          192
+        ]
+      ],
+      "edit512": [
+        [
+          12,
+          9,
+          8
+        ],
+        [
+          11,
+          12,
+          7
+        ]
+      ],
+      "stand_in": "cf6e03bdaa2a9cbb4c8a56d9abdf06a6b9851bd83a3c3fba262e1f5fbf68ec0b",
+      "input": "6772415236d2d2238f978f2c93553e180bb67fa6f7febb33f4e287deded912a0",
+      "spv": "36153cc909c1e2fd6c640d34c3ab3985ccb16903e93dda36e64fd4c7ffb1d9e1",
+      "capped": "63a84a425eecf19e9b8ec5249a7956cedcaa68b48a7f7a4322f0ba70ca8a8c9e"
+    }
+  },
+  "tool": "720153e9b09e2bef1f54b2ab612051f34643890f71fd1554e36d675881ff5f18",
+  "csv": "00df875ccab3610ef21d116996728e079e542fcf85a5d23cbfe52c3991d783f6"
+}

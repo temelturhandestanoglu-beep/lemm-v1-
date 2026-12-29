@@ -1,0 +1,2 @@
+# Preserve default CSV record endings for the SHA-256 checks in this directory.
+*.csv -text whitespace=cr-at-eol

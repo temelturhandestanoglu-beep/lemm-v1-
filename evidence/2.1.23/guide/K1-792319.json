@@ -1,0 +1,339 @@
+{
+  "seed": 792319,
+  "arm": "K1",
+  "source": "63312fbb6eed0e4ce8f803119dc171c88f5ac9be",
+  "test": "01f723f84ffe9079c4b80347ed8f8079d3e25fe75f5442b38f20a37a56470847",
+  "guide": {
+    "rejected_bad_guides": 7,
+    "reverse_equal": true,
+    "reduced_grid_difference": 0,
+    "matched_color_depth_effect": 975
+  },
+  "RGB": {
+    "inputs": "3e9c51931f8c8e0a21639d879ad0f86fc4a28c0fb67c63bff5d7cad7a73b3ed6",
+    "target": "ab68cf62976d75fcb68a552e84501e3a2f81bce9ccce242f13a77d7f3755e338",
+    "mask": "936ac11870d5f3fac9c3ca826acf3616be49f75c57c5c9d7622a461d7f84f580",
+    "frames": 767,
+    "old": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        97,
+        65
+      ],
+      "shape": [
+        767,
+        65,
+        97,
+        4
+      ],
+      "store": "RGBA32F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "8f20b9717ec8010a638e04ed5769a650bca546ae92ff4fbc834924c8f2ec7fd7"
+    },
+    "radius": 18,
+    "new": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        97,
+        65
+      ],
+      "shape": [
+        767,
+        65,
+        97,
+        4
+      ],
+      "store": "RGBA32F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "280e8a4ec6a9aa5ba8eccf448b1fbf0768db0b4c36d7d7b213384446d0f56d92",
+      "spirv_sha256": "96616414aac2abbede19e96660bccbc95145e0f711faf862539029c4ed01b56e",
+      "output_sha256": "f197649077ba27708131abe026c2534d2918da249b2b243bfe9a593804b06912"
+    },
+    "positives": 745,
+    "accepted": 546,
+    "nonpositive_failures": [
+      "sun",
+      "bloom"
+    ],
+    "worst": [
+      "straight-1-0-0-0-1-1",
+      0.0,
+      0.0
+    ],
+    "dark": 10,
+    "spill": 2,
+    "verdict": "KALDI",
+    "twins": [
+      [
+        "same-input-band",
+        0,
+        0.0
+      ],
+      [
+        "same-input-light",
+        1,
+        null
+      ]
+    ]
+  },
+  "Z": {
+    "inputs": "36f99a6dec1c42302ddba39c368a97680f421fb1ab5bfa0966c16c48ef2dc1bd",
+    "target": "ab68cf62976d75fcb68a552e84501e3a2f81bce9ccce242f13a77d7f3755e338",
+    "mask": "936ac11870d5f3fac9c3ca826acf3616be49f75c57c5c9d7622a461d7f84f580",
+    "frames": 767,
+    "old": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        97,
+        65
+      ],
+      "shape": [
+        767,
+        65,
+        97,
+        4
+      ],
+      "store": "RGBA32F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "8f20b9717ec8010a638e04ed5769a650bca546ae92ff4fbc834924c8f2ec7fd7"
+    },
+    "radius": 18,
+    "new": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        97,
+        65
+      ],
+      "shape": [
+        767,
+        65,
+        97,
+        4
+      ],
+      "store": "RGBA32F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "280e8a4ec6a9aa5ba8eccf448b1fbf0768db0b4c36d7d7b213384446d0f56d92",
+      "spirv_sha256": "96616414aac2abbede19e96660bccbc95145e0f711faf862539029c4ed01b56e",
+      "output_sha256": "94a3c4c9dd47b427216f5e3deff3df6a78dd1c9f2524f280485f33b902fdbc61"
+    },
+    "positives": 745,
+    "accepted": 546,
+    "nonpositive_failures": [],
+    "worst": [
+      "straight-1-0-0-0-1-1",
+      0.0,
+      0.0
+    ],
+    "dark": 8,
+    "spill": 0,
+    "verdict": "KALDI",
+    "twins": [
+      [
+        "same-input-band",
+        0,
+        0.0
+      ],
+      [
+        "same-input-light",
+        1,
+        null
+      ]
+    ]
+  },
+  "97x65": {
+    "inputs": "0434ae75d3f27c952965381d3e3c367145a63b85791070efe40f66c9f416cf8e",
+    "target": "29aea2f1659fbe04e9ca51e42008df3c778582cad132e7685fb30e97c8d3e89d",
+    "mask": "61dc025ab938f4cd208fac13cb8e9fc09a6b41f50768c88518e42522cb371f50",
+    "frames": 32,
+    "old": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        97,
+        65
+      ],
+      "shape": [
+        32,
+        65,
+        97,
+        4
+      ],
+      "store": "RGBA32F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "63a031d6aba9d73bdc7b8dbcd543eb1988f518c4afbbb87e27cc28fc3fa53975"
+    },
+    "radius": 18,
+    "new": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        97,
+        65
+      ],
+      "shape": [
+        32,
+        65,
+        97,
+        4
+      ],
+      "store": "RGBA32F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "280e8a4ec6a9aa5ba8eccf448b1fbf0768db0b4c36d7d7b213384446d0f56d92",
+      "spirv_sha256": "96616414aac2abbede19e96660bccbc95145e0f711faf862539029c4ed01b56e",
+      "output_sha256": "29aea2f1659fbe04e9ca51e42008df3c778582cad132e7685fb30e97c8d3e89d"
+    },
+    "positives": 32,
+    "accepted": 32,
+    "nonpositive_failures": [],
+    "worst": [
+      "internal-1-0",
+      100.0,
+      100.0
+    ],
+    "dark": 0,
+    "spill": 0,
+    "verdict": "GEÇTİ"
+  },
+  "145x97": {
+    "inputs": "72ef2587f7ceb4d9cf6708e76416c0299cd799750d38d9b7a8855769a75cee5e",
+    "target": "c6d82751873cc599057927f745f4085c5adc6aae96ce36a28fa49bfa0f323d2b",
+    "mask": "2efefd5bca8a552f3cf1aba38bae9b568452a2207941ec62ff730f07b5592d38",
+    "frames": 32,
+    "old": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        145,
+        97
+      ],
+      "shape": [
+        32,
+        97,
+        145,
+        4
+      ],
+      "store": "RGBA32F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "3ab6cb37156325057b6b1042cc492905bca9e70779d126436f742821d5da37ee"
+    },
+    "radius": 27,
+    "new": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        145,
+        97
+      ],
+      "shape": [
+        32,
+        97,
+        145,
+        4
+      ],
+      "store": "RGBA32F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "dd844621b2a204932a40975ebf1f633d3614dcb303e5edde58037e6b8883a55d",
+      "spirv_sha256": "fcf524041a92d1782a82343d49d3f3c2c14decaa10034df76f9b1dd3b56fb49f",
+      "output_sha256": "c6d82751873cc599057927f745f4085c5adc6aae96ce36a28fa49bfa0f323d2b"
+    },
+    "positives": 32,
+    "accepted": 32,
+    "nonpositive_failures": [],
+    "worst": [
+      "internal-1-0",
+      100.0,
+      100.0
+    ],
+    "dark": 0,
+    "spill": 0,
+    "verdict": "GEÇTİ"
+  },
+  "194x130": {
+    "inputs": "fd9dea8c60d6543daa7853e483cf84c3e57bdf8d4cb6e5a47abd7458f6a31fb1",
+    "target": "1170bc8ecf956e0a75c981f832f86b9c71cd7dd3f3852c5714cc11f144fdbc82",
+    "mask": "1ebdba8af30f1c47046c256da59f5d7e6ea958edce4853dae4e58f1f174c73bf",
+    "frames": 32,
+    "old": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        194,
+        130
+      ],
+      "shape": [
+        32,
+        130,
+        194,
+        4
+      ],
+      "store": "RGBA32F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "d95e175389828e29c6a2da52b65907f27803e78100c417c15b3ec124f32da560",
+      "spirv_sha256": "b92a143d1d5fbca4e79d269f9534995ca8eb981a5f202276c2ef189f444409da",
+      "output_sha256": "5faa493b03af5ea8615792ba677b8916656ab432c738dd4f7cec74f26c78ca7f"
+    },
+    "radius": 36,
+    "new": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        194,
+        130
+      ],
+      "shape": [
+        32,
+        130,
+        194,
+        4
+      ],
+      "store": "RGBA32F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "e945d36902b3c526e296e6c9d60e0d900f45461eedccbb6c2218766fd3f3ef54",
+      "spirv_sha256": "3b58f01a2cb5c949809344792d89f54282edbf65c42c6bb2da416a26942bc406",
+      "output_sha256": "1170bc8ecf956e0a75c981f832f86b9c71cd7dd3f3852c5714cc11f144fdbc82"
+    },
+    "positives": 32,
+    "accepted": 32,
+    "nonpositive_failures": [],
+    "worst": [
+      "internal-1-0",
+      100.0,
+      100.0
+    ],
+    "dark": 0,
+    "spill": 0,
+    "verdict": "GEÇTİ"
+  }
+}

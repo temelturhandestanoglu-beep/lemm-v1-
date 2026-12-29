@@ -1,0 +1,134 @@
+{
+  "source": "63312fbb6eed0e4ce8f803119dc171c88f5ac9be",
+  "tool": "871995c81a44a898bc0c23b71d995c681688ab7f517a5a6a1bf416a05bd07f47",
+  "repeats": 2,
+  "comparison": "fresh unmodified host vs reset capture. Exact slot IDs, network inputs, source and decoded RGB",
+  "binary": {
+    "plain": "d8b9f215a7b63e39e13c779003b2ef3a7f3156a3183bbda21bad6f1a83567873",
+    "tap": "dfa1a67927c31515c4b7303eceeaea7977e637d9bea0fdcf1487e71e85019ca0",
+    "probe.cpp": "8b3a390e959c7c75845b1fb5026727e5497f6afb0da606ecc85834f099d00c3b",
+    "clean.spv": "1817ea732101125b41098e08b2c7bb17325ea72dc964f25a1c7b35cb3fc3e45e",
+    "strips.spv": "49b773e0913ec00a259e3ada66daf477f40dbbdff8a0fcd84b3566ac7c6b69c3",
+    "renodx_debug.spv": "67f7d750586a16b18566b68522ae8abbb73410379ec2d93d03cf4d899dd83c4a",
+    "renodx_il.spv": "5b6308c9ba5e3b67781ad6774dc88cfb038a50590e5a0ed1c891045a303fb52f",
+    "renodx_il0.spv": "7cc53a40d40cf638a4bda714395e673b2f72786c778dd3fc8ff00a0a02a87a48",
+    "renodx_il0_ga.spv": "01e71b66892b4a162440635b1673ae57d78baf93d7df92b303826aee601eb734",
+    "renodx_il_ga.spv": "e9c51a666c2cfe7e243a5a226f5b6f2400e6ec1f54e4f6c25bc550e2c9ef5bb7",
+    "renodx_il_mv.spv": "201bd7158817c8bc6eba84d51b4d7efd8d49c10608c5cba2a5b4b137cf815f2b",
+    "renodx_il_pp.spv": "aa5c5581fad420d351a2a20bfea6d441a7158603d7bd1f338314a3bff80f7012",
+    "renodx_il_sade.spv": "9ecd609fc2ba1fd06f8493d9cf26c4a6bbeb75ae5aaa8f8eadfe6f066fd03aea",
+    "renodx_il_sade_ga.spv": "78e55fef997a982fb842a45b918936c5079236b29384e2043649476e4c159e71",
+    "renodx_legacy_apply.spv": "2c3dd3bab9008090856e7a59505f954846871981dd845311f77c91d0deb45065",
+    "renodx_legacy_dark_decode.spv": "69a826292b5e5018b46313fcb9007e032f390d0d979bc9cbfbf798ee00842e3d",
+    "renodx_legacy_dark_reduce.spv": "926286e170906a986a6431c78fc8e91f70040ced5d2d6e57ce53d9d349077430",
+    "renodx_legacy_decode.spv": "df1fb590c087e3dde71228a4a743f58cb6f6f03fa54a7ce4c86ac6995bace5de",
+    "renodx_legacy_decode_reduce.spv": "ea03a9a3db4bc9612a198dad618f26b2a544702df3524f3870d1c0d308eaa9f2",
+    "renodx_legacy_decode_up.spv": "9dda326c76d57c3237aa60c8bccb5340cad98711d7993d49d58bcaa04de5d477",
+    "renodx_legacy_encode.spv": "e8370680986abf674737599886538024938998ae5a3648e0ec0b3e4f65395d05",
+    "renodx_legacy_reduce.spv": "94e64183a10fffcda4038493deb217b6d46f5f46404df5c7489c7bbb02665f1e",
+    "renodx_legacy_reduce_unshaped.spv": "c191fa212858380583214f13ec3419d8435fe7f2aac81e05512a76541f40f7a5",
+    "renodx_look_band.spv": "a0b15ca53581acf299e5cc7c5b16fd820cc4644084e40d1dc0f4dbefac3073ff",
+    "renodx_look_compose.spv": "753223348714ccb512495592399cbfa488defd79946e421a800558e010a20b63",
+    "renodx_look_upsample.spv": "28adde70b1ca7ee1c9837216109b97a4f35c073b2e647c966666ad6aec8000e8",
+    "renodx_prep.spv": "7e34ad06cf14be34ccdc0a66e8ec0de812d194de874d94dbbae57d8a68f992f5",
+    "renodx_prep_encode.spv": "72024257176df1e2954122fd8a5ed7a2fcec44a28a7b0e77ff607ab64bbabdee",
+    "renodx_prep_fused.spv": "3aed8fd31d13f8368ae31daadaab1b18d839b428e032905e179b4d3ce16a39b8",
+    "renodx_st_apply.spv": "ee9e24de74f23b9b8f41d680bba0dd7188b0d298d3b4906659c13e6940e2b301",
+    "renodx_st_box.spv": "23bc77c245d41ea6403b9c6febae1268ae325edceca6175f3a31c37a1505565d",
+    "renodx_st_fb_in.spv": "dc2036917cc9412dcc64a72113148e674ada1509261205d358c0334a95da8103",
+    "renodx_st_prep.spv": "a0d391c24baf5ccce4634c8132d509f448346a829239fd9d11197dc072a1f5af",
+    "renodx_v6_autoscale.spv": "dff98c90d75281f6b8aafff970e2b6e47213a5d6d0badc3675eb57c036e3dbc0",
+    "renodx_v6_commit.spv": "31faf6012404209b6b0d92b573815b580d6f67e6f3cc15d0f7e288b2d0887325",
+    "renodx_v6_commit_exposure.spv": "d95f4bb78741506e4d932668c1c379c7e35d2c2d052613263604970fff29c1e4",
+    "renodx_v6_encode.spv": "4990f85070f6acc7734cb01fff230dc77a6da807ef03e520f56dc1c901e39d27",
+    "renodx_v6_exposure_scale.spv": "337f3e856c7b232b5fefe2483015de1548c163fcd00b26c49debe92e87baa9b5",
+    "renodx_v6_linearize.spv": "3107b735c48dae480614e56c5abe9709e777637401fcec4959703db3680b2d93",
+    "renodx_v6_pedestal_reduce.spv": "8408b73ee2c343c9d378bf9eb94b0b6047d6635c7f3da81990b6429be82d9935",
+    "renodx_v6_pedestal_reduce_unshaped.spv": "8248c1c18fda8ea14f9097fc7b5634d1db0b41e0cec863d510e6b8c4486e46a1",
+    "renodx_v6_pedestal_reduce_unshaped_prep.spv": "13c1eb2691a965e27c24504f20f68489f07bb970486848c1dc90ab92eac7e5ea",
+    "renodx_v6_resolve.spv": "5f19ea5c2a241d6cc47d6ea970b163643e09a5f8672ddfc9b11b20d31d44a504",
+    "renodx_v6_resolve_commit.spv": "6e488cb74a5a6035268dea669aff50ca34b7da27aff327a999b456e1ef5ececd",
+    "renodx_v6_resolve_commit_prep.spv": "defe665dfa74370def7debabdc8761d767ae87f7246607d7a60e93ba4320c022",
+    "renodx_v6_resolve_commit_up.spv": "496ee866196b5e17d35923b65afcd9144933730a5d03c08bbc42fa384a797f9c",
+    "renodx_v6_resolve_prep.spv": "c75cf30c7e77f9fdbc1321076175a6f06831c2386c0201f545af5c69247bf593"
+  },
+  "device": [
+    "Vulkan 1.4 llvmpipe (LLVM 19.1.7, 256 bits) type=4 maxPushConstantsSize=256"
+  ],
+  "clean": {
+    "plain": "e04e4ebb49a69063c66a3aa0869e8d15262732cc1b27d8c0b2a1b7bfabd0070c",
+    "tap": "d945da1d43c5e90a8b2cd2c6e16a1715842597c9f3045e589fe9ace4795ec6bf"
+  },
+  "strips": {
+    "plain": "a38a1823b4ab47fc5cb19e803607a1463ee4d52253c4da75f49a181955829e1d",
+    "tap": "dfcb5a6dde3035d3fbed24c4ac25217ead0d90206021ef3a7dd3abb26f58acee"
+  },
+  "surface": {
+    "DXBC": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        128,
+        72
+      ],
+      "shape": [
+        48,
+        72,
+        128,
+        4
+      ],
+      "store": "RGBA32F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "2.1.22 DXBC",
+      "shader_sha256": "14fb1e877a5ba259445c32fb12fc098549a5bb7ae7148403321b3ba4c85dbd3c",
+      "spirv_sha256": "4675964e6d24c5e09aa3e46f593c9c94be88b252f9ff62c1029321de9633cbab",
+      "output_sha256": "ad11dc9a6e11025795158d3ae78fa71eae97bef9e4b2e56da5990dfabf4d1807",
+      "package_sha256": "5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759",
+      "dll_sha256": "55b94fa4fd2169576a98a8f333426c404673ed09457b869e372a6688e8a0511b"
+    },
+    "B": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        128,
+        72
+      ],
+      "shape": [
+        48,
+        72,
+        128,
+        4
+      ],
+      "store": "RGBA32F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "730a135fcebbbb7976564c2c9186516e5774fd5887edb39ab2c69d3d39f09987",
+      "spirv_sha256": "80019425efe883d3ba988ce9155a140f7273a52b4734fb9862f5ed7462ce8317",
+      "output_sha256": "d5d092b48778f8442ab9b4074b0d1d13ebb58d3fea7b4f8f61817fd834ab252c"
+    },
+    "C": {
+      "entry": "Surface",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits) Vulkan 1.4.305 driver=1",
+      "flags": 2,
+      "active": [
+        128,
+        72
+      ],
+      "shape": [
+        48,
+        72,
+        128,
+        4
+      ],
+      "store": "RGBA32F",
+      "runner_sha256": "7b199df8faf7d24712ea0c34c3cfc3e0f727e4a59027ebdc0263f303749b582f",
+      "path": "test HLSL",
+      "shader_sha256": "754c57f8539bec7f003f0a84e8d934fa72d0bbcb40c6d451d8a8f684c38d166f",
+      "spirv_sha256": "4d5e323707a5a0990dd8834a048774e606cfec46aa25150d9e9568a81a70befc",
+      "output_sha256": "820d61855c51eca330af31c2d61ffb24e78c66778780c4bc99a92b49ba54d03d"
+    }
+  },
+  "csv": "6c59b5fb54ffc430d4101efd84bd54247b60b76a60607cbdd542c222e283a532"
+}
