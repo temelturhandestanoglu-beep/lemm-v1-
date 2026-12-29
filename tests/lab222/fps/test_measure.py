@@ -321,6 +321,94 @@ class Check(unittest.TestCase):
         for reason in ('unverified_skip','skip_reuse','insufficient_generation_coverage','generation_outage'):
             self.assertIn(reason, report['reasons'])
 
+    def test_cli_provider_events(self):
+        csv = self.root/'one-cut.csv'
+        proof = self.root/'one-cut.json'
+        write_trace(csv, fg=True)
+        lines = csv.read_text().splitlines()
+        # Leave one explicitly documented cut. Preserve 90 seconds of display time.
+        csv.write_text('\n'.join(x for i, x in enumerate(lines) if i != 2).replace(
+            ',25,Application', ',50,Application', 1))
+        frames = [dict(qpc=int(x.split(',')[2]), input_id=i+1, generated=int(i != 0))
+                  for i, x in enumerate(lines[1:-2:2])]
+        frames[0]['skip'] = dict(reason='cut', event='cut-1')
+        receipt = dict(frames[0]['skip'], input_id=1, qpc=1)
+        for events, rc in [([receipt], 0), ([], 2), ([dict(receipt, qpc=50001)], 2),
+                           ([receipt, dict(receipt, event='extra')], 2)]:
+            expected = m.trace(csv, 17, 1000000, 'XeFG 2x', frames, events)
+            proof.write_text(json.dumps(dict(frames=frames, provider_events=events)))
+            run = subprocess.run([sys.executable, '-IB', m.__file__, 'trace', str(csv), '17', '1000000',
+                                  'XeFG 2x', '--proof', str(proof)], capture_output=True)
+            self.assertEqual(run.returncode, rc, run.stdout[:1000])
+            self.assertEqual(json.loads(run.stdout), expected)
+        proof.write_text(json.dumps(dict(frames=None)))
+        run = subprocess.run([sys.executable, '-IB', m.__file__, 'trace', str(csv), '17', '1000000',
+                              'XeFG 2x', '--proof', str(proof)], capture_output=True)
+        self.assertEqual(run.returncode, 1)
+
+    def test_history_receipts(self):
+        doc = self.fixture()
+        row = next(r for r in doc['runs'] if r['tag'] == 'newB')
+        file = self.root/row['proof']
+        original = m.read(file)
+        def run(indices, reason='cut', alter=None):
+            proof = copy.deepcopy(original)
+            events = proof['reset_events'] = []
+            for j in indices:
+                f = proof['frames'][j]
+                key = 'scene-'+str(j)
+                f.update(history=False, reason=reason, reset_event=key)
+                events.append(dict(event=key, reason=reason, qpc=f['qpc'], input_id=f['input_id']))
+            if alter:
+                alter(events, proof['frames'])
+            file.write_text(json.dumps(proof))
+            row['counters']['SR'].update(history=1800-len(indices), cut=0, rebuild=0)
+            row['counters']['SR'][reason] = len(indices)
+            return m.measure_run(self.root, row, row, 'synthetic', set())['reasons']
+        for reason in ('cut', 'rebuild'):
+            self.assertFalse(run([0, 1, 1799], reason))
+            boundary = original['frames'][1]['qpc']
+            self.assertFalse(run([0], reason, lambda e, f: e[0].update(qpc=boundary-1)))
+            self.assertIn('unverified_reset', run([1799], reason, lambda e, f:
+                          e[0].update(qpc=original['window']['end_qpc'])))
+            for field, bad in [('reason', 'gap'), ('qpc', 0), ('qpc', boundary), ('input_id', 52),
+                               ('session', 'other'), ('generation', 42)]:
+                with self.subTest(reason=reason, field=field, value=bad):
+                    self.assertIn('unverified_reset', run([0], reason, lambda e, f: e[0].update({field: bad})))
+            self.assertIn('unverified_reset', run([0], reason, lambda e, f: e.clear()))
+            self.assertIn('reset_reuse', run([0, 1], reason, lambda e, f: f[1].update(reset_event='scene-0')))
+        self.assertIn('unexpected_reset', run([], alter=lambda e, f: f[0].update(reset_event='hidden')))
+        self.assertIn('unmatched_reset_event', run([0], alter=lambda e, f: e.append(dict(e[0], event='unused'))))
+        with self.assertRaisesRegex(ValueError, 'repeated reset'):
+            run([0], alter=lambda e, f: e.append(e[0]))
+        # An entire cell can be equally starved. Preserve the boundary on both sides.
+        self.assertFalse(run(range(0, 1800, 100)))
+        self.assertIn('insufficient_history_coverage', run(range(0, 1800, 99)))
+        self.assertIn('history_outage', run([0, 1, 2]))
+
+    def test_history_replay(self):
+        doc = self.fixture()
+        for row in doc['runs']:
+            if not row['ghost503']:
+                continue
+            file = self.root/row['proof']
+            proof = m.read(file)
+            proof['reset_events'] = [dict(event='same', reason='cut', input_id=51, qpc=proof['frames'][0]['qpc'])]
+            for i, frame in enumerate(proof['frames']):
+                if i != 110:
+                    frame.update(depth=False, eligible=False, recorded=False, silver=False, history=False,
+                                 with_boil=False, submitted=0, completed=0, completed_qpc=0,
+                                 reason='cut', reset_event='same')
+            row['counters']['SR'].update(depth=1, eligible=1, recorded=1, silver=1, history=1,
+                                         with_boil=int(bool(row['boiling'])), cut=1799)
+            row['telemetry'].update(completed_503=1, submitted_503=1)
+            file.write_text(json.dumps(proof))
+        result = m.analyze(doc, self.root)
+        print('Recycled history cut, 1/1800 active', result['cell_within_limits'], list(result['reasons']))
+        self.assertFalse(result['cell_within_limits'])
+        for key in ('reset_reuse', 'unverified_reset', 'history_outage', 'insufficient_history_coverage'):
+            self.assertIn(key, result['reasons'])
+
     def test_partial_or_wrong_work(self):
         doc = self.fixture()
         row = next(r for r in doc['runs'] if r['tag'] == 'newB')
@@ -357,8 +445,11 @@ class Check(unittest.TestCase):
         report = run(lambda p: p['frames'][110].update(changed_pixels=0))
         self.assertIn('no_changed_pixels', report['reasons'])
         row['counters']['SR'].update(history=1799,cut=1)
-        report = run(lambda p: p['frames'][30].update(history=False, reason='cut', reset_event='scd-1'))
-        self.assertFalse(report['reasons'])
+        def verified_cut(p):
+            frame = p['frames'][30]
+            frame.update(history=False, reason='cut', reset_event='scd-1')
+            p['reset_events'] = [dict(event='scd-1', reason='cut', qpc=frame['qpc'], input_id=frame['input_id'])]
+        self.assertFalse(run(verified_cut)['reasons'])
         report = run(lambda p: p['frames'][30].update(history=False, reason='cut'))
         self.assertIn('unexplained_history_loss', report['reasons'])
         row['counters']['SR'] = dict.fromkeys(m.COUNTS+m.REASONS, 10)

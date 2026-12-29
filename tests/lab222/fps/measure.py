@@ -126,7 +126,28 @@ def capture(exe, pid, output):
     require(output.is_file(), 'PresentMon did not create the CSV')
 
 
-def trace(path, pid, hz, fg, frames=None, events=()):
+def event_index(events, kind):
+    require(isinstance(events, (list, tuple)), kind+' events')
+    labels = {}
+    for receipt in events:
+        require(isinstance(receipt, dict), 'invalid '+kind+' event')
+        key = receipt['event']
+        require(isinstance(key, str) and key.strip() == key and key and key not in labels,
+                'invalid or repeated '+kind+' event')
+        labels[key] = receipt
+    return labels
+
+
+def matches_event(receipt, reason, frame, end, window):
+    return (receipt and receipt.get('reason') == reason and
+            type(receipt.get('input_id')) is int and receipt['input_id'] > 0 and
+            receipt['input_id'] == frame.get('input_id') and
+            type(receipt.get('qpc')) is int and frame['qpc'] <= receipt['qpc'] < end and
+            (window is None or all(type(receipt[k]) is type(window[k]) and receipt[k] == window[k]
+                                   for k in window.keys() & receipt.keys())))
+
+
+def trace(path, pid, hz, fg, frames=None, events=(), window=None):
     """Join each generated Present to its Application interval, never to a total counter."""
     require(type(pid) is int and pid > 0 and type(hz) is int and 1000 <= hz <= 10**10, 'PID or QPC')
     require(fg in MODES, 'unsupported FG mode')
@@ -186,13 +207,8 @@ def trace(path, pid, hz, fg, frames=None, events=()):
     generated = not_presented = unattributed = 0
     # A pasted skip label is not an SDK event. Join an independent provider event
     # to exactly one game interval. A transition spanning two needs two distinct receipts.
-    labels, used, reasons = {}, set(), {}
-    require(isinstance(events, (list, tuple)), 'provider events')
-    for receipt in events:
-        key = receipt['event']
-        require(isinstance(key, str) and key.strip() == key and key and key not in labels,
-                'invalid or repeated provider event')
-        labels[key] = receipt
+    require(window is None or isinstance(window, dict), 'event window')
+    labels, used, reasons = event_index(events, 'provider'), set(), {}
     for i, submitted in enumerate(extras):
         frame = frames[i] if frames is not None else {}
         if frames is not None:
@@ -214,11 +230,8 @@ def trace(path, pid, hz, fg, frames=None, events=()):
             if name in used:
                 reasons.setdefault('skip_reuse', name)
             used.add(name)
-            if not (event and event['reason'] == skip['reason'] and
-                    type(event['input_id']) is int and event['input_id'] > 0 and
-                    event['input_id'] == frame.get('input_id') and
-                    type(event['qpc']) is int and stamps[i] <= event['qpc'] < stamps[i+1] and
-                    not actual and not submitted):
+            if (actual or submitted or
+                    not matches_event(event, skip['reason'], frame, stamps[i+1], window)):
                 reasons.setdefault('unverified_skip', name)
             cuts += skip['reason'] == 'cut'
             transitions += skip['reason'] == 'transition'
@@ -403,6 +416,9 @@ def coverage(row, metrics, proof):
                                              'completed_after_end'], 0)
     last_id = last_serial = 0
     signals, observations = [], []
+    resets = event_index(proof.get('reset_events', ()), 'reset')
+    seen_resets = set()
+    gap = longest_gap = 0
     reasons = metrics['reasons']
     for i, frame in enumerate(proof['frames']):
         for k in window.keys() & frame.keys():
@@ -430,11 +446,22 @@ def coverage(row, metrics, proof):
             totals[k] += frame[k]
         reason = frame['reason']
         require(reason in REASONS+[None] and (reason is None) == frame['history'], 'missing reset reason')
+        gap = 0 if frame['history'] else gap + 1
+        longest_gap = max(longest_gap, gap)
+        event = frame.get('reset_event')
         if reason:
             totals[reason] += 1
-            event = frame.get('reset_event')
             if reason not in ('cut', 'rebuild') or not isinstance(event, str) or not event.strip():
                 reasons.setdefault('unexplained_history_loss', identity)
+            else:
+                if event in seen_resets:
+                    reasons.setdefault('reset_reuse', identity)
+                seen_resets.add(event)
+                end = proof['frames'][i+1]['qpc'] if i+1 < metrics['real'] else window['end_qpc']
+                if not matches_event(resets.get(event), reason, frame, end, window):
+                    reasons.setdefault('unverified_reset', identity)
+        elif event is not None:
+            reasons.setdefault('unexpected_reset', identity)
         if not (frame['history'] <= frame['recorded'] <= frame['silver'] <= frame['eligible'] <= frame['depth']):
             reasons.setdefault('inconsistent_stages', identity)
         if not frame['recorded'] and reason != 'cut':
@@ -478,8 +505,16 @@ def coverage(row, metrics, proof):
         previous = completed
     metrics['network_per_real'] = totals['network_calls']/metrics['real']
     metrics['verified'] = totals
+    if resets.keys() - seen_resets:
+        reasons['unmatched_reset_event'] = len(resets.keys() - seen_resets)
     counters = row['counters']
     if active:
+        # Relative comparisons alone let equally starved B and D arms look healthy.
+        metrics['longest_without_history'] = longest_gap
+        if 100 * totals['history'] < 99 * metrics['real']:
+            reasons['insufficient_history_coverage'] = totals['history']
+        if longest_gap > 2:
+            reasons['history_outage'] = longest_gap
         if not totals['history'] or not totals['completed']:
             reasons['no_verified_history'] = totals['history']
         if not totals['changed_pixels']:
@@ -522,7 +557,8 @@ def measure_run(folder, row, expected, kind, seen):
     raw = (folder/row['proof']).read_bytes()
     proof = json.loads(raw)
     require(proof['kind'] == kind and proof['schema'] == SCHEMA, 'proof type or schema mismatch')
-    metrics = trace(file, row['pid'], row['qpc_hz'], row['context']['fg'], proof['frames'], proof.get('provider_events', ()))
+    metrics = trace(file, row['pid'], row['qpc_hz'], row['context']['fg'], proof['frames'],
+                    proof.get('provider_events', ()), proof['window'])
     metrics.update(csv_sha256=file_id, proof_sha256=digest(raw), window=row['window'],
                    counters=row['counters'], telemetry=row['telemetry'])
     metrics['coverage'] = coverage(row, metrics, proof)
@@ -692,7 +728,11 @@ def main():
         with a.file.open(encoding='utf8', errors='replace') as f:
             result = log_deltas(f)
     if a.action == 'trace':
-        result = trace(a.file, a.pid, a.hz, a.fg, read(a.proof)['frames'] if a.proof else None)
+        proof = read(a.proof) if a.proof else {}
+        if a.proof:
+            require(isinstance(proof, dict) and isinstance(proof.get('frames'), list), 'proof frames')
+        result = trace(a.file, a.pid, a.hz, a.fg, proof['frames'] if a.proof else None,
+                       proof.get('provider_events', ()), proof.get('window'))
     if a.action == 'plan':
         result = plan(read(a.file), a.pairs, a.experiment)
     if a.action == 'analyze':
