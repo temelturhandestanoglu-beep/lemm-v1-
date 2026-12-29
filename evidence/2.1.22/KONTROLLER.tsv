@@ -208,7 +208,7 @@ menu/BenchmarkPanel222.h#193	Button	 phase == Phase::Idle ? Tr(u8"Ölçümü ba�
 menu/Effective222.h#68	search.Draw	Inventory T("Find###find222", u8"Ara###find222"), -ImGui::GetFontSize() * 4	-	Read-only status search / pagination
 menu/Effective222.h#81	SmallButton	Inventory "<##prev222"	-	Read-only status search / pagination
 menu/Effective222.h#85	SmallButton	Inventory ">##next222"	-	Read-only status search / pagination
-menu/Effective222.h#134	CollapsingHeader	Draw T("Effective settings###status222",u8"Etkin ayarlar###status222")	-	Navigation only
+menu/Effective222.h#137	CollapsingHeader	Draw T("Effective settings###status222",u8"Etkin ayarlar###status222")	-	Navigation only
 menu/menu_common.cpp#638	Checkbox	ConfigCheckbox label, &value	-	Caller binding via ConfigCheckbox
 menu/menu_common.cpp#663	Button	ShowResetButton buttonName.c_str()	-	One-shot command or navigation
 menu/menu_common.cpp#693	SliderScalar	SliderUInt label, ImGuiDataType_U32, v, &v_min, &v_max, format, flags	-	Caller binding via SliderUInt
