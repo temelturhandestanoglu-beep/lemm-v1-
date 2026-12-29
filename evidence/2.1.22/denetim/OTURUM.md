@@ -34,7 +34,7 @@ Ana günlükteki derleme önekini doğrulamak için ilk komuta `--sha 63312fbb6e
 | OT03 | Aygıt kaybı bildirimi veya bağlı aygıt günlüğü |
 | OT04 | Bekleyen işi varken en az 5 s tamamlanma artmayan kuyruk veya ürünün AMD GPU durma koruması |
 | OT05 | Kapanış isteğinden en az 5 s sonra aynı yardımcı hâlâ canlı |
-| OT06 | Aynı akışta art arda üç uygun R veya C. U ve G kayıp kanıtı sayılmaz. Sahne, ızgara, ısınma ve yeniden etkinleşme diziyi keser. OutputWatch için en az dört hata ve 250 ms gerekir. |
+| OT06 | Aynı akışta art arda üç uygun R veya C. U ve G kayıp kanıtı sayılmaz. Sahne, ızgara, ısınma ve yeniden etkinleşme diziyi keser. OutputWatch için en az dört hata ve 250 ms gerekir. NR Present kendi başarı kaydından sonra en az üç çağrıda sonuç bulunmadığını bildirebilir. Süre ancak aynı bölümdeki uygun geri dönüş kaydından alınır. |
 | OT07 | Aynı çalışma zamanı oturumunda açıklanmış geri dönüş olmaksızın istekten farklı etkin model |
 | OT08 | Üç uygun karede sıfır üretim veya 120 gerçek örnekte sıfır üretim, sıfır bilinmeyen ve XeFG etkinlik ya da OpenFG kuyruğa teslim kanıtı |
 | OT09 | Bağımsız gözlemle kullanıcı girdisi olmadığı doğrulanmış etkin ayar değişimi |
@@ -79,6 +79,12 @@ Her satırda pozitif sayısal `session`, `pid`, aynı açılışın artan `t_ms`
 
 ### Ek karşı örnekler
 
-[144 senaryonun tamamı](../../../tests/lemmylevni2/oturum222_test.py) eski 9c61ca27 okuyucusunda da denendi. Beklenen 83 kural çıktısından 16 tanesi eksikti, 5 fazladan çıktı vardı. Bu sınıflandırmada hatalı kural hem beklenen kuralın eksikliği hem beklenmeyen kuralın varlığı olarak kaydedilir. 18 senaryonun sonucu yanlıştı. Ardından yardımcıda on açık hata iletisi, vekil kopuşu, aygıt kaybı, eski vekil, aynı kare/nesil/aralık ve yeniden başlatma sayacı denetlendi. [Yardımcının bildirdiği neden](../../../tools/dx9-x86/host.cpp#L334-L340) ve [vekil yanıtı](../../../tools/dx9-x86/bridge.h#L1394-L1399) aynı kodla ve 2 saniye içinde tek eşleşme veriyorsa bir OT03 üretilir. Diğer uç zaman serisinde kalır.
+[144 senaryonun tamamı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/2dbac4eb/tests/lemmylevni2/oturum222_test.py) eski 9c61ca27 okuyucusunda da denendi. Beklenen 83 kural çıktısından 16 tanesi eksikti, 5 fazladan çıktı vardı. Bu sınıflandırmada hatalı kural hem beklenen kuralın eksikliği hem beklenmeyen kuralın varlığı olarak kaydedilir. 18 senaryonun sonucu yanlıştı. Ardından yardımcıda on açık hata iletisi, vekil kopuşu, aygıt kaybı, eski vekil, aynı kare/nesil/aralık ve yeniden başlatma sayacı denetlendi. [Yardımcının bildirdiği neden](../../../tools/dx9-x86/host.cpp#L334-L340) ve [vekil yanıtı](../../../tools/dx9-x86/bridge.h#L1394-L1399) aynı kodla ve 2 saniye içinde tek eşleşme veriyorsa bir OT03 üretilir. Diğer uç zaman serisinde kalır.
 
-Son durumda 83/83, bunların 52’si olay ve 31’i kanıt reddi. Beklenmeyen 0, kaçan 0. OT02 için uygulama 5 saniyeden kısa iki erken raporla yetinirse donma süresi hesaplanamaz. Bu durumda süreyi ayrıca ölçen olay gerekir. Eşleşmeyen duvar saatleri ve belirsiz günler genel bir oturum kimliği sağlamaz.
+Bu kümede 83/83, bunların 52’si olay ve 31’i kanıt reddi. Beklenmeyen 0, kaçan 0. OT02 için uygulama 5 saniyeden kısa iki erken raporla yetinirse donma süresi hesaplanamaz. Bu durumda süreyi ayrıca ölçen olay gerekir. Eşleşmeyen duvar saatleri ve belirsiz günler genel bir oturum kimliği sağlamaz.
+
+### Son görüntüde NR kaybı
+
+[PresentExperimental.h](../../../OptiScaler/dlssnr/amd/PresentExperimental.h#L1497-L1530) başarılı bir sonuçtan sonra art arda en az üç sonuçsuz çağrıda özet yazabilir. Bu olay, ana günlüğün etkin bölümündeyse OT06 üretilir. Sonuç geri geldiğinde programın bildirdiği çağrı sayısı ve süre aynı alarma eklenir. Tek başına geri dönüş mesajı başlangıcın hangi aşamada olduğunu kanıtlamaz.
+
+Sekiz ek örnek içinde ilkinde geçerli başka kanıtla birlikte bu özet eski okuyucuda 0 döndürüyordu. Yeni testler eşik altını, eksik metni, yinelenen mesajı, açılışı ve toparlanmayı da kapsıyor. Birden fazla bulgu bir senaryoya ait olabilir. Toplam 152 örnekte 55 olay ve 35 kanıt reddi beklenip 90/90 yakalandı. Bu kümede yanlış alarm 0 ve kaçan 0.

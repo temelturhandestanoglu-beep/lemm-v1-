@@ -25,7 +25,7 @@ RULES = {
     "OT03": ("1 aygıt kaybı", "Aygıt kaybı bildirildi"),
     "OT04": ("≥5000 ms veya sürücü bekleme koruması", "Bekleyen iş tamamlanmadı"),
     "OT05": ("kapanıştan ≥5000 ms sonra", "Yardımcı hâlâ çalışıyor"),
-    "OT06": ("≥3 ardışık R/C veya OutputWatch ≥4 hata ve ≥250 ms", "Uygun NR çağrılarında güncel sonuç yok"),
+    "OT06": ("≥3 ardışık R/C veya NR Present kaybı veya OutputWatch ≥4 hata ve ≥250 ms", "Uygun NR çağrılarında güncel sonuç yok"),
     "OT07": ("1 beklenmeyen ayrışma", "Etkin model istekten sessizce ayrıldı"),
     "OT08": ("≥3 uygun kare veya 120 örneklik tam pencere", "FG üretimi sıfır"),
     "OT09": ("1 kullanıcı girdisiz değişim", "Etkin ayar değişti"),
@@ -269,6 +269,7 @@ class Audit:
         menu = False
         fg = None
         last_window = {}
+        present_gap = None
         state = {"nr": "?", "fg": "?", "menu": "?", "x": "?"}
         for i, s in enumerate(main, start+1):
             self.here = dict(source=MAIN, line=i)
@@ -277,6 +278,7 @@ class Audit:
             t = time_ms(s)
             if change := history["changes"](s):
                 changed = t
+                present_gap = None
                 state[change[0]] = change[1]
                 if change[0] == "menu":
                     menu = change[1] == "1"
@@ -346,6 +348,31 @@ class Audit:
                 self.emit(r)
                 if phase == "active":
                     self.alarm("OT06", r, n, failed, "NR köprüsü çağrıları")
+            elif "NR Present: no output for " in s:
+                m = re.search(r"NR Present: no output for (\d+) calls, ([1-9]\d*x[1-9]\d*), (.*)$", s)
+                check(m and int(m[1]) >= 3)
+                key = "present-gap", t, m[2]
+                check(key not in self.seen)
+                self.seen.add(key)
+                r = dict(row, event="nr_missing", provider="NR-Present", samples=int(m[1]), size=m[2])
+                self.emit(r)
+                present_gap = None
+                if phase == "active":
+                    self.alarm("OT06", r, int(m[1]), note="Önceki başarılı sonuçtan sonra NR Present kaybı")
+                    present_gap = self.findings[-1]
+            elif "NR Present: output resumed after " in s:
+                m = re.search(r"NR Present: output resumed after (\d+) missing calls, (\d+) ms$", s)
+                check(m and int(m[1]) >= 3)
+                n, elapsed = int(m[1]), int(m[2])
+                key = "present-resumed", t, n, elapsed
+                check(key not in self.seen)
+                self.seen.add(key)
+                self.emit(dict(row, event="nr_resumed", provider="NR-Present", samples=n, gap_us=elapsed*1000))
+                # Durations come from the runtime, not from subtracting wall-clock stamps.
+                if present_gap is not None and n >= present_gap["ornek"]:
+                    present_gap.update(ornek=n, sure_ms=elapsed,
+                                       notlar=f"NR Present çıktısı geri geldi, satır {i}")
+                present_gap = None
             elif "Device removed reason:" in s:
                 self.sample(dict(row, event="device"))
             elif "Streamline shows each real frame twice (no generated frames)" in s:

@@ -230,5 +230,19 @@ fixture("OT03", logs={HOST: first + host_lost})
 fixture("OT03", logs={HOST: first + host_lost, PROXY: logs[PROXY] + lost})
 fixture("", logs={MAIN: logs[MAIN], HOST: first, PROXY: (logs[PROXY] + lost).replace("10:00", "19:49")})
 fixture("OT15", logs={PROXY: logs[PROXY] + "10:00:02.102 host lost (no answer to a frame); this frame is presented natively\n"})
+# Native Present gaps only appear after a prior successful output (PresentExperimental.h).
+outage = "NR Present: no output for 3 calls, 2560x1440, awaiting NR\n"
+recovered = "NR Present: output resumed after 12 missing calls, 921 ms\n"
+r, issues = fixture("OT06", logs={MAIN: header + stamp + fg + stamp + outage})
+assert issues[0]["ornek"] == 3 and issues[0]["sure_ms"] is None
+r, issues = fixture("OT06", logs={MAIN: header + stamp + outage + "[10:00:04.900] [I] " + recovered})
+assert issues[0]["ornek"] == 12 and issues[0]["sure_ms"] == 921
+assert r[-1]["event"] == "nr_resumed" and r[-1]["samples"] == "12"
+fixture("", logs={MAIN: header + "[10:00:01.500] [I] " + outage})
+fixture("", logs={MAIN: header + stamp + recovered})  # beginning absent, don't infer active phase
+fixture("OT90", logs={MAIN: header + stamp + fg + stamp + outage.replace("3 calls", "2 calls")})
+fixture("OT90", logs={MAIN: header + stamp + fg + stamp + outage.split(",")[0] + "\n"})
+fixture("OT06 OT90", logs={MAIN: header + stamp + fg + (stamp + outage)*2})
+fixture("OT90", logs={MAIN: header + stamp + fg + stamp + recovered.replace("921", "x")})
 assert set(ids) == set(api["RULES"])
 print("PASS oturum222", totals, "rules", dict(sorted(ids.items())))
