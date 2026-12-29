@@ -23,7 +23,7 @@ import tempfile
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from halo223 import BASE, controls, program, score, sha, source, synthetic
+from halo223 import BASE, controls, program, score, sha, source, synthetic, ydiff
 
 HERE = Path(__file__).resolve().parent
 LAB = BASE / 'tests/lab222'
@@ -147,14 +147,14 @@ def cases(bits):
             yield sample
 
 
-def prepare(folder, bits):
+def prepare(folder, bits, *, clean=False):
     rows = []
     for i, (key, f, c, u, mask, d) in enumerate(cases(bits)):
-        # D alone reads F.a as a synthetic registered guide. No mask or target sent to WARP.
+        # D alone reads F.a as a synthetic registered guide. Only the product control receives C in place of U.
         foreground = d < 0 if mask.any() else f[..., 0] < .4
         f[..., 3] = np.where(foreground, .25, .75)
         game, _ = pack(f, bits)
-        answer, unguarded = pack(u, bits)
+        answer, unguarded = pack(c if clean else u, bits)
         target = pack(c, bits)[1]
         require(np.array_equal(unguarded[~mask], target[~mask]), 'inconsistent fixture')
         for name, data in [('giris', game), ('nr', answer)]:
@@ -184,6 +184,10 @@ def invoke(cmd, folder, env, log):
 
 
 def replay(exe, folder, entry, rows, bits, env, log):
+    for meta, *_ in rows:
+        for name, key in [('giris', 'frame'), ('nr', 'answer')]:
+            path = folder / f"{name}-{meta['index']:03d}.rgba"
+            require(sha(path.read_bytes()) == meta[key], 'replay input mismatch')
     paths = [folder / f'cikis-{i:03d}.f16' for i in range(len(rows))]
     for path in paths:
         path.unlink(missing_ok=True)
@@ -273,7 +277,69 @@ def check_quality(report):
     return int(bool(incomplete or failed or report['playback'] != 'PASS'))
 
 
-def run_cell(item, key, exe, folder, entry, bits, rows, env, outputs, label):
+def differences(a, b, mask):
+    # Compare all FP16 bits. Positive and negative zero are distinguishable.
+    bits = a.view('<u2') != b.view('<u2')
+    rgb, alpha = bits[..., :3].any(axis=-1), bits[..., 3]
+    return dict(rgb=int(rgb.sum()), alpha=int(alpha.sum()), outside_rgb=int(rgb[~mask].sum()),
+                outside_rgba=int((rgb | alpha)[~mask].sum()))
+
+
+def round_modes(cpu, bits):
+    # For UNORM inputs, reconstitute the exact unsigned code and the two
+    # FP16 conversion hypotheses. Neither replaces the existing clean target.
+    scale = np.array([(1 << bits)-1]*3 + [255 if bits == 8 else 3], dtype='f')
+    unorm = np.rint(cpu.astype('f') * scale) / scale
+    nearest = unorm.astype('<f2')
+    require(nearest.tobytes() == cpu.tobytes(), 'failed to round-trip UNORM')
+    return np.where(nearest > unorm, np.nextafter(nearest, np.float16(0)), nearest)
+
+
+def clean_rows(work, bits, rows):
+    # A different directory for the second input pair. Never replace the
+    # raw F/U files used for product and all eight experimental programs.
+    work.mkdir()
+    clean = prepare(work, bits, clean=True)
+    for (meta, u, c, mask, _), (other, answer, target, _, _) in zip(rows, clean, strict=True):
+        for key in ('scene', 'index', 'frame', 'target', 'mask'):
+            require(meta[key] == other[key], 'mismatched clean pair ' + key)
+        require(c.tobytes() == target.tobytes() == answer.tobytes(), 'wrong clean C')
+        require(c[..., 3].tobytes() == u[..., 3].tobytes(), 'alpha changed in clean input')
+        require(pack(c, bits)[0] == (work / f"nr-{meta['index']:03d}.rgba").read_bytes(), 'clean input code')
+        require((other['answer'] != meta['answer']) == bool(mask.any()), 'empty or modified control')
+    return clean
+
+
+def clean_observations(rows, frames, bits):
+    result = []
+    for (meta, _, cpu, mask, _), clean in zip(rows, frames, strict=True):
+        trunc = round_modes(cpu, bits)
+        result.append(dict(**meta, output=sha(clean.tobytes()), truncated=sha(trunc.tobytes()),
+                           nearest_vs_truncation=differences(cpu, trunc, mask),
+                           clean_vs_nearest=differences(clean, cpu, mask),
+                           clean_vs_truncation=differences(clean, trunc, mask)))
+    return result
+
+
+def paired_observations(rows, clean, baseline, trial_frames):
+    # The product can alter even a clean image. This comparison isolates
+    # differences on the same driver. It has no acceptance field or tolerance.
+    result = []
+    for (meta, _, _, mask, _), cc, b, k in zip(rows, clean, baseline, trial_frames, strict=True):
+        if not mask.any():
+            require(cc.tobytes() == b.tobytes(), 'identical clean and injected inputs diverged')
+        eb, ek = ydiff(b, cc), ydiff(k, cc)
+        result.append(dict(index=meta['index'], scene=meta['scene'], clean_output=sha(cc.tobytes()),
+                           product_output=sha(b.tobytes()), output=sha(k.tobytes()),
+                           B_vs_clean=differences(b, cc, mask), K_vs_clean=differences(k, cc, mask),
+                           B_vs_K=differences(b, k, mask),
+                           BH=float(np.maximum(0, eb).sum()), BD=float(np.maximum(0, -eb).sum()),
+                           KH=float(np.maximum(0, ek).sum()), KD=float(np.maximum(0, -ek).sum()),
+                           new_dark=int((ek < np.minimum(0, eb)).sum())))
+    return result
+
+
+def two_starts(item, key, exe, folder, entry, bits, rows, env):
     collected = []
     for start in (1, 2):
         # Each invocation gets its own D3D12 device. A failure never erases the
@@ -293,6 +359,11 @@ def run_cell(item, key, exe, folder, entry, bits, rows, env, outputs, label):
     a, b = item['attempts']
     require(a['dxbc'] == b['dxbc'], 'different program between cold starts')
     item.update(first=a['output'], repeat=b['output'], off_or_unsupported='identity')
+    return first
+
+
+def run_cell(item, key, exe, folder, entry, bits, rows, env, outputs, label):
+    first = two_starts(item, key, exe, folder, entry, bits, rows, env)
     baseline = first if label == 'product' else outputs.get(('product', entry, bits))
     require(baseline is not None, 'missing product comparison')
     result = measure(rows, baseline, first)
@@ -309,18 +380,25 @@ def run_cell(item, key, exe, folder, entry, bits, rows, env, outputs, label):
     else:
         outputs[label, entry, bits] = first
     print(key, 'peak', peak, 'quality', item['quality'], flush=True)
+    return first
 
 
 def execute(folder, report, record, env, generation=False):
-    outputs = {}
-    data = {}
+    outputs, data, reference, clean_data = {}, {}, {}, {}
+    diag = report['rounding'] = dict(
+        note='Diagnostic only. Clean F/C goes through the same product guard as F/U. No acceptance change.',
+        controls={}, comparisons={})
     for bits in (8, 10):
         work = folder / str(bits)
         work.mkdir()
         rows = data[bits] = prepare(work, bits)
+        clean_data[bits] = clean_rows(folder / f'clean-{bits}', bits, rows)
         if generation:
             inputs = np.stack([x[1] for x in rows])
             require(len(measure(rows, inputs, inputs)) == 29, 'scorer')
+            targets = np.stack([x[1] for x in clean_data[bits]])
+            require(len(clean_observations(clean_data[bits], targets, bits)) == 29, 'control fixture')
+            require(len(paired_observations(rows, targets, inputs, inputs)) == 29, 'paired fixture')
     for label in LABELS:
         exe = folder / f'{label}.exe'
         info = report['builds'][label] = {}
@@ -343,16 +421,49 @@ def execute(folder, report, record, env, generation=False):
             info['failure'] = type(error).__name__ + ': ' + str(error)
             print(label, 'build failure', info['failure'], flush=True)
         record()
+        # Freeze all four clean controls before the original F/U runs start.
+        # The same executable, DXBC, mode, dimensions, F and alpha are required.
+        if label == 'product':
+            for bits in (8, 10):
+                for entry in MODES:
+                    key = f'product-{entry}-{bits}'
+                    control = diag['controls'][key] = dict(playback='FAIL', attempts=[])
+                    try:
+                        require('exe' in info and sha(exe.read_bytes()) == info['exe'], 'product build unavailable')
+                        control['exe'] = info['exe']
+                        clean = two_starts(control, 'clean-' + key, exe, folder / f'clean-{bits}', entry,
+                                           bits, clean_data[bits], env)
+                        control.update(cases=clean_observations(clean_data[bits], clean, bits), playback='PASS')
+                        reference[entry, bits] = clean
+                    except Exception as error:
+                        control['failure'] = type(error).__name__ + ': ' + str(error)
+                        print('clean-' + key, control['failure'], flush=True)
+                    record()
         for bits in (8, 10):
             for entry in MODES:
                 key = f'{label}-{entry}-{bits}'
                 item = report['runs'][key] = dict(playback='FAIL', quality='UNMEASURED', attempts=[])
                 try:
                     require('exe' in info, 'build failed')
-                    run_cell(item, key, exe, folder / str(bits), entry, bits, data[bits], env, outputs, label)
+                    first = run_cell(item, key, exe, folder / str(bits), entry, bits, data[bits], env, outputs, label)
                 except Exception as error:
                     item.update(failure=type(error).__name__ + ': ' + str(error), playback='FAIL')
                     print(key, item['failure'], flush=True)
+                else:
+                    # Keep primary playback, every raw case and all quality verdicts separate.
+                    product = f'product-{entry}-{bits}'
+                    pair = diag['comparisons'][key] = dict(control=product)
+                    try:
+                        ctrl = diag['controls'][product]
+                        require(ctrl['playback'] == 'PASS', 'clean product unavailable')
+                        require(ctrl['exe'] == sha((folder / 'product.exe').read_bytes()), 'different product executable')
+                        dxbc = report['runs'][product]['attempts'][0]['dxbc']
+                        require(ctrl['attempts'][0]['dxbc'] == dxbc, 'clean and injected product DXBC mismatch')
+                        pair['cases'] = paired_observations(data[bits], reference[entry, bits],
+                                                            outputs['product', entry, bits], first)
+                    except Exception as error:
+                        pair['failure'] = type(error).__name__ + ': ' + str(error)
+                        print('diagnostic', key, pair['failure'], flush=True)
                 record()
 
 
@@ -405,8 +516,12 @@ def main():
     failed = [key for key, item in report['runs'].items() if item['playback'] != 'PASS']
     report['playback'] = 'FAIL' if failed else 'PASS'
     report['development_quality'] = 'FAIL' if check_quality(report) else 'PASS'
+    diag = report['rounding']
+    incomplete = (any(c['playback'] != 'PASS' for c in diag['controls'].values())
+                  or any('cases' not in pair for pair in diag['comparisons'].values()))
+    diag['complete'] = not (incomplete or failed)
     record()
-    return int(bool(failed))
+    return int(bool(failed or incomplete))
 
 
 if __name__ == '__main__':

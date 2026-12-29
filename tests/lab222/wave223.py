@@ -20,7 +20,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import origin223 as origin
-from origin223 import BASE, CORE, T, BACK, once, sha, WEIGHTS
+from origin223 import BASE, CORE, once, sha, WEIGHTS
 from edge_vk223 import PACKAGE
 
 PIN = 'e0aa05413f9da57d9d8dd0b14a1d62d4565efc5c'
@@ -156,7 +156,12 @@ def build(lab, prior):
     shutil.copytree(shaders,lab/'spv')
     program=compile_look(lab,repair=True)
     check(program['candidate']==FROZEN and program['original']==b.sha(shaders/'renodx_look_compose.spv'),'wrong frozen trial')
-    info = {'source':subprocess.check_output(['git','rev-parse','HEAD'],cwd=BASE,text=True).strip(),
+    # Container checkout ownership may differ from the compiler user. Limit Git
+    # to this checkout for this read only, and verify the event SHA separately.
+    head=subprocess.check_output(['git','-c','safe.directory='+str(BASE),'rev-parse','HEAD'],
+                                 cwd=BASE,text=True).strip()
+    check(head==os.environ.get('GITHUB_SHA',head),'event or checkout has moved')
+    info = {'source':head,
             'host_source':PIN, 'package':PACKAGE,'standard_silver':SILVER,'look':program,
             'version':subprocess.check_output(['g++','--version'],text=True).splitlines()[0],
             'build':{p.name:b.sha(p) for p in [Path(__file__),src/'wave.cpp',src/'probe.cpp',src/'trained',
@@ -172,6 +177,7 @@ def run(lab):
     src=lab/'large/build'
     out=lab/'result'
     out.mkdir()
+    failures=[]
     shutil.copyfile(lab/'build.json',out/'build.json')
     shutil.copyfile(next((lab/'large').glob('wave-*/verified.json')),out/'verified.json')
     for power in (2,3):
@@ -202,8 +208,16 @@ def run(lab):
                     if attempt!='plain':
                         shutil.move(work/'stages.bin',stem.with_suffix('.bin'))
                 with concurrent.futures.ThreadPoolExecutor(2) as pool:
-                    list(pool.map(execute,['a','b']+(['plain'] if mode!='trial' else [])))
+                    starts=['a','b']+(['plain'] if mode!='trial' else [])
+                    trials=[pool.submit(execute,label) for label in starts]
+                    for label,trial in zip(starts,trials,strict=True):
+                        try:
+                            trial.result()
+                        except Exception as error:
+                            print('Execution failed',key,label,repr(error),flush=True)
+                            failures.append([key,label,type(error).__name__])
                 print('captures complete', key, flush=True)
+    check(not failures, failures)
     analyze(out)
 
 
