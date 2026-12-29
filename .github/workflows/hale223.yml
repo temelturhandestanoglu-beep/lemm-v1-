@@ -1,0 +1,39 @@
+name: 2.1.23 yerel ayar, bekleme ve yüzey denetimi
+on:
+  push:
+    branches: [work/lemmylevni-2.1.23-hale]
+    paths:
+      - 'OptiScaler/**'
+      - 'tests/lab222/**'
+      - '.github/workflows/hale223.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - shell: cmd
+        run: |
+          git submodule update --init --depth=1 external/simpleini || exit /b 1
+          python -X utf8 -IB tests/lemmylevni2/locale_round222.py || exit /b 1
+          python -X utf8 -IB tests/lab222/locale223.py || exit /b 1
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git submodule update --init --depth=1 external/simpleini
+          sudo locale-gen tr_TR.UTF-8 en_US.UTF-8 de_DE.UTF-8 fr_FR.UTF-8
+          python3 -IB tests/lemmylevni2/locale_round222.py
+          python3 -IB tests/lab222/locale223.py --all
+          python3 -IB tests/lab222/fg_window223.py --out "$RUNNER_TEMP/fg"
+          python3 -B tests/lab222/grid223.py
+          python3 -IB tests/lemmylevni2/oturum222_test.py
+          python3 -IB tests/lemmylevni2/kaynak222_test.py
+          python3 -IB tests/lemmylevni2/uzun222_test.py
+          python3 -IB tests/lemmylevni2/omur222.py "$RUNNER_TEMP/omur.csv"

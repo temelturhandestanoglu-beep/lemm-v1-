@@ -1,7 +1,7 @@
 name: Lemmylevni 2.1.22 - tam test paketi
 on:
   push:
-    branches: ['work/lemmylevni-2.1.22']
+    branches: ['work/lemmylevni-2.1.22', 'work/lemmylevni-2.1.23-hale']
   workflow_dispatch:
     inputs:
       extra_seeds:
