@@ -3517,23 +3517,24 @@ for file, (before, after, edits) in REVIEW_COMPAT222.items():
 # Each inverse edit is constrained to its exact pre- and post-image.
 REVIEW_BOIL222 = {
     "OptiScaler/dlssnr/amd/BoilFilter.h": (
-        "a8bcdce886e0232247d09865b90a7486009fdddd", "e7cc78a032ebec5a64768a449f7cc525293c77af", [
-        (14, 15, b''),
-        (63, 69, b'[numthreads(8,8,1)]void Filter(uint3 id:SV_DispatchThreadID){\n'),
-        (70, 88, b''),
-        (89, 91, b' float4 o=result.Load(int3(id.xy,0));\n if(id.x>=w||id.y>=h){output[id.xy]=o;return;}\n int2 p=int2(id.xy);float3 e=curIn.Load(int3(p,0)).rgb,eo=E(o.rgb),r=eo-e;float2 x=Last(id.xy);float keep=0;\n'),
-        (94, 95, b'   float2 d=change.Load(int3(Clamp(p+int2(i,j)),0));float g=exp(-.173*float(i*i+j*j));\n'),
-        (98, 102, b'  for(int b=-1;b<=1;++b)for(int a=-1;a<=1;++a){int2 q=Clamp(p+int2(a,b));\n   float3 v=E(result.Load(int3(q,0)).rgb);lo=min(lo,v);hi=max(hi,v);\n   float y=dot(curIn.Load(int3(q,0)).rgb,luma);ilo=min(ilo,y);ihi=max(ihi,y);}\n'),
-        (131, 135, b''),
-        (425, 426, b''),
-        (515, 518, b'        for (int t : { LastIn, LastEdit, NextIn, Change })\n            srv(textures[t].Get(), TextureFormat(t));\n        for (int t : { Output, NextEdit, NextIn, Change })\n'),
-        (519, 521, b''),
-        (522, 522, b'            u.Format = TextureFormat(t);\n'),
-        (523, 530, b'            device->CreateUnorderedAccessView(textures[t].Get(), nullptr, &u, cpu);\n            cpu.ptr += stride;\n'),
-        (555, 564, b'        for (int t : { NextIn, Change })\n            Barrier(c, textures[t].Get(), read, write);\n'),
-        (566, 569, b'        for (int t : { NextIn, Change })\n            Barrier(c, textures[t].Get(), write, read);\n        for (int t : { Output, NextEdit })\n            Barrier(c, textures[t].Get(), read, write);\n'),
-        (571, 574, b'        for (int t : { Output, NextEdit })\n            Barrier(c, textures[t].Get(), write, read);\n'),
-        (576, 577, b''),
+        "a8bcdce886e0232247d09865b90a7486009fdddd", "09255be251be4aee42dbada4b2c15e03d9cc7f7b", [
+        (5, 7, b'// The shader is unchanged. The host validates inputs, tracks actual submissions and allocates on demand.\n'),
+        (15, 16, b''),
+        (64, 70, b'[numthreads(8,8,1)]void Filter(uint3 id:SV_DispatchThreadID){\n'),
+        (71, 89, b''),
+        (90, 92, b' float4 o=result.Load(int3(id.xy,0));\n if(id.x>=w||id.y>=h){output[id.xy]=o;return;}\n int2 p=int2(id.xy);float3 e=curIn.Load(int3(p,0)).rgb,eo=E(o.rgb),r=eo-e;float2 x=Last(id.xy);float keep=0;\n'),
+        (95, 96, b'   float2 d=change.Load(int3(Clamp(p+int2(i,j)),0));float g=exp(-.173*float(i*i+j*j));\n'),
+        (99, 103, b'  for(int b=-1;b<=1;++b)for(int a=-1;a<=1;++a){int2 q=Clamp(p+int2(a,b));\n   float3 v=E(result.Load(int3(q,0)).rgb);lo=min(lo,v);hi=max(hi,v);\n   float y=dot(curIn.Load(int3(q,0)).rgb,luma);ilo=min(ilo,y);ihi=max(ihi,y);}\n'),
+        (132, 136, b''),
+        (426, 427, b''),
+        (516, 519, b'        for (int t : { LastIn, LastEdit, NextIn, Change })\n            srv(textures[t].Get(), TextureFormat(t));\n        for (int t : { Output, NextEdit, NextIn, Change })\n'),
+        (520, 522, b''),
+        (523, 523, b'            u.Format = TextureFormat(t);\n'),
+        (524, 531, b'            device->CreateUnorderedAccessView(textures[t].Get(), nullptr, &u, cpu);\n            cpu.ptr += stride;\n'),
+        (556, 565, b'        for (int t : { NextIn, Change })\n            Barrier(c, textures[t].Get(), read, write);\n'),
+        (567, 570, b'        for (int t : { NextIn, Change })\n            Barrier(c, textures[t].Get(), write, read);\n        for (int t : { Output, NextEdit })\n            Barrier(c, textures[t].Get(), read, write);\n'),
+        (572, 575, b'        for (int t : { Output, NextEdit })\n            Barrier(c, textures[t].Get(), write, read);\n'),
+        (577, 578, b''),
     ]),
 }
 for file, (before, after, edits) in REVIEW_BOIL222.items():

@@ -12,6 +12,17 @@ opti = root / 'OptiScaler'
 config = (opti / 'Config.cpp').read_text(encoding='utf-8-sig')
 header = (opti / 'Config.h').read_text(encoding='utf-8-sig')
 menu = (opti / 'dlssnr/DlssNr_Menu.cpp').read_text(encoding='utf-8-sig')
+
+# Check the actual Turkish controls against the guide that ships in the installer.
+guide = (root / 'lemmylevni/OKU.md').read_text(encoding='utf-8-sig')
+catalog = (opti / 'menu/i18n/tr.inl').read_text(encoding='utf-8-sig')
+for label, translated in (('Halo protection','Hale koruması'), ('Use shared strength again','Ortak güce dön'),
+                          ('Both sides + bright fallback','Çift taraflı + gerektiğinde Parlak'),
+                          ('Boiling Filter','Titreşim filtresi (Boiling Filter)')):
+    assert label in menu and f'"{label}", "{translated}"' in catalog and translated in guide, label
+assert 'Sade ile ortak güç ayarı' not in guide and 'İki ana kutuyu' not in guide
+assert '2,60' in guide and 'Yedi yöntemin tamamı' in guide
+
 bridge = (opti / 'framegen/openfg/OpenFG_Bridge.cpp').read_text(encoding='utf-8-sig')
 state = (opti / 'State.h').read_text(encoding='utf-8-sig')
 types = (opti/'OptiTypes.h').read_text(encoding='utf-8-sig')

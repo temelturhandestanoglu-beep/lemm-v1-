@@ -1,6 +1,6 @@
 # Lemmylevni 2.1.22 çalışma dalı
 
-Taban [2.1.21](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/9532cdcd5d791e10b106ff6b1c886a3a044bd35a). Yalnız `work/lemmylevni-2.1.22` üzerinde test. Kurulum ZIP’i CI doğrulaması içindir. Yayım ve etiket üretilmez.
+Taban [2.1.21](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/9532cdcd5d791e10b106ff6b1c886a3a044bd35a). Bu kayıt çalışma dalının geliştirme geçmişini anlatır. Yayın durumu için [sürüm sayfasını](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases) kontrol edin.
 
 **29 Aralık güncellemesi.** [W3](W3.md) ve [oturum denetimi](OTURUM-VE-OLCUM.md) son bulguları içerir. Aşağıdaki donanım bekliyor kayıtları gerçek oyun ölçümleri içindir. 2.1.22 için güncel yayın koşulu aynı kaynakta tüm yazılım işlerinin, üç incelemenin ve arşiv denetiminin geçmesidir. Yayın iş akışı ana dalda ayrıca denetlenir.
 
@@ -8,6 +8,10 @@ Taban [2.1.21](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/953
 
 <a id="once"></a>
 ## Önce oku
+
+[Güncel kurulum kılavuzu](../../lemmylevni/OKU.md) · [Boiling için son karşılaştırma](GHOST-HIZ.md) · [Yedi uyumluluk maddesi](YEDI.md) · [Sürüm sayfaları](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases)
+
+### İlk kontrol anındaki durum
 
 Bu dal test içindir. Son yayımlanan temel 2.1.21’dir. Buradaki başlangıç kaydı `d0cff7863364c86dece00a3cd44921d6da5492aa` idi. Çalışma ve uzak uç aynıydı. Başlangıçta bekleyen yerel değişiklik ve ayrışan kayıt yoktu. Uzak yönetim belgeleri [ana](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/15e507b7179f1be2d587bc23fd3fc2257544cf3c) üzerinden okundu. [Dal ve çıktı envanteri](DALLAR.md) 51 dal ile 497 geçici dosyayı kapsar. [Ana sayfa önerisi](ANA-TASLAK.md) yalnız bir taslaktır.
 

@@ -1,6 +1,20 @@
-# OpenNR OptiScaler
+# Lemmylevni 2.1.22
 
-[Lemmylevni 2.1.22 çalışma dizini, testler ve kurulum](evidence/2.1.22/README.md) · [Tekrarlanabilir yazılım denetimi](docs/DENETIM.md)
+[Kurulum ve ayarlar](lemmylevni/OKU.md) · [Yayımlanmış sürümler](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases) · [Test kayıtları](evidence/2.1.22/README.md) · [Yazılım denetimi](docs/DENETIM.md)
+
+Bu ağaç 2.1.22 ürün kaynağıdır. Tam kurulum için ilgili sürüm sayfasında sunulan **Lemmylevni-2.1.22-Tam-Kurulum.zip** dosyasını kullanın. GitHub’ın otomatik kaynak arşivi oyun kurulumu için gerekli iki modeli içermez.
+
+| Konu | Doğrudan bağlantı |
+|---|---|
+| Geçişler, hale, ten ve ayarların korunması | [Menü](evidence/2.1.22/MENU-TAM.md) · [Oturum ve ölçüm](evidence/2.1.22/OTURUM-VE-OLCUM.md) |
+| Boiling ve #503 | [İş yükü](evidence/2.1.22/GHOST-HIZ.md) · [Ayrı filtreler ve birleşik deney](evidence/2.1.22/GHOST-LAB.md) |
+| Eski oyunlar ve kararlılık | [CoD2](evidence/2.1.22/COD2.md) · [W3](evidence/2.1.22/W3.md) · [Açılış](evidence/2.1.22/KARARLILIK.md) |
+| Uyumluluk ve paket kapsamı | [Yedi madde](evidence/2.1.22/YEDI.md) · [OpenSR 0.1.6 ve OpenFG 0.1.5](evidence/2.1.22/RUNTIME.md) · [Temizlik](evidence/2.1.22/TEMIZLIK.md) |
+
+<details>
+<summary>OpenNR projesinin devralınan tanıtımı, kaynakları ve lisans bilgileri</summary>
+
+Aşağıdaki sürüm ve özellik listesi üst projenin tarihsel kaydıdır. Lemmylevni paketinin kapsamı için yukarıdaki kurulum kılavuzunu kullanın.
 
 An [OptiScaler](https://github.com/optiscaler/OptiScaler) fork for AMD Radeon cards, part of the OpenNR project. Games
 that ask for DLSS get NVIDIA's DLSS 5 neural rendering (NR) networks and DLSS Ray Reconstruction, run on AMD hardware
@@ -96,3 +110,5 @@ their own licences, in `Licenses/`.
 ## License
 
 GPL-3.0, the same as OptiScaler. See `LICENSE`.
+
+</details>

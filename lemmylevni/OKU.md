@@ -27,18 +27,17 @@ Mevcut Sade 2,00 görünümünü korumak için kendi ağ ve geçiş seçiminizi 
 | Ayar | Etkisi |
 |---|---|
 | Dengeli Sinema ve Full N | Dengeli Sinema kontrast değişimini yumuşatır. Full N renk ve doku katkısını artırır. Profil gücü yalnız seçili profile uygulanır. |
-| Parlak kenar halelerini azalt | Sade’de karakter çevresindeki ince parlak çizgiyi hedefler. Diğer yöntemlerde önceki filtre çalışır. |
-| Çift taraflı haleyi azalt | Açık ve koyu kenarları ayrı sınırlar. Motor ayarı kabul edince dış parlak kenar filtresinin yerini alır. Eski kutunun işareti korunur. Profil gücü sıfırken de çalışabilir. |
+| Hale koruması | **Kapalı**, **Parlak**, **Çift taraflı** veya **Çift taraflı + gerektiğinde Parlak**. Parlak, ince açık renkli kenarları hedefler. Çift taraflı, modelin içinde açık ve koyu kenarları sınırlar. Son seçenek dış filtreyi yalnız model çift taraflı korumayı uygulamadığında çalıştırır. |
 | Ten ve parlaklık koruması | Modelin ten maskesini kullanır. Sonraki kareleri de etkileyebilir. |
 | Yükseltme sonrası otomatik ayrıntı | İşlem noktasını yükseltme sonrası seçip kaydedin ve oyunu yeniden başlatın. Ayrıntı kararlılığı Otomatik olmalı. Geçerli hareket verisi gerekir. Yükseltmesiz 32 bit son görüntü yolunda çalışmaz. |
 
-Ayrı elle görünüm ayarlarında hale sürgülerini değiştirdiyseniz Orijinal bu değerleri korur. İki ana kutuyu kıyaslarken sürgüleri sabit tutun.
+Ayrı elle görünüm ayarlarında hale sürgülerini değiştirdiyseniz Orijinal bu değerleri korur. Hale koruması seçeneklerini kıyaslarken sürgüleri sabit tutun. Profil gücünü sıfırlamak bağımsız korumaları kapatmaz.
 
 ### Titreşim filtresi (Boiling Filter)
 
 **NR → Gelişmiş → Mochizuki → Zamansal** altında yer alır. Varsayılan 0,00 ile kapalıdır. Sabit bir sahnede NR kaynaklı titreşim varsa önce 0,20 gücü deneyin. Kalıcı olması için ayarları kaydedin. Kaydırıcıyı sıfıra getirmek veya yanındaki sıfırlama düğmesini kullanmak filtreyi kapatır.
 
-Hareket verisi yoksa uygulanmaz. Özellikle hızlı kamera dönüşlerinde kenarları ve ince ayrıntıları kontrol edin. Güç arttıkça iz veya yumuşama görebilirsiniz. Filtre iki ek GPU işlemi ve altı doku kullanır. Gecikmeli kare yeniden kullanımını sınırlayabilir.
+Hareket verisi yoksa uygulanmaz. Özellikle hızlı kamera dönüşlerinde kenarları ve ince ayrıntıları kontrol edin. Güç arttıkça iz veya yumuşama görebilirsiniz. Filtre iki ek GPU işlemi ve altı doku kullanır. Komşu değerleri aynı piksel grubunda paylaşır. Sıfır güçte filtre için hesaplama gönderilmez. Gecikmeli kare yeniden kullanımını sınırlayabilir.
 
 ### Hareket izi azaltma (#503)
 
@@ -73,19 +72,21 @@ Yardımcı GPL-3.0, ONNX Runtime MIT kapsamındadır. Microsoft çalışma zaman
 
 ## Geçiş modu
 
-**Insert → NR → Geçiş modu** listesinden bir yöntem seçin. Kalıcı olması için **Ayarları kaydet** düğmesine basın. Temel ve gelişmiş menüler aynı seçimi gösterir.
+**Insert → NR → Geçiş modu** listesinden bir yöntem seçin. Kalıcı olması için **Ayarları kaydet** düğmesine basın. Temel görünümde Gerçek geçişler, Sade ve Ekstrapolasyon yer alır. Önceden seçtiğiniz gelişmiş yöntem de etkinse görünür. Yedi yöntemin tamamı gelişmiş görünümde bulunur.
 
 | Seçenek | Nasıl çalışır? | Ayar |
 |---|---|---|
 | **Gerçek geçişler** | Temiz kurulumun varsayılanıdır. Model her karede seçtiğiniz sayıda art arda çalışır. | Başlangıçta 1, karşılaştırma için 2 |
 | **Sade** | İki aşamayı sırayla yeniler. Parlak kenar koruması açıksa Sade’ye özel kuralı kullanır. | 1,00–3,00. 2,00 önceki görünümü korur. |
-| **Ekstrapolasyon** | Tek geçişte oluşan değişikliği güçlendirir. Hareket sırasında Sade’de iz görürseniz karşılaştırın. | Sade ile ortak güç ayarı, 1,00–3,00 |
+| **Ekstrapolasyon** | Tek geçişte oluşan değişikliği güçlendirir. Hareket sırasında Sade’de iz görürseniz karşılaştırın. | 1,00–3,00. İlk düzenlemeden sonra Sade ve Ekstrapolasyon ayrı hatırlanır. |
 | **Geri besleme** | Hareketle hizalanan önceki değişimi kullanır. | 1,00–8,00. Gelişmiş menüde hale sınırı ve ince ayrıntı bulunur. |
 | **Karma** | Güncel karedeki değişimle hareket geçmişini birlikte kullanır. | 1,00–8,00. Hale sınırı ve ince ayrıntı Geri beslemeden bağımsızdır. |
 | **Düzenleme gücü** | Modelin mevcut karede yaptığı değişikliği doğrudan ölçekler. Ek hareket vektörü gerektirmez. | 0,00–4,00. 1,00 modelin kendi etkisidir. |
 | **Dönüşümlü** | Eski birinci ön ayarı kullanır. Her aşamanın ayrı geçmişi vardır. İlk karede ve sıfırlamada aşamaların tümü, sonra her karede sıradaki aşama çalışır. | 2–8 geçiş. Varsayılan 3. Yüksek değerler bellek kullanımını ve ilk kare maliyetini artırabilir. |
 
 Geri besleme, Karma ve Dönüşümlü için geçerli hareket vektörü yoksa o karede tek normal geçiş çalışır. Hızlı yöntemlerde kare yeniden kullanımı durur. Gerçek geçişlere döndüğünüzde kaydettiğiniz tercih yeniden geçerlidir.
+
+Eski ortak güç değeri ilk düzenlemeye kadar iki yöntemde de kullanılır. Örneğin Sade’yi 2,00 ve Ekstrapolasyonu 2,60 yapıp kaydederseniz Sade’ye döndüğünüzde değer 2,00 olur. İki yöntemin tekrar son etkin değeri kullanması için gelişmiş geçiş ayarlarında **Ortak güce dön** düğmesine basıp kaydedin.
 
 Önceki sürümlerde seçtiğiniz Sade, Ekstrapolasyon ve Gerçek geçişler korunur. Eski profillerde saklı hızlı yöntemler kendiliğinden açılmaz. Ortak Hızlı menüde yoktur. Menüye bakmak seçimlerinizi değiştirmez.
 

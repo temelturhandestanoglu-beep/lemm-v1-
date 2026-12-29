@@ -3,7 +3,8 @@
 #include "LemmyGuardDxbc.h"
 #endif
 // Adapted from MatheusFerreiraS/OpenNR-OptiScaler, GPL-3.0, commit 4865ca776168f9d9ecab3a7151ba009a911f0a85.
-// The shader is unchanged. The host validates inputs, tracks actual submissions and allocates on demand.
+// Filter shares FP32 neighbourhood samples within each 8x8 group. Prepare and the filter weights are unchanged.
+// The host validates inputs, tracks actual submissions and allocates on demand.
 #include <bit>
 #include <cstdint>
 #include "AmdPreSr.h"
