@@ -7762,8 +7762,16 @@ extern "C" __declspec(dllexport) int32_t MochizukiNrHoldGridFrame(void* context,
     try
     {
         if (context)
-            return int32_t(static_cast<Session*>(context)->SelectGrid(oldW, oldH, w, h, extraBytes, target, outer,
-                                                                      flags, vectors));
+        {
+            auto* s = static_cast<Session*>(context);
+            const auto choice = s->SelectGrid(oldW, oldH, w, h, extraBytes, target, outer, flags, vectors);
+            // A stale candidate is deferred, but until it retires the old
+            // grid still needs its guide layout. Report that worker to the
+            // host separately from a refusal with no work in flight.
+            if (choice == Session::GridChoice::Deferred && s->gridBuild)
+                return int32_t(Session::GridChoice::Preparing);
+            return int32_t(choice);
+        }
     }
     catch (...)
     {

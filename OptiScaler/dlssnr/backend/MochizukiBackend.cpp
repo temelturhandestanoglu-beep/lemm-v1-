@@ -61,6 +61,7 @@ struct MochizukiBackend::Api
     // Present has zero camera jitter, but its optional conversion changes
     // the actual motion texture from RG16F to RG32F.
     DXGI_FORMAT presentMotion = DXGI_FORMAT_UNKNOWN;
+    UINT presentWidth = 0, presentHeight = 0;
     bool lastDualHalo = false; // Last frame sent to PrepareFrame, excluding Reserve.
 };
 
@@ -356,6 +357,7 @@ bool MochizukiBackend::HoldPresentGrid(UINT oldWidth, UINT oldHeight, UINT width
                                 snapshot.jitter ? DXGI_FORMAT_R32G32_FLOAT : DXGI_FORMAT_R16G16_FLOAT;
     const auto choice = api->holdGridFrame(session, oldWidth, oldHeight, width, height, extraBytes, targetColour,
                                             outer, flags, vectors);
+    snapshot.pending = choice != 2;
     if (cancel)
         return choice == 1; // cancellation never needs new guide allocations
     if (choice != 0)
@@ -1218,7 +1220,10 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     // mochizuki has a switch of its own. An INI without MochizukiTemporal keeps what MochizukiTemporal gave it before.
     const bool temporalOn = frame.grid.passes ? frame.grid.temporal :
                                                Config::Instance()->MochizukiTemporal.value_or_default();
-    const bool temporal = temporalOn && frame.motion;
+    // A model started without any vectors cannot introduce its first
+    // motion allocation halfway through a speculative grid build.
+    const bool deferMotion = frame.grid.retained && frame.grid.pending && api->presentMotion == DXGI_FORMAT_UNKNOWN;
+    const bool temporal = temporalOn && !deferMotion && frame.motion;
     // Unidirectional Frame Reuse can carry a split network across several frames. On the first frame of
     // a different active grid, keep the stage but have it finish the old work off-screen and run a fresh
     // anchor now. Clearing REUSE_GUIDES_VALID instead would destroy the stage and change its cadence.
@@ -1484,9 +1489,13 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     {
         // Only a successful PrepareFrame proves which guide the runtime
         // accepted. Record the actual conversion, including a fallback to raw.
-        if (fi.motion || !frame.grid.retained)
+        // A motionless frame at the same extent retains its buffers,
+        // exactly as PrepareFrame's keepMotion does.
+        if (fi.motion || api->presentWidth != fi.color_width || api->presentHeight != fi.color_height)
             api->presentMotion = !fi.motion ? DXGI_FORMAT_UNKNOWN :
                                  fi.motion == frame.motion ? DXGI_FORMAT_R16G16_FLOAT : DXGI_FORMAT_R32G32_FLOAT;
+        api->presentWidth = fi.color_width;
+        api->presentHeight = fi.color_height;
         return RecordProducer(cmd, job.handle, job.private_output);
     }
     ID3D12Resource* result = FinishRecord(cmd, job.handle, job.private_output);

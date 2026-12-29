@@ -194,6 +194,12 @@ struct Session {
     if(vectors)g.motionFormat=vectors;
     if(drs) {
        applyDrs(g,{g.width,g.height,g.colourFormat});
+       if(!vectors) {
+           g.motionWidth=g.motionHeight=g.motionFormat=0;
+           const Format mf{};
+           auto *s=this;
+           @KEEP_MOTION@
+       }
        k.width=k.renoWidth=g.width; k.height=k.renoHeight=g.height;
     }
     std::string why;
@@ -510,7 +516,8 @@ for name, value in {
     'BUCKET': extract('    struct Bucket\n', '    // Colour and motion formats'),
     'DRS': extract('    void DrsExtent(', '    // What a frame has put on the queues'),
     'APPLY_DRS': extract('                // A completed explicit Present vote', '            }\n            // Exact geometry'),
-    'OBSERVE': extract('        if (fi.motion || !frame.grid.retained)', '        return RecordProducer(', backend),
+    'KEEP_MOTION': extract('            const bool keepMotion = !mf.vk', "            // The game's depth, with its vectors"),
+    'OBSERVE': extract('        if (fi.motion || api->presentWidth', '        return RecordProducer(', backend),
     'NORMAL': extract('    bool EnsureNetwork(', '    // A frame like g before it comes'),
     'FAILED': extract('    void BuildFailed()', '    // ', runtime),
     'PRESETS': extract('struct Axis\n', 'inline constexpr char Shader[]',fov),

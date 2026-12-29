@@ -24,6 +24,9 @@ struct Driver:Bridge {
         cfg.flags|=MZ_NR_FRAME_FLAG_ORIGINAL_MODEL;
         s.net.original=true;
         g.motionFormat=vectors;
+        if(!vectors)g.motionWidth=g.motionHeight=0;
+        cfg.MochizukiTemporal.value=vectors!=0;
+        backend.api->presentMotion=DXGI_FORMAT_UNKNOWN;
         backend.observe(vectors);
         converted=cfg.MochizukiJitterHistory.value=vectors==16;
         s.controls.drsMode=mode;
@@ -41,9 +44,9 @@ struct Driver:Bridge {
         const bool active=choose();
         const bool toggle=s.net.int4!=bool(cfg.flags&MZ_NR_FRAME_FLAG_INT4);
         const auto& g=foveationGrid;
-        const bool ok=s.frame(g.workWidth,g.workHeight,false,active?28:format,toggle,converted?16:34,true);
+        const bool ok=s.frame(g.workWidth,g.workHeight,false,active?28:format,toggle,!temporal?0:converted?16:34,true);
         if(ok){
-            backend.observe(s.geometry.motionFormat);
+            backend.observe(temporal?s.geometry.motionFormat:0,gridHeld);
             assert(s.input==s.output);
             if(!arrived() && request.workWidth!=g.workWidth)assert(!eligible);
             ++accepted;
@@ -188,6 +191,25 @@ void stress(unsigned seed){
     }
     std::printf("PASS 256 seeded profile/model/guide/cancellation sequences, fresh transient inputs=%u\n",submitted);
 }
+unsigned temporalStart() {
+    unsigned lost=0;
+    for(UINT mv:{0u,16u,34u}){
+        Driver d({2560,1440},0,1,1,87,mv);
+        d.cfg.MochizukiTemporal.value=false;
+        if(mv)d.backend.observe(0); // ordinary menu frame without motion
+        assert(d.draw());
+        d.cfg.MochizukiTemporal.value=true;
+        d.cfg.MochizukiJitterHistory.value=mv!=16;
+        for(int i=0;i<136;++i)if(!d.draw())++lost;
+        if(lost)continue;
+        d.s.done();
+        assert(d.draw() && d.s.retired==1 && d.s.geometry.motionFormat==mv);
+        assert(d.draw());d.s.done();
+        assert(d.draw() && d.arrived() && d.s.installed==1);
+    }
+    std::printf("grid temporal start lost=%u/408\n",lost);
+    return lost;
+}
 unsigned interrupted() {
     unsigned lost=0;
     for(unsigned mv:{16u,34u}){
@@ -233,6 +255,7 @@ void audit(){
     pressure();
     stress(seed);
     errors+=interrupted();
+    errors+=temporalStart();
     for(UINT mv:{16u,34u})for(unsigned i=0;i<=137;++i)errors+=jitter(i,mv);
     std::printf("grid regression failures=%u\n",errors);
     assert(!errors);

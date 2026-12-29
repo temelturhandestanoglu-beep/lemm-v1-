@@ -79,7 +79,10 @@ struct Backend {
     std::atomic<bool> historyResetPending=false,exiting=false;
     ID3D12CommandQueue* queue=nullptr;
     DlssNr::Continuity::Monitor continuity;
+    enum { DXGI_FORMAT_UNKNOWN=0, DXGI_FORMAT_R16G16_FLOAT=34, DXGI_FORMAT_R32G32_FLOAT=16 };
     struct Api {
+        unsigned presentMotion=DXGI_FORMAT_UNKNOWN;
+        UINT presentWidth=0,presentHeight=0;
         MochizukiNrApi table{};
         PFN_MochizukiNrGetFrameOrigin getFrameOrigin=nullptr;
         unsigned exposureMask=0;
@@ -435,7 +438,7 @@ cpp = (cpp.replace('@helpers@', cut(fixture, '#include "nr_frame_pair.hpp"', 'Ou
        .replace('@fields@', cut(header, '    std::unique_ptr<class MochizukiGuides>', '    bool repeatLogged'))
        .replace('@setup@', cut(host, '    D3D12_RESOURCE_DESC desc = frame.colour->GetDesc();',
                               '    if (frameRc != MZ_NR_OK || !job.handle || !job.private_output)'))
-       .replace('@finish@', cut(host, '    if (ownLists)\n        return RecordProducer', '    static uint64_t recordEvalCount'))
+       .replace('@finish@', cut(host[host.index('ID3D12Resource* MochizukiBackend::Record('):], '    if (ownLists)\n    {', '    static uint64_t recordEvalCount'))
        .replace('@host@', cut(fixture, '// Dummy SPIR-V', '    const std::vector<Mode> modes')))
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)

@@ -57,6 +57,7 @@ struct MochizukiBackend {
     Session state,*session=&state;
     struct Api {
         DXGI_FORMAT presentMotion=DXGI_FORMAT_UNKNOWN;
+        UINT presentWidth=0,presentHeight=0;
         @POINTER@
     } table,*api=&table;
     MochizukiBackend(){table.holdGridFrame=&MochizukiNrHoldGridFrame;}
@@ -82,12 +83,13 @@ struct Bridge {
     struct {ID3D12Resource* p; ID3D12Resource* Get()const{return p;}}input{&s.texture};
     struct {bool firstPass=false;}settings;
     std::unique_ptr<AmdPreSr::Foveation::Passes> foveation;
-    bool eligible=false,converted=false,gridHeld=false;
+    bool eligible=false,converted=false,gridHeld=false,temporal=true;
     Bridge(){
         s.geometry.motionFormat=16;
         s.geometry.colourFormat=format;
         s.net.format=ColourFormat(format).vk;
         *Config::Instance()={};
+        backend.observe(16);
     }
     bool choose(bool record=true,bool flipAfterVote=false) {
         auto grid=request;
@@ -104,15 +106,19 @@ struct Bridge {
             @ASSIGN@
             frame=in;
             @FROZEN@
-            @TEMPORAL@
             const auto* api=backend.api;
+            @TEMPORAL@
             @JITTER@
             assert(mz.flags==saved.flags && mz.passes==saved.passes);
-            assert(temporalOn==saved.MochizukiTemporal.value);
+            if(flipAfterVote)assert(temporalOn==saved.MochizukiTemporal.value);
+            temporal=temporalOn && !deferMotion;
             if(flipAfterVote)assert(jitterOn==saved.MochizukiJitterHistory.value);
             converted=jitterOn;
             cfg=saved;
-        } else converted=Config::Instance()->MochizukiJitterHistory.value;
+        } else {
+            temporal=Config::Instance()->MochizukiTemporal.value;
+            converted=Config::Instance()->MochizukiJitterHistory.value;
+        }
         if(!record)return false;
         foveationGrid=grid;
         return foveated;
