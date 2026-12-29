@@ -197,5 +197,38 @@ for failure in ("frame 2: copy out of the game's frame did not finish", "ResizeB
                 "cannot reach the game's pipe"):
     fixture("OT15", logs={HOST: first + "10:00:01.121 " + failure + "\n"})
 fixture("OT90", logs={"OptiScaler.previous.log": header + stamp + fg})
+# Partial or repeated native records do not become fresh samples.
+clean_timing = timing.replace("source=9", "source=10")
+fixture("OT90", logs={MZ: clean_timing * 2})
+fixture("", logs={MZ: clean_timing + clean_timing.replace("session=1", "session=2")})
+span = logs[TRANSFER].splitlines(keepends=True)[0]
+fixture("OT90", logs={HOST: first, TRANSFER: span * 2})
+fixture("", logs={HOST: first, TRANSFER: span + span.replace("proxy", "host")})
+fixture("OT90", logs={HOST: first + stage + "\n"})
+for failure in ("Cannot read the host swap chain description",
+                "Host buffer does not match the new frame after resize",
+                "D3D11CreateDevice failed 80004005",
+                "OpenSharedResource failed for 0x1234",
+                "CreateSwapChainForHwnd failed 80004005",
+                "shared texture is 123x20 format 87, expected 124x20 format 87",
+                "no adapter with the game's LUID 00000000:00000123",
+                "stage 2 is for window 0000ABCD, the swap chain is on 00001234",
+                "window 00000001 does not belong to the game (741)",
+                "window 00000001 is not a child of the game's window"):
+    fixture("OT15", logs={HOST: first + "10:00:01.121 " + failure + "\n" + trailer.replace("600", "1")})
+starts = "".join(f"10:00:0{i-1}.001 host {i} starting for window 0x9\n" for i in range(1, 5))
+fixture("OT11", logs={MAIN: logs[MAIN], HOST: first, PROXY: starts})
+fixture("", logs={MAIN: logs[MAIN], PROXY: starts})
+fixture("", logs={MAIN: logs[MAIN], HOST: first, PROXY: starts.replace("10:00", "19:49")})
+fixture("", logs={MAIN: logs[MAIN], HOST: first, PROXY: starts.replace("10:00", "19:49") + logs[PROXY]})
+fixture("OT90", logs={PROXY: starts.replace("host 3 ", "host 2 ")})
+lost = ("10:00:02.102 host reports its device lost (reason 887A0006)\n"
+        "10:00:02.102 host lost (device lost); this frame is presented natively\n")
+host_lost = "10:00:02.101 frame 2: device lost, Present 887A0005, reason 887A0006\n"
+fixture("OT03", logs={PROXY: logs[PROXY] + lost})
+fixture("OT03", logs={HOST: first + host_lost})
+fixture("OT03", logs={HOST: first + host_lost, PROXY: logs[PROXY] + lost})
+fixture("", logs={MAIN: logs[MAIN], HOST: first, PROXY: (logs[PROXY] + lost).replace("10:00", "19:49")})
+fixture("OT15", logs={PROXY: logs[PROXY] + "10:00:02.102 host lost (no answer to a frame); this frame is presented natively\n"})
 assert set(ids) == set(api["RULES"])
 print("PASS oturum222", totals, "rules", dict(sorted(ids.items())))

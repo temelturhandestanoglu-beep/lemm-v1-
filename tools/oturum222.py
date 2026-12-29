@@ -34,7 +34,7 @@ RULES = {
     "OT12": ("≥6 artan örnek, ≥60000 ms, ≥32 MiB", "Isınma sonrası sürekli büyüme şüphesi"),
     "OT13": (">50000 µs", "Etkin akışta süre sıçraması"),
     "OT14": ("1 ilk şans istisnası", "Modül istisnası, çıkış doğrulanmadı"),
-    "OT15": ("1 açık yardımcı hatası", "DX9 yardımcı günlüğünde başarısızlık"),
+    "OT15": ("1 açık yardımcı hatası", "DX9 köprüsünde başarısızlık"),
     "OT90": ("1 geçersiz kayıt", "Eksik, tekrarlı veya okunamayan kanıt"),
 }
 
@@ -402,11 +402,15 @@ class Audit:
                                  requested=token(d["requested"]), current=token(d["current"])))
             else:
                 inp, source, frame = [history["number"](d, k) for k in ("input", "source", "frame")]
-                check(source <= inp)
+                key = ("origin", r["stream"], frame)
+                check(source <= inp and key not in self.seen)
+                self.seen.add(key)
                 self.sample(dict(r, event="origin", input=inp, source_id=source, frame=frame))
 
     def bridge(self, files):
         stages = {}
+        host_start = None
+        losses = []
         games = set()
         endpoints = defaultdict(set)
         for name in (HOST, PROXY, TRANSFER):
@@ -431,11 +435,27 @@ class Audit:
                     self.matched["DX9"] = "oyun PID, yardımcı PID, başlangıç"
                 else:
                     begin, pid, game = ids[-1]
+                host_start = time_ms(lines[begin])
                 session = self.identity.get("session", f"host-{pid}-{begin}")
                 generation = None
                 last_count, next_count = 0, 1
             elif name == PROXY:
-                begin = max([i for i, s in enumerate(lines) if "host 1 starting for window " in s] or [0])
+                starts = [i for i, s in enumerate(lines) if "host 1 starting for window " in s]
+                begin = starts[-1] if starts else 0
+                # Proxy lines have no PID. A separate old proxy cannot indict the latest
+                # OptiScaler session. Require one matching proxy start before the bound host.
+                if host_start is not None or self.main:
+                    candidates = [i for i in starts if host_start is not None and
+                                  (host_start - time_ms(lines[i])) % DAY < 5000]
+                    if len(candidates) != 1:
+                        self.matched["DX9 vekil"] = "başlangıç belirsiz, dışarıda"
+                        continue
+                    begin = candidates[0]
+                    self.matched["DX9 vekil"] = "tek yakın başlangıç, olası eşleşme"
+                    lines = lines[:next((i for i in starts if i > begin), len(lines))]
+                proxy_session = session if host_start is not None else f"proxy-{begin}"
+                proxy_number = None
+                reported_loss = False
             for i, s in enumerate(lines[begin:], begin+1):
                 self.here = dict(source=name, line=i)
                 if name == TRANSFER:
@@ -445,6 +465,9 @@ class Audit:
                         check(m)
                         g, gen, n, invalid, start, end, p95, p99, maximum = map(int, m.groups()[1:])
                         check(0 < n <= 600 and 0 < start <= end and end - start + 1 >= n and p95 <= p99 <= maximum)
+                        key = ("span", m[1], g, gen, start, end)
+                        check(g and gen and key not in self.seen)
+                        self.seen.add(key)
                         self.emit(dict(source=name, line=i, game=g, provider=m[1], generation=gen, event="span",
                                        phase="unbound", frame=end, samples=n, unknown=invalid, p95_us=p95,
                                        p99_us=p99, max_us=maximum))
@@ -473,6 +496,7 @@ class Audit:
                 if m := re.search(r"stage (\d+): (\d+x\d+) .*through (shared memory|a shared texture)", s):
                     gen, shape = int(m[1]), m[2]
                     if name == HOST:
+                        check(gen > 0 and gen not in stages)
                         generation = gen
                         stages[gen] = shape, m[3], row["t_ms"]
                     elif gen in stages and stages[gen][:2] == (shape, m[3]) and (row["t_ms"]-stages[gen][2]) % DAY <= 2000:
@@ -492,10 +516,17 @@ class Audit:
                     if int(m[3], 16) & 0x80000000:
                         self.alarm("OT15", r, note="Present HRESULT")
                 elif name == HOST and "device lost, Present" in s:
+                    reason = re.search(r"reason ([0-9a-fA-F]{8})$", s)
+                    check(reason)
+                    losses.append((row["t_ms"], reason[1].upper()))
                     self.sample(dict(row, event="device"))
                 elif name == HOST and any(message in s for message in (
                         "OptiScaler.dll missing", "cannot reach the game's pipe",
-                        "copy out of the game's frame did not finish", "ResizeBuffers failed")):
+                        "Cannot read the host swap chain description", "Host buffer does not match the new frame",
+                        "D3D11CreateDevice failed", "OpenSharedResource failed", "CreateSwapChainForHwnd failed",
+                        "does not belong to the game", "is not a child of the game", "no adapter with the game",
+                        "shared texture is ", "is for window ", "copy out of the game's frame did not finish",
+                        "ResizeBuffers failed")):
                     r = dict(row, event="bridge_error")
                     self.emit(r)
                     self.alarm("OT15", r, note="Yükleme, bağlantı, kopyalama veya boyut değişimi başarısız")
@@ -508,8 +539,36 @@ class Audit:
                         self.alarm("OT15", r, note="Yardımcının bildirdiği kapanış kodu sıfır değil")
                 elif name == HOST and "pipe closed or malformed request; leaving" in s:
                     check(i < len(lines) and "host leaving with " in lines[i])
-                elif name == PROXY and re.search(r"host (?:[2-9]|[1-9]\d+) starting for window ", s):
-                    self.sample(dict(row, event="restart", session=f"proxy-{begin}"))
+                elif name == PROXY:
+                    row.update(session=proxy_session)
+                    if host_start is not None:
+                        row.update(pid=game, game=game)
+                    if m := re.search(r"host (\d+) starting for window ", s):
+                        number = int(m[1])
+                        check(number and (proxy_number is None or number > proxy_number))
+                        proxy_number = number
+                        reported_loss = False
+                        if number > 1:
+                            self.sample(dict(row, event="restart"))
+                    elif "host reports its device lost" in s:
+                        m = re.search(r"reason ([0-9a-fA-F]{8})\)$", s)
+                        check(m and not reported_loss)
+                        reported_loss = True
+                        # The device-lost ACK carries the same HRESULT as the host.
+                        matches = [x for x in losses if x[1] == m[1].upper() and (row["t_ms"]-x[0]) % DAY <= 2000]
+                        if len(matches) == 1:
+                            losses.remove(matches[0])
+                            self.emit(dict(row, event="device_ack"))
+                        else:
+                            self.sample(dict(row, event="device"))
+                    elif "host lost (device lost)" in s:
+                        if not reported_loss:
+                            self.sample(dict(row, event="device"))
+                        reported_loss = False
+                    elif "host lost (" in s:
+                        r = dict(row, event="bridge_error")
+                        self.emit(r)
+                        self.alarm("OT15", r, note="Vekil bağlantıyı kaybetti ve yerel sunuma döndü")
         self.matched["DX9 çift uçlu QPC anahtarı"] = sum(len(v) == 2 for v in endpoints.values())
 
     def read(self, folder):

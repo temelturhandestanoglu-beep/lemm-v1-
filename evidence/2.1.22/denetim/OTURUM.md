@@ -11,7 +11,7 @@ Ana günlükteki derleme önekini doğrulamak için ilk komuta `--sha 63312fbb6e
 
 * `OZET.md` kaynakları, eşleşmeleri ve bulguları özetler. `bulgular.json` her alarmın sabit kimliğini, kuralını, eşiğini, süresini, örnek sayısını, nedenini ve bağlamını içerir. Süre bilinmiyorsa `null` yazılır.
 * `zaman.csv` dosyasında kaynak satırı, kimlikler, saat tabanı ve olaya özgü sayaçlar bulunur. `local` gün içi saat, `tick` açılıştan beri ms, `steady` uygulamanın tekdüze saati, `qpc` sayaç frekansıyla ms'ye dönüştürülmüş QPC değeridir. Pencerenin yazıldığı an tek tek karelerin zamanı sayılmaz. Saat tabanları birbirinden çıkarılmaz.
-* Çıkış kodu 0 işlenen kanıtta alarm yok, 1 alarm var, 2 girdi veya çıktı hatası anlamına gelir. Eksik isteğe bağlı günlükler ve döndürülmüş kopyalar ayrı gösterilir. Yalnız döndürülmüş dosya, boş girdi, sıfır kullanılabilir örnek, yarım satır, hatalı bilinen pencere veya yinelenen örnek başarı vermez. UTF-8, satır sonu ve satır başına en fazla 64 KiB gerekir. Çözümleyici dosyaları bellekte tutar. Kısa ve ilişkilendirilebilir oturumları seçin.
+* Çıkış kodu 0 işlenen kanıtta alarm yok, 1 alarm var, 2 girdi veya çıktı hatası anlamına gelir. Eksik isteğe bağlı günlükler ve döndürülmüş kopyalar ayrı gösterilir. Yalnız döndürülmüş dosya, boş girdi, sıfır kullanılabilir örnek, yarım satır, hatalı bilinen pencere veya denetlenen kimliklerde yinelenen örnek başarı vermez. Örneğin aynı Mochizuki oturum ve kare numarası, aynı DX9 yardımcı nesli veya aynı aktarım ucu, oyun, nesil ve kimlik aralığı iki kez kullanılamaz. Kimlik taşımayan her mesaj bu denetimden geçmez. UTF-8, satır sonu ve satır başına en fazla 64 KiB gerekir. Çözümleyici dosyaları bellekte tutar. Kısa ve ilişkilendirilebilir oturumları seçin.
 * Oyun içinde yeni toplama yapılmaz. Ham ileti, adres ve dosya yolları rapora kopyalanmaz. PID içeren çıktıları ve ham günlükleri özel tutun. Çıktıların hiçbiri tek başına ürün hatası, fiziksel kart ölçümü veya yayın onayı sayılmaz.
 
 ## Kayıtların anlamı
@@ -22,7 +22,7 @@ Ana günlükteki derleme önekini doğrulamak için ilk komuta `--sha 63312fbb6e
 | OptiScaler.crash.log | `Fault222.h` eklemeli günlük kullanır. `exception` yakalanmış olabilecek ilk şans istisnasıdır. Tek başına ölümcül çıkışı kanıtlamaz. Aşağıda tarif edilen satır, PID ve tick bağı olmadan eski veya bağlanamayan olay yeni oturuma yazılmaz. |
 | mochizuki_nr.log | Ana kayıt varsa tek bir başlangıç, aynı çalışma dizini ve ±2 s eşleşmesi gerekir. ACO satırı veya Vulkan başlangıcı ile ağırlık yolu kullanılabilir. Ayrı tek dosyada model kimlikleri kendi çalışma zamanı oturumunda değerlendirilir. `LemmyModel220` fallback ve active kayıtlarını, `LemmyTiming220` giriş ve kaynak kimliğini ayırır. Tahsis öncesi basılan yerel kullanım ve bütçe tam zaman serisi değildir. |
 | amd_bridge.log | Tick ve iş parçacığı kaydı ayrı kalır. İş parçacığı numarasından süreç veya oturum çıkarılmaz. Durma mesajı ana günlükteki aynı olayla toplanmaz. |
-| dx9-host.log ve dx9-x86.log | Ana kayıt varsa oyun ve yardımcı PID çifti ile ilk 5 s içinde benzersiz açılış aranır. Tek başına yardımcı günlüğünde son başlangıç kullanılır. Yüzey nesli, çözünürlük, aktarım yolu ve 2 s içindeki zaman eşleşmesi yalnız adaydır. `host leaving` işlem çıkış kodunu kanıtlamaz. |
+| dx9-host.log ve dx9-x86.log | Ana kayıt varsa oyun ve yardımcı PID çifti ile ilk 5 s içinde benzersiz açılış aranır. Tek başına yardımcı günlüğünde son başlangıç kullanılır. Ana veya yardımcı kaydıyla birlikte vekil başlangıcından 5 saniye dolmadan tek eşleşen yardımcı gerekir. Vekilde PID yoktur. Belirsiz vekil ayrı gösterilir. Vekil tek başınaysa son bölümü kendi içinde okunur. Yüzey nesli, çözünürlük, aktarım yolu ve 2 s içindeki zaman eşleşmesi yalnız adaydır. `host leaving` işlem çıkış kodunu kanıtlamaz. |
 | dx9-transfer.log | `DX9Span217` ve `DX9Frame217` verileri ayrı saklanır. Oyun, nesil, kare ve QPC frekansı ortak olmalı. Uçların örtüşen süreleri toplanmaz. Ana oturum bağı aday düzeyindedir. Aynı kimliği tekrar kullanan kayıtlar ayrılmalıdır. |
 
 ## Alarm eşikleri
@@ -43,7 +43,7 @@ Ana günlükteki derleme önekini doğrulamak için ilk komuta `--sha 63312fbb6e
 | OT12 | Isınmadan sonra özel RAM en az altı örnekte kesintisiz artarak en az 60 s içinde en az 32 MiB büyümüş. Bu bir inceleme işaretidir. |
 | OT13 | Etkin çağrı aralığı 50.000 µs üzerinde. Çağrı aralığı, gösterilen kare aralığı veya giriş gecikmesi yerine kullanılamaz. |
 | OT14 | Bağlı ilk şans istisnası. Çıkış kanıtı ayrıca aranır. |
-| OT15 | DX9 yardımcı günlüğünde DLL yükleme, bağlantı, kopya veya boyut değişimi hatası, başarısız Present HRESULT değeri ya da sıfır dışı kapanış bildirimi. Bu son satır işletim sisteminden alınan çıkış kodunun yerini tutmaz. |
+| OT15 | DX9 vekilinde bağlantı kaybı veya yardımcı günlüğünde DLL yükleme, bağlantı, kopya veya boyut değişimi hatası, başarısız Present HRESULT değeri ya da sıfır dışı kapanış bildirimi. Bu son satır işletim sisteminden alınan çıkış kodunun yerini tutmaz. |
 | OT90 | Eksik, çelişkili ya da geçersiz kanıt |
 
 ## İsteğe bağlı bağımsız olaylar
@@ -74,4 +74,11 @@ Her satırda pozitif sayısal `session`, `pid`, aynı açılışın artan `t_ms`
 
 İkinci incelemede altı bozuk DX9 örneği ilk okuyucudan geçti. Eksik DLL, sıfır dışı kapanış, başarısız Present, yarım Present, yinelenen Present ve tamamlanamayan kopya. Artık bu kayıtlar reddediliyor. Yardımcı 1, 600, 1200 ve sonraki 600'ün katlarında örnek yazıyor. Kapanış özeti varsa sayaç ve örnek dizisi tutarlı olmalı. `OptiScaler.previous.log` döndürülmüş dosya olarak ayrılıyor.
 
-119 sentetik senaryoda beklenen 64 bulgunun 64'ü yakalandı. Bunların 27'si kanıt reddi, 37'si olay alarmıydı. Bu örneklerde yanlış alarm ve kaçan bulgu sayıları sıfırdı. Testler gerçek günlük biçimlerinden oluşturulan örnekleri ve bağımsız olay şemasını birlikte kapsar. İşlem çıkışı, girdisiz ayar kayması, yardımcı sürecin kapanması ve tam özel RAM eğimi için oyun günlükleri tek başına yeterli değildir. Gerçek oyuncu oturumlarında yakalama oranı ölçülmedi.
+İlk 119 sentetik senaryoda beklenen 64 bulgunun 64'ü yakalandı. Bunların 27'si kanıt reddi, 37'si olay alarmıydı. Bu örneklerde yanlış alarm ve kaçan bulgu sayıları sıfırdı. Testler gerçek günlük biçimlerinden oluşturulan örnekleri ve bağımsız olay şemasını birlikte kapsar. İşlem çıkışı, girdisiz ayar kayması, yardımcı sürecin kapanması ve tam özel RAM eğimi için oyun günlükleri tek başına yeterli değildir. Gerçek oyuncu oturumlarında yakalama oranı ölçülmedi.
+
+
+### Ek karşı örnekler
+
+[144 senaryonun tamamı](../../../tests/lemmylevni2/oturum222_test.py) eski 9c61ca27 okuyucusunda da denendi. Beklenen 83 kural çıktısından 16 tanesi eksikti, 5 fazladan çıktı vardı. Bu sınıflandırmada hatalı kural hem beklenen kuralın eksikliği hem beklenmeyen kuralın varlığı olarak kaydedilir. 18 senaryonun sonucu yanlıştı. Ardından yardımcıda on açık hata iletisi, vekil kopuşu, aygıt kaybı, eski vekil, aynı kare/nesil/aralık ve yeniden başlatma sayacı denetlendi. [Yardımcının bildirdiği neden](../../../tools/dx9-x86/host.cpp#L334-L340) ve [vekil yanıtı](../../../tools/dx9-x86/bridge.h#L1394-L1399) aynı kodla ve 2 saniye içinde tek eşleşme veriyorsa bir OT03 üretilir. Diğer uç zaman serisinde kalır.
+
+Son durumda 83/83, bunların 52’si olay ve 31’i kanıt reddi. Beklenmeyen 0, kaçan 0. OT02 için uygulama 5 saniyeden kısa iki erken raporla yetinirse donma süresi hesaplanamaz. Bu durumda süreyi ayrıca ölçen olay gerekir. Eşleşmeyen duvar saatleri ve belirsiz günler genel bir oturum kimliği sağlamaz.
