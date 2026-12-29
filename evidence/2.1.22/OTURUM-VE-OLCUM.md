@@ -22,3 +22,7 @@ XeFG, açık Upscaler girişi ve son görüntü açıkken menüden son görünt�
 ## T11 · P1 · Görüntü envanterinin önceki kayda dönüş sırası
 
 [42af84dd test217 adım 10](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52517530232/job/162478409683) ilk kez yeni yönlendirme başlığında durdu. Zamanlama denetimindeki MENU222 düzeltmesi bağımsız görüntü denetiminin geri alma sırasına eklenmemişti. `visual220.py` artık bu kayıtlı farkı AUDIT222 öncesinde aynı satır ve dosya kimliği kontrolleriyle geri alıyor. Eski denetim yeni dosyayı reddetti. Düzeltilmiş sıra aynı girdiden d899434b121875cf600068127a9bc9ccda4d02bb nesnesini oluşturdu ve ilave tek karakteri reddetti. Korunan eski ağaç özeti ve listesi aynıdır.
+
+## T12 · P2 · Etkin ayar bağlantıları
+
+[42af84dd testler adım 9](https://github.com/temelturhandestanoglu-beep/lemm-v1-/actions/runs/52517530232/job/162478409112) kaynak ve ayar envanteri arasında fark saptadı. İki başlıkta envanterin kendi kod ayıklayıcısıyla önceki ve güncel yapılandırma başvuruları karşılaştırıldı. Aynı alanlar aynı sırada okunuyor. FGOutput bağlantısı 216'dan 219'a, eski ton ve renk panelinin dört bağlantısı 260 ve 261'den 262 ve 263'e taşındı. Envanter sınaması değişmedi.
