@@ -195,6 +195,7 @@ def main():
                     marker='PASS W3 route probe' if paths else 'PASS WARP independent chain and fallback.'
                     ok=(status==0 and marker in log and 'DX11 503 packed guide' in log and
                         'validation=debug layer + GPU-based validation' in log and
+                        log.count('W3 guarded GBV mode=')==(1 if paths else 6) and
                         (bool(paths) or log.count('d0cff78/61846f32/current bit exact')==6))
                     for line in log.splitlines():
                         if line.startswith(('W3 pid=', 'mode=', 'DIFF ', 'PASS ', 'DX11 503', 'WARP diagnostic')) and (

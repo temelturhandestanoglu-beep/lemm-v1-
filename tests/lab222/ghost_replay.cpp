@@ -375,6 +375,17 @@ std::array<double,3> Replay(Gpu& g,GhostReplayScene& scene,UINT mode,const std::
     for(UINT t=0;t<frames;++t)
     {
         std::printf("replay mode %u frame %u recording\n",mode,t);
+        // Command-list validation settings revert on Reset. Require the full
+        // guarded shader checks for every replay, including separate paths.
+        ComPtr<ID3D12DebugCommandList1> debug;
+        Check(g.cmd.As(&debug),"W3 debug command list");
+        constexpr auto param=D3D12_DEBUG_COMMAND_LIST_PARAMETER_GPU_BASED_VALIDATION_SETTINGS;
+        D3D12_DEBUG_COMMAND_LIST_GPU_BASED_VALIDATION_SETTINGS want {}, actual {};
+        want.ShaderPatchMode=D3D12_GPU_BASED_VALIDATION_SHADER_PATCH_MODE_GUARDED_VALIDATION;
+        Check(debug->SetDebugParameter(param,&want,sizeof(want)),"W3 guarded GBV");
+        Check(debug->GetDebugParameter(param,&actual,sizeof(actual)),"W3 query GBV");
+        if(actual.ShaderPatchMode!=want.ShaderPatchMode)Fail("W3 GBV setting");
+        if(!t)std::printf("W3 guarded GBV mode=%u\n",mode);
         const auto f=scene.Load(g,t);
         const UINT selection=mode==5?(t==2?0:t==4?1:t==6?2:3):std::min(mode,3u);
         const bool ghost=(selection&1)!=0, boil=(selection&2)!=0;
