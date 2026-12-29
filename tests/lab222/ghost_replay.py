@@ -26,18 +26,8 @@ def fuse():
     # Reuse Filter and its edit exactly. The new tail follows the FP16 write and precedes
     # the old #503 output. No extra table or descriptor is requested by the retail build.
     boil = literal('BoilFilterShader', 'BoilFilter')
-    # Prepare remains a separate, unmodified production dispatch. The fused Filter
-    # reads its outputs at t5/t6. Do not also bind those two inputs as writable.
-    start=boil.index('[numthreads(8,8,1)]void Prepare(')
-    end=boil.index('[numthreads(8,8,1)]void Filter(',start)
-    boil=boil[:start]+boil[end:]
-    boil=once(boil,'RWTexture2D<float4> nextIn:register(u2);','')
-    boil=once(boil,'RWTexture2D<float2> nextChange:register(u3);','')
-    # Do not expand the two nested sampling kernels in the combined test shader.
-    # Keep visited texels, FP order and arithmetic identical to the Filter reference.
-    for index in ('j','i','b','a'):
-        token='for(int '+index+'='
-        boil=once(boil,token,'[loop] '+token)
+    # The age calculation is independent of the post-Boiling colour. Compute
+    # it alongside Prepare, then read the very same packed bits in Filter.
     ghost = literal('GhostShader503', 'Ghost503')
     helpers = ghost[ghost.index('bool inside503'):ghost.index('[numthreads')]
     apply = ghost[ghost.index('    if (inside503(p))'):ghost.index('    Output[p]=value;')]
@@ -48,8 +38,16 @@ def fuse():
     boil = once(boil, 'uint history,pad;}', '''uint history,pad;uint2 depthSize;uint ghostFlags,inverted;}
 Texture2D<float> Depth:register(t7);
 Texture2D<uint2> Previous:register(t8);
-RWTexture2D<uint2> NextGuide:register(u2);
+Texture2D<uint2> PreparedGuide:register(t9);
+RWTexture2D<uint2> NextGuide:register(u4);
 ''' + helpers)
+    begin=apply.index('            [branch] if (age>0)')
+    end=apply.index('        }\n        NextGuide[p]',begin)
+    blend=apply[begin:end]
+    guide=apply[:begin]+apply[end:]
+    boil=once(boil,' nextChange[id.xy]=d;', ' nextChange[id.xy]=d;\n int2 p=int2(id.xy);\n'+guide)
+    # Both passes return before accessing any guide outside the active extent.
+    apply=' uint age=PreparedGuide.Load(int3(p,0)).x & 7u;\n'+blend
     # The intermediate typed FP16 store is observable even when age=0. Keep the early
     # out for the allocation padding (a single identical conversion of the source).
     return once(boil, ''' output[id.xy]=keep>0?float4(Einv(e+r),o.a):o;
@@ -92,10 +90,13 @@ def header(old, experiment=False, control=False):
         }
         else if (runGhost)
         {''')
-        original = '''        c->SetPipelineState(filter.Get());
-        c->Dispatch((static_cast<UINT>(size.Width) + 7) / 8, (size.Height + 7) / 8, 1);'''
-        boil = once(boil, original, '''        if (joined)
-            RecordJoint(c, f, result, k);
+        for prepare, entry, dims in [
+                ('true', 'prepare', '(w + 7) / 8, (h + 7) / 8'),
+                ('false', 'filter', '(static_cast<UINT>(size.Width) + 7) / 8, (size.Height + 7) / 8')]:
+            original = f'''        c->SetPipelineState({entry}.Get());
+        c->Dispatch({dims}, 1);'''
+            boil = once(boil, original, '''        if (joined)
+            RecordJoint(c, f, result, k, '''+prepare+''');
         else
         {
 ''' + '\n'.join('    '+s for s in original.splitlines()) + '''
@@ -121,7 +122,10 @@ def generate(tmp, control=False):
                            ('current',False,False), ('joined',False,True)]:
         (tmp/(name+'.hpp')).write_text(header(old,exp,control), encoding='utf8')
     shader = fuse()
-    if re.findall(r'register\(u(\d+)\)', shader)!=['0','1','2'] or 'void Prepare(' in shader:
+    if re.findall(r'register\(u(\d+)\)', shader)!=['0','1','2','3','4']:
+        raise ValueError('unexpected joint outputs')
+    first, second = shader.split('void Filter(')
+    if 'NextGuide[p]=packedGuide;' not in first or 'age503(' in second or 'PreparedGuide.Load' not in second:
         raise ValueError('unexpected joint output layout')
     if len(shader.encode()) > 16380:
         raise ValueError('MSVC literal size')

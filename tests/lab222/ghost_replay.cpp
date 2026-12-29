@@ -81,8 +81,23 @@ void Programs()
     compile("BoilPrepare",Before::BoilFilterShader,sizeof(Before::BoilFilterShader),"NR boiling filter","Prepare");
     compile("BoilFilter",Before::BoilFilterShader,sizeof(Before::BoilFilterShader),"NR boiling filter","Filter");
     compile("CurrentGhost",Current::GhostShader503,sizeof(Current::GhostShader503)-1,"Silver #503","ReduceGhost503");
+    auto preparation=compile("JoinedPrepare",JointShader,sizeof(JointShader)-1,"joint test","Prepare");
     auto combined=compile("JoinedFilter",JointShader,sizeof(JointShader)-1,"joint test","Filter");
+    // Prove the work split on the compiled shader too. Reject the old monolithic
+    // experiment even when a particular first-use run happens to finish.
+    auto binding=[](ID3DBlob* code, const char* name, D3D_SHADER_INPUT_TYPE type, UINT slot) {
+        ComPtr<ID3D12ShaderReflection> reflect;
+        Check(D3DReflect(code->GetBufferPointer(),code->GetBufferSize(),IID_PPV_ARGS(&reflect)),"joint reflection");
+        D3D12_SHADER_INPUT_BIND_DESC v {};
+        Check(reflect->GetResourceBindingDescByName(name,&v),name);
+        if(v.Type!=type || v.BindPoint!=slot || v.BindCount!=1)Fail("joint resource layout");
+    };
+    binding(preparation.Get(),"NextGuide",D3D_SIT_UAV_RWTYPED,4);
+    binding(combined.Get(),"PreparedGuide",D3D_SIT_TEXTURE,9);
 #ifdef LEMMY_GUARD_DXBC
+    if(preparation->GetBufferSize()!=sizeof(ReferenceDxbc::JoinedPrepare) ||
+       std::memcmp(preparation->GetBufferPointer(),ReferenceDxbc::JoinedPrepare,sizeof(ReferenceDxbc::JoinedPrepare)))
+        Fail("joint embedded preparation");
     if(combined->GetBufferSize()!=sizeof(ReferenceDxbc::JoinedFilter) ||
        std::memcmp(combined->GetBufferPointer(),ReferenceDxbc::JoinedFilter,sizeof(ReferenceDxbc::JoinedFilter)))
         Fail("joint embedded program");
