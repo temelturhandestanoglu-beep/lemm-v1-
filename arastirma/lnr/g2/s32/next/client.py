@@ -109,7 +109,11 @@ def run(model,level='easy',route=3,size=(320,180),seconds=8,minimum=72,work=None
             w,l=size
             visible=(z==p).all(-1)&(y==z).all(-1)&(x!=y).any(-1)
             s['center']=int(visible[l//4:3*l//4,w//4:3*w//4].sum())
-        package32.check_presentation(result,h)
+        try:
+            package32.check_presentation(result,h)
+        except ValueError:
+            atomic(WORK/(work.name+'-rejected.json'),dict(result,package=rec['package']))
+            raise
         if any(s['center']<64 for s in result['samples'] if s['active']):raise ValueError('center')
     result.update(package=rec['package'],evaluated=h)
     atomic(work/'result.json',result)

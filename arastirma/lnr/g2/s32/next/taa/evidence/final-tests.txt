@@ -1,0 +1,13 @@
+test_identity (test_record.Evidence.test_identity) ... ok
+test_opaque_alpha_regression_remains_visible (test_record.Evidence.test_opaque_alpha_regression_remains_visible) ... ok
+test_scope (test_record.Evidence.test_scope) ... ok
+test_separate_alpha_client (test_record.Evidence.test_separate_alpha_client) ... ok
+test_alpha_separate (test_route6.Controls.test_alpha_separate) ... ok
+test_band_and_loss (test_route6.Controls.test_band_and_loss) ... ok
+test_preflight (test_route6.Controls.test_preflight) ... ok
+test_wrong_pixels (test_route6.Controls.test_wrong_pixels) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.030s
+
+OK
