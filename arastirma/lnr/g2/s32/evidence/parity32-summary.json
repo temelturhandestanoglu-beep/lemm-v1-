@@ -1,0 +1,890 @@
+{
+  "plan": "73f9351f8107d420fc0163c1dc4ff3c11e9da5e0e33d1bab5ec7affe7615edd9",
+  "device": {
+    "type": "CPU",
+    "device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "driver": 1,
+    "api": 4210993
+  },
+  "source": "6900b465d1522f90e24894a4507fe77198050ffa3929598a328db75e1d9579eb",
+  "tests": [
+    "test_clipping (__main__.Parity.test_clipping) ... ok",
+    "test_contribution (__main__.Parity.test_contribution) ... ok",
+    "test_plan (__main__.Parity.test_plan) ... ok",
+    "test_srgb (__main__.Parity.test_srgb) ... ok",
+    "test_weight_edits (__main__.Parity.test_weight_edits) ... ok"
+  ],
+  "negative": "Initial parity32 import failed before implementation",
+  "records": {
+    "e32": {
+      "model": "7f05cf89086948b68631058bb87cada8a0e8d4cf955d6d02fb932378bb8e6e57",
+      "width": 32,
+      "params": 10243,
+      "decisions": {
+        "fp32": true,
+        "fp16": true,
+        "codes32": true,
+        "codes16": true,
+        "causality": true,
+        "support": true
+      },
+      "passed": true,
+      "analytical": {
+        "mac": 10176,
+        "conv2_mac": 9216,
+        "fbo_bytes_per_pixel": 132,
+        "GMAC1080": 21.1009536,
+        "GMAC1440": 37.5128064
+      },
+      "errors": {
+        "torch_cpu": {
+          "p99_upper": 1.3437117729608872e-07,
+          "maximum": 4.76837158203125e-07,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 5.960464477539063e-08,
+          "preclip_max": 1.1920928955078125e-07,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp32": {
+          "p99_upper": 0.0,
+          "maximum": 0.0,
+          "worst_probe": "zero",
+          "worst_layer": "y",
+          "y_max": 0.0,
+          "preclip_max": 0.0,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp16": {
+          "p99_upper": 0.0002876352518796921,
+          "maximum": 0.0009700357913970947,
+          "worst_probe": "long_b",
+          "worst_layer": "second",
+          "y_max": 0.00017163902521133423,
+          "preclip_max": 0.00017163902521133423,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        },
+        "fp32_fp16": {
+          "p99_upper": 0.0002876352518796921,
+          "maximum": 0.0009700357913970947,
+          "worst_probe": "long_b",
+          "worst_layer": "second",
+          "y_max": 0.00017163902521133423,
+          "preclip_max": 0.00017163902521133423,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        }
+      },
+      "contributions": {
+        "first": 0.0007271990829510355,
+        "second": 0.0007541218932662325,
+        "interaction": 0.0011707047281634636,
+        "total_spatial": 0.0010781862594131846
+      },
+      "support": [
+        0.8307257890701294,
+        0.0033176690340042114,
+        0.00175398588180542,
+        0.0
+      ]
+    },
+    "fresh": {
+      "model": "fe9332a5b205d32a464eb766585549f35cff5210aa2461cfc041cdf6fe21ff96",
+      "width": 32,
+      "params": 10243,
+      "decisions": {
+        "fp32": true,
+        "fp16": true,
+        "codes32": true,
+        "codes16": true,
+        "causality": true,
+        "support": true
+      },
+      "passed": true,
+      "analytical": {
+        "mac": 10176,
+        "conv2_mac": 9216,
+        "fbo_bytes_per_pixel": 132,
+        "GMAC1080": 21.1009536,
+        "GMAC1440": 37.5128064
+      },
+      "errors": {
+        "torch_cpu": {
+          "p99_upper": 1.0371195457992144e-07,
+          "maximum": 5.066394805908203e-07,
+          "worst_probe": "probe2",
+          "worst_layer": "second",
+          "y_max": 5.960464477539063e-08,
+          "preclip_max": 1.1920928955078125e-07,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp32": {
+          "p99_upper": 0.0,
+          "maximum": 0.0,
+          "worst_probe": "zero",
+          "worst_layer": "y",
+          "y_max": 0.0,
+          "preclip_max": 0.0,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp16": {
+          "p99_upper": 0.0002899275568779558,
+          "maximum": 0.0007925033569335938,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.00013786554336547852,
+          "preclip_max": 0.00013786554336547852,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        },
+        "fp32_fp16": {
+          "p99_upper": 0.0002899275568779558,
+          "maximum": 0.0007925033569335938,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.00013786554336547852,
+          "preclip_max": 0.00013786554336547852,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        }
+      },
+      "contributions": {
+        "first": 0.004497961401602125,
+        "second": 0.004285809350920751,
+        "interaction": 0.0031606432894957744,
+        "total_spatial": 0.003440906135001898
+      },
+      "support": [
+        0.8121998906135559,
+        0.010112829506397247,
+        0.010869257152080536,
+        0.0
+      ]
+    },
+    "g32": {
+      "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "width": 32,
+      "params": 10243,
+      "decisions": {
+        "fp32": true,
+        "fp16": true,
+        "codes32": true,
+        "codes16": true,
+        "causality": true,
+        "support": true
+      },
+      "passed": true,
+      "analytical": {
+        "mac": 10176,
+        "conv2_mac": 9216,
+        "fbo_bytes_per_pixel": 132,
+        "GMAC1080": 21.1009536,
+        "GMAC1440": 37.5128064
+      },
+      "errors": {
+        "torch_cpu": {
+          "p99_upper": 1.0244548320770264e-07,
+          "maximum": 3.8743019104003906e-07,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 1.1920928955078125e-07,
+          "preclip_max": 1.1920928955078125e-07,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp32": {
+          "p99_upper": 0.0,
+          "maximum": 0.0,
+          "worst_probe": "zero",
+          "worst_layer": "y",
+          "y_max": 0.0,
+          "preclip_max": 0.0,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp16": {
+          "p99_upper": 0.00025594234466552734,
+          "maximum": 0.0007658302783966064,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.00021564960479736328,
+          "preclip_max": 0.00021564960479736328,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        },
+        "fp32_fp16": {
+          "p99_upper": 0.00025594234466552734,
+          "maximum": 0.0007658302783966064,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.00021564960479736328,
+          "preclip_max": 0.00021564960479736328,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        }
+      },
+      "contributions": {
+        "first": 0.0012807882450187142,
+        "second": 0.001027559584012533,
+        "interaction": 0.002046004991359204,
+        "total_spatial": 0.0019683366388612102
+      },
+      "support": [
+        0.8295205235481262,
+        0.0032127127051353455,
+        0.0032140910625457764,
+        0.0
+      ]
+    },
+    "l32": {
+      "model": "404bc484d66078754604b4b304348a2bf6b5f5cabdd6481d30fb1ff91140789d",
+      "width": 32,
+      "params": 10243,
+      "decisions": {
+        "fp32": true,
+        "fp16": true,
+        "codes32": true,
+        "codes16": true,
+        "causality": true,
+        "support": true
+      },
+      "passed": true,
+      "analytical": {
+        "mac": 10176,
+        "conv2_mac": 9216,
+        "fbo_bytes_per_pixel": 132,
+        "GMAC1080": 21.1009536,
+        "GMAC1440": 37.5128064
+      },
+      "errors": {
+        "torch_cpu": {
+          "p99_upper": 1.7881393432617188e-07,
+          "maximum": 5.960464477539062e-07,
+          "worst_probe": "probe2",
+          "worst_layer": "first",
+          "y_max": 5.960464477539063e-08,
+          "preclip_max": 1.1920928955078125e-07,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp32": {
+          "p99_upper": 0.0,
+          "maximum": 0.0,
+          "worst_probe": "zero",
+          "worst_layer": "y",
+          "y_max": 0.0,
+          "preclip_max": 0.0,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp16": {
+          "p99_upper": 0.00030115246772766113,
+          "maximum": 0.0008374452590942383,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 6.649643182754517e-05,
+          "preclip_max": 5.1822513341903687e-05,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        },
+        "fp32_fp16": {
+          "p99_upper": 0.00030115246772766113,
+          "maximum": 0.0008374452590942383,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 6.649643182754517e-05,
+          "preclip_max": 5.1822513341903687e-05,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        }
+      },
+      "contributions": {
+        "first": 0.004957836170190632,
+        "second": 0.0023312525283039013,
+        "interaction": 0.00590563863286985,
+        "total_spatial": 0.007066680112485283
+      },
+      "support": [
+        0.8217711448669434,
+        0.0058101266622543335,
+        0.007798239588737488,
+        0.0
+      ]
+    },
+    "n32": {
+      "model": "5a5a42dc62491bba207f9d59595cc277632928e91b3d1199f5fd2a788e442a09",
+      "width": 32,
+      "params": 10243,
+      "decisions": {
+        "fp32": true,
+        "fp16": true,
+        "codes32": true,
+        "codes16": true,
+        "causality": true,
+        "support": true
+      },
+      "passed": true,
+      "analytical": {
+        "mac": 10176,
+        "conv2_mac": 9216,
+        "fbo_bytes_per_pixel": 132,
+        "GMAC1080": 21.1009536,
+        "GMAC1440": 37.5128064
+      },
+      "errors": {
+        "torch_cpu": {
+          "p99_upper": 1.6331659935531206e-07,
+          "maximum": 7.152557373046875e-07,
+          "worst_probe": "probe2",
+          "worst_layer": "second",
+          "y_max": 1.7881393432617188e-07,
+          "preclip_max": 2.384185791015625e-07,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp32": {
+          "p99_upper": 0.0,
+          "maximum": 0.0,
+          "worst_probe": "zero",
+          "worst_layer": "y",
+          "y_max": 0.0,
+          "preclip_max": 0.0,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp16": {
+          "p99_upper": 0.0002828888827934861,
+          "maximum": 0.000959932804107666,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.0004165768623352051,
+          "preclip_max": 0.00043272972106933594,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        },
+        "fp32_fp16": {
+          "p99_upper": 0.0002828888827934861,
+          "maximum": 0.000959932804107666,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.0004165768623352051,
+          "preclip_max": 0.00043272972106933594,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        }
+      },
+      "contributions": {
+        "first": 0.00629847786013515,
+        "second": 0.014683293006645882,
+        "interaction": 0.009030169024838651,
+        "total_spatial": 0.01843949985499528
+      },
+      "support": [
+        0.9052340388298035,
+        0.007729940116405487,
+        0.0015643984079360962,
+        0.0
+      ]
+    },
+    "p32": {
+      "model": "2d692f0147982232cbe3d8c08aa82f930a0911d1e1b76b651d3680bdc6bfb7de",
+      "width": 32,
+      "params": 10243,
+      "decisions": {
+        "fp32": true,
+        "fp16": true,
+        "codes32": true,
+        "codes16": true,
+        "causality": true,
+        "support": true
+      },
+      "passed": true,
+      "analytical": {
+        "mac": 10176,
+        "conv2_mac": 9216,
+        "fbo_bytes_per_pixel": 132,
+        "GMAC1080": 21.1009536,
+        "GMAC1440": 37.5128064
+      },
+      "errors": {
+        "torch_cpu": {
+          "p99_upper": 8.940696716308594e-08,
+          "maximum": 4.76837158203125e-07,
+          "worst_probe": "zero",
+          "worst_layer": "second",
+          "y_max": 5.960464477539063e-08,
+          "preclip_max": 1.1920928955078125e-07,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp32": {
+          "p99_upper": 0.0,
+          "maximum": 0.0,
+          "worst_probe": "zero",
+          "worst_layer": "y",
+          "y_max": 0.0,
+          "preclip_max": 0.0,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp16": {
+          "p99_upper": 0.00025460682809352875,
+          "maximum": 0.0008597373962402344,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.000120505690574646,
+          "preclip_max": 0.0001150965690612793,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        },
+        "fp32_fp16": {
+          "p99_upper": 0.00025460682809352875,
+          "maximum": 0.0008597373962402344,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.000120505690574646,
+          "preclip_max": 0.0001150965690612793,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        }
+      },
+      "contributions": {
+        "first": 0.0018441570954749527,
+        "second": 0.0019935999497458085,
+        "interaction": 0.0031802765476370808,
+        "total_spatial": 0.003631456497140341
+      },
+      "support": [
+        0.8303025960922241,
+        0.003686167299747467,
+        0.011668913066387177,
+        0.0
+      ]
+    },
+    "pruned": {
+      "model": "36646c771695236adefca50bf133777d759aa8b5b49b0aec14dc7eec6d012fdd",
+      "width": 8,
+      "params": 835,
+      "decisions": {
+        "fp32": true,
+        "fp16": true,
+        "codes32": true,
+        "codes16": true,
+        "causality": true,
+        "support": true
+      },
+      "passed": true,
+      "analytical": {
+        "mac": 816,
+        "conv2_mac": 576,
+        "fbo_bytes_per_pixel": 36,
+        "GMAC1080": 1.6920576,
+        "GMAC1440": 3.0081024
+      },
+      "errors": {
+        "torch_cpu": {
+          "p99_upper": 1.043081283569336e-07,
+          "maximum": 3.5762786865234375e-07,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 5.960464477539063e-08,
+          "preclip_max": 1.1920928955078125e-07,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp32": {
+          "p99_upper": 0.0,
+          "maximum": 0.0,
+          "worst_probe": "zero",
+          "worst_layer": "y",
+          "y_max": 0.0,
+          "preclip_max": 0.0,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp16": {
+          "p99_upper": 0.0003385264426469803,
+          "maximum": 0.0008930638432502747,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.0001329183578491211,
+          "preclip_max": 0.0001302957534790039,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        },
+        "fp32_fp16": {
+          "p99_upper": 0.0003385264426469803,
+          "maximum": 0.0008930638432502747,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.0001329183578491211,
+          "preclip_max": 0.0001302957534790039,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        }
+      },
+      "contributions": {
+        "first": 0.0010725577093713516,
+        "second": 0.0015373064486196132,
+        "interaction": 0.002401672855138361,
+        "total_spatial": 0.0021317856593631654
+      },
+      "support": [
+        0.8303358554840088,
+        0.00623060017824173,
+        0.014999039471149445,
+        0.0
+      ]
+    },
+    "s32": {
+      "model": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+      "width": 32,
+      "params": 10243,
+      "decisions": {
+        "fp32": true,
+        "fp16": true,
+        "codes32": true,
+        "codes16": true,
+        "causality": true,
+        "support": true
+      },
+      "passed": true,
+      "analytical": {
+        "mac": 10176,
+        "conv2_mac": 9216,
+        "fbo_bytes_per_pixel": 132,
+        "GMAC1080": 21.1009536,
+        "GMAC1440": 37.5128064
+      },
+      "errors": {
+        "torch_cpu": {
+          "p99_upper": 1.4901161193847656e-07,
+          "maximum": 1.430511474609375e-06,
+          "worst_probe": "long_b",
+          "worst_layer": "second",
+          "y_max": 1.7881393432617188e-07,
+          "preclip_max": 2.384185791015625e-07,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp32": {
+          "p99_upper": 0.0,
+          "maximum": 0.0,
+          "worst_probe": "zero",
+          "worst_layer": "y",
+          "y_max": 0.0,
+          "preclip_max": 0.0,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp16": {
+          "p99_upper": 0.00031624853727407753,
+          "maximum": 0.0011324398219585419,
+          "worst_probe": "long_b",
+          "worst_layer": "second",
+          "y_max": 0.00033718347549438477,
+          "preclip_max": 0.00033223628997802734,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        },
+        "fp32_fp16": {
+          "p99_upper": 0.00031624853727407753,
+          "maximum": 0.0011324398219585419,
+          "worst_probe": "long_b",
+          "worst_layer": "second",
+          "y_max": 0.00033718347549438477,
+          "preclip_max": 0.00033223628997802734,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        }
+      },
+      "contributions": {
+        "first": 0.011435611063394475,
+        "second": 0.010809922799407286,
+        "interaction": 0.017867061614118964,
+        "total_spatial": 0.014857278944858452
+      },
+      "support": [
+        0.8916283249855042,
+        0.002916485071182251,
+        0.009088821709156036,
+        0.0
+      ]
+    },
+    "student8": {
+      "model": "10666d45101ddca5a030fc9333588f72c80d3c27fba133930bac10141f19d664",
+      "width": 8,
+      "params": 835,
+      "decisions": {
+        "fp32": true,
+        "fp16": true,
+        "codes32": true,
+        "codes16": true,
+        "causality": true,
+        "support": true
+      },
+      "passed": true,
+      "analytical": {
+        "mac": 816,
+        "conv2_mac": 576,
+        "fbo_bytes_per_pixel": 36,
+        "GMAC1080": 1.6920576,
+        "GMAC1440": 3.0081024
+      },
+      "errors": {
+        "torch_cpu": {
+          "p99_upper": 1.0523945093154907e-07,
+          "maximum": 3.5762786865234375e-07,
+          "worst_probe": "long_a",
+          "worst_layer": "first",
+          "y_max": 5.960464477539063e-08,
+          "preclip_max": 1.1920928955078125e-07,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        },
+        "cpu_fp32": {
+          "p99_upper": 0.0,
+          "maximum": 0.0,
+          "worst_probe": "zero",
+          "worst_layer": "y",
+          "y_max": 0.0,
+          "preclip_max": 0.0,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp16": {
+          "p99_upper": 0.00029872707091271877,
+          "maximum": 0.0008108466863632202,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.0001417398452758789,
+          "preclip_max": 0.0001417398452758789,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        },
+        "fp32_fp16": {
+          "p99_upper": 0.00029872707091271877,
+          "maximum": 0.0008108466863632202,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.0001417398452758789,
+          "preclip_max": 0.0001417398452758789,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        }
+      },
+      "contributions": {
+        "first": 0.0010410879364793233,
+        "second": 0.001414914723425742,
+        "interaction": 0.0022925651192302983,
+        "total_spatial": 0.0019558369298862768
+      },
+      "support": [
+        0.8303358554840088,
+        0.005727365612983704,
+        0.015521012246608734,
+        0.0
+      ]
+    },
+    "u32": {
+      "model": "f5e75778e505bf4aa160fba2ead47f8bd956714ae72f5cd88261c65ca1fb74fc",
+      "width": 32,
+      "params": 10243,
+      "decisions": {
+        "fp32": true,
+        "fp16": true,
+        "codes32": true,
+        "codes16": true,
+        "causality": true,
+        "support": true
+      },
+      "passed": true,
+      "analytical": {
+        "mac": 10176,
+        "conv2_mac": 9216,
+        "fbo_bytes_per_pixel": 132,
+        "GMAC1080": 21.1009536,
+        "GMAC1440": 37.5128064
+      },
+      "errors": {
+        "torch_cpu": {
+          "p99_upper": 2.229212441307027e-07,
+          "maximum": 7.152557373046875e-07,
+          "worst_probe": "probe2",
+          "worst_layer": "first",
+          "y_max": 5.960464477539063e-08,
+          "preclip_max": 1.1920928955078125e-07,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp32": {
+          "p99_upper": 0.0,
+          "maximum": 0.0,
+          "worst_probe": "zero",
+          "worst_layer": "y",
+          "y_max": 0.0,
+          "preclip_max": 0.0,
+          "code_max": 0,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 0,
+          "original_code_over": 0
+        },
+        "cpu_fp16": {
+          "p99_upper": 0.0003031846135854721,
+          "maximum": 0.0008119046688079834,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.00011235475540161133,
+          "preclip_max": 4.857778549194336e-05,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        },
+        "fp32_fp16": {
+          "p99_upper": 0.0003031846135854721,
+          "maximum": 0.0008119046688079834,
+          "worst_probe": "long_b",
+          "worst_layer": "first",
+          "y_max": 0.00011235475540161133,
+          "preclip_max": 4.857778549194336e-05,
+          "code_max": 1,
+          "code_n": 134610,
+          "code_over": 0,
+          "original_code_max": 1,
+          "original_code_over": 0
+        }
+      },
+      "contributions": {
+        "first": 0.004554159506353153,
+        "second": 0.002115104812857096,
+        "interaction": 0.00592975421099128,
+        "total_spatial": 0.00648995562668835
+      },
+      "support": [
+        0.8223126530647278,
+        0.0037334412336349487,
+        0.006651163101196289,
+        0.0
+      ]
+    }
+  }
+}

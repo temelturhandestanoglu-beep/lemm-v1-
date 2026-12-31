@@ -1,0 +1,313 @@
+{
+  "identity": {
+    "package": "44691c09514f6d4b5d1c46c5af08d8cf51c44991d5bb2d5c0f8f3afcc7d9da0e",
+    "selected": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "installed": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "loaded": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "evaluated": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "limits": "limits 8 8 32"
+  },
+  "scope": "Törnek only",
+  "run": {
+    "route": 6,
+    "level": "map-easy/easy",
+    "seconds": 1,
+    "minimum": 26,
+    "width": 1920,
+    "height": 1080,
+    "key": "F3",
+    "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "binary": "a0920a2be96403096ced02c00739e76a96460578485f200a91d5f552bbf445c5",
+    "capture": false,
+    "utc": "20261231T131054Z"
+  },
+  "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+  "frames": [
+    {
+      "frame": 35,
+      "tick": 17,
+      "pixels": 2073600,
+      "size": [
+        1920,
+        1080
+      ],
+      "hashes": {
+        "X": "56d06682b00e88395b4d9e48341383c0e9a22f0068ca4e4b7c25d2387373ccac",
+        "D": "d9dddf9a6a396324b729fd249e62cce825fc9f0bdf7fd7ad1f7dd69ca77ceb1c",
+        "B": "56d06682b00e88395b4d9e48341383c0e9a22f0068ca4e4b7c25d2387373ccac",
+        "T": "5acd4472cae08480fa2dfaa8f1838ebbc232ff557c07d51aa1a8e3db9ce4650d",
+        "U": "5acd4472cae08480fa2dfaa8f1838ebbc232ff557c07d51aa1a8e3db9ce4650d",
+        "Y": "56d06682b00e88395b4d9e48341383c0e9a22f0068ca4e4b7c25d2387373ccac",
+        "Z": "c060b7eed18475dc05c1fe6c7acf3d50f4bb18ab689734268f07dc1bb882db3d",
+        "P": "c060b7eed18475dc05c1fe6c7acf3d50f4bb18ab689734268f07dc1bb882db3d"
+      },
+      "rgb8_max": {
+        "duplicate": 0,
+        "unchanged": 0,
+        "repeat": 0,
+        "presented": 0
+      },
+      "valid": false,
+      "edge_n": 0,
+      "raw": 1.202949170648052e-06,
+      "trained": 1.202949170648052e-06,
+      "scores": {
+        "X": {
+          "mae": 1.202949170648052e-06,
+          "edges": null,
+          "flat": 1.2029491927023628e-06,
+          "luma": 1.5477224906135234e-06,
+          "texture": 1.9629867438197834e-06,
+          "chroma": 1.318146928497299e-06,
+          "clip": 0.00565136316872428
+        },
+        "live": {
+          "mae": 1.202949170648052e-06,
+          "edges": null,
+          "flat": 1.2029491927023628e-06,
+          "luma": 1.5477224906135234e-06,
+          "texture": 1.9629867438197834e-06,
+          "chroma": 1.318146928497299e-06,
+          "clip": 0.00565136316872428
+        },
+        "F": {
+          "mae": 1.202949170648052e-06,
+          "edges": null,
+          "flat": 1.2029491927023628e-06,
+          "luma": 1.5477224906135234e-06,
+          "texture": 1.9629867438197834e-06,
+          "chroma": 1.318146928497299e-06,
+          "clip": 0.00565136316872428
+        },
+        "s32": {
+          "mae": 0.0009427292164416336,
+          "edges": null,
+          "flat": 0.0009427291806787252,
+          "luma": 0.0005666938377544284,
+          "texture": 2.02354613065836e-06,
+          "chroma": 0.0007539027137681842,
+          "clip": 0.10772665895061728
+        },
+        "n32": {
+          "mae": 1.202949170648052e-06,
+          "edges": null,
+          "flat": 1.2029491927023628e-06,
+          "luma": 1.5477224906135234e-06,
+          "texture": 1.9629867438197834e-06,
+          "chroma": 1.318146928497299e-06,
+          "clip": 0.00565136316872428
+        },
+        "p32": {
+          "mae": 1.202949170648052e-06,
+          "edges": null,
+          "flat": 1.2029491927023628e-06,
+          "luma": 1.5477224906135234e-06,
+          "texture": 1.9629867438197834e-06,
+          "chroma": 1.318146928497299e-06,
+          "clip": 0.00565136316872428
+        },
+        "A1": {
+          "mae": 0.0002077659282239215,
+          "edges": null,
+          "flat": 0.00020776591554749757,
+          "luma": 0.0002824559633154422,
+          "texture": 2.1145999653526815e-06,
+          "chroma": 0.00010329003998776898,
+          "clip": 0.0010149819958847736
+        },
+        "refit": {
+          "mae": 0.00386388370426703,
+          "edges": null,
+          "flat": 0.0038638839032500982,
+          "luma": 0.004500990733504295,
+          "texture": 2.764743840089068e-06,
+          "chroma": 0.000846605165861547,
+          "clip": 0.0
+        },
+        "g32": {
+          "mae": 1.202949170648052e-06,
+          "edges": null,
+          "flat": 1.2029491927023628e-06,
+          "luma": 1.5477224906135234e-06,
+          "texture": 1.9629867438197834e-06,
+          "chroma": 1.318146928497299e-06,
+          "clip": 0.00565136316872428
+        }
+      },
+      "expected_max": 0,
+      "hud_composited": 136640,
+      "visible": 0,
+      "signal": true,
+      "band_errors": {
+        "live": {
+          "dc_mse": 1.88185931053061e-11,
+          "detail_mse": 1.4895761988312454e-10,
+          "total_mse": 1.6777621298843066e-10,
+          "detail_fraction": 0.8878351539225422
+        },
+        "raw": {
+          "dc_mse": 1.88185931053061e-11,
+          "detail_mse": 1.4895761988312454e-10,
+          "total_mse": 1.6777621298843066e-10,
+          "detail_fraction": 0.8878351539225422
+        },
+        "s32": {
+          "dc_mse": 1.6369829701767493e-06,
+          "detail_mse": 2.964523308706147e-10,
+          "total_mse": 1.6372794225076202e-06,
+          "detail_fraction": 0.00018106398137990098
+        },
+        "F": {
+          "dc_mse": 1.88185931053061e-11,
+          "detail_mse": 1.4895761988312454e-10,
+          "total_mse": 1.6777621298843066e-10,
+          "detail_fraction": 0.8878351539225422
+        }
+      },
+      "alpha_range": {
+        "X": [
+          255,
+          255
+        ],
+        "Y": [
+          255,
+          255
+        ],
+        "Z": [
+          255,
+          255
+        ],
+        "P": [
+          255,
+          255
+        ]
+      }
+    }
+  ],
+  "complete": false,
+  "mean": null,
+  "session": {
+    "counts": {
+      "present": 38,
+      "transition": 12,
+      "on": 25,
+      "off": 1,
+      "missed": 0,
+      "toggles": 1,
+      "reentries": 6,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      1920,
+      1080
+    ],
+    "tick": 17,
+    "inputs": 41,
+    "x_range": 0.0,
+    "z_range": 0.0,
+    "init_ms": 15898.9,
+    "errors": 0,
+    "rss_KiB": [
+      486316,
+      486316,
+      486316,
+      486316
+    ],
+    "minute_rss_KiB": [
+      486316,
+      486316
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 102.627014384,
+      "frames": 26,
+      "unique": 1,
+      "fps": 0.009744023111286226,
+      "swaps_per_s": 0.25334460089344185,
+      "frame_ms": {
+        "n": 26,
+        "p50": 3784.959259,
+        "p95": 5082.07850875,
+        "p99": 9949.86779525,
+        "max": 11563.07478
+      },
+      "over": 26,
+      "clusters": 1,
+      "longest": 26,
+      "stage_ms": {
+        "cpu": {
+          "n": 26,
+          "p50": 691.780409,
+          "p95": 1029.846669,
+          "p99": 1086.47402975,
+          "max": 1097.438914
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "warmup": {
+      "seconds": 102.627014384,
+      "frames": 26,
+      "unique": 1,
+      "fps": 0.009744023111286226,
+      "swaps_per_s": 0.25334460089344185,
+      "frame_ms": {
+        "n": 26,
+        "p50": 3784.959259,
+        "p95": 5082.07850875,
+        "p99": 9949.86779525,
+        "max": 11563.07478
+      },
+      "over": 26,
+      "clusters": 1,
+      "longest": 26,
+      "stage_ms": {
+        "cpu": {
+          "n": 26,
+          "p50": 691.780409,
+          "p95": 1029.846669,
+          "p99": 1086.47402975,
+          "max": 1097.438914
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "steady": {
+      "seconds": 0.0,
+      "frames": 0,
+      "unique": 0,
+      "fps": null,
+      "swaps_per_s": null,
+      "frame_ms": null,
+      "over": 0,
+      "clusters": 0,
+      "longest": 0,
+      "stage_ms": {
+        "cpu": null,
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "trace_sha": "720f40226f7d81c2f8e08bcaf16576ebcf969e2b801fa917b8534ba7349732b1",
+    "run": {
+      "route": 6,
+      "level": "map-easy/easy",
+      "seconds": 1,
+      "minimum": 26,
+      "width": 1920,
+      "height": 1080,
+      "key": "F3",
+      "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "binary": "a0920a2be96403096ced02c00739e76a96460578485f200a91d5f552bbf445c5",
+      "capture": false,
+      "utc": "20261231T131054Z"
+    }
+  }
+}

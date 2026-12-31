@@ -1,0 +1,41 @@
+{
+  "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+  "original_live": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+  "level": "map-mym/circuit2",
+  "frames": [
+    {
+      "frame": 29,
+      "tick": 943,
+      "source": "585aad83081d27c527645aca185a1bdcad8c2885398c32c5feee35b456dd351b",
+      "peak_x": 255,
+      "peak_previous_y": 255,
+      "peak_z": 255,
+      "peak_replayed": 255,
+      "changes": 2706119,
+      "usable": true
+    },
+    {
+      "frame": 68,
+      "tick": 2511,
+      "source": "cdea412a9ed18f710d049559b136cac7464688e601467877214a7316fd55753b",
+      "peak_x": 0,
+      "peak_previous_y": 0,
+      "peak_z": 255,
+      "peak_replayed": 0,
+      "changes": 0,
+      "usable": false
+    },
+    {
+      "frame": 177,
+      "tick": 4139,
+      "source": "8d446b7d9b927efcf92ee35a74a46642830af51864a8d5ba8cda42cb54abe4c6",
+      "peak_x": 255,
+      "peak_previous_y": 255,
+      "peak_z": 255,
+      "peak_replayed": 255,
+      "changes": 2277727,
+      "usable": true
+    }
+  ],
+  "scope": "known offline replay, previous live F; first subsequent sampled frame only"
+}

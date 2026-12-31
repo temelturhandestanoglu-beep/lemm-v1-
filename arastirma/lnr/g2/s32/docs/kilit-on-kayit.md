@@ -1,0 +1,9 @@
+# Yeni sınav kararı
+
+Tüm pilot veriler geliştirme amaçlıdır. Sekiz yeni geometrinin adları, tohumu, çözünürlüğü, örneklemesi ve ölçütleri lock.json içinde, üretimden önce sabitlenecek. Her geometri 24 kare, eşit ağırlıkla tek gözlem. Üretici ve malzeme kütüphanesi ortaktır. Bu bağımsız geometriler farklı oyunlar veya farklı karakterler sayılmaz. B için 391 G32'nin her iki alanda ham, sıfır, klasik, rastgele, renk, piksel, A1, yeniden eğitilmiş A1, F, ilk S32 ve N32 üzerinde ilk doğrusal MAE kazanç alt sınırı 0,0001 ve tekrar gürültüsünden büyük olmalı. Fark, aday eksi kontrol. Bu nedenle kazanç alt sınırı fark aralığının üst ucunun eksisidir. Sıfır ağ ve ham kimlik aynı sayıyı üretmelidir. Her koşulda tüm desteklenen alt alanlarda ve en kötü ailede 0,001 gerileme sınırı korunur. 8×64 desteği eksik ölçüm geçemez.
+
+C için her iki hassasiyette renk, iki yönlü iz, hareket, gölge, malzeme ve doku korumasının yanında 07 testleri zorunlu. G32, gri ve P1 ön kaydındaki sırayla seçilen tanı adayı. Sekiz yeni X=T çizgi ailesinde 1.374 kayıp kenar ve 684 kayıp çizgi saptandığı için C şimdiden başarısız. Sınav sonucu hangi kusurun hangi yeni aileye taşındığını gösterecek. P1 ve nötr dışındaki başarısızlıkları veya harekette daralan etkiyi yok saymayacak. Öğrenilmiş ışığın varlığına yalnız küçük MAE ile karar verilmeyecek.
+
+Törnek ayrıştırmasında doğrusal artık 4×4 blokların ortalaması ve ortalamadan farkı olarak ayrılır. MSE toplamı korunur. Bu test düşük frekansı aydınlatma, yüksek frekansı hata diye etiketlemez. Eski 68. karede kayıtlı ilk siyah kaynak X, ilk sonraki gözlem 177. Aradaki ilk geçerli kare bilinmiyor. Yeni seri ve eskisi eşlenmez.
+
+Sonradan eklenen supplement altındaki bağımsız teslim ve donanım araçları kör sınava girdi veremez. Teslimin tamamı ayrıca checksums.json ile kapsanır. Başarısızlık sonrasında bu kilit ve aday değiştirilmeyecek.
