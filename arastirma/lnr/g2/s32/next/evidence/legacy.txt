@@ -1,0 +1,60 @@
+b1438da3688ab3612e4fbce3f1dc14b87fc1edee HEAD, origin/arastirma/lnr, ls-remote. Clean. Worktrees ana 02a6a45fffd98ea05520c77fddb3de2072af9fa6 (read only), arastirma/lnr. Python 3.12.14 Linux x86_64.
+273a0963e6b39e5e61cfd1e52332e869ffd1851ce97bb8b01f6b73a88465cb48
+af3b9d7a42e65013e1b39357399b9e97534a826471f91e86101a06feb79a8ab9
+cffcf86c692ff3cdbb920124daabf0db0f15752e53397519ca2a1303e942289c
+doctor g32, verify g32
+{
+  "name": "g32",
+  "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+  "status": {
+    "A": "GEÇTİ",
+    "B": "KALDI",
+    "C": "KALDI",
+    "D": "GEÇTİ",
+    "E": "KALDI",
+    "F": "ÖLÇÜLMEDİ",
+    "G": "ÖLÇÜLMEDİ",
+    "H": "GEÇTİ"
+  },
+  "files": 212,
+  "source": "63e59372405deee4778fc66b4b241633a733a576",
+  "lock": "518e48005321fef0448858bb0c57d9667d96dc9f5cba234f66ecf84720462614",
+  "accepted": false
+}
+1 s32/lnr.py test 0
+2 s32/supplement/verify_tests.py 0
+3 s32/lnr.py parity --model g32 --vk 0
+4 s32/lnr.py reference --model g32 0
+5 g2.py a1 --vk 0
+6 g2.py test --vk 0
+Ran 55 tests in 8.266s
+OK (skipped=1)
+  "skipped": 1
+Ran 55 tests in 7.929s
+OK
+  "skipped": 0
+Ran 9 tests in 0.657s
+OK
+Ran 2 tests in 0.002s
+OK
+Ran 9 tests in 0.813s
+OK
+  "tests": 43,
+  "skipped": 0,
+Ran 91 tests in 15.079s
+OK
+Ek A sentetik denetim
+mae X S32 G32 0.0501716 0.03392914 0.04954399 pay 0.03863999244664997
+static_mae X S32 G32 0.0684118 0.04456504 0.06807646 pay 0.01406226143337639
+moving_mae X S32 G32 0.04050831 0.02748584 0.03960766 pay 0.06916117077295397
+mat1_mae X S32 G32 0.03226129 0.01947158 0.03243341 pay -0.013457960496382686
+mat2_mae X S32 G32 0.04125192 0.02877667 0.0408637 pay 0.03111861057259474
+mat3_mae X S32 G32 0.0141995 0.01238538 0.01275255 pay 0.7976043766332771
+mat4_mae X S32 G32 0.17208756 0.11122937 0.1719969 pay 0.0014895820434070255
+mat5_mae X S32 G32 0.04409063 0.02431201 0.04351081 pay 0.029315579930598554
+mat6_mae X S32 G32 0.02601117 0.01785985 0.02339974 pay 0.32036974580807254
+control75 özet döndü 9195 75.0 p99 13.333
+first_only özet döndü 1 75.0 p99 13.333
+wrong_size özet döndü 9195 75.0 p99 13.333
+slow45 özet döndü 5565 45.0 p99 22.222
+stall özet döndü 9195 9.75 p99 13.333

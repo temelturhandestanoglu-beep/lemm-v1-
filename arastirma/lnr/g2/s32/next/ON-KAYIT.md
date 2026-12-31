@@ -1,0 +1,13 @@
+# LNR ışık ve malzeme deneyi
+
+Başlangıç b1438da3688ab3612e4fbce3f1dc14b87fc1edee. Ek A ve değişmemiş testler ilk sırada. A1 ve G2 kuralları, configs/thresholds.json ve S32 ön kayıtları korunur. ray2 ve Light32 daha önce açılmış tüm bölümleriyle gerileme içindir. Ağırlık güncelleme yalnız train, seçim dev, yeni sınavlar kilitten sonra tek defa. Yeni çizici için her biri ayrı 8 geometriyle train/dev/exam, ikizler tek aile. Bağımsızlık veya destek eksikse pozitif karar yok. Silver, Taa ve fiziksel T ayrı tutulur. HUD dışı doğrusal Rec.709, FP32 ve ayrıca tüm yöntemlerde sRGB8 giriş → doğrusal işlem → sRGB8 → doğrusal hata, T aynı.
+
+## Etki ve kusur sınırları
+
+Aynı maskede B=MAE(X)−MAE(S32), A=MAE(X)−MAE(Y). Eşit aile ağırlığı, 2027 ile 4000 eşli yeniden örnek, yüzde 2,5 ve 97,5. En az 8 aile ve her birinde 64 piksel. B alt sınırı hem 0,0001 hem ölçülen tekrar tabanının üstündeyse A/B, kırpma yok. İlk elemede A−0,90B genel ve her güvenilir grupta sıfırdan küçük olmayacak. Eski genel MAE yaklaşık 0,03555338. Son hedef A−B ≥0, yön ve malzeme korunumu. Kayıp veya belirsizlik gösterilir. Diğer gruplarda T, yeni A1 ve geçerli en iyi temel denetim. Aile/alt grup gerilemesi ≤0,001, konum ve geçiş ≤0,1 piksel, kayıp ve yeni kenar sıfır. İyileşme alt sınırı >max(0,0001, tekrar). Tüm kararlar FP32 ve sRGB8 için ayrı. Etki için norm ≥0,01, hedef doğrultusu, enerji, kosinüs ve dik RMS. Sıfır payda null.
+
+X+α(S32−X) yalnız ölçüm. α=0, 0,05, 0,25, 0,50, 0,75, 1 ve ray2 dev eşit aile ortalama izdüşümüne en yakın tek sürekli α [0,1]. Tolerans tekrar ölçülen iki g farkı artı FP32 yuvarlama 1e−6. Uyuşmazsa açık etiket. Nötr kimlikte kanal aralığı ve mutlak hata ≤0,001, yeni beyaz ve siyah sıfır. 18 basamak açık/koyu tepe ve izlerin her yaşı iki işarette G32 sınırları, tam S32, X ve eşlenmiş kontrol ayrı. İki yönlü iz, titreşim, gerçek gölge ve parlama, 2→3 sıçraması, hareket ve altı malzeme ayrı. Sınavdan sonra değişen aday yeni kilit gerektirir.
+
+## Sıra
+
+Gri basamak ve gölge → S32 başlığının eşdeğer dönüşümü → eş veri ve Adam adımlarında özgün RGB, ayrık, tek başlıklar, koruma ve rastgele başlangıç → ilk pilotun oyun denemesi → gözlenen hata doğrultusunda ayrı geniş alan ve hafif yollar. 391 ana, 947 ve 2027 tekrar, ilk 400 adım, aynı veri sırası ve yeni optimizer. Koruma ve etkiyi birlikte geçmeyen tanı olarak kalır. Adım uzatımı yalnız geliştirme yönüyle. Sıfır, rastgele, klasik, 12 renk, tek piksel, A1, yeniden eğitim, F, S32, G32 ve önceki adaylar. Eşikler iki platformda da aynı. Gerçek 120 ısınma, 120 s ve 1000 adım, AB/BA/AB her çözünürlükte, her B ≥60 FPS ve p99 ≤16,667 ms. İki ayrı 1800 s, fiziksel donanım, Silver iki bağımsız oturum ve teslim zinciri olmadan kabul yok.
