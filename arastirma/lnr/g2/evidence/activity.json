@@ -1,0 +1,177 @@
+{
+  "fast": {
+    "sha256": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+    "parameters": 41,
+    "observed": 41,
+    "tensors": {
+      "first.weight": {
+        "numel": 24,
+        "observed": 24,
+        "max_change": 0.010641306638717651
+      },
+      "first.bias": {
+        "numel": 8,
+        "observed": 8,
+        "max_change": 0.002922952175140381
+      },
+      "head.weight": {
+        "numel": 8,
+        "observed": 8,
+        "max_change": 0.03252458572387695
+      },
+      "head.bias": {
+        "numel": 1,
+        "observed": 1,
+        "max_change": 0.007316172122955322
+      }
+    }
+  },
+  "s32": {
+    "sha256": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+    "parameters": 10243,
+    "observed": 3478,
+    "tensors": {
+      "first.weight": {
+        "numel": 864,
+        "observed": 864,
+        "max_change": 0.05191230773925781
+      },
+      "first.bias": {
+        "numel": 32,
+        "observed": 32,
+        "max_change": 0.022961080074310303
+      },
+      "second.weight": {
+        "numel": 9216,
+        "observed": 2543,
+        "max_change": 0.022783920168876648
+      },
+      "second.bias": {
+        "numel": 32,
+        "observed": 9,
+        "max_change": 0.0023497343063354492
+      },
+      "head.weight": {
+        "numel": 96,
+        "observed": 27,
+        "max_change": 0.030281633138656616
+      },
+      "head.bias": {
+        "numel": 3,
+        "observed": 3,
+        "max_change": 0.00453031063079834
+      }
+    }
+  },
+  "s16": {
+    "sha256": "711237786f90f03db171dc9cf0d1810afeac7c29061bbadbb389b73851976913",
+    "parameters": 2819,
+    "observed": 1593,
+    "tensors": {
+      "first.weight": {
+        "numel": 432,
+        "observed": 432,
+        "max_change": 0.027079284191131592
+      },
+      "first.bias": {
+        "numel": 16,
+        "observed": 16,
+        "max_change": 0.0076825618743896484
+      },
+      "second.weight": {
+        "numel": 2304,
+        "observed": 1110,
+        "max_change": 0.017398282885551453
+      },
+      "second.bias": {
+        "numel": 16,
+        "observed": 8,
+        "max_change": 0.0017325282096862793
+      },
+      "head.weight": {
+        "numel": 48,
+        "observed": 24,
+        "max_change": 0.01813185214996338
+      },
+      "head.bias": {
+        "numel": 3,
+        "observed": 3,
+        "max_change": 0.006224453449249268
+      }
+    }
+  },
+  "s8": {
+    "sha256": "1742d5b25a24786325f898e3c41e471c401aede529495f4ec1f6209f2a47aaaa",
+    "parameters": 835,
+    "observed": 553,
+    "tensors": {
+      "first.weight": {
+        "numel": 216,
+        "observed": 216,
+        "max_change": 0.020676597952842712
+      },
+      "first.bias": {
+        "numel": 8,
+        "observed": 8,
+        "max_change": 0.0031384527683258057
+      },
+      "second.weight": {
+        "numel": 576,
+        "observed": 306,
+        "max_change": 0.011615358293056488
+      },
+      "second.bias": {
+        "numel": 8,
+        "observed": 5,
+        "max_change": 0.002453817054629326
+      },
+      "head.weight": {
+        "numel": 24,
+        "observed": 15,
+        "max_change": 0.013120874762535095
+      },
+      "head.bias": {
+        "numel": 3,
+        "observed": 3,
+        "max_change": 0.028255939483642578
+      }
+    }
+  },
+  "pilot": {
+    "sha256": "1b528d6daa22e7f6687a3058b623d233b45356216a14d91e0ec3ccb2fcc887fa",
+    "parameters": 835,
+    "observed": 522,
+    "tensors": {
+      "first.weight": {
+        "numel": 216,
+        "observed": 216,
+        "max_change": 0.021575868129730225
+      },
+      "first.bias": {
+        "numel": 8,
+        "observed": 8,
+        "max_change": 0.0033842921257019043
+      },
+      "second.weight": {
+        "numel": 576,
+        "observed": 279,
+        "max_change": 0.014351852238178253
+      },
+      "second.bias": {
+        "numel": 8,
+        "observed": 4,
+        "max_change": 0.0025150179862976074
+      },
+      "head.weight": {
+        "numel": 24,
+        "observed": 12,
+        "max_change": 0.021373752504587173
+      },
+      "head.bias": {
+        "numel": 3,
+        "observed": 3,
+        "max_change": 0.02825590968132019
+      }
+    }
+  }
+}
