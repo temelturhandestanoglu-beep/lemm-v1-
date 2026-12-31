@@ -63,6 +63,9 @@ class Dual(nn.Module):
 
 def new(version):
     if version==1:return Dual()
+    if version==13:
+        from frame import Adaptive
+        return Adaptive()
     from contextnet import Context
     return Context(version)
 

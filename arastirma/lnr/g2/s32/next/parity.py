@@ -40,6 +40,10 @@ void main(){
     }
 }
 '''
+    if m.version==13:
+        shader=shader.replace('readonly buffer Model','buffer Model')
+        shader=shader.replace('    ivec2 q=ivec2(gl_GlobalInvocationID.xy);',
+             '    if(p.stage==7){if(all(equal(gl_GlobalInvocationID,uvec3(0))))weight[0]=radiometry(ivec2(p.w,p.h)); return;}\n    ivec2 q=ivec2(gl_GlobalInvocationID.xy);')
     return shader
 
 def build(model,t,vk=True):
@@ -61,6 +65,9 @@ def build(model,t,vk=True):
     s=s.replace('check(!fused || model.version == 3, "Fusion only for G2-F");',
                 'check(fused && !half, "LNG3 requires FP32 fused"); require_model(argv[1]);')
     s=s.replace('d.init(half, model.version == 3)','d.init(false, true)')
+    if m.version==13:
+        # Binding 0 is unused by the specialized shader. One transient scalar per frame.
+        s=s.replace('        for (int first = 0; first < h; first += strip) {','        Params meter{w,h,c,0,1,7};\n        vkCmdPushConstants(cmd,d.pipelineLayout,VK_SHADER_STAGE_COMPUTE_BIT,0,sizeof(meter),&meter);\n        vkCmdDispatch(cmd,1,1,1);\n        barrier();\n        for (int first = 0; first < h; first += strip) {')
     (d/'main.cpp').write_text('#include "../../game/pin.h"\n'+s)
     (d/'gate.comp').write_text(compute(m))
     cmd=['cmake','-S',d,'-B',t/'build','-DVulkan_INCLUDE_DIR='+os.environ['LNR_VK_HEADERS'],
