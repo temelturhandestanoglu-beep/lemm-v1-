@@ -7,14 +7,15 @@ from radiance import restore,luma
 FAR=[(6,0),(-6,0),(0,7),(0,-7),(11,9),(-11,9),(11,-9),(-11,-9),
      (12,0),(-12,0),(18,0),(-18,0),(0,18),(0,-18),(15,15),(-15,-15)]
 NEAR=[(1,0),(-1,0),(0,1),(0,-1)]
-WIDTH={2:32,3:48,4:24,5:32,6:24,7:48,8:16}
+WIDTH={2:32,3:48,4:24,5:32,6:24,7:48,8:16,9:32,10:48,11:16,12:24}
 DIM=24
 
 def stencil(x,version=3):
     """Point coordinates in pixels relative to target. Radius 18. No strides."""
     h,w=x.shape[-2:]
-    padded=F.pad(x,(18,)*4,'replicate')
-    def tap(dx,dy):return padded[...,18+dy:18+dy+h,18+dx:18+dx+w]
+    radius=30 if version>=9 else 18
+    padded=F.pad(x,(radius,)*4,'replicate')
+    def tap(dx,dy):return padded[...,radius+dy:radius+dy+h,radius+dx:radius+dx+w]
     u=[tap(*s) for s in NEAR]
     v=[tap(*s) for s in FAR]
     lum=luma(x)
@@ -53,6 +54,25 @@ def stencil(x,version=3):
         purity=(1-40*sum((q.amax(1,keepdim=True)-q.amin(1,keepdim=True)) for q in v)).clamp(0,1)
         dip=dip*purity
         dark=dark*purity
+    if version>=9:
+        wide=[tap(*d) for d in [(-24,7),(24,-7),(8,24),(-8,-24),(-23,-17),(23,17),(21,-21),(-21,21)]]
+        taps=v+wide
+        avg,mag,tail=0,0,0
+        angular=area*0
+        for i,q in enumerate(taps):
+            light=luma(q)
+            chroma=(q-light)/(.06+light)
+            avg=avg+chroma.clamp(-.75,.75)
+            mag=mag+chroma.abs().clamp(max=.75)
+            tail=tail+((.15-q)*8).clamp(0,1)
+            a=q-x
+            b=taps[(i+5)%24]-x
+            cross=torch.linalg.cross(a,b,dim=1).abs().amax(1,keepdim=True)
+            scale=a.abs().amax(1,keepdim=True)+b.abs().amax(1,keepdim=True)
+            angular=torch.maximum(angular,cross/(.05+scale))
+        confidence=((angular-.011)*100).clamp(0,1)
+        dark=dark*stretch(luma(tap(30,0))-luma(v[10]))
+        return torch.cat((x,c,near,grad,avg/8.,mag/8.,tail/12.,peak,confidence,dip,dark),1)
     f=torch.cat((x,c,near,grad,far,(far-luma(far))*3,variance*.25,peak,confidence,dip,dark),1)
     return f
 

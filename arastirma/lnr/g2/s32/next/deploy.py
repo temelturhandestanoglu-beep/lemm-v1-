@@ -6,7 +6,6 @@ from package32 import unique
 def number(x):
     return format(float(x),'.9e')
 def fragment(m,vk=False):
-    tap=('ivec2 tapOffset' if vk else '')
     pre='''float L(vec3 v){return dot(v,vec3(.2126,.7152,.0722));}
 float spread(vec3 v){return max(max(v.r,v.g),v.b)-min(min(v.r,v.g),v.b);}
 vec3 response(ivec2 q,vec3 x){
@@ -34,6 +33,18 @@ float dip=max(0.,min(l,L(v8))-L(v0))*gray,dark=max(0.,l-L(v10))*gray*clamp(1.-L(
 dip=max(0.,l-level)*gray*clamp((L(v8)-level)*7.-1.,0.,1.)*clamp(1.-40.*purity,0.,1.);
 dark*=clamp(1.-40.*purity,0.,1.);
 '''
+    if m.version>=9:
+        pre+="vec3 aa=vec3(0),bb=vec3(0),cc=vec3(0);float ang=0.;\n"
+        for i,(x,y) in enumerate([(-24,7),(24,-7),(8,24),(-8,-24),(-23,-17),(23,17),(21,-21),(-21,21)],16):
+            pre+=f'vec3 v{i}={sample(x,y)};\n'
+        for i in range(24):
+            pre+=f"""{{vec3 q=v{i},u=q-x,v=v{(i+5)%24}-x,ch=(q-L(q))/(.06+L(q));
+aa+=clamp(ch,-.75,.75);bb+=min(abs(ch),.75);cc+=clamp((.15-q)*8.,0.,1.);
+vec3 d=abs(cross(u,v));u=abs(u);v=abs(v);
+ang=max(ang,max(max(d.x,d.y),d.z)/(.05+(max(max(u.x,u.y),u.z)+max(max(v.x,v.y),v.z))));
+}}
+"""
+        pre+="f[4]=aa/8.;f[5]=bb/8.;f[6]=cc/12.;g=clamp((ang-.011)*100.,0.,1.);dark*=clamp((L(tap(q+ivec2(30,0)))-L(v10))*7.-1.,0.,1.);\n"
     def layer(module,n,src,dst,relu=True):
         lines=[]
         for i,(w,b) in enumerate(zip(module.weight.detach().numpy(),module.bias.detach().numpy())):
@@ -59,6 +70,8 @@ return vec3(dl)+vec3(red,-(.2126*red+.0722*blue)/.7152,blue);
 
 def specialize(m,c,gl,bridge):
     c=(HERE/'transport.cpp').read_text().replace('DIRECTIONS',','.join('{%d,%d}'%v for v in FAR+NEAR))
+    if m.version>=9:
+        c=unique(c,'            const float* p=m.p.data();',(HERE/'pool.cpp').read_text()+'            const float* p=m.p.data();')
     bridge=unique(bridge,'draw<int(m.w/4)||attach<int(m.w/4)||samples<int(m.w/4+1)','draw<1||attach<1||samples<1')
     gl=unique(gl,'g=m.version==3?0:m.w/4','g=0')
     i=gl.index('inline std::string gen(')
