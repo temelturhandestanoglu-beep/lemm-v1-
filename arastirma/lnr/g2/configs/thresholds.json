@@ -1,0 +1,86 @@
+{
+  "hypotheses": true,
+  "scene_min": 8,
+  "mask_min": 64,
+  "bootstrap": [
+    2027,
+    4000,
+    0.95
+  ],
+  "direction": "lower except gain, energy, cos and throughput",
+  "fp32": {
+    "p99": 1e-05,
+    "max": 5e-05
+  },
+  "fp16": {
+    "p99": 0.002,
+    "max": 0.008
+  },
+  "learning": {
+    "vs": [
+      "raw",
+      "classic",
+      "random",
+      "color",
+      "A1",
+      "refit",
+      "pixel"
+    ],
+    "min_mae_benefit": 0.0001,
+    "max_worst_regression": 0.001
+  },
+  "quality": {
+    "min_benefit": 0.0001,
+    "max_regression": 0.001,
+    "position_width_px": 0.1,
+    "trace_floor": 0.001
+  },
+  "R": {
+    "mae": 0.01,
+    "mae_fraction": 0.25,
+    "gain": [
+      0.9,
+      1.1
+    ],
+    "energy": [
+      0.81,
+      1.21
+    ],
+    "cos": 0.95,
+    "orthogonal": 0.005,
+    "protect": 0.002,
+    "repeat_required": true
+  },
+  "frame_spike_ms": 16.667,
+  "performance": {
+    "warmup": 120,
+    "frames": 1000,
+    "paired_runs": 3,
+    "allowed_regression": 0
+  },
+  "effect_floor": 0.01,
+  "game": {
+    "fps": 60,
+    "p99_ms": 16.667,
+    "resolutions": [
+      [
+        1920,
+        1080
+      ],
+      [
+        2560,
+        1440
+      ]
+    ],
+    "seconds": 120,
+    "stability_s": 1800,
+    "toggle_code_error": 1
+  },
+  "target_repeat": 1e-06,
+  "seeds": [
+    391,
+    947,
+    2027
+  ],
+  "epochs_in_steps": 400
+}
