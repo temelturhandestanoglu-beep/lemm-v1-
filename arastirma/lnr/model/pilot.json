@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "tensors": [
+    [
+      "first.weight",
+      [
+        12,
+        9,
+        1,
+        1
+      ]
+    ],
+    [
+      "first.bias",
+      [
+        12
+      ]
+    ],
+    [
+      "mix.weight",
+      [
+        12,
+        12,
+        1,
+        1
+      ]
+    ],
+    [
+      "mix.bias",
+      [
+        12
+      ]
+    ],
+    [
+      "out.weight",
+      [
+        3,
+        12,
+        1,
+        1
+      ]
+    ],
+    [
+      "out.bias",
+      [
+        3
+      ]
+    ],
+    [
+      "blend",
+      [
+        1
+      ]
+    ]
+  ],
+  "layout": "OIHW",
+  "precision": "little endian f32",
+  "sha256": "f16dac45acb70e02d240eaff2c813982bdad2f9c91c5fec8b296e1f3f7c355ba",
+  "input": "linear Rec709 full RGB [0,1]",
+  "output": "clamp(X+blend,0,1)",
+  "features": "RGB, high, block4",
+  "normalization": "identity",
+  "blend": 0.2896798849105835,
+  "cpu_history_bytes_per_pixel": 28
+}

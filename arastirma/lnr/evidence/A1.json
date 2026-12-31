@@ -1,0 +1,87 @@
+{
+  "id": "20261231T095318Z-A1full-6b8f322f",
+  "commit": "4cfd86c4dfd1d4b840981d13f92b2664d0d958ee",
+  "changes": "M arastirma/lnr/ON-KAYIT.md\n?? arastirma/lnr/configs/temporal.json\n?? arastirma/lnr/model/fit.py\n?? arastirma/lnr/model/net.py\n?? arastirma/lnr/tests/test_model.py",
+  "command": [],
+  "config": {
+    "seed": 391,
+    "steps": 800,
+    "batch": 6,
+    "lr": 0.003,
+    "check": 40,
+    "patience": 5,
+    "crop": 32,
+    "small": false,
+    "loss": "full"
+  },
+  "data": "ortho-1",
+  "source": {
+    "tools/common.py": "ba834dce047c65a1aa937073942ba61b04c9e0af2b482cf3a2335e3aa6fceebe",
+    "tools/metrics.py": "a863ecf647e880b1cd5967f1ea54bae2e07833648252d1ab373d92862bc770c2",
+    "data/scenes.py": "fe0b0354646a266d31ab7170a91cd85d08cca983acd5203c50de1dc47bdeee10",
+    "model/fit.py": "583ee6e0ebe629aca55f7f9fa8996c327919233a73f6b4270e54dc7a4fbf92c6",
+    "model/net.py": "7f35bec2fe4f9f55192d1e7327baf1a16192bec96c843bbed2f9fbfa9856ca54",
+    "configs/data.json": "81da6e3f17e86f06e7b5e5462628462b2857a7c483ec8669cde34a1931c4e648",
+    "configs/exam.json": "3e73b3d3923644097eae48dff95583f1b59f16bfbeebbf6cbfa2a665378d73a3",
+    "configs/full.json": "c2aa0d830794cbf1da1b4591ee9e4930a9ebee0aaa3bf1038d28514cd98cb2e7",
+    "configs/hardware.json": "e3e7d41b106feb070d50235066dc06b9f6e44e656a3042cd4fbab0d971aa8040",
+    "configs/pilot.json": "7bd8848e86aadde63c655553a51e24482d0ab4887535539d4bd0e38e4a5f069b",
+    "configs/temporal.json": "840a7e0fe17efefc80363a736150f30f310d5b2fd3041eca53d31120facb3570",
+    "configs/thresholds.json": "d73734aff179ff62534f24b17a0aad1831d4797f6968dc760372e63f00b34d95",
+    "ON-KAYIT.md": "df27b3f4aabd74298704ec5a95138d1ec85b3244461a6318e3464d5deb8edff8",
+    "docs/olcum.md": "d3a4acfa96ce7a7152b21ba3e5549337c40681c0107b2351b82bc976f17acfb5"
+  },
+  "machine": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "threads": "1",
+    "precision": "FP32"
+  },
+  "state": "complete",
+  "error": null,
+  "fit": {
+    "stage": "A1",
+    "config": {
+      "seed": 391,
+      "steps": 800,
+      "batch": 6,
+      "lr": 0.003,
+      "check": 40,
+      "patience": 5,
+      "crop": 32,
+      "small": false,
+      "loss": "full"
+    },
+    "initial": "2ba6b5cd60b49df0c0f4fabb17e8d794392ca68530361dcd15611b9546f04c78",
+    "seconds": 5.219017735000023,
+    "data": {
+      "train": "4d8cf95c8a1b9342a909f51939dee684c0ae722c41f68b3dd5a00db615dc8e90",
+      "dev": "c8c861c10c1aa94b47b0cd3a5d8ef926e7416b798cc28df22bf50c16f8224203"
+    },
+    "parameters": 316,
+    "optimizer": "Adam cosine",
+    "weights": {
+      "pixel": 1.0,
+      "luma": 0.25,
+      "color": 0.2,
+      "structure": 0.12,
+      "gradient": 0.15,
+      "overshoot": 0.08,
+      "temporal": 0.2,
+      "reveal": 0.2
+    },
+    "steps": 600,
+    "best_step": 400,
+    "start_loss": 0.039217572659254074,
+    "end_loss": 0.013057678937911987,
+    "stopped": true,
+    "interrupted": false,
+    "process_maxrss_kib": 434364,
+    "last": "e481090805049afd8137dce55a7fc58e9db956ab01d27769143339d09bcdc351",
+    "best": "ffce5e0da7689ad92ac1eb67cee2903ff3f2fdb801d7ac1104848b66a87226bb",
+    "validation": 0.010669510811567307,
+    "blend": 0.2896798849105835
+  },
+  "seconds": 5.715808028999959
+}

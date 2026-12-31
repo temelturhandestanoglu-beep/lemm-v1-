@@ -1,0 +1,203 @@
+{
+  "id": "20261231T095524Z-pilot-318fc18c",
+  "commit": "4cfd86c4dfd1d4b840981d13f92b2664d0d958ee",
+  "changes": "M arastirma/lnr/ON-KAYIT.md\n?? arastirma/lnr/configs/temporal.json\n?? arastirma/lnr/docs/benchmark.md\n?? arastirma/lnr/docs/referans.md\n?? arastirma/lnr/model/fit.py\n?? arastirma/lnr/model/net.py\n?? arastirma/lnr/runtime/CMakeLists.txt\n?? arastirma/lnr/runtime/player.cpp\n?? arastirma/lnr/runtime/session.h\n?? arastirma/lnr/tests/test_bench.py\n?? arastirma/lnr/tests/test_model.py\n?? arastirma/lnr/tests/test_reference.py\n?? arastirma/lnr/tools/bench.py\n?? arastirma/lnr/tools/pilot.py\n?? arastirma/lnr/tools/play.py\n?? arastirma/lnr/tools/reference.py",
+  "command": [],
+  "config": {
+    "seed": 391,
+    "steps": 100,
+    "batch": 3,
+    "lr": 0.003,
+    "check": 20,
+    "patience": 4,
+    "crop": 32,
+    "small": true,
+    "loss": "full"
+  },
+  "data": "ortho-1",
+  "source": {
+    "tools/bench.py": "86d6855977cc1c84b5f66b4c6ad2ab6c973d8f928aec57b8d713b99a114d04a1",
+    "tools/common.py": "ba834dce047c65a1aa937073942ba61b04c9e0af2b482cf3a2335e3aa6fceebe",
+    "tools/metrics.py": "a863ecf647e880b1cd5967f1ea54bae2e07833648252d1ab373d92862bc770c2",
+    "tools/pilot.py": "de5d121c02e318a137b5a26a026e2851540de71a656f7e8182f43d52a9e71482",
+    "tools/play.py": "ec96a51a0d6b6dba1a114575f1e438e381280f692aa9e8e650611b331ca0eff4",
+    "tools/reference.py": "cdfff7f056503b5cc2ab6462f21e6a87308bfba0a489c6f97c68488d9535ad44",
+    "data/scenes.py": "fe0b0354646a266d31ab7170a91cd85d08cca983acd5203c50de1dc47bdeee10",
+    "model/fit.py": "583ee6e0ebe629aca55f7f9fa8996c327919233a73f6b4270e54dc7a4fbf92c6",
+    "model/net.py": "7f35bec2fe4f9f55192d1e7327baf1a16192bec96c843bbed2f9fbfa9856ca54",
+    "runtime/player.cpp": "3a47671cdb83f8fc178412783a196c312a3d661c551fac3500b10f47e2947d24",
+    "runtime/session.h": "b33a427f3b6b5771a45bbb220f91f2e686227cf30c6a7b77dc47e01245e07189",
+    "runtime/CMakeLists.txt": "d605ab6f6429d200496f9a116f8ade454d3af20955cb89fab441efd5ce102374",
+    "configs/data.json": "81da6e3f17e86f06e7b5e5462628462b2857a7c483ec8669cde34a1931c4e648",
+    "configs/exam.json": "3e73b3d3923644097eae48dff95583f1b59f16bfbeebbf6cbfa2a665378d73a3",
+    "configs/full.json": "c2aa0d830794cbf1da1b4591ee9e4930a9ebee0aaa3bf1038d28514cd98cb2e7",
+    "configs/hardware.json": "e3e7d41b106feb070d50235066dc06b9f6e44e656a3042cd4fbab0d971aa8040",
+    "configs/pilot.json": "7bd8848e86aadde63c655553a51e24482d0ab4887535539d4bd0e38e4a5f069b",
+    "configs/temporal.json": "840a7e0fe17efefc80363a736150f30f310d5b2fd3041eca53d31120facb3570",
+    "configs/thresholds.json": "d73734aff179ff62534f24b17a0aad1831d4797f6968dc760372e63f00b34d95",
+    "ON-KAYIT.md": "df27b3f4aabd74298704ec5a95138d1ec85b3244461a6318e3464d5deb8edff8",
+    "docs/olcum.md": "d3a4acfa96ce7a7152b21ba3e5549337c40681c0107b2351b82bc976f17acfb5"
+  },
+  "machine": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "threads": "1",
+    "precision": "FP32"
+  },
+  "state": "complete",
+  "error": null,
+  "controls": {
+    "frames": 8,
+    "clean_tests": 11,
+    "clean_max": 0.0,
+    "false_alarms": 0,
+    "positive": 0.040000010281801224,
+    "negative": 0.0299999862909317,
+    "bright": 0.05000007152557373,
+    "dark": 0.05999999865889549,
+    "flicker": 0.01999996230006218,
+    "chroma": 0.02286934107542038,
+    "gain": 0.49999972060322767,
+    "energy": 0.24999972060340594,
+    "blur": 3.1999998563102143
+  },
+  "single": {
+    "stage": "single",
+    "config": {
+      "seed": 391,
+      "steps": 100,
+      "batch": 3,
+      "lr": 0.003,
+      "check": 20,
+      "patience": 4,
+      "crop": 32,
+      "small": true,
+      "loss": "full"
+    },
+    "initial": "2ba6b5cd60b49df0c0f4fabb17e8d794392ca68530361dcd15611b9546f04c78",
+    "seconds": 0.7239603410000655,
+    "data": {
+      "train": "a644c57f19e850ae031a73ddd33e8a6749c1f88d737c013ed1b4e3a52b96b1d1",
+      "dev": "393fc72e4a22ba7aa475572d158db0d8d9acba073498cfa6eaf763e1a369d6f4"
+    },
+    "parameters": 316,
+    "optimizer": "Adam cosine",
+    "weights": {
+      "pixel": 1.0,
+      "luma": 0.25,
+      "color": 0.2,
+      "structure": 0.12,
+      "gradient": 0.15,
+      "overshoot": 0.08,
+      "temporal": 0.2,
+      "reveal": 0.2
+    },
+    "steps": 100,
+    "best_step": 100,
+    "start_loss": 0.04934318736195564,
+    "end_loss": 0.011682834476232529,
+    "stopped": false,
+    "interrupted": false,
+    "process_maxrss_kib": 320252,
+    "last": "569d34c371aefbdabbcf6700b3553ee0fb708773e75db44a6d5ce43bdb5f1ef6",
+    "best": "569d34c371aefbdabbcf6700b3553ee0fb708773e75db44a6d5ce43bdb5f1ef6",
+    "validation": 0.011682834476232529,
+    "blend": 0.2896798849105835
+  },
+  "fit": {
+    "stage": "A1",
+    "config": {
+      "seed": 391,
+      "steps": 100,
+      "batch": 3,
+      "lr": 0.003,
+      "check": 20,
+      "patience": 4,
+      "crop": 32,
+      "small": true,
+      "loss": "full"
+    },
+    "initial": "2ba6b5cd60b49df0c0f4fabb17e8d794392ca68530361dcd15611b9546f04c78",
+    "seconds": 0.6365756330000067,
+    "data": {
+      "train": "a644c57f19e850ae031a73ddd33e8a6749c1f88d737c013ed1b4e3a52b96b1d1",
+      "dev": "393fc72e4a22ba7aa475572d158db0d8d9acba073498cfa6eaf763e1a369d6f4"
+    },
+    "parameters": 316,
+    "optimizer": "Adam cosine",
+    "weights": {
+      "pixel": 1.0,
+      "luma": 0.25,
+      "color": 0.2,
+      "structure": 0.12,
+      "gradient": 0.15,
+      "overshoot": 0.08,
+      "temporal": 0.2,
+      "reveal": 0.2
+    },
+    "steps": 100,
+    "best_step": 100,
+    "start_loss": 0.04634268209338188,
+    "end_loss": 0.020039038732647896,
+    "stopped": false,
+    "interrupted": false,
+    "process_maxrss_kib": 322584,
+    "last": "f16dac45acb70e02d240eaff2c813982bdad2f9c91c5fec8b296e1f3f7c355ba",
+    "best": "f16dac45acb70e02d240eaff2c813982bdad2f9c91c5fec8b296e1f3f7c355ba",
+    "validation": 0.009761886671185493,
+    "blend": 0.2896798849105835
+  },
+  "equivalence": {
+    "Y": {
+      "p99": 2.9802322387695312e-08,
+      "max": 5.960464477539063e-08,
+      "last": 5.960464477539063e-08,
+      "worst_frame": 0,
+      "passed": true
+    },
+    "delta": {
+      "p99": 1.4901161193847656e-08,
+      "max": 4.470348358154297e-08,
+      "last": 2.9802322387695312e-08,
+      "worst_frame": 8,
+      "passed": true
+    },
+    "aligned": {
+      "p99": 0.0,
+      "max": 0.0,
+      "last": 0.0,
+      "worst_frame": 0,
+      "passed": true
+    },
+    "confidence": {
+      "p99": 0.0,
+      "max": 0.0,
+      "last": 0.0,
+      "worst_frame": 0,
+      "passed": true
+    },
+    "blend": {
+      "p99": 1.4901161193847656e-08,
+      "max": 3.725290298461914e-08,
+      "last": 2.9802322387695312e-08,
+      "worst_frame": 10,
+      "passed": true
+    }
+  },
+  "metrics": {
+    "braid-0": {
+      "raw": 0.024462462343045072,
+      "classic": 0.016952186951138596,
+      "random": 0.02444649171185138,
+      "A1": 0.00915933710073407
+    },
+    "quarry-0": {
+      "raw": 0.025427576751840875,
+      "classic": 0.017949493810049667,
+      "random": 0.025184962488267394,
+      "A1": 0.011001167006843515
+    }
+  },
+  "seconds": 4.959357530000034
+}
