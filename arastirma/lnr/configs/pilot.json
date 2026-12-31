@@ -1,0 +1,1 @@
+{"seed":391,"steps":100,"batch":3,"lr":0.003,"check":20,"patience":4,"crop":32,"small":true,"loss":"full"}

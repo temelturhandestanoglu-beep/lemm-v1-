@@ -1,0 +1,9 @@
+{
+  "hypotheses": true, "scene_min":8, "mask_min":64, "bootstrap":[2027,4000,0.95],
+  "direction":"lower except gain, energy, cos and throughput",
+  "fp32":{"p99":0.00001,"max":0.00005}, "fp16":{"p99":0.002,"max":0.008},
+  "learning":{"vs":["raw","classic","random"],"min_mae_benefit":0.0001,"max_worst_regression":0.001},
+  "quality":{"min_benefit":0.0001,"max_regression":0.001,"position_width_px":0.1,"trace_floor":0.001},
+  "R":{"mae":0.01,"mae_fraction":0.25,"gain":[0.9,1.1],"energy":[0.81,1.21],"cos":0.95,"orthogonal":0.005,"protect":0.002,"repeat_required":true},
+  "frame_spike_ms":16.667,"performance":{"warmup":120,"frames":1000,"paired_runs":3,"allowed_regression":0}
+}

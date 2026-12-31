@@ -1,0 +1,110 @@
+{
+  "id": "20261231T095031Z-controls-715ab9be",
+  "commit": "63312fbb6eed0e4ce8f803119dc171c88f5ac9be",
+  "changes": "?? arastirma/lnr/.gitignore\n?? arastirma/lnr/ON-KAYIT.md\n?? arastirma/lnr/configs/data.json\n?? arastirma/lnr/configs/exam.json\n?? arastirma/lnr/configs/full.json\n?? arastirma/lnr/configs/hardware.json\n?? arastirma/lnr/configs/pilot.json\n?? arastirma/lnr/configs/thresholds.json\n?? arastirma/lnr/data/scenes.py\n?? arastirma/lnr/docs/entegrasyon.md\n?? arastirma/lnr/docs/olcum.md\n?? arastirma/lnr/evidence/baslangic.md\n?? arastirma/lnr/evidence/doctor.json\n?? arastirma/lnr/evidence/ilk-test.txt\n?? arastirma/lnr/requirements.txt\n?? arastirma/lnr/tests/test_data.py\n?? arastirma/lnr/tests/test_metrics.py\n?? arastirma/lnr/tools/common.py\n?? arastirma/lnr/tools/metrics.py",
+  "command": [],
+  "config": {
+    "hypotheses": true,
+    "scene_min": 8,
+    "mask_min": 64,
+    "bootstrap": [
+      2027,
+      4000,
+      0.95
+    ],
+    "direction": "lower except gain, energy, cos and throughput",
+    "fp32": {
+      "p99": 1e-05,
+      "max": 5e-05
+    },
+    "fp16": {
+      "p99": 0.002,
+      "max": 0.008
+    },
+    "learning": {
+      "vs": [
+        "raw",
+        "classic",
+        "random"
+      ],
+      "min_mae_benefit": 0.0001,
+      "max_worst_regression": 0.001
+    },
+    "quality": {
+      "min_benefit": 0.0001,
+      "max_regression": 0.001,
+      "position_width_px": 0.1,
+      "trace_floor": 0.001
+    },
+    "R": {
+      "mae": 0.01,
+      "mae_fraction": 0.25,
+      "gain": [
+        0.9,
+        1.1
+      ],
+      "energy": [
+        0.81,
+        1.21
+      ],
+      "cos": 0.95,
+      "orthogonal": 0.005,
+      "protect": 0.002,
+      "repeat_required": true
+    },
+    "frame_spike_ms": 16.667,
+    "performance": {
+      "warmup": 120,
+      "frames": 1000,
+      "paired_runs": 3,
+      "allowed_regression": 0
+    }
+  },
+  "data": "ortho-1",
+  "source": {
+    "tools/common.py": "ba834dce047c65a1aa937073942ba61b04c9e0af2b482cf3a2335e3aa6fceebe",
+    "tools/metrics.py": "a863ecf647e880b1cd5967f1ea54bae2e07833648252d1ab373d92862bc770c2",
+    "data/scenes.py": "fe0b0354646a266d31ab7170a91cd85d08cca983acd5203c50de1dc47bdeee10",
+    "configs/data.json": "81da6e3f17e86f06e7b5e5462628462b2857a7c483ec8669cde34a1931c4e648",
+    "configs/exam.json": "3e73b3d3923644097eae48dff95583f1b59f16bfbeebbf6cbfa2a665378d73a3",
+    "configs/full.json": "c2aa0d830794cbf1da1b4591ee9e4930a9ebee0aaa3bf1038d28514cd98cb2e7",
+    "configs/hardware.json": "e3e7d41b106feb070d50235066dc06b9f6e44e656a3042cd4fbab0d971aa8040",
+    "configs/pilot.json": "7bd8848e86aadde63c655553a51e24482d0ab4887535539d4bd0e38e4a5f069b",
+    "configs/thresholds.json": "d73734aff179ff62534f24b17a0aad1831d4797f6968dc760372e63f00b34d95",
+    "ON-KAYIT.md": "c0333675e11e1d69405e0f2b6ecf58429b0e132f0f4a98c13893e9e87daed088",
+    "docs/olcum.md": "d3a4acfa96ce7a7152b21ba3e5549337c40681c0107b2351b82bc976f17acfb5"
+  },
+  "machine": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "threads": "1",
+    "precision": "FP32"
+  },
+  "state": "complete",
+  "error": null,
+  "metrics": {
+    "frames": 8,
+    "clean_tests": 11,
+    "clean_max": 0.0,
+    "false_alarms": 0,
+    "positive": 0.040000010281801224,
+    "negative": 0.0299999862909317,
+    "bright": 0.05000007152557373,
+    "dark": 0.05999999865889549,
+    "flicker": 0.01999996230006218,
+    "chroma": 0.02286934107542038,
+    "gain": 0.49999972060322767,
+    "energy": 0.24999972060340594,
+    "blur": 3.1999998563102143
+  },
+  "small": {
+    "train": 4,
+    "dev": 2
+  },
+  "full": {
+    "train": 16,
+    "dev": 8
+  },
+  "seconds": 7.243736506000005
+}

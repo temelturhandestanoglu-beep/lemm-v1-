@@ -1,0 +1,1 @@
+{"version":"ortho-1","train":["loom","slate","cedar","canopy"],"dev":["braid","quarry"],"exam":["lacquer","trellis"],"variants":[0,1,2,3],"seed":"47500 + 10 * family_index + variant","size":64,"frames":20,"pilot":{"size":48,"frames":12,"variants":[0]}}

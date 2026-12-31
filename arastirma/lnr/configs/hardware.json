@@ -1,0 +1,1 @@
+{"sizes":[[1920,1080],[2560,1440],[3840,2160]],"warmup":120,"frames":1000,"pairs":3,"order":["AB","BA","AB"],"spike_ms":16.667,"target":"AMD Radeon RX 9070 XT"}

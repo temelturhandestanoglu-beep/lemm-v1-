@@ -1,0 +1,12 @@
+test_disjoint_recipes (test_data.Scenes.test_disjoint_recipes) ... ok
+test_manifest (test_data.Scenes.test_manifest) ... ok
+test_visibility_and_registration (test_data.Scenes.test_visibility_and_registration) ... ok
+test_controls (test_metrics.Metrics.test_controls) ... ok
+test_empty_masks_no_score (test_metrics.Metrics.test_empty_masks_no_score) ... ok
+test_hdr_nan_and_broadcast_rejected (test_metrics.Metrics.test_hdr_nan_and_broadcast_rejected) ... ok
+test_real_lighting_not_a_trail (test_metrics.Metrics.test_real_lighting_not_a_trail) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.507s
+
+OK
