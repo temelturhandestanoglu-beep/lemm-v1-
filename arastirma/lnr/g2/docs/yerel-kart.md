@@ -1,0 +1,9 @@
+# Linux donanım yolunun kapsamı
+
+Ayrı bir Linux X11 makinesinde `python3 g2.py native-perf --offline` kurulu özel araştırma kopyasını açar. Komut gerçek bir pencere açacağı için yalnız boş bir yerel test ekranında, paket hazırlandıktan sonra kullanın. Oyun girdi olayları yalnız kendi SDL kuyruğuna gider. Ekran veya masaüstü okunmaz. X11 doğrulama, oyuncunun profili, sürücü ve senkronizasyon ayarları değiştirilmez. Oyun yalnız kendi geçici profilinde dikey eşitleme 0 ister, sürücünün kabul ettiği değeri günlüğe yazar.
+
+Yazılımsal zorlamayı otomatik kaldırmaz. Ekran veya erişilebilir DRM render düğümü yoksa başlamaz. llvmpipe gibi yazılım aygıtları, ilk 120 sunumun ardından 1.000 farklı fizik adımı ve 120 saniye sağlamayan denemeler, görsel işlem atlaması, boyut farkı veya sahnenin kapanması reddedilir. Üç eşli tur ve iki çözünürlük, kayıtlı `trials.batch` sırasıyla aynı. Sonuçlar özel `.work/native-*/` altına gelir. Bu komut bir **ölçüm** yoludur. RX 9070 XT kimliğini otomatik onaylamaz. Birden çok bağdaştırıcı varsa çiziciyi PCI kimliğiyle bağımsız doğrulayın. Pencereyi kapatmanız deneyi keser.
+
+Kullanılabildiğinde Linux sysfs üzerinden düğüm başına vendor, device, güç profili ve tüm bağdaştırıcının VRAM kullanımını açılış öncesinde, yarım saniyede bir ve kapanış sonrasında okur. Bu örnekler işlem özelindeki bellek kullanımını veya kısa tepeyi garanti etmez. Sistem başka yükler çalıştırıyorsa oyun kaynak farkı ayrılamaz. Sunum aralığı, fizik adımı ve GL damgaları doğrudan düğmeden fotona gecikme vermez. Bunun için fiziksel giriş/sensör düzeneği gerekir. Eşlenmiş Silver deneyi ayrıca gerekir.
+
+Bu ortamda /dev/dri, /sys/class/drm ve gerçek X11 ekranı yoktu. Donanım ön kontrolünde komut durdu. Olay izolasyonu, eksik koşu ve yazılım aygıtı ret testleri geçti. Yerel kart yolu henüz fiziksel kartta çalıştırılmadı. Linux üzerinde doğrulanan sanal ekran koşuları kendi ayrı kanıt dosyalarındadır.

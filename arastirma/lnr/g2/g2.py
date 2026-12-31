@@ -75,7 +75,7 @@ def cli():
     parser=argparse.ArgumentParser()
     parser.add_argument('job',choices=('doctor','a1','generate','train','resume','export','evaluate','reference',
         'verify','test','build','parity','game-build','play','toggle','performance','stability','profile','rollback',
-        'stock-test','capture','game-score','game-train','report','continue'))
+        'stock-test','native-perf','controls','capture','game-score','game-train','report','continue'))
     parser.add_argument('--offline',action='store_true')
     parser.add_argument('--vk',action='store_true')
     parser.add_argument('--virtual',action='store_true')
@@ -112,6 +112,12 @@ def cli():
         if (WORK/'fastStudy/fast-391/last.pt').exists():e['G2_FAST_STUDY']=str(WORK/'fastStudy')
         sp.run([sys.executable,'-B','-m','unittest','discover','-s','tests','-v'],check=True,env=e)
         return
+    if job=='native-perf':
+        import hardware
+        return hardware.run(out or WORK/('native-'+str(time.time_ns())),a.offline)
+    if job=='controls':
+        import acceptance
+        return str(acceptance.controls().relative_to(BASE))
     if job=='toggle':
         summary=installer.session(True,a.offline,a.key,'map-easy/'+a.level)
         from game.local_evidence import film
