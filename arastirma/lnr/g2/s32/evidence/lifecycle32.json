@@ -1,0 +1,221 @@
+{
+  "model": "g32",
+  "sha256": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+  "test": "lifecycle only",
+  "capture": false,
+  "private_xvfb": true,
+  "sessions": [
+    {
+      "level": "easy",
+      "events": {
+        "exclusive_blocked": true,
+        "lateral_input": "Left",
+        "focus": [
+          "game",
+          "other",
+          "game"
+        ],
+        "pause_triggers": [
+          "focus-loss",
+          "Escape"
+        ],
+        "titles": [
+          22,
+          48
+        ],
+        "default_off": true
+      },
+      "trace": {
+        "frames": 81,
+        "applied": 29,
+        "pauses": [
+          8,
+          10
+        ],
+        "toggles": [
+          [
+            17,
+            1
+          ],
+          [
+            35,
+            0
+          ],
+          [
+            38,
+            1
+          ],
+          [
+            42,
+            0
+          ],
+          [
+            43,
+            1
+          ],
+          [
+            49,
+            0
+          ],
+          [
+            52,
+            1
+          ],
+          [
+            58,
+            0
+          ],
+          [
+            59,
+            1
+          ]
+        ],
+        "last_before_pause": [
+          22,
+          48
+        ],
+        "first_resumed": [
+          45,
+          62
+        ],
+        "final_play": 20,
+        "sizes": [
+          [
+            320,
+            180
+          ],
+          [
+            384,
+            216
+          ],
+          [
+            320,
+            180
+          ]
+        ],
+        "final_tick": 783
+      },
+      "identity": {
+        "package": "44691c09514f6d4b5d1c46c5af08d8cf51c44991d5bb2d5c0f8f3afcc7d9da0e",
+        "selected": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "installed": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "loaded": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "evaluated": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "limits": "limits 8 8 32"
+      },
+      "errors": 0,
+      "init_ms": 24310.2,
+      "inputs": 20,
+      "movement": 2.6540743704,
+      "trace_sha": "4ffc36bd1e476f2312be32f30b6b7353988b20e90fb8739c9626c88c4a97796f",
+      "clean_exit": true
+    },
+    {
+      "level": "fence",
+      "events": {
+        "exclusive_blocked": true,
+        "lateral_input": "Left",
+        "focus": [
+          "game",
+          "other",
+          "game"
+        ],
+        "pause_triggers": [
+          "focus-loss",
+          "Escape"
+        ],
+        "titles": [
+          23,
+          46
+        ],
+        "default_off": true
+      },
+      "trace": {
+        "frames": 78,
+        "applied": 29,
+        "pauses": [
+          11,
+          11
+        ],
+        "toggles": [
+          [
+            18,
+            1
+          ],
+          [
+            29,
+            0
+          ],
+          [
+            30,
+            1
+          ],
+          [
+            38,
+            0
+          ],
+          [
+            40,
+            1
+          ],
+          [
+            46,
+            0
+          ],
+          [
+            47,
+            1
+          ],
+          [
+            56,
+            0
+          ],
+          [
+            57,
+            1
+          ]
+        ],
+        "last_before_pause": [
+          23,
+          46
+        ],
+        "first_resumed": [
+          43,
+          59
+        ],
+        "final_play": 20,
+        "sizes": [
+          [
+            320,
+            180
+          ],
+          [
+            384,
+            216
+          ],
+          [
+            320,
+            180
+          ]
+        ],
+        "final_tick": 616
+      },
+      "identity": {
+        "package": "44691c09514f6d4b5d1c46c5af08d8cf51c44991d5bb2d5c0f8f3afcc7d9da0e",
+        "selected": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "installed": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "loaded": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "evaluated": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "limits": "limits 8 8 32"
+      },
+      "errors": 0,
+      "init_ms": 22913.5,
+      "inputs": 19,
+      "movement": 5.208298921,
+      "trace_sha": "9eab9321d12b02cf9b720b4364e64396a26b43c6e42df18a0102edd71c5e01b8",
+      "clean_exit": true
+    }
+  ],
+  "package_unchanged": true,
+  "tool_sha256": "ab7c62b49dfc038783e367f87bd21f8b7180e7bea9b21f2bbfe69ab37ff2e396"
+}

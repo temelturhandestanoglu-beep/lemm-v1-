@@ -1,0 +1,115 @@
+[
+  {
+    "deneme": 1,
+    "sonuc": "GEÇERSİZ",
+    "aciklama": "İkinci bölümde başlık bekleme sınırı aşıldı. Adayın yüklenmesi daha sonra günlükte görüldü.",
+    "bekleme_sn": 10,
+    "kayitlar": [
+      {
+        "level": "easy",
+        "log": [
+          "LNR loaded 6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe g32 32 10243",
+          "toggle 27 1",
+          "LNR evaluated 6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe 28",
+          "LNR resize 384 216",
+          "toggle 47 0",
+          "toggle 49 1",
+          "toggle 58 0",
+          "toggle 60 1",
+          "LNR resize 320 180",
+          "toggle 84 0",
+          "toggle 86 1",
+          "toggle 97 0",
+          "toggle 101 1",
+          "frames 112 play 20 seconds 5.51501 tick 431 initMs 8344.07 errors 0"
+        ]
+      },
+      {
+        "level": "fence",
+        "log": [
+          "LNR loaded 6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe g32 32 10243",
+          "toggle 20 1",
+          "LNR evaluated 6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe 21",
+          "frames 32 play 13 seconds 2.2729 tick 174 initMs 13484.8 errors 0"
+        ]
+      }
+    ],
+    "hata": "RuntimeError: Selected candidate title mismatch"
+  },
+  {
+    "deneme": 2,
+    "sonuc": "GEÇERSİZ",
+    "aciklama": "Paylaşılan işlemcide düşük öncelikle çalışan ilk bölümde başlık bekleme sınırı aşıldı. Adayın yüklenmesi daha sonra günlükte görüldü.",
+    "bekleme_sn": 45,
+    "kayitlar": [
+      {
+        "level": "easy",
+        "log": [
+          "LNR loaded 6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe g32 32 10243",
+          "frames 1 play 0 seconds 0 tick 0 initMs 46719.6 errors 0"
+        ]
+      }
+    ],
+    "hata": "RuntimeError: Selected candidate title mismatch"
+  },
+  {
+    "deneme": 3,
+    "sonuc": "KALDI",
+    "aciklama": "Boyut, menü ve odak kontrolleri geçti. İzde x ve z hareketi görülmedi.",
+    "bekleme_sn": 45,
+    "kayitlar": [
+      {
+        "level": "easy",
+        "log": [
+          "LNR loaded 6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe g32 32 10243",
+          "toggle 12 1",
+          "LNR evaluated 6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe 13",
+          "LNR resize 384 216",
+          "toggle 20 0",
+          "toggle 21 1",
+          "toggle 30 0",
+          "toggle 31 1",
+          "LNR resize 320 180",
+          "toggle 45 0",
+          "toggle 48 1",
+          "toggle 55 0",
+          "toggle 56 1",
+          "frames 72 play 20 seconds 6.42742 tick 428 initMs 23014.2 errors 0"
+        ],
+        "x_range": 0.0,
+        "z_range": 0.0
+      }
+    ],
+    "hata": "ValueError: No play motion"
+  },
+  {
+    "deneme": 4,
+    "sonuc": "KALDI",
+    "aciklama": "Geometri değişti, SDL odak ve boyut olaylarını aynı döngüde aldı. Yeni boyutta ilk işlenen oyun karesi duraklamadan sonra görüldü.",
+    "bekleme_sn": 45,
+    "kayitlar": [
+      {
+        "level": "easy",
+        "log": [
+          "LNR loaded 6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe g32 32 10243",
+          "toggle 9 1",
+          "LNR evaluated 6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe 10",
+          "LNR resize 384 216",
+          "toggle 22 0",
+          "toggle 23 1",
+          "toggle 32 0",
+          "toggle 34 1",
+          "LNR resize 320 180",
+          "toggle 47 0",
+          "toggle 48 1",
+          "toggle 63 0",
+          "toggle 65 1",
+          "frames 90 play 30 seconds 7.00879 tick 550 initMs 21387.9 errors 0"
+        ],
+        "x_range": 4.4793380644,
+        "z_range": 11.52309513
+      }
+    ],
+    "hata": "ValueError: Wrong resolution before pause"
+  }
+]

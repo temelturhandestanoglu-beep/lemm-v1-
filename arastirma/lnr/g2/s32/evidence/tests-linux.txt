@@ -1,0 +1,12 @@
+Ran 55 tests in 29.172s
+OK
+s32/lnr.py 0
+Ran 9 tests in 1.690s
+OK
+s32/windows/test_port.py 0
+Ran 2 tests in 0.013s
+OK
+s32/supplement/test_lifecycle32.py 0
+Ran 9 tests in 1.992s
+OK
+s32/supplement/windows_long/test_uzun.py 0

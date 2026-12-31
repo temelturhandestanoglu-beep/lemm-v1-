@@ -1,0 +1,7 @@
+test_reject_missing_evidence (test_lifecycle32.LifecycleTests.test_reject_missing_evidence) ... ok
+test_session (test_lifecycle32.LifecycleTests.test_session) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+OK
