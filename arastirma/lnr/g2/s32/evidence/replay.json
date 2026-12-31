@@ -1,0 +1,40 @@
+{
+  "kind": "s32",
+  "seed": 391,
+  "steps": 400,
+  "aligned": false,
+  "drop": "",
+  "data_id": "e06dbe34e51b292d02ad5cb644f5282c6e3a541edf63f9b7d96741bdd043f269",
+  "lr": 0.003,
+  "params": 10243,
+  "initial": "4056c6e8bcd250fd213cdfea2bab9b911ccaa597d9c76840ba4ce8f3e5f74720",
+  "initial_dev": [
+    0.0770346075296402,
+    0.08120263367891312,
+    0.06796842813491821,
+    0.06086273118853569
+  ],
+  "last": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+  "best": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+  "chosen": 400,
+  "dev": 0.042582493275403976,
+  "final_dev": [
+    0.04428349435329437,
+    0.04609876126050949,
+    0.042050641030073166,
+    0.037897076457738876
+  ],
+  "pixels": 921600,
+  "seconds": 4.173535997999352,
+  "rss_kib": 319924,
+  "checkpoint": "b22e66dd243f374eec624427fac98a11ce3d95916f1d5581163eedd91e8abf95",
+  "stored_checkpoint": true,
+  "verified_states": [
+    "model",
+    "best_state",
+    "opt",
+    "rng",
+    "torch",
+    "step"
+  ]
+}

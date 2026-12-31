@@ -1,0 +1,3 @@
+# N1 · Düz renk ve gri geçiş
+
+Aynı ilk S32 ağırlıkları, aynı ray2 sırası, 391, 400 adım, Adam 0,0004. Yeni optimizer, 4×24² fiziksel örneğin aynı kaybına ek dört kimlik kontrolü. Düşey ve yatay 0,1→0,8, 0,01…0,99 rampa ve tekdüze gri. Kayıp bileşeni, kırpma öncesi mutlak düzeltme ve yarım ağırlıklı kanal ortalamasından mutlak fark. İki ayrı eğitimde katsayısı 0 ve 1. Son adım karşılaştırılır. En kötü hata ve kanalların yayılımı 0,001 altında, uç kırpması sıfır olmalı. Geliştirme ailelerinde özgün modele göre 0,001'den fazla RGB gerilemesinde aday reddedilir. İlk sütunlar eğitime dahildir, başarı bağımsız doğrulama sayılmaz.

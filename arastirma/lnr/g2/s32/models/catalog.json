@@ -1,0 +1,42 @@
+{
+  "s32": {
+    "sha256": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+    "format": "LNG2-2",
+    "width": 32,
+    "params": 10243,
+    "layout": "OIHW f32le",
+    "layers": [
+      [
+        32,
+        3,
+        3,
+        3
+      ],
+      [
+        32,
+        32,
+        3,
+        3
+      ],
+      [
+        3,
+        32,
+        1,
+        1
+      ]
+    ],
+    "color": "linear Rec.709 [0,1]",
+    "history": false,
+    "input": "RGB sRGB8, before HUD",
+    "precision": "FP32",
+    "activation": "ReLU, ReLU, residual, clamp",
+    "name": "s32",
+    "file": "models/s32.g2",
+    "parent": null,
+    "source_commit": "f22f7fc394428e389619bf3a7afce9844f100c01",
+    "fg": false,
+    "profile": "Original",
+    "toggle": "F3",
+    "default_on": false
+  }
+}
