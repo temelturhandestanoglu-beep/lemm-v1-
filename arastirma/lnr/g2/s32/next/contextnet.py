@@ -7,10 +7,10 @@ from radiance import restore,luma
 FAR=[(6,0),(-6,0),(0,7),(0,-7),(11,9),(-11,9),(11,-9),(-11,-9),
      (12,0),(-12,0),(18,0),(-18,0),(0,18),(0,-18),(15,15),(-15,-15)]
 NEAR=[(1,0),(-1,0),(0,1),(0,-1)]
-WIDTH={2:32,3:48,4:24}
+WIDTH={2:32,3:48,4:24,5:32,6:24,7:48,8:16}
 DIM=24
 
-def stencil(x):
+def stencil(x,version=3):
     """Point coordinates in pixels relative to target. Radius 18. No strides."""
     h,w=x.shape[-2:]
     padded=F.pad(x,(18,)*4,'replicate')
@@ -44,6 +44,15 @@ def stencil(x):
     # A dark, bounded interruption of an otherwise bright achromatic surface.
     dip=(torch.minimum(lum,luma(v[8]))-luma(v[0])).relu()*gray
     dark=(lum-luma(v[10])).relu()*gray*(1-luma(v[10])*6).clamp(0,1)
+    if version>=5:
+        def stretch(z):return (z*7-1).clamp(0,1)
+        # Dark near occluder with a recovered plateau along a light ray.
+        level=torch.minimum(torch.minimum(luma(tap(2,0)),luma(tap(4,0))),luma(v[0]))
+        dip=(lum-level).relu()*gray*stretch(luma(v[8])-level)
+        # Suppress the far response when the intensity distribution is chromatic.
+        purity=(1-40*sum((q.amax(1,keepdim=True)-q.amin(1,keepdim=True)) for q in v)).clamp(0,1)
+        dip=dip*purity
+        dark=dark*purity
     f=torch.cat((x,c,near,grad,far,(far-luma(far))*3,variance*.25,peak,confidence,dip,dark),1)
     return f
 
@@ -75,5 +84,5 @@ class Context(nn.Module):
         d=g+torch.cat((red,-(.2126*red+.0722*blue)/.7152,blue),-1)
         return a,b,d
     def layers(self,x):
-        return tuple(y.permute(0,3,1,2) for y in self.predict(stencil(x).permute(0,2,3,1)))
+        return tuple(y.permute(0,3,1,2) for y in self.predict(stencil(x,self.version).permute(0,2,3,1)))
     def forward(self,x):return x+self.layers(x)[-1]
