@@ -52,9 +52,12 @@ def inspect(model,fn,mode):
         levels.update(legacy(model,x))
     else:
         f=contextnet.stencil(x,9 if model.version==13 else model.version)
+        if model.version==14:
+            import projection
+            f=projection.features(x)
         a,b,r=model.layers(x)
         levels.update(local=f[:,:6],neighborhood=f[:,6:],first=a,second=b,residual=r)
-        if model.version==13:
+        if model.version in (13,14):
             gate=model.weight(x)
             levels["meter"]=gate[...,None,None].expand_as(x)
             forced=gate[::2].repeat_interleave(2,0)

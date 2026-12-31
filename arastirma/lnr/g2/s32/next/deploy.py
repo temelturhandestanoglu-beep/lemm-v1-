@@ -6,9 +6,13 @@ from package32 import unique
 def number(x):
     return format(float(x),'.9e')
 def fragment(m,vk=False):
-    if m.version==13:
+    if m.version in (13,14):
         import adapt
-        return adapt.response(m,vk)
+        source=adapt.response(m,vk)
+        if m.version==14:
+            import projection
+            return projection.glsl(source)
+        return source
     pre='''float L(vec3 v){return dot(v,vec3(.2126,.7152,.0722));}
 float spread(vec3 v){return max(max(v.r,v.g),v.b)-min(min(v.r,v.g),v.b);}
 vec3 response(ivec2 q,vec3 x){
@@ -96,8 +100,11 @@ void main(){
 '''
     gl=gl[:i]+code+gl[j:]
     gl=unique(gl,'g?gen(m,i):fast_shader(m)','fast_shader(m)')
-    if m.version==13:
+    if m.version in (13,14):
         import adapt
         c=adapt.cpp(c)
+        if m.version==14:
+            import projection
+            c=projection.cpp(c)
         gl,bridge=adapt.glsl(m,gl,bridge)
     return c,gl,bridge

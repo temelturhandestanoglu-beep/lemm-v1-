@@ -63,6 +63,9 @@ class Dual(nn.Module):
 
 def new(version):
     if version==1:return Dual()
+    if version==14:
+        from projection import Projected
+        return Projected()
     if version==13:
         from frame import Adaptive
         return Adaptive()

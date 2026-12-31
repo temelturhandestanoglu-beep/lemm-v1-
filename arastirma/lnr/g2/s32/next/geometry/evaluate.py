@@ -464,6 +464,12 @@ def run(model_path):
     if net.version!=1:
         import contextnet
         files.append(Path(contextnet.__file__))
+    if net.version in (13,14):
+        import frame,photometry
+        files.extend((Path(frame.__file__),Path(photometry.__file__)))
+    if net.version==14:
+        import projection
+        files.append(Path(projection.__file__))
     record.update(sha256=digest,label=path.stem,version=net.version,scope="dev synthetic X=T",
                   synthetic=True,blind=False,tile_context=PAD,tools={p.name:sha(p) for p in files})
     record["pass"]=all(q["passed"] for q in record["summary"].values())

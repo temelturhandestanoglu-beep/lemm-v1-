@@ -1,0 +1,219 @@
+{
+  "archive": "dbba86d6c72e24db5d82ff2eb471932f525186e04d1513c16bb680c20040434b",
+  "package": "2e10b5a21d7476e8ef5618632a3ee3f3374282fa799b32b7c1618c7d495a047e",
+  "model": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+  "version": 14,
+  "candidate": "r42",
+  "compiled": "x86_64-windows-gnu",
+  "compiler": "Zig 0.13.0",
+  "platform": "Linux cross-link",
+  "files": {
+    "neverball.exe": {
+      "bytes": 1127424,
+      "sha256": "3be194d26cf7b26febe54f9f9d7f30ecebd79a5d980d649ff3f4409df268c14f",
+      "imports": [
+        "SDL2.dll",
+        "SDL2_ttf.dll",
+        "libjpeg-8.dll",
+        "libpng16-16.dll",
+        "OPENGL32.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-environment-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-private-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-time-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll",
+        "KERNEL32.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "api-ms-win-crt-multibyte-l1-1-0.dll"
+      ]
+    },
+    "stock.exe": {
+      "bytes": 500736,
+      "sha256": "a3a63b71078b1e3b75dea47f94fbb6b6227e4d42b47cc19ae48436be426533f9",
+      "imports": [
+        "SDL2.dll",
+        "SDL2_ttf.dll",
+        "libjpeg-8.dll",
+        "libpng16-16.dll",
+        "OPENGL32.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-environment-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-private-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-time-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "mapc.exe": {
+      "bytes": 183808,
+      "sha256": "9596e5d5fceea2767e4ea6041e4cb412b92b094acb89c91199e505d25cb42c7c",
+      "imports": [
+        "libjpeg-8.dll",
+        "libpng16-16.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-environment-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-private-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-time-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "g2cpu.exe": {
+      "bytes": 524800,
+      "sha256": "9fc7eaec2644fe8aead01cc98ed2518b598682391c32f7f33ff50e9283b5a6d3",
+      "imports": [
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-private-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "KERNEL32.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-environment-l1-1-0.dll",
+        "api-ms-win-crt-time-l1-1-0.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "api-ms-win-crt-multibyte-l1-1-0.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll"
+      ]
+    },
+    "SDL2.dll": {
+      "bytes": 1785344,
+      "sha256": "53e8fa7e9ed43c30bd650c39396f0d9d2067d2fff0b926c9433b75202592e4aa",
+      "imports": [
+        "ADVAPI32.dll",
+        "GDI32.dll",
+        "IMM32.dll",
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "ole32.dll",
+        "OLEAUT32.dll",
+        "SETUPAPI.dll",
+        "SHELL32.dll",
+        "USER32.dll",
+        "VERSION.dll",
+        "WINMM.dll"
+      ]
+    },
+    "SDL2_ttf.dll": {
+      "bytes": 1807872,
+      "sha256": "d7e930fabb0a8818edc357d523872bc60b155dfb6540174bed0e724c191ef63e",
+      "imports": [
+        "SDL2.dll",
+        "GDI32.dll",
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "RPCRT4.dll",
+        "USER32.dll",
+        "USP10.dll"
+      ]
+    },
+    "libjpeg-8.dll": {
+      "bytes": 958351,
+      "sha256": "145477b54db87abb511ab0c6793c607c3e1671e012efd4f4257b8f451f7817cd",
+      "imports": [
+        "KERNEL32.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-environment-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "api-ms-win-crt-private-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll"
+      ]
+    },
+    "libpng16-16.dll": {
+      "bytes": 254777,
+      "sha256": "28db7a8c6fcc579ce621729d27f1952324cd3a2b4e24da121611bb586346e732",
+      "imports": [
+        "KERNEL32.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-private-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-time-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll",
+        "zlib1.dll"
+      ]
+    },
+    "libz-1.dll": {
+      "bytes": 145594,
+      "sha256": "24c0a71bfdeca142730368124eaf741faddb052630d691181d681182030b26d9",
+      "imports": [
+        "KERNEL32.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "api-ms-win-crt-private-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll"
+      ]
+    },
+    "zlib1.dll": {
+      "bytes": 188275,
+      "sha256": "bffe9b6173a214f76066bac6fdee801f45b72470aaa8f0f14e157f24da71f3ec",
+      "imports": [
+        "KERNEL32.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "api-ms-win-crt-private-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-time-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll"
+      ]
+    }
+  },
+  "windows_runtime": null,
+  "entries": 22,
+  "bytes": 83416,
+  "shader": "31756e09dbd309eac1948d430888fc987a4d1fce81e22d3ebef018e736116089",
+  "runtime": "7b1263bdd4ee1ae1c0b6d195aaef9044130f8e548852b58c32cd570bbf7ba819",
+  "ps_parser": "Linux PowerShell 7 AST and archive content verification",
+  "actions": [
+    "Kontrol",
+    "Kur",
+    "Oyna",
+    "Test",
+    "Olc",
+    "Dogrula",
+    "GeriAl",
+    "Asil",
+    "Uzun"
+  ],
+  "powershell_51": null,
+  "game_distribution": false,
+  "third_party_binaries": false,
+  "meter_source_checked": true,
+  "files_verified": true
+}

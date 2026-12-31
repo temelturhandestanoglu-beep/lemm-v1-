@@ -1,0 +1,163 @@
+{
+  "verify": {
+    "verified": true,
+    "protected": 665,
+    "new": 405,
+    "head": null,
+    "archive": true,
+    "model": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+    "lock": "d1db33e784ada23c13f2cebc179cd9cdc124937ad1a50556fe9c7808944fbbbc"
+  },
+  "post": {
+    "verified": true,
+    "protected": 665,
+    "new": 405,
+    "head": null,
+    "archive": true,
+    "model": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+    "lock": "d1db33e784ada23c13f2cebc179cd9cdc124937ad1a50556fe9c7808944fbbbc"
+  },
+  "first": {
+    "recipe": "22acd1ad65d8042c1a3b754f9c0c6656783856b3b2e6f9cf04f6035e8d5263e2",
+    "jobs": [
+      {
+        "status": "measured",
+        "job": "r40-391",
+        "completed": [],
+        "dev": {
+          "fp32": {
+            "gain": {
+              "n": 8,
+              "mean": 0.5567000322296566,
+              "ci": [
+                0.45078904462764824,
+                0.6559793793561459
+              ]
+            },
+            "false": {
+              "n": 8,
+              "mean": 0.3799913194444444,
+              "ci": [
+                0.26953125,
+                0.49609374999999994
+              ]
+            }
+          },
+          "srgb8": {
+            "gain": {
+              "n": 8,
+              "mean": 0.5573802799077594,
+              "ci": [
+                0.4514350596003988,
+                0.6561219553504547
+              ]
+            },
+            "false": {
+              "n": 8,
+              "mean": 0.3882378472222222,
+              "ci": [
+                0.29665256076388885,
+                0.48676215277777773
+              ]
+            }
+          }
+        },
+        "weight": "7ff4f859e02c70b9c826d917c77f4c8b631f2c6ee4b64a7934cbbc8fb7aac483"
+      }
+    ],
+    "accepted": false,
+    "external": [
+      "verified R/R2",
+      "Windows x64 RX 9070 XT",
+      "independent physical session logs"
+    ]
+  },
+  "second": {
+    "recipe": "22acd1ad65d8042c1a3b754f9c0c6656783856b3b2e6f9cf04f6035e8d5263e2",
+    "jobs": [
+      {
+        "status": "measured",
+        "job": "r41-391",
+        "completed": [
+          "r40-391"
+        ],
+        "dev": {
+          "fp32": {
+            "gain": {
+              "n": 8,
+              "mean": 0.5320609676308667,
+              "ci": [
+                0.4236132725277556,
+                0.6326787908955459
+              ]
+            },
+            "false": {
+              "n": 8,
+              "mean": 0.1640625,
+              "ci": [
+                0.042534722222222224,
+                0.310546875
+              ]
+            }
+          },
+          "srgb8": {
+            "gain": {
+              "n": 8,
+              "mean": 0.5311863182695602,
+              "ci": [
+                0.4224745297341779,
+                0.6305387153777592
+              ]
+            },
+            "false": {
+              "n": 8,
+              "mean": 0.20182291666666666,
+              "ci": [
+                0.07530381944444445,
+                0.3559190538194445
+              ]
+            }
+          }
+        },
+        "weight": "fe99ba33baf68ceee5f2ea4e3b8fb36fbae63c75b28fd735b9bd45fb4422eb24"
+      }
+    ],
+    "accepted": false,
+    "external": [
+      "verified R/R2",
+      "Windows x64 RX 9070 XT",
+      "independent physical session logs"
+    ]
+  },
+  "tests": {
+    "suites": {
+      "audit": 19,
+      "benefit": 5,
+      "chroma": 2,
+      "controls": 5,
+      "domain": 4,
+      "field": 9,
+      "geometry/tests": 6,
+      "high": 18,
+      "lightgame": 6,
+      "light32game": 10,
+      "routepick": 4,
+      "silver/tests": 15,
+      "taa/tests": 8,
+      "temporal/tests": 15,
+      "win": 7,
+      "tests": 9
+    },
+    "passed": 142
+  },
+  "snapshot": "f451a5292813a2ee8d6780c55377e294bcbe0631",
+  "commands": [
+    "doctor",
+    "verify",
+    "report",
+    "continue --one",
+    "continue --one",
+    "verify",
+    "test"
+  ]
+}

@@ -1,0 +1,5276 @@
+{
+  "ledger": [
+    {
+      "id": "pilot",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "S32",
+      "comparison_sha": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+      "variable": "Ayrık parlaklık ve kroma",
+      "parameters": {},
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "f77e6e52ff94fa66534f016a06b25cfce134e0a66a5294f882c00f6d6d5c7c1a",
+      "output": "3b83e66df2c12ed51e6bd6b8e2bed11727c171bc4a2263d26617c8ad7d56b622",
+      "command": "python3 s32/next/pilot.py",
+      "state": "tanı",
+      "failure": "Nötr sapma ve iz",
+      "record": "evidence/pilot.json",
+      "next": "c2"
+    },
+    {
+      "id": "c2",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "pilot",
+      "comparison_sha": "3b83e66df2c12ed51e6bd6b8e2bed11727c171bc4a2263d26617c8ad7d56b622",
+      "variable": "Geniş çevre ve kanal sayısı",
+      "parameters": {
+        "version": 2,
+        "steps": 1800,
+        "seed": 391,
+        "trace": 0.12,
+        "weights": [
+          832,
+          448,
+          144,
+          128,
+          144
+        ],
+        "data": "6ae7c56181276d574c6671890714eaa48f50cac10983f89b4eb433da6e98c454"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "678f01d80f334fefc930eabe514090732cb8daccbf23274d5b068b073aa8054e",
+      "output": "4399c79aee2e14ea3a467737f8e97b36301e22714739c23cbe503d8f27f33fea",
+      "command": "python3 s32/next/train.py",
+      "state": "tanı",
+      "failure": "Gri gölge ve ters hale",
+      "record": "evidence/c2.json",
+      "next": "c3"
+    },
+    {
+      "id": "c3",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "pilot",
+      "comparison_sha": "3b83e66df2c12ed51e6bd6b8e2bed11727c171bc4a2263d26617c8ad7d56b622",
+      "variable": "Geniş çevre ve kanal sayısı",
+      "parameters": {
+        "version": 3,
+        "steps": 1800,
+        "seed": 391,
+        "trace": 0.12,
+        "weights": [
+          832,
+          448,
+          144,
+          128,
+          144
+        ],
+        "data": "6ae7c56181276d574c6671890714eaa48f50cac10983f89b4eb433da6e98c454"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "dcd95407c68b143983fb212db58eb5cd8f27f7baf7594607ec7a4e116b784948",
+      "output": "030959a14ff8960d1ea23978d04e6661826d493e864e69bb9c724c526ab7688a",
+      "command": "python3 s32/next/train.py",
+      "state": "tanı",
+      "failure": "Gri gölge ve ters hale",
+      "record": "evidence/c3.json",
+      "next": "c4"
+    },
+    {
+      "id": "c4",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "pilot",
+      "comparison_sha": "3b83e66df2c12ed51e6bd6b8e2bed11727c171bc4a2263d26617c8ad7d56b622",
+      "variable": "Geniş çevre ve kanal sayısı",
+      "parameters": {
+        "version": 4,
+        "steps": 1800,
+        "seed": 391,
+        "trace": 0.12,
+        "weights": [
+          832,
+          448,
+          144,
+          128,
+          144
+        ],
+        "data": "6ae7c56181276d574c6671890714eaa48f50cac10983f89b4eb433da6e98c454"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "3ad7ebb4b54da30955cbbe9d3cb6aea77282d9d0e6226e3aa755612bf585b70f",
+      "output": "7342f0ad948ce0e6fdeb6a433cd4e0f3ebae83cc9df5bc97cb4c3bd324876501",
+      "command": "python3 s32/next/train.py",
+      "state": "tanı",
+      "failure": "Gri gölge ve ters hale",
+      "record": "evidence/c4.json",
+      "next": "c5"
+    },
+    {
+      "id": "c5",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "c3",
+      "comparison_sha": "030959a14ff8960d1ea23978d04e6661826d493e864e69bb9c724c526ab7688a",
+      "variable": "Farklı ışık yönleri ve kanal sayısı",
+      "parameters": {
+        "version": 5,
+        "steps": 1800,
+        "seed": 391,
+        "trace": 1.5,
+        "weights": [
+          448,
+          512,
+          160,
+          32,
+          160,
+          832
+        ],
+        "data": "5e8a70a6824e0a718c930ffdcae1dcccdf3f6d0012cf0ceecdcc555ab3131147"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "ba43dde218b387e7968a7aab152edbe4c58c340f487c1859b5aaa4805d000521",
+      "output": "9a7a5446008f66b87b1f2ce16becebc2b6cdeb267ef3c4255d52ef8376a02d37",
+      "command": "python3 s32/next/retrain.py",
+      "state": "tanı",
+      "failure": "Koyu halka ve malzeme hatası",
+      "record": "evidence/c5.json",
+      "next": "c6"
+    },
+    {
+      "id": "c6",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "c3",
+      "comparison_sha": "030959a14ff8960d1ea23978d04e6661826d493e864e69bb9c724c526ab7688a",
+      "variable": "Farklı ışık yönleri ve kanal sayısı",
+      "parameters": {
+        "version": 6,
+        "steps": 1800,
+        "seed": 391,
+        "trace": 1.5,
+        "weights": [
+          448,
+          512,
+          160,
+          32,
+          160,
+          832
+        ],
+        "data": "5e8a70a6824e0a718c930ffdcae1dcccdf3f6d0012cf0ceecdcc555ab3131147"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "e7ff1c497451f38d6e04a1dea8d09d487bde6de95d2cf3a4abc7eddb8812fd5a",
+      "output": "2e716b791620cc93de2f45d89e1558267095cb8f30fdfc8d26e6e031b71f1930",
+      "command": "python3 s32/next/retrain.py",
+      "state": "tanı",
+      "failure": "Koyu halka ve malzeme hatası",
+      "record": "evidence/c6.json",
+      "next": "c7"
+    },
+    {
+      "id": "c7",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "c3",
+      "comparison_sha": "030959a14ff8960d1ea23978d04e6661826d493e864e69bb9c724c526ab7688a",
+      "variable": "Farklı ışık yönleri ve kanal sayısı",
+      "parameters": {
+        "version": 7,
+        "steps": 1800,
+        "seed": 391,
+        "trace": 1.5,
+        "weights": [
+          448,
+          512,
+          160,
+          32,
+          160,
+          832
+        ],
+        "data": "5e8a70a6824e0a718c930ffdcae1dcccdf3f6d0012cf0ceecdcc555ab3131147"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "8d809a205d68e44bfd9560471c31d17720ab2df1ccd713be8700717ed5010715",
+      "output": "16623d60e07b49bd64e25b65fc3731ace8408db83860aeb33e6cbde29d894a73",
+      "command": "python3 s32/next/retrain.py",
+      "state": "tanı",
+      "failure": "Koyu halka ve malzeme hatası",
+      "record": "evidence/c7.json",
+      "next": "c8"
+    },
+    {
+      "id": "c8",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "c3",
+      "comparison_sha": "030959a14ff8960d1ea23978d04e6661826d493e864e69bb9c724c526ab7688a",
+      "variable": "Farklı ışık yönleri ve kanal sayısı",
+      "parameters": {
+        "version": 8,
+        "steps": 1800,
+        "seed": 391,
+        "trace": 1.5,
+        "weights": [
+          448,
+          512,
+          160,
+          32,
+          160,
+          832
+        ],
+        "data": "5e8a70a6824e0a718c930ffdcae1dcccdf3f6d0012cf0ceecdcc555ab3131147"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "2ddbc6d2286f15596778f4c5ccbf46d9bc6019f1b04a72c7959e3e6d30092cc3",
+      "output": "7876ad6eeea947848f500672e4c183453e1d852e60199a764bd06a34748d378f",
+      "command": "python3 s32/next/retrain.py",
+      "state": "tanı",
+      "failure": "Koyu halka ve malzeme hatası",
+      "record": "evidence/c8.json",
+      "next": "d9"
+    },
+    {
+      "id": "d9",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "c7",
+      "comparison_sha": "16623d60e07b49bd64e25b65fc3731ace8408db83860aeb33e6cbde29d894a73",
+      "variable": "Daha uzak renk dağılımı",
+      "parameters": {
+        "v": 9,
+        "steps": 2200,
+        "seed": 391,
+        "trace": 0.5,
+        "data": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "6b793301ee6c608372ad26c9057fdbf1f6c66c14bf709dc544e6cc494efb03d3",
+      "output": "0ea0003d3539f681d08cbb96dd901c85c9e7c85fe86506ca41bce3fcfbf469e0",
+      "command": "python3 s32/next/distribution.py",
+      "state": "tanı",
+      "failure": "Komşu renginin yüzeye taşınması",
+      "record": "evidence/d9.json",
+      "next": "d10"
+    },
+    {
+      "id": "d10",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "c7",
+      "comparison_sha": "16623d60e07b49bd64e25b65fc3731ace8408db83860aeb33e6cbde29d894a73",
+      "variable": "Daha uzak renk dağılımı",
+      "parameters": {
+        "v": 10,
+        "steps": 2200,
+        "seed": 391,
+        "trace": 0.5,
+        "data": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "8185b3b8e69aeebfe4f614b4775028f7baf2ccd6676ecfc919d9d26b16a595e9",
+      "output": "221334af1a3584a0071e6ca061813e3adc84ff54ff358b319a448d98223e0c13",
+      "command": "python3 s32/next/distribution.py",
+      "state": "tanı",
+      "failure": "Komşu renginin yüzeye taşınması",
+      "record": "evidence/d10.json",
+      "next": "d11"
+    },
+    {
+      "id": "d11",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "c7",
+      "comparison_sha": "16623d60e07b49bd64e25b65fc3731ace8408db83860aeb33e6cbde29d894a73",
+      "variable": "Daha uzak renk dağılımı",
+      "parameters": {
+        "v": 11,
+        "steps": 2200,
+        "seed": 391,
+        "trace": 0.5,
+        "data": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "a31475e68dd2c8fb82a3855afa556d39f50201ca5d4e0885072ce72e6b2104fa",
+      "output": "22895807084c6c76c8f84769c368e84a69fb48246a46a80c373e37278aca86a0",
+      "command": "python3 s32/next/distribution.py",
+      "state": "tanı",
+      "failure": "Komşu renginin yüzeye taşınması",
+      "record": "evidence/d11.json",
+      "next": "a13"
+    },
+    {
+      "id": "a13",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "d9",
+      "comparison_sha": "0ea0003d3539f681d08cbb96dd901c85c9e7c85fe86506ca41bce3fcfbf469e0",
+      "variable": "İki uzman ve öğrenilmiş sahne ölçeri",
+      "parameters": {},
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "d9e14ac9e3847e77d91060eb5ae43f64d2ba0f4891dded257f570287ea02edc9",
+      "output": "4dca1049080dc4aa4da9f04df8f93401fc50b52f4f6d27170d1f3ca567fd2901",
+      "command": "python3 s32/next/experts.py && python3 s32/next/photometry.py && python3 s32/next/frame.py",
+      "state": "tanı",
+      "failure": "Nesne çıkınca ölçer değişiyor",
+      "record": "evidence/a13.json",
+      "next": "r14"
+    },
+    {
+      "id": "r14",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "a13",
+      "comparison_sha": "4dca1049080dc4aa4da9f04df8f93401fc50b52f4f6d27170d1f3ca567fd2901",
+      "variable": "İkiz kaybı, ayrı yerel kol",
+      "parameters": {
+        "steps": 1600,
+        "seed": 391,
+        "trace": 3.0,
+        "data": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d",
+        "parent": "4dca1049080dc4aa4da9f04df8f93401fc50b52f4f6d27170d1f3ca567fd2901",
+        "point": false
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "caec2a45233794c5dd00a5b4f4b66aec182e56c8c675f29f2663f94d577f6a03",
+      "output": "9c40c326d02ac8d6d36028caf9cef8b93a774c5442cf8facdbbbf129ebc50b60",
+      "command": "python3 s32/next/refine.py",
+      "state": "tanı",
+      "failure": "Taş dokusu ile iz arasındaki kayıp",
+      "record": "evidence/r14.json",
+      "next": "r15"
+    },
+    {
+      "id": "r15",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "a13",
+      "comparison_sha": "4dca1049080dc4aa4da9f04df8f93401fc50b52f4f6d27170d1f3ca567fd2901",
+      "variable": "İkiz kaybı, ayrı yerel kol",
+      "parameters": {
+        "steps": 1600,
+        "seed": 391,
+        "trace": 1.0,
+        "data": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d",
+        "parent": "4dca1049080dc4aa4da9f04df8f93401fc50b52f4f6d27170d1f3ca567fd2901",
+        "point": true
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "e3f1307e1d9dd30f2fd46a2e806f689cdfc2eefc28d43755e451667f3acce20e",
+      "output": "8ce0d0bdd4617f19978810a449904f4c2373795f934fa4d728ba93a4e2cc96ad",
+      "command": "python3 s32/next/refine.py",
+      "state": "tanı",
+      "failure": "Taş dokusu ile iz arasındaki kayıp",
+      "record": "evidence/r15.json",
+      "next": "r16"
+    },
+    {
+      "id": "r16",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "a13",
+      "comparison_sha": "4dca1049080dc4aa4da9f04df8f93401fc50b52f4f6d27170d1f3ca567fd2901",
+      "variable": "İkiz kaybı, ayrı yerel kol",
+      "parameters": {
+        "steps": 1600,
+        "seed": 391,
+        "trace": 8.0,
+        "data": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d",
+        "parent": "4dca1049080dc4aa4da9f04df8f93401fc50b52f4f6d27170d1f3ca567fd2901",
+        "point": false
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "7c5b1c2585dc9294555505a0de83801144345a3adfabd135a5391de5b4cfb037",
+      "output": "d59f61e461bd93a47d4ba7b0a43efe299318a47138b6b1c7e75b15a69899c922",
+      "command": "python3 s32/next/refine.py",
+      "state": "tanı",
+      "failure": "Taş dokusu ile iz arasındaki kayıp",
+      "record": "evidence/r16.json",
+      "next": "r17"
+    },
+    {
+      "id": "r17",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r15",
+      "comparison_sha": "8ce0d0bdd4617f19978810a449904f4c2373795f934fa4d728ba93a4e2cc96ad",
+      "variable": "Nesneli ve nesnesiz ölçer eğitimi",
+      "parameters": {
+        "steps": 2400,
+        "seed": 391,
+        "parent": "8ce0d0bdd4617f19978810a449904f4c2373795f934fa4d728ba93a4e2cc96ad"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "00f7c56a7d57f107631ad7a95f532ce4a8ebda6e50a8235f3f5aee47c7bc5eaa",
+      "output": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "command": "python3 s32/next/calibrate.py",
+      "state": "tanı",
+      "failure": "Oyun tam karesinde yanlış uzman",
+      "record": "evidence/r17.json",
+      "next": "r18"
+    },
+    {
+      "id": "r18",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r17",
+      "comparison_sha": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "variable": "Malzeme örneklemesi ve giriş sütunları",
+      "parameters": {
+        "steps": 1800,
+        "seed": 391,
+        "columns": 6,
+        "data": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d",
+        "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "7bb42ed32ccbb74b39b3a587be9f7ecb19eedf55d9a2dc50360e26b411fcf67f",
+      "output": "9f73fa68ccc986cc177ba11c8daf815ef92a307e39a26050efcd16f355b93c66",
+      "command": "python3 s32/next/materials.py",
+      "state": "tanı",
+      "failure": "Doku geri gelirken iz artıyor",
+      "record": "evidence/r18.json",
+      "next": "r19"
+    },
+    {
+      "id": "r19",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r17",
+      "comparison_sha": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "variable": "Malzeme örneklemesi ve giriş sütunları",
+      "parameters": {
+        "steps": 1800,
+        "seed": 391,
+        "columns": 12,
+        "data": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d",
+        "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "9c81f99bc7ebe95711a32862f36118b87c1ef84b3272c3af4a28938c41e683ad",
+      "output": "0536f86f70804c09107cbb9fd337366dcae36353729cee9e8e1970cc74efcb3c",
+      "command": "python3 s32/next/materials.py",
+      "state": "tanı",
+      "failure": "Doku geri gelirken iz artıyor",
+      "record": "evidence/r19.json",
+      "next": "r20"
+    },
+    {
+      "id": "r20",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r17",
+      "comparison_sha": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "variable": "Malzeme örneklemesi ve giriş sütunları",
+      "parameters": {
+        "steps": 1800,
+        "seed": 391,
+        "columns": 12,
+        "data": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d",
+        "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "818c204de1a56e2801bbd089f23a7dbb5232068a212695aa36b2dba2d1b3b7eb",
+      "output": "1d8d894d58e489e4afe21535722051ce1c87edc8cc9bb044f805702d6be5eb3e",
+      "command": "python3 s32/next/materials.py",
+      "state": "tanı",
+      "failure": "Doku geri gelirken iz artıyor",
+      "record": "evidence/r20.json",
+      "next": "r21"
+    },
+    {
+      "id": "r21",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r17",
+      "comparison_sha": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "variable": "Malzeme örneklemesi ve giriş sütunları",
+      "parameters": {
+        "steps": 1800,
+        "seed": 391,
+        "columns": 24,
+        "data": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d",
+        "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "876fcb73780a09592d812bfa2b921a485c0993bf9072f0d8602755fe2c873d8d",
+      "output": "3053ac5e590277c54cf87e63893a7c9056d1b9695ead52b962c1bacc95128b26",
+      "command": "python3 s32/next/materials.py",
+      "state": "tanı",
+      "failure": "Doku geri gelirken iz artıyor",
+      "record": "evidence/r21.json",
+      "next": "r22"
+    },
+    {
+      "id": "r22",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r17",
+      "comparison_sha": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "variable": "Örtücü renk ve boyutu, uzmanların yerel desteği",
+      "parameters": {
+        "steps": 2400,
+        "seed": 391,
+        "tag": "r22",
+        "inputs": [
+          "9e222ea67e7c67a1831d43e589cf4e66b4fce575cdc1e7d677ec944f81b2d92a",
+          "54c9767a6fda57db72c600494e4d457aa7c31b45a880c443a5659b98dfdf7c5a",
+          "1a9a6b39db8abc7e8385a4c24927c503c1da89982118bacd72b3edc4414a4152"
+        ],
+        "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "17a135f02ca999f0bf00b03cc91494e1501c643d94b014035f0df4d22c1cc186",
+      "output": "0e9a099f5e758a6bb431a09ce251334c255eddc18fcf9f77a288b167c853cb18",
+      "command": "python3 s32/next/robust.py",
+      "state": "tanı",
+      "failure": "Karar kayması ve metal kaybı",
+      "record": "evidence/r22.json",
+      "next": "r23"
+    },
+    {
+      "id": "r23",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r22",
+      "comparison_sha": "0e9a099f5e758a6bb431a09ce251334c255eddc18fcf9f77a288b167c853cb18",
+      "variable": "Örtücü renk ve boyutu, uzmanların yerel desteği",
+      "parameters": {
+        "steps": 2400,
+        "seed": 391,
+        "tag": "r23",
+        "inputs": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d",
+        "parent": "0e9a099f5e758a6bb431a09ce251334c255eddc18fcf9f77a288b167c853cb18"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "6b58e73b955b4cff6be99c7276d9aa9f7b89d0f17c3179d4b8638afded427627",
+      "output": "32142e0f3e55e36cdb883d27f666c4656477142a6c0927eb12d0a2fd0518e8cb",
+      "command": "python3 s32/next/robust.py",
+      "state": "tanı",
+      "failure": "Karar kayması ve metal kaybı",
+      "record": "evidence/r23.json",
+      "next": "r24"
+    },
+    {
+      "id": "r24",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r23",
+      "comparison_sha": "32142e0f3e55e36cdb883d27f666c4656477142a6c0927eb12d0a2fd0518e8cb",
+      "variable": "Örtücü renk ve boyutu, uzmanların yerel desteği",
+      "parameters": {
+        "steps": 2400,
+        "seed": 391,
+        "tag": "r24",
+        "inputs": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d",
+        "parent": "32142e0f3e55e36cdb883d27f666c4656477142a6c0927eb12d0a2fd0518e8cb"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "78b8be7a9b9ff87bbe6f21872aae04a531fb632f803d15ce0b7f8ab2ba668573",
+      "output": "f4fd2cc76b27ce1d8ca73395702ab8256383cd72cb5d3038c570b78d58441c0b",
+      "command": "python3 s32/next/robust.py",
+      "state": "tanı",
+      "failure": "Karar kayması ve metal kaybı",
+      "record": "evidence/r24.json",
+      "next": "r25"
+    },
+    {
+      "id": "r25",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r23",
+      "comparison_sha": "32142e0f3e55e36cdb883d27f666c4656477142a6c0927eb12d0a2fd0518e8cb",
+      "variable": "Örtücü renk ve boyutu, uzmanların yerel desteği",
+      "parameters": {
+        "steps": 2400,
+        "seed": 391,
+        "tag": "r25",
+        "inputs": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d",
+        "parent": "32142e0f3e55e36cdb883d27f666c4656477142a6c0927eb12d0a2fd0518e8cb"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "7b2b735c6bf960f2272508512a648e649c89bf2a5a167b60bb3102f8eb20c423",
+      "output": "0b1028c40fa21d64fa757e609e3bc85ff3cdd0181e82f1ea9111b98374f5567d",
+      "command": "python3 s32/next/robust.py",
+      "state": "tanı",
+      "failure": "Karar kayması ve metal kaybı",
+      "record": "evidence/r25.json",
+      "next": "r26"
+    },
+    {
+      "id": "r26",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r17",
+      "comparison_sha": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "variable": "Aynı parlaklıkta yedi renk",
+      "parameters": {
+        "steps": 1600,
+        "seed": 391,
+        "train": [
+          "675e26e1290b0a736232143fd34c5c7c8a4f2fce2f93db99c5fee4bd0b3c9ede",
+          "9bf3e41a2f218073ebcfde0f6520c3b9134e6ff298460f2f2211de343ab13a94",
+          "dd2445409fa4bb14db1d21ba21e9949f724a678635c2091d4d010bb7ce2ff38e"
+        ],
+        "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "f357ab44ef5a89c95b495f404c0f5c4c49c68e58153f0a0a1c4d36aefd50ef47",
+      "output": "c148f0ab1d11afd275e4fba66e0060d9c1ad0ce16cfa6ecd47f8a2532cd8f6a5",
+      "command": "python3 -m chroma.fit .work/new-chroma.fit",
+      "state": "tanı",
+      "failure": "ray2 ikiz farkı arttı",
+      "record": "evidence/r26.json",
+      "next": "r27"
+    },
+    {
+      "id": "r27",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r17",
+      "comparison_sha": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "variable": "Aynı parlaklıkta yedi renk",
+      "parameters": {
+        "steps": 1600,
+        "seed": 391,
+        "train": [
+          "675e26e1290b0a736232143fd34c5c7c8a4f2fce2f93db99c5fee4bd0b3c9ede",
+          "9bf3e41a2f218073ebcfde0f6520c3b9134e6ff298460f2f2211de343ab13a94",
+          "dd2445409fa4bb14db1d21ba21e9949f724a678635c2091d4d010bb7ce2ff38e"
+        ],
+        "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "5f3764a0172de2c93dc7334ac4c004c44637a82608ef2f2198567dba8db05932",
+      "output": "464a66c8acff4fa06ba2fb121a7df98e96ffc289990eeec2b55b921da0e9dd49",
+      "command": "python3 -m chroma.fit .work/new-chroma.fit",
+      "state": "tanı",
+      "failure": "ray2 ikiz farkı arttı",
+      "record": "evidence/r27.json",
+      "next": "r28"
+    },
+    {
+      "id": "r28",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r17",
+      "comparison_sha": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "variable": "Fiziksel çift farkı ve sahte ipucu",
+      "parameters": {
+        "steps": 800,
+        "seed": 391,
+        "data": [
+          "b4f52d1cd8c7cd3ff0cef57b0a58a3688c1b1c3a2845530250eaa55bb9eac4db",
+          "20b7dadcfdbe50552fe97d73e2a34b30044078a36d5607d25ccb6f6a382c94d0",
+          "f8cd6d2802ae904554a3c8d73aa15ca4eefe682c2f54d691e63395c163898a20"
+        ],
+        "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "b880168cea0fdaaeb2e99d251b0cfcede86ebd2991cc7699bb4affdeed8b0266",
+      "output": "5f1d784f62362a749d2bcc4e834ef7291ea3ef1102f368e5b925fc0007be5e10",
+      "command": "python3 s32/next/intervention.py",
+      "state": "tanı",
+      "failure": "Oyun hâlâ birinci uzmanı seçiyor",
+      "record": "evidence/r28.json",
+      "next": "r29"
+    },
+    {
+      "id": "r29",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r17",
+      "comparison_sha": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "variable": "Fiziksel çift farkı ve sahte ipucu",
+      "parameters": {
+        "steps": 800,
+        "seed": 391,
+        "data": [
+          "b4f52d1cd8c7cd3ff0cef57b0a58a3688c1b1c3a2845530250eaa55bb9eac4db",
+          "20b7dadcfdbe50552fe97d73e2a34b30044078a36d5607d25ccb6f6a382c94d0",
+          "f8cd6d2802ae904554a3c8d73aa15ca4eefe682c2f54d691e63395c163898a20"
+        ],
+        "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "1be3c80d725e4fc7f92f12e6fdd47b8c55f556bd027a6c3d043ee4ec425e6d9e",
+      "output": "4d2e82c942865a7b6ee9d1c86b482d9a493fcdf0da5d18e4c7af057ec5e0f171",
+      "command": "python3 s32/next/intervention.py",
+      "state": "tanı",
+      "failure": "Oyun hâlâ birinci uzmanı seçiyor",
+      "record": "evidence/r29.json",
+      "next": "r30"
+    },
+    {
+      "id": "r30",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r17",
+      "comparison_sha": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "variable": "Fiziksel çift farkı ve sahte ipucu",
+      "parameters": {
+        "steps": 800,
+        "seed": 391,
+        "data": [
+          "b4f52d1cd8c7cd3ff0cef57b0a58a3688c1b1c3a2845530250eaa55bb9eac4db",
+          "20b7dadcfdbe50552fe97d73e2a34b30044078a36d5607d25ccb6f6a382c94d0",
+          "f8cd6d2802ae904554a3c8d73aa15ca4eefe682c2f54d691e63395c163898a20"
+        ],
+        "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "87602022911c988d27a8781afb20ce29bf8ea568fe5281bafda75cb14ba8ea02",
+      "output": "8a6d8a5431382ad63df010d9be84cbccf3f62460293cad4a783860826fefdc7b",
+      "command": "python3 s32/next/intervention.py",
+      "state": "tanı",
+      "failure": "Oyun hâlâ birinci uzmanı seçiyor",
+      "record": "evidence/r30.json",
+      "next": "r31"
+    },
+    {
+      "id": "r31",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r17",
+      "comparison_sha": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "variable": "Sentetik doygun yüzeyler",
+      "parameters": {
+        "steps": 2400,
+        "seed": 391,
+        "train": [
+          "2d330f5ff2ecf7e0d46bcb4ac1dd1300f7e785acb9e13a23b6b7dd49bcdcd363",
+          "2bd64677442d652cd52e70ec70102b8eeaafbe9996a3b902fe0722ff6de10442",
+          "507b1c99fe8e4ce7cc4f29e3edaf49031cf6d0346b63ed0a6704f92d77532e35",
+          "fdab09be87a98f0477e7ab934616f9d27556fa214ab8e6f42ecd4db8613956e7"
+        ],
+        "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "8cc3152037dc642f1793954df4f25af206399a5df255ab3d71a30287c028bfa3",
+      "output": "0a25cf82b59ff2951faa1555637a1520586664c68bf958ffd92a688ac39e4431",
+      "command": "python3 -m domain.fit .work/new-domain.fit",
+      "state": "tanı",
+      "failure": "Metal, taş ve koyu iz",
+      "record": "evidence/r31.json",
+      "next": "r32"
+    },
+    {
+      "id": "r32",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r25",
+      "comparison_sha": "0b1028c40fa21d64fa757e609e3bc85ff3cdd0181e82f1ea9111b98374f5567d",
+      "variable": "Sentetik doygun yüzeyler",
+      "parameters": {
+        "steps": 2400,
+        "seed": 391,
+        "train": [
+          "2d330f5ff2ecf7e0d46bcb4ac1dd1300f7e785acb9e13a23b6b7dd49bcdcd363",
+          "2bd64677442d652cd52e70ec70102b8eeaafbe9996a3b902fe0722ff6de10442",
+          "507b1c99fe8e4ce7cc4f29e3edaf49031cf6d0346b63ed0a6704f92d77532e35",
+          "fdab09be87a98f0477e7ab934616f9d27556fa214ab8e6f42ecd4db8613956e7"
+        ],
+        "parent": "0b1028c40fa21d64fa757e609e3bc85ff3cdd0181e82f1ea9111b98374f5567d"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "92a11a2d023334d17a7406735f1d6b37deff7cdca358fab5a0a65e9152e46319",
+      "output": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+      "command": "python3 -m domain.fit .work/new-domain.fit",
+      "state": "tanı",
+      "failure": "Metal, taş ve koyu iz",
+      "record": "evidence/r32.json",
+      "next": "r33"
+    },
+    {
+      "id": "r33",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r17",
+      "comparison_sha": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "variable": "Ortak eşparlaklık müdahalesi",
+      "parameters": {
+        "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "02680f7167b3032941c866b63e487159d730205485407bac45e765a5f90d54e2",
+      "output": "1255300c6c5668539a5daa43a5eb157c485e2f4727e2abff9a74fa5e702c009c",
+      "command": "python3 -m domain.joint .work/new-domain.joint",
+      "state": "tanı",
+      "failure": "Oyun ikinci uzmanı kaybediyor",
+      "record": "evidence/r33.json",
+      "next": "r34"
+    },
+    {
+      "id": "r34",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r25",
+      "comparison_sha": "0b1028c40fa21d64fa757e609e3bc85ff3cdd0181e82f1ea9111b98374f5567d",
+      "variable": "Ortak eşparlaklık müdahalesi",
+      "parameters": {
+        "parent": "0b1028c40fa21d64fa757e609e3bc85ff3cdd0181e82f1ea9111b98374f5567d"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "b23f646984e47080adbb7722ee2332e4ba804fb96c5cd87e78e96c11206194aa",
+      "output": "922d38384b31520a8aa1eb6003daa0af63e7bab230aca19376cab825938e6378",
+      "command": "python3 -m domain.joint .work/new-domain.joint",
+      "state": "tanı",
+      "failure": "Oyun ikinci uzmanı kaybediyor",
+      "record": "evidence/r34.json",
+      "next": "r35"
+    },
+    {
+      "id": "r35",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r32",
+      "comparison_sha": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+      "variable": "Sabit öğretmenle örtücü eğitimi",
+      "parameters": {
+        "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "04492cebb6c7b738f48db67c464c65798a30d0655abffd83a053a20f3b8c026a",
+      "output": "854cd4ab60b6845c9a22cf03206eeabd3966abcf002a4e01dd5d2db82c51058f",
+      "command": "python3 -m domain.retain .work/new-domain.retain",
+      "state": "tanı",
+      "failure": "Renkle karar değişimi sürdü",
+      "record": "evidence/r35.json",
+      "next": "r36"
+    },
+    {
+      "id": "r36",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r32",
+      "comparison_sha": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+      "variable": "Sabit öğretmenle örtücü eğitimi",
+      "parameters": {
+        "parent": "0b1028c40fa21d64fa757e609e3bc85ff3cdd0181e82f1ea9111b98374f5567d"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "7dc812a6b3e9b64a6abea1523c3532fd6bb722f95095de3dafe0a89ea67452ef",
+      "output": "1e080084eff60fbc5ae9e675d77ca8d2c8a72ef7a6a5e517891db78b21245062",
+      "command": "python3 -m domain.retain .work/new-domain.retain",
+      "state": "tanı",
+      "failure": "Renkle karar değişimi sürdü",
+      "record": "evidence/r36.json",
+      "next": "r37"
+    },
+    {
+      "id": "r37",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r32",
+      "comparison_sha": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+      "variable": "Doğrudan kol değişimi ve düşük pozlama",
+      "parameters": {
+        "steps": 0,
+        "seed": 391,
+        "penalty": 0.0,
+        "inputs": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d",
+        "parent": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "f893e623785aa223cf2649e8d54384415ec6a97e9d303721bf1cda88515dbb47",
+      "output": "aecc52c48487eda85f79ffb5b9a820747b6701b0c7ab2b41ba4c60335d7124f0",
+      "command": "python3 s32/next/lowlight.py",
+      "state": "tanı",
+      "failure": "Light32 hatası ve ikinci yaş",
+      "record": "evidence/r37.json",
+      "next": "r38"
+    },
+    {
+      "id": "r38",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r32",
+      "comparison_sha": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+      "variable": "Doğrudan kol değişimi ve düşük pozlama",
+      "parameters": {
+        "steps": 1000,
+        "seed": 391,
+        "penalty": 0.3,
+        "inputs": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d",
+        "parent": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "1f629180d125f298b95904dd69b64096594be37edb2bc75c3a1f7c1a2b434325",
+      "output": "6147c07dd4cc076c3b2cdaf32881e1f5d89a68143cac164bba54ca79b66909bf",
+      "command": "python3 s32/next/lowlight.py",
+      "state": "tanı",
+      "failure": "Light32 hatası ve ikinci yaş",
+      "record": "evidence/r38.json",
+      "next": "r39"
+    },
+    {
+      "id": "r39",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r32",
+      "comparison_sha": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+      "variable": "Doğrudan kol değişimi ve düşük pozlama",
+      "parameters": {
+        "steps": 1000,
+        "seed": 391,
+        "penalty": 1.5,
+        "inputs": "2ffa252d8b88ce7599ad04c768b74cf4aadc7dab3be665108c4820eddac6610d",
+        "parent": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "b80e9ff1d512a6513a37efd2e8fadafc41fedc3fcadfd2100f4f119c7f021f04",
+      "output": "9b65f7ad2aa586ab8e7d88373edb5f6eb9fa1aff02a29798fe372386ed991fc8",
+      "command": "python3 s32/next/lowlight.py",
+      "state": "tanı",
+      "failure": "Light32 hatası ve ikinci yaş",
+      "record": "evidence/r39.json",
+      "next": "r40"
+    },
+    {
+      "id": "r40",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r32",
+      "comparison_sha": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+      "variable": "Işık yönü ve sıfır fark kaybı",
+      "parameters": {
+        "steps": 800,
+        "seed": 391,
+        "data": [
+          "81c78ea65d9d7bfbdb172a24a5f52733d0a021bb016692fbe13108915d958972",
+          "09786533568a9d58a300b0a4a2148f5e3916c7fe73b13a26928c6b77e61f9b27",
+          "ec6b62e785d0d90b8f6594cf10a68c15fa442f77501a2f37502d3be0f33d99c2"
+        ],
+        "parent": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "26c35e1d60c43842aec9e2026f6faf9722994c074c1e41d6a699e11530baa2ff",
+      "output": "7ff4f859e02c70b9c826d917c77f4c8b631f2c6ee4b64a7934cbbc8fb7aac483",
+      "command": "python3 s32/next/lnr.py continue",
+      "state": "tanı",
+      "failure": "Kenar hedefinden uzaklaşıyor",
+      "record": "evidence/r40.json",
+      "next": "r41"
+    },
+    {
+      "id": "r41",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r32",
+      "comparison_sha": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+      "variable": "Işık yönü ve sıfır fark kaybı",
+      "parameters": {
+        "steps": 800,
+        "seed": 391,
+        "data": [
+          "81c78ea65d9d7bfbdb172a24a5f52733d0a021bb016692fbe13108915d958972",
+          "09786533568a9d58a300b0a4a2148f5e3916c7fe73b13a26928c6b77e61f9b27",
+          "ec6b62e785d0d90b8f6594cf10a68c15fa442f77501a2f37502d3be0f33d99c2"
+        ],
+        "parent": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "293020c086fc23a1960213e2b7233e2d5ac1632de6791ab7f875bd9c76416929",
+      "output": "fe99ba33baf68ceee5f2ea4e3b8fb36fbae63c75b28fd735b9bd45fb4422eb24",
+      "command": "python3 s32/next/lnr.py continue",
+      "state": "tanı",
+      "failure": "Kenar hedefinden uzaklaşıyor",
+      "record": "evidence/r41.json",
+      "next": "r42"
+    },
+    {
+      "id": "r42",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r39",
+      "comparison_sha": "9b65f7ad2aa586ab8e7d88373edb5f6eb9fa1aff02a29798fe372386ed991fc8",
+      "variable": "Doğrusal ve izdüşümsel renk uzayında ortak çevre desteği",
+      "parameters": {
+        "version": 14,
+        "steps": 0,
+        "parent": "9b65f7ad2aa586ab8e7d88373edb5f6eb9fa1aff02a29798fe372386ed991fc8"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "2eb2d8fc611a7bfdd786b5e41ff5338452241397ffc2a31996e8a25752ecfd2d",
+      "output": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "command": "python3 s32/next/chart.py",
+      "state": "tanı",
+      "failure": "Taş, Light32 ve tek ışıkta örnekleme hatası",
+      "record": "evidence/r42.json",
+      "next": "r43"
+    },
+    {
+      "id": "r43",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r42",
+      "comparison_sha": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "variable": "Eşit malzeme gruplu doğrudan kol eğitimi",
+      "parameters": {
+        "version": 14,
+        "steps": 1600,
+        "seed": 391,
+        "data": "babbeb6299cfc06ad5a606b63ea694bbe34b0e1f0fe9e5105c09657f157b02af",
+        "parent": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "05a53f104af207b84a2de9d3700f10d695cbc85a7296ac14cc10a664dbaeb512",
+      "output": "f8a1a435fe85cd4db999a1af7e7c462542f3c8260d858d8e569ba638777714e0",
+      "command": "python3 s32/next/balance.py",
+      "state": "tanı",
+      "failure": "Genel ray2 kazanımı azaldı",
+      "record": "evidence/r43.json",
+      "next": "r44"
+    },
+    {
+      "id": "r44",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r42",
+      "comparison_sha": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "variable": "En çok gerileyen malzeme grubunun kaybı",
+      "parameters": {
+        "version": 14,
+        "steps": 1600,
+        "seed": 391,
+        "data": "babbeb6299cfc06ad5a606b63ea694bbe34b0e1f0fe9e5105c09657f157b02af",
+        "parent": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "df65f84999c52e378fd20497e1889c139b01fc5c8a791b8cb6f753e71f52d4e5",
+      "output": "b2394667e784e03974806acd73ccba41bc71d5c86c488b845f1ebcd9789b5eac",
+      "command": "python3 s32/next/balance.py",
+      "state": "tanı",
+      "failure": "Malzeme sınaması",
+      "record": "evidence/r44.json",
+      "next": "Bağımsız R/R2 ve fiziksel çalışma zamanı ölçümü"
+    }
+  ],
+  "frontier": [
+    {
+      "model": "a13",
+      "sha256": "4dca1049080dc4aa4da9f04df8f93401fc50b52f4f6d27170d1f3ca567fd2901",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.022661197054136446,
+        "static": 0.02327806897162729,
+        "moving": 0.02243221362620717,
+        "mat1": 0.01681804462885293,
+        "mat2": 0.011925579966722418,
+        "mat3": 0.01533405257648153,
+        "mat4": 0.04769541590772318,
+        "mat5": 0.024663905570052113,
+        "mat6": 0.015365665562377163,
+        "ghost1": 0.001761376181529431,
+        "reverse1": 0.003431777635619264,
+        "ghost2": 0.00175390100938178,
+        "reverse2": 0.0029326492390576147,
+        "chroma": 0.004735426343139702,
+        "texture": 0.013007840303500334,
+        "flicker": 0.01786255609939071
+      },
+      "g": 0.2072383237108955,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 159,
+            "p50": 3.072392999,
+            "p95": 17.448200999999983,
+            "p99": 27.98868063999995,
+            "max": 47.953921
+          },
+          "rss_KiB": [
+            161580,
+            161580,
+            161580,
+            160808
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "a13",
+      "sha256": "4dca1049080dc4aa4da9f04df8f93401fc50b52f4f6d27170d1f3ca567fd2901",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.022753479110015833,
+        "static": 0.023353893318031154,
+        "moving": 0.022547060876153865,
+        "mat1": 0.01687957413463021,
+        "mat2": 0.011941566683289506,
+        "mat3": 0.015412514032195367,
+        "mat4": 0.0478093865218194,
+        "mat5": 0.024729521649355074,
+        "mat6": 0.015423200985656903,
+        "ghost1": 0.0017795937384172964,
+        "reverse1": 0.0034027237334529553,
+        "ghost2": 0.0017887597816455113,
+        "reverse2": 0.0029003732761471337,
+        "chroma": 0.005037915027457204,
+        "texture": 0.013053232887379694,
+        "flicker": 0.01795284166541985
+      },
+      "g": 0.20667921773446624,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 159,
+            "p50": 3.072392999,
+            "p95": 17.448200999999983,
+            "p99": 27.98868063999995,
+            "max": 47.953921
+          },
+          "rss_KiB": [
+            161580,
+            161580,
+            161580,
+            160808
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "a13",
+      "sha256": "4dca1049080dc4aa4da9f04df8f93401fc50b52f4f6d27170d1f3ca567fd2901",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.02937681415515385,
+        "static": 0.04090181070508869,
+        "moving": 0.021876769267830484,
+        "mat1": 0.017647549759696533,
+        "mat2": 0.026859870788308746,
+        "mat3": 0.009818961832262378,
+        "mat4": 0.10107971920698164,
+        "mat5": 0.024811734966706946,
+        "mat6": 0.01033396749987672,
+        "ghost1": 0.0019272294036890335,
+        "reverse1": 0.0024977329778779426,
+        "ghost2": 0.0009169369765478553,
+        "reverse2": 0.0013399798355250361,
+        "chroma": 0.00949815620816086,
+        "texture": 0.015588932964328827,
+        "flicker": 0.01754358958603123
+      },
+      "g": 0.5305281389670911,
+      "K": {
+        "all": 1.280272943336379,
+        "static": 1.1536154060906096,
+        "moving": 1.4307229727784287,
+        "mat1": 1.1426170075258864,
+        "mat2": 1.1536486524023775,
+        "mat3": 2.4146949135984865,
+        "mat4": 1.166775517117158,
+        "mat5": 0.9747339047277234,
+        "mat6": 1.9232716553982077
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 159,
+            "p50": 3.072392999,
+            "p95": 17.448200999999983,
+            "p99": 27.98868063999995,
+            "max": 47.953921
+          },
+          "rss_KiB": [
+            161580,
+            161580,
+            161580,
+            160808
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "a13",
+      "sha256": "4dca1049080dc4aa4da9f04df8f93401fc50b52f4f6d27170d1f3ca567fd2901",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.02946603361683353,
+        "static": 0.040998878817168086,
+        "moving": 0.02196888612129328,
+        "mat1": 0.017752474319897727,
+        "mat2": 0.026861017228355072,
+        "mat3": 0.010000602022475179,
+        "mat4": 0.10118518023482669,
+        "mat5": 0.024905271518318783,
+        "mat6": 0.010426836028188566,
+        "ghost1": 0.0020773159670113926,
+        "reverse1": 0.0026092008326682706,
+        "ghost2": 0.0010823903696271229,
+        "reverse2": 0.0014845508461322878,
+        "chroma": 0.009569274830346848,
+        "texture": 0.015690079118406218,
+        "flicker": 0.017721213841016686
+      },
+      "g": 0.5298134835198776,
+      "K": {
+        "all": 1.277595801947736,
+        "static": 1.1509573453724327,
+        "moving": 1.4286871220306434,
+        "mat1": 1.1439371446512503,
+        "mat2": 1.153090916213041,
+        "mat3": 2.4332336992305477,
+        "mat4": 1.1654043750784115,
+        "mat5": 0.9723497563645545,
+        "mat6": 1.9143107049877304
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 159,
+            "p50": 3.072392999,
+            "p95": 17.448200999999983,
+            "p99": 27.98868063999995,
+            "max": 47.953921
+          },
+          "rss_KiB": [
+            161580,
+            161580,
+            161580,
+            160808
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "c7",
+      "sha256": "16623d60e07b49bd64e25b65fc3731ace8408db83860aeb33e6cbde29d894a73",
+      "set": "light32_fp32",
+      "bytes": 14852,
+      "mae": {
+        "all": 0.027690242736903525,
+        "static": 0.028159641765924358,
+        "moving": 0.027800419678623844,
+        "mat1": 0.03298229619663437,
+        "mat2": 0.01394642728516252,
+        "mat3": 0.01701258845208846,
+        "mat4": 0.06383376791841563,
+        "mat5": 0.029543672514612013,
+        "mat6": 0.016759314357039427,
+        "ghost1": 0.001413880955768596,
+        "reverse1": 0.007059166371186594,
+        "ghost2": 0.0010572957102110915,
+        "reverse2": 0.005659512003087486,
+        "chroma": 0.005162452985334267,
+        "texture": 0.015659902980716033,
+        "flicker": 0.020383039756243393
+      },
+      "g": 0.10973583321092492,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 2e-08,
+        "dark": 0.043646141
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/bumps",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 148,
+            "p50": 2.1080220005,
+            "p95": 5.322078551000003,
+            "p99": 20.64659523,
+            "max": 22.492601
+          },
+          "rss_KiB": [
+            161980,
+            161980,
+            161980,
+            161200
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "c7",
+      "sha256": "16623d60e07b49bd64e25b65fc3731ace8408db83860aeb33e6cbde29d894a73",
+      "set": "light32_srgb8",
+      "bytes": 14852,
+      "mae": {
+        "all": 0.02778137319213724,
+        "static": 0.028227933730555488,
+        "moving": 0.02792697138635889,
+        "mat1": 0.03304912029458933,
+        "mat2": 0.013961306257374783,
+        "mat3": 0.01711122423773844,
+        "mat4": 0.06386398765554163,
+        "mat5": 0.02961133191249365,
+        "mat6": 0.016804287074499734,
+        "ghost1": 0.0014833075277514338,
+        "reverse1": 0.007111440578282564,
+        "ghost2": 0.0011599452515765572,
+        "reverse2": 0.005752074199144188,
+        "chroma": 0.0053983176731447514,
+        "texture": 0.015770623811171513,
+        "flicker": 0.020535278490376285
+      },
+      "g": 0.10967982880581162,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 1.3e-08,
+        "dark": 0.043539659
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/bumps",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 148,
+            "p50": 2.1080220005,
+            "p95": 5.322078551000003,
+            "p99": 20.64659523,
+            "max": 22.492601
+          },
+          "rss_KiB": [
+            161980,
+            161980,
+            161980,
+            161200
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "c7",
+      "sha256": "16623d60e07b49bd64e25b65fc3731ace8408db83860aeb33e6cbde29d894a73",
+      "set": "ray2_fp32",
+      "bytes": 14852,
+      "mae": {
+        "all": 0.033202194806421406,
+        "static": 0.047961847424816226,
+        "moving": 0.02408529290543277,
+        "mat1": 0.019477987737081214,
+        "mat2": 0.028432409334912277,
+        "mat3": 0.010118924468382681,
+        "mat4": 0.12104226502256465,
+        "mat5": 0.029152051951730106,
+        "mat6": 0.009993485400005015,
+        "ghost1": 0.002876160571491815,
+        "reverse1": 0.0039494728428013885,
+        "ghost2": 0.0015342390108413011,
+        "reverse2": 0.003002478014536073,
+        "chroma": 0.009245236290423137,
+        "texture": 0.016543662966835404,
+        "flicker": 0.018666168975311228
+      },
+      "g": 0.3597403049792406,
+      "K": {
+        "all": 1.0447556847111354,
+        "static": 0.8575569135967005,
+        "moving": 1.2611296357736461,
+        "mat1": 0.9994989740385635,
+        "mat2": 1.0275958965940815,
+        "mat3": 2.24934575839498,
+        "mat4": 0.8387580724817032,
+        "mat5": 0.7552890497062874,
+        "mat6": 1.9650418276424462
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 2e-08,
+        "dark": 0.043646141
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/bumps",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 148,
+            "p50": 2.1080220005,
+            "p95": 5.322078551000003,
+            "p99": 20.64659523,
+            "max": 22.492601
+          },
+          "rss_KiB": [
+            161980,
+            161980,
+            161980,
+            161200
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "c7",
+      "sha256": "16623d60e07b49bd64e25b65fc3731ace8408db83860aeb33e6cbde29d894a73",
+      "set": "ray2_srgb8",
+      "bytes": 14852,
+      "mae": {
+        "all": 0.033286129913514866,
+        "static": 0.04803904282531936,
+        "moving": 0.02417598393963366,
+        "mat1": 0.01956094118326642,
+        "mat2": 0.02842278351331097,
+        "mat3": 0.010293294385979649,
+        "mat4": 0.12119695000453436,
+        "mat5": 0.02920237905545376,
+        "mat6": 0.010013606988453307,
+        "ghost1": 0.0030134646860202913,
+        "reverse1": 0.004014763057970138,
+        "ghost2": 0.0016733730702677468,
+        "reverse2": 0.0031373635608918323,
+        "chroma": 0.009343651678907064,
+        "texture": 0.01666351486925207,
+        "flicker": 0.018879825530669518
+      },
+      "g": 0.3587864153962483,
+      "K": {
+        "all": 1.042026429004131,
+        "static": 0.8555617353443237,
+        "moving": 1.2588370304588268,
+        "mat1": 1.0013629321510134,
+        "mat2": 1.0278807748517755,
+        "mat3": 2.263901811586047,
+        "mat4": 0.8362894872852321,
+        "mat5": 0.7546201560289716,
+        "mat6": 1.9650586724338992
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 1.3e-08,
+        "dark": 0.043539659
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/bumps",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 148,
+            "p50": 2.1080220005,
+            "p95": 5.322078551000003,
+            "p99": 20.64659523,
+            "max": 22.492601
+          },
+          "rss_KiB": [
+            161980,
+            161980,
+            161980,
+            161200
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "d9",
+      "sha256": "0ea0003d3539f681d08cbb96dd901c85c9e7c85fe86506ca41bce3fcfbf469e0",
+      "set": "light32_fp32",
+      "bytes": 7876,
+      "mae": {
+        "all": 0.02760292885465266,
+        "static": 0.027866654216144014,
+        "moving": 0.028110326731319742,
+        "mat1": 0.017359888579421546,
+        "mat2": 0.008866729097036275,
+        "mat3": 0.017311481478565243,
+        "mat4": 0.056711960675097,
+        "mat5": 0.031056377835859694,
+        "mat6": 0.01644702800212144,
+        "ghost1": 0.008295355783011606,
+        "reverse1": 0.0023756752622038748,
+        "ghost2": 0.005629924823547601,
+        "reverse2": 0.0027902565540862097,
+        "chroma": 0.005172074100885638,
+        "texture": 0.014839415885754149,
+        "flicker": 0.01967931310054795
+      },
+      "g": 0.11619115607695087,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 88,
+            "p50": 3.3098825,
+            "p95": 49.48790999999999,
+            "p99": 79.83752048999996,
+            "max": 87.864204
+          },
+          "rss_KiB": [
+            155624,
+            155624,
+            155624,
+            155624
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "d9",
+      "sha256": "0ea0003d3539f681d08cbb96dd901c85c9e7c85fe86506ca41bce3fcfbf469e0",
+      "set": "light32_srgb8",
+      "bytes": 7876,
+      "mae": {
+        "all": 0.027688995711674026,
+        "static": 0.027936643716684632,
+        "moving": 0.02821778851378845,
+        "mat1": 0.017449287257724825,
+        "mat2": 0.008897883758682269,
+        "mat3": 0.017413585958821347,
+        "mat4": 0.05675880649790148,
+        "mat5": 0.03112655558151115,
+        "mat6": 0.016495103460020467,
+        "ghost1": 0.008411408251946795,
+        "reverse1": 0.0024517620134349707,
+        "ghost2": 0.005731007694872458,
+        "reverse2": 0.002882535769996277,
+        "chroma": 0.005447039584624714,
+        "texture": 0.014911798773850191,
+        "flicker": 0.019791846634147237
+      },
+      "g": 0.11605722862324432,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 88,
+            "p50": 3.3098825,
+            "p95": 49.48790999999999,
+            "p99": 79.83752048999996,
+            "max": 87.864204
+          },
+          "rss_KiB": [
+            155624,
+            155624,
+            155624,
+            155624
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "d9",
+      "sha256": "0ea0003d3539f681d08cbb96dd901c85c9e7c85fe86506ca41bce3fcfbf469e0",
+      "set": "ray2_fp32",
+      "bytes": 7876,
+      "mae": {
+        "all": 0.03404854267157542,
+        "static": 0.04667811601745864,
+        "moving": 0.02648130058598321,
+        "mat1": 0.019070589070647088,
+        "mat2": 0.029132908919020546,
+        "mat3": 0.012038337662938936,
+        "mat4": 0.11608916145628581,
+        "mat5": 0.028133100392483505,
+        "mat6": 0.014492763202695033,
+        "ghost1": 0.003428127364363385,
+        "reverse1": 0.002790876939088376,
+        "ghost2": 0.0022755302312621683,
+        "reverse2": 0.0033485889113259466,
+        "chroma": 0.009599893364080013,
+        "texture": 0.017387762405631474,
+        "flicker": 0.019542492478209994
+      },
+      "g": 0.374803541792755,
+      "K": {
+        "all": 0.9926485750622295,
+        "static": 0.9113894360490823,
+        "moving": 1.0771393306144974,
+        "mat1": 1.0313526050852255,
+        "mat2": 0.9714447114863279,
+        "mat3": 1.1913028157431036,
+        "mat4": 0.9201457065958492,
+        "mat5": 0.8068068715530123,
+        "mat6": 1.4130726966254086
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 88,
+            "p50": 3.3098825,
+            "p95": 49.48790999999999,
+            "p99": 79.83752048999996,
+            "max": 87.864204
+          },
+          "rss_KiB": [
+            155624,
+            155624,
+            155624,
+            155624
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "d9",
+      "sha256": "0ea0003d3539f681d08cbb96dd901c85c9e7c85fe86506ca41bce3fcfbf469e0",
+      "set": "ray2_srgb8",
+      "bytes": 7876,
+      "mae": {
+        "all": 0.0341319407198229,
+        "static": 0.046740013946339504,
+        "moving": 0.026602891384321578,
+        "mat1": 0.01915206062031592,
+        "mat2": 0.029129480150655272,
+        "mat3": 0.01219423032199406,
+        "mat4": 0.11624137658210792,
+        "mat5": 0.02817551705092096,
+        "mat6": 0.01449525547414341,
+        "ghost1": 0.0035178846303588283,
+        "reverse1": 0.00288615085758307,
+        "ghost2": 0.002371390889974824,
+        "reverse2": 0.0035082108710633554,
+        "chroma": 0.009707711433730719,
+        "texture": 0.017452290382826294,
+        "flicker": 0.019644336919346875
+      },
+      "g": 0.37405723754410575,
+      "K": {
+        "all": 0.9898688115524447,
+        "static": 0.9100672025047616,
+        "moving": 1.0720712023694643,
+        "mat1": 1.0335978740513212,
+        "mat2": 0.9712233948623554,
+        "mat3": 1.1641496127840791,
+        "mat4": 0.9177891752009684,
+        "mat5": 0.8066500975453502,
+        "mat6": 1.4146749152742304
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 88,
+            "p50": 3.3098825,
+            "p95": 49.48790999999999,
+            "p99": 79.83752048999996,
+            "max": 87.864204
+          },
+          "rss_KiB": [
+            155624,
+            155624,
+            155624,
+            155624
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "pilot",
+      "sha256": "3b83e66df2c12ed51e6bd6b8e2bed11727c171bc4a2263d26617c8ad7d56b622",
+      "set": "light32_fp32",
+      "bytes": 41020,
+      "mae": {
+        "all": 0.0609048580318715,
+        "static": 0.06338658588045167,
+        "moving": 0.059101449187269214,
+        "mat1": 0.07283230228695395,
+        "mat2": 0.022314163665409725,
+        "mat3": 0.04029885536382728,
+        "mat4": 0.0662766649790979,
+        "mat5": 0.07324405063285724,
+        "mat6": 0.04670584541928553,
+        "ghost1": 0.010336759804620111,
+        "reverse1": 0.001699829588693531,
+        "ghost2": 0.00034820891956995623,
+        "reverse2": 0.001036049751820453,
+        "chroma": 0.008678638599886058,
+        "texture": 0.01900898585565631,
+        "flicker": 0.02977355854138371
+      },
+      "g": 0.03564232854498108,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.103737295,
+        "dark": 0.011952549
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 4238,
+        "extra": 716,
+        "lines": 37511,
+        "split": 125,
+        "vanished": 1675,
+        "missing_transition": 2964,
+        "new_transition": 8302
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 124,
+            "p50": 9.0423065,
+            "p95": 18.769138999999992,
+            "p99": 35.050087649999945,
+            "max": 50.643128
+          },
+          "rss_KiB": [
+            204540,
+            204540,
+            204540,
+            203888
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "pilot",
+      "sha256": "3b83e66df2c12ed51e6bd6b8e2bed11727c171bc4a2263d26617c8ad7d56b622",
+      "set": "light32_srgb8",
+      "bytes": 41020,
+      "mae": {
+        "all": 0.06092477115464394,
+        "static": 0.06338834099943563,
+        "moving": 0.05914797465772502,
+        "mat1": 0.07282368937407696,
+        "mat2": 0.022326447291786802,
+        "mat3": 0.0403200677763193,
+        "mat4": 0.0662914430636421,
+        "mat5": 0.07323421094139246,
+        "mat6": 0.0467170247201005,
+        "ghost1": 0.010372965215074522,
+        "reverse1": 0.001736082531207414,
+        "ghost2": 0.00041396406107430377,
+        "reverse2": 0.0011150789731717379,
+        "chroma": 0.008801608328421976,
+        "texture": 0.01905446547988861,
+        "flicker": 0.02987533517199896
+      },
+      "g": 0.03569666799128341,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.106146336,
+        "dark": 0.00969068
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 4503,
+        "extra": 1139,
+        "lines": 37415,
+        "split": 93,
+        "vanished": 1662,
+        "missing_transition": 2731,
+        "new_transition": 8939
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 124,
+            "p50": 9.0423065,
+            "p95": 18.769138999999992,
+            "p99": 35.050087649999945,
+            "max": 50.643128
+          },
+          "rss_KiB": [
+            204540,
+            204540,
+            204540,
+            203888
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "pilot",
+      "sha256": "3b83e66df2c12ed51e6bd6b8e2bed11727c171bc4a2263d26617c8ad7d56b622",
+      "set": "ray2_fp32",
+      "bytes": 41020,
+      "mae": {
+        "all": 0.03286993766762135,
+        "static": 0.04377196270809748,
+        "moving": 0.025976363744099777,
+        "mat1": 0.019537144408708986,
+        "mat2": 0.027399004129248526,
+        "mat3": 0.01116181327408694,
+        "mat4": 0.10862000499392364,
+        "mat5": 0.02362246153333808,
+        "mat6": 0.01734414215792962,
+        "ghost1": 0.010835225671956116,
+        "reverse1": 0.005454746249907134,
+        "ghost2": 0.0008722777117564319,
+        "reverse2": 0.0003518948163657599,
+        "chroma": 0.008975739294911363,
+        "texture": 0.018211251830667265,
+        "flicker": 0.01833516068462572
+      },
+      "g": 0.5193056079609379,
+      "K": {
+        "all": 1.0652117641506877,
+        "static": 1.033257267886486,
+        "moving": 1.1159136151789304,
+        "mat1": 0.9948736403120864,
+        "mat2": 1.1104323868803807,
+        "mat3": 1.67447154997779,
+        "mat4": 1.042876225989519,
+        "mat5": 1.0348631388521023,
+        "mat6": 1.063266964874389
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.103737295,
+        "dark": 0.011952549
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 4238,
+        "extra": 716,
+        "lines": 37511,
+        "split": 125,
+        "vanished": 1675,
+        "missing_transition": 2964,
+        "new_transition": 8302
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 124,
+            "p50": 9.0423065,
+            "p95": 18.769138999999992,
+            "p99": 35.050087649999945,
+            "max": 50.643128
+          },
+          "rss_KiB": [
+            204540,
+            204540,
+            204540,
+            203888
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "pilot",
+      "sha256": "3b83e66df2c12ed51e6bd6b8e2bed11727c171bc4a2263d26617c8ad7d56b622",
+      "set": "ray2_srgb8",
+      "bytes": 41020,
+      "mae": {
+        "all": 0.0329200993748736,
+        "static": 0.04380432736415234,
+        "moving": 0.026053677440856744,
+        "mat1": 0.019587747152545753,
+        "mat2": 0.027387254843119754,
+        "mat3": 0.011311806126905813,
+        "mat4": 0.10862308971834281,
+        "mat5": 0.023675601226733727,
+        "mat6": 0.017360788300433427,
+        "ghost1": 0.010892400936950927,
+        "reverse1": 0.00548039167138001,
+        "ghost2": 0.0009036017591183966,
+        "reverse2": 0.0003844500927427903,
+        "chroma": 0.00907376316275168,
+        "texture": 0.018254053642980876,
+        "flicker": 0.018427298951755468
+      },
+      "g": 0.51886568666457,
+      "K": {
+        "all": 1.06459800253772,
+        "static": 1.033244578456864,
+        "moving": 1.1143366777892014,
+        "mat1": 0.9992496283146427,
+        "mat2": 1.1109013217974069,
+        "mat3": 1.6746602146610907,
+        "mat4": 1.0430800242961673,
+        "mat5": 1.0346557654224198,
+        "mat6": 1.0627636200814732
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.106146336,
+        "dark": 0.00969068
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 4503,
+        "extra": 1139,
+        "lines": 37415,
+        "split": 93,
+        "vanished": 1662,
+        "missing_transition": 2731,
+        "new_transition": 8939
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 124,
+            "p50": 9.0423065,
+            "p95": 18.769138999999992,
+            "p99": 35.050087649999945,
+            "max": 50.643128
+          },
+          "rss_KiB": [
+            204540,
+            204540,
+            204540,
+            203888
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r15",
+      "sha256": "8ce0d0bdd4617f19978810a449904f4c2373795f934fa4d728ba93a4e2cc96ad",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.022038951204603294,
+        "static": 0.022522233961370205,
+        "moving": 0.0219182325307386,
+        "mat1": 0.01678290292423633,
+        "mat2": 0.012353958844986534,
+        "mat3": 0.01467405409512488,
+        "mat4": 0.0463718934180256,
+        "mat5": 0.02373899853939713,
+        "mat6": 0.015480643245749024,
+        "ghost1": 0.0016456207242806099,
+        "reverse1": 0.002201951821594125,
+        "ghost2": 0.0015991540169441082,
+        "reverse2": 0.001982619942461939,
+        "chroma": 0.004725007545113768,
+        "texture": 0.012991399354157246,
+        "flicker": 0.017260220430596503
+      },
+      "g": 0.2005764824742572,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 227,
+            "p50": 2.535632,
+            "p95": 5.327066501399998,
+            "p99": 9.126112662000004,
+            "max": 12.519047
+          },
+          "rss_KiB": [
+            157012,
+            156296,
+            157012,
+            156296
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r15",
+      "sha256": "8ce0d0bdd4617f19978810a449904f4c2373795f934fa4d728ba93a4e2cc96ad",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.022115447955842818,
+        "static": 0.022591828016620408,
+        "moving": 0.02201107842994008,
+        "mat1": 0.01686198068187702,
+        "mat2": 0.012350571112969375,
+        "mat3": 0.014744758060779208,
+        "mat4": 0.0466301036366575,
+        "mat5": 0.0237495429449132,
+        "mat6": 0.015538782397844501,
+        "ghost1": 0.0016418088296320417,
+        "reverse1": 0.0021976881781240513,
+        "ghost2": 0.0016158813486241647,
+        "reverse2": 0.0019597393066175285,
+        "chroma": 0.005019993374558161,
+        "texture": 0.0130245999002123,
+        "flicker": 0.017355750770992846
+      },
+      "g": 0.20058552269003652,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 227,
+            "p50": 2.535632,
+            "p95": 5.327066501399998,
+            "p99": 9.126112662000004,
+            "max": 12.519047
+          },
+          "rss_KiB": [
+            157012,
+            156296,
+            157012,
+            156296
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r15",
+      "sha256": "8ce0d0bdd4617f19978810a449904f4c2373795f934fa4d728ba93a4e2cc96ad",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03178610101405363,
+        "static": 0.04487797696377387,
+        "moving": 0.023797916055456426,
+        "mat1": 0.017528683744145068,
+        "mat2": 0.026172169386257233,
+        "mat3": 0.009987331547034782,
+        "mat4": 0.11107594496060243,
+        "mat5": 0.03166652806022023,
+        "mat6": 0.008212812440388656,
+        "ghost1": 0.00019849981256281224,
+        "reverse1": 0.0010844694185617697,
+        "ghost2": 0.00030618449121004837,
+        "reverse2": 0.0006231005918939526,
+        "chroma": 0.00982970715605836,
+        "texture": 0.015568063591153246,
+        "flicker": 0.01758501706060128
+      },
+      "g": 0.4187858570135202,
+      "K": {
+        "all": 1.1319403490200775,
+        "static": 0.9868772097916941,
+        "moving": 1.2831974090750553,
+        "mat1": 1.1519108872445016,
+        "mat2": 1.2087739509771267,
+        "mat3": 2.3218840540209387,
+        "mat4": 1.0025210949611305,
+        "mat5": 0.6281580482180321,
+        "mat6": 2.183493888005853
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 227,
+            "p50": 2.535632,
+            "p95": 5.327066501399998,
+            "p99": 9.126112662000004,
+            "max": 12.519047
+          },
+          "rss_KiB": [
+            157012,
+            156296,
+            157012,
+            156296
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r15",
+      "sha256": "8ce0d0bdd4617f19978810a449904f4c2373795f934fa4d728ba93a4e2cc96ad",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.031915812356740056,
+        "static": 0.045067926112233564,
+        "moving": 0.02391899708448738,
+        "mat1": 0.017657493189077268,
+        "mat2": 0.026153218235883794,
+        "mat3": 0.010205662659501796,
+        "mat4": 0.1113974207064175,
+        "mat5": 0.031726091079142524,
+        "mat6": 0.008368470177739147,
+        "ghost1": 0.000244511789862295,
+        "reverse1": 0.001117935487853762,
+        "ghost2": 0.00036483535584173356,
+        "reverse2": 0.0006734695523620072,
+        "chroma": 0.009928590631908318,
+        "texture": 0.015717618704038247,
+        "flicker": 0.017853632503865
+      },
+      "g": 0.4175540837182472,
+      "K": {
+        "all": 1.1265281856387712,
+        "static": 0.9802257109151367,
+        "moving": 1.278613789112945,
+        "mat1": 1.1514251778596025,
+        "mat2": 1.2098366743692897,
+        "mat3": 2.314599566335685,
+        "mat4": 0.9974531935686076,
+        "mat5": 0.6267465095048215,
+        "mat6": 2.1670951734699924
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 227,
+            "p50": 2.535632,
+            "p95": 5.327066501399998,
+            "p99": 9.126112662000004,
+            "max": 12.519047
+          },
+          "rss_KiB": [
+            157012,
+            156296,
+            157012,
+            156296
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r17",
+      "sha256": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.022927314587777893,
+        "static": 0.023600007766202497,
+        "moving": 0.022347214086973904,
+        "mat1": 0.02377756045166674,
+        "mat2": 0.011501026802866552,
+        "mat3": 0.01770107464535969,
+        "mat4": 0.045715684669225175,
+        "mat5": 0.02428013508701407,
+        "mat6": 0.016641774978827545,
+        "ghost1": 0.002369093325215242,
+        "reverse1": 0.0015071746096349536,
+        "ghost2": 0.002021092533958888,
+        "reverse2": 0.0012325911306029108,
+        "chroma": 0.004759124840999628,
+        "texture": 0.013153229774354675,
+        "flicker": 0.01810659314883071
+      },
+      "g": 0.18824918241809996,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.1052934995,
+            "p95": 9.410989749899992,
+            "p99": 20.942068379999963,
+            "max": 253.039568
+          },
+          "rss_KiB": [
+            155408,
+            154692,
+            155408,
+            154692
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 4.382372499000001,
+            "p95": 8.461804149149998,
+            "p99": 13.927255959999991,
+            "max": 16.014835
+          },
+          "rss_KiB": [
+            156772,
+            156040,
+            156772,
+            156040
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.6495145,
+            "p95": 10.116365849999998,
+            "p99": 12.602926159999997,
+            "max": 22.255784
+          },
+          "rss_KiB": [
+            155812,
+            155084,
+            155812,
+            155084
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r17",
+      "sha256": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.02299930197003551,
+        "static": 0.023667254361776413,
+        "moving": 0.022433968391906256,
+        "mat1": 0.023888270009076354,
+        "mat2": 0.011475308556317506,
+        "mat3": 0.017756716499646163,
+        "mat4": 0.04590087097954282,
+        "mat5": 0.02430348931200832,
+        "mat6": 0.01669760531415059,
+        "ghost1": 0.002393647434632327,
+        "reverse1": 0.001469288101927922,
+        "ghost2": 0.0021174961582561555,
+        "reverse2": 0.001204899286800871,
+        "chroma": 0.005044794041309739,
+        "texture": 0.013187609392209667,
+        "flicker": 0.01820582307680532
+      },
+      "g": 0.1882307320144177,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.1052934995,
+            "p95": 9.410989749899992,
+            "p99": 20.942068379999963,
+            "max": 253.039568
+          },
+          "rss_KiB": [
+            155408,
+            154692,
+            155408,
+            154692
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 4.382372499000001,
+            "p95": 8.461804149149998,
+            "p99": 13.927255959999991,
+            "max": 16.014835
+          },
+          "rss_KiB": [
+            156772,
+            156040,
+            156772,
+            156040
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.6495145,
+            "p95": 10.116365849999998,
+            "p99": 12.602926159999997,
+            "max": 22.255784
+          },
+          "rss_KiB": [
+            155812,
+            155084,
+            155812,
+            155084
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r17",
+      "sha256": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03154445255450712,
+        "static": 0.044779062539198694,
+        "moving": 0.023750337051675043,
+        "mat1": 0.017415180369045914,
+        "mat2": 0.02576940691449903,
+        "mat3": 0.009965440116358006,
+        "mat4": 0.10960254090268094,
+        "mat5": 0.031982016098042056,
+        "mat6": 0.008112438429714212,
+        "ghost1": 4.686252585888561e-05,
+        "reverse1": 0.00033247463866297377,
+        "ghost2": 7.826004931761807e-06,
+        "reverse2": 4.314095873096259e-05,
+        "chroma": 0.00974226181662134,
+        "texture": 0.015556120654820288,
+        "flicker": 0.018805336149489017
+      },
+      "g": 0.44801286435385473,
+      "K": {
+        "all": 1.1468179227654633,
+        "static": 0.9910251280799662,
+        "moving": 1.286851018158184,
+        "mat1": 1.1607854735670469,
+        "mat2": 1.2410588953499928,
+        "mat3": 2.3339513221827954,
+        "mat4": 1.0267315457953945,
+        "mat5": 0.6122070872721606,
+        "mat6": 2.195807720998238
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.1052934995,
+            "p95": 9.410989749899992,
+            "p99": 20.942068379999963,
+            "max": 253.039568
+          },
+          "rss_KiB": [
+            155408,
+            154692,
+            155408,
+            154692
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 4.382372499000001,
+            "p95": 8.461804149149998,
+            "p99": 13.927255959999991,
+            "max": 16.014835
+          },
+          "rss_KiB": [
+            156772,
+            156040,
+            156772,
+            156040
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.6495145,
+            "p95": 10.116365849999998,
+            "p99": 12.602926159999997,
+            "max": 22.255784
+          },
+          "rss_KiB": [
+            155812,
+            155084,
+            155812,
+            155084
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r17",
+      "sha256": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03167013707151306,
+        "static": 0.044957469557138516,
+        "moving": 0.023867031068038135,
+        "mat1": 0.0175386823078413,
+        "mat2": 0.02574528204774819,
+        "mat3": 0.010167812851904556,
+        "mat4": 0.10992162102362615,
+        "mat5": 0.032034900781133524,
+        "mat6": 0.008278475646029244,
+        "ghost1": 5.0959482122091874e-05,
+        "reverse1": 0.00033597523374951,
+        "ghost2": 7.796931142229061e-06,
+        "reverse2": 4.4974313329639015e-05,
+        "chroma": 0.009841819602743917,
+        "texture": 0.015712498724883533,
+        "flicker": 0.01906040315168738
+      },
+      "g": 0.44676993184708924,
+      "K": {
+        "all": 1.141677953705859,
+        "static": 0.9848603162220767,
+        "moving": 1.2826129016938113,
+        "mat1": 1.1607918785560827,
+        "mat2": 1.242541790541187,
+        "mat3": 2.336496889828117,
+        "mat4": 1.021724292656621,
+        "mat5": 0.6110994696266714,
+        "mat6": 2.178147251437391
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.1052934995,
+            "p95": 9.410989749899992,
+            "p99": 20.942068379999963,
+            "max": 253.039568
+          },
+          "rss_KiB": [
+            155408,
+            154692,
+            155408,
+            154692
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 4.382372499000001,
+            "p95": 8.461804149149998,
+            "p99": 13.927255959999991,
+            "max": 16.014835
+          },
+          "rss_KiB": [
+            156772,
+            156040,
+            156772,
+            156040
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.6495145,
+            "p95": 10.116365849999998,
+            "p99": 12.602926159999997,
+            "max": 22.255784
+          },
+          "rss_KiB": [
+            155812,
+            155084,
+            155812,
+            155084
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r25",
+      "sha256": "0b1028c40fa21d64fa757e609e3bc85ff3cdd0181e82f1ea9111b98374f5567d",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.02251334358426407,
+        "static": 0.0227701822671044,
+        "moving": 0.022634824386836366,
+        "mat1": 0.01921601214988642,
+        "mat2": 0.010577389797839702,
+        "mat3": 0.01668380513470632,
+        "mat4": 0.04661533929114085,
+        "mat5": 0.02414642457216955,
+        "mat6": 0.016373687935788923,
+        "ghost1": 0.001578078317334569,
+        "reverse1": 0.0005671045727403738,
+        "ghost2": 0.00152506444536318,
+        "reverse2": 0.0007352043063861127,
+        "chroma": 0.004915550448977491,
+        "texture": 0.013431838856353896,
+        "flicker": 0.01719576233511836
+      },
+      "g": 0.07288382950101412,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.301209999499999,
+            "p95": 10.310085849999997,
+            "p99": 14.17197926999997,
+            "max": 17.444044
+          },
+          "rss_KiB": [
+            140708,
+            140424,
+            140708,
+            140424
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r25",
+      "sha256": "0b1028c40fa21d64fa757e609e3bc85ff3cdd0181e82f1ea9111b98374f5567d",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.022595860881521525,
+        "static": 0.0228627945694911,
+        "moving": 0.02270958913434216,
+        "mat1": 0.01933502150232982,
+        "mat2": 0.010581486076688053,
+        "mat3": 0.016774840341873,
+        "mat4": 0.04694322309611599,
+        "mat5": 0.02417721901550887,
+        "mat6": 0.016424809446345997,
+        "ghost1": 0.001674719368455536,
+        "reverse1": 0.0005682587810047317,
+        "ghost2": 0.0016215505464784153,
+        "reverse2": 0.0007256213665983536,
+        "chroma": 0.005173787317777688,
+        "texture": 0.013462448157123049,
+        "flicker": 0.01731222797536957
+      },
+      "g": 0.07340733929976861,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.301209999499999,
+            "p95": 10.310085849999997,
+            "p99": 14.17197926999997,
+            "max": 17.444044
+          },
+          "rss_KiB": [
+            140708,
+            140424,
+            140708,
+            140424
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r25",
+      "sha256": "0b1028c40fa21d64fa757e609e3bc85ff3cdd0181e82f1ea9111b98374f5567d",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.033242873242051954,
+        "static": 0.04751589273843737,
+        "moving": 0.024970379612518325,
+        "mat1": 0.01765408379488286,
+        "mat2": 0.022319980353907164,
+        "mat3": 0.009881703096237999,
+        "mat4": 0.12707910622091723,
+        "mat5": 0.03012668435942388,
+        "mat6": 0.006582337041308372,
+        "ghost1": 0.0001489780318908886,
+        "reverse1": 0.00023335816620223088,
+        "ghost2": 2.2222285700618482e-05,
+        "reverse2": 3.245736452859365e-05,
+        "chroma": 0.009439822457646529,
+        "texture": 0.016214649003562828,
+        "flicker": 0.018639107137128828
+      },
+      "g": 0.32047513164426183,
+      "K": {
+        "all": 1.0422512349535156,
+        "static": 0.8762577613983834,
+        "moving": 1.1931635041744495,
+        "mat1": 1.1421061252790372,
+        "mat2": 1.517560685948428,
+        "mat3": 2.3801098895136588,
+        "mat4": 0.7395628474915174,
+        "mat5": 0.7060119881129596,
+        "mat6": 2.3835197874150715
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.301209999499999,
+            "p95": 10.310085849999997,
+            "p99": 14.17197926999997,
+            "max": 17.444044
+          },
+          "rss_KiB": [
+            140708,
+            140424,
+            140708,
+            140424
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r25",
+      "sha256": "0b1028c40fa21d64fa757e609e3bc85ff3cdd0181e82f1ea9111b98374f5567d",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.0332794191712653,
+        "static": 0.04752807643452784,
+        "moving": 0.025056135063119087,
+        "mat1": 0.017726538373207458,
+        "mat2": 0.02236422349283404,
+        "mat3": 0.01010237577858292,
+        "mat4": 0.12718957475801027,
+        "mat5": 0.030043093551547793,
+        "mat6": 0.006699309666592211,
+        "ghost1": 0.000157106543267627,
+        "reverse1": 0.00023858620813663385,
+        "ghost2": 2.101025086346626e-05,
+        "reverse2": 3.549539194592943e-05,
+        "chroma": 0.009532403142509898,
+        "texture": 0.016338514393534592,
+        "flicker": 0.018967293278029016
+      },
+      "g": 0.320123092349722,
+      "K": {
+        "all": 1.0424402524318523,
+        "static": 0.8770011831380062,
+        "moving": 1.191103852672693,
+        "mat1": 1.145981858463659,
+        "mat2": 1.5136084819465994,
+        "mat3": 2.374354328316821,
+        "mat4": 0.737734384661959,
+        "mat5": 0.7120220991618796,
+        "mat6": 2.372081984988331
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.301209999499999,
+            "p95": 10.310085849999997,
+            "p99": 14.17197926999997,
+            "max": 17.444044
+          },
+          "rss_KiB": [
+            140708,
+            140424,
+            140708,
+            140424
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r27",
+      "sha256": "464a66c8acff4fa06ba2fb121a7df98e96ffc289990eeec2b55b921da0e9dd49",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.022632464864448913,
+        "static": 0.02311389650451883,
+        "moving": 0.022605461109653432,
+        "mat1": 0.019834392181219247,
+        "mat2": 0.012613455948593044,
+        "mat3": 0.01557356552971325,
+        "mat4": 0.0477677436643542,
+        "mat5": 0.02407531696141426,
+        "mat6": 0.016085481667340813,
+        "ghost1": 0.0021368768744587795,
+        "reverse1": 0.0025997544961862415,
+        "ghost2": 0.0019780899863518597,
+        "reverse2": 0.0026961331746323067,
+        "chroma": 0.004888488130682328,
+        "texture": 0.013120128178695213,
+        "flicker": 0.017962639916823633
+      },
+      "g": 0.19819512254428195,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 4.845748499,
+            "p95": 10.177735599999988,
+            "p99": 26.530762799999966,
+            "max": 52.855213
+          },
+          "rss_KiB": [
+            155608,
+            154876,
+            155608,
+            154876
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r27",
+      "sha256": "464a66c8acff4fa06ba2fb121a7df98e96ffc289990eeec2b55b921da0e9dd49",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.022709933215752938,
+        "static": 0.023194846493269722,
+        "moving": 0.02268711830125824,
+        "mat1": 0.019916645975521466,
+        "mat2": 0.012606452224927022,
+        "mat3": 0.015636694191970175,
+        "mat4": 0.04801225116180079,
+        "mat5": 0.024103532610099194,
+        "mat6": 0.016141402587798517,
+        "ghost1": 0.002121791005489227,
+        "reverse1": 0.002571772681004064,
+        "ghost2": 0.0019596023972301094,
+        "reverse2": 0.002709942733420029,
+        "chroma": 0.005171746677772655,
+        "texture": 0.013157585489591957,
+        "flicker": 0.018074069523951485
+      },
+      "g": 0.19808822229193204,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 4.845748499,
+            "p95": 10.177735599999988,
+            "p99": 26.530762799999966,
+            "max": 52.855213
+          },
+          "rss_KiB": [
+            155608,
+            154876,
+            155608,
+            154876
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r27",
+      "sha256": "464a66c8acff4fa06ba2fb121a7df98e96ffc289990eeec2b55b921da0e9dd49",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03149977525099128,
+        "static": 0.044667465313096455,
+        "moving": 0.02375325271901475,
+        "mat1": 0.017370936137868748,
+        "mat2": 0.02577267951928478,
+        "mat3": 0.009961546706907052,
+        "mat4": 0.10969121227004103,
+        "mat5": 0.03165667591086482,
+        "mat6": 0.008119282909545661,
+        "ghost1": 0.0005567948117557177,
+        "reverse1": 0.00034043257354130673,
+        "ghost2": 4.314005563087267e-05,
+        "reverse2": 4.570842813500811e-05,
+        "chroma": 0.009751029698840622,
+        "texture": 0.01552327077412436,
+        "flicker": 0.018500922614374422
+      },
+      "g": 0.44384932364767454,
+      "K": {
+        "all": 1.1495685708724257,
+        "static": 0.9957048921998908,
+        "moving": 1.2866271229979434,
+        "mat1": 1.1642448354451707,
+        "mat2": 1.24079656737539,
+        "mat3": 2.3360974960259884,
+        "mat4": 1.0252745294607803,
+        "mat5": 0.6286561693217227,
+        "mat6": 2.1949680436654515
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 4.845748499,
+            "p95": 10.177735599999988,
+            "p99": 26.530762799999966,
+            "max": 52.855213
+          },
+          "rss_KiB": [
+            155608,
+            154876,
+            155608,
+            154876
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r27",
+      "sha256": "464a66c8acff4fa06ba2fb121a7df98e96ffc289990eeec2b55b921da0e9dd49",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.0316285717148955,
+        "static": 0.04485111370524071,
+        "moving": 0.023871124630550855,
+        "mat1": 0.01749989750745682,
+        "mat2": 0.02574910360041959,
+        "mat3": 0.010165914766707855,
+        "mat4": 0.1100219906418462,
+        "mat5": 0.031706839583173906,
+        "mat6": 0.008287771220592263,
+        "ghost1": 0.0005465712409989898,
+        "reverse1": 0.0003490979843084949,
+        "ghost2": 4.0668776021913685e-05,
+        "reverse2": 4.7479442723704957e-05,
+        "chroma": 0.009850682499916706,
+        "texture": 0.01567824211932565,
+        "flicker": 0.01876591910505984
+      },
+      "g": 0.4426116314176238,
+      "K": {
+        "all": 1.1442411155306231,
+        "static": 0.9893228616563928,
+        "moving": 1.2822978762509591,
+        "mat1": 1.1638495582315047,
+        "mat2": 1.2422354084949008,
+        "mat3": 2.337594992783108,
+        "mat4": 1.0200736072840393,
+        "mat5": 0.6277219611282417,
+        "mat6": 2.177005677467615
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 4.845748499,
+            "p95": 10.177735599999988,
+            "p99": 26.530762799999966,
+            "max": 52.855213
+          },
+          "rss_KiB": [
+            155608,
+            154876,
+            155608,
+            154876
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r30",
+      "sha256": "8a6d8a5431382ad63df010d9be84cbccf3f62460293cad4a783860826fefdc7b",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.0241303666310565,
+        "static": 0.024036844790837154,
+        "moving": 0.024565418111760603,
+        "mat1": 0.0240392472253893,
+        "mat2": 0.010345409916040028,
+        "mat3": 0.018875719702194954,
+        "mat4": 0.047855077683153543,
+        "mat5": 0.024746168773928337,
+        "mat6": 0.019223738954147987,
+        "ghost1": 0.002011110846435104,
+        "reverse1": 0.0012041417518911528,
+        "ghost2": 0.0018218513650601407,
+        "reverse2": 0.0010344130389422152,
+        "chroma": 0.004974999351633041,
+        "texture": 0.013546449924740186,
+        "flicker": 0.018267099577169505
+      },
+      "g": 0.09999852464092013,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.3829769985,
+            "p95": 11.409912749999993,
+            "p99": 18.497625809999928,
+            "max": 34.110146
+          },
+          "rss_KiB": [
+            155780,
+            155072,
+            155780,
+            155072
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r30",
+      "sha256": "8a6d8a5431382ad63df010d9be84cbccf3f62460293cad4a783860826fefdc7b",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.024181693007252866,
+        "static": 0.024100925901836403,
+        "moving": 0.024603532926342743,
+        "mat1": 0.024130840033697778,
+        "mat2": 0.010318512185065075,
+        "mat3": 0.018946155052414725,
+        "mat4": 0.0479427494527812,
+        "mat5": 0.024779132073828092,
+        "mat6": 0.01925564754996386,
+        "ghost1": 0.002132026720768501,
+        "reverse1": 0.0012631467715467147,
+        "ghost2": 0.0019547235139665683,
+        "reverse2": 0.0011202034392360223,
+        "chroma": 0.005298251271618704,
+        "texture": 0.013584168896442065,
+        "flicker": 0.018371610295039094
+      },
+      "g": 0.10117504203236151,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.3829769985,
+            "p95": 11.409912749999993,
+            "p99": 18.497625809999928,
+            "max": 34.110146
+          },
+          "rss_KiB": [
+            155780,
+            155072,
+            155780,
+            155072
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r30",
+      "sha256": "8a6d8a5431382ad63df010d9be84cbccf3f62460293cad4a783860826fefdc7b",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03154242538499126,
+        "static": 0.044773735677503826,
+        "moving": 0.02375028521359958,
+        "mat1": 0.01741640964723873,
+        "mat2": 0.02577068498248266,
+        "mat3": 0.009948992389779619,
+        "mat4": 0.10959633436423519,
+        "mat5": 0.03197593389215818,
+        "mat6": 0.008123641651060484,
+        "ghost1": 4.289886116575376e-05,
+        "reverse1": 0.00032897047117994455,
+        "ghost2": 7.883062168768384e-06,
+        "reverse2": 4.302354551456097e-05,
+        "chroma": 0.009742247239747759,
+        "texture": 0.015555304578803782,
+        "flicker": 0.018801801914902445
+      },
+      "g": 0.448082727735568,
+      "K": {
+        "all": 1.1469427295365193,
+        "static": 0.991248506895929,
+        "moving": 1.2868549988229379,
+        "mat1": 1.1606893589323317,
+        "mat2": 1.240956446992339,
+        "mat3": 2.343017843700042,
+        "mat4": 1.0268335294251287,
+        "mat5": 0.6125146013991248,
+        "mat6": 2.1944333154553313
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.3829769985,
+            "p95": 11.409912749999993,
+            "p99": 18.497625809999928,
+            "max": 34.110146
+          },
+          "rss_KiB": [
+            155780,
+            155072,
+            155780,
+            155072
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r30",
+      "sha256": "8a6d8a5431382ad63df010d9be84cbccf3f62460293cad4a783860826fefdc7b",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03166780681672558,
+        "static": 0.04495134542184613,
+        "moving": 0.023866932987430953,
+        "mat1": 0.01753858829834782,
+        "mat2": 0.025746525441092072,
+        "mat3": 0.010151305379987102,
+        "mat4": 0.1099148230248623,
+        "mat5": 0.032028801649969435,
+        "mat6": 0.00828951164184881,
+        "ghost1": 5.050568416359193e-05,
+        "reverse1": 0.00033387353990917986,
+        "ghost2": 7.978199096876876e-06,
+        "reverse2": 4.503328331371334e-05,
+        "chroma": 0.009841260779038345,
+        "texture": 0.015711378904622816,
+        "flicker": 0.019056702524355103
+      },
+      "g": 0.4468464614846155,
+      "K": {
+        "all": 1.1418216507795589,
+        "static": 0.9851172765256285,
+        "moving": 1.282620449614874,
+        "mat1": 1.1607992899882589,
+        "mat2": 1.2424421050390382,
+        "mat3": 2.346046989962446,
+        "mat4": 1.0218360929934294,
+        "mat5": 0.6114085057350944,
+        "mat6": 2.176791939243103
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 5.3829769985,
+            "p95": 11.409912749999993,
+            "p99": 18.497625809999928,
+            "max": 34.110146
+          },
+          "rss_KiB": [
+            155780,
+            155072,
+            155780,
+            155072
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r32",
+      "sha256": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.0219632636177285,
+        "static": 0.022284583264691002,
+        "moving": 0.02196918347829741,
+        "mat1": 0.016669682862928324,
+        "mat2": 0.01009988163008683,
+        "mat3": 0.015837304710843023,
+        "mat4": 0.046471144653644894,
+        "mat5": 0.023832843514303828,
+        "mat6": 0.015757673023612195,
+        "ghost1": 0.0015495103608385357,
+        "reverse1": 0.0007133606688438342,
+        "ghost2": 0.002159115665364707,
+        "reverse2": 0.0005326750812680105,
+        "chroma": 0.004772090681610518,
+        "texture": 0.013292556748736183,
+        "flicker": 0.016754911122909277
+      },
+      "g": 0.07352134670338202,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 6.3375139995000005,
+            "p95": 35.17616414999997,
+            "p99": 56.38861158999996,
+            "max": 113.315357
+          },
+          "rss_KiB": [
+            141700,
+            141136,
+            141700,
+            141136
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 12.578734,
+            "p95": 43.28947924999996,
+            "p99": 76.63923501999997,
+            "max": 201.124535
+          },
+          "rss_KiB": [
+            142248,
+            142140,
+            142248,
+            142140
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 6.2363210015,
+            "p95": 25.739360499999997,
+            "p99": 32.17908724,
+            "max": 45.959344
+          },
+          "rss_KiB": [
+            140624,
+            139912,
+            140624,
+            139912
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r32",
+      "sha256": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.022046363684154503,
+        "static": 0.02236967623887004,
+        "moving": 0.02205182714795892,
+        "mat1": 0.01681582535370715,
+        "mat2": 0.010132163780941481,
+        "mat3": 0.01592963856752426,
+        "mat4": 0.046839751752587366,
+        "mat5": 0.023852253957529018,
+        "mat6": 0.015811123971851512,
+        "ghost1": 0.0016055813912416977,
+        "reverse1": 0.0007350244292911169,
+        "ghost2": 0.0022229072217363447,
+        "reverse2": 0.0005598056702149318,
+        "chroma": 0.0050418332317766065,
+        "texture": 0.013320858714474734,
+        "flicker": 0.016861336481707255
+      },
+      "g": 0.07415252314320511,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 6.3375139995000005,
+            "p95": 35.17616414999997,
+            "p99": 56.38861158999996,
+            "max": 113.315357
+          },
+          "rss_KiB": [
+            141700,
+            141136,
+            141700,
+            141136
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 12.578734,
+            "p95": 43.28947924999996,
+            "p99": 76.63923501999997,
+            "max": 201.124535
+          },
+          "rss_KiB": [
+            142248,
+            142140,
+            142248,
+            142140
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 6.2363210015,
+            "p95": 25.739360499999997,
+            "p99": 32.17908724,
+            "max": 45.959344
+          },
+          "rss_KiB": [
+            140624,
+            139912,
+            140624,
+            139912
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r32",
+      "sha256": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03338740254231536,
+        "static": 0.047868954657022,
+        "moving": 0.025043521223660995,
+        "mat1": 0.017636869085999988,
+        "mat2": 0.02236612598555682,
+        "mat3": 0.009860273793361941,
+        "mat4": 0.1275748607615034,
+        "mat5": 0.030355009462846444,
+        "mat6": 0.006851904749890045,
+        "ghost1": 0.0007483474788311008,
+        "reverse1": 0.00026161440569401513,
+        "ghost2": 4.6736887494821626e-05,
+        "reverse2": 0.00015059558784976187,
+        "chroma": 0.009448303688676173,
+        "texture": 0.016230408983018516,
+        "flicker": 0.01912899732880261
+      },
+      "g": 0.32118392419988084,
+      "K": {
+        "all": 1.0333529977080838,
+        "static": 0.8614523172452252,
+        "moving": 1.187546933132874,
+        "mat1": 1.1434521065757615,
+        "mat2": 1.5138617088705577,
+        "mat3": 2.3919224178104654,
+        "mat4": 0.7314167854074641,
+        "mat5": 0.6944679535663558,
+        "mat6": 2.3504493569190665
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 6.3375139995000005,
+            "p95": 35.17616414999997,
+            "p99": 56.38861158999996,
+            "max": 113.315357
+          },
+          "rss_KiB": [
+            141700,
+            141136,
+            141700,
+            141136
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 12.578734,
+            "p95": 43.28947924999996,
+            "p99": 76.63923501999997,
+            "max": 201.124535
+          },
+          "rss_KiB": [
+            142248,
+            142140,
+            142248,
+            142140
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 6.2363210015,
+            "p95": 25.739360499999997,
+            "p99": 32.17908724,
+            "max": 45.959344
+          },
+          "rss_KiB": [
+            140624,
+            139912,
+            140624,
+            139912
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r32",
+      "sha256": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03342462474433616,
+        "static": 0.04788016319577446,
+        "moving": 0.025131219122097072,
+        "mat1": 0.017708552540468707,
+        "mat2": 0.022407875670388894,
+        "mat3": 0.010081177501246506,
+        "mat4": 0.12768918087085443,
+        "mat5": 0.030268341254563562,
+        "mat6": 0.006968149676134248,
+        "ghost1": 0.0007477591009810939,
+        "reverse1": 0.0002685822135995909,
+        "ghost2": 4.6226833968694125e-05,
+        "reverse2": 0.00014912010806819825,
+        "chroma": 0.009543918593477948,
+        "texture": 0.016356686628390307,
+        "flicker": 0.019454504030977704
+      },
+      "g": 0.32082530854126445,
+      "K": {
+        "all": 1.03348603161131,
+        "static": 0.8622281063317203,
+        "moving": 1.1853256609736118,
+        "mat1": 1.1473998086571793,
+        "mat2": 1.5101087935649125,
+        "mat3": 2.3866182093187316,
+        "mat4": 0.7295178295215738,
+        "mat5": 0.70060905168045,
+        "mat6": 2.3390661929200687
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 6.3375139995000005,
+            "p95": 35.17616414999997,
+            "p99": 56.38861158999996,
+            "max": 113.315357
+          },
+          "rss_KiB": [
+            141700,
+            141136,
+            141700,
+            141136
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 12.578734,
+            "p95": 43.28947924999996,
+            "p99": 76.63923501999997,
+            "max": 201.124535
+          },
+          "rss_KiB": [
+            142248,
+            142140,
+            142248,
+            142140
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 6.2363210015,
+            "p95": 25.739360499999997,
+            "p99": 32.17908724,
+            "max": 45.959344
+          },
+          "rss_KiB": [
+            140624,
+            139912,
+            140624,
+            139912
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r39",
+      "sha256": "9b65f7ad2aa586ab8e7d88373edb5f6eb9fa1aff02a29798fe372386ed991fc8",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.0231673477041816,
+        "static": 0.02361548871539277,
+        "moving": 0.023009111433635536,
+        "mat1": 0.017607774779092835,
+        "mat2": 0.00955535874323852,
+        "mat3": 0.01632224277858589,
+        "mat4": 0.05033131022663294,
+        "mat5": 0.02506943317187623,
+        "mat6": 0.016928032766496424,
+        "ghost1": 0.0016688562967171108,
+        "reverse1": 0.0011973083109456143,
+        "ghost2": 0.0020942415923632636,
+        "reverse2": 0.0009329536645304641,
+        "chroma": 0.004794424069692485,
+        "texture": 0.01358951283862013,
+        "flicker": 0.01769047847019433
+      },
+      "g": 0.05867626733611048,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 6.7456780015,
+            "p95": 19.502321049999964,
+            "p99": 35.06214163999989,
+            "max": 74.152447
+          },
+          "rss_KiB": [
+            140916,
+            140184,
+            140916,
+            140184
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r39",
+      "sha256": "9b65f7ad2aa586ab8e7d88373edb5f6eb9fa1aff02a29798fe372386ed991fc8",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.02325810140495512,
+        "static": 0.023683945909804056,
+        "moving": 0.023129429921235324,
+        "mat1": 0.01777710751695404,
+        "mat2": 0.009564479190627468,
+        "mat3": 0.016418110653456226,
+        "mat4": 0.05037295839613743,
+        "mat5": 0.025124995357656096,
+        "mat6": 0.0169867576582671,
+        "ghost1": 0.001714750418084901,
+        "reverse1": 0.0012166897494262294,
+        "ghost2": 0.0021785987740352824,
+        "reverse2": 0.0009363654177016174,
+        "chroma": 0.005052611701767596,
+        "texture": 0.013631216545068423,
+        "flicker": 0.017795456791322085
+      },
+      "g": 0.05874948078075454,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 6.7456780015,
+            "p95": 19.502321049999964,
+            "p99": 35.06214163999989,
+            "max": 74.152447
+          },
+          "rss_KiB": [
+            140916,
+            140184,
+            140916,
+            140184
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r39",
+      "sha256": "9b65f7ad2aa586ab8e7d88373edb5f6eb9fa1aff02a29798fe372386ed991fc8",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.031612295836315044,
+        "static": 0.04487643863699996,
+        "moving": 0.023859757465223085,
+        "mat1": 0.017398835771166656,
+        "mat2": 0.025735473129055976,
+        "mat3": 0.009883142708594458,
+        "mat4": 0.1097143714510927,
+        "mat5": 0.03193718128745694,
+        "mat6": 0.008600050885638357,
+        "ghost1": 0.001173813864960016,
+        "reverse1": 0.00035461220151588316,
+        "ghost2": 5.934256423681693e-05,
+        "reverse2": 0.00015344911809947885,
+        "chroma": 0.009756122593155916,
+        "texture": 0.015544924739707743,
+        "flicker": 0.019088577248133388
+      },
+      "g": 0.4483796988406842,
+      "K": {
+        "all": 1.1426410145818953,
+        "static": 0.9869417186212835,
+        "moving": 1.2784485846256175,
+        "mat1": 1.162063422743977,
+        "mat2": 1.2437789858554642,
+        "mat3": 2.3793163283887133,
+        "mat4": 1.0248939860441941,
+        "mat5": 0.6144739190594961,
+        "mat6": 2.135987670898505
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 6.7456780015,
+            "p95": 19.502321049999964,
+            "p99": 35.06214163999989,
+            "max": 74.152447
+          },
+          "rss_KiB": [
+            140916,
+            140184,
+            140916,
+            140184
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r39",
+      "sha256": "9b65f7ad2aa586ab8e7d88373edb5f6eb9fa1aff02a29798fe372386ed991fc8",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03173925525146579,
+        "static": 0.045060117347628686,
+        "moving": 0.02397503869131462,
+        "mat1": 0.017523896193610732,
+        "mat2": 0.025712901739963847,
+        "mat3": 0.01008108720911069,
+        "mat4": 0.11004439358769216,
+        "mat5": 0.03198922779475563,
+        "mat6": 0.008761469536845338,
+        "ghost1": 0.0011700891979333976,
+        "reverse1": 0.00035728557386807106,
+        "ghost2": 5.9817856392432745e-05,
+        "reverse2": 0.00015981807791309253,
+        "chroma": 0.009855228025565517,
+        "texture": 0.01570133471998456,
+        "flicker": 0.019343621260155257
+      },
+      "g": 0.44714759322132963,
+      "K": {
+        "all": 1.1374157244200134,
+        "static": 0.9805533559503028,
+        "moving": 1.2743010341582979,
+        "mat1": 1.1619575723462554,
+        "mat2": 1.2451377890295994,
+        "mat3": 2.386670446205319,
+        "mat4": 1.019705166956513,
+        "mat5": 0.6134136684183593,
+        "mat6": 2.1188315792776202
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 6.7456780015,
+            "p95": 19.502321049999964,
+            "p99": 35.06214163999989,
+            "max": 74.152447
+          },
+          "rss_KiB": [
+            140916,
+            140184,
+            140916,
+            140184
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r41",
+      "sha256": "fe99ba33baf68ceee5f2ea4e3b8fb36fbae63c75b28fd735b9bd45fb4422eb24",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.024545932754583364,
+        "static": 0.023775405734339283,
+        "moving": 0.025508490808021658,
+        "mat1": 0.021838848455204837,
+        "mat2": 0.017321314665552593,
+        "mat3": 0.016386592428741208,
+        "mat4": 0.04670979501598939,
+        "mat5": 0.025101848170005627,
+        "mat6": 0.01800862050042722,
+        "ghost1": 0.0027525781243486094,
+        "reverse1": 0.0011074890543893313,
+        "ghost2": 0.003285474523746928,
+        "reverse2": 0.0008225839269261938,
+        "chroma": 0.006022233173938617,
+        "texture": 0.014042156085244182,
+        "flicker": 0.018393034397956802
+      },
+      "g": 0.10413758817401222,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 2.233023,
+            "p95": 14.38180784999999,
+            "p99": 37.56272035999971,
+            "max": 114.971867
+          },
+          "rss_KiB": [
+            155776,
+            155136,
+            155776,
+            155136
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r41",
+      "sha256": "fe99ba33baf68ceee5f2ea4e3b8fb36fbae63c75b28fd735b9bd45fb4422eb24",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.024634796363868464,
+        "static": 0.023857987969311687,
+        "moving": 0.025611254689543325,
+        "mat1": 0.021942625225863148,
+        "mat2": 0.017362804994467136,
+        "mat3": 0.016454628562739188,
+        "mat4": 0.04690907912494352,
+        "mat5": 0.025163363446833974,
+        "mat6": 0.0180364145588995,
+        "ghost1": 0.0029152451391121735,
+        "reverse1": 0.0011603290313477127,
+        "ghost2": 0.00341265818827497,
+        "reverse2": 0.0008539262887740091,
+        "chroma": 0.0062625043272398,
+        "texture": 0.014091971409369653,
+        "flicker": 0.018514516678022598
+      },
+      "g": 0.10525518741444623,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 2.233023,
+            "p95": 14.38180784999999,
+            "p99": 37.56272035999971,
+            "max": 114.971867
+          },
+          "rss_KiB": [
+            155776,
+            155136,
+            155776,
+            155136
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r41",
+      "sha256": "fe99ba33baf68ceee5f2ea4e3b8fb36fbae63c75b28fd735b9bd45fb4422eb24",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.0334328656009516,
+        "static": 0.04795153160999882,
+        "moving": 0.025067923711493245,
+        "mat1": 0.017766057408096527,
+        "mat2": 0.02245797693885415,
+        "mat3": 0.009914416863203518,
+        "mat4": 0.12758050775191812,
+        "mat5": 0.03040680510309445,
+        "mat6": 0.006796926223761926,
+        "ghost1": 0.0006800231191001689,
+        "reverse1": 0.0002537326180710933,
+        "ghost2": 6.422100522461055e-05,
+        "reverse2": 0.00011860170229184287,
+        "chroma": 0.009456019850543763,
+        "texture": 0.016262002277915903,
+        "flicker": 0.019180330056511187
+      },
+      "g": 0.3216480480864341,
+      "K": {
+        "all": 1.0305539730057511,
+        "static": 0.8579895012311461,
+        "moving": 1.1856730571769063,
+        "mat1": 1.133351147768951,
+        "mat2": 1.5064990494230328,
+        "mat3": 2.362076997813429,
+        "mat4": 0.7313239960717335,
+        "mat5": 0.6918491847519611,
+        "mat6": 2.3571940947686363
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 2.233023,
+            "p95": 14.38180784999999,
+            "p99": 37.56272035999971,
+            "max": 114.971867
+          },
+          "rss_KiB": [
+            155776,
+            155136,
+            155776,
+            155136
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r41",
+      "sha256": "fe99ba33baf68ceee5f2ea4e3b8fb36fbae63c75b28fd735b9bd45fb4422eb24",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03346918578341451,
+        "static": 0.04796383827131123,
+        "moving": 0.025153320527953715,
+        "mat1": 0.017839745513276092,
+        "mat2": 0.022499488432958188,
+        "mat3": 0.01013374385509044,
+        "mat4": 0.12769861601652746,
+        "mat5": 0.0303199898275635,
+        "mat6": 0.006912397489345768,
+        "ghost1": 0.0006799902130921389,
+        "reverse1": 0.00026043930504127263,
+        "ghost2": 6.466838499597045e-05,
+        "reverse2": 0.00012077469005446304,
+        "chroma": 0.009551254877524371,
+        "texture": 0.016388463755019622,
+        "flicker": 0.019505683863289644
+      },
+      "g": 0.32127988110245687,
+      "K": {
+        "all": 1.0307381385693146,
+        "static": 0.8587172151147382,
+        "moving": 1.1836248184566092,
+        "mat1": 1.1370569402516528,
+        "mat2": 1.5027640025662254,
+        "mat3": 2.3562068934360543,
+        "mat4": 0.7293626584924632,
+        "mat5": 0.6979920766431725,
+        "mat6": 2.345913025761263
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 2.233023,
+            "p95": 14.38180784999999,
+            "p99": 37.56272035999971,
+            "max": 114.971867
+          },
+          "rss_KiB": [
+            155776,
+            155136,
+            155776,
+            155136
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
+    },
+    {
+      "model": "r42",
+      "sha256": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.023255690792381756,
+        "static": 0.023765410250610894,
+        "moving": 0.02303857785834361,
+        "mat1": 0.017614552551539247,
+        "mat2": 0.009560331812541845,
+        "mat3": 0.016340532107357204,
+        "mat4": 0.050348221416705835,
+        "mat5": 0.02519383482919183,
+        "mat6": 0.01694631970635711,
+        "ghost1": 0.001383930597609754,
+        "reverse1": 0.0011995090838907156,
+        "ghost2": 0.001921239879630914,
+        "reverse2": 0.000901644391669111,
+        "chroma": 0.004814470794006053,
+        "texture": 0.01359186771970411,
+        "flicker": 0.017766297546693455
+      },
+      "g": 0.05865475952830557,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r42",
+      "sha256": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.023351004654759925,
+        "static": 0.023840222352375998,
+        "moving": 0.02316041476437939,
+        "mat1": 0.01778363189941461,
+        "mat2": 0.00956938530726282,
+        "mat3": 0.01643578377430035,
+        "mat4": 0.05038964829537929,
+        "mat5": 0.025256709728015685,
+        "mat6": 0.017004912552514316,
+        "ghost1": 0.001433096950691258,
+        "reverse1": 0.0012206778196237464,
+        "ghost2": 0.002012557804220991,
+        "reverse2": 0.0009064181938659543,
+        "chroma": 0.005075078347424678,
+        "texture": 0.013632551033843122,
+        "flicker": 0.01788066070590145
+      },
+      "g": 0.05872839570506107,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r42",
+      "sha256": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.031583420850922056,
+        "static": 0.044816332009883525,
+        "moving": 0.023854720143001853,
+        "mat1": 0.017366766088767048,
+        "mat2": 0.025727088550944365,
+        "mat3": 0.009883147793277525,
+        "mat4": 0.10956473551598936,
+        "mat5": 0.0319162086693633,
+        "mat6": 0.008598103064822346,
+        "ghost1": 0.0011493665249900913,
+        "reverse1": 0.0001388467966347916,
+        "ghost2": 5.615506412597563e-05,
+        "reverse2": 0.0001452280821212312,
+        "chroma": 0.009749004808025463,
+        "texture": 0.01553110278375896,
+        "flicker": 0.019070726462991246
+      },
+      "g": 0.4490733865423273,
+      "K": {
+        "all": 1.1444187611704206,
+        "static": 0.9894622547203749,
+        "moving": 1.278835402439347,
+        "mat1": 1.164570882672312,
+        "mat2": 1.2444510833245799,
+        "mat3": 2.3793135255461313,
+        "mat4": 1.0273527504478766,
+        "mat5": 0.6155342870355821,
+        "mat6": 2.136226628573567
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r42",
+      "sha256": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.031711316132127056,
+        "static": 0.045001643099089786,
+        "moving": 0.0239702054395234,
+        "mat1": 0.017491543937011345,
+        "mat2": 0.02570425619844144,
+        "mat3": 0.010081097411125145,
+        "mat4": 0.10990268373187428,
+        "mat5": 0.03196828478513956,
+        "mat6": 0.008759216077288471,
+        "ghost1": 0.0011426604443421785,
+        "reverse1": 0.00014636266827362996,
+        "ghost2": 5.6785394421187306e-05,
+        "reverse2": 0.00014950649496882145,
+        "chroma": 0.009848172053456979,
+        "texture": 0.015688015855798217,
+        "flicker": 0.019325615657146373
+      },
+      "g": 0.4478273422034128,
+      "K": {
+        "all": 1.1391386131411532,
+        "static": 0.9830068550872666,
+        "moving": 1.2746729833544352,
+        "mat1": 1.1645081291746353,
+        "mat2": 1.2458309205734115,
+        "mat3": 2.3866645440138687,
+        "mat4": 1.022035736607943,
+        "mat5": 0.6144748271336408,
+        "mat6": 2.119108322877989
+      },
+      "strength_matched": false,
+      "halo": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "lines": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      },
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r43",
+      "sha256": "f8a1a435fe85cd4db999a1af7e7c462542f3c8260d858d8e569ba638777714e0",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.023293198713725927,
+        "static": 0.023887173213624026,
+        "moving": 0.022909005535569443,
+        "mat1": 0.017796695867882247,
+        "mat2": 0.010040478204242231,
+        "mat3": 0.01628188567293374,
+        "mat4": 0.04990343536039078,
+        "mat5": 0.02522776356366965,
+        "mat6": 0.01720792239329348,
+        "ghost1": 0.0018086269120417909,
+        "reverse1": 0.0013380976514421588,
+        "ghost2": 0.0022315595738840064,
+        "reverse2": 0.0009457253975188944,
+        "chroma": 0.004929266936368906,
+        "texture": 0.013647836611901071,
+        "flicker": 0.017952971400925978
+      },
+      "g": 0.062602448572301,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r43",
+      "sha256": "f8a1a435fe85cd4db999a1af7e7c462542f3c8260d858d8e569ba638777714e0",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.02338510521095731,
+        "static": 0.023956991444239184,
+        "moving": 0.02302945413831356,
+        "mat1": 0.017961667686382233,
+        "mat2": 0.010057473282658533,
+        "mat3": 0.01638064152952456,
+        "mat4": 0.049964425090213496,
+        "mat5": 0.025282166861445236,
+        "mat6": 0.017265291680161016,
+        "ghost1": 0.0018615683044528597,
+        "reverse1": 0.001350602788099775,
+        "ghost2": 0.0023143320336464304,
+        "reverse2": 0.0009653327869883102,
+        "chroma": 0.00518570008384434,
+        "texture": 0.013691253005216708,
+        "flicker": 0.018065641181388356
+      },
+      "g": 0.06269727147699908,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r43",
+      "sha256": "f8a1a435fe85cd4db999a1af7e7c462542f3c8260d858d8e569ba638777714e0",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03544862014884362,
+        "static": 0.04605869383873788,
+        "moving": 0.029229311216454876,
+        "mat1": 0.017028812671160295,
+        "mat2": 0.022802075164630453,
+        "mat3": 0.009563539378738432,
+        "mat4": 0.11393674821797074,
+        "mat5": 0.032945648895052665,
+        "mat6": 0.007572484400928047,
+        "ghost1": 0.001157346556552336,
+        "reverse1": 0.000130164759557173,
+        "ghost2": 5.86372342757532e-05,
+        "reverse2": 0.0001357899509816563,
+        "chroma": 0.011121335178474728,
+        "texture": 0.0161530704198646,
+        "flicker": 0.019821587722613734
+      },
+      "g": 0.42463941916358555,
+      "K": {
+        "all": 0.9064499874262799,
+        "static": 0.9373645412403819,
+        "moving": 0.8661185903283426,
+        "mat1": 1.1909947381297392,
+        "mat2": 1.4789165588560884,
+        "mat3": 2.555492072392799,
+        "mat4": 0.955513394502694,
+        "mat5": 0.5634861620117293,
+        "mat6": 2.262049008851159
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r43",
+      "sha256": "f8a1a435fe85cd4db999a1af7e7c462542f3c8260d858d8e569ba638777714e0",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03551984367253301,
+        "static": 0.04622395742721926,
+        "moving": 0.029262271800960478,
+        "mat1": 0.01712857774109734,
+        "mat2": 0.02278778494217801,
+        "mat3": 0.009819381519528637,
+        "mat4": 0.11419160480186945,
+        "mat5": 0.03294612666262786,
+        "mat6": 0.00771895452678289,
+        "ghost1": 0.0011506697101725213,
+        "reverse1": 0.000140795113901302,
+        "ghost2": 5.832263762471195e-05,
+        "reverse2": 0.0001385268118660602,
+        "chroma": 0.011116628917330106,
+        "texture": 0.016333696920614073,
+        "flicker": 0.020166224040667903
+      },
+      "g": 0.423944729903744,
+      "K": {
+        "all": 0.9042826370467051,
+        "static": 0.9317202250903156,
+        "moving": 0.8674151134834425,
+        "mat1": 1.1931233173181715,
+        "mat2": 1.4796506551844224,
+        "mat3": 2.538075552555344,
+        "mat4": 0.9514998573254441,
+        "mat5": 0.5649286802576247,
+        "mat6": 2.2468611045662743
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "r42",
+  "version": 14,
+  "parent": "9b65f7ad2aa586ab8e7d88373edb5f6eb9fa1aff02a29798fe372386ed991fc8",
+  "steps": 0,
+  "sha256": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+  "coefficients_unchanged": true,
+  "constant": 0.12,
+  "source": "bbb31ca50e77ad75c69ae29a8e7f08163e1218ae34338718b7f4fffc4d8f676c"
+}

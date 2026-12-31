@@ -353,7 +353,10 @@ def run(model_path,alpha=None):
     if model.version!=1:
         import contextnet
         files.append(Path(contextnet.__file__))
-    if model.version==13:
+    if model.version==14:
+        import projection
+        files.append(Path(projection.__file__))
+    if model.version in (13,14):
         import frame
         import photometry
         files.extend((Path(frame.__file__),Path(photometry.__file__)))

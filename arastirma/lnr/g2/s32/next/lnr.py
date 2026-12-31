@@ -58,7 +58,7 @@ def tests():
     env=dict(os.environ,PYTHONDONTWRITEBYTECODE='1',PYTHONPATH=os.pathsep.join(map(str,(HERE,HERE.parent,ROOT))))
     results={}
     for package in ('audit','benefit','chroma','controls','domain','field','geometry/tests','high','lightgame',
-                    'light32game','routepick','silver/tests','taa/tests','temporal/tests','win','tests'):
+                    'light32game','light41game','light42game','routepick','silver/tests','taa/tests','temporal/tests','win','tests'):
         folder=HERE/package
         if (folder/'__init__.py').exists():
             parts=[package+'.'+p.stem for p in sorted(folder.glob('test*.py'))]

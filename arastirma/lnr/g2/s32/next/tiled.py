@@ -7,7 +7,7 @@ from train import digest,record
 
 @torch.no_grad()
 def tiled(m,x,step=63,pad=31):
-    if m.version!=13 or pad<30 or step<1:raise ValueError('radius or model')
+    if m.version not in (13,14) or pad<30 or step<1:raise ValueError('radius or model')
     if x.ndim!=4 or x.shape[-1]!=3 or not np.isfinite(x).all() or x.min()<0 or x.max()>1:
         raise ValueError('linear NHWC')
     a=r.tensor(x)

@@ -112,7 +112,7 @@ def run(model_path):
     model_path=Path(model_path)
     digest=sha(model_path)
     model=radiance.load(model_path)
-    if model.version!=13:
+    if model.version not in (13,14):
         raise ValueError("requires global photometry LNG3 v13")
     inputs=dict(cases())
     result={}
