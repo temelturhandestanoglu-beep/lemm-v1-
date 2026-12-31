@@ -1,0 +1,12 @@
+test_geometry_and_errors (test_viewer32.ViewerChecks.test_geometry_and_errors) ... ok
+test_independent_weights_and_sequence (test_viewer32.ViewerChecks.test_independent_weights_and_sequence) ... ok
+test_no_external_or_linked_inputs (test_viewer32.ViewerChecks.test_no_external_or_linked_inputs) ... ok
+test_pixel_aligned_split (test_viewer32.ViewerChecks.test_pixel_aligned_split) ... ok
+test_reject_synthetic_and_exam_references (test_viewer32.ViewerChecks.test_reject_synthetic_and_exam_references) ... ok
+test_score_order_separates_sources (test_viewer32.ViewerChecks.test_score_order_separates_sources) ... ok
+test_smoke_window (test_viewer32.ViewerChecks.test_smoke_window) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 6.000s
+
+OK

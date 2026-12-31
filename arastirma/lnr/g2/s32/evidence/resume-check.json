@@ -1,0 +1,20 @@
+{
+  "l32": {
+    "paused": 3,
+    "steps": 7,
+    "order": "031d569c18b203fc4a3df059a80d9201041c6dbea500bcf90722457265d21888",
+    "final": "31964a9fc697f5a04d533bae47ef0fa8c3586e6cd96dc51b97b3454e0d35e247",
+    "continuous": "31964a9fc697f5a04d533bae47ef0fa8c3586e6cd96dc51b97b3454e0d35e247",
+    "bad_checkpoint": "rejected",
+    "scope": "two training and two dev sequences"
+  },
+  "g32": {
+    "paused": 3,
+    "steps": 7,
+    "order": "031d569c18b203fc4a3df059a80d9201041c6dbea500bcf90722457265d21888",
+    "final": "3d0cd1ac5aba335707fdaec084052c8f81b2d1d5a27bf4f01532252b213b8407",
+    "continuous": "3d0cd1ac5aba335707fdaec084052c8f81b2d1d5a27bf4f01532252b213b8407",
+    "bad_checkpoint": "rejected",
+    "scope": "two training and two dev sequences"
+  }
+}

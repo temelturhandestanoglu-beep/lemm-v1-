@@ -1,0 +1,75 @@
+{
+  "owner": "LNR-S32-local-v1",
+  "spec": {
+    "candidate": {
+      "sha256": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "format": "LNG2-2",
+      "width": 32,
+      "params": 10243,
+      "layout": "OIHW f32le",
+      "layers": [
+        [
+          32,
+          3,
+          3,
+          3
+        ],
+        [
+          32,
+          32,
+          3,
+          3
+        ],
+        [
+          3,
+          32,
+          1,
+          1
+        ]
+      ],
+      "color": "linear Rec.709 [0,1]",
+      "history": false,
+      "input": "RGB sRGB8, before HUD",
+      "precision": "FP32",
+      "activation": "ReLU, ReLU, residual, clamp",
+      "name": "g32",
+      "file": "s32/models/g32.g2",
+      "parent": "070fea7111dce3880a1a153b22f6442929d0fbaf252a2da17de3453b7b17ac41",
+      "source_commit": "35e6dcc54e6c7fce351ffeb5f73f85264edbca5f",
+      "fg": false,
+      "profile": "Original",
+      "toggle": "F3",
+      "default_on": false,
+      "ancestor": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+      "recipe": "7eb980cc4d74449f5132ccf5e204212a7e95d9b22ecf3ac6046829d1d84181ac"
+    },
+    "game": "284c53808bd5fc29bc31f4adc6a55583f58d693f",
+    "source": {
+      "game/bridge.cpp": "d03a327be522ae1bebb2f5673df6374b9878879c636b2f181d9ee697b6c34bd8",
+      "game/target.h": "4dfbf29077294a3cee9e49ecbcf5d7f66d1ed07b5cd9dd96f48e510c76db9197",
+      "game/filter.h": "872fd191d1c763704d5c3193e0c792f8818b24863cad7bd1d8ece299f157bb0d",
+      "game/instrument.py": "5dbd6641d9c18ca070bdc14a9b4fa537ef5d847f651aad28caa9d91deee640cf",
+      "game/blocks.h": "13362396678b025071a3b5833ed28310de9ce1cf076f71cdf7cae71b2c2bb6ac",
+      "game_deps.py": "7514f572e0002888f5a10acb952ded4911ba4b79e8481160a02dcaf5ba18ff52",
+      "game-debian.json": "0b4ddaae6be4c270e7db032316b5d03c2bb4cae75c07e0ba2a08c89eaf0ebfc2",
+      "runtime/cpu.cpp": "d995d408b17252f1b7562f6d162205e4a577cafc78909d489c846033cf37b69d",
+      "runtime/model.h": "483429e992922b0d4f0af549d4f46219c7df665d0fdb7b421c9f3a33726d2744",
+      "bounded.py": "36ae60954bf5fc18a95d044e5203aa00b25db675eedb33833f627d1c3e791743",
+      "installer.py": "4d2126c76e69c2cfe9d9ed9ae9c29d583ea4917cc6b5a6e308fda1d0916798a4",
+      "s32/identity.py": "db1c5a09f918876edae85122dd90b3865ad0a0cfbd861d09930697535804303e",
+      "s32/package32.py": "aa60fc01202deb1efa7370f0271e0772d1dafc15388e48b9f6a590405ea9ddef",
+      "generated_bridge": "eefef29e779f1ff8ce10eff4a1dae4ed133ac86e73638ecd2683a1605195c2b0",
+      "pin": "f70f5201eec8955e8b25488c0d8b595dffd9b89b70a9bb71a8fff8763c577adc"
+    },
+    "shader": "872fd191d1c763704d5c3193e0c792f8818b24863cad7bd1d8ece299f157bb0d",
+    "runtime": "483429e992922b0d4f0af549d4f46219c7df665d0fdb7b421c9f3a33726d2744",
+    "driver_path": "OpenGL 3.3 compatibility",
+    "format": 1
+  },
+  "files": {
+    "cpu": "f9c196a0780bf2a63b8f8f7d237a7bfef7621610e3e2cd682d25ba617a255d2f",
+    "neverball-s32": "a0920a2be96403096ced02c00739e76a96460578485f200a91d5f552bbf445c5",
+    "weights.g2": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe"
+  },
+  "package": "44691c09514f6d4b5d1c46c5af08d8cf51c44991d5bb2d5c0f8f3afcc7d9da0e"
+}
