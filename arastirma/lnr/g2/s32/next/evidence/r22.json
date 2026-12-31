@@ -1,0 +1,64 @@
+{
+  "sha256": "0e9a099f5e758a6bb431a09ce251334c255eddc18fcf9f77a288b167c853cb18",
+  "log": [
+    {
+      "step": 1,
+      "loss": 0.2014884650707245,
+      "components": [
+        0.010416666977107525,
+        0.5223039984703064
+      ]
+    },
+    {
+      "step": 400,
+      "loss": 0.18390130996704102,
+      "components": [
+        0.02083333395421505,
+        0.45401161909103394
+      ]
+    },
+    {
+      "step": 1000,
+      "loss": 0.1683635115623474,
+      "components": [
+        0.02083333395421505,
+        0.35025474429130554
+      ]
+    },
+    {
+      "step": 1800,
+      "loss": 0.1340487003326416,
+      "components": [
+        0.0,
+        0.312940776348114
+      ]
+    },
+    {
+      "step": 2400,
+      "loss": 0.24551673233509064,
+      "components": [
+        0.03125,
+        0.3064001798629761
+      ]
+    }
+  ],
+  "config": {
+    "seed": 391,
+    "tag": "r22",
+    "steps": 2400,
+    "inputs": [
+      "9e222ea67e7c67a1831d43e589cf4e66b4fce575cdc1e7d677ec944f81b2d92a",
+      "54c9767a6fda57db72c600494e4d457aa7c31b45a880c443a5659b98dfdf7c5a",
+      "1a9a6b39db8abc7e8385a4c24927c503c1da89982118bacd72b3edc4414a4152"
+    ],
+    "parent": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+    "source": [
+      "96d5e40c0add63dfce8a607fdc2871afa872051976ffe0cbd0a8a9799e1f9346",
+      "4c6054522af02fac621f66640d8295c3e3461550dc454e32a545f18f1d6da161",
+      "ab1dec02c1a7d48633aace1b8eabbe50b739c432e73b119d27e949f253e4398f",
+      "d85c1ce9466835d550d7f934e45d3bdb9a51eb08c6d9000c0cc510e67e1e0d3f",
+      "05d8efcb9f6778ffab29f157d1cbb25d666f4ee5c303fc86ac1f7b6a75a9ef9b",
+      "d956edb5e27abeb51e08f4cc14a580373ea5da52edad464b85ea29a3bd1abf6e"
+    ]
+  }
+}
