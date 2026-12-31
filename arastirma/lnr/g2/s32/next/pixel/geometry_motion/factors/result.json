@@ -1,0 +1,1313 @@
+{
+ "dev": true,
+ "accepted": false,
+ "model": "9a419b340f7427f0193d4a16d090f858def5fd0f554c892a633baa40a8e413eb",
+ "source": "fe484794cc847871ede93a55382c60528f6e280a59aeb782e5ccb3ab4b918fdc",
+ "gmnet": "3695df40487b59c9865eff74cc7860a2d0d688ab52a93fd1b32272ae2a844b00",
+ "width": 40,
+ "height": 32,
+ "charts": 24,
+ "saturation": [
+  {
+   "height": 32,
+   "px_per_frame": 4.0,
+   "vertical": [
+    0.96875,
+    1.0,
+    1.0
+   ],
+   "equal_after": true,
+   "equal_before": false
+  },
+  {
+   "height": 1080,
+   "px_per_frame": 24.0,
+   "vertical": [
+    0.9947916865348816,
+    1.0,
+    1.0
+   ],
+   "equal_after": true,
+   "equal_before": false
+  },
+  {
+   "height": 1440,
+   "px_per_frame": 32.0,
+   "vertical": [
+    0.99609375,
+    1.0,
+    1.0
+   ],
+   "equal_after": true,
+   "equal_before": false
+  }
+ ],
+ "pairs": {
+  "flat-step": {
+   "observed": [
+    "d",
+    "prev",
+    "z"
+   ],
+   "changed_geo": [
+    0,
+    1
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.00025455286959186196,
+     "peak": 0.01908499002456665,
+     "correction": 0.00025455286959186196,
+     "pixels": 32,
+     "correction_pixels": 32,
+     "code_pixels": 22
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0014000408118590713,
+     "peak": 0.01908499002456665,
+     "correction": 0.0014000408118590713,
+     "pixels": 32,
+     "correction_pixels": 32,
+     "code_pixels": 22
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.00025009328965097666,
+     "peak": 0.01962137222290039,
+     "correction": 0.00025009328965097666,
+     "pixels": 22,
+     "correction_pixels": 22,
+     "code_pixels": 22
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0013755131512880325,
+     "peak": 0.01962137222290039,
+     "correction": 0.0013755131512880325,
+     "pixels": 22,
+     "correction_pixels": 22,
+     "code_pixels": 22
+    }
+   }
+  },
+  "flat-tint": {
+   "observed": [
+    "x"
+   ],
+   "changed_geo": [],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.08791029453277588,
+     "y": 0.09103532135486603,
+     "peak": 0.4262361526489258,
+     "correction": 0.005614518187940121,
+     "pixels": 345,
+     "correction_pixels": 345,
+     "code_pixels": 297
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.08552777767181396,
+     "y": 0.08789986371994019,
+     "peak": 0.4034673869609833,
+     "correction": 0.004573130514472723,
+     "pixels": 63,
+     "correction_pixels": 63,
+     "code_pixels": 54
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.08794920891523361,
+     "y": 0.0911029577255249,
+     "peak": 0.43273165822029114,
+     "correction": 0.00567425275221467,
+     "pixels": 299,
+     "correction_pixels": 299,
+     "code_pixels": 299
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.08547300100326538,
+     "y": 0.08784512430429459,
+     "peak": 0.40600019693374634,
+     "correction": 0.004700298886746168,
+     "pixels": 55,
+     "correction_pixels": 55,
+     "code_pixels": 55
+    }
+   }
+  },
+  "tint-both": {
+   "observed": [
+    "d",
+    "prev",
+    "z"
+   ],
+   "changed_geo": [
+    0,
+    1
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.00024420852423645556,
+     "peak": 0.01896846294403076,
+     "correction": 0.00024420852423645556,
+     "pixels": 32,
+     "correction_pixels": 32,
+     "code_pixels": 23
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0013431468978524208,
+     "peak": 0.01896846294403076,
+     "correction": 0.0013431468978524208,
+     "pixels": 32,
+     "correction_pixels": 32,
+     "code_pixels": 23
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.00022703928698319942,
+     "peak": 0.019748926162719727,
+     "correction": 0.00022703928698319942,
+     "pixels": 22,
+     "correction_pixels": 22,
+     "code_pixels": 22
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0012487160274758935,
+     "peak": 0.019748926162719727,
+     "correction": 0.0012487160274758935,
+     "pixels": 22,
+     "correction_pixels": 22,
+     "code_pixels": 22
+    }
+   }
+  },
+  "step-both": {
+   "observed": [
+    "x"
+   ],
+   "changed_geo": [],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.08791029453277588,
+     "y": 0.09103262424468994,
+     "peak": 0.4262361526489258,
+     "correction": 0.005632217042148113,
+     "pixels": 345,
+     "correction_pixels": 345,
+     "code_pixels": 297
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.08552777767181396,
+     "y": 0.08788498491048813,
+     "peak": 0.40739503502845764,
+     "correction": 0.004670474678277969,
+     "pixels": 63,
+     "correction_pixels": 63,
+     "code_pixels": 54
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.08794920891523361,
+     "y": 0.09112031012773514,
+     "peak": 0.43273165822029114,
+     "correction": 0.005691359285265207,
+     "pixels": 301,
+     "correction_pixels": 301,
+     "code_pixels": 301
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.08547300100326538,
+     "y": 0.08794057369232178,
+     "peak": 0.40945467352867126,
+     "correction": 0.004794387612491846,
+     "pixels": 57,
+     "correction_pixels": 57,
+     "code_pixels": 57
+    }
+   }
+  },
+  "both-zero_unknown": {
+   "observed": [
+    "v",
+    "z"
+   ],
+   "changed_geo": [
+    8,
+    9
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0013654760550707579,
+     "peak": 0.017178237438201904,
+     "correction": 0.0013654760550707579,
+     "pixels": 352,
+     "correction_pixels": 352,
+     "code_pixels": 229
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0018669833661988378,
+     "peak": 0.006656944751739502,
+     "correction": 0.0018669833661988378,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 48
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0012936817947775126,
+     "peak": 0.020261526107788086,
+     "correction": 0.0012936817947775126,
+     "pixels": 223,
+     "correction_pixels": 223,
+     "code_pixels": 223
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.001751488191075623,
+     "peak": 0.010725051164627075,
+     "correction": 0.001751488191075623,
+     "pixels": 46,
+     "correction_pixels": 46,
+     "code_pixels": 46
+    }
+   }
+  },
+  "both-prev_unknown": {
+   "observed": [
+    "prev"
+   ],
+   "changed_geo": [
+    9
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0008724695071578026,
+     "peak": 0.01119297742843628,
+     "correction": 0.0008724695071578026,
+     "pixels": 352,
+     "correction_pixels": 352,
+     "code_pixels": 155
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.001879697316326201,
+     "peak": 0.007544606924057007,
+     "correction": 0.001879697316326201,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 42
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0007757893181405962,
+     "peak": 0.013464808464050293,
+     "correction": 0.0007757893181405962,
+     "pixels": 129,
+     "correction_pixels": 129,
+     "code_pixels": 129
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0018097655847668648,
+     "peak": 0.012868881225585938,
+     "correction": 0.0018097655847668648,
+     "pixels": 41,
+     "correction_pixels": 41,
+     "code_pixels": 41
+    }
+   }
+  },
+  "prev_unknown-zero_unknown": {
+   "observed": [
+    "v",
+    "prev",
+    "z"
+   ],
+   "changed_geo": [
+    8
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.000946128333453089,
+     "peak": 0.007113516330718994,
+     "correction": 0.000946128333453089,
+     "pixels": 352,
+     "correction_pixels": 352,
+     "code_pixels": 180
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0012916243867948651,
+     "peak": 0.007113516330718994,
+     "correction": 0.0012916243867948651,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 41
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0009560241596773267,
+     "peak": 0.012868881225585938,
+     "correction": 0.0009560241596773267,
+     "pixels": 178,
+     "correction_pixels": 178,
+     "code_pixels": 178
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.00121737748850137,
+     "peak": 0.012868881225585938,
+     "correction": 0.00121737748850137,
+     "pixels": 38,
+     "correction_pixels": 38,
+     "code_pixels": 38
+    }
+   }
+  },
+  "both-same": {
+   "observed": [
+    "v"
+   ],
+   "changed_geo": [
+    5
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.000389904307667166,
+     "peak": 0.0015107393264770508,
+     "correction": 0.000389904307667166,
+     "pixels": 352,
+     "correction_pixels": 352,
+     "code_pixels": 90
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0004208069003652781,
+     "peak": 0.0012362003326416016,
+     "correction": 0.0004208069003652781,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 20
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0003754769859369844,
+     "peak": 0.007538020610809326,
+     "correction": 0.0003754769859369844,
+     "pixels": 88,
+     "correction_pixels": 88,
+     "code_pixels": 88
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0004919785424135625,
+     "peak": 0.006625533103942871,
+     "correction": 0.0004919785424135625,
+     "pixels": 20,
+     "correction_pixels": 20,
+     "code_pixels": 20
+    }
+   }
+  },
+  "sheet-same": {
+   "observed": [
+    "d",
+    "prev",
+    "z"
+   ],
+   "changed_geo": [
+    0,
+    1
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0002806051343213767,
+     "peak": 0.02000218629837036,
+     "correction": 0.0002806051343213767,
+     "pixels": 32,
+     "correction_pixels": 32,
+     "code_pixels": 24
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0015433281660079956,
+     "peak": 0.02000218629837036,
+     "correction": 0.0015433281660079956,
+     "pixels": 32,
+     "correction_pixels": 32,
+     "code_pixels": 24
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0002869461022783071,
+     "peak": 0.025907278060913086,
+     "correction": 0.0002869461022783071,
+     "pixels": 25,
+     "correction_pixels": 25,
+     "code_pixels": 25
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0015782035188749433,
+     "peak": 0.025907278060913086,
+     "correction": 0.0015782035188749433,
+     "pixels": 25,
+     "correction_pixels": 25,
+     "code_pixels": 25
+    }
+   }
+  },
+  "sheet-opposed_flat": {
+   "observed": [
+    "v"
+   ],
+   "changed_geo": [
+    5,
+    6
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0003749221796169877,
+     "peak": 0.006051242351531982,
+     "correction": 0.0003749221796169877,
+     "pixels": 192,
+     "correction_pixels": 192,
+     "code_pixels": 81
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0006298701046034694,
+     "peak": 0.006051242351531982,
+     "correction": 0.0006298701046034694,
+     "pixels": 48,
+     "correction_pixels": 48,
+     "code_pixels": 21
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0003821743302978575,
+     "peak": 0.007538020610809326,
+     "correction": 0.0003821743302978575,
+     "pixels": 85,
+     "correction_pixels": 85,
+     "code_pixels": 85
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0007080161012709141,
+     "peak": 0.006625533103942871,
+     "correction": 0.0007080161012709141,
+     "pixels": 25,
+     "correction_pixels": 25,
+     "code_pixels": 25
+    }
+   }
+  },
+  "same-opposed": {
+   "observed": [
+    "v"
+   ],
+   "changed_geo": [
+    5,
+    6
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.00043014847324229777,
+     "peak": 0.005251586437225342,
+     "correction": 0.00043014847324229777,
+     "pixels": 192,
+     "correction_pixels": 192,
+     "code_pixels": 92
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0009336143848486245,
+     "peak": 0.005251586437225342,
+     "correction": 0.0009336143848486245,
+     "pixels": 48,
+     "correction_pixels": 48,
+     "code_pixels": 32
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.00041360012255609035,
+     "peak": 0.007538020610809326,
+     "correction": 0.00041360012255609035,
+     "pixels": 94,
+     "correction_pixels": 94,
+     "code_pixels": 94
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0008808578713797033,
+     "peak": 0.006656527519226074,
+     "correction": 0.0008808578713797033,
+     "pixels": 34,
+     "correction_pixels": 34,
+     "code_pixels": 34
+    }
+   }
+  },
+  "both-speed0.125": {
+   "observed": [
+    "v"
+   ],
+   "changed_geo": [
+    5,
+    6
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 3.798967009061016e-05,
+     "peak": 0.0006647706031799316,
+     "correction": 3.798967009061016e-05,
+     "pixels": 352,
+     "correction_pixels": 352,
+     "code_pixels": 12
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.00010766849300125614,
+     "peak": 0.0006647706031799316,
+     "correction": 0.00010766849300125614,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 7
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 4.6349199692485854e-05,
+     "peak": 0.005953580141067505,
+     "correction": 4.6349199692485854e-05,
+     "pixels": 11,
+     "correction_pixels": 11,
+     "code_pixels": 11
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.00016690076154191047,
+     "peak": 0.005953580141067505,
+     "correction": 0.00016690076154191047,
+     "pixels": 7,
+     "correction_pixels": 7,
+     "code_pixels": 7
+    }
+   }
+  },
+  "speed0.125-speed1": {
+   "observed": [
+    "v"
+   ],
+   "changed_geo": [
+    5,
+    6
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.00026187257026322186,
+     "peak": 0.004653632640838623,
+     "correction": 0.00026187257026322186,
+     "pixels": 352,
+     "correction_pixels": 352,
+     "code_pixels": 44
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0007408563396893442,
+     "peak": 0.004653632640838623,
+     "correction": 0.0007408563396893442,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 19
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.00026366644306108356,
+     "peak": 0.006656527519226074,
+     "correction": 0.00026366644306108356,
+     "pixels": 55,
+     "correction_pixels": 55,
+     "code_pixels": 55
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0007838809979148209,
+     "peak": 0.006656527519226074,
+     "correction": 0.0007838809979148209,
+     "pixels": 26,
+     "correction_pixels": 26,
+     "code_pixels": 26
+    }
+   }
+  },
+  "speed1-opposed": {
+   "observed": [
+    "v"
+   ],
+   "changed_geo": [
+    5
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0001799066230887547,
+     "peak": 0.0011868476867675781,
+     "correction": 0.0001799066230887547,
+     "pixels": 352,
+     "correction_pixels": 352,
+     "code_pixels": 43
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0001880736817838624,
+     "peak": 0.0006181001663208008,
+     "correction": 0.0001880736817838624,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 6
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.00015412905486300588,
+     "peak": 0.006625533103942871,
+     "correction": 0.00015412905486300588,
+     "pixels": 37,
+     "correction_pixels": 37,
+     "code_pixels": 37
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 2.274801954627037e-05,
+     "peak": 0.004367619752883911,
+     "correction": 2.274801954627037e-05,
+     "pixels": 1,
+     "correction_pixels": 1,
+     "code_pixels": 1
+    }
+   }
+  },
+  "opposed-speed4": {
+   "observed": [
+    "v"
+   ],
+   "changed_geo": [
+    5
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.000366425869287923,
+     "peak": 0.002027273178100586,
+     "correction": 0.000366425869287923,
+     "pixels": 352,
+     "correction_pixels": 352,
+     "code_pixels": 72
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0003805240849032998,
+     "peak": 0.0014739930629730225,
+     "correction": 0.0003805240849032998,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 18
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.00041088080615736544,
+     "peak": 0.007582247257232666,
+     "correction": 0.00041088080615736544,
+     "pixels": 88,
+     "correction_pixels": 88,
+     "code_pixels": 88
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.00044351970427669585,
+     "peak": 0.006711006164550781,
+     "correction": 0.00044351970427669585,
+     "pixels": 18,
+     "correction_pixels": 18,
+     "code_pixels": 18
+    }
+   }
+  },
+  "speed4-speed8": {
+   "observed": [
+    "v"
+   ],
+   "changed_geo": [],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0,
+     "peak": 0.0,
+     "correction": 0.0,
+     "pixels": 0,
+     "correction_pixels": 0,
+     "code_pixels": 0
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0,
+     "peak": 0.0,
+     "correction": 0.0,
+     "pixels": 0,
+     "correction_pixels": 0,
+     "code_pixels": 0
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0,
+     "peak": 0.0,
+     "correction": 0.0,
+     "pixels": 0,
+     "correction_pixels": 0,
+     "code_pixels": 0
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0,
+     "peak": 0.0,
+     "correction": 0.0,
+     "pixels": 0,
+     "correction_pixels": 0,
+     "code_pixels": 0
+    }
+   }
+  },
+  "opposed-scale0.01": {
+   "observed": [
+    "d",
+    "prev",
+    "z"
+   ],
+   "changed_geo": [],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0,
+     "peak": 0.0,
+     "correction": 0.0,
+     "pixels": 0,
+     "correction_pixels": 0,
+     "code_pixels": 0
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0,
+     "peak": 0.0,
+     "correction": 0.0,
+     "pixels": 0,
+     "correction_pixels": 0,
+     "code_pixels": 0
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0,
+     "peak": 0.0,
+     "correction": 0.0,
+     "pixels": 0,
+     "correction_pixels": 0,
+     "code_pixels": 0
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0,
+     "peak": 0.0,
+     "correction": 0.0,
+     "pixels": 0,
+     "correction_pixels": 0,
+     "code_pixels": 0
+    }
+   }
+  },
+  "opposed-scale100": {
+   "observed": [
+    "d",
+    "prev",
+    "z"
+   ],
+   "changed_geo": [],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0,
+     "peak": 0.0,
+     "correction": 0.0,
+     "pixels": 0,
+     "correction_pixels": 0,
+     "code_pixels": 0
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0,
+     "peak": 0.0,
+     "correction": 0.0,
+     "pixels": 0,
+     "correction_pixels": 0,
+     "code_pixels": 0
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0,
+     "peak": 0.0,
+     "correction": 0.0,
+     "pixels": 0,
+     "correction_pixels": 0,
+     "code_pixels": 0
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0,
+     "peak": 0.0,
+     "correction": 0.0,
+     "pixels": 0,
+     "correction_pixels": 0,
+     "code_pixels": 0
+    }
+   }
+  },
+  "near1-near0.01": {
+   "observed": [
+    "d",
+    "prev",
+    "z"
+   ],
+   "changed_geo": [
+    9,
+    10
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.00027386212605051696,
+     "peak": 0.00936657190322876,
+     "correction": 0.00027386212605051696,
+     "pixels": 176,
+     "correction_pixels": 176,
+     "code_pixels": 46
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.00040704928687773645,
+     "peak": 0.003679722547531128,
+     "correction": 0.00040704928687773645,
+     "pixels": 32,
+     "correction_pixels": 32,
+     "code_pixels": 12
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0002242526679765433,
+     "peak": 0.013464808464050293,
+     "correction": 0.0002242526679765433,
+     "pixels": 36,
+     "correction_pixels": 36,
+     "code_pixels": 36
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.00038037411286495626,
+     "peak": 0.006540417671203613,
+     "correction": 0.00038037411286495626,
+     "pixels": 11,
+     "correction_pixels": 11,
+     "code_pixels": 11
+    }
+   }
+  },
+  "both-fov52": {
+   "observed": [
+    "v"
+   ],
+   "changed_geo": [
+    4,
+    5,
+    6
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0015629250556230545,
+     "peak": 0.016618728637695312,
+     "correction": 0.0015629250556230545,
+     "pixels": 352,
+     "correction_pixels": 352,
+     "code_pixels": 204
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0006721836398355663,
+     "peak": 0.0029159188270568848,
+     "correction": 0.0006721836398355663,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 27
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0015485376352444291,
+     "peak": 0.019748926162719727,
+     "correction": 0.0015485376352444291,
+     "pixels": 193,
+     "correction_pixels": 193,
+     "code_pixels": 193
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0007591517642140388,
+     "peak": 0.006625533103942871,
+     "correction": 0.0007591517642140388,
+     "pixels": 29,
+     "correction_pixels": 29,
+     "code_pixels": 29
+    }
+   }
+  },
+  "both-fov105": {
+   "observed": [
+    "v"
+   ],
+   "changed_geo": [
+    4,
+    5,
+    6,
+    9,
+    10
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0007622890989296138,
+     "peak": 0.008774816989898682,
+     "correction": 0.0007622890989296138,
+     "pixels": 352,
+     "correction_pixels": 352,
+     "code_pixels": 138
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.00045848640729673207,
+     "peak": 0.002926737070083618,
+     "correction": 0.00045848640729673207,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 21
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0007495351019315422,
+     "peak": 0.013464808464050293,
+     "correction": 0.0007495351019315422,
+     "pixels": 140,
+     "correction_pixels": 140,
+     "code_pixels": 140
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0004402092017699033,
+     "peak": 0.006413280963897705,
+     "correction": 0.0004402092017699033,
+     "pixels": 17,
+     "correction_pixels": 17,
+     "code_pixels": 17
+    }
+   }
+  },
+  "flat-pan": {
+   "observed": [
+    "v"
+   ],
+   "changed_geo": [
+    4
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.000500285706948489,
+     "peak": 0.003908395767211914,
+     "correction": 0.000500285706948489,
+     "pixels": 352,
+     "correction_pixels": 352,
+     "code_pixels": 85
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.00045518120168708265,
+     "peak": 0.003590881824493408,
+     "correction": 0.00045518120168708265,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 16
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.0005246147629804909,
+     "peak": 0.006753802299499512,
+     "correction": 0.0005246147629804909,
+     "pixels": 97,
+     "correction_pixels": 97,
+     "code_pixels": 97
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.00032431259751319885,
+     "peak": 0.006625533103942871,
+     "correction": 0.00032431259751319885,
+     "pixels": 12,
+     "correction_pixels": 12,
+     "code_pixels": 12
+    }
+   }
+  },
+  "shadow_before-shadow_now": {
+   "observed": [
+    "x"
+   ],
+   "changed_geo": [],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.05909888446331024,
+     "y": 0.05755903199315071,
+     "peak": 0.35558435320854187,
+     "correction": 0.0023070850875228643,
+     "pixels": 324,
+     "correction_pixels": 324,
+     "code_pixels": 161
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.2149701863527298,
+     "y": 0.20898951590061188,
+     "peak": 0.35054686665534973,
+     "correction": 0.006073241587728262,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 64
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.05912964418530464,
+     "y": 0.05766313523054123,
+     "peak": 0.3576047718524933,
+     "correction": 0.0024387515150010586,
+     "pixels": 162,
+     "correction_pixels": 162,
+     "code_pixels": 162
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.2150011658668518,
+     "y": 0.20912384986877441,
+     "peak": 0.35495591163635254,
+     "correction": 0.006421214435249567,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 64
+    }
+   }
+  },
+  "shadow_now-shadow_flow": {
+   "observed": [
+    "v"
+   ],
+   "changed_geo": [
+    4
+   ],
+   "fp32": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.003977013286203146,
+     "peak": 0.017988860607147217,
+     "correction": 0.003977013286203146,
+     "pixels": 352,
+     "correction_pixels": 352,
+     "code_pixels": 342
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.0039810920134186745,
+     "peak": 0.01557844877243042,
+     "correction": 0.0039810920134186745,
+     "pixels": 64,
+     "correction_pixels": 64,
+     "code_pixels": 64
+    }
+   },
+   "srgb8": {
+    "core": {
+     "n": 352,
+     "x": 0.0,
+     "y": 0.003927664365619421,
+     "peak": 0.020004749298095703,
+     "correction": 0.003927664365619421,
+     "pixels": 331,
+     "correction_pixels": 331,
+     "code_pixels": 331
+    },
+    "seam": {
+     "n": 64,
+     "x": 0.0,
+     "y": 0.003743913723155856,
+     "peak": 0.012426644563674927,
+     "correction": 0.003743913723155856,
+     "pixels": 61,
+     "correction_pixels": 61,
+     "code_pixels": 61
+    }
+   }
+  }
+ }
+}

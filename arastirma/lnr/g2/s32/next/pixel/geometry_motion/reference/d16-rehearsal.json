@@ -1,0 +1,204 @@
+{
+  "accepted": false,
+  "split": "dev",
+  "synthetic_transport": {
+    "synthetic": true,
+    "measured": 0,
+    "rejected_as_silver": true,
+    "duplicate_rejected": true,
+    "independent_processes": true,
+    "frames": 6,
+    "steady": 3,
+    "cuts": [
+      0,
+      4
+    ],
+    "transfers": {
+      "fp32": {
+        "valid": 768,
+        "rounding": 0.0,
+        "runners": [
+          "S32",
+          "G32",
+          "R42",
+          "R50",
+          "R52",
+          "P07m",
+          "P20",
+          "Y",
+          "R2"
+        ],
+        "groups": {
+          "all": 768,
+          "static": 384,
+          "moving": 384,
+          "clean": 704,
+          "defect": 64
+        }
+      },
+      "srgb8": {
+        "valid": 768,
+        "rounding": 0.0,
+        "runners": [
+          "S32",
+          "G32",
+          "R42",
+          "R50",
+          "R52",
+          "P07m",
+          "P20",
+          "Y",
+          "R2"
+        ],
+        "groups": {
+          "all": 768,
+          "static": 384,
+          "moving": 384,
+          "clean": 704,
+          "defect": 64
+        }
+      }
+    },
+    "support_d_world_object": [
+      768,
+      384,
+      384
+    ],
+    "model": "9a419b340f7427f0193d4a16d090f858def5fd0f554c892a633baa40a8e413eb",
+    "closer": "ÖLÇÜLMEDİ",
+    "appearance": "ÖLÇÜLMEDİ"
+  },
+  "open_replay": {
+    "open_development": true,
+    "capture": "Neverball-D00",
+    "offline_model": "9a419b340f7427f0193d4a16d090f858def5fd0f554c892a633baa40a8e413eb",
+    "independent_reference": false,
+    "paired_sessions": 0,
+    "closer": "ÖLÇÜLMEDİ",
+    "appearance": "ÖLÇÜLMEDİ",
+    "rows": [
+      {
+        "frame": 33,
+        "phase": "startup",
+        "valid_D": 23466,
+        "world": 0,
+        "object": 0,
+        "changed": null,
+        "landmarks": 0
+      },
+      {
+        "frame": 34,
+        "phase": "steady",
+        "valid_D": 22898,
+        "world": 20942,
+        "object": 1956,
+        "changed": 49528,
+        "landmarks": 64
+      },
+      {
+        "frame": 35,
+        "phase": "steady",
+        "valid_D": 19335,
+        "world": 17425,
+        "object": 1910,
+        "changed": 47997,
+        "landmarks": 64
+      }
+    ]
+  },
+  "windows_build": {
+    "abi": {
+      "MochizukiNrApi.h": "695469158d158addec477514ca0b7fbb3ed52e6058cde622d1d602414075c3eb",
+      "MochizukiNrControls.h": "77b0fcc9dd1a380ccc7c97c18c2fbf1891382db42d6d9c3eec55899c95fe7292"
+    },
+    "source": "0d7d71478ec0f630a39cd49393750c28678ea65f4de47cf47aeeed9896a7f2ba",
+    "zig": "7f9e3a661e909d5188d1b8b14f082b98a19c323a30d43bfdd1b2893ed37273e0",
+    "recorder_sha256": "7fefacf4749247928dbdc028820e55b599acba23b7dd9fb6ee79382617d9282e",
+    "bytes": 9216,
+    "windows_run": false
+  },
+  "independent_projection_anchors": [
+    0,
+    64,
+    64
+  ],
+  "licensed_sessions": 0,
+  "observed": {
+    "os": "Linux",
+    "windows_x64": false,
+    "contracts": [
+      "LNR-R1",
+      "LNR-DV1"
+    ],
+    "licensed": {
+      "MochizukiNrRuntime.dll": false,
+      "lnr_capture.dll": true,
+      "dlssnr-amd/dlssnr.bin": false,
+      "dlssnr-amd/aco/optimized": false
+    },
+    "capture_process": "record.py",
+    "accepted_sessions": 0,
+    "closer": "ÖLÇÜLMEDİ",
+    "appearance": "ÖLÇÜLMEDİ",
+    "measured": 0,
+    "requirement": "Two authorized, independent LNR-R1 sessions per family"
+  },
+  "perspective": {
+    "static": {
+      "flow": [
+        0.0,
+        0.0
+      ],
+      "error": 0.0,
+      "naive_error": 0.0
+    },
+    "actor": {
+      "flow": [
+        -48.378947368421336,
+        -27.21315789473681
+      ],
+      "error": 3.595093471822542e-13,
+      "naive_error": 2.6128753927703334e-13
+    },
+    "camera": {
+      "flow": [
+        48.37894736842122,
+        27.213157894736696
+      ],
+      "error": 2.5421149729252077e-13,
+      "naive_error": 2.802818659591256e-13
+    },
+    "together": {
+      "flow": [
+        0.0,
+        0.0
+      ],
+      "error": 0.0,
+      "naive_error": 0.0
+    },
+    "opposed": {
+      "flow": [
+        -96.75789473684199,
+        -54.42631578947362
+      ],
+      "error": 2.2737367544323206e-13,
+      "naive_error": 2.31335954426011e-13
+    },
+    "spin": {
+      "flow": [
+        0.9630518166828779,
+        -2.9607830938878124
+      ],
+      "error": 1.1368683772161603e-13,
+      "naive_error": 1.92397261757586e-13
+    },
+    "dolly": {
+      "flow": [
+        1.687595358090448,
+        -1.392205231882599
+      ],
+      "error": 1.6077746776921858e-13,
+      "naive_error": 8.730074955300262
+    }
+  }
+}

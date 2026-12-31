@@ -1,0 +1,128 @@
+{
+  "accepted": false,
+  "split": "dev",
+  "synthetic_transport": {
+    "synthetic": true,
+    "measured": 0,
+    "rejected_as_silver": true,
+    "duplicate_rejected": true,
+    "independent_processes": true,
+    "frames": 6,
+    "steady": 3,
+    "cuts": [
+      0,
+      4
+    ],
+    "transfers": {
+      "fp32": {
+        "valid": 768,
+        "rounding": 0.0,
+        "runners": [
+          "S32",
+          "G32",
+          "R42",
+          "R50",
+          "R52",
+          "P07m",
+          "P20",
+          "Y",
+          "R2"
+        ],
+        "groups": {
+          "all": 768,
+          "static": 384,
+          "moving": 384,
+          "clean": 704,
+          "defect": 64
+        }
+      },
+      "srgb8": {
+        "valid": 768,
+        "rounding": 0.0,
+        "runners": [
+          "S32",
+          "G32",
+          "R42",
+          "R50",
+          "R52",
+          "P07m",
+          "P20",
+          "Y",
+          "R2"
+        ],
+        "groups": {
+          "all": 768,
+          "static": 384,
+          "moving": 384,
+          "clean": 704,
+          "defect": 64
+        }
+      }
+    },
+    "support_d_world_object": [
+      768,
+      384,
+      384
+    ],
+    "model": "47420425f88f98f872dca764e3923299b2c67206dcfce6eca1b0ab7a0be87866",
+    "closer": "ÖLÇÜLMEDİ",
+    "appearance": "ÖLÇÜLMEDİ"
+  },
+  "open_replay": {
+    "open_development": true,
+    "capture": "Neverball-D00",
+    "offline_model": "47420425f88f98f872dca764e3923299b2c67206dcfce6eca1b0ab7a0be87866",
+    "independent_reference": false,
+    "paired_sessions": 0,
+    "closer": "ÖLÇÜLMEDİ",
+    "appearance": "ÖLÇÜLMEDİ",
+    "rows": [
+      {
+        "frame": 33,
+        "phase": "startup",
+        "valid_D": 23466,
+        "world": 0,
+        "object": 0,
+        "changed": 0
+      },
+      {
+        "frame": 34,
+        "phase": "steady",
+        "valid_D": 22898,
+        "world": 20942,
+        "object": 1956,
+        "changed": 52330
+      },
+      {
+        "frame": 35,
+        "phase": "steady",
+        "valid_D": 19335,
+        "world": 17425,
+        "object": 1910,
+        "changed": 50743
+      }
+    ]
+  },
+  "windows_build": {
+    "abi": {
+      "MochizukiNrApi.h": "695469158d158addec477514ca0b7fbb3ed52e6058cde622d1d602414075c3eb",
+      "MochizukiNrControls.h": "77b0fcc9dd1a380ccc7c97c18c2fbf1891382db42d6d9c3eec55899c95fe7292"
+    },
+    "source": "0d7d71478ec0f630a39cd49393750c28678ea65f4de47cf47aeeed9896a7f2ba",
+    "zig": "7f9e3a661e909d5188d1b8b14f082b98a19c323a30d43bfdd1b2893ed37273e0",
+    "recorder_sha256": "7fefacf4749247928dbdc028820e55b599acba23b7dd9fb6ee79382617d9282e",
+    "bytes": 9216,
+    "windows_run": false
+  },
+  "independent_projection_anchors": [
+    0,
+    64,
+    64
+  ],
+  "licensed_sessions": 0,
+  "observed": {
+    "platform": "Linux",
+    "native_windows": false,
+    "licensed_runtime": false
+  }
+}
