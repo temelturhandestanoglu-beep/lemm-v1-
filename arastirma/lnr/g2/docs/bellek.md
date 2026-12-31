@@ -8,3 +8,23 @@
 - [Kısa tekrar](../evidence/bounded-short.json) aynı G2-F ağı, rota 4, 180 etkin saniye, 7.746 sunum, 3.569 işlenmiş, 3.971 kapalı ve 206 geçiş. 9 açma veya kapama, 13 yeniden giriş ve iki çözünürlük değişimi. Hata ve atlama sıfır. Yeni bölümde yeniden başlatma geçti. Son dakika RSS farkı −988 KiB. Yeni süreçte 120. saniyede 113.140, 180. saniyede 112.368 KiB. İlk uzun oturumun aynı zaman işaretlerinde 114.040 ve 113.720 KiB. İlk üç dakikadaki fark tek başına uzun büyüme eğilimini ölçmez.
 
 Bu çözüm tanının satır saklama maliyetini sınırlar. Oyunun bütün belleğine, VRAM'e veya başka bir sürücünün davranışına sınır getirmez.
+
+## 30 dakikalık tekrar
+
+[İkinci uzun koşu](../evidence/bounded-30.json) 1.801,001 etkin saniye, 98.571 sıra numaralı satır, sabit 393.216 bayt kayıt alanı. İlk 30 dakikalık çalışmanın modeli korundu. Yeni tanı ikilisi `f880b022d9b9de3bd40f6bcb1a791fd4940cc3cbbdf600038c319ca8496d2a6c`. Kayıtlar oyun kapandıktan sonra yeniden okunup istatistiklerle karşılaştırıldı. Satır kaybı, bildirilen GL hatası ve etkin işlem atlaması sıfır.
+
+|Ölçüm|İlk F|Sınırlı kayıt|
+|---|---:|---:|
+|Oynanış sunumları|73.137|96.671|
+|İşlenen|30.069|40.563|
+|Kapalı|43.068|56.108|
+|Geçiş sunumları|1.503|1.900|
+|Açma veya kapama|91|91|
+|Yeniden giriş|129|129|
+|Boyut değişimi|2|2|
+|Başlangıç RSS, KiB|111.668|112.388|
+|Ortanca RSS, KiB|117.130|114.824|
+|Tepe RSS, KiB|120.588|115.852|
+|Son RSS, KiB|120.588|114.672|
+
+Açık 901,073 saniye, kapalı 899,928 saniye. Oynanış bölümü easy, yeniden açılan bölüm fence. Yeni oturumda 64 ekran örneği, üç durum değişimi, kapalı ve sunum farkları sıfır. Başlangıçtan kapanışa kadar RSS farkı +2.284 KiB, ilk oturumda +8.920 KiB. Son 60 saniyenin ilk ve son satırı arasındaki fark −4 KiB. Dakikalık anlık örneklerde artış ve düşüşler var. Oturum süreleri eşleşse de arka plan yükü ve kare sayıları aynı değildi. Satır sayısıyla büyüyen tanı vektörü kaldırıldı. Bütün süreç belleğinin veya başka sürücülerin uzun süreli davranışı hakkında kesin hüküm çıkmaz.
