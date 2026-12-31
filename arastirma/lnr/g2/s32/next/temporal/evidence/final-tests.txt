@@ -1,0 +1,20 @@
+test_frame_effect (test_frame.CropStudy.test_frame_effect) ... ok
+test_identical (test_frame.CropStudy.test_identical) ... ok
+test_thresholds (test_frame.CropStudy.test_thresholds) ... ok
+test_equal_inputs (test_stage.Stage.test_equal_inputs) ... ok
+test_missing_support (test_stage.Stage.test_missing_support) ... ok
+test_wrong_output (test_stage.Stage.test_wrong_output) ... ok
+test_centred_recovery_and_censored_departure (test_surface.Surface.test_centred_recovery_and_censored_departure) ... ok
+test_changed_light_and_history (test_surface.Surface.test_changed_light_and_history) ... ok
+test_cuts_restarts_depth_and_unavailable (test_surface.Surface.test_cuts_restarts_depth_and_unavailable) ... ok
+test_forward_backward (test_surface.Surface.test_forward_backward) ... ok
+test_late_jump_and_interpolation (test_surface.Surface.test_late_jump_and_interpolation) ... ok
+test_motion_fade_detection (test_surface.Surface.test_motion_fade_detection) ... ok
+test_spatial (test_surface.Surface.test_spatial) ... ok
+test_surface_support (test_surface.Surface.test_surface_support) ... ok
+test_two_signs_and_censor (test_surface.Surface.test_two_signs_and_censor) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.765s
+
+OK

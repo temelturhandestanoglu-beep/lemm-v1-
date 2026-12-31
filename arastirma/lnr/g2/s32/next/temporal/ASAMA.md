@@ -1,0 +1,3 @@
+# Renk etkisinin katman denetimi
+
+Yaş tanısındaki her ailenin 10. karesinde o an açılan yüzeyi seç. Güncel örtücü rengi ile tam tersinin, ayrıca 31 pikselden uzak aynı arka planın farklarını ayrı ölç. FP32 ve sRGB8 yollarında X, varsa yerel renk ve çevre öznitelikleri, ilk iki gizli katman, ham artık, sınırlı çıktı ve gösterimde en büyük mutlak kanal farkını sakla. Tüm ağırlıklar sabit. Birleştirme katsayısı görüntü genelinden gelen ağlarda aynı kareye ait ilk katsayıyı iki yolda birden kullanarak uzak etkisini ayır. Ölçüm yolunun özgün çıkarımı 1e−6 toleransla doğrulaması gerekir. Gizli kanal büyüklükleri aynı birimde değildir ve bu ölçüm yeni bir seçim eşiği getirmez.
