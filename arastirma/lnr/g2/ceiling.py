@@ -81,7 +81,9 @@ def run(root,w):
         per_level[name]={k:float(np.mean([r[k] for r in rows])) for k in rows[0] if k!='n'}
         per_level[name]['n']=sum(r['n'] for r in rows)
         print(name,flush=True)
-    if len(per_level)!=8:raise ValueError('insufficient')
+    if len(per_level)!=8:
+        # An excluded scene must never be replaced by the separate repeat.
+        return dict(width=w,summary=None,levels=per_level,reason='insufficient support')
     s={k:float(np.mean([v[k] for v in per_level.values()])) for k in next(iter(per_level.values()))}
     s['n']=sum(v['n'] for v in per_level.values())
     for key in ('live','ideal','relaxed','quantized'):
