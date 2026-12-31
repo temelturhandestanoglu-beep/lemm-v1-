@@ -1,0 +1,65 @@
+{
+  "model": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+  "input": "e09c82b87b3787f29b727ea6d56a576cde2f15064a9dd05f478a5bf5e946dd40",
+  "repeats": 96,
+  "cpu": {
+    "first": {
+      "p99": 1.1920928955078125e-07,
+      "max": 4.76837158203125e-07,
+      "passed": true
+    },
+    "second": {
+      "p99": 8.195638656616211e-08,
+      "max": 2.682209014892578e-07,
+      "passed": true
+    },
+    "residual": {
+      "p99": 2.7939677238464355e-08,
+      "max": 7.078051567077637e-08,
+      "passed": true
+    },
+    "final": {
+      "p99": 5.960464477539063e-08,
+      "max": 5.960464477539063e-08,
+      "passed": true
+    },
+    "repeat": {
+      "p99": 5.960464477539063e-08,
+      "max": 5.960464477539063e-08,
+      "passed": true
+    },
+    "screen": 0,
+    "passed": true
+  },
+  "vk": {
+    "first": {
+      "p99": 1.1920928955078125e-07,
+      "max": 9.5367431640625e-07,
+      "passed": true
+    },
+    "second": {
+      "p99": 8.940696716308594e-08,
+      "max": 3.8743019104003906e-07,
+      "passed": true
+    },
+    "residual": {
+      "p99": 2.60770320892334e-08,
+      "max": 6.05359673500061e-08,
+      "passed": true
+    },
+    "final": {
+      "p99": 5.960464477539063e-08,
+      "max": 5.960464477539063e-08,
+      "passed": true
+    },
+    "repeat": {
+      "p99": 5.960464477539063e-08,
+      "max": 5.960464477539063e-08,
+      "passed": true
+    },
+    "screen": 0,
+    "passed": true,
+    "device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "shader": "9cdcf97f1909de645abf8b9eb5336670a7bffa60dec9a4e72cd28eae31e59ea3"
+  }
+}

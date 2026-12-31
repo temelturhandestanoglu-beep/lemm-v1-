@@ -1,0 +1,3 @@
+# R33 ve R34 • ortak ölçer
+
+R31 ve R32'de oyuna geçiş düzeldi, ray2 eşparlaklıklı renklere duyarlılık arttı. Bu sorunu sınamak için R25 ölçerini tek eğitimde eşparlaklıklı nesneler, ikizler ve rastgele renkli örtülerle destekleyip R17 ve R25'in sabit uzmanlarının önüne koyacağız. R33 ve R34 aynı ölçeri paylaşacak. R31 ve R32 aynen kalır. 391, 2400 Adam adımı. Her adım sırasıyla ray2, Light32, field ve kendi retro örneklerimizden 14, 8, 4, 6 kare. İlk üçü eğitim kümesi. Film hedefli retro örneklere 0,18 ağırlık. Diğer karelerde özgün, ikiz, maskede eşparlak renk ve rasgele örtünün sınıfını koru. Önceki üç geliştirme kümesi ve aynı 12 açık oturum karesiyle değerlendir. Açık oyun değerlendirmesi eğitime veri sağlamaz. Deneme geliştirmedir.

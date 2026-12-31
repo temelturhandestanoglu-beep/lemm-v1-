@@ -1,0 +1,5 @@
+# Işık karşılaştırması için ön kayıt
+
+Açık geliştirme ölçümüdür. Yeni eğitim, seçim veya kabul oyu yoktur. Neverball map-easy/easy, fence ve maze, rota 2, 320×180, 18, 34 ve 52. oynanış kareleri. X ışık 1 kapalı. D kapalı eş boy, L kapalı her eksende iki kat, N doğal iki ışık eş boy, T ve U doğal iki ışık her eksende iki kat, E geri kapalı eş boy, B dönüşte arka tampon. Y değiştirilmemiş R32. Fizik ilerlemeden HUD öncesinde al. X/D/E/B, T/U, kamera ve tik eşliğini denetle. Işık değişimi N−X ve T−L. Doğrusal RGB ortalama mutlak hatayı N, T ve L'ye karşı hesapla. Ayrıca T−L mutlak en büyük bileşeni en az 0,01 ve L−X ile T−N en büyük mutlak bileşenleri en çok 0,01 olan aydınlanan iç bölgeyi raporla. X, S32, G32 ve R32, aynı tam kare. Oyun içi Y ile CPU R32 renk farkı kontrolü. Önce kare sonra bölüm eşit ağırlıklı. Başarısız satırlar saklanır.
+
+Bu tekrar R32 içindir. Önceki R17 tanısıyla doğrudan kıyas için aynı tam karelerde CPU R17 ayrıca ölçülür. Her FBO için arka tamponun alfa bitleriyle eşleşme ve X/D/E/B ile T/U için tam RGBA eşliği zorunlu. Önceki çalışmanın ek ölçütü, hem N=X hem T=L olan yerlerde ağın etkinliğini araştırmak için burada baştan belirlendi.

@@ -1,0 +1,3 @@
+# R31, R32 • alan tanıma müdahalesi
+
+Varsayım, tek kare renk dağılımı ölçeri sentetik retro renkli yüzeylerin iki kodlamasını görürse önceki ışık sınıflarını koruyarak bu alanı film uzmanına atayabilir. R31 R17'den, R32 R25'ten başlar. İki uzman sabit. Yalnız ölçer, 391 ve eşlenik 2400 Adam adımı. Her adım 18 ray2, 8 Light32, 6 field ve 16 özgün sentetik yüzey karesi, her kareden 384 renk. Sırasıyla direct, film, film, film sınıfları. İlk üçü yalnız eski eğitim bölümlerinden. Geliştirmede sınıf sapması ve nesne eşparlaklık tepkisi, açık oyun karelerinde kapı ve Taa MAE değerlendirilir. Oyunun görüntüleri, dosyaları ve ölçümleri eğitimde kullanılmaz. Oyun tanısı geliştirmedir. Kör küme açılmaz.

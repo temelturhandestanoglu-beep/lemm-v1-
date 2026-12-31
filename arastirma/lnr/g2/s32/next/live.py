@@ -126,12 +126,14 @@ def stock(model):
 def cycle(model,out,mode='all'):
     if out.exists():raise FileExistsError(out)
     with c.exclusive(timeout=180):
+        fresh=not c.integrity(model)[0].exists()
         home,rec=c.install(model)
         data=dict(model=c.sha(model),package=rec['package'],binary=rec['files']['neverball'])
         if mode=='negative':
             data['negative']=negative(model)
         elif mode in ('all','play'):
-            if mode=='all':
+            if mode=='all' and fresh:data['start']=dict(absent=True)
+            if mode=='all' and not fresh:
                 data['start']=c.rollback(model)
                 home,rec=c.install(model)
                 data.update(package=rec['package'],binary=rec['files']['neverball'])
