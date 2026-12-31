@@ -100,6 +100,11 @@ def run(offline=False):
     audit={k:checkpoint(v) for k,v in state['checkpoints'].items()}
     result=dict(branch=info,checkpoints=audit,ready=files,stage=state['stage'],next=state['next'])
     if verification.get('changes'):raise ValueError('review pending research changes')
+    if state.get('pending'):
+        result['status']=state['stage']
+        result['found']={k:dict(present=(ROOT/k).is_dir(),measured=len(list((ROOT/k).glob('**/measure.json'))),
+                                  stats=len(list((ROOT/k).glob('**/stats.json')))) for k in state['pending']}
+        return result
     if not hardware.render_nodes() or not os.environ.get('DISPLAY'):
         result['status']='ENGELLİ — oyun kabulü tamamlanmadı'
         return result
