@@ -1,0 +1,155 @@
+{
+  "pause": true,
+  "scope": "resize only, no timing, no reference",
+  "status": {
+    "counts": {
+      "present": 136,
+      "transition": 64,
+      "on": 54,
+      "off": 18,
+      "missed": 0,
+      "toggles": 3,
+      "reentries": 2,
+      "resizes": 2
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      320,
+      180
+    ],
+    "tick": 565,
+    "inputs": 19,
+    "x_range": 1.7445365787,
+    "z_range": 1.9121939540000001,
+    "init_ms": 13670.9,
+    "errors": 0,
+    "rss_KiB": [
+      204732,
+      204732,
+      216140,
+      216140
+    ],
+    "minute_rss_KiB": [],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 10.156262294000001,
+      "frames": 72,
+      "unique": 69,
+      "fps": 6.793837929999407,
+      "swaps_per_s": 7.089222187825468,
+      "frame_ms": {
+        "n": 72,
+        "p50": 78.997366,
+        "p95": 213.06635965000012,
+        "p99": 1342.2514715700217,
+        "max": 3825.860676
+      },
+      "over": 64,
+      "clusters": 3,
+      "longest": 39,
+      "stage_ms": {
+        "cpu": {
+          "n": 72,
+          "p50": 9.527764499500002,
+          "p95": 43.6010623,
+          "p99": 160.79394879000188,
+          "max": 373.108906
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "warmup": {
+      "seconds": 10.156262294000001,
+      "frames": 72,
+      "unique": 69,
+      "fps": 6.793837929999407,
+      "swaps_per_s": 7.089222187825468,
+      "frame_ms": {
+        "n": 72,
+        "p50": 78.997366,
+        "p95": 213.06635965000012,
+        "p99": 1342.2514715700217,
+        "max": 3825.860676
+      },
+      "over": 64,
+      "clusters": 3,
+      "longest": 39,
+      "stage_ms": {
+        "cpu": {
+          "n": 72,
+          "p50": 9.527764499500002,
+          "p95": 43.6010623,
+          "p99": 160.79394879000188,
+          "max": 373.108906
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "steady": {
+      "seconds": 0.0,
+      "frames": 0,
+      "unique": 0,
+      "fps": null,
+      "swaps_per_s": null,
+      "frame_ms": null,
+      "over": 0,
+      "clusters": 0,
+      "longest": 0,
+      "stage_ms": {
+        "cpu": null,
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "trace_sha": "33e3b8c28cc2a59f3087f71c4b6dea59b24e60a94233262f79ccfc419a22770f",
+    "run": {
+      "route": 3,
+      "level": "map-easy/easy",
+      "seconds": 8,
+      "minimum": 72,
+      "width": 320,
+      "height": 180,
+      "key": "F3",
+      "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "binary": "a0920a2be96403096ced02c00739e76a96460578485f200a91d5f552bbf445c5",
+      "capture": true,
+      "utc": "20261231T132102Z"
+    }
+  },
+  "identity": {
+    "package": "44691c09514f6d4b5d1c46c5af08d8cf51c44991d5bb2d5c0f8f3afcc7d9da0e",
+    "selected": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "installed": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "loaded": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "evaluated": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "limits": "limits 8 8 32"
+  },
+  "size": [
+    1920,
+    1080
+  ],
+  "frames": [
+    {
+      "frame": 64,
+      "tick": 56,
+      "hashes": {
+        "X": "d99727b8207ac023d669d2ba9f17ff14f84613db1974c96d9cef1c71a4a212ed",
+        "Y": "fb0852ac71abe7d5357fb6f18e2b94f574d894a24926e68008eaf5985458270d",
+        "Z": "4ef04f358d59bc6f4d219ec6fd90478f6abe7892ace52b5ac479ff113a8c62e2",
+        "P": "4ef04f358d59bc6f4d219ec6fd90478f6abe7892ace52b5ac479ff113a8c62e2"
+      },
+      "visible": 1345643,
+      "expected_max": 1,
+      "screen_max": 0,
+      "valid": true
+    }
+  ],
+  "observed": true,
+  "restored": true
+}

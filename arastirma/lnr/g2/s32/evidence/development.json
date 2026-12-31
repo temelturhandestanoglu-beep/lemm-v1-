@@ -1,0 +1,1342 @@
+{
+  "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+  "scope": "dev",
+  "input": "175df20a63d90bd44f193ffb1fed6c2c2318da71fc7d39d21a640e9c81627790",
+  "domains": {
+    "fp32": {
+      "absolute": {
+        "A1": {
+          "mean": 0.04397608401637861,
+          "p95": 0.07341560791120923,
+          "maximum": 0.07572405583663523,
+          "minimum": 0.012149983422050809,
+          "worst": "chandelier-0",
+          "ci": [
+            0.028425645691338982,
+            0.059524852806587474
+          ],
+          "families": 8
+        },
+        "F": {
+          "mean": 0.021066548970608927,
+          "p95": 0.036740543628603524,
+          "maximum": 0.03696989683301085,
+          "minimum": 0.007395319673897084,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013858528046602325,
+            0.028875403826823805
+          ],
+          "families": 8
+        },
+        "classic": {
+          "mean": 0.029445928632972275,
+          "p95": 0.049327715498967854,
+          "maximum": 0.05030799950283243,
+          "minimum": 0.01123554182438424,
+          "worst": "chandelier-0",
+          "ci": [
+            0.020081397629203357,
+            0.0392246640165333
+          ],
+          "families": 8
+        },
+        "color": {
+          "mean": 0.025066048738227556,
+          "p95": 0.035709799579286015,
+          "maximum": 0.035728854493052985,
+          "minimum": 0.01902275671465252,
+          "worst": "scaffold-0",
+          "ci": [
+            0.020894416498215468,
+            0.03002574598166979
+          ],
+          "families": 8
+        },
+        "e32": {
+          "mean": 0.02103768557933925,
+          "p95": 0.03708990038271352,
+          "maximum": 0.03744976221286406,
+          "minimum": 0.007128297922505319,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013716678235750384,
+            0.029019821203011775
+          ],
+          "families": 8
+        },
+        "fresh": {
+          "mean": 0.019696987076607567,
+          "p95": 0.03376275173761934,
+          "maximum": 0.03439792244437048,
+          "minimum": 0.007895968899785933,
+          "worst": "chandelier-0",
+          "ci": [
+            0.01338406490480116,
+            0.026653515370865886
+          ],
+          "families": 8
+        },
+        "g32": {
+          "mean": 0.02093439126592123,
+          "p95": 0.036763073590625264,
+          "maximum": 0.03717165478968758,
+          "minimum": 0.0073601067606004125,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013735444250749877,
+            0.028739859054622955
+          ],
+          "families": 8
+        },
+        "identity": {
+          "mean": 0.02119077703519783,
+          "p95": 0.037312146189549325,
+          "maximum": 0.03753021688841122,
+          "minimum": 0.007167664908341698,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013832203465569598,
+            0.029254036203843026
+          ],
+          "families": 8
+        },
+        "l32": {
+          "mean": 0.020183682026472576,
+          "p95": 0.03449794362267087,
+          "maximum": 0.034952620757417896,
+          "minimum": 0.008253495457736222,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013767900977225741,
+            0.027249459368527282
+          ],
+          "families": 8
+        },
+        "n32": {
+          "mean": 0.04217093895219994,
+          "p95": 0.0863193875168897,
+          "maximum": 0.09264075732028693,
+          "minimum": 0.011056469174929438,
+          "worst": "cart-0",
+          "ci": [
+            0.02481175512108255,
+            0.06184418158431206
+          ],
+          "families": 8
+        },
+        "p32": {
+          "mean": 0.021098352578412284,
+          "p95": 0.03719232369429351,
+          "maximum": 0.037418153577734675,
+          "minimum": 0.007139521290792137,
+          "worst": "chandelier-0",
+          "ci": [
+            0.01377952248673584,
+            0.029131593316178976
+          ],
+          "families": 8
+        },
+        "pixel": {
+          "mean": 0.02100348851975265,
+          "p95": 0.0362053670402565,
+          "maximum": 0.03651594142577107,
+          "minimum": 0.008383247719153643,
+          "worst": "chandelier-0",
+          "ci": [
+            0.014218622362100655,
+            0.028476981842612884
+          ],
+          "families": 8
+        },
+        "pruned": {
+          "mean": 0.021135706930860674,
+          "p95": 0.037151540910932236,
+          "maximum": 0.03737262163632865,
+          "minimum": 0.007153566079699978,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013824452051679169,
+            0.029147158440653544
+          ],
+          "families": 8
+        },
+        "random": {
+          "mean": 0.02250676899086652,
+          "p95": 0.038390908667748865,
+          "maximum": 0.03853152097039516,
+          "minimum": 0.008827687007615704,
+          "worst": "chandelier-0",
+          "ci": [
+            0.015265692396073727,
+            0.030441516563129656
+          ],
+          "families": 8
+        },
+        "raw": {
+          "mean": 0.02119077703519783,
+          "p95": 0.037312146189549325,
+          "maximum": 0.03753021688841122,
+          "minimum": 0.007167664908341698,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013832203465569598,
+            0.029254036203843026
+          ],
+          "families": 8
+        },
+        "refit": {
+          "mean": 0.0205356335668262,
+          "p95": 0.035172157334189165,
+          "maximum": 0.035582710091428604,
+          "minimum": 0.008631399503406984,
+          "worst": "chandelier-0",
+          "ci": [
+            0.014037847583315742,
+            0.027718765390285862
+          ],
+          "families": 8
+        },
+        "s32": {
+          "mean": 0.05545564010761134,
+          "p95": 0.10265703930083733,
+          "maximum": 0.10310401361311407,
+          "minimum": 0.012687823436769849,
+          "worst": "chandelier-0",
+          "ci": [
+            0.03428698406367544,
+            0.07823003970571535
+          ],
+          "families": 8
+        },
+        "student8": {
+          "mean": 0.02111796361016554,
+          "p95": 0.03717384418711976,
+          "maximum": 0.03739011164900658,
+          "minimum": 0.007138062621876143,
+          "worst": "chandelier-0",
+          "ci": [
+            0.01379716912785094,
+            0.029142300787518435
+          ],
+          "families": 8
+        },
+        "u32": {
+          "mean": 0.020328588484451914,
+          "p95": 0.03473577948843376,
+          "maximum": 0.035183681581261166,
+          "minimum": 0.008515346371640729,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013909995749809872,
+            0.027417751051079915
+          ],
+          "families": 8
+        }
+      },
+      "comparisons": {
+        "A1": {
+          "metric": "mae",
+          "other": "A1",
+          "difference": {
+            "mean": -0.023041692750457383,
+            "p95": -0.004543512546576792,
+            "maximum": -0.004410854946260236,
+            "minimum": -0.038552401046947654,
+            "worst": "clock-0",
+            "ci": [
+              -0.030890186831999164,
+              -0.01472108745494383
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": true,
+          "protection": "GEÇTİ"
+        },
+        "F": {
+          "metric": "mae",
+          "other": "F",
+          "difference": {
+            "mean": -0.0001321577046876982,
+            "p95": 0.00015540799516062425,
+            "maximum": 0.00020175795667672775,
+            "minimum": -0.0003820749338766735,
+            "worst": "chandelier-0",
+            "ci": [
+              -0.0002631517931503097,
+              3.8305741744045505e-06
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "classic": {
+          "metric": "mae",
+          "other": "classic",
+          "difference": {
+            "mean": -0.008511537367051045,
+            "p95": -0.0036114166516298587,
+            "maximum": -0.0034692528912392603,
+            "minimum": -0.01313634471314485,
+            "worst": "clock-0",
+            "ci": [
+              -0.010642558675993606,
+              -0.006280572630299035
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": true,
+          "protection": "GEÇTİ"
+        },
+        "color": {
+          "metric": "mae",
+          "other": "color",
+          "difference": {
+            "mean": -0.0041316574723063255,
+            "p95": 0.0010696067945680798,
+            "maximum": 0.0014972429073973614,
+            "minimum": -0.01249612203049461,
+            "worst": "chandelier-0",
+            "ci": [
+              -0.007711844284805715,
+              -0.0009012990239058726
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "KALDI"
+        },
+        "e32": {
+          "metric": "mae",
+          "other": "e32",
+          "difference": {
+            "mean": -0.00010329431341801949,
+            "p95": 0.00021847214199164838,
+            "maximum": 0.00023180883809509334,
+            "minimum": -0.0004173056200672681,
+            "worst": "bridge-0",
+            "ci": [
+              -0.0002531054166850196,
+              5.285595135605755e-05
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "fresh": {
+          "metric": "mae",
+          "other": "fresh",
+          "difference": {
+            "mean": 0.0012374041893136655,
+            "p95": 0.003194541431024914,
+            "maximum": 0.00342113093871374,
+            "minimum": -0.0005358621391855205,
+            "worst": "scaffold-0",
+            "ci": [
+              0.00038223627757978456,
+              0.0021646342828771856
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "KALDI"
+        },
+        "identity": {
+          "metric": "mae",
+          "other": "identity",
+          "difference": {
+            "mean": -0.00025638576927660144,
+            "p95": 0.00013863901934147742,
+            "maximum": 0.00019244185225871478,
+            "minimum": -0.0009028778135819829,
+            "worst": "bridge-0",
+            "ci": [
+              -0.000496671268606511,
+              -4.020714133705968e-05
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "l32": {
+          "metric": "mae",
+          "other": "l32",
+          "difference": {
+            "mean": 0.0007507092394486532,
+            "p95": 0.002304640769969867,
+            "maximum": 0.0023507367056545825,
+            "minimum": -0.0008933886971358093,
+            "worst": "scaffold-0",
+            "ci": [
+              -2.0013726482455687e-06,
+              0.0015171153835166942
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "KALDI"
+        },
+        "n32": {
+          "metric": "mae",
+          "other": "n32",
+          "difference": {
+            "mean": -0.02123654768627871,
+            "p95": -0.004875127024227918,
+            "maximum": -0.003696362414329026,
+            "minimum": -0.0656580886038946,
+            "worst": "bridge-0",
+            "ci": [
+              -0.03578160185851382,
+              -0.009775077889227147
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": true,
+          "protection": "GEÇTİ"
+        },
+        "p32": {
+          "metric": "mae",
+          "other": "p32",
+          "difference": {
+            "mean": -0.0001639613124910541,
+            "p95": 0.00016974586013249676,
+            "maximum": 0.00022058546980827532,
+            "minimum": -0.0007686454041075236,
+            "worst": "bridge-0",
+            "ci": [
+              -0.0003869125137868556,
+              2.2060662804832844e-05
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "pixel": {
+          "metric": "mae",
+          "other": "pixel",
+          "difference": {
+            "mean": -6.909725383142328e-05,
+            "p95": 0.0005577065503687607,
+            "maximum": 0.0006557133639165103,
+            "minimum": -0.0011237832626279608,
+            "worst": "chandelier-0",
+            "ci": [
+              -0.0005151535712597433,
+              0.00032363508129345034
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "pruned": {
+          "metric": "mae",
+          "other": "pruned",
+          "difference": {
+            "mean": -0.00020131566493944257,
+            "p95": 0.00015593761555052134,
+            "maximum": 0.00020654068090043484,
+            "minimum": -0.0007366824856864934,
+            "worst": "bridge-0",
+            "ci": [
+              -0.00041539141971676615,
+              -8.867339194857352e-06
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "random": {
+          "metric": "mae",
+          "other": "random",
+          "difference": {
+            "mean": -0.00157237772494529,
+            "p95": -0.0012600405938602106,
+            "maximum": -0.001206288354788549,
+            "minimum": -0.0021254915990390547,
+            "worst": "forge-0",
+            "ci": [
+              -0.0017628034775416148,
+              -0.001410202486172523
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": true,
+          "protection": "GEÇTİ"
+        },
+        "raw": {
+          "metric": "mae",
+          "other": "raw",
+          "difference": {
+            "mean": -0.00025638576927660144,
+            "p95": 0.00013863901934147742,
+            "maximum": 0.00019244185225871478,
+            "minimum": -0.0009028778135819829,
+            "worst": "bridge-0",
+            "ci": [
+              -0.000496671268606511,
+              -4.020714133705968e-05
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "refit": {
+          "metric": "mae",
+          "other": "refit",
+          "difference": {
+            "mean": 0.000398757699095028,
+            "p95": 0.0015926061634450657,
+            "maximum": 0.0015945777216221924,
+            "minimum": -0.0012712927428065717,
+            "worst": "scaffold-0",
+            "ci": [
+              -0.0002922707529963243,
+              0.0010528857732198219
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "KALDI"
+        },
+        "s32": {
+          "metric": "mae",
+          "other": "s32",
+          "difference": {
+            "mean": -0.03452124884169012,
+            "p95": -0.00694158954015375,
+            "maximum": -0.005327716676169436,
+            "minimum": -0.07484427543307393,
+            "worst": "bridge-0",
+            "ci": [
+              -0.05109534565489167,
+              -0.01940862136686155
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": true,
+          "protection": "GEÇTİ"
+        },
+        "student8": {
+          "metric": "mae",
+          "other": "student8",
+          "difference": {
+            "mean": -0.00018357234424431124,
+            "p95": 0.0001651460578635903,
+            "maximum": 0.00022204413872426929,
+            "minimum": -0.0007679246798204184,
+            "worst": "bridge-0",
+            "ci": [
+              -0.0004024944389630126,
+              4.148484082331223e-06
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "u32": {
+          "metric": "mae",
+          "other": "u32",
+          "difference": {
+            "mean": 0.0006058027814693165,
+            "p95": 0.002060997725418731,
+            "maximum": 0.002100318619183826,
+            "minimum": -0.0011552396110403162,
+            "worst": "scaffold-0",
+            "ci": [
+              -0.00015916007122657261,
+              0.001361335597038933
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "KALDI"
+        }
+      },
+      "failed": {
+        "raw": [
+          "static_protect",
+          "moving_protect",
+          "mat6_mae",
+          "ghost1_area",
+          "ghost1_p95",
+          "reverse1_area",
+          "reverse1_p95",
+          "ghost2_area",
+          "reverse2_area",
+          "ghost3_6_area",
+          "reverse3_6_area"
+        ],
+        "s32": [
+          "ghost1_area",
+          "ghost2_area"
+        ],
+        "refit": [
+          "mae",
+          "texture",
+          "shadow",
+          "dark_flicker",
+          "static_mae",
+          "moving_mae",
+          "new_mae",
+          "contrast_mae",
+          "physical_shadow",
+          "contact_mae",
+          "mat1_mae",
+          "mat1_texture",
+          "mat1_gradient",
+          "mat2_texture",
+          "mat2_gradient",
+          "mat3_mae",
+          "mat3_gradient",
+          "mat4_mae",
+          "mat4_texture",
+          "mat4_flicker",
+          "mat4_gradient",
+          "mat5_mae",
+          "mat5_texture",
+          "mat6_mae",
+          "mat6_texture",
+          "mat6_flicker",
+          "mat6_gradient",
+          "ghost1_area",
+          "reverse1_area",
+          "reverse1_p95",
+          "background1",
+          "ghost2_area",
+          "reverse2_area",
+          "background2",
+          "ghost3_6_area",
+          "reverse3_6_area",
+          "background3_6"
+        ],
+        "pixel": [
+          "shadow",
+          "contrast_mae",
+          "physical_shadow",
+          "contact_mae",
+          "mat4_mae",
+          "mat5_mae",
+          "mat6_mae",
+          "mat6_gradient",
+          "ghost1_area",
+          "ghost1_p95",
+          "reverse1_area",
+          "reverse1_p95",
+          "ghost2_area",
+          "reverse2_area",
+          "ghost3_6_area",
+          "reverse3_6_area"
+        ],
+        "n32": [
+          "ghost1_area",
+          "reverse1_area",
+          "reverse1_p95",
+          "ghost2_area"
+        ]
+      },
+      "unsupported": {
+        "raw": [],
+        "s32": [],
+        "refit": [],
+        "pixel": [],
+        "n32": []
+      }
+    },
+    "srgb8": {
+      "absolute": {
+        "A1": {
+          "mean": 0.04397031243734997,
+          "p95": 0.0733479094654768,
+          "maximum": 0.0756372254689876,
+          "minimum": 0.01212118103536624,
+          "worst": "chandelier-0",
+          "ci": [
+            0.02840610837163415,
+            0.05947990622818715
+          ],
+          "families": 8
+        },
+        "F": {
+          "mean": 0.021128786080579567,
+          "p95": 0.036791467435315514,
+          "maximum": 0.03702116504215989,
+          "minimum": 0.007466939669551091,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013942414438295752,
+            0.02893665792170418
+          ],
+          "families": 8
+        },
+        "classic": {
+          "mean": 0.029443942281717036,
+          "p95": 0.0493197673077299,
+          "maximum": 0.05028796554230949,
+          "minimum": 0.01120738127546799,
+          "worst": "chandelier-0",
+          "ci": [
+            0.02005879134459808,
+            0.03921269179645284
+          ],
+          "families": 8
+        },
+        "color": {
+          "mean": 0.02506770509133057,
+          "p95": 0.03565875420145894,
+          "maximum": 0.03566316867246392,
+          "minimum": 0.019040779400662577,
+          "worst": "chandelier-0",
+          "ci": [
+            0.020902375944392707,
+            0.030037476259269006
+          ],
+          "families": 8
+        },
+        "e32": {
+          "mean": 0.021127510055006477,
+          "p95": 0.03715798229011386,
+          "maximum": 0.037514811270729226,
+          "minimum": 0.007241834356293487,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013830056988732103,
+            0.029104580741837634
+          ],
+          "families": 8
+        },
+        "fresh": {
+          "mean": 0.019786048464910683,
+          "p95": 0.03386815899820673,
+          "maximum": 0.034515745381369534,
+          "minimum": 0.007969551734779187,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013461976673645364,
+            0.026744492002540934
+          ],
+          "families": 8
+        },
+        "g32": {
+          "mean": 0.021027283652093477,
+          "p95": 0.03682996928954646,
+          "maximum": 0.03723319368373645,
+          "minimum": 0.007446284387123692,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013836222586820913,
+            0.02881331443828211
+          ],
+          "families": 8
+        },
+        "identity": {
+          "mean": 0.021263550073752947,
+          "p95": 0.03736762690124747,
+          "maximum": 0.03758236928786952,
+          "minimum": 0.0072507431813391325,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013909696192797843,
+            0.029324116001195732
+          ],
+          "families": 8
+        },
+        "l32": {
+          "mean": 0.02027809096602028,
+          "p95": 0.034644940827686245,
+          "maximum": 0.035119942979096375,
+          "minimum": 0.00830377022454235,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013837910496149151,
+            0.02736686117193399
+          ],
+          "families": 8
+        },
+        "n32": {
+          "mean": 0.04221460255136314,
+          "p95": 0.08633746137368753,
+          "maximum": 0.09265310494756476,
+          "minimum": 0.011112801863411171,
+          "worst": "cart-0",
+          "ci": [
+            0.02487409141020553,
+            0.061880053888634295
+          ],
+          "families": 8
+        },
+        "p32": {
+          "mean": 0.02118388355485315,
+          "p95": 0.03725829312701264,
+          "maximum": 0.037478839472775416,
+          "minimum": 0.007235363471030809,
+          "worst": "chandelier-0",
+          "ci": [
+            0.0138727251477326,
+            0.029210328664424384
+          ],
+          "families": 8
+        },
+        "pixel": {
+          "mean": 0.021066593388495102,
+          "p95": 0.036300182472204186,
+          "maximum": 0.03661897821915804,
+          "minimum": 0.008424218938983766,
+          "worst": "chandelier-0",
+          "ci": [
+            0.014280463376911823,
+            0.02856756200006859
+          ],
+          "families": 8
+        },
+        "pruned": {
+          "mean": 0.021231141687648038,
+          "p95": 0.037212282501448785,
+          "maximum": 0.037430083749883165,
+          "minimum": 0.007255162042102281,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013929285511159586,
+            0.029225131518855342
+          ],
+          "families": 8
+        },
+        "random": {
+          "mean": 0.022521949884944707,
+          "p95": 0.038359872103190897,
+          "maximum": 0.03846364844456563,
+          "minimum": 0.008849789575169319,
+          "worst": "chandelier-0",
+          "ci": [
+            0.015295031594728087,
+            0.03042980969659471
+          ],
+          "families": 8
+        },
+        "raw": {
+          "mean": 0.021263550073752947,
+          "p95": 0.03736762690124747,
+          "maximum": 0.03758236928786952,
+          "minimum": 0.0072507431813391325,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013909696192797843,
+            0.029324116001195732
+          ],
+          "families": 8
+        },
+        "refit": {
+          "mean": 0.020610738956427642,
+          "p95": 0.035236228261706755,
+          "maximum": 0.035644090796561945,
+          "minimum": 0.008675769353134346,
+          "worst": "chandelier-0",
+          "ci": [
+            0.014089770773232688,
+            0.02778336717143987
+          ],
+          "families": 8
+        },
+        "s32": {
+          "mean": 0.055482929540419945,
+          "p95": 0.10262873710255994,
+          "maximum": 0.10305301390395719,
+          "minimum": 0.012757356350419148,
+          "worst": "chandelier-0",
+          "ci": [
+            0.03433116904263475,
+            0.07823119387462579
+          ],
+          "families": 8
+        },
+        "student8": {
+          "mean": 0.021212576080032165,
+          "p95": 0.037231354644460306,
+          "maximum": 0.03744632365202636,
+          "minimum": 0.007239806109416111,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013900218537586856,
+            0.029219698736958663
+          ],
+          "families": 8
+        },
+        "u32": {
+          "mean": 0.020389227843076514,
+          "p95": 0.034771295344067636,
+          "maximum": 0.03521222595518393,
+          "minimum": 0.008566201249519727,
+          "worst": "chandelier-0",
+          "ci": [
+            0.013985878345835727,
+            0.027472988927469615
+          ],
+          "families": 8
+        }
+      },
+      "comparisons": {
+        "A1": {
+          "metric": "mae",
+          "other": "A1",
+          "difference": {
+            "mean": -0.022943028785256496,
+            "p95": -0.004447997351002282,
+            "maximum": -0.0043258208063344464,
+            "minimum": -0.038404031785251154,
+            "worst": "clock-0",
+            "ci": [
+              -0.030777785777360685,
+              -0.01459341066430693
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": true,
+          "protection": "GEÇTİ"
+        },
+        "F": {
+          "metric": "mae",
+          "other": "F",
+          "difference": {
+            "mean": -0.00010150242848609486,
+            "p95": 0.00020416140366326488,
+            "maximum": 0.00021202864157655876,
+            "minimum": -0.000409278237726466,
+            "worst": "chandelier-0",
+            "ci": [
+              -0.00025171237377638405,
+              4.8948914556005166e-05
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "classic": {
+          "metric": "mae",
+          "other": "classic",
+          "difference": {
+            "mean": -0.008416658629623562,
+            "p95": -0.003525133890807882,
+            "maximum": -0.003398076892134427,
+            "minimum": -0.013054771858573046,
+            "worst": "clock-0",
+            "ci": [
+              -0.010552655632806027,
+              -0.006184646281301193
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": true,
+          "protection": "GEÇTİ"
+        },
+        "color": {
+          "metric": "mae",
+          "other": "color",
+          "difference": {
+            "mean": -0.004040421439237096,
+            "p95": 0.00117121508808752,
+            "maximum": 0.0015700250112725272,
+            "minimum": -0.012366039327891671,
+            "worst": "chandelier-0",
+            "ci": [
+              -0.0076249024095008085,
+              -0.0008403247849716354
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "KALDI"
+        },
+        "e32": {
+          "metric": "mae",
+          "other": "e32",
+          "difference": {
+            "mean": -0.00010022640291300279,
+            "p95": 0.0002647123799703672,
+            "maximum": 0.0002971613371996855,
+            "minimum": -0.0004141759114917043,
+            "worst": "forge-0",
+            "ci": [
+              -0.00026475554892558737,
+              7.297466159579334e-05
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "fresh": {
+          "metric": "mae",
+          "other": "fresh",
+          "difference": {
+            "mean": 0.0012412351871827906,
+            "p95": 0.003171263424745004,
+            "maximum": 0.0034156254137178224,
+            "minimum": -0.0005232673476554955,
+            "worst": "scaffold-0",
+            "ci": [
+              0.000400941258523046,
+              0.002136642859471496
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "KALDI"
+        },
+        "identity": {
+          "metric": "mae",
+          "other": "identity",
+          "difference": {
+            "mean": -0.00023626642165947497,
+            "p95": 0.0001704764777068264,
+            "maximum": 0.00019554120578455913,
+            "minimum": -0.0008876956257557397,
+            "worst": "bridge-0",
+            "ci": [
+              -0.00048822376820530094,
+              -6.836505556885282e-06
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "l32": {
+          "metric": "mae",
+          "other": "l32",
+          "difference": {
+            "mean": 0.0007491926860731949,
+            "p95": 0.0022465522537631916,
+            "maximum": 0.0023183300109833327,
+            "minimum": -0.0008574858374186586,
+            "worst": "scaffold-0",
+            "ci": [
+              2.231031886566538e-05,
+              0.0014811020962212764
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "KALDI"
+        },
+        "n32": {
+          "metric": "mae",
+          "other": "n32",
+          "difference": {
+            "mean": -0.021187318899269666,
+            "p95": -0.0048492532567502794,
+            "maximum": -0.0036665174762874793,
+            "minimum": -0.06567313490402416,
+            "worst": "bridge-0",
+            "ci": [
+              -0.035768668178771224,
+              -0.00970530863719198
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": true,
+          "protection": "GEÇTİ"
+        },
+        "p32": {
+          "metric": "mae",
+          "other": "p32",
+          "difference": {
+            "mean": -0.00015659990275967842,
+            "p95": 0.00016251492244165919,
+            "maximum": 0.00021092091609288283,
+            "minimum": -0.0007675830702595712,
+            "worst": "bridge-0",
+            "ci": [
+              -0.00038351022624088664,
+              2.8486676691516743e-05
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "pixel": {
+          "metric": "mae",
+          "other": "pixel",
+          "difference": {
+            "mean": -3.930973640162497e-05,
+            "p95": 0.0005297868173422737,
+            "maximum": 0.0006142154645784048,
+            "minimum": -0.0010827757352483945,
+            "worst": "chandelier-0",
+            "ci": [
+              -0.00047619711186769044,
+              0.0003432054126348507
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "pruned": {
+          "metric": "mae",
+          "other": "pruned",
+          "difference": {
+            "mean": -0.00020385803555456267,
+            "p95": 0.0001435959214310189,
+            "maximum": 0.00019112234502141091,
+            "minimum": -0.0007266704825913059,
+            "worst": "bridge-0",
+            "ci": [
+              -0.0004157147938403776,
+              -1.9365296297371792e-05
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "random": {
+          "metric": "mae",
+          "other": "random",
+          "difference": {
+            "mean": -0.001494666232851234,
+            "p95": -0.0011269046941544346,
+            "maximum": -0.0010711469659449545,
+            "minimum": -0.0020860206260156153,
+            "worst": "forge-0",
+            "ci": [
+              -0.0017028451995740265,
+              -0.0013122706502575287
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": true,
+          "protection": "GEÇTİ"
+        },
+        "raw": {
+          "metric": "mae",
+          "other": "raw",
+          "difference": {
+            "mean": -0.00023626642165947497,
+            "p95": 0.0001704764777068264,
+            "maximum": 0.00019554120578455913,
+            "minimum": -0.0008876956257557397,
+            "worst": "bridge-0",
+            "ci": [
+              -0.00048822376820530094,
+              -6.836505556885282e-06
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "refit": {
+          "metric": "mae",
+          "other": "refit",
+          "difference": {
+            "mean": 0.0004165446956658342,
+            "p95": 0.0015977165769813085,
+            "maximum": 0.001602354717646512,
+            "minimum": -0.0012294849660106546,
+            "worst": "scaffold-0",
+            "ci": [
+              -0.00026946399139796617,
+              0.0010589468619402237
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "KALDI"
+        },
+        "s32": {
+          "metric": "mae",
+          "other": "s32",
+          "difference": {
+            "mean": -0.03445564588832647,
+            "p95": -0.006919653768081095,
+            "maximum": -0.005311071963295456,
+            "minimum": -0.07486082442785304,
+            "worst": "bridge-0",
+            "ci": [
+              -0.05105780444422496,
+              -0.01934620383549286
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": true,
+          "protection": "GEÇTİ"
+        },
+        "student8": {
+          "metric": "mae",
+          "other": "student8",
+          "difference": {
+            "mean": -0.00018529242793869087,
+            "p95": 0.00015952055154119031,
+            "maximum": 0.0002064782777075804,
+            "minimum": -0.0007510025015011468,
+            "worst": "bridge-0",
+            "ci": [
+              -0.000399499037824824,
+              -4.743223361504745e-06
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "GEÇTİ"
+        },
+        "u32": {
+          "metric": "mae",
+          "other": "u32",
+          "difference": {
+            "mean": 0.0006380558090169604,
+            "p95": 0.0020909935599870855,
+            "maximum": 0.0021286997769133925,
+            "minimum": -0.001119916862396035,
+            "worst": "scaffold-0",
+            "ci": [
+              -0.00011621584504140253,
+              0.0013799766291917458
+            ],
+            "families": 8
+          },
+          "missing": [],
+          "gain": false,
+          "protection": "KALDI"
+        }
+      },
+      "failed": {
+        "raw": [
+          "static_protect",
+          "moving_protect",
+          "mat6_mae",
+          "ghost1_area",
+          "ghost1_p95",
+          "reverse1_area",
+          "reverse1_p95",
+          "ghost2_area",
+          "reverse2_area",
+          "reverse2_p95",
+          "ghost3_6_area",
+          "reverse3_6_area"
+        ],
+        "s32": [
+          "ghost1_area",
+          "reverse1_area",
+          "reverse1_p95",
+          "ghost2_area"
+        ],
+        "refit": [
+          "mae",
+          "texture",
+          "shadow",
+          "dark_flicker",
+          "static_mae",
+          "moving_mae",
+          "new_mae",
+          "contrast_mae",
+          "physical_shadow",
+          "contact_mae",
+          "mat1_mae",
+          "mat1_texture",
+          "mat1_gradient",
+          "mat2_texture",
+          "mat2_gradient",
+          "mat3_mae",
+          "mat3_gradient",
+          "mat4_mae",
+          "mat4_texture",
+          "mat4_flicker",
+          "mat4_gradient",
+          "mat5_mae",
+          "mat5_texture",
+          "mat6_mae",
+          "mat6_texture",
+          "mat6_flicker",
+          "mat6_gradient",
+          "ghost1_area",
+          "reverse1_area",
+          "reverse1_p95",
+          "background1",
+          "ghost2_area",
+          "reverse2_area",
+          "background2",
+          "ghost3_6_area",
+          "reverse3_6_area",
+          "background3_6"
+        ],
+        "pixel": [
+          "shadow",
+          "contrast_mae",
+          "physical_shadow",
+          "contact_mae",
+          "mat4_mae",
+          "mat6_mae",
+          "mat6_gradient",
+          "ghost1_area",
+          "ghost1_p95",
+          "reverse1_area",
+          "reverse1_p95",
+          "ghost2_area",
+          "reverse2_area",
+          "reverse2_p95",
+          "ghost3_6_area",
+          "reverse3_6_area"
+        ],
+        "n32": [
+          "ghost1_area",
+          "reverse1_area",
+          "reverse1_p95",
+          "ghost2_area",
+          "reverse2_area",
+          "reverse2_p95"
+        ]
+      },
+      "unsupported": {
+        "raw": [],
+        "s32": [],
+        "refit": [],
+        "pixel": [],
+        "n32": []
+      }
+    }
+  }
+}

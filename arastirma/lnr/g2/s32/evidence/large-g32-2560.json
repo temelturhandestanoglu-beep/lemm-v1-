@@ -1,0 +1,314 @@
+{
+  "identity": {
+    "package": "44691c09514f6d4b5d1c46c5af08d8cf51c44991d5bb2d5c0f8f3afcc7d9da0e",
+    "selected": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "installed": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "loaded": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "evaluated": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "limits": "limits 8 8 32"
+  },
+  "scope": "Törnek only",
+  "run": {
+    "route": 6,
+    "level": "map-easy/easy",
+    "seconds": 1,
+    "minimum": 26,
+    "width": 2560,
+    "height": 1440,
+    "key": "F3",
+    "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "binary": "a0920a2be96403096ced02c00739e76a96460578485f200a91d5f552bbf445c5",
+    "capture": false,
+    "utc": "20261231T131430Z"
+  },
+  "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+  "frames": [
+    {
+      "frame": 35,
+      "tick": 25,
+      "pixels": 3686400,
+      "size": [
+        2560,
+        1440
+      ],
+      "hashes": {
+        "X": "cdea412a9ed18f710d049559b136cac7464688e601467877214a7316fd55753b",
+        "D": "cdea412a9ed18f710d049559b136cac7464688e601467877214a7316fd55753b",
+        "B": "cdea412a9ed18f710d049559b136cac7464688e601467877214a7316fd55753b",
+        "T": "76389607b8415ead7b50cbb126541d0101357a1fb7f4974fd0f397409173cbb7",
+        "U": "76389607b8415ead7b50cbb126541d0101357a1fb7f4974fd0f397409173cbb7",
+        "Y": "cdea412a9ed18f710d049559b136cac7464688e601467877214a7316fd55753b",
+        "Z": "1fb614ce40b099e09b3293c08e5cbd775d629890954a0472114233f60c21a3fa",
+        "P": "1fb614ce40b099e09b3293c08e5cbd775d629890954a0472114233f60c21a3fa"
+      },
+      "rgb8_max": {
+        "duplicate": 0,
+        "unchanged": 0,
+        "repeat": 0,
+        "presented": 0
+      },
+      "valid": false,
+      "edge_n": 0,
+      "raw": 0.0,
+      "trained": 0.0,
+      "scores": {
+        "X": {
+          "mae": 0.0,
+          "edges": null,
+          "flat": 0.0,
+          "luma": 0.0,
+          "texture": 0.0,
+          "chroma": 0.0,
+          "clip": 0.0
+        },
+        "live": {
+          "mae": 0.0,
+          "edges": null,
+          "flat": 0.0,
+          "luma": 0.0,
+          "texture": 0.0,
+          "chroma": 0.0,
+          "clip": 0.0
+        },
+        "F": {
+          "mae": 0.0,
+          "edges": null,
+          "flat": 0.0,
+          "luma": 0.0,
+          "texture": 0.0,
+          "chroma": 0.0,
+          "clip": 0.0
+        },
+        "s32": {
+          "mae": 0.0009105809343357881,
+          "edges": null,
+          "flat": 0.0009105808567255735,
+          "luma": 0.000587567628826946,
+          "texture": 5.820766091346741e-11,
+          "chroma": 0.0007147251744754612,
+          "clip": 0.0
+        },
+        "n32": {
+          "mae": 0.0,
+          "edges": null,
+          "flat": 0.0,
+          "luma": 0.0,
+          "texture": 0.0,
+          "chroma": 0.0,
+          "clip": 0.0
+        },
+        "p32": {
+          "mae": 0.0,
+          "edges": null,
+          "flat": 0.0,
+          "luma": 0.0,
+          "texture": 0.0,
+          "chroma": 0.0,
+          "clip": 0.0
+        },
+        "A1": {
+          "mae": 0.00020235132736464342,
+          "edges": null,
+          "flat": 0.00020235135161783546,
+          "luma": 0.00028161233058199286,
+          "texture": 2.9103830456733704e-11,
+          "chroma": 0.00010848055535461754,
+          "clip": 0.0
+        },
+        "refit": {
+          "mae": 0.003844470949843526,
+          "edges": null,
+          "flat": 0.003844470949843526,
+          "luma": 0.004469363950192928,
+          "texture": 0.0,
+          "chroma": 0.0008299521286971867,
+          "clip": 0.0
+        },
+        "g32": {
+          "mae": 0.0,
+          "edges": null,
+          "flat": 0.0,
+          "luma": 0.0,
+          "texture": 0.0,
+          "chroma": 0.0,
+          "clip": 0.0
+        }
+      },
+      "expected_max": 0,
+      "hud_composited": 240047,
+      "visible": 0,
+      "signal": false,
+      "band_errors": {
+        "live": {
+          "dc_mse": 0.0,
+          "detail_mse": 0.0,
+          "total_mse": 0.0,
+          "detail_fraction": null
+        },
+        "raw": {
+          "dc_mse": 0.0,
+          "detail_mse": 0.0,
+          "total_mse": 0.0,
+          "detail_fraction": null
+        },
+        "s32": {
+          "dc_mse": 1.6276057076302054e-06,
+          "detail_mse": 0.0,
+          "total_mse": 1.6276057076302054e-06,
+          "detail_fraction": 0.0
+        },
+        "F": {
+          "dc_mse": 0.0,
+          "detail_mse": 0.0,
+          "total_mse": 0.0,
+          "detail_fraction": null
+        }
+      },
+      "alpha_range": {
+        "X": [
+          255,
+          255
+        ],
+        "Y": [
+          255,
+          255
+        ],
+        "Z": [
+          255,
+          255
+        ],
+        "P": [
+          255,
+          255
+        ]
+      }
+    }
+  ],
+  "complete": false,
+  "mean": null,
+  "session": {
+    "counts": {
+      "present": 37,
+      "transition": 11,
+      "on": 25,
+      "off": 1,
+      "missed": 0,
+      "toggles": 1,
+      "reentries": 8,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      2560,
+      1440
+    ],
+    "tick": 25,
+    "inputs": 54,
+    "x_range": 0.0,
+    "z_range": 0.0,
+    "init_ms": 25219.8,
+    "errors": 0,
+    "rss_KiB": [
+      714932,
+      714932,
+      714932,
+      714932
+    ],
+    "minute_rss_KiB": [
+      714932,
+      714932,
+      714932
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 198.408622423,
+      "frames": 26,
+      "unique": 1,
+      "fps": 0.005040103538786919,
+      "swaps_per_s": 0.13104269200845992,
+      "frame_ms": {
+        "n": 26,
+        "p50": 8185.2906045,
+        "p95": 10323.1476985,
+        "p99": 12735.667285,
+        "max": 13463.46239
+      },
+      "over": 26,
+      "clusters": 1,
+      "longest": 26,
+      "stage_ms": {
+        "cpu": {
+          "n": 26,
+          "p50": 1363.3709565,
+          "p95": 2295.27972225,
+          "p99": 2472.5775345,
+          "max": 2503.690586
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "warmup": {
+      "seconds": 198.408622423,
+      "frames": 26,
+      "unique": 1,
+      "fps": 0.005040103538786919,
+      "swaps_per_s": 0.13104269200845992,
+      "frame_ms": {
+        "n": 26,
+        "p50": 8185.2906045,
+        "p95": 10323.1476985,
+        "p99": 12735.667285,
+        "max": 13463.46239
+      },
+      "over": 26,
+      "clusters": 1,
+      "longest": 26,
+      "stage_ms": {
+        "cpu": {
+          "n": 26,
+          "p50": 1363.3709565,
+          "p95": 2295.27972225,
+          "p99": 2472.5775345,
+          "max": 2503.690586
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "steady": {
+      "seconds": 0.0,
+      "frames": 0,
+      "unique": 0,
+      "fps": null,
+      "swaps_per_s": null,
+      "frame_ms": null,
+      "over": 0,
+      "clusters": 0,
+      "longest": 0,
+      "stage_ms": {
+        "cpu": null,
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "trace_sha": "e939d5d5a30a9de3cd26b70bea16537ce5cd64dd84f9600f169f62cb0cdac846",
+    "run": {
+      "route": 6,
+      "level": "map-easy/easy",
+      "seconds": 1,
+      "minimum": 26,
+      "width": 2560,
+      "height": 1440,
+      "key": "F3",
+      "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "binary": "a0920a2be96403096ced02c00739e76a96460578485f200a91d5f552bbf445c5",
+      "capture": false,
+      "utc": "20261231T131430Z"
+    }
+  }
+}

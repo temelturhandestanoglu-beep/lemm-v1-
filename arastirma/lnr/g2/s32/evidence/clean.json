@@ -1,0 +1,928 @@
+{
+  "offline_cache_only": true,
+  "archive": "fa7bab4a84b47cadbce5dddc318e7dc738da4b3c",
+  "before": {
+    "owner": "LNR-S32-local-v1",
+    "spec": {
+      "candidate": {
+        "sha256": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "format": "LNG2-2",
+        "width": 32,
+        "params": 10243,
+        "layout": "OIHW f32le",
+        "layers": [
+          [
+            32,
+            3,
+            3,
+            3
+          ],
+          [
+            32,
+            32,
+            3,
+            3
+          ],
+          [
+            3,
+            32,
+            1,
+            1
+          ]
+        ],
+        "color": "linear Rec.709 [0,1]",
+        "history": false,
+        "input": "RGB sRGB8, before HUD",
+        "precision": "FP32",
+        "activation": "ReLU, ReLU, residual, clamp",
+        "name": "g32",
+        "file": "s32/models/g32.g2",
+        "parent": "070fea7111dce3880a1a153b22f6442929d0fbaf252a2da17de3453b7b17ac41",
+        "source_commit": "35e6dcc54e6c7fce351ffeb5f73f85264edbca5f",
+        "fg": false,
+        "profile": "Original",
+        "toggle": "F3",
+        "default_on": false,
+        "ancestor": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+        "recipe": "7eb980cc4d74449f5132ccf5e204212a7e95d9b22ecf3ac6046829d1d84181ac"
+      },
+      "game": "284c53808bd5fc29bc31f4adc6a55583f58d693f",
+      "source": {
+        "game/bridge.cpp": "d03a327be522ae1bebb2f5673df6374b9878879c636b2f181d9ee697b6c34bd8",
+        "game/target.h": "4dfbf29077294a3cee9e49ecbcf5d7f66d1ed07b5cd9dd96f48e510c76db9197",
+        "game/filter.h": "872fd191d1c763704d5c3193e0c792f8818b24863cad7bd1d8ece299f157bb0d",
+        "game/instrument.py": "5dbd6641d9c18ca070bdc14a9b4fa537ef5d847f651aad28caa9d91deee640cf",
+        "game/blocks.h": "13362396678b025071a3b5833ed28310de9ce1cf076f71cdf7cae71b2c2bb6ac",
+        "game_deps.py": "7514f572e0002888f5a10acb952ded4911ba4b79e8481160a02dcaf5ba18ff52",
+        "game-debian.json": "0b4ddaae6be4c270e7db032316b5d03c2bb4cae75c07e0ba2a08c89eaf0ebfc2",
+        "runtime/cpu.cpp": "d995d408b17252f1b7562f6d162205e4a577cafc78909d489c846033cf37b69d",
+        "runtime/model.h": "483429e992922b0d4f0af549d4f46219c7df665d0fdb7b421c9f3a33726d2744",
+        "bounded.py": "36ae60954bf5fc18a95d044e5203aa00b25db675eedb33833f627d1c3e791743",
+        "installer.py": "4d2126c76e69c2cfe9d9ed9ae9c29d583ea4917cc6b5a6e308fda1d0916798a4",
+        "s32/identity.py": "db1c5a09f918876edae85122dd90b3865ad0a0cfbd861d09930697535804303e",
+        "s32/package32.py": "aa60fc01202deb1efa7370f0271e0772d1dafc15388e48b9f6a590405ea9ddef",
+        "generated_bridge": "eefef29e779f1ff8ce10eff4a1dae4ed133ac86e73638ecd2683a1605195c2b0",
+        "pin": "f70f5201eec8955e8b25488c0d8b595dffd9b89b70a9bb71a8fff8763c577adc"
+      },
+      "shader": "872fd191d1c763704d5c3193e0c792f8818b24863cad7bd1d8ece299f157bb0d",
+      "runtime": "483429e992922b0d4f0af549d4f46219c7df665d0fdb7b421c9f3a33726d2744",
+      "driver_path": "OpenGL 3.3 compatibility",
+      "format": 1
+    },
+    "files": {
+      "cpu": "f9c196a0780bf2a63b8f8f7d237a7bfef7621610e3e2cd682d25ba617a255d2f",
+      "neverball-s32": "a0920a2be96403096ced02c00739e76a96460578485f200a91d5f552bbf445c5",
+      "weights.g2": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe"
+    },
+    "package": "44691c09514f6d4b5d1c46c5af08d8cf51c44991d5bb2d5c0f8f3afcc7d9da0e"
+  },
+  "first": {
+    "counts": {
+      "present": 109,
+      "transition": 37,
+      "on": 54,
+      "off": 18,
+      "missed": 0,
+      "toggles": 3,
+      "reentries": 2,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      320,
+      180
+    ],
+    "tick": 1431,
+    "inputs": 28,
+    "x_range": 3.3978191614,
+    "z_range": 2.3055465226,
+    "init_ms": 22466.0,
+    "errors": 0,
+    "rss_KiB": [
+      205324,
+      205324,
+      205324,
+      205324
+    ],
+    "minute_rss_KiB": [],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 17.496790191,
+      "frames": 72,
+      "unique": 70,
+      "fps": 4.000733805221406,
+      "swaps_per_s": 4.1150404853705895,
+      "frame_ms": {
+        "n": 72,
+        "p50": 209.247392,
+        "p95": 696.8723021500002,
+        "p99": 1014.6749005900028,
+        "max": 1331.460266
+      },
+      "over": 72,
+      "clusters": 1,
+      "longest": 72,
+      "stage_ms": {
+        "cpu": {
+          "n": 72,
+          "p50": 19.6188775,
+          "p95": 94.87447515000001,
+          "p99": 209.81299880000185,
+          "max": 419.630083
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "warmup": {
+      "seconds": 17.496790191,
+      "frames": 72,
+      "unique": 70,
+      "fps": 4.000733805221406,
+      "swaps_per_s": 4.1150404853705895,
+      "frame_ms": {
+        "n": 72,
+        "p50": 209.247392,
+        "p95": 696.8723021500002,
+        "p99": 1014.6749005900028,
+        "max": 1331.460266
+      },
+      "over": 72,
+      "clusters": 1,
+      "longest": 72,
+      "stage_ms": {
+        "cpu": {
+          "n": 72,
+          "p50": 19.6188775,
+          "p95": 94.87447515000001,
+          "p99": 209.81299880000185,
+          "max": 419.630083
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "steady": {
+      "seconds": 0.0,
+      "frames": 0,
+      "unique": 0,
+      "fps": null,
+      "swaps_per_s": null,
+      "frame_ms": null,
+      "over": 0,
+      "clusters": 0,
+      "longest": 0,
+      "stage_ms": {
+        "cpu": null,
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "trace_sha": "7d017aa33f0b840b185a8eefb36f6b17935d4e6500854be8d9cbb673157039da",
+    "samples": [
+      {
+        "frame": 68,
+        "tick": 899,
+        "active": false,
+        "w": 320,
+        "h": 180,
+        "history": false,
+        "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "rgb_sha256": {
+          "X": "d232beb65b3c55c70b6110eb85728340964d4d7e421d32e4bb3037f3bad50bff",
+          "Y": "d232beb65b3c55c70b6110eb85728340964d4d7e421d32e4bb3037f3bad50bff",
+          "Z": "2a6a365d8e440089738be732f07fffb4bc16d668eeee4b8370e24405ee02de11",
+          "P": "2a6a365d8e440089738be732f07fffb4bc16d668eeee4b8370e24405ee02de11"
+        },
+        "zero_max": 0,
+        "expected_max": 0,
+        "delta_code": 0.0,
+        "corrected_visible": 0,
+        "hud_changed": 1800,
+        "same_rgb_spread_G": 0
+      },
+      {
+        "frame": 73,
+        "tick": 921,
+        "active": false,
+        "w": 320,
+        "h": 180,
+        "history": false,
+        "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "rgb_sha256": {
+          "X": "84fbd62e1c2692f67cab6b4214e37c00613ce267f61547c964ce1f8a495dfdba",
+          "Y": "84fbd62e1c2692f67cab6b4214e37c00613ce267f61547c964ce1f8a495dfdba",
+          "Z": "6023c9f050369e24d0ceed67c7fef0cba82cf072f57e4b402c0de6e4a9b3cc96",
+          "P": "6023c9f050369e24d0ceed67c7fef0cba82cf072f57e4b402c0de6e4a9b3cc96"
+        },
+        "zero_max": 0,
+        "expected_max": 0,
+        "delta_code": 0.0,
+        "corrected_visible": 0,
+        "hud_changed": 1800,
+        "same_rgb_spread_G": 0
+      },
+      {
+        "frame": 78,
+        "tick": 958,
+        "active": false,
+        "w": 320,
+        "h": 180,
+        "history": false,
+        "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "rgb_sha256": {
+          "X": "db2cc01fe104a799fb57b6a3246f60a6b0eac637340a94294c98695f37acaaa3",
+          "Y": "db2cc01fe104a799fb57b6a3246f60a6b0eac637340a94294c98695f37acaaa3",
+          "Z": "a4b351c8908002822da0c3d602b65fc85c4b985edf2daefd16f227c2d80c767e",
+          "P": "a4b351c8908002822da0c3d602b65fc85c4b985edf2daefd16f227c2d80c767e"
+        },
+        "zero_max": 0,
+        "expected_max": 0,
+        "delta_code": 0.0,
+        "corrected_visible": 0,
+        "hud_changed": 1801,
+        "same_rgb_spread_G": 0
+      },
+      {
+        "frame": 48,
+        "tick": 265,
+        "active": true,
+        "w": 320,
+        "h": 180,
+        "history": false,
+        "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "rgb_sha256": {
+          "X": "3c26275147e19a3382440af07d37d8a5cdd39dc1d7ad72f8a4faa37d7fa7b89c",
+          "Y": "b234f0bb3dde7715c1032f43d3e22af2e60f5bf86e1029cadf7665aeb7cac130",
+          "Z": "2e618dbe78e5447354cdb4ade7f63e5f00d1925793e38123889011e4aad3e3e8",
+          "P": "2e618dbe78e5447354cdb4ade7f63e5f00d1925793e38123889011e4aad3e3e8"
+        },
+        "zero_max": 0,
+        "expected_max": 1,
+        "delta_code": 1.7803414351851852,
+        "corrected_visible": 40548,
+        "hud_changed": 1800,
+        "same_rgb_spread_G": 47,
+        "visible_roi": 10042,
+        "distinct_F_roi": 7958
+      },
+      {
+        "frame": 64,
+        "tick": 786,
+        "active": true,
+        "w": 320,
+        "h": 180,
+        "history": false,
+        "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "rgb_sha256": {
+          "X": "a269c0b0bca310b0b8ef01eeb415206b776164b3ff2ddf2ffa961acff0478a22",
+          "Y": "6b9003a99b5998ab4a12dfeda93149eb872ac03223209ae7dc3d32d3d3b44e21",
+          "Z": "47f0fba46c640373ae1117663e6636a657bb4b08238a9a817e4dd52e7e7beda2",
+          "P": "47f0fba46c640373ae1117663e6636a657bb4b08238a9a817e4dd52e7e7beda2"
+        },
+        "zero_max": 0,
+        "expected_max": 0,
+        "delta_code": 1.857644675925926,
+        "corrected_visible": 42608,
+        "hud_changed": 1801,
+        "same_rgb_spread_G": 41,
+        "visible_roi": 10440,
+        "distinct_F_roi": 8074
+      },
+      {
+        "frame": 102,
+        "tick": 1255,
+        "active": true,
+        "w": 320,
+        "h": 180,
+        "history": false,
+        "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "rgb_sha256": {
+          "X": "676452506a687b3e9cc1e71bdfe0c23b4e48cf3d438d0affb0dea3a3c29fefbb",
+          "Y": "605dfe6eb906978f02da9b7109e17601ae8e8e0aed5e469858759bb2f8c6a209",
+          "Z": "f4e4ef2b27401a794cbaf96d385d511d4a52a558b85290fefaae654c7a113db8",
+          "P": "f4e4ef2b27401a794cbaf96d385d511d4a52a558b85290fefaae654c7a113db8"
+        },
+        "zero_max": 0,
+        "expected_max": 1,
+        "delta_code": 1.8766493055555555,
+        "corrected_visible": 38317,
+        "hud_changed": 4187,
+        "same_rgb_spread_G": 45,
+        "visible_roi": 7622,
+        "distinct_F_roi": 4499
+      }
+    ],
+    "screen_max": 0,
+    "off_max": 0,
+    "states": [
+      false,
+      true,
+      false,
+      true
+    ],
+    "captures": 63,
+    "run": {
+      "route": 3,
+      "level": "map-easy/easy",
+      "seconds": 8,
+      "minimum": 72,
+      "width": 320,
+      "height": 180,
+      "key": "F3",
+      "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "binary": "a0920a2be96403096ced02c00739e76a96460578485f200a91d5f552bbf445c5",
+      "capture": true,
+      "utc": "20261231T131656Z"
+    },
+    "identity": {
+      "package": "44691c09514f6d4b5d1c46c5af08d8cf51c44991d5bb2d5c0f8f3afcc7d9da0e",
+      "selected": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "installed": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "loaded": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "evaluated": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "limits": "limits 8 8 32"
+    }
+  },
+  "rollback": {
+    "removed": {
+      "cpu": "f9c196a0780bf2a63b8f8f7d237a7bfef7621610e3e2cd682d25ba617a255d2f",
+      "neverball-s32": "a0920a2be96403096ced02c00739e76a96460578485f200a91d5f552bbf445c5",
+      "weights.g2": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe"
+    },
+    "package": "44691c09514f6d4b5d1c46c5af08d8cf51c44991d5bb2d5c0f8f3afcc7d9da0e"
+  },
+  "stock": {
+    "title": "Neverball",
+    "frames": [
+      "59b87c83372e08daf06415e48f3899c2c8eb37c185355ff95deca3025200d0e6",
+      "daa14e46c0833a68e4ea474b12219e088ce8eb06395b71465a0b3bd9515cddc7"
+    ],
+    "sha": "a283e56ee7b6a864f3102db78b6daa0d3de05c7655f4bca88de0e241bd5a74de",
+    "removed": "g32",
+    "stock": true
+  },
+  "after": {
+    "owner": "LNR-S32-local-v1",
+    "spec": {
+      "candidate": {
+        "sha256": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "format": "LNG2-2",
+        "width": 32,
+        "params": 10243,
+        "layout": "OIHW f32le",
+        "layers": [
+          [
+            32,
+            3,
+            3,
+            3
+          ],
+          [
+            32,
+            32,
+            3,
+            3
+          ],
+          [
+            3,
+            32,
+            1,
+            1
+          ]
+        ],
+        "color": "linear Rec.709 [0,1]",
+        "history": false,
+        "input": "RGB sRGB8, before HUD",
+        "precision": "FP32",
+        "activation": "ReLU, ReLU, residual, clamp",
+        "name": "g32",
+        "file": "s32/models/g32.g2",
+        "parent": "070fea7111dce3880a1a153b22f6442929d0fbaf252a2da17de3453b7b17ac41",
+        "source_commit": "35e6dcc54e6c7fce351ffeb5f73f85264edbca5f",
+        "fg": false,
+        "profile": "Original",
+        "toggle": "F3",
+        "default_on": false,
+        "ancestor": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+        "recipe": "7eb980cc4d74449f5132ccf5e204212a7e95d9b22ecf3ac6046829d1d84181ac"
+      },
+      "game": "284c53808bd5fc29bc31f4adc6a55583f58d693f",
+      "source": {
+        "game/bridge.cpp": "d03a327be522ae1bebb2f5673df6374b9878879c636b2f181d9ee697b6c34bd8",
+        "game/target.h": "4dfbf29077294a3cee9e49ecbcf5d7f66d1ed07b5cd9dd96f48e510c76db9197",
+        "game/filter.h": "872fd191d1c763704d5c3193e0c792f8818b24863cad7bd1d8ece299f157bb0d",
+        "game/instrument.py": "5dbd6641d9c18ca070bdc14a9b4fa537ef5d847f651aad28caa9d91deee640cf",
+        "game/blocks.h": "13362396678b025071a3b5833ed28310de9ce1cf076f71cdf7cae71b2c2bb6ac",
+        "game_deps.py": "7514f572e0002888f5a10acb952ded4911ba4b79e8481160a02dcaf5ba18ff52",
+        "game-debian.json": "0b4ddaae6be4c270e7db032316b5d03c2bb4cae75c07e0ba2a08c89eaf0ebfc2",
+        "runtime/cpu.cpp": "d995d408b17252f1b7562f6d162205e4a577cafc78909d489c846033cf37b69d",
+        "runtime/model.h": "483429e992922b0d4f0af549d4f46219c7df665d0fdb7b421c9f3a33726d2744",
+        "bounded.py": "36ae60954bf5fc18a95d044e5203aa00b25db675eedb33833f627d1c3e791743",
+        "installer.py": "4d2126c76e69c2cfe9d9ed9ae9c29d583ea4917cc6b5a6e308fda1d0916798a4",
+        "s32/identity.py": "db1c5a09f918876edae85122dd90b3865ad0a0cfbd861d09930697535804303e",
+        "s32/package32.py": "aa60fc01202deb1efa7370f0271e0772d1dafc15388e48b9f6a590405ea9ddef",
+        "generated_bridge": "eefef29e779f1ff8ce10eff4a1dae4ed133ac86e73638ecd2683a1605195c2b0",
+        "pin": "f70f5201eec8955e8b25488c0d8b595dffd9b89b70a9bb71a8fff8763c577adc"
+      },
+      "shader": "872fd191d1c763704d5c3193e0c792f8818b24863cad7bd1d8ece299f157bb0d",
+      "runtime": "483429e992922b0d4f0af549d4f46219c7df665d0fdb7b421c9f3a33726d2744",
+      "driver_path": "OpenGL 3.3 compatibility",
+      "format": 1
+    },
+    "files": {
+      "cpu": "f9c196a0780bf2a63b8f8f7d237a7bfef7621610e3e2cd682d25ba617a255d2f",
+      "neverball-s32": "a0920a2be96403096ced02c00739e76a96460578485f200a91d5f552bbf445c5",
+      "weights.g2": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe"
+    },
+    "package": "44691c09514f6d4b5d1c46c5af08d8cf51c44991d5bb2d5c0f8f3afcc7d9da0e"
+  },
+  "second": {
+    "counts": {
+      "present": 121,
+      "transition": 40,
+      "on": 63,
+      "off": 18,
+      "missed": 0,
+      "toggles": 3,
+      "reentries": 1,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      320,
+      180
+    ],
+    "tick": 716,
+    "inputs": 16,
+    "x_range": 2.5382846597,
+    "z_range": 0.942782402,
+    "init_ms": 8324.51,
+    "errors": 0,
+    "rss_KiB": [
+      205180,
+      205180,
+      205180,
+      204548
+    ],
+    "minute_rss_KiB": [],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 8.252767125999,
+      "frames": 81,
+      "unique": 79,
+      "fps": 9.572546855359986,
+      "swaps_per_s": 9.81488981372353,
+      "frame_ms": {
+        "n": 81,
+        "p50": 99.901292,
+        "p95": 189.410969,
+        "p99": 266.9224086000001,
+        "max": 293.486439
+      },
+      "over": 77,
+      "clusters": 1,
+      "longest": 77,
+      "stage_ms": {
+        "cpu": {
+          "n": 81,
+          "p50": 12.391962,
+          "p95": 47.105844,
+          "p99": 68.27383820000004,
+          "max": 80.684443
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "warmup": {
+      "seconds": 8.252767125999,
+      "frames": 81,
+      "unique": 79,
+      "fps": 9.572546855359986,
+      "swaps_per_s": 9.81488981372353,
+      "frame_ms": {
+        "n": 81,
+        "p50": 99.901292,
+        "p95": 189.410969,
+        "p99": 266.9224086000001,
+        "max": 293.486439
+      },
+      "over": 77,
+      "clusters": 1,
+      "longest": 77,
+      "stage_ms": {
+        "cpu": {
+          "n": 81,
+          "p50": 12.391962,
+          "p95": 47.105844,
+          "p99": 68.27383820000004,
+          "max": 80.684443
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "steady": {
+      "seconds": 0.0,
+      "frames": 0,
+      "unique": 0,
+      "fps": null,
+      "swaps_per_s": null,
+      "frame_ms": null,
+      "over": 0,
+      "clusters": 0,
+      "longest": 0,
+      "stage_ms": {
+        "cpu": null,
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "trace_sha": "d87dbfcd9eabe497f5a0279930e005b7b0b8e62dcc98a715f33b09856a4ede07",
+    "samples": [
+      {
+        "frame": 82,
+        "tick": 362,
+        "active": false,
+        "w": 320,
+        "h": 180,
+        "history": false,
+        "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "rgb_sha256": {
+          "X": "7015365a1c1dea6af43ffe682db4b50bdaeb576443b3978888b2b7a6a81525fb",
+          "Y": "7015365a1c1dea6af43ffe682db4b50bdaeb576443b3978888b2b7a6a81525fb",
+          "Z": "4caebdd88921230557dcdf7581c64cc36bc443ec856f6cbdcc511118bb3f78e9",
+          "P": "4caebdd88921230557dcdf7581c64cc36bc443ec856f6cbdcc511118bb3f78e9"
+        },
+        "zero_max": 0,
+        "expected_max": 0,
+        "delta_code": 0.0,
+        "corrected_visible": 0,
+        "hud_changed": 1801,
+        "same_rgb_spread_G": 0
+      },
+      {
+        "frame": 87,
+        "tick": 374,
+        "active": false,
+        "w": 320,
+        "h": 180,
+        "history": false,
+        "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "rgb_sha256": {
+          "X": "7028fad4c16ac3f9d42a7b65f2d31a224a485d6af5d27f3c009fa8bf8e4d2ce4",
+          "Y": "7028fad4c16ac3f9d42a7b65f2d31a224a485d6af5d27f3c009fa8bf8e4d2ce4",
+          "Z": "3ecccd171d99af2d15a71128e3d9fd26d6752b0892ab4d70bde80cef94681f34",
+          "P": "3ecccd171d99af2d15a71128e3d9fd26d6752b0892ab4d70bde80cef94681f34"
+        },
+        "zero_max": 0,
+        "expected_max": 0,
+        "delta_code": 0.0,
+        "corrected_visible": 0,
+        "hud_changed": 1801,
+        "same_rgb_spread_G": 0
+      },
+      {
+        "frame": 92,
+        "tick": 386,
+        "active": false,
+        "w": 320,
+        "h": 180,
+        "history": false,
+        "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "rgb_sha256": {
+          "X": "911cd67ad17b5c8a41c9fd0839a89cb5d932961c0a20a26ef83d346e4f2c02b9",
+          "Y": "911cd67ad17b5c8a41c9fd0839a89cb5d932961c0a20a26ef83d346e4f2c02b9",
+          "Z": "112ec4525b5a94e9e2295904e2f281c0eaa3ebf2a8ccc6fcf0d59406746f1af0",
+          "P": "112ec4525b5a94e9e2295904e2f281c0eaa3ebf2a8ccc6fcf0d59406746f1af0"
+        },
+        "zero_max": 0,
+        "expected_max": 0,
+        "delta_code": 0.0,
+        "corrected_visible": 0,
+        "hud_changed": 1800,
+        "same_rgb_spread_G": 0
+      },
+      {
+        "frame": 62,
+        "tick": 170,
+        "active": true,
+        "w": 320,
+        "h": 180,
+        "history": false,
+        "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "rgb_sha256": {
+          "X": "3c810f888ec6ee0fa14520e0fcbe2d15476f96e72f22f878f3c629e776528010",
+          "Y": "9cc6f97997a734248f76fe787c8a3550458a834139df97914024432085853aa3",
+          "Z": "ac64a5ee440290ef20a928692d49c33d21d34f971c993a12b3b1ff2f49170e89",
+          "P": "ac64a5ee440290ef20a928692d49c33d21d34f971c993a12b3b1ff2f49170e89"
+        },
+        "zero_max": 0,
+        "expected_max": 1,
+        "delta_code": 1.7650868055555555,
+        "corrected_visible": 40261,
+        "hud_changed": 2340,
+        "same_rgb_spread_G": 46,
+        "visible_roi": 9853,
+        "distinct_F_roi": 7805
+      },
+      {
+        "frame": 78,
+        "tick": 316,
+        "active": true,
+        "w": 320,
+        "h": 180,
+        "history": false,
+        "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "rgb_sha256": {
+          "X": "70f4031f9ab3475434e97461267064878027514501f9cfd5bcdc58677477a114",
+          "Y": "807d8d327159239b8aec6577643566b21b64c5b597fb1018761de7b3549a035b",
+          "Z": "93a0ce457b3fc9c15447d4ff92f66eb5b8b085cc57c4a9b127675d6471219769",
+          "P": "93a0ce457b3fc9c15447d4ff92f66eb5b8b085cc57c4a9b127675d6471219769"
+        },
+        "zero_max": 0,
+        "expected_max": 1,
+        "delta_code": 1.6760648148148147,
+        "corrected_visible": 40038,
+        "hud_changed": 1801,
+        "same_rgb_spread_G": 46,
+        "visible_roi": 9066,
+        "distinct_F_roi": 6236
+      },
+      {
+        "frame": 105,
+        "tick": 550,
+        "active": true,
+        "w": 320,
+        "h": 180,
+        "history": false,
+        "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+        "rgb_sha256": {
+          "X": "23125fbbb64320943a18871935ebb0fde7320aca3bb988b2d88b7ef01830ffe3",
+          "Y": "5b0d7fde606fd62ca4ed999b3cb0eebc7f7c9d15049e0298ef40d127c8fec938",
+          "Z": "66b0abf550b4e3125508c02db74ca9f4efc4fdd080093e7f45826ae44fa33cc0",
+          "P": "66b0abf550b4e3125508c02db74ca9f4efc4fdd080093e7f45826ae44fa33cc0"
+        },
+        "zero_max": 0,
+        "expected_max": 0,
+        "delta_code": 2.1010127314814815,
+        "corrected_visible": 45403,
+        "hud_changed": 1800,
+        "same_rgb_spread_G": 40,
+        "visible_roi": 11863,
+        "distinct_F_roi": 10567
+      }
+    ],
+    "screen_max": 0,
+    "off_max": 0,
+    "states": [
+      false,
+      true,
+      false,
+      true
+    ],
+    "captures": 63,
+    "run": {
+      "route": 3,
+      "level": "map-easy/easy",
+      "seconds": 8,
+      "minimum": 72,
+      "width": 320,
+      "height": 180,
+      "key": "F3",
+      "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "binary": "a0920a2be96403096ced02c00739e76a96460578485f200a91d5f552bbf445c5",
+      "capture": true,
+      "utc": "20261231T131940Z"
+    },
+    "identity": {
+      "package": "44691c09514f6d4b5d1c46c5af08d8cf51c44991d5bb2d5c0f8f3afcc7d9da0e",
+      "selected": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "installed": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "loaded": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "evaluated": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+      "limits": "limits 8 8 32"
+    }
+  },
+  "train": {
+    "config": {
+      "kind": "g32",
+      "seed": 391,
+      "steps": 400,
+      "lr": 0.001,
+      "initial": "070fea7111dce3880a1a153b22f6442929d0fbaf252a2da17de3453b7b17ac41",
+      "ancestor": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+      "script": "7eb980cc4d74449f5132ccf5e204212a7e95d9b22ecf3ac6046829d1d84181ac",
+      "data": "07e8c87ff50b5335b820e44030d06070498e104803c7d40936e2bc55fe5b8c1a",
+      "adam": "new",
+      "penalty": 0.0
+    },
+    "changes": {
+      "first.weight": 0.13132905960083008,
+      "first.bias": 0.0352068766951561,
+      "second.weight": 0.1265057474374771,
+      "second.bias": 0.0,
+      "head.weight": 0.0739041268825531,
+      "head.bias": 0.0
+    },
+    "max_grad": {
+      "first.weight": 0.06011124700307846,
+      "first.bias": 0.1484128087759018,
+      "second.weight": 0.013480110093951225,
+      "second.bias": 0.07377152144908905,
+      "head.weight": 0.06090656667947769,
+      "head.bias": 0.503694474697113
+    },
+    "order": "4518180da69a93fa9ed5e87780674266eff2376a3c130e3fcc205735579ae40b",
+    "curve": [
+      {
+        "i": 1,
+        "loss": 0.06282608211040497,
+        "neutral": 0.00226301490329206,
+        "line": 0.033255092799663544,
+        "mae": [
+          0.010325327515602112,
+          0.04274578019976616,
+          0.05262957140803337,
+          0.013754857704043388,
+          0.024522218853235245,
+          0.02727828174829483,
+          0.04907824099063873,
+          0.020908234640955925
+        ]
+      },
+      {
+        "i": 40,
+        "loss": 0.03233174607157707,
+        "neutral": 0.00030958783463574946,
+        "line": 0.009234661236405373,
+        "mae": [
+          0.008466481231153011,
+          0.033208660781383514,
+          0.04759478196501732,
+          0.009123191237449646,
+          0.020260334014892578,
+          0.02492581307888031,
+          0.04637961834669113,
+          0.017881782725453377
+        ]
+      },
+      {
+        "i": 80,
+        "loss": 0.05264044553041458,
+        "neutral": 0.00013614236377179623,
+        "line": 0.0041307187639176846,
+        "mae": [
+          0.00821850448846817,
+          0.03251366317272186,
+          0.04642060399055481,
+          0.009152092970907688,
+          0.01987556181848049,
+          0.024759745225310326,
+          0.045961227267980576,
+          0.017759015783667564
+        ]
+      },
+      {
+        "i": 120,
+        "loss": 0.012369425036013126,
+        "neutral": 0.00013000327453482896,
+        "line": 0.0021911917719990015,
+        "mae": [
+          0.008085674606263638,
+          0.03240004554390907,
+          0.04632652923464775,
+          0.009021563455462456,
+          0.019755739718675613,
+          0.0246578436344862,
+          0.04576651006937027,
+          0.017705537378787994
+        ]
+      },
+      {
+        "i": 160,
+        "loss": 0.02743755839765072,
+        "neutral": 7.715584797551855e-05,
+        "line": 0.0019706743769347668,
+        "mae": [
+          0.008072215132415295,
+          0.03246649354696274,
+          0.04636960104107857,
+          0.00902667734771967,
+          0.01974588818848133,
+          0.024596069008111954,
+          0.045602526515722275,
+          0.01768288016319275
+        ]
+      },
+      {
+        "i": 200,
+        "loss": 0.056843046098947525,
+        "neutral": 0.0001000104530248791,
+        "line": 0.004797942005097866,
+        "mae": [
+          0.008000276982784271,
+          0.032192058861255646,
+          0.0462791733443737,
+          0.008817421272397041,
+          0.019692275673151016,
+          0.02451472543179989,
+          0.04543318226933479,
+          0.01765851303935051
+        ]
+      },
+      {
+        "i": 240,
+        "loss": 0.046624425798654556,
+        "neutral": 9.826858877204359e-05,
+        "line": 0.004818618297576904,
+        "mae": [
+          0.007980593480169773,
+          0.03227531164884567,
+          0.04639141634106636,
+          0.008785287849605083,
+          0.019673503935337067,
+          0.024436896666884422,
+          0.045387864112854004,
+          0.01764093153178692
+        ]
+      },
+      {
+        "i": 280,
+        "loss": 0.057150911539793015,
+        "neutral": 0.00020564653095789254,
+        "line": 0.004685699008405209,
+        "mae": [
+          0.007975958287715912,
+          0.032199010252952576,
+          0.046119943261146545,
+          0.008752911351621151,
+          0.019740933552384377,
+          0.02442595362663269,
+          0.045228950679302216,
+          0.017604749649763107
+        ]
+      },
+      {
+        "i": 320,
+        "loss": 0.03982800617814064,
+        "neutral": 0.00026177935069426894,
+        "line": 0.004019796848297119,
+        "mae": [
+          0.008338634856045246,
+          0.03154873847961426,
+          0.04606684297323227,
+          0.008679645135998726,
+          0.01976114511489868,
+          0.024152852594852448,
+          0.0446510873734951,
+          0.01755143329501152
+        ]
+      },
+      {
+        "i": 360,
+        "loss": 0.06499455869197845,
+        "neutral": 5.884332495043054e-05,
+        "line": 0.006238484755158424,
+        "mae": [
+          0.008917701430618763,
+          0.03127504140138626,
+          0.045970190316438675,
+          0.008647887036204338,
+          0.020501181483268738,
+          0.0239397082477808,
+          0.0449349619448185,
+          0.01784004271030426
+        ]
+      },
+      {
+        "i": 400,
+        "loss": 0.06626919656991959,
+        "neutral": 0.0001028475453495048,
+        "line": 0.0018645769450813532,
+        "mae": [
+          0.008159934543073177,
+          0.03173970803618431,
+          0.04587818309664726,
+          0.00865077506750822,
+          0.019662899896502495,
+          0.024135511368513107,
+          0.044565025717020035,
+          0.017509639263153076
+        ]
+      }
+    ],
+    "final": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "dev": 0.02503770962357521,
+    "checkpoint": "25c6f1903dc2c30bc1fe27f893527058328dfa67f5a0a8f721861eabfd7868cb"
+  }
+}
