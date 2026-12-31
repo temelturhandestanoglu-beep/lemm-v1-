@@ -21,3 +21,9 @@ class Safety(unittest.TestCase):
     def test_private(self):
         for p in [Path('/'),i.WORK/'../outside']:
             with self.assertRaises(ValueError):i.deps.private(p)
+    def test_diagnostic_waits_for_final_toggle(self):
+        with patch('trials.run') as run:
+            i.diagnose('binary','model',Path('folder'),'display','F2','map-easy/fence')
+        self.assertGreaterEqual(run.call_args.kwargs['minimum'],65)
+        self.assertEqual(run.call_args.kwargs['key'],'F2')
+        self.assertEqual(run.call_args.kwargs['level'],'map-easy/fence')

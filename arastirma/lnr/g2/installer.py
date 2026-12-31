@@ -79,6 +79,11 @@ def prepare(offline=False):
             package.rename(LIVE)
         return audit()
 
+def diagnose(binary,model,folder,display,key='F3',level='map-easy/easy'):
+    import trials
+    # Toggle at 6, 40 and 52. Keep all 63 observations even on a slow driver.
+    return trials.run(binary,model,folder,route=3,minimum=72,private_display=display,key=key,level=level)
+
 def session(virtual=False,offline=False,key='F3',level='map-easy/easy'):
     if not virtual and not os.environ.get('DISPLAY'):
         raise RuntimeError('X11 DISPLAY required for interactive play. Use --virtual to run the diagnostic on Xvfb.')
@@ -93,7 +98,7 @@ def session(virtual=False,offline=False,key='F3',level='map-easy/easy'):
         if virtual:
             path=Path(tempfile.mkdtemp(prefix='toggle-',dir=WORK))
             with deps.display(deps.env(deps.ROOT,path/'server'),path/'xvfb',800,600) as env:
-                trials.run(binary,model,path/'play',route=3,private_display=env,key=key,level=level)
+                diagnose(binary,model,path/'play',env,key,level)
             r=trials.confirm(path/'play',model,LIVE/'g2cpu')
             (path/'proof.json').write_text(json.dumps(r,indent=2)+'\n')
             return dict(check='presented',model=sha(model),states=r['states'],max_screen=r['screen_max'],

@@ -142,7 +142,7 @@ def cli():
                 out.mkdir(exist_ok=False,parents=True)
                 with g.display(g.env(g.ROOT,out/'server'),out/'xvfb',800,600) as display:
                     trials.run(binary,model,out/'long',4,seconds=1801,private_display=display)
-                    trials.run(binary,model,out/'restart',3,level='map-easy/fence',private_display=display)
+                    installer.diagnose(binary,model,out/'restart',display,level='map-easy/fence')
                 trials.confirm(out/'restart',model,installer.LIVE/'g2cpu')
         return str(out.relative_to(BASE))
     if job=='report':
