@@ -1,0 +1,18 @@
+test_lock_lifecycle (test_paired.Protocol.test_lock_lifecycle) ... ok
+test_missing_duplicate_and_order (test_paired.Protocol.test_missing_duplicate_and_order) ... ok
+test_profile_and_origin (test_paired.Protocol.test_profile_and_origin) ... ok
+test_session_integrity (test_paired.Protocol.test_session_integrity) ... ok
+test_staged_identical_pixels_need_separate_logs (test_paired.Protocol.test_staged_identical_pixels_need_separate_logs) ... ok
+test_unchanged_x_and_no_links (test_paired.Protocol.test_unchanged_x_and_no_links) ... ok
+test_exam_requires_lock (test_paired.Routing.test_exam_requires_lock) ... ok
+test_forward (test_paired.Routing.test_forward) ... ok
+test_no_measurement_from_empty (test_paired.Routing.test_no_measurement_from_empty) ... ok
+test_a1_matching_and_noise (test_paired.Statistics.test_a1_matching_and_noise) ... ok
+test_controls_and_separation (test_paired.Statistics.test_controls_and_separation) ... ok
+test_export_and_old_controls (test_paired.Statistics.test_export_and_old_controls) ... ok
+test_masks_and_artifact_proxies (test_paired.Statistics.test_masks_and_artifact_proxies) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 3.598s
+
+OK
