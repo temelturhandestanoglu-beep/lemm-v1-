@@ -1,0 +1,18 @@
+{
+  "result": {
+    "name": "p07",
+    "task": "7e2739db7b52abf28c82cdb23480e3e01be8ea35246843f67a6690d6f1c2d277",
+    "model": "4d228bf424e9d60bbe390e8957a5d5562686828bf972eeccc0103e2d9b3a5a96",
+    "start": 400,
+    "loss": 0.06437379121780396
+  },
+  "steps": 1200,
+  "order": "3d3bf8908680e7f548b25328a05ae1648fe25ade274132d3f700fcec2a43619d",
+  "uninterrupted": "4d228bf424e9d60bbe390e8957a5d5562686828bf972eeccc0103e2d9b3a5a96",
+  "changed_data_rejected": true,
+  "damaged": [
+    "step00800.json"
+  ],
+  "half_write_ignored": true,
+  "match": true
+}
