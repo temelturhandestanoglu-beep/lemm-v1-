@@ -1,0 +1,3 @@
+# R35 ve R36 • R32 ölçerini koruyarak eşparlak eğitim
+
+R33 ve R34'te 12 açık oyunun eski karara geri dönmesinden sonra bu deneme R32'nin kaydedilen ölçerinden başlar. Özgün karo alanının eğitimdeki payı korunur. Rastgele örtü yoktur. Yalnız asıl nesnenin maskesinde iki bağımsız eşparlaklık yönü kullanılır. Karo alanında hem sabit film sınıfı hem donmuş R32'nin logit yanıtını koruma terimi var. Bir eğitim, R17 uzmanlarıyla R35 ve R25 uzmanlarıyla R36 olarak iki dışa aktarım. 391 ve 1800 adım. Eski üç eğitim alanı ile özgün karolar dışında örnek yok. Başarı tanısı R32'ye karşı ray2 eşparlaklık geçişini azaltma ve iki açık oyun grubunda film kararını korumadır. Geliştirme açık kareleri eğitimde kullanılamaz.

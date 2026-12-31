@@ -1,0 +1,536 @@
+{
+  "model": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+  "tile": 63,
+  "pad": 31,
+  "rows": [
+    {
+      "name": "dark",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "dark",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "bright",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "bright",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "cool",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "cool",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "warm",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "warm",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "red",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "red",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "green",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "green",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "blue",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "blue",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "yellow",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "yellow",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "gray",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "gray",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 20480
+    },
+    {
+      "name": "screw-0",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "screw-0",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "screw-10",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "screw-10",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "screw-20",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "screw-20",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "fold-0",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "fold-0",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "fold-10",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "fold-10",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "fold-20",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "fold-20",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "cusp-0",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "cusp-0",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "cusp-10",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "cusp-10",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "cusp-20",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "cusp-20",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "pillow-0",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "pillow-0",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "pillow-10",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "pillow-10",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "pillow-20",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "pillow-20",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "gather-0",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "gather-0",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "gather-10",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "gather-10",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "gather-20",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "gather-20",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "braid-0",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "braid-0",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "braid-10",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "braid-10",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "braid-20",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "braid-20",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "bellows-0",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "bellows-0",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "bellows-10",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "bellows-10",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "bellows-20",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "bellows-20",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "wing-0",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "wing-0",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "wing-10",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "wing-10",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "wing-20",
+      "signal": "fp32",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    },
+    {
+      "name": "wing-20",
+      "signal": "srgb8",
+      "max": 0.0,
+      "p99": 0.0,
+      "rgb8": 0,
+      "pixels": 11264
+    }
+  ],
+  "passed": true
+}
