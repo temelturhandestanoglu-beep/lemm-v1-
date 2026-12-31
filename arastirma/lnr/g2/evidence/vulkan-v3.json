@@ -1,0 +1,296 @@
+{
+  "device": {
+    "type": "CPU",
+    "device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "driver": 1,
+    "api": 4210993
+  },
+  "runs": [
+    {
+      "id": "vk-20261231T110249Z-abfb807f",
+      "file": "fast.g2",
+      "width": 8,
+      "version": 3,
+      "sha256": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "seconds": 8.098005343000295,
+      "passed": true,
+      "torch_cpu": {
+        "y_max": 1.1920928955078125e-07,
+        "all_max": 1.1920928955078125e-07,
+        "all_p99_upper": 2.9802322387695312e-08
+      },
+      "cpu_fp32": {
+        "y_max": 0.0,
+        "all_max": 0.0,
+        "all_p99_upper": 0.0
+      },
+      "cpu_fp16": {
+        "y_max": 0.00031280517578125,
+        "all_max": 0.0012819766998291016,
+        "all_p99_upper": 0.0004475824534893036
+      },
+      "fp32_fp16": {
+        "y_max": 0.00031280517578125,
+        "all_max": 0.0012819766998291016,
+        "all_p99_upper": 0.0004475824534893036
+      }
+    },
+    {
+      "id": "vk-20261231T110257Z-9be0c2af",
+      "file": "mock-f.g2",
+      "width": 8,
+      "version": 3,
+      "sha256": "dff89d0361012fa48a1e8f24327a800dae9b8572443837b8fa3ca12e5a5deaea",
+      "seconds": 12.19913834900035,
+      "passed": true,
+      "torch_cpu": {
+        "y_max": 5.960464477539063e-08,
+        "all_max": 5.960464477539063e-08,
+        "all_p99_upper": 2.9802322387695312e-08
+      },
+      "cpu_fp32": {
+        "y_max": 0.0,
+        "all_max": 0.0,
+        "all_p99_upper": 0.0
+      },
+      "cpu_fp16": {
+        "y_max": 1.3090670108795166e-05,
+        "all_max": 0.0001214742660522461,
+        "all_p99_upper": 3.749644383788109e-05
+      },
+      "fp32_fp16": {
+        "y_max": 1.3090670108795166e-05,
+        "all_max": 0.0001214742660522461,
+        "all_p99_upper": 3.749644383788109e-05
+      }
+    },
+    {
+      "id": "vk-20261231T110309Z-483f4276",
+      "file": "pilot.g2",
+      "width": 8,
+      "version": 2,
+      "sha256": "1b528d6daa22e7f6687a3058b623d233b45356216a14d91e0ec3ccb2fcc887fa",
+      "seconds": 2.9815152519995536,
+      "passed": true,
+      "torch_cpu": {
+        "y_max": 5.960464477539063e-08,
+        "all_max": 8.344650268554688e-07,
+        "all_p99_upper": 2.2947790512262145e-07
+      },
+      "cpu_fp32": {
+        "y_max": 0.0,
+        "all_max": 0.0,
+        "all_p99_upper": 0.0
+      },
+      "cpu_fp16": {
+        "y_max": 0.00015562772750854492,
+        "all_max": 0.0009544491767883301,
+        "all_p99_upper": 0.000325965927913785
+      },
+      "fp32_fp16": {
+        "y_max": 0.00015562772750854492,
+        "all_max": 0.0009544491767883301,
+        "all_p99_upper": 0.000325965927913785
+      }
+    },
+    {
+      "id": "vk-20261231T110312Z-6738186a",
+      "file": "s8.g2",
+      "width": 8,
+      "version": 2,
+      "sha256": "1742d5b25a24786325f898e3c41e471c401aede529495f4ec1f6209f2a47aaaa",
+      "seconds": 4.005247571999462,
+      "passed": true,
+      "torch_cpu": {
+        "y_max": 1.1920928955078125e-07,
+        "all_max": 5.960464477539062e-07,
+        "all_p99_upper": 1.7881393432617188e-07
+      },
+      "cpu_fp32": {
+        "y_max": 0.0,
+        "all_max": 0.0,
+        "all_p99_upper": 0.0
+      },
+      "cpu_fp16": {
+        "y_max": 0.00023412704467773438,
+        "all_max": 0.0011913776397705078,
+        "all_p99_upper": 0.00042307376861572266
+      },
+      "fp32_fp16": {
+        "y_max": 0.00023412704467773438,
+        "all_max": 0.0011913776397705078,
+        "all_p99_upper": 0.00042307376861572266
+      }
+    },
+    {
+      "id": "vk-20261231T110316Z-8add52df",
+      "file": "s16.g2",
+      "width": 16,
+      "version": 2,
+      "sha256": "711237786f90f03db171dc9cf0d1810afeac7c29061bbadbb389b73851976913",
+      "seconds": 8.390515902999141,
+      "passed": true,
+      "torch_cpu": {
+        "y_max": 1.1920928955078125e-07,
+        "all_max": 6.556510925292969e-07,
+        "all_p99_upper": 2.384185791015625e-07
+      },
+      "cpu_fp32": {
+        "y_max": 0.0,
+        "all_max": 0.0,
+        "all_p99_upper": 0.0
+      },
+      "cpu_fp16": {
+        "y_max": 0.0002307891845703125,
+        "all_max": 0.0009912475943565369,
+        "all_p99_upper": 0.00032335519790649414
+      },
+      "fp32_fp16": {
+        "y_max": 0.0002307891845703125,
+        "all_max": 0.0009912475943565369,
+        "all_p99_upper": 0.00032335519790649414
+      }
+    },
+    {
+      "id": "vk-20261231T110324Z-b7e69bc0",
+      "file": "s32.g2",
+      "width": 32,
+      "version": 2,
+      "sha256": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+      "seconds": 22.28047798800071,
+      "passed": true,
+      "torch_cpu": {
+        "y_max": 1.1920928955078125e-07,
+        "all_max": 1.0728836059570312e-06,
+        "all_p99_upper": 1.4901161193847656e-07
+      },
+      "cpu_fp32": {
+        "y_max": 0.0,
+        "all_max": 0.0,
+        "all_p99_upper": 0.0
+      },
+      "cpu_fp16": {
+        "y_max": 0.00033718347549438477,
+        "all_max": 0.000897526741027832,
+        "all_p99_upper": 0.00031624853727407753
+      },
+      "fp32_fp16": {
+        "y_max": 0.00033718347549438477,
+        "all_max": 0.000897526741027832,
+        "all_p99_upper": 0.00031624853727407753
+      }
+    }
+  ],
+  "tests": [
+    "test_best (test_vk.CheckpointTests.test_best) ... ok",
+    "test_fast_best (test_vk.GateCheckpointTests.test_fast_best) ... ok",
+    "test_long_gate (test_vk.LongSequence.test_long_gate) ... ok",
+    "test_gate (test_vk.VulkanTests.test_gate) ... ok",
+    "test_invalid (test_vk.VulkanTests.test_invalid) ... ok",
+    "test_stripes (test_vk.VulkanTests.test_stripes) ... ok",
+    "",
+    "----------------------------------------------------------------------",
+    "Ran 6 tests in 20.970s",
+    "",
+    "OK"
+  ],
+  "tests_env": {
+    "VK_INSTANCE_LAYERS": "VK_LAYER_KHRONOS_validation",
+    "VK_LAYER_ENABLES": "VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT",
+    "LP_NUM_THREADS": 1
+  },
+  "spirv_val": {
+    "target": "vulkan1.2",
+    "artifacts": {
+      "net16.spv": "37285ef55733e773586ca383ccf48968dd5b601eff04838d3c8f07a4540a8c07",
+      "net32.spv": "7c7273d16d5ca47aa9e2156f29509be85468f481add310fd71fbc5847c8151af",
+      "compose.spv": "54f77031a67a0bea828ace07b0f0a08be6cafb4eec2a6b2b19eb519f1f21c61a",
+      "gate16.spv": "30d9849adb5a6577604c4c7a291f932e2af1bafebb95bc99cbf7519dc2921e7d",
+      "gate32.spv": "02789649ad631a11a98dbce42d2f19e26defec18568c3d855192aeefdfecc7bc"
+    }
+  },
+  "control": "NumPy default_rng(777), uniform(-.1,.1,41) float32, last bias .25",
+  "failures": [
+    "İlk denemede v2 okuyucusu rastgele v3 dosyasını beklenen hatayla reddetti. g2vk: expected LNG2 v2",
+    "Birleşim geliştirilmeden önce fuse argümanı Unknown argument ile reddedildi.",
+    "FP16 toplam süreyi azaltmadı. Aşama birleşimi iki boyutta tutarlı süre kazancı vermedi."
+  ],
+  "mock_profile_before_fusion": {
+    "device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "type": "CPU",
+    "driver": 1,
+    "api": 4210993,
+    "w": 640,
+    "h": 360,
+    "channels": 8,
+    "version": 3,
+    "model_id": 3966108063,
+    "bench": 1,
+    "layers": 0,
+    "stripe": 64,
+    "precision": "fp32",
+    "load_ms": 102.396098,
+    "compile_ms": 5.634822,
+    "init_ms": 0.252743,
+    "wall_ms": 157.02168,
+    "peak_alloc_bytes": 16588972,
+    "live_alloc_bytes": 0,
+    "heap_start": 1113722880,
+    "heap_peak": 1124945920,
+    "heap_end": 1124945920,
+    "frames": [
+      {
+        "read_ms": 6.011894,
+        "validate_ms": 1.225246,
+        "submit_ms": 0.060862,
+        "wait_ms": 31.260204,
+        "upload_ms": 8.907466,
+        "model_ms": 29.688535,
+        "compose_ms": 8.291645,
+        "download_ms": 0.053501,
+        "total_ms": 46.941147,
+        "write_ms": 0,
+        "heap_bytes": 1124945920
+      },
+      {
+        "read_ms": 9.478481,
+        "validate_ms": 0.538515,
+        "submit_ms": 0.016806,
+        "wait_ms": 0.008383,
+        "upload_ms": 0.485205,
+        "model_ms": 5.31619,
+        "compose_ms": 4.049181,
+        "download_ms": 0.030977,
+        "total_ms": 9.881553,
+        "write_ms": 0,
+        "heap_bytes": 1124945920
+      },
+      {
+        "read_ms": 5.345224,
+        "validate_ms": 0.734873,
+        "submit_ms": 0.01275,
+        "wait_ms": 0.003555,
+        "upload_ms": 0.47562,
+        "model_ms": 24.228436,
+        "compose_ms": 11.823593,
+        "download_ms": 0.007081,
+        "total_ms": 36.53473,
+        "write_ms": 0,
+        "heap_bytes": 1124945920
+      },
+      {
+        "read_ms": 10.980918,
+        "validate_ms": 0.932532,
+        "submit_ms": 0.032048,
+        "wait_ms": 0.000791,
+        "upload_ms": 3.085072,
+        "model_ms": 21.032848,
+        "compose_ms": 14.507647,
+        "download_ms": 1.219597,
+        "total_ms": 39.845164,
+        "write_ms": 0,
+        "heap_bytes": 1124945920
+      }
+    ]
+  }
+}
