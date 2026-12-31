@@ -1,0 +1,15 @@
+{
+  "input": [
+    "b4f52d1cd8c7cd3ff0cef57b0a58a3688c1b1c3a2845530250eaa55bb9eac4db",
+    "20b7dadcfdbe50552fe97d73e2a34b30044078a36d5607d25ccb6f6a382c94d0",
+    "f8cd6d2802ae904554a3c8d73aa15ca4eefe682c2f54d691e63395c163898a20"
+  ],
+  "stop": {
+    "digest": "247c94679a324d9d39a2a8e1057c6de68278faa91e4e6cb827c2e87db9663ea7",
+    "step": 37
+  },
+  "final": "457c635912d33129f13b40f481e9a70db3c002a5960f8202161238334ff3f95e",
+  "uninterrupted": "457c635912d33129f13b40f481e9a70db3c002a5960f8202161238334ff3f95e",
+  "identical": true,
+  "steps": 60
+}
