@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>LNR · Yerel kare karşılaştırması</title>
+<style>
+*{box-sizing:border-box}body{background:#101719;color:#deece9;font:14px system-ui,sans-serif;margin:0}main{max-width:1540px;margin:auto;padding:18px 3vw}h1{font-size:clamp(18px,2vw,27px);margin:0 0 7px}small,p{color:#adc2c3;margin:5px 0 12px;line-height:1.5}
+.flex,header{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}button,select,input{font:inherit;padding:7px;background:#1d2b2f;color:inherit;border:1px solid #40565a;border-radius:6px;accent-color:#6fddbf}button,select{cursor:pointer}button:hover,select:focus{border-color:#6fddbf}button:disabled{opacity:.4}#play{background:#92eccf;color:#102721;min-width:85px}section{margin:12px 0;padding:13px;border:1px solid #304344;border-radius:9px}#pos{flex:1;min-width:120px}#panels{display:grid;grid-template-columns:1fr 1fr;gap:13px}article{min-width:0}canvas{display:block;width:100%;background:#050809;margin-top:9px}article canvas{image-rendering:pixelated;cursor:crosshair}strong{font-size:14px}#stats,output,code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}#stats{min-height:32px;line-height:1.7}#left{color:#83e0ff}#right{color:#ffc574}#profile{height:140px}code{color:#86c7c4}label{display:flex;gap:7px;align-items:center}option{background:#162124;color:white}
+@media(max-width:710px){#panels{grid-template-columns:1fr}main{padding:12px}section{padding:8px}.flex{gap:6px}}
+</style>
+<main>
+<header><h1>LNR · Yerel görüntü incelemesi</h1><strong id="tag"></strong></header>
+<small>Çevrimdışı geliştirme görünümü · Tercihler ve hareketler kaydedilmez</small>
+<section><div class="flex"><button id="play">Oynat</button><button id="prev" aria-label="Önceki kare">◀</button><input type="range" id="pos" aria-label="Kare" value="0" min="0" step="1"><button id="next" aria-label="Sonraki kare">▶</button><output id="frame"></output></div>
+<div class="flex" id="pick" style="margin-top:9px"><strong>Örnek</strong></div></section>
+<div class="flex">
+<label>Görünüm <select id="mode">
+<option value="rgb">Görüntü</option><option value="diff">Mutlak fark · X</option><option value="err">Mutlak hata · hedef</option><option value="gain">Yerel katkı · X'e göre</option><option value="select">Karar katkısı · sabit ortalamaya göre</option><option value="gate">Y karar haritası</option><option value="pos">Düz iz</option><option value="neg">Ters iz</option>
+</select></label>
+<label>Fark ölçeği <select id="scale"><option value="1">Ham 1×</option><option value="4">4×</option><option value="16">16×</option><option value="64">64×</option></select></label>
+<label>Yakınlaştır <select id="zoom"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select></label>
+<button id="reset">Ortala</button><button id="swap">Yer değiştir</button></div>
+<p id="hint"></p>
+<div id="panels">
+<article><div class="flex"><select id="left" aria-label="Sol yöntem"></select><span id="la"></span></div><canvas id="A"></canvas></article>
+<article><div class="flex"><select id="right" aria-label="Sağ yöntem"></select><span id="lb"></span></div><canvas id="B"></canvas></article>
+</div>
+<section><div class="flex"><strong>Kenar profili · Doğrusal parlaklık</strong><span style="color:#83e0ff">Sol</span><span style="color:#ffc574">Sağ</span><span style="color:#bdd3c7">Hedef</span><label>Yön <select id="axis"><option value="h">Yatay</option><option value="v">Dikey</option></select></label><span>Bir piksele tıklayarak merkezi seçin</span></div>
+<canvas id="profile" width="1100" height="150"></canvas>
+<div id="stats" aria-live="polite"></div></section>
+<p>Soldaki ve sağdaki kareler birlikte ilerler. Oynatma inceleme hızındadır. X ve Y HUD öncesi. T hedefi tek lambalı deneyde geri eklenecek aydınlatmayı, normal oyunda Taa örneklemesini, sentetik ikizde fiziksel ışığı temsil eder. Hata ve katkı doğrusal RGB'de ölçülür. Silver kaydı yoksa R paneli boştur. Çizgi grafiği seçili ham RGB'nin Rec.709 parlaklığını gösterir.</p>
+<code id="id"></code></main>
+<script id="data" type="application/json">__BUNDLE__</script>
+<script>
+"use strict";
+const el=k=>document.getElementById(k), bundle=JSON.parse(el('data').textContent), frames=bundle.frames;
+const label={X:'X · Girdi',Y:'Y · Yeni aday',T:'T · Hedef',r42:'R42',r50:'R50',r52:'R52',g32:'G32',s32:'S32',F:'F',mean:'Karar ortalaması',zero:'Karar 0',one:'Karar 1',shuffle:'Karıştırılmış',center:'Merkez',nores:'Serbest kol kapalı',R:'R · Silver'};
+const modes={single:'Tek lamba',normal:'İki lamba · Taa',physical:'Fiziksel ikiz'};
+const bits={rgb:'Orijinal sRGB8 · Ölçek uygulanmaz',diff:'Kanal başına |çıktı − X|',err:'Kanal başına |çıktı − T|',gain:'Yeşil hata azalması, kırmızı artış · dayanak X',select:'Yeşil hata azalması, kırmızı artış · dayanak sabit karar',gate:'Adayın kanal ortalaması · 0 siyah, 1 beyaz',pos:'Eski nesne rengine taşma · geçersiz pikseller koyu gri',neg:'Eski nesne renginin tersine taşma · geçersiz pikseller koyu gri'};
+let frame=0,token=0,timer=null,point=[.5,.5],crop=[0,0,1,1],cache=new Map();
+el('pos').max=frames.length-1;el('tag').textContent=bundle.label;el('id').textContent='SHA-256  '+bundle.model;
+for(const name of ['left','right'])for(const [v,t] of Object.entries(label)){
+ if(v==='T'||v==='R'||Object.hasOwn(frames[0].views,v))el(name).add(new Option(t,v));
+}
+el('left').value='X';el('right').value='Y';
+for(const [id,t] of Object.entries({best:'En iyi',middle:'Ortanca',worst:'En kötü',turn:'Hızlı dönüş',disputed:'Tartışmalı'})){
+ const b=document.createElement('button');b.textContent=t;b.disabled=bundle.labels[id]===null;b.onclick=()=>go(bundle.labels[id]);el('pick').appendChild(b);
+}
+async function unpack(s,flt){
+ if(!s)return null;
+ if(!cache.has(s)){
+  let u=Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const flow=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate'));
+  cache.set(s,new Response(flow).arrayBuffer());
+  if(cache.size>38)cache.delete(cache.keys().next().value);
+ }
+ const b=await cache.get(s);return flt?new Float32Array(b):new Uint8Array(b);
+}
+const lut=Array.from({length:256},(_,n)=>{const q=n/255;return q<=.04045?q/12.92:Math.pow((q+.055)/1.055,2.4)});
+function lin(a,i){return a instanceof Float32Array?a[i]:lut[a[i]]}
+function enc(v){return Math.round(255*(v<=.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-.055))}
+function err(a,b,i){let v=0;for(let c=0;c<3;c++)v+=Math.abs(lin(a,3*i+c)-lin(b,3*i+c));return v/3}
+function lum(a,i){return .2126*lin(a,3*i)+.7152*lin(a,3*i+1)+.0722*lin(a,3*i+2)}
+function draw(canvas,note,q,source,x,t,mu,gate,trace,mode,amp){
+ const cv=el(canvas),ct=cv.getContext('2d');cv.width=q.w;cv.height=q.h;
+ let absent=!source?'Kayıt yok':(mode==='pos'||mode==='neg')&&!trace?'İkiz eşliği yok':'';
+ el(note).textContent=absent;if(absent)return;
+ let tmp=document.createElement('canvas');tmp.width=q.w;tmp.height=q.h;
+ const cx=tmp.getContext('2d'),im=cx.createImageData(q.w,q.h),d=im.data;
+ let e=0;
+ for(let i=0;i<q.w*q.h;i++){
+  const off=i*4,mae=err(source,t,i);e+=mae;d[off+3]=255;
+  if(mode==='gain'||mode==='select'){
+   const gain=err(mode==='gain'?x:mu,t,i)-mae;
+   d[off]=Math.max(0,-gain)*255*amp;d[off+1]=Math.max(0,gain)*255*amp;continue;
+  }
+  if(mode==='pos'||mode==='neg'){
+   if(Number.isFinite(trace[i]))d[off+(mode==='pos'?0:2)]=Math.max(0,(mode==='pos'?1:-1)*trace[i])*255*amp;
+   else d[off]=d[off+1]=d[off+2]=27;
+   continue;
+  }
+  for(let c=0;c<3;c++){
+   const j=i*3+c;
+   d[off+c]=mode==='rgb'?(source instanceof Float32Array?enc(source[j]):source[j]):mode==='gate'?gate[i]*255:Math.abs(lin(source,j)-lin(mode==='diff'?x:t,j))*amp*255;
+  }
+ }
+ el(note).textContent='MAE '+(e/(q.w*q.h)).toFixed(6);
+ cx.putImageData(im,0,0);ct.imageSmoothingEnabled=false;
+ ct.drawImage(tmp,...crop,0,0,q.w,q.h);
+}
+function profile(q,a,b,t,g){
+ const ctx=el('profile').getContext('2d'),xx=Math.floor(point[0]*q.w),yy=Math.floor(point[1]*q.h),hor=el('axis').value==='h',idx=yy*q.w+xx;
+ ctx.clearRect(0,0,1100,150);ctx.font='13px monospace';ctx.lineWidth=1;ctx.fillStyle='#bbd4d5';
+ for(let j=0;j<=4;j++){ctx.strokeStyle='#294044';ctx.beginPath();ctx.moveTo(43,10+30*j);ctx.lineTo(1084,10+30*j);ctx.stroke();ctx.fillText((1-j/4).toFixed(2),3,15+j*30)}
+ for(let j=-16;j<=16;j+=8){let p=43+(j+16)*32.5;ctx.fillText(j,p-6,146);ctx.strokeStyle=j?'#294044':'#a0b4ae';ctx.beginPath();ctx.moveTo(p,10);ctx.lineTo(p,130);ctx.stroke()}
+ for(const [d,color] of [[t,'#bdd3c7'],[a,'#83e0ff'],[b,'#ffc574']]){
+  if(!d)continue;ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();
+  for(let j=-16;j<=16;j++){
+   const x=xx+(hor?j:0),y=yy+(hor?0:j);if(x<0||x>=q.w||y<0||y>=q.h)continue;
+   ctx.lineTo(43+(j+16)*32.5,130-lum(d,y*q.w+x)*120);
+  }ctx.stroke();
+ }
+ const read=v=>v?[0,1,2].map(c=>lin(v,idx*3+c).toFixed(4)).join(' / '):'—';
+ el('stats').textContent='x '+xx+'   y '+yy+'   ·   Sol '+read(a)+'   ·   Sağ '+read(b)+'   ·   Y kararı '+g[idx].toFixed(4);
+}
+async function render(){
+ const seq=++token,q=frames[frame],mode=el('mode').value,amp=+el('scale').value,z=+el('zoom').value;
+ const keys=[el('left').value,el('right').value];
+ const get=k=>k==='T'?unpack(q.target,true):unpack(q.views[k],false);
+ const [a,b,x,t,m,g,u,v]=await Promise.all([...keys.map(get),get('X'),get('T'),get('mean'),unpack(q.gate,true),...keys.map(k=>unpack(q.maps[k],true))]);
+ if(seq!==token)return;
+ let sw=q.w/z,sh=q.h/z;
+ crop=[Math.floor(Math.max(0,Math.min(q.w-sw,point[0]*q.w-sw/2))),Math.floor(Math.max(0,Math.min(q.h-sh,point[1]*q.h-sh/2))),sw,sh];
+ el('pos').value=frame;el('frame').textContent=q.level+'  ·  '+modes[q.mode]+'  ·  kare '+q.play+'  ·  fizik '+q.tick;
+ el('hint').textContent=bits[mode]+(['rgb','gate'].includes(mode)?'':'   ·   '+(amp===1?'Ham 1×':amp+'× büyütülmüş'));
+ draw('A','la',q,a,x,t,m,g,u,mode,amp);draw('B','lb',q,b,x,t,m,g,v,mode,amp);profile(q,a,b,t,g);
+}
+function show(){render().catch(e=>{el('hint').textContent='Okuma başarısız. '+e.message;stop()})}
+function go(n){frame=(n+frames.length)%frames.length;show()}
+function stop(){clearInterval(timer);timer=null;el('play').textContent='Oynat'}
+el('play').onclick=()=>{if(timer)return stop();el('play').textContent='Durdur';timer=setInterval(()=>go(frame+1),240)};
+el('prev').onclick=()=>go(frame-1);el('next').onclick=()=>go(frame+1);
+el('pos').oninput=e=>go(+e.target.value);
+el('swap').onclick=()=>{const a=el('left'),b=el('right');[a.value,b.value]=[b.value,a.value];show()};
+el('reset').onclick=()=>{point=[.5,.5];el('zoom').value='1';show()};
+for(const id of ['left','right','mode','axis','zoom','scale'])el(id).onchange=show;
+for(const id of ['A','B'])el(id).onclick=e=>{const q=frames[frame],r=e.currentTarget.getBoundingClientRect();
+ point=[(crop[0]+crop[2]*(e.clientX-r.left)/r.width)/q.w,(crop[1]+crop[3]*(e.clientY-r.top)/r.height)/q.h].map(v=>Math.max(0,Math.min(.999999,v)));show()};
+document.onkeydown=e=>{if(['INPUT','SELECT','BUTTON'].includes(e.target.tagName))return;
+ if(e.key==='ArrowRight')go(frame+1);if(e.key==='ArrowLeft')go(frame-1);if(e.key===' '){e.preventDefault();el('play').click()}};
+show();
+</script></html>

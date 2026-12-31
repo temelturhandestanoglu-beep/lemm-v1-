@@ -1,0 +1,28 @@
+{
+  "model": "repair-4476c2666057",
+  "source": "p07m",
+  "hypothesis": "stone",
+  "count": 15191,
+  "sha256": "c1df841a4b16c9c77641c584f40c8469d33fd5d5fcb79d28eb34590e542c1dba",
+  "task": "f5ebfe8408214f226bca445f5664a5047864dd5a6fb6fb25ca77ab4215544e49",
+  "development": {
+    "stable": 0.0016044293297454715,
+    "contour": 0.004134500864893198,
+    "wet_stone": 0.05135903134942055,
+    "polished_metal": 0.08624031394720078,
+    "gain": -0.0027264519594609737
+  },
+  "before": {
+    "stable": 0.0011800662614405155,
+    "contour": 0.004657439887523651,
+    "wet_stone": 0.050252966582775116,
+    "polished_metal": 0.0897568017244339,
+    "gain": -0.00310205714777112
+  },
+  "status": "KALDI",
+  "deficits": {
+    "stable": 0.0016044293297454715,
+    "contour": 0.004134500864893198
+  },
+  "accepted": false
+}

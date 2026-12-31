@@ -1,0 +1,28 @@
+{
+  "model": "repair-e1e80c4d8fc8",
+  "source": "repair-4476c2666057",
+  "hypothesis": "contour",
+  "count": 25975,
+  "sha256": "4442c2e20b4cdcaa866bc58c92292c2933dcd94e2807a46be02d1c75251afe28",
+  "task": "e9e32bb6ca1ea58fc20d465384a0e7de9cbb5f955966ae40e40e8881ced90ab8",
+  "development": {
+    "stable": 0.0010283220326527953,
+    "contour": 0.0011462596012279391,
+    "wet_stone": 0.0475618876516819,
+    "polished_metal": 0.08449876308441162,
+    "gain": -0.000973596703261137
+  },
+  "before": {
+    "stable": 0.0016044293297454715,
+    "contour": 0.004134500864893198,
+    "wet_stone": 0.05135903134942055,
+    "polished_metal": 0.08624031394720078,
+    "gain": -0.0027264519594609737
+  },
+  "status": "KALDI",
+  "deficits": {
+    "stable": 0.0010283220326527953,
+    "contour": 0.0011462596012279391
+  },
+  "accepted": false
+}
