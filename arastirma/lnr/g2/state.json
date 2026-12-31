@@ -1,12 +1,12 @@
 {
   "branch": "arastirma/lnr",
   "baseline": "2b92ae57395e234bce435fd1881e79f4f3779360",
-  "last_good": "b1f38af0c906688ecbfba9fe8ea9bef39539da7e",
+  "last_good": "68e45040b6d5aa4d1a8d2763489d27ea21042b89",
   "lock_commit": "d8a6cc4b1949b44f7f47e7a2bf49a36b11a927a6",
-  "remote_verified": "2b92ae57395e234bce435fd1881e79f4f3779360",
+  "remote_verified": "15ce778ddfacd59819ab61003b168aaeb7e36d05",
   "published": false,
-  "source_id": "675f64f6b92b075fdb67e6cb442ceddac0e3c49958183158164a405af4d5e9bc",
-  "stage": "DEVAM EDİYOR — son doğrulanmış aşama 12 hız koşusu ve 86 test",
+  "source_id": "e6c7ed74388ddbd91101ba6e47280e82d5675f4a1f639450a6ca82713a488ca9",
+  "stage": "ENGELLİ — oyun kabulü tamamlanmadı",
   "model": {
     "file": "models/fast.g2",
     "sha256": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
@@ -99,6 +99,10 @@
   },
   "evidence": {
     "evidence/clean.json": "be1bab754455c598be0390361573231c37d0466a3768341370f9f00546362c3d",
+    "evidence/clean-final.json": "e962f8b6a270a2f1a06bc4e12e7b746561b6cd96b9dcbb7bf1a682d55d1d60a4",
+    "evidence/a1-final.json": "160903934bf067cbf4694edaad45729b6b68828cc1620971035b751664dafc99",
+    "evidence/tests-91.txt": "b14f364b585d1de948ced63d3ae9947b0e8ac60db734d51154312de429f5b0ef",
+    "evidence/hassasiyet.json.gz": "550e6188e36f0502ce50325f69e80495ce083202cb9c6da1fb3fdd48c8ed406d",
     "evidence/interactive.json": "9b6bd328907da654bf78f0af22ff3a31031d871b78a43559cb4fd529191f9a30",
     "evidence/exam-lock.json": "a849fe9343c0bc8efbe196a043dcc4b6b103637d55eb3b70d6beb2045526e742",
     "evidence/exam-game.json.gz": "e4276adfa3d1da3df5e03076e0e7126feab60373607618e04bd5a385169689b2",
@@ -111,11 +115,16 @@
     "evidence/silver.json": "2d908791739bd8e219a4cbbc056c747ca7b0ad6a6c0b9c2ec7922deb69a1c681",
     "evidence/game-fail-safe.json": "6bc773d6904c46986db62a00abf2598ca0818835af5668390d5f39319371c363",
     "evidence/bounded-short.json": "fc68ec31166d3c27d9e9d46fa768210b64b3001ae2558bd8dfdede3ba072f42e",
+    "evidence/bounded-30.json": "9e6f8a624aa3abcbe268d550a10f0d519cb2488950d9dc449dcadcc5f9dedc2a",
     "evidence/performance.json": "9f087d8fa1696834af7b7de4bb7dcdf57dd9549ca70e953955539559b9b1df49",
     "evidence/resolution-1920.json.gz": "a12bf24ad18951d7fc4b59a233e792af1705cd6ef50afea09c2c4202fbf4fc3a",
     "evidence/resolution-2560.json.gz": "c47fc7cdaf722316e26bae4a914312bbcf4286e1b6ee161055a0bd1655874a1b",
     "evidence/soak-fast.json": "c400f99eda83406e692441059fa83be8d26fa03803bdc96642315d4a48c78e3d",
+    "evidence/tablolar.md": "bdd9f39e88849c1a75340f4d4d987a1762f43ca49ab345d21cbf57c7c23cdc3a",
     "evidence/g2-clean-tests.txt": "943bfa03cd3715ac300179e2c209ccea80c64ceed2d0e015462a45a645777ab4",
+    "evidence/default-play.json": "5b61ecb53b2be6e9bc8a80e9c2047144a00ba72c800577af92e2e207338626e4",
+    "evidence/olcek.json.gz": "a2cf8a4a34f6312526c1bbe0e691f63fc79b6595d5085583c4f0a86f1fdb0f31",
+    "evidence/transition.json": "920042f600e996e108ca86494971d0f2e0943db979601fec5d972e6593ce2a28",
     "evidence/activity.json": "7728f0847d0146a98b3f1d115bf26390243fdd7e396e5b30ec7b6114de8922b6",
     "evidence/performance.frames.gz": "690d25328ddec17b1b3031fdbd9ee6170c174d8344b894a78d213bed0d9e8d68",
     "evidence/g2-final-tests.txt": "a305a9db396ef34875a86cf3e8a87aaa257b05d58ce4df89b134ed6a64fb3429",
@@ -123,6 +132,8 @@
   },
   "manifests": [
     "evidence/game-train.json",
+    "evidence/exam-game-capture.json.gz",
+    "evidence/olcek.json.gz",
     "evidence/exam/manifest.json",
     "evidence/exam-game-audit.json.gz",
     "evidence/dev/manifest.json"
@@ -133,21 +144,20 @@
     "S32-ikiz": "koyu hale ve hata",
     "S32-hale": "genişlik ve metal",
     "F-inward": "kırpma kazancı yetersiz",
+    "F-1080": "MAE ve doku kazancı alt sınırları 0,0001 altında",
     "GL tablo": "p99 ve tutarsız p50",
     "VK spec": "hız tutarsız"
   },
   "limits": [
-    "F için örnekleme hedefi, ışık aktarımı sağlanmadı",
+    "G2-F 1080p örnekleme katkısı yetersiz, ışık hedefi geçilemedi",
+    "1440p 7/8 geçerli bölüm, ilk geçiş karesi reddedildi",
+    "Hale, iz, ters iz, kırpma, malzeme ve maskesiz arayüz koruması",
     "60 FPS ve 16,667 ms p99",
     "doğrulanmış R ve R2 yok",
     "fiziksel RX 9070 XT, VRAM ve girişten ekrana ölçüm yok",
     "Windows ve gerçek yüz doğrulanmadı"
   ],
-  "next": "Devam eden 30 dakika sınırlı bellek ve yeni ölçek eğitimi koşularının dosya ve süreç durumunu kontrol et. Çalışanı çoğaltma.",
+  "next": "Aynı fast.g2 ile fiziksel Linux X11 üzerinde 1080p ve 1440p kapalı/açık AB/BA/AB. 60 gerçek FPS ve p99 en fazla 16,667 ms. Kart kimliğini ayrıca doğrula.",
   "continue": "python3 g2.py continue",
-  "pending": [
-    ".work/bounded30",
-    ".work/scale-fit",
-    ".work/retry-circuit"
-  ]
+  "prepared_interpreter": "../.work/fresh/bin/python3"
 }

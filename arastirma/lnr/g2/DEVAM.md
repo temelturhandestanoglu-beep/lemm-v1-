@@ -1,7 +1,8 @@
-# DEVAM EDİYOR — son doğrulanmış aşama 12 hız koşusu ve 86 test
+# ENGELLİ — oyun kabulü tamamlanmadı
 
+Bu bilgisayarda `arastirma/lnr/g2/` içinden **`../.work/fresh/bin/python3 g2.py continue`** çalıştırın. Başka bir makinede [gereken ortamı](README.md) etkinleştirdikten sonra aynı aracın komutu `python3 g2.py continue`. Program kayıtlı delilleri ve uzak ucu denetler. Erişilebilir bir fiziksel çizim aygıtı ve X11 varsa yalıtılmış test istemcisini açabilir. Etkin deney veya önceden bulunan çıktı varsa üstüne yazmaz.
 
-Araştırma dalında `arastirma/lnr/g2/` içinden **`python3 g2.py continue`**. Son sağlam kod ve çekirdek kanıt commit'i `b1f38af0c906688ecbfba9fe8ea9bef39539da7e`. [state.json](state.json) kaynak, ağırlık, optimizer, rastgele durum, veri, komut ve kanıt kimliklerini içerir. [Ön kayıt](ON-KAYIT.md) ve [ilk kilit](evidence/exam-lock.json) değişmez. A1 tabanı ve son uzak gözlem `2b92ae57395e234bce435fd1881e79f4f3779360`. G2 kodu, ağırlıklar ve sayısal kanıtlar yalnız araştırma dalına gönderilebilir. Uzak kimliği canlı doğrulamak için devam komutunun verified_remote alanını inceleyin. Yeni dal, ürün aktarımı ve yayın yok.
+Son sağlam deney ve rapor commit'i `68e45040b6d5aa4d1a8d2763489d27ea21042b89`. [state.json](state.json) kaynak ağacının özeti, ağırlık, ortam, öğrenme, Adam, rastgele durum, veri ve ölçüm kimliklerini içerir. A1 tabanı `2b92ae57395e234bce435fd1881e79f4f3779360`. Önceki doğrulanmış uzak nokta `15ce778ddfacd59819ab61003b168aaeb7e36d05`. Yeni kanıtları içeren uç yeniden okunduğunda canlı kimlik `verified_remote` alanına gelir. [Ön kayıt](ON-KAYIT.md), [kilit](evidence/exam-lock.json), [sonuç](SONUC.md). G2 kapsamı yalnız araştırma dalı. Oyun görselleri ve üçüncü taraf dosyaları gönderilmez. Ürün aktarımı ve sürüm yayını yok.
 
 ## Geçerli kayıt
 
@@ -10,10 +11,12 @@ Araştırma dalında `arastirma/lnr/g2/` içinden **`python3 g2.py continue`**. 
 - Fiziksel amaç için S32, oyun örnekleme amacı için G2-F ayrı. Hareketli hatalar, hale ve kırpma nedeniyle diğer adaylar [başarısızlık kaydı](evidence/failures.md) ve state.json içinde kaldı.
 - İlk 320×180 eşlenmiş sınav ve temiz başlatma sınaması geçti. Tam oyun kabulü açık. RX 9070 XT ve R/R2 bulunmuyor. Yüksek çözünürlüklü katkıyı düşük boyuttan türetmeyin.
 
-## Sıradaki doğrulama
+## Son doğrulama
 
-İlk F ve S8 uzun koşuları geçti. F'nin [ilk 30 dakikalık kaydında](evidence/soak-fast.json) 91 açma veya kapama ve 2 boyut değişimi, sonrasında 63 karede ekran eşliği var. [Sınırlı kayıt](docs/bellek.md) kısa sınaması da geçti. 1080p katkısı yeterli değil. [Sekiz bölüm ölçümü](evidence/resolution-1920.json.gz) ve [temiz eğitim](evidence/clean-replay.json) kayıtlı.
+[Oyun hızının](evidence/performance.json) 12 koşusu, [yeniden giriş tanısı](evidence/transition.json), [sınırlı kayıtla 30 dakika](evidence/bounded-30.json), [temiz kurulum](evidence/clean-final.json), [91 G2 testi](evidence/tests-91.txt) ve [43 A1 testi](evidence/a1-final.json) tamamlandı. [Aynı bit derinliğinde karşılaştırma](docs/hassasiyet.md) ve [1080p eğitimi](docs/olcek.md) genel kaliteyi geçiremedi. Kurulu F değişmedi. Bu teslimde devam eden deney yoktur.
 
-On iki hız koşusu tamamlandı, ölçümler evidence/performance.json içinde. Bu kayıt sırasında geçiş karesi tekrarı, `.work/bounded30` altında sınırlı günlükle 30 dakika, `.work/scale-fit` altında 8+8 yeni 1080p eğitim/geliştirme bölümü sürüyordu. Bir oturum dışında çalışma sözü yoktur. Süreçleri ve dosyaları birlikte kontrol edin. Yeni yakalama veya eğitim kopyası başlatmayın. Önceki 320×180 trainAA klasörü aynı makinede `.work/scene2/.work/trainAA` altındadır. Yeni kümenin tüm measure.json dosyaları geçerliyse `python3 scale2.py .work/scene2/.work/trainAA .work/scale-fit .work/scale-result`. Ön kayıt docs/olcek-on-kayit.md içindedir. Özgün ağırlıklar değiştirilmez.
+## Tek sonraki deney
 
-Ölçek sınaması için `python3 resolution.py score .work/nativequality --width 2560`, hız için `python3 run_evidence.py .work/fullPerf .work/performance.json`. Her koşuda 120 ısınma, en az 1.000 farklı fizik adımı, en az 120 saniye, 60 gerçek FPS ve p99 en çok 16,667 ms aranır. Araştırma kilidinden sonra yeni tanı eklendiğinde teslim dizini özeti güncellenir. Asıl sınav kilidi değiştirilmez.
+Aynı fast.g2 ile PCI kimliği ve etkin çizicisi doğrulanmış fiziksel RX 9070 XT üzerinde [Linux X11 ölçümü](docs/yerel-kart.md). 1080p ve 1440p, kapalı/açık AB/BA/AB. Her koşuda 120 hazırlık sunumu, en az 1.000 farklı fizik adımı ve 120 saniye etkin oynanış, en az 60 gerçek FPS ve p99 en fazla 16,667 ms. Karar yalnız o karttaki oyun hızına ait. Eşlenmiş R ve bağımsız R2 ile Silver kıyası, fiziksel gecikme ve yeni aday için bağımsız kalite sınavı açık kalır.
+
+Kayıtlı gelişim verileri ve kontrol noktaları eksikse [temiz tekrar](docs/temiz.md) yolunu kullanın. Yeni oyun oturumunu eski veri kimliğiyle değerlendirmeyin. Rapor ve hazır ağırlıklar ham görüntü gerektirmez. Yerel kaynak önbelleği veya oyun ikilisi olmayan makinede ilk hazırlık için README'deki game-build komutu gerekir.
