@@ -58,6 +58,24 @@ def render():
           ([k,v['mae']['n'],*v['mae']['ci'],v['mae']['worst'],min(v['mae']['delta'].values()),
            ', '.join(m for m,q in v.items() if not q['no_regression']) or 'yok']
            for k,v in g['paired_vs_selected'].items() if k!='live'),8)
+    for width in (1920,2560):
+        path=f"resolution-{width}.json.gz"
+        if not (EVIDENCE/path).exists():
+            continue
+        record=read(path)
+        pairs=record['paired']
+        count=len(record['valid_levels'])
+        title(f"Aynı sekiz bölümde ölçek tanısı, {width}×{width*9//16}")
+        lines.extend([f"{count}/8 geçerli bölüm. Önceden görülmüş oyun bölümlerinin farklı oturumlarıdır. "
+                      "Yeni bir kör sınav sayılmaz. Eksik bölümler ortalamaya girmez.", ""])
+        table(["Bölüm","Geçerli","Kenar n","Ham","Canlı","Fark","Kenar farkı","Azami kod"],
+              ([m['level'],'evet',sum(f['edge_n'] for f in m['frames']),m['mean']['X']['mae'],
+                m['mean']['live']['mae'],m['mean']['X']['mae']-m['mean']['live']['mae'],
+                m['mean']['X']['edges']-m['mean']['live']['edges'],max(f['expected_max'] for f in m['frames'])]
+               if m['valid'] else [m['level'],'hayır']+[None]*6 for m in record['levels']),8)
+        table(["Yol","MAE","Alt %95","Üst %95","En kötü fark","Kenar","Düz","Doku","Kırpma"],
+              ([k,v['mae']['mean'],*v['mae']['ci'],v['mae']['min']]+
+               [v[m]['mean'] for m in ('edges','flat','texture','clip')] for k,v in pairs.items()),8)
     title("Fiziksel hedef, 8 aile × 24 kare")
     lines.extend(["G2-S32 fiziksel ana adaydır. F satırı, oyundaki G2-F ağırlıklarının bu hedefe aktarım tanısıdır. "
         "Kare ve piksel sayıları bağımsız aile sayısını artırmaz. Tam maske sayıları ve kapsam oranları exam/rows.json.gz içindedir. "
@@ -124,6 +142,14 @@ def render():
               ([w,label,len(runs),median(r['steady']['fps'] for r in runs),median(r['steady']['frame_ms']['p99'] for r in runs)]
                 for w in (1920,2560) for label in ('off','on')
                 for runs in [[r for k,r in perf.items() if k.startswith(str(w)+'-') and k.endswith('-'+label)]]),3)
+    title("Uzun oyun oturumları")
+    soaks={}
+    for key in ('s8','fast'):
+        path=f'soak-{key}.json'
+        if (EVIDENCE/path).exists():soaks[key]=read(path)
+    table(["Model","Etkin sn","Açık sn","Kapalı sn","Oyun sunumu","Açık","Geçiş","Yeniden giriş","Boyut değişimi","Atlama","Hata","Yeni oturum ekran farkı"],
+          ([k,r['all_play']['seconds'],r['play_ranges']['on']['seconds'],r['play_ranges']['off']['seconds'],r['all_play']['frames'],
+           *values(r['counts'],'on toggles reentries resizes missed'),r['errors'],r['reopen']['screen_max']] for k,r in soaks.items()),3)
     return '\n'.join(lines)
 
 def make(out=None):

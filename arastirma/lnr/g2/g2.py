@@ -19,7 +19,7 @@ def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def new(prefix):return Path(tempfile.mkdtemp(prefix=prefix+'-',dir=WORK))
 def doctor():
     return dict(platform=platform.platform(),python=sys.version.split()[0],
-          available={k:bool(shutil.which(k)) for k in ('cc','g++','make','cmake','glslangValidator','dpkg-deb','xauth','curl','blender','wine','x86_64-w64-mingw32-g++')},
+          available={k:bool(shutil.which(k)) for k in ('cc','g++','make','cmake','glslang','glslangValidator','dpkg-deb','xauth','curl','blender','wine','x86_64-w64-mingw32-g++')},
           display=bool(os.getenv('DISPLAY')),render_nodes=[p.name for p in Path('/dev/dri').glob('render*')],
           revision=g.REV,space_GiB=round(shutil.disk_usage(WORK).free/2**30,2),
           portable=installer.LIVE.exists(),models={p.name:digest(p) for p in sorted(M.glob('*.g2'))})
