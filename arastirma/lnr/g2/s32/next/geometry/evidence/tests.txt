@@ -1,0 +1,11 @@
+test_alignment_and_31px_margin (test_evaluate.Edges.test_alignment_and_31px_margin) ... ok
+test_both_sides (test_evaluate.Edges.test_both_sides) ... ok
+test_gray_and_opposite_tint (test_evaluate.Edges.test_gray_and_opposite_tint) ... ok
+test_new_motion (test_evaluate.Edges.test_new_motion) ... ok
+test_order_preserved (test_evaluate.Edges.test_order_preserved) ... ok
+test_translation_blur_and_missing (test_evaluate.Edges.test_translation_blur_and_missing) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.512s
+
+OK

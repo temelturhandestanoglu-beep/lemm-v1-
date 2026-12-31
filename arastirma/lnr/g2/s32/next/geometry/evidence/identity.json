@@ -1,0 +1,61 @@
+{
+  "transfer": {
+    "fp32": {
+      "checks": {
+        "p1": true,
+        "neutral": true,
+        "steps": true,
+        "legacy_halo": true,
+        "extended_halo": true,
+        "lines": true,
+        "alignment": true,
+        "colors": true
+      },
+      "passed": true,
+      "legacy_peaks": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "ordered": {
+        "edge_n": 75022,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37511,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      }
+    },
+    "srgb8": {
+      "checks": {
+        "p1": true,
+        "neutral": true,
+        "steps": true,
+        "legacy_halo": true,
+        "extended_halo": true,
+        "lines": true,
+        "alignment": true,
+        "colors": true
+      },
+      "passed": true,
+      "legacy_peaks": {
+        "bright": 0.0,
+        "dark": 0.0
+      },
+      "ordered": {
+        "edge_n": 74830,
+        "lost": 0,
+        "extra": 0,
+        "lines": 37415,
+        "split": 0,
+        "vanished": 0,
+        "missing_transition": 0,
+        "new_transition": 0
+      }
+    }
+  },
+  "synthetic": true,
+  "test": "identity",
+  "tool": "abcdfcb1d38d391f5e7b7972223d1ff5ffc09b094880dc313c97d679d4990613"
+}
