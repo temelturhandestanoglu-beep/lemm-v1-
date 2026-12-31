@@ -1,0 +1,7 @@
+# G32 eş filtreler ve ince renkli çizgi denetimi
+
+P32 gri hatayı sıfıra indirdi. Fakat P1 genişlik sapması 0,27095 piksel. İlk katmanda parlaklık bilgisinin tamamının silinmesi, renkli taraftaki ışığı ayırt etmeyi güçleştirebilir. Yeni varsayım, gri girdiyi tam korurken renkli girdide parlaklığı da kullanabilen bir gösterimin Tışık hatasını azaltacağıdır.
+
+Her adımda ilk katmanın i ve i+16 filtrelerinin her noktadaki RGB katsayı toplamları ile bias'ları eşitlenir. İkinci katmanın bu iki kanaldaki ağırlıkları birbirinin tersidir. İkinci ve son bias sıfırdır. Gri yüzeyde iki ReLU aynı sonucu verir. Renkli yüzeyde fark parlaklığa bağlı olabilir. Toplam çekirdek ve işlem sayısı aynı. P32 ile G32'nin farkı yalnız bu kısıttır.
+
+E32 yalnız G32'ye, U32 yalnız L32'ye, sentetik ince renkli kenarlarda ve tek taraftaki şeritlerde kimlik ve komşu farkını koruma terimini ekler. X=T. Rastgele açı, aşama, renk ve 0,5–4 piksel genişlik. Ana kayıp, eğitim verisi, Adam, sıra, adım 400 ve üç tohum değişmiyor. Sabit ağırlık 0,35. Sonrasında yalnız gelişme süren kolda 1200 adım kontrolü yapılabilir. Geliştirmede önce nötr ve çizgi kapısı, sonra aynı hassasiyette tüm karelerdeki ışık hatası. Etkiyi kaybeden model kabul edilmez. Bütün adaylar kalırsa gri kontrolünü geçenler arasında en az P1 kayıp geçiş, en düşük en kötü konum/genişlik/geçiş sapması, eşitlikte en düşük fiziksel hata sırasıyla tek tanı adayı seçilir. Kör sınav seçimi değiştirmez.
