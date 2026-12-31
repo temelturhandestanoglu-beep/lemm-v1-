@@ -16,7 +16,13 @@ def field_geometry(d,split,index,twin=False,camera=False):
     for k in range(len(dep)):
         x,y=d['world'][k].transpose(2,0,1).astype('d')
         if twin:
-            dep[k]=90-stage._surface(spec,x,y)[1]
+            # Reconstruct the exact double-precision primary ray. The exported
+            # float world position can cross procedural material boundaries.
+            rx,ry=stage._view(spec,k,stage.W,stage.H,0,stage.H,1.)
+            dep[k]=90-stage._surface(spec,rx,ry)[1]
+            visible=~d['obj'][k]
+            if not np.array_equal(dep[k][visible],d['depth'][k][visible]):
+                raise ValueError('field ray mismatch')
         if twin or camera:
             c,s,tx,ty=stage.pose(spec,max(0,k-1))
             b,a=np.indices(x.shape)
@@ -47,6 +53,24 @@ def sources(split):
            *(g.HERE.parent.parent/'models'/f'r{i}.lnr' for i in (42,50,52)),
            train.RAY/split/'manifest.json',train.LIGHT/split/'manifest.json']
     return dict(files={str(p.relative_to(root)):g.sha(p) for p in paths},numpy=np.__version__,torch=str(torch.__version__))
+
+def far_planes(x,depth):
+    d=np.where(np.isfinite(depth)&(depth>0),depth,0).astype('f')
+    lum=x@np.array([.2126,.7152,.0722],'f')
+    planes=[]
+    def take(a,i,j):
+        return np.take(a,np.arange(a.shape[axis])+i+j,axis=axis,mode='clip')
+    for r in (30,60,90,max(1,int(x.shape[1]/12+.5))):
+        far=np.zeros_like(d)
+        for i,j in g.NEAR:
+            axis=1 if j else 2
+            close=d>0
+            for k in (max(1,r//3),max(1,2*r//3),r):
+                sampled=take(d,i*k,j*k)
+                close=close&(sampled>0)&(abs(sampled-d)<.04*d)
+            far+=np.where(close,1.,.125)*(take(lum,i*r,j*r)-lum)/4
+        planes.append(torch.from_numpy(far[...,None]))
+    return planes
 
 @torch.no_grad()
 def build(split):
@@ -87,8 +111,8 @@ def build(split):
         a,b=f.chunk(2)
         def pack(rgb,feats,ar,ca):
             normal=g.geo(rgb,*ar)
-            camera=g.geo(rgb,*ca)
-            wide=[g.geo(rgb,*ar,radius=r)[...,-1:] for r in (30,60,90,180)]
+            camera=normal if ca is ar else g.geo(rgb,*ca,flags=3)
+            wide=far_planes(rgb,ar[0])
             return torch.cat([feats,normal,camera,*wide],-1)
         q=pack(x,a,args,cam)
         q0=pack(x0,b,other,read(True,True))

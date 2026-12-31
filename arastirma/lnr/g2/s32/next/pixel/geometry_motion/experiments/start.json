@@ -1,0 +1,101 @@
+{
+  "worktree": "arastirma/lnr",
+  "base": "0747eb34040f584fcb3ed53e18bdb3bdd96bc59c",
+  "remote": "0747eb34040f584fcb3ed53e18bdb3bdd96bc59c",
+  "default": "ana",
+  "default_sha": "02a6a45fffd98ea05520c77fddb3de2072af9fa6",
+  "worktrees": [
+    "ana",
+    "arastirma/lnr"
+  ],
+  "dirty": false,
+  "hashes": {
+    "a": "708959c96ad365ce2e3f7999df72589beabf193866873cf5eff366b0172bcce7",
+    "verify": "27d3d216a8fde531d0ce11f6b42e8917ae12e3694c845555c116929225059837",
+    "doctor": "a3c4e4245d4b4b7b603bd03a7d63154d6bb7ae947dd8cc7c638629350a730b4e",
+    "test": "1c1d6a650a6e287c00d0c037384fc65786354212956da701c329f66fbed0cf44",
+    "report": "65cff1f89ce0ad99cfe314905328c1b6203f52a561281834b430786fac48c8ca"
+  },
+  "legacy": {
+    "verified": true,
+    "archive": true,
+    "head": null,
+    "inventory": 490,
+    "protected": 1218
+  },
+  "tests": [
+    21,
+    24,
+    13,
+    12,
+    5
+  ],
+  "skipped": 0,
+  "appendix": [
+    "P07m {'version': 20, 'width': 24, 'cols': 24, 'helps': 'abcs', 'seed': 391, 'steps': 1200, 'weight': 'equal', 'extra': 'm', 'domain': 'all', 'variable': 'Long budget, gradient/motion/safety m equal'}",
+    "ray2 fp32 all 0.033392297",
+    "ray2 fp32 moving 0.0267028",
+    "ray2 fp32 mat4 0.102635402",
+    "ray2 fp32 mat5 0.02736106",
+    "light32 fp32 all 0.026254049",
+    "light32 fp32 ghost1 0.000876543",
+    "light32 fp32 ghost2 0.00075467",
+    "light32 fp32 ghost3_6 0.000590874",
+    "light32 fp32 ghost7p 0.000101787",
+    "light32 fp32 reverse1 0.004822644",
+    "light32 fp32 reverse2 0.005074946",
+    "İki ailenin eşit ağırlıklı toplamdaki payı % 92.16 kalan/8 0.0003978741507269176 R52 0.00016935832179329892",
+    "light32 fp32 reverse3_6 0.001571116",
+    "light32 fp32 reverse7p 0.00012331",
+    "ray2 srgb8 all 0.033430867",
+    "ray2 srgb8 moving 0.026746518",
+    "ray2 srgb8 mat4 0.102709441",
+    "ray2 srgb8 mat5 0.027446565",
+    "light32 srgb8 all 0.026320595",
+    "light32 srgb8 ghost1 0.001001177",
+    "light32 srgb8 ghost2 0.000849715",
+    "light32 srgb8 ghost3_6 0.000651542",
+    "light32 srgb8 ghost7p 0.000114598",
+    "light32 srgb8 reverse1 0.004875879",
+    "light32 srgb8 reverse2 0.005106285",
+    "İki ailenin eşit ağırlıklı toplamdaki payı % 91.4 kalan/8 0.0004391617510511829 R52 0.0001878629451404362",
+    "light32 srgb8 reverse3_6 0.001625693",
+    "light32 srgb8 reverse7p 0.000133773",
+    "Arşiv ve analitik örnekler geçti. Oyun, eğitim, Silver ve donanım henüz ölçülmedi."
+  ],
+  "old_doctor": {
+    "python": "3.12.14",
+    "platform": "Linux",
+    "arch": "x86_64",
+    "torch": "2.8.0+cpu",
+    "cuda": false,
+    "numpy": "2.3.5",
+    "tools": {
+      "git": true,
+      "cc": true,
+      "c++": true,
+      "Xvfb": false,
+      "pwsh": false,
+      "node": true
+    },
+    "train": {
+      "ray": false,
+      "light": false
+    },
+    "cache": false,
+    "free_MiB": 142,
+    "reference": {
+      "closer": "ÖLÇÜLMEDİ",
+      "appearance": "ÖLÇÜLMEDİ",
+      "measured": 0,
+      "requirement": "Two authorized, independent LNR-R1 sessions per family",
+      "split": "dev",
+      "model": null
+    },
+    "requires": [
+      "physical Windows x64 RX 9070 XT",
+      "licensed R/R2"
+    ]
+  },
+  "old_report": false
+}

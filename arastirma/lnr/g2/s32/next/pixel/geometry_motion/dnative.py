@@ -56,6 +56,9 @@ def glsl(m):
     code=base.shader(m.rgb)
     code=unique(code,'uniform sampler2D X;','uniform sampler2D X;\n'+GL)
     idx=code.index('vec4 h1[')
+    if m.flags&128:
+        code=code[:idx]+'float rank0=g;\n'+code[idx:]
+        idx=code.index('vec4 h1[')
     if m.flags&8:
         code=code[:idx]+'''for(int k=4;k<8;k++)f[k]=vec3(0);
 g=clamp(80.*spread(x),0.,1.);dip=0.;dark=0.;
@@ -74,6 +77,7 @@ g=clamp(80.*spread(x),0.,1.);dip=0.;dark=0.;
     extension+='delta=delta*(1.+clamp(adjust.w,-1.,1.))+corr*g;\n'
     if m.flags&16:extension+='delta*=clamp(40.*spread(x)-.2,0.,1.);\n'
     if m.flags&32:extension+='delta*=.1+.9*geom[6].y;\n'
+    if m.flags&128:extension+='delta=clamp(delta*clamp((rank0-.2)*1.25,0.,1.),-.96*x,.96*(1.-x));\n'
     mark='vec3 delta=rgb(film+gate*(direct-film)+addition);'
     return unique(code,mark,mark+'\n'+extension)
 
@@ -149,17 +153,19 @@ def cpu(m):
         std::vector<std::array<float,4>> GeoNow(n),GeoPrev(n);
         for(auto* a:{&GeoNow,&GeoPrev})if(!std::cin.read((char*)a->data(),16*n))throw std::runtime_error("short geometry");
         std::vector<std::array<float,9>> local(n);
-        std::vector<float> support(n);
+        std::vector<float> support(n),ranks(n);
 ''')
     mark='const float* p=m.p.data();'
-    c=unique(c,mark,('std::fill(f+12,f+24,0.f);g=sat(80*spread(x));dip=dark=0.f;' if m.flags&8 else '')+
+    c=unique(c,mark,'ranks[idx]=g;'+('std::fill(f+12,f+24,0.f);g=sat(80*spread(x));dip=dark=0.f;' if m.flags&8 else '')+
              'std::copy(f,f+9,local[idx].begin());support[idx]=g;'+mark)
     ext=CPU.replace('HIDDEN',str(m.hidden)).replace('RADIUS','int(h/12.f+.5f)' if m.radius==180 else str(m.radius))
     ext=ext.replace('HISTORY',str(bool(m.flags&4)).lower()).replace('OPPONENT','corr=rgb(corr);' if m.flags&64 else '')
-    guard=('sat(40*spread(src[i])-.2f)' if m.flags&16 else '1.f')+('*(.1f+.9f*geom[19])' if m.flags&32 else '')
+    guard=('clamp(40*spread(src[i])-.2f,0.f,1.f)' if m.flags&16 else '1.f')+('*(.1f+.9f*geom[19])' if m.flags&32 else '')
     off=('std::fill(geom+12,geom+16,0.f);geom[19]=geom[21]=geom[22]=0;' if not m.flags&1 else '')
     if not m.flags&2:off+='geom[16]=geom[17]=geom[18]=geom[20]=geom[21]=geom[22]=0;'
-    return unique(c,'d=rgb(d);','d=rgb(d);'+ext.replace('GUARD',guard).replace('ABLATE',off))
+    if m.flags&128:ext+='for(int t=0;t<3;t++)d[t]=clamp(d[t]*clamp((ranks[i]-.2f)*1.25f,0.f,1.f),-.96f*src[i][t],.96f*(1.f-src[i][t]));'
+    if not m.flags&128:c=c.replace(',ranks(n);',';').replace('ranks[idx]=g;','')
+    return unique(c,'d=rgb(d);' ,'d=rgb(d);'+ext.replace('GUARD',guard).replace('ABLATE',off))
 
 def sources(path,label):
     data=Path(path).read_bytes()

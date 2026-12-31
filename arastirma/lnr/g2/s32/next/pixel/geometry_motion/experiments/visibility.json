@@ -1,0 +1,3701 @@
+{
+  "split": "dev",
+  "rows": [
+    {
+      "domain": "ray",
+      "family": "saddle-0",
+      "groups": {
+        "subject": 49390,
+        "uncovered": 2155,
+        "still_uncovered": 988,
+        "occluded_prev": 2155,
+        "mixed": 3967,
+        "visible": 41736,
+        "outside": 1805,
+        "cut": 2,
+        "unknown": 80
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 2028,
+            "tn": 44508,
+            "fp": 922,
+            "fn": 127,
+            "observable": 47082,
+            "support": 47585
+          },
+          "mixed": {
+            "tp": 149,
+            "tn": 3425,
+            "fp": 269,
+            "fn": 124,
+            "observable": 3544,
+            "support": 3967
+          },
+          "interior": {
+            "tp": 1879,
+            "tn": 41083,
+            "fp": 653,
+            "fn": 3,
+            "observable": 43538,
+            "support": 43618
+          },
+          "static": {
+            "tp": 985,
+            "tn": 16064,
+            "fp": 0,
+            "fn": 3,
+            "observable": 16972,
+            "support": 17052
+          },
+          "motion": {
+            "tp": 1043,
+            "tn": 28444,
+            "fp": 922,
+            "fn": 124,
+            "observable": 30110,
+            "support": 30533
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 2020,
+            "tn": 45104,
+            "fp": 326,
+            "fn": 135,
+            "observable": 47082,
+            "support": 47585
+          },
+          "mixed": {
+            "tp": 141,
+            "tn": 3475,
+            "fp": 219,
+            "fn": 132,
+            "observable": 3544,
+            "support": 3967
+          },
+          "interior": {
+            "tp": 1879,
+            "tn": 41629,
+            "fp": 107,
+            "fn": 3,
+            "observable": 43538,
+            "support": 43618
+          },
+          "static": {
+            "tp": 985,
+            "tn": 16064,
+            "fp": 0,
+            "fn": 3,
+            "observable": 16972,
+            "support": 17052
+          },
+          "motion": {
+            "tp": 1035,
+            "tn": 29040,
+            "fp": 326,
+            "fn": 132,
+            "observable": 30110,
+            "support": 30533
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 2028,
+            "tn": 44508,
+            "fp": 922,
+            "fn": 127,
+            "observable": 47082,
+            "support": 47585
+          },
+          "mixed": {
+            "tp": 149,
+            "tn": 3425,
+            "fp": 269,
+            "fn": 124,
+            "observable": 3544,
+            "support": 3967
+          },
+          "interior": {
+            "tp": 1879,
+            "tn": 41083,
+            "fp": 653,
+            "fn": 3,
+            "observable": 43538,
+            "support": 43618
+          },
+          "static": {
+            "tp": 985,
+            "tn": 16064,
+            "fp": 0,
+            "fn": 3,
+            "observable": 16972,
+            "support": 17052
+          },
+          "motion": {
+            "tp": 1043,
+            "tn": 28444,
+            "fp": 922,
+            "fn": 124,
+            "observable": 30110,
+            "support": 30533
+          }
+        }
+      }
+    },
+    {
+      "domain": "ray",
+      "family": "saddle-1",
+      "groups": {
+        "subject": 49390,
+        "uncovered": 2150,
+        "still_uncovered": 985,
+        "occluded_prev": 2150,
+        "mixed": 3973,
+        "visible": 41807,
+        "outside": 1731,
+        "cut": 2,
+        "unknown": 12
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 2033,
+            "tn": 44619,
+            "fp": 890,
+            "fn": 117,
+            "observable": 47220,
+            "support": 47659
+          },
+          "mixed": {
+            "tp": 155,
+            "tn": 3447,
+            "fp": 255,
+            "fn": 116,
+            "observable": 3546,
+            "support": 3973
+          },
+          "interior": {
+            "tp": 1878,
+            "tn": 41172,
+            "fp": 635,
+            "fn": 1,
+            "observable": 43674,
+            "support": 43686
+          },
+          "static": {
+            "tp": 984,
+            "tn": 16146,
+            "fp": 0,
+            "fn": 1,
+            "observable": 17119,
+            "support": 17131
+          },
+          "motion": {
+            "tp": 1049,
+            "tn": 28473,
+            "fp": 890,
+            "fn": 116,
+            "observable": 30101,
+            "support": 30528
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 2024,
+            "tn": 45170,
+            "fp": 339,
+            "fn": 126,
+            "observable": 47220,
+            "support": 47659
+          },
+          "mixed": {
+            "tp": 146,
+            "tn": 3493,
+            "fp": 209,
+            "fn": 125,
+            "observable": 3546,
+            "support": 3973
+          },
+          "interior": {
+            "tp": 1878,
+            "tn": 41677,
+            "fp": 130,
+            "fn": 1,
+            "observable": 43674,
+            "support": 43686
+          },
+          "static": {
+            "tp": 984,
+            "tn": 16146,
+            "fp": 0,
+            "fn": 1,
+            "observable": 17119,
+            "support": 17131
+          },
+          "motion": {
+            "tp": 1040,
+            "tn": 29024,
+            "fp": 339,
+            "fn": 125,
+            "observable": 30101,
+            "support": 30528
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 2033,
+            "tn": 44619,
+            "fp": 890,
+            "fn": 117,
+            "observable": 47220,
+            "support": 47659
+          },
+          "mixed": {
+            "tp": 155,
+            "tn": 3447,
+            "fp": 255,
+            "fn": 116,
+            "observable": 3546,
+            "support": 3973
+          },
+          "interior": {
+            "tp": 1878,
+            "tn": 41172,
+            "fp": 635,
+            "fn": 1,
+            "observable": 43674,
+            "support": 43686
+          },
+          "static": {
+            "tp": 984,
+            "tn": 16146,
+            "fp": 0,
+            "fn": 1,
+            "observable": 17119,
+            "support": 17131
+          },
+          "motion": {
+            "tp": 1049,
+            "tn": 28473,
+            "fp": 890,
+            "fn": 116,
+            "observable": 30101,
+            "support": 30528
+          }
+        }
+      }
+    },
+    {
+      "domain": "ray",
+      "family": "tent-0",
+      "groups": {
+        "subject": 49390,
+        "uncovered": 2093,
+        "still_uncovered": 702,
+        "occluded_prev": 2093,
+        "mixed": 3846,
+        "visible": 41834,
+        "outside": 1919,
+        "cut": 2,
+        "unknown": 45
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 1949,
+            "tn": 44446,
+            "fp": 932,
+            "fn": 144,
+            "observable": 47016,
+            "support": 47471
+          },
+          "mixed": {
+            "tp": 160,
+            "tn": 3235,
+            "fp": 309,
+            "fn": 142,
+            "observable": 3436,
+            "support": 3846
+          },
+          "interior": {
+            "tp": 1789,
+            "tn": 41211,
+            "fp": 623,
+            "fn": 2,
+            "observable": 43580,
+            "support": 43625
+          },
+          "static": {
+            "tp": 700,
+            "tn": 17205,
+            "fp": 0,
+            "fn": 2,
+            "observable": 17862,
+            "support": 17907
+          },
+          "motion": {
+            "tp": 1249,
+            "tn": 27241,
+            "fp": 932,
+            "fn": 142,
+            "observable": 29154,
+            "support": 29564
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 1947,
+            "tn": 44965,
+            "fp": 413,
+            "fn": 146,
+            "observable": 47016,
+            "support": 47471
+          },
+          "mixed": {
+            "tp": 158,
+            "tn": 3316,
+            "fp": 228,
+            "fn": 144,
+            "observable": 3436,
+            "support": 3846
+          },
+          "interior": {
+            "tp": 1789,
+            "tn": 41649,
+            "fp": 185,
+            "fn": 2,
+            "observable": 43580,
+            "support": 43625
+          },
+          "static": {
+            "tp": 700,
+            "tn": 17205,
+            "fp": 0,
+            "fn": 2,
+            "observable": 17862,
+            "support": 17907
+          },
+          "motion": {
+            "tp": 1247,
+            "tn": 27760,
+            "fp": 413,
+            "fn": 144,
+            "observable": 29154,
+            "support": 29564
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 1949,
+            "tn": 44446,
+            "fp": 932,
+            "fn": 144,
+            "observable": 47016,
+            "support": 47471
+          },
+          "mixed": {
+            "tp": 160,
+            "tn": 3235,
+            "fp": 309,
+            "fn": 142,
+            "observable": 3436,
+            "support": 3846
+          },
+          "interior": {
+            "tp": 1789,
+            "tn": 41211,
+            "fp": 623,
+            "fn": 2,
+            "observable": 43580,
+            "support": 43625
+          },
+          "static": {
+            "tp": 700,
+            "tn": 17205,
+            "fp": 0,
+            "fn": 2,
+            "observable": 17862,
+            "support": 17907
+          },
+          "motion": {
+            "tp": 1249,
+            "tn": 27241,
+            "fp": 932,
+            "fn": 142,
+            "observable": 29154,
+            "support": 29564
+          }
+        }
+      }
+    },
+    {
+      "domain": "ray",
+      "family": "tent-1",
+      "groups": {
+        "subject": 49390,
+        "uncovered": 2091,
+        "still_uncovered": 700,
+        "occluded_prev": 2091,
+        "mixed": 3841,
+        "visible": 41817,
+        "outside": 1944,
+        "cut": 2,
+        "unknown": 45
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 1949,
+            "tn": 44419,
+            "fp": 936,
+            "fn": 142,
+            "observable": 46990,
+            "support": 47446
+          },
+          "mixed": {
+            "tp": 163,
+            "tn": 3196,
+            "fp": 342,
+            "fn": 140,
+            "observable": 3430,
+            "support": 3841
+          },
+          "interior": {
+            "tp": 1786,
+            "tn": 41223,
+            "fp": 594,
+            "fn": 2,
+            "observable": 43560,
+            "support": 43605
+          },
+          "static": {
+            "tp": 698,
+            "tn": 17195,
+            "fp": 0,
+            "fn": 2,
+            "observable": 17850,
+            "support": 17895
+          },
+          "motion": {
+            "tp": 1251,
+            "tn": 27224,
+            "fp": 936,
+            "fn": 140,
+            "observable": 29140,
+            "support": 29551
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 1945,
+            "tn": 45011,
+            "fp": 344,
+            "fn": 146,
+            "observable": 46990,
+            "support": 47446
+          },
+          "mixed": {
+            "tp": 159,
+            "tn": 3314,
+            "fp": 224,
+            "fn": 144,
+            "observable": 3430,
+            "support": 3841
+          },
+          "interior": {
+            "tp": 1786,
+            "tn": 41697,
+            "fp": 120,
+            "fn": 2,
+            "observable": 43560,
+            "support": 43605
+          },
+          "static": {
+            "tp": 698,
+            "tn": 17195,
+            "fp": 0,
+            "fn": 2,
+            "observable": 17850,
+            "support": 17895
+          },
+          "motion": {
+            "tp": 1247,
+            "tn": 27816,
+            "fp": 344,
+            "fn": 144,
+            "observable": 29140,
+            "support": 29551
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 1949,
+            "tn": 44419,
+            "fp": 936,
+            "fn": 142,
+            "observable": 46990,
+            "support": 47446
+          },
+          "mixed": {
+            "tp": 163,
+            "tn": 3196,
+            "fp": 342,
+            "fn": 140,
+            "observable": 3430,
+            "support": 3841
+          },
+          "interior": {
+            "tp": 1786,
+            "tn": 41223,
+            "fp": 594,
+            "fn": 2,
+            "observable": 43560,
+            "support": 43605
+          },
+          "static": {
+            "tp": 698,
+            "tn": 17195,
+            "fp": 0,
+            "fn": 2,
+            "observable": 17850,
+            "support": 17895
+          },
+          "motion": {
+            "tp": 1251,
+            "tn": 27224,
+            "fp": 936,
+            "fn": 140,
+            "observable": 29140,
+            "support": 29551
+          }
+        }
+      }
+    },
+    {
+      "domain": "light",
+      "family": "bridge-0",
+      "groups": {
+        "subject": 132990,
+        "uncovered": 5929,
+        "still_uncovered": 3028,
+        "occluded_prev": 5929,
+        "mixed": 7548,
+        "visible": 117920,
+        "outside": 1856,
+        "cut": 2,
+        "unknown": 192
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5823,
+            "tn": 123429,
+            "fp": 1776,
+            "fn": 106,
+            "observable": 130673,
+            "support": 131134
+          },
+          "mixed": {
+            "tp": 157,
+            "tn": 5513,
+            "fp": 1772,
+            "fn": 106,
+            "observable": 7279,
+            "support": 7548
+          },
+          "interior": {
+            "tp": 5666,
+            "tn": 117916,
+            "fp": 4,
+            "fn": 0,
+            "observable": 123394,
+            "support": 123586
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63222,
+            "fp": 0,
+            "fn": 0,
+            "observable": 66058,
+            "support": 66250
+          },
+          "motion": {
+            "tp": 2795,
+            "tn": 60207,
+            "fp": 1776,
+            "fn": 106,
+            "observable": 64615,
+            "support": 64884
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5823,
+            "tn": 123705,
+            "fp": 1500,
+            "fn": 106,
+            "observable": 130673,
+            "support": 131134
+          },
+          "mixed": {
+            "tp": 157,
+            "tn": 5787,
+            "fp": 1498,
+            "fn": 106,
+            "observable": 7279,
+            "support": 7548
+          },
+          "interior": {
+            "tp": 5666,
+            "tn": 117918,
+            "fp": 2,
+            "fn": 0,
+            "observable": 123394,
+            "support": 123586
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63222,
+            "fp": 0,
+            "fn": 0,
+            "observable": 66058,
+            "support": 66250
+          },
+          "motion": {
+            "tp": 2795,
+            "tn": 60483,
+            "fp": 1500,
+            "fn": 106,
+            "observable": 64615,
+            "support": 64884
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5849,
+            "tn": 111517,
+            "fp": 13688,
+            "fn": 80,
+            "observable": 130673,
+            "support": 131134
+          },
+          "mixed": {
+            "tp": 183,
+            "tn": 4894,
+            "fp": 2391,
+            "fn": 80,
+            "observable": 7279,
+            "support": 7548
+          },
+          "interior": {
+            "tp": 5666,
+            "tn": 106623,
+            "fp": 11297,
+            "fn": 0,
+            "observable": 123394,
+            "support": 123586
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63030,
+            "fp": 192,
+            "fn": 0,
+            "observable": 66058,
+            "support": 66250
+          },
+          "motion": {
+            "tp": 2821,
+            "tn": 48487,
+            "fp": 13496,
+            "fn": 80,
+            "observable": 64615,
+            "support": 64884
+          }
+        }
+      }
+    },
+    {
+      "domain": "light",
+      "family": "cart-0",
+      "groups": {
+        "subject": 132990,
+        "uncovered": 5988,
+        "still_uncovered": 3028,
+        "occluded_prev": 5988,
+        "mixed": 7901,
+        "visible": 117738,
+        "outside": 1728,
+        "cut": 2,
+        "unknown": 0
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5806,
+            "tn": 123212,
+            "fp": 2062,
+            "fn": 182,
+            "observable": 130981,
+            "support": 131262
+          },
+          "mixed": {
+            "tp": 183,
+            "tn": 5488,
+            "fp": 2048,
+            "fn": 182,
+            "observable": 7620,
+            "support": 7901
+          },
+          "interior": {
+            "tp": 5623,
+            "tn": 117724,
+            "fp": 14,
+            "fn": 0,
+            "observable": 123361,
+            "support": 123361
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63734,
+            "fp": 0,
+            "fn": 0,
+            "observable": 66762,
+            "support": 66762
+          },
+          "motion": {
+            "tp": 2778,
+            "tn": 59478,
+            "fp": 2062,
+            "fn": 182,
+            "observable": 64219,
+            "support": 64500
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5806,
+            "tn": 123530,
+            "fp": 1744,
+            "fn": 182,
+            "observable": 130981,
+            "support": 131262
+          },
+          "mixed": {
+            "tp": 183,
+            "tn": 5792,
+            "fp": 1744,
+            "fn": 182,
+            "observable": 7620,
+            "support": 7901
+          },
+          "interior": {
+            "tp": 5623,
+            "tn": 117738,
+            "fp": 0,
+            "fn": 0,
+            "observable": 123361,
+            "support": 123361
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63734,
+            "fp": 0,
+            "fn": 0,
+            "observable": 66762,
+            "support": 66762
+          },
+          "motion": {
+            "tp": 2778,
+            "tn": 59796,
+            "fp": 1744,
+            "fn": 182,
+            "observable": 64219,
+            "support": 64500
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5831,
+            "tn": 110553,
+            "fp": 14721,
+            "fn": 157,
+            "observable": 130981,
+            "support": 131262
+          },
+          "mixed": {
+            "tp": 208,
+            "tn": 4900,
+            "fp": 2636,
+            "fn": 157,
+            "observable": 7620,
+            "support": 7901
+          },
+          "interior": {
+            "tp": 5623,
+            "tn": 105653,
+            "fp": 12085,
+            "fn": 0,
+            "observable": 123361,
+            "support": 123361
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63496,
+            "fp": 238,
+            "fn": 0,
+            "observable": 66762,
+            "support": 66762
+          },
+          "motion": {
+            "tp": 2803,
+            "tn": 47057,
+            "fp": 14483,
+            "fn": 157,
+            "observable": 64219,
+            "support": 64500
+          }
+        }
+      }
+    },
+    {
+      "domain": "light",
+      "family": "chandelier-0",
+      "groups": {
+        "subject": 132990,
+        "uncovered": 6100,
+        "still_uncovered": 3032,
+        "occluded_prev": 6100,
+        "mixed": 8077,
+        "visible": 117456,
+        "outside": 1664,
+        "cut": 2,
+        "unknown": 192
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 6005,
+            "tn": 123381,
+            "fp": 1845,
+            "fn": 95,
+            "observable": 130869,
+            "support": 131326
+          },
+          "mixed": {
+            "tp": 212,
+            "tn": 5925,
+            "fp": 1845,
+            "fn": 95,
+            "observable": 7812,
+            "support": 8077
+          },
+          "interior": {
+            "tp": 5793,
+            "tn": 117456,
+            "fp": 0,
+            "fn": 0,
+            "observable": 123057,
+            "support": 123249
+          },
+          "static": {
+            "tp": 3032,
+            "tn": 63662,
+            "fp": 0,
+            "fn": 0,
+            "observable": 66502,
+            "support": 66694
+          },
+          "motion": {
+            "tp": 2973,
+            "tn": 59719,
+            "fp": 1845,
+            "fn": 95,
+            "observable": 64367,
+            "support": 64632
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 6005,
+            "tn": 123543,
+            "fp": 1683,
+            "fn": 95,
+            "observable": 130869,
+            "support": 131326
+          },
+          "mixed": {
+            "tp": 212,
+            "tn": 6087,
+            "fp": 1683,
+            "fn": 95,
+            "observable": 7812,
+            "support": 8077
+          },
+          "interior": {
+            "tp": 5793,
+            "tn": 117456,
+            "fp": 0,
+            "fn": 0,
+            "observable": 123057,
+            "support": 123249
+          },
+          "static": {
+            "tp": 3032,
+            "tn": 63662,
+            "fp": 0,
+            "fn": 0,
+            "observable": 66502,
+            "support": 66694
+          },
+          "motion": {
+            "tp": 2973,
+            "tn": 59881,
+            "fp": 1683,
+            "fn": 95,
+            "observable": 64367,
+            "support": 64632
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 6026,
+            "tn": 111532,
+            "fp": 13694,
+            "fn": 74,
+            "observable": 130869,
+            "support": 131326
+          },
+          "mixed": {
+            "tp": 233,
+            "tn": 5470,
+            "fp": 2300,
+            "fn": 74,
+            "observable": 7812,
+            "support": 8077
+          },
+          "interior": {
+            "tp": 5793,
+            "tn": 106062,
+            "fp": 11394,
+            "fn": 0,
+            "observable": 123057,
+            "support": 123249
+          },
+          "static": {
+            "tp": 3032,
+            "tn": 63470,
+            "fp": 192,
+            "fn": 0,
+            "observable": 66502,
+            "support": 66694
+          },
+          "motion": {
+            "tp": 2994,
+            "tn": 48062,
+            "fp": 13502,
+            "fn": 74,
+            "observable": 64367,
+            "support": 64632
+          }
+        }
+      }
+    },
+    {
+      "domain": "light",
+      "family": "clock-0",
+      "groups": {
+        "subject": 132990,
+        "uncovered": 5869,
+        "still_uncovered": 3028,
+        "occluded_prev": 5869,
+        "mixed": 8064,
+        "visible": 117384,
+        "outside": 1920,
+        "cut": 2,
+        "unknown": 192
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5721,
+            "tn": 123237,
+            "fp": 1964,
+            "fn": 148,
+            "observable": 130605,
+            "support": 131070
+          },
+          "mixed": {
+            "tp": 99,
+            "tn": 5853,
+            "fp": 1964,
+            "fn": 148,
+            "observable": 7791,
+            "support": 8064
+          },
+          "interior": {
+            "tp": 5622,
+            "tn": 117384,
+            "fp": 0,
+            "fn": 0,
+            "observable": 122814,
+            "support": 123006
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63513,
+            "fp": 0,
+            "fn": 0,
+            "observable": 66349,
+            "support": 66541
+          },
+          "motion": {
+            "tp": 2693,
+            "tn": 59724,
+            "fp": 1964,
+            "fn": 148,
+            "observable": 64256,
+            "support": 64529
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5721,
+            "tn": 123498,
+            "fp": 1703,
+            "fn": 148,
+            "observable": 130605,
+            "support": 131070
+          },
+          "mixed": {
+            "tp": 99,
+            "tn": 6114,
+            "fp": 1703,
+            "fn": 148,
+            "observable": 7791,
+            "support": 8064
+          },
+          "interior": {
+            "tp": 5622,
+            "tn": 117384,
+            "fp": 0,
+            "fn": 0,
+            "observable": 122814,
+            "support": 123006
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63513,
+            "fp": 0,
+            "fn": 0,
+            "observable": 66349,
+            "support": 66541
+          },
+          "motion": {
+            "tp": 2693,
+            "tn": 59985,
+            "fp": 1703,
+            "fn": 148,
+            "observable": 64256,
+            "support": 64529
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5759,
+            "tn": 110993,
+            "fp": 14208,
+            "fn": 110,
+            "observable": 130605,
+            "support": 131070
+          },
+          "mixed": {
+            "tp": 137,
+            "tn": 5254,
+            "fp": 2563,
+            "fn": 110,
+            "observable": 7791,
+            "support": 8064
+          },
+          "interior": {
+            "tp": 5622,
+            "tn": 105739,
+            "fp": 11645,
+            "fn": 0,
+            "observable": 122814,
+            "support": 123006
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63221,
+            "fp": 292,
+            "fn": 0,
+            "observable": 66349,
+            "support": 66541
+          },
+          "motion": {
+            "tp": 2731,
+            "tn": 47772,
+            "fp": 13916,
+            "fn": 110,
+            "observable": 64256,
+            "support": 64529
+          }
+        }
+      }
+    },
+    {
+      "domain": "light",
+      "family": "forge-0",
+      "groups": {
+        "subject": 132990,
+        "uncovered": 6026,
+        "still_uncovered": 2968,
+        "occluded_prev": 6026,
+        "mixed": 7916,
+        "visible": 117578,
+        "outside": 1792,
+        "cut": 2,
+        "unknown": 0
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5870,
+            "tn": 123148,
+            "fp": 2024,
+            "fn": 156,
+            "observable": 130916,
+            "support": 131198
+          },
+          "mixed": {
+            "tp": 166,
+            "tn": 5578,
+            "fp": 2016,
+            "fn": 156,
+            "observable": 7634,
+            "support": 7916
+          },
+          "interior": {
+            "tp": 5704,
+            "tn": 117570,
+            "fp": 8,
+            "fn": 0,
+            "observable": 123282,
+            "support": 123282
+          },
+          "static": {
+            "tp": 2968,
+            "tn": 63447,
+            "fp": 3,
+            "fn": 0,
+            "observable": 66418,
+            "support": 66418
+          },
+          "motion": {
+            "tp": 2902,
+            "tn": 59701,
+            "fp": 2021,
+            "fn": 156,
+            "observable": 64498,
+            "support": 64780
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5870,
+            "tn": 123296,
+            "fp": 1876,
+            "fn": 156,
+            "observable": 130916,
+            "support": 131198
+          },
+          "mixed": {
+            "tp": 166,
+            "tn": 5718,
+            "fp": 1876,
+            "fn": 156,
+            "observable": 7634,
+            "support": 7916
+          },
+          "interior": {
+            "tp": 5704,
+            "tn": 117578,
+            "fp": 0,
+            "fn": 0,
+            "observable": 123282,
+            "support": 123282
+          },
+          "static": {
+            "tp": 2968,
+            "tn": 63447,
+            "fp": 3,
+            "fn": 0,
+            "observable": 66418,
+            "support": 66418
+          },
+          "motion": {
+            "tp": 2902,
+            "tn": 59849,
+            "fp": 1873,
+            "fn": 156,
+            "observable": 64498,
+            "support": 64780
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5907,
+            "tn": 110367,
+            "fp": 14805,
+            "fn": 119,
+            "observable": 130916,
+            "support": 131198
+          },
+          "mixed": {
+            "tp": 203,
+            "tn": 4986,
+            "fp": 2608,
+            "fn": 119,
+            "observable": 7634,
+            "support": 7916
+          },
+          "interior": {
+            "tp": 5704,
+            "tn": 105381,
+            "fp": 12197,
+            "fn": 0,
+            "observable": 123282,
+            "support": 123282
+          },
+          "static": {
+            "tp": 2968,
+            "tn": 63372,
+            "fp": 78,
+            "fn": 0,
+            "observable": 66418,
+            "support": 66418
+          },
+          "motion": {
+            "tp": 2939,
+            "tn": 46995,
+            "fp": 14727,
+            "fn": 119,
+            "observable": 64498,
+            "support": 64780
+          }
+        }
+      }
+    },
+    {
+      "domain": "light",
+      "family": "pedestal-0",
+      "groups": {
+        "subject": 132990,
+        "uncovered": 5944,
+        "still_uncovered": 3028,
+        "occluded_prev": 5944,
+        "mixed": 7436,
+        "visible": 118199,
+        "outside": 1664,
+        "cut": 2,
+        "unknown": 0
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5802,
+            "tn": 123655,
+            "fp": 1727,
+            "fn": 142,
+            "observable": 131061,
+            "support": 131326
+          },
+          "mixed": {
+            "tp": 111,
+            "tn": 5456,
+            "fp": 1727,
+            "fn": 142,
+            "observable": 7171,
+            "support": 7436
+          },
+          "interior": {
+            "tp": 5691,
+            "tn": 118199,
+            "fp": 0,
+            "fn": 0,
+            "observable": 123890,
+            "support": 123890
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63524,
+            "fp": 0,
+            "fn": 0,
+            "observable": 66552,
+            "support": 66552
+          },
+          "motion": {
+            "tp": 2774,
+            "tn": 60131,
+            "fp": 1727,
+            "fn": 142,
+            "observable": 64509,
+            "support": 64774
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5802,
+            "tn": 123958,
+            "fp": 1424,
+            "fn": 142,
+            "observable": 131061,
+            "support": 131326
+          },
+          "mixed": {
+            "tp": 111,
+            "tn": 5759,
+            "fp": 1424,
+            "fn": 142,
+            "observable": 7171,
+            "support": 7436
+          },
+          "interior": {
+            "tp": 5691,
+            "tn": 118199,
+            "fp": 0,
+            "fn": 0,
+            "observable": 123890,
+            "support": 123890
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63524,
+            "fp": 0,
+            "fn": 0,
+            "observable": 66552,
+            "support": 66552
+          },
+          "motion": {
+            "tp": 2774,
+            "tn": 60434,
+            "fp": 1424,
+            "fn": 142,
+            "observable": 64509,
+            "support": 64774
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5868,
+            "tn": 111622,
+            "fp": 13760,
+            "fn": 76,
+            "observable": 131061,
+            "support": 131326
+          },
+          "mixed": {
+            "tp": 177,
+            "tn": 4886,
+            "fp": 2297,
+            "fn": 76,
+            "observable": 7171,
+            "support": 7436
+          },
+          "interior": {
+            "tp": 5691,
+            "tn": 106736,
+            "fp": 11463,
+            "fn": 0,
+            "observable": 123890,
+            "support": 123890
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63286,
+            "fp": 238,
+            "fn": 0,
+            "observable": 66552,
+            "support": 66552
+          },
+          "motion": {
+            "tp": 2840,
+            "tn": 48336,
+            "fp": 13522,
+            "fn": 76,
+            "observable": 64509,
+            "support": 64774
+          }
+        }
+      }
+    },
+    {
+      "domain": "light",
+      "family": "scaffold-0",
+      "groups": {
+        "subject": 132990,
+        "uncovered": 6062,
+        "still_uncovered": 3028,
+        "occluded_prev": 6062,
+        "mixed": 9221,
+        "visible": 116342,
+        "outside": 1728,
+        "cut": 2,
+        "unknown": 0
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5933,
+            "tn": 122799,
+            "fp": 2401,
+            "fn": 129,
+            "observable": 130971,
+            "support": 131262
+          },
+          "mixed": {
+            "tp": 234,
+            "tn": 6457,
+            "fp": 2401,
+            "fn": 129,
+            "observable": 8930,
+            "support": 9221
+          },
+          "interior": {
+            "tp": 5699,
+            "tn": 116342,
+            "fp": 0,
+            "fn": 0,
+            "observable": 122041,
+            "support": 122041
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63388,
+            "fp": 3,
+            "fn": 0,
+            "observable": 66419,
+            "support": 66419
+          },
+          "motion": {
+            "tp": 2905,
+            "tn": 59411,
+            "fp": 2398,
+            "fn": 129,
+            "observable": 64552,
+            "support": 64843
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5933,
+            "tn": 122888,
+            "fp": 2312,
+            "fn": 129,
+            "observable": 130971,
+            "support": 131262
+          },
+          "mixed": {
+            "tp": 234,
+            "tn": 6546,
+            "fp": 2312,
+            "fn": 129,
+            "observable": 8930,
+            "support": 9221
+          },
+          "interior": {
+            "tp": 5699,
+            "tn": 116342,
+            "fp": 0,
+            "fn": 0,
+            "observable": 122041,
+            "support": 122041
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63388,
+            "fp": 3,
+            "fn": 0,
+            "observable": 66419,
+            "support": 66419
+          },
+          "motion": {
+            "tp": 2905,
+            "tn": 59500,
+            "fp": 2309,
+            "fn": 129,
+            "observable": 64552,
+            "support": 64843
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5933,
+            "tn": 110390,
+            "fp": 14810,
+            "fn": 129,
+            "observable": 130971,
+            "support": 131262
+          },
+          "mixed": {
+            "tp": 234,
+            "tn": 5661,
+            "fp": 3197,
+            "fn": 129,
+            "observable": 8930,
+            "support": 9221
+          },
+          "interior": {
+            "tp": 5699,
+            "tn": 104729,
+            "fp": 11613,
+            "fn": 0,
+            "observable": 122041,
+            "support": 122041
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63304,
+            "fp": 87,
+            "fn": 0,
+            "observable": 66419,
+            "support": 66419
+          },
+          "motion": {
+            "tp": 2905,
+            "tn": 47086,
+            "fp": 14723,
+            "fn": 129,
+            "observable": 64552,
+            "support": 64843
+          }
+        }
+      }
+    },
+    {
+      "domain": "light",
+      "family": "seat-0",
+      "groups": {
+        "subject": 132990,
+        "uncovered": 6048,
+        "still_uncovered": 3028,
+        "occluded_prev": 6048,
+        "mixed": 8416,
+        "visible": 117185,
+        "outside": 1664,
+        "cut": 2,
+        "unknown": 192
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5875,
+            "tn": 123080,
+            "fp": 2198,
+            "fn": 173,
+            "observable": 130865,
+            "support": 131326
+          },
+          "mixed": {
+            "tp": 150,
+            "tn": 5958,
+            "fp": 2135,
+            "fn": 173,
+            "observable": 8147,
+            "support": 8416
+          },
+          "interior": {
+            "tp": 5725,
+            "tn": 117122,
+            "fp": 63,
+            "fn": 0,
+            "observable": 122718,
+            "support": 122910
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63461,
+            "fp": 0,
+            "fn": 0,
+            "observable": 66297,
+            "support": 66489
+          },
+          "motion": {
+            "tp": 2847,
+            "tn": 59619,
+            "fp": 2198,
+            "fn": 173,
+            "observable": 64568,
+            "support": 64837
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5875,
+            "tn": 123411,
+            "fp": 1867,
+            "fn": 173,
+            "observable": 130865,
+            "support": 131326
+          },
+          "mixed": {
+            "tp": 150,
+            "tn": 6226,
+            "fp": 1867,
+            "fn": 173,
+            "observable": 8147,
+            "support": 8416
+          },
+          "interior": {
+            "tp": 5725,
+            "tn": 117185,
+            "fp": 0,
+            "fn": 0,
+            "observable": 122718,
+            "support": 122910
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63461,
+            "fp": 0,
+            "fn": 0,
+            "observable": 66297,
+            "support": 66489
+          },
+          "motion": {
+            "tp": 2847,
+            "tn": 59950,
+            "fp": 1867,
+            "fn": 173,
+            "observable": 64568,
+            "support": 64837
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5894,
+            "tn": 111240,
+            "fp": 14038,
+            "fn": 154,
+            "observable": 130865,
+            "support": 131326
+          },
+          "mixed": {
+            "tp": 169,
+            "tn": 5378,
+            "fp": 2715,
+            "fn": 154,
+            "observable": 8147,
+            "support": 8416
+          },
+          "interior": {
+            "tp": 5725,
+            "tn": 105862,
+            "fp": 11323,
+            "fn": 0,
+            "observable": 122718,
+            "support": 122910
+          },
+          "static": {
+            "tp": 3028,
+            "tn": 63286,
+            "fp": 175,
+            "fn": 0,
+            "observable": 66297,
+            "support": 66489
+          },
+          "motion": {
+            "tp": 2866,
+            "tn": 47954,
+            "fp": 13863,
+            "fn": 154,
+            "observable": 64568,
+            "support": 64837
+          }
+        }
+      }
+    },
+    {
+      "domain": "field",
+      "family": "screw",
+      "groups": {
+        "subject": 247808,
+        "uncovered": 5430,
+        "still_uncovered": 2737,
+        "occluded_prev": 5430,
+        "mixed": 58866,
+        "visible": 177273,
+        "outside": 6811,
+        "cut": 2,
+        "unknown": 0
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5373,
+            "tn": 231990,
+            "fp": 3577,
+            "fn": 57,
+            "observable": 240997,
+            "support": 240997
+          },
+          "mixed": {
+            "tp": 515,
+            "tn": 54748,
+            "fp": 3546,
+            "fn": 57,
+            "observable": 58866,
+            "support": 58866
+          },
+          "interior": {
+            "tp": 4858,
+            "tn": 177242,
+            "fp": 31,
+            "fn": 0,
+            "observable": 182131,
+            "support": 182131
+          },
+          "static": {
+            "tp": 2737,
+            "tn": 113600,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116337,
+            "support": 116337
+          },
+          "motion": {
+            "tp": 2636,
+            "tn": 118390,
+            "fp": 3577,
+            "fn": 57,
+            "observable": 124660,
+            "support": 124660
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5371,
+            "tn": 235126,
+            "fp": 441,
+            "fn": 59,
+            "observable": 240997,
+            "support": 240997
+          },
+          "mixed": {
+            "tp": 513,
+            "tn": 57856,
+            "fp": 438,
+            "fn": 59,
+            "observable": 58866,
+            "support": 58866
+          },
+          "interior": {
+            "tp": 4858,
+            "tn": 177270,
+            "fp": 3,
+            "fn": 0,
+            "observable": 182131,
+            "support": 182131
+          },
+          "static": {
+            "tp": 2737,
+            "tn": 113600,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116337,
+            "support": 116337
+          },
+          "motion": {
+            "tp": 2634,
+            "tn": 121526,
+            "fp": 441,
+            "fn": 59,
+            "observable": 124660,
+            "support": 124660
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5373,
+            "tn": 231990,
+            "fp": 3577,
+            "fn": 57,
+            "observable": 240997,
+            "support": 240997
+          },
+          "mixed": {
+            "tp": 515,
+            "tn": 54748,
+            "fp": 3546,
+            "fn": 57,
+            "observable": 58866,
+            "support": 58866
+          },
+          "interior": {
+            "tp": 4858,
+            "tn": 177242,
+            "fp": 31,
+            "fn": 0,
+            "observable": 182131,
+            "support": 182131
+          },
+          "static": {
+            "tp": 2737,
+            "tn": 113600,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116337,
+            "support": 116337
+          },
+          "motion": {
+            "tp": 2636,
+            "tn": 118390,
+            "fp": 3577,
+            "fn": 57,
+            "observable": 124660,
+            "support": 124660
+          }
+        }
+      }
+    },
+    {
+      "domain": "field",
+      "family": "fold",
+      "groups": {
+        "subject": 247808,
+        "uncovered": 5425,
+        "still_uncovered": 2677,
+        "occluded_prev": 5425,
+        "mixed": 58603,
+        "visible": 177482,
+        "outside": 6819,
+        "cut": 2,
+        "unknown": 0
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5326,
+            "tn": 230450,
+            "fp": 5114,
+            "fn": 99,
+            "observable": 240989,
+            "support": 240989
+          },
+          "mixed": {
+            "tp": 422,
+            "tn": 52985,
+            "fp": 5097,
+            "fn": 99,
+            "observable": 58603,
+            "support": 58603
+          },
+          "interior": {
+            "tp": 4904,
+            "tn": 177465,
+            "fp": 17,
+            "fn": 0,
+            "observable": 182386,
+            "support": 182386
+          },
+          "static": {
+            "tp": 2677,
+            "tn": 113700,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116377,
+            "support": 116377
+          },
+          "motion": {
+            "tp": 2649,
+            "tn": 116750,
+            "fp": 5114,
+            "fn": 99,
+            "observable": 124612,
+            "support": 124612
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5306,
+            "tn": 235435,
+            "fp": 129,
+            "fn": 119,
+            "observable": 240989,
+            "support": 240989
+          },
+          "mixed": {
+            "tp": 402,
+            "tn": 57953,
+            "fp": 129,
+            "fn": 119,
+            "observable": 58603,
+            "support": 58603
+          },
+          "interior": {
+            "tp": 4904,
+            "tn": 177482,
+            "fp": 0,
+            "fn": 0,
+            "observable": 182386,
+            "support": 182386
+          },
+          "static": {
+            "tp": 2677,
+            "tn": 113700,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116377,
+            "support": 116377
+          },
+          "motion": {
+            "tp": 2629,
+            "tn": 121735,
+            "fp": 129,
+            "fn": 119,
+            "observable": 124612,
+            "support": 124612
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5326,
+            "tn": 230450,
+            "fp": 5114,
+            "fn": 99,
+            "observable": 240989,
+            "support": 240989
+          },
+          "mixed": {
+            "tp": 422,
+            "tn": 52985,
+            "fp": 5097,
+            "fn": 99,
+            "observable": 58603,
+            "support": 58603
+          },
+          "interior": {
+            "tp": 4904,
+            "tn": 177465,
+            "fp": 17,
+            "fn": 0,
+            "observable": 182386,
+            "support": 182386
+          },
+          "static": {
+            "tp": 2677,
+            "tn": 113700,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116377,
+            "support": 116377
+          },
+          "motion": {
+            "tp": 2649,
+            "tn": 116750,
+            "fp": 5114,
+            "fn": 99,
+            "observable": 124612,
+            "support": 124612
+          }
+        }
+      }
+    },
+    {
+      "domain": "field",
+      "family": "cusp",
+      "groups": {
+        "subject": 247808,
+        "uncovered": 5417,
+        "still_uncovered": 2685,
+        "occluded_prev": 5417,
+        "mixed": 59223,
+        "visible": 176820,
+        "outside": 6879,
+        "cut": 2,
+        "unknown": 0
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5362,
+            "tn": 232249,
+            "fp": 3263,
+            "fn": 55,
+            "observable": 240929,
+            "support": 240929
+          },
+          "mixed": {
+            "tp": 476,
+            "tn": 55460,
+            "fp": 3232,
+            "fn": 55,
+            "observable": 59223,
+            "support": 59223
+          },
+          "interior": {
+            "tp": 4886,
+            "tn": 176789,
+            "fp": 31,
+            "fn": 0,
+            "observable": 181706,
+            "support": 181706
+          },
+          "static": {
+            "tp": 2685,
+            "tn": 113677,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116362,
+            "support": 116362
+          },
+          "motion": {
+            "tp": 2677,
+            "tn": 118572,
+            "fp": 3263,
+            "fn": 55,
+            "observable": 124567,
+            "support": 124567
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5358,
+            "tn": 235194,
+            "fp": 318,
+            "fn": 59,
+            "observable": 240929,
+            "support": 240929
+          },
+          "mixed": {
+            "tp": 472,
+            "tn": 58377,
+            "fp": 315,
+            "fn": 59,
+            "observable": 59223,
+            "support": 59223
+          },
+          "interior": {
+            "tp": 4886,
+            "tn": 176817,
+            "fp": 3,
+            "fn": 0,
+            "observable": 181706,
+            "support": 181706
+          },
+          "static": {
+            "tp": 2685,
+            "tn": 113677,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116362,
+            "support": 116362
+          },
+          "motion": {
+            "tp": 2673,
+            "tn": 121517,
+            "fp": 318,
+            "fn": 59,
+            "observable": 124567,
+            "support": 124567
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5362,
+            "tn": 232249,
+            "fp": 3263,
+            "fn": 55,
+            "observable": 240929,
+            "support": 240929
+          },
+          "mixed": {
+            "tp": 476,
+            "tn": 55460,
+            "fp": 3232,
+            "fn": 55,
+            "observable": 59223,
+            "support": 59223
+          },
+          "interior": {
+            "tp": 4886,
+            "tn": 176789,
+            "fp": 31,
+            "fn": 0,
+            "observable": 181706,
+            "support": 181706
+          },
+          "static": {
+            "tp": 2685,
+            "tn": 113677,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116362,
+            "support": 116362
+          },
+          "motion": {
+            "tp": 2677,
+            "tn": 118572,
+            "fp": 3263,
+            "fn": 55,
+            "observable": 124567,
+            "support": 124567
+          }
+        }
+      }
+    },
+    {
+      "domain": "field",
+      "family": "pillow",
+      "groups": {
+        "subject": 247808,
+        "uncovered": 5520,
+        "still_uncovered": 2734,
+        "occluded_prev": 5520,
+        "mixed": 58760,
+        "visible": 177181,
+        "outside": 6926,
+        "cut": 2,
+        "unknown": 0
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5362,
+            "tn": 230332,
+            "fp": 5030,
+            "fn": 158,
+            "observable": 240882,
+            "support": 240882
+          },
+          "mixed": {
+            "tp": 421,
+            "tn": 53188,
+            "fp": 4993,
+            "fn": 158,
+            "observable": 58760,
+            "support": 58760
+          },
+          "interior": {
+            "tp": 4941,
+            "tn": 177144,
+            "fp": 37,
+            "fn": 0,
+            "observable": 182122,
+            "support": 182122
+          },
+          "static": {
+            "tp": 2734,
+            "tn": 113623,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116357,
+            "support": 116357
+          },
+          "motion": {
+            "tp": 2628,
+            "tn": 116709,
+            "fp": 5030,
+            "fn": 158,
+            "observable": 124525,
+            "support": 124525
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5352,
+            "tn": 235187,
+            "fp": 175,
+            "fn": 168,
+            "observable": 240882,
+            "support": 240882
+          },
+          "mixed": {
+            "tp": 411,
+            "tn": 58008,
+            "fp": 173,
+            "fn": 168,
+            "observable": 58760,
+            "support": 58760
+          },
+          "interior": {
+            "tp": 4941,
+            "tn": 177179,
+            "fp": 2,
+            "fn": 0,
+            "observable": 182122,
+            "support": 182122
+          },
+          "static": {
+            "tp": 2734,
+            "tn": 113623,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116357,
+            "support": 116357
+          },
+          "motion": {
+            "tp": 2618,
+            "tn": 121564,
+            "fp": 175,
+            "fn": 168,
+            "observable": 124525,
+            "support": 124525
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5362,
+            "tn": 230332,
+            "fp": 5030,
+            "fn": 158,
+            "observable": 240882,
+            "support": 240882
+          },
+          "mixed": {
+            "tp": 421,
+            "tn": 53188,
+            "fp": 4993,
+            "fn": 158,
+            "observable": 58760,
+            "support": 58760
+          },
+          "interior": {
+            "tp": 4941,
+            "tn": 177144,
+            "fp": 37,
+            "fn": 0,
+            "observable": 182122,
+            "support": 182122
+          },
+          "static": {
+            "tp": 2734,
+            "tn": 113623,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116357,
+            "support": 116357
+          },
+          "motion": {
+            "tp": 2628,
+            "tn": 116709,
+            "fp": 5030,
+            "fn": 158,
+            "observable": 124525,
+            "support": 124525
+          }
+        }
+      }
+    },
+    {
+      "domain": "field",
+      "family": "gather",
+      "groups": {
+        "subject": 247808,
+        "uncovered": 5418,
+        "still_uncovered": 2733,
+        "occluded_prev": 5418,
+        "mixed": 58195,
+        "visible": 177691,
+        "outside": 6994,
+        "cut": 2,
+        "unknown": 0
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5353,
+            "tn": 231095,
+            "fp": 4301,
+            "fn": 65,
+            "observable": 240814,
+            "support": 240814
+          },
+          "mixed": {
+            "tp": 425,
+            "tn": 53437,
+            "fp": 4268,
+            "fn": 65,
+            "observable": 58195,
+            "support": 58195
+          },
+          "interior": {
+            "tp": 4928,
+            "tn": 177658,
+            "fp": 33,
+            "fn": 0,
+            "observable": 182619,
+            "support": 182619
+          },
+          "static": {
+            "tp": 2733,
+            "tn": 113610,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116343,
+            "support": 116343
+          },
+          "motion": {
+            "tp": 2620,
+            "tn": 117485,
+            "fp": 4301,
+            "fn": 65,
+            "observable": 124471,
+            "support": 124471
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5348,
+            "tn": 234304,
+            "fp": 1092,
+            "fn": 70,
+            "observable": 240814,
+            "support": 240814
+          },
+          "mixed": {
+            "tp": 420,
+            "tn": 56621,
+            "fp": 1084,
+            "fn": 70,
+            "observable": 58195,
+            "support": 58195
+          },
+          "interior": {
+            "tp": 4928,
+            "tn": 177683,
+            "fp": 8,
+            "fn": 0,
+            "observable": 182619,
+            "support": 182619
+          },
+          "static": {
+            "tp": 2733,
+            "tn": 113610,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116343,
+            "support": 116343
+          },
+          "motion": {
+            "tp": 2615,
+            "tn": 120694,
+            "fp": 1092,
+            "fn": 70,
+            "observable": 124471,
+            "support": 124471
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5353,
+            "tn": 231095,
+            "fp": 4301,
+            "fn": 65,
+            "observable": 240814,
+            "support": 240814
+          },
+          "mixed": {
+            "tp": 425,
+            "tn": 53437,
+            "fp": 4268,
+            "fn": 65,
+            "observable": 58195,
+            "support": 58195
+          },
+          "interior": {
+            "tp": 4928,
+            "tn": 177658,
+            "fp": 33,
+            "fn": 0,
+            "observable": 182619,
+            "support": 182619
+          },
+          "static": {
+            "tp": 2733,
+            "tn": 113610,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116343,
+            "support": 116343
+          },
+          "motion": {
+            "tp": 2620,
+            "tn": 117485,
+            "fp": 4301,
+            "fn": 65,
+            "observable": 124471,
+            "support": 124471
+          }
+        }
+      }
+    },
+    {
+      "domain": "field",
+      "family": "braid",
+      "groups": {
+        "subject": 247808,
+        "uncovered": 5484,
+        "still_uncovered": 2755,
+        "occluded_prev": 5484,
+        "mixed": 58481,
+        "visible": 177280,
+        "outside": 7086,
+        "cut": 2,
+        "unknown": 0
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5369,
+            "tn": 231161,
+            "fp": 4077,
+            "fn": 115,
+            "observable": 240722,
+            "support": 240722
+          },
+          "mixed": {
+            "tp": 408,
+            "tn": 53919,
+            "fp": 4039,
+            "fn": 115,
+            "observable": 58481,
+            "support": 58481
+          },
+          "interior": {
+            "tp": 4961,
+            "tn": 177242,
+            "fp": 38,
+            "fn": 0,
+            "observable": 182241,
+            "support": 182241
+          },
+          "static": {
+            "tp": 2755,
+            "tn": 113564,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116319,
+            "support": 116319
+          },
+          "motion": {
+            "tp": 2614,
+            "tn": 117597,
+            "fp": 4077,
+            "fn": 115,
+            "observable": 124403,
+            "support": 124403
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5362,
+            "tn": 234958,
+            "fp": 280,
+            "fn": 122,
+            "observable": 240722,
+            "support": 240722
+          },
+          "mixed": {
+            "tp": 401,
+            "tn": 57685,
+            "fp": 273,
+            "fn": 122,
+            "observable": 58481,
+            "support": 58481
+          },
+          "interior": {
+            "tp": 4961,
+            "tn": 177273,
+            "fp": 7,
+            "fn": 0,
+            "observable": 182241,
+            "support": 182241
+          },
+          "static": {
+            "tp": 2755,
+            "tn": 113564,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116319,
+            "support": 116319
+          },
+          "motion": {
+            "tp": 2607,
+            "tn": 121394,
+            "fp": 280,
+            "fn": 122,
+            "observable": 124403,
+            "support": 124403
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5369,
+            "tn": 231161,
+            "fp": 4077,
+            "fn": 115,
+            "observable": 240722,
+            "support": 240722
+          },
+          "mixed": {
+            "tp": 408,
+            "tn": 53919,
+            "fp": 4039,
+            "fn": 115,
+            "observable": 58481,
+            "support": 58481
+          },
+          "interior": {
+            "tp": 4961,
+            "tn": 177242,
+            "fp": 38,
+            "fn": 0,
+            "observable": 182241,
+            "support": 182241
+          },
+          "static": {
+            "tp": 2755,
+            "tn": 113564,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116319,
+            "support": 116319
+          },
+          "motion": {
+            "tp": 2614,
+            "tn": 117597,
+            "fp": 4077,
+            "fn": 115,
+            "observable": 124403,
+            "support": 124403
+          }
+        }
+      }
+    },
+    {
+      "domain": "field",
+      "family": "bellows",
+      "groups": {
+        "subject": 247808,
+        "uncovered": 5411,
+        "still_uncovered": 2677,
+        "occluded_prev": 5411,
+        "mixed": 60009,
+        "visible": 175773,
+        "outside": 7091,
+        "cut": 2,
+        "unknown": 0
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5371,
+            "tn": 230738,
+            "fp": 4568,
+            "fn": 40,
+            "observable": 240717,
+            "support": 240717
+          },
+          "mixed": {
+            "tp": 436,
+            "tn": 54989,
+            "fp": 4544,
+            "fn": 40,
+            "observable": 60009,
+            "support": 60009
+          },
+          "interior": {
+            "tp": 4935,
+            "tn": 175749,
+            "fp": 24,
+            "fn": 0,
+            "observable": 180708,
+            "support": 180708
+          },
+          "static": {
+            "tp": 2677,
+            "tn": 113677,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116354,
+            "support": 116354
+          },
+          "motion": {
+            "tp": 2694,
+            "tn": 117061,
+            "fp": 4568,
+            "fn": 40,
+            "observable": 124363,
+            "support": 124363
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5362,
+            "tn": 234887,
+            "fp": 419,
+            "fn": 49,
+            "observable": 240717,
+            "support": 240717
+          },
+          "mixed": {
+            "tp": 427,
+            "tn": 59115,
+            "fp": 418,
+            "fn": 49,
+            "observable": 60009,
+            "support": 60009
+          },
+          "interior": {
+            "tp": 4935,
+            "tn": 175772,
+            "fp": 1,
+            "fn": 0,
+            "observable": 180708,
+            "support": 180708
+          },
+          "static": {
+            "tp": 2677,
+            "tn": 113677,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116354,
+            "support": 116354
+          },
+          "motion": {
+            "tp": 2685,
+            "tn": 121210,
+            "fp": 419,
+            "fn": 49,
+            "observable": 124363,
+            "support": 124363
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5371,
+            "tn": 230738,
+            "fp": 4568,
+            "fn": 40,
+            "observable": 240717,
+            "support": 240717
+          },
+          "mixed": {
+            "tp": 436,
+            "tn": 54989,
+            "fp": 4544,
+            "fn": 40,
+            "observable": 60009,
+            "support": 60009
+          },
+          "interior": {
+            "tp": 4935,
+            "tn": 175749,
+            "fp": 24,
+            "fn": 0,
+            "observable": 180708,
+            "support": 180708
+          },
+          "static": {
+            "tp": 2677,
+            "tn": 113677,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116354,
+            "support": 116354
+          },
+          "motion": {
+            "tp": 2694,
+            "tn": 117061,
+            "fp": 4568,
+            "fn": 40,
+            "observable": 124363,
+            "support": 124363
+          }
+        }
+      }
+    },
+    {
+      "domain": "field",
+      "family": "wing",
+      "groups": {
+        "subject": 247808,
+        "uncovered": 5544,
+        "still_uncovered": 2728,
+        "occluded_prev": 5544,
+        "mixed": 58905,
+        "visible": 176802,
+        "outside": 7158,
+        "cut": 2,
+        "unknown": 0
+      },
+      "tests": {
+        "direct": {
+          "all": {
+            "tp": 5405,
+            "tn": 229922,
+            "fp": 5184,
+            "fn": 139,
+            "observable": 240650,
+            "support": 240650
+          },
+          "mixed": {
+            "tp": 462,
+            "tn": 53147,
+            "fp": 5157,
+            "fn": 139,
+            "observable": 58905,
+            "support": 58905
+          },
+          "interior": {
+            "tp": 4943,
+            "tn": 176775,
+            "fp": 27,
+            "fn": 0,
+            "observable": 181745,
+            "support": 181745
+          },
+          "static": {
+            "tp": 2728,
+            "tn": 113608,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116336,
+            "support": 116336
+          },
+          "motion": {
+            "tp": 2677,
+            "tn": 116314,
+            "fp": 5184,
+            "fn": 139,
+            "observable": 124314,
+            "support": 124314
+          }
+        },
+        "slope_control": {
+          "all": {
+            "tp": 5403,
+            "tn": 234620,
+            "fp": 486,
+            "fn": 141,
+            "observable": 240650,
+            "support": 240650
+          },
+          "mixed": {
+            "tp": 460,
+            "tn": 57818,
+            "fp": 486,
+            "fn": 141,
+            "observable": 58905,
+            "support": 58905
+          },
+          "interior": {
+            "tp": 4943,
+            "tn": 176802,
+            "fp": 0,
+            "fn": 0,
+            "observable": 181745,
+            "support": 181745
+          },
+          "static": {
+            "tp": 2728,
+            "tn": 113608,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116336,
+            "support": 116336
+          },
+          "motion": {
+            "tp": 2675,
+            "tn": 121012,
+            "fp": 486,
+            "fn": 141,
+            "observable": 124314,
+            "support": 124314
+          }
+        },
+        "unsafe_depth": {
+          "all": {
+            "tp": 5405,
+            "tn": 229922,
+            "fp": 5184,
+            "fn": 139,
+            "observable": 240650,
+            "support": 240650
+          },
+          "mixed": {
+            "tp": 462,
+            "tn": 53147,
+            "fp": 5157,
+            "fn": 139,
+            "observable": 58905,
+            "support": 58905
+          },
+          "interior": {
+            "tp": 4943,
+            "tn": 176775,
+            "fp": 27,
+            "fn": 0,
+            "observable": 181745,
+            "support": 181745
+          },
+          "static": {
+            "tp": 2728,
+            "tn": 113608,
+            "fp": 0,
+            "fn": 0,
+            "observable": 116336,
+            "support": 116336
+          },
+          "motion": {
+            "tp": 2677,
+            "tn": 116314,
+            "fp": 5184,
+            "fn": 139,
+            "observable": 124314,
+            "support": 124314
+          }
+        }
+      }
+    }
+  ],
+  "summary": {
+    "field": {
+      "direct": {
+        "all": {
+          "counts": {
+            "tp": 42921,
+            "tn": 1847937,
+            "fp": 35114,
+            "fn": 728,
+            "observable": 1926700,
+            "support": 1926700
+          },
+          "rates": {
+            "precision": 0.5500224258345614,
+            "recall": 0.98332149648331,
+            "false_accept": 0.01667850351668996,
+            "false_reject": 0.01864739722928375,
+            "coverage": 1.0
+          },
+          "passed": false
+        },
+        "mixed": {
+          "counts": {
+            "tp": 3565,
+            "tn": 431873,
+            "fp": 34876,
+            "fn": 728,
+            "observable": 471042,
+            "support": 471042
+          },
+          "rates": {
+            "precision": 0.0927395229052314,
+            "recall": 0.8304216165851386,
+            "false_accept": 0.1695783834148614,
+            "false_reject": 0.07472110277686722,
+            "coverage": 1.0
+          },
+          "passed": false
+        },
+        "interior": {
+          "counts": {
+            "tp": 39356,
+            "tn": 1416064,
+            "fp": 238,
+            "fn": 0,
+            "observable": 1455658,
+            "support": 1455658
+          },
+          "rates": {
+            "precision": 0.9939889882305399,
+            "recall": 1.0,
+            "false_accept": 0.0,
+            "false_reject": 0.00016804325631115399,
+            "coverage": 1.0
+          },
+          "passed": true
+        },
+        "static": {
+          "counts": {
+            "tp": 21726,
+            "tn": 909059,
+            "fp": 0,
+            "fn": 0,
+            "observable": 930785,
+            "support": 930785
+          },
+          "rates": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "false_accept": 0.0,
+            "false_reject": 0.0,
+            "coverage": 1.0
+          },
+          "passed": true
+        },
+        "motion": {
+          "counts": {
+            "tp": 21195,
+            "tn": 938878,
+            "fp": 35114,
+            "fn": 728,
+            "observable": 995915,
+            "support": 995915
+          },
+          "rates": {
+            "precision": 0.3764051927755776,
+            "recall": 0.9667928659398805,
+            "false_accept": 0.033207134060119506,
+            "false_reject": 0.03605163081421613,
+            "coverage": 1.0
+          },
+          "passed": false
+        }
+      },
+      "slope_control": {
+        "all": {
+          "counts": {
+            "tp": 42862,
+            "tn": 1879711,
+            "fp": 3340,
+            "fn": 787,
+            "observable": 1926700,
+            "support": 1926700
+          },
+          "rates": {
+            "precision": 0.9277087571966581,
+            "recall": 0.9819698045774244,
+            "false_accept": 0.018030195422575546,
+            "false_reject": 0.0017737172280517096,
+            "coverage": 1.0
+          },
+          "passed": false
+        },
+        "mixed": {
+          "counts": {
+            "tp": 3506,
+            "tn": 463433,
+            "fp": 3316,
+            "fn": 787,
+            "observable": 471042,
+            "support": 471042
+          },
+          "rates": {
+            "precision": 0.5139255350337144,
+            "recall": 0.8166783135336595,
+            "false_accept": 0.18332168646634056,
+            "false_reject": 0.007104460855834721,
+            "coverage": 1.0
+          },
+          "passed": false
+        },
+        "interior": {
+          "counts": {
+            "tp": 39356,
+            "tn": 1416278,
+            "fp": 24,
+            "fn": 0,
+            "observable": 1455658,
+            "support": 1455658
+          },
+          "rates": {
+            "precision": 0.9993905535804977,
+            "recall": 1.0,
+            "false_accept": 0.0,
+            "false_reject": 1.694553845154494e-05,
+            "coverage": 1.0
+          },
+          "passed": true
+        },
+        "static": {
+          "counts": {
+            "tp": 21726,
+            "tn": 909059,
+            "fp": 0,
+            "fn": 0,
+            "observable": 930785,
+            "support": 930785
+          },
+          "rates": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "false_accept": 0.0,
+            "false_reject": 0.0,
+            "coverage": 1.0
+          },
+          "passed": true
+        },
+        "motion": {
+          "counts": {
+            "tp": 21136,
+            "tn": 970652,
+            "fp": 3340,
+            "fn": 787,
+            "observable": 995915,
+            "support": 995915
+          },
+          "rates": {
+            "precision": 0.8635397940840006,
+            "recall": 0.9641016284267664,
+            "false_accept": 0.03589837157323359,
+            "false_reject": 0.003429186276683997,
+            "coverage": 1.0
+          },
+          "passed": false
+        }
+      },
+      "unsafe_depth": {
+        "all": {
+          "counts": {
+            "tp": 42921,
+            "tn": 1847937,
+            "fp": 35114,
+            "fn": 728,
+            "observable": 1926700,
+            "support": 1926700
+          },
+          "rates": {
+            "precision": 0.5500224258345614,
+            "recall": 0.98332149648331,
+            "false_accept": 0.01667850351668996,
+            "false_reject": 0.01864739722928375,
+            "coverage": 1.0
+          },
+          "passed": false
+        },
+        "mixed": {
+          "counts": {
+            "tp": 3565,
+            "tn": 431873,
+            "fp": 34876,
+            "fn": 728,
+            "observable": 471042,
+            "support": 471042
+          },
+          "rates": {
+            "precision": 0.0927395229052314,
+            "recall": 0.8304216165851386,
+            "false_accept": 0.1695783834148614,
+            "false_reject": 0.07472110277686722,
+            "coverage": 1.0
+          },
+          "passed": false
+        },
+        "interior": {
+          "counts": {
+            "tp": 39356,
+            "tn": 1416064,
+            "fp": 238,
+            "fn": 0,
+            "observable": 1455658,
+            "support": 1455658
+          },
+          "rates": {
+            "precision": 0.9939889882305399,
+            "recall": 1.0,
+            "false_accept": 0.0,
+            "false_reject": 0.00016804325631115399,
+            "coverage": 1.0
+          },
+          "passed": true
+        },
+        "static": {
+          "counts": {
+            "tp": 21726,
+            "tn": 909059,
+            "fp": 0,
+            "fn": 0,
+            "observable": 930785,
+            "support": 930785
+          },
+          "rates": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "false_accept": 0.0,
+            "false_reject": 0.0,
+            "coverage": 1.0
+          },
+          "passed": true
+        },
+        "motion": {
+          "counts": {
+            "tp": 21195,
+            "tn": 938878,
+            "fp": 35114,
+            "fn": 728,
+            "observable": 995915,
+            "support": 995915
+          },
+          "rates": {
+            "precision": 0.3764051927755776,
+            "recall": 0.9667928659398805,
+            "false_accept": 0.033207134060119506,
+            "false_reject": 0.03605163081421613,
+            "coverage": 1.0
+          },
+          "passed": false
+        }
+      }
+    },
+    "light": {
+      "direct": {
+        "all": {
+          "counts": {
+            "tp": 46835,
+            "tn": 985941,
+            "fp": 15997,
+            "fn": 1131,
+            "observable": 1046941,
+            "support": 1049904
+          },
+          "rates": {
+            "precision": 0.7454004329004329,
+            "recall": 0.9764207980652962,
+            "false_accept": 0.02357920193470375,
+            "false_reject": 0.015966057780022316,
+            "coverage": 0.9971778372117832
+          },
+          "passed": false
+        },
+        "mixed": {
+          "counts": {
+            "tp": 1312,
+            "tn": 46228,
+            "fp": 15908,
+            "fn": 1131,
+            "observable": 62384,
+            "support": 64579
+          },
+          "rates": {
+            "precision": 0.0761904761904762,
+            "recall": 0.5370446172738437,
+            "false_accept": 0.4629553827261564,
+            "false_reject": 0.25601905497618127,
+            "coverage": 0.9660106226482293
+          },
+          "passed": false
+        },
+        "interior": {
+          "counts": {
+            "tp": 45523,
+            "tn": 939713,
+            "fp": 89,
+            "fn": 0,
+            "observable": 984557,
+            "support": 985325
+          },
+          "rates": {
+            "precision": 0.9980487590984829,
+            "recall": 1.0,
+            "false_accept": 0.0,
+            "false_reject": 9.470079867887065e-05,
+            "coverage": 0.9992205617435871
+          },
+          "passed": true
+        },
+        "static": {
+          "counts": {
+            "tp": 24168,
+            "tn": 507951,
+            "fp": 6,
+            "fn": 0,
+            "observable": 531357,
+            "support": 532125
+          },
+          "rates": {
+            "precision": 0.9997517994539588,
+            "recall": 1.0,
+            "false_accept": 0.0,
+            "false_reject": 1.181202345867859e-05,
+            "coverage": 0.9985567300916138
+          },
+          "passed": true
+        },
+        "motion": {
+          "counts": {
+            "tp": 22667,
+            "tn": 477990,
+            "fp": 15991,
+            "fn": 1131,
+            "observable": 515584,
+            "support": 517779
+          },
+          "rates": {
+            "precision": 0.5863469398313416,
+            "recall": 0.9524749978989832,
+            "false_accept": 0.04752500210101689,
+            "false_reject": 0.03237169040914529,
+            "coverage": 0.9957607396205718
+          },
+          "passed": false
+        }
+      },
+      "slope_control": {
+        "all": {
+          "counts": {
+            "tp": 46835,
+            "tn": 987829,
+            "fp": 14109,
+            "fn": 1131,
+            "observable": 1046941,
+            "support": 1049904
+          },
+          "rates": {
+            "precision": 0.7684923864531373,
+            "recall": 0.9764207980652962,
+            "false_accept": 0.02357920193470375,
+            "false_reject": 0.014081709646704686,
+            "coverage": 0.9971778372117832
+          },
+          "passed": false
+        },
+        "mixed": {
+          "counts": {
+            "tp": 1312,
+            "tn": 48029,
+            "fp": 14107,
+            "fn": 1131,
+            "observable": 62384,
+            "support": 64579
+          },
+          "rates": {
+            "precision": 0.0850898242428173,
+            "recall": 0.5370446172738437,
+            "false_accept": 0.4629553827261564,
+            "false_reject": 0.22703424745719067,
+            "coverage": 0.9660106226482293
+          },
+          "passed": false
+        },
+        "interior": {
+          "counts": {
+            "tp": 45523,
+            "tn": 939800,
+            "fp": 2,
+            "fn": 0,
+            "observable": 984557,
+            "support": 985325
+          },
+          "rates": {
+            "precision": 0.9999560680944536,
+            "recall": 1.0,
+            "false_accept": 0.0,
+            "false_reject": 2.1281078354802395e-06,
+            "coverage": 0.9992205617435871
+          },
+          "passed": true
+        },
+        "static": {
+          "counts": {
+            "tp": 24168,
+            "tn": 507951,
+            "fp": 6,
+            "fn": 0,
+            "observable": 531357,
+            "support": 532125
+          },
+          "rates": {
+            "precision": 0.9997517994539588,
+            "recall": 1.0,
+            "false_accept": 0.0,
+            "false_reject": 1.181202345867859e-05,
+            "coverage": 0.9985567300916138
+          },
+          "passed": true
+        },
+        "motion": {
+          "counts": {
+            "tp": 22667,
+            "tn": 479878,
+            "fp": 14103,
+            "fn": 1131,
+            "observable": 515584,
+            "support": 517779
+          },
+          "rates": {
+            "precision": 0.6164536306771825,
+            "recall": 0.9524749978989832,
+            "false_accept": 0.04752500210101689,
+            "false_reject": 0.028549681060607596,
+            "coverage": 0.9957607396205718
+          },
+          "passed": false
+        }
+      },
+      "unsafe_depth": {
+        "all": {
+          "counts": {
+            "tp": 47067,
+            "tn": 888214,
+            "fp": 113724,
+            "fn": 899,
+            "observable": 1046941,
+            "support": 1049904
+          },
+          "rates": {
+            "precision": 0.2927216075526615,
+            "recall": 0.9812575574365175,
+            "false_accept": 0.018742442563482467,
+            "false_reject": 0.11350402919142702,
+            "coverage": 0.9971778372117832
+          },
+          "passed": false
+        },
+        "mixed": {
+          "counts": {
+            "tp": 1544,
+            "tn": 41429,
+            "fp": 20707,
+            "fn": 899,
+            "observable": 62384,
+            "support": 64579
+          },
+          "rates": {
+            "precision": 0.06939013976899915,
+            "recall": 0.6320098239869013,
+            "false_accept": 0.36799017601309864,
+            "false_reject": 0.3332528646839191,
+            "coverage": 0.9660106226482293
+          },
+          "passed": false
+        },
+        "interior": {
+          "counts": {
+            "tp": 45523,
+            "tn": 846785,
+            "fp": 93017,
+            "fn": 0,
+            "observable": 984557,
+            "support": 985325
+          },
+          "rates": {
+            "precision": 0.32859102064385737,
+            "recall": 1.0,
+            "false_accept": 0.0,
+            "false_reject": 0.09897510326643272,
+            "coverage": 0.9992205617435871
+          },
+          "passed": false
+        },
+        "static": {
+          "counts": {
+            "tp": 24168,
+            "tn": 506465,
+            "fp": 1492,
+            "fn": 0,
+            "observable": 531357,
+            "support": 532125
+          },
+          "rates": {
+            "precision": 0.941855027279813,
+            "recall": 1.0,
+            "false_accept": 0.0,
+            "false_reject": 0.0029372565000580757,
+            "coverage": 0.9985567300916138
+          },
+          "passed": false
+        },
+        "motion": {
+          "counts": {
+            "tp": 22899,
+            "tn": 381749,
+            "fp": 112232,
+            "fn": 899,
+            "observable": 515584,
+            "support": 517779
+          },
+          "rates": {
+            "precision": 0.1694577854082335,
+            "recall": 0.9622237162786789,
+            "false_accept": 0.03777628372132112,
+            "false_reject": 0.22719902182472604,
+            "coverage": 0.9957607396205718
+          },
+          "passed": false
+        }
+      }
+    },
+    "ray": {
+      "direct": {
+        "all": {
+          "counts": {
+            "tp": 7959,
+            "tn": 177992,
+            "fp": 3680,
+            "fn": 530,
+            "observable": 188308,
+            "support": 190161
+          },
+          "rates": {
+            "precision": 0.6838216341610104,
+            "recall": 0.9375662622216987,
+            "false_accept": 0.06243373777830133,
+            "false_reject": 0.020256286053987407,
+            "coverage": 0.99025562549629
+          },
+          "passed": false
+        },
+        "mixed": {
+          "counts": {
+            "tp": 627,
+            "tn": 13303,
+            "fp": 1175,
+            "fn": 522,
+            "observable": 13956,
+            "support": 15627
+          },
+          "rates": {
+            "precision": 0.3479467258601554,
+            "recall": 0.5456919060052219,
+            "false_accept": 0.45430809399477806,
+            "false_reject": 0.08115761845558779,
+            "coverage": 0.8930696870800537
+          },
+          "passed": false
+        },
+        "interior": {
+          "counts": {
+            "tp": 7332,
+            "tn": 164689,
+            "fp": 2505,
+            "fn": 8,
+            "observable": 174352,
+            "support": 174534
+          },
+          "rates": {
+            "precision": 0.7453491918267765,
+            "recall": 0.9989100817438692,
+            "false_accept": 0.0010899182561307902,
+            "false_reject": 0.014982595069201047,
+            "coverage": 0.9989572232344415
+          },
+          "passed": false
+        },
+        "static": {
+          "counts": {
+            "tp": 3367,
+            "tn": 66610,
+            "fp": 0,
+            "fn": 8,
+            "observable": 69803,
+            "support": 69985
+          },
+          "rates": {
+            "precision": 1.0,
+            "recall": 0.9976296296296296,
+            "false_accept": 0.0023703703703703703,
+            "false_reject": 0.0,
+            "coverage": 0.9973994427377295
+          },
+          "passed": true
+        },
+        "motion": {
+          "counts": {
+            "tp": 4592,
+            "tn": 111382,
+            "fp": 3680,
+            "fn": 522,
+            "observable": 118505,
+            "support": 120176
+          },
+          "rates": {
+            "precision": 0.5551257253384912,
+            "recall": 0.8979272585060618,
+            "false_accept": 0.1020727414939382,
+            "false_reject": 0.03198275712224714,
+            "coverage": 0.9860953934229796
+          },
+          "passed": false
+        }
+      },
+      "slope_control": {
+        "all": {
+          "counts": {
+            "tp": 7936,
+            "tn": 180250,
+            "fp": 1422,
+            "fn": 553,
+            "observable": 188308,
+            "support": 190161
+          },
+          "rates": {
+            "precision": 0.8480444539431502,
+            "recall": 0.9348568736011309,
+            "false_accept": 0.06514312639886913,
+            "false_reject": 0.007827293143687524,
+            "coverage": 0.99025562549629
+          },
+          "passed": false
+        },
+        "mixed": {
+          "counts": {
+            "tp": 604,
+            "tn": 13598,
+            "fp": 880,
+            "fn": 545,
+            "observable": 13956,
+            "support": 15627
+          },
+          "rates": {
+            "precision": 0.40700808625336926,
+            "recall": 0.525674499564839,
+            "false_accept": 0.47432550043516103,
+            "false_reject": 0.06078187594971681,
+            "coverage": 0.8930696870800537
+          },
+          "passed": false
+        },
+        "interior": {
+          "counts": {
+            "tp": 7332,
+            "tn": 166652,
+            "fp": 542,
+            "fn": 8,
+            "observable": 174352,
+            "support": 174534
+          },
+          "rates": {
+            "precision": 0.9311658623317247,
+            "recall": 0.9989100817438692,
+            "false_accept": 0.0010899182561307902,
+            "false_reject": 0.0032417431247532807,
+            "coverage": 0.9989572232344415
+          },
+          "passed": false
+        },
+        "static": {
+          "counts": {
+            "tp": 3367,
+            "tn": 66610,
+            "fp": 0,
+            "fn": 8,
+            "observable": 69803,
+            "support": 69985
+          },
+          "rates": {
+            "precision": 1.0,
+            "recall": 0.9976296296296296,
+            "false_accept": 0.0023703703703703703,
+            "false_reject": 0.0,
+            "coverage": 0.9973994427377295
+          },
+          "passed": true
+        },
+        "motion": {
+          "counts": {
+            "tp": 4569,
+            "tn": 113640,
+            "fp": 1422,
+            "fn": 545,
+            "observable": 118505,
+            "support": 120176
+          },
+          "rates": {
+            "precision": 0.7626439659489234,
+            "recall": 0.8934298005475166,
+            "false_accept": 0.10657019945248337,
+            "false_reject": 0.01235855451843354,
+            "coverage": 0.9860953934229796
+          },
+          "passed": false
+        }
+      },
+      "unsafe_depth": {
+        "all": {
+          "counts": {
+            "tp": 7959,
+            "tn": 177992,
+            "fp": 3680,
+            "fn": 530,
+            "observable": 188308,
+            "support": 190161
+          },
+          "rates": {
+            "precision": 0.6838216341610104,
+            "recall": 0.9375662622216987,
+            "false_accept": 0.06243373777830133,
+            "false_reject": 0.020256286053987407,
+            "coverage": 0.99025562549629
+          },
+          "passed": false
+        },
+        "mixed": {
+          "counts": {
+            "tp": 627,
+            "tn": 13303,
+            "fp": 1175,
+            "fn": 522,
+            "observable": 13956,
+            "support": 15627
+          },
+          "rates": {
+            "precision": 0.3479467258601554,
+            "recall": 0.5456919060052219,
+            "false_accept": 0.45430809399477806,
+            "false_reject": 0.08115761845558779,
+            "coverage": 0.8930696870800537
+          },
+          "passed": false
+        },
+        "interior": {
+          "counts": {
+            "tp": 7332,
+            "tn": 164689,
+            "fp": 2505,
+            "fn": 8,
+            "observable": 174352,
+            "support": 174534
+          },
+          "rates": {
+            "precision": 0.7453491918267765,
+            "recall": 0.9989100817438692,
+            "false_accept": 0.0010899182561307902,
+            "false_reject": 0.014982595069201047,
+            "coverage": 0.9989572232344415
+          },
+          "passed": false
+        },
+        "static": {
+          "counts": {
+            "tp": 3367,
+            "tn": 66610,
+            "fp": 0,
+            "fn": 8,
+            "observable": 69803,
+            "support": 69985
+          },
+          "rates": {
+            "precision": 1.0,
+            "recall": 0.9976296296296296,
+            "false_accept": 0.0023703703703703703,
+            "false_reject": 0.0,
+            "coverage": 0.9973994427377295
+          },
+          "passed": true
+        },
+        "motion": {
+          "counts": {
+            "tp": 4592,
+            "tn": 111382,
+            "fp": 3680,
+            "fn": 522,
+            "observable": 118505,
+            "support": 120176
+          },
+          "rates": {
+            "precision": 0.5551257253384912,
+            "recall": 0.8979272585060618,
+            "false_accept": 0.1020727414939382,
+            "false_reject": 0.03198275712224714,
+            "coverage": 0.9860953934229796
+          },
+          "passed": false
+        }
+      }
+    }
+  }
+}

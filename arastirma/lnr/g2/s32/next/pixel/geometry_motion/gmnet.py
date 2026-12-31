@@ -98,6 +98,7 @@ class Net(nn.Module):
     def delta(self,f,u):
         if f.shape[-1]!=27 or u.shape[-1]!=12:raise ValueError('named feature width')
         x=f[...,:3]
+        rank=f[...,24:25]
         if self.flags&8:
             # Far context ablation. Preserve intrinsic colour, avoid rank leaking across objects.
             f=torch.cat((f[...,:12],torch.zeros_like(f[...,12:24]),
@@ -113,6 +114,13 @@ class Net(nn.Module):
             adj=adj*(40*chroma-.20).clamp(0,1)
         if self.flags&32:
             adj=adj*(.1+.9*u[...,7:8])
+        if self.flags&128:
+            # The lifted rank is ill-conditioned on a quantized two-colour segment.
+            # Fail closed on low evidence; preserve the original RGB body elsewhere.
+            trust=((rank-.2)*1.25).clamp(0,1)
+            adj=adj*trust
+            # Limit excursions at the display endpoints in linear light.
+            adj=torch.maximum(torch.minimum(adj,.96*(1-x)),-.96*x)
         return adj
 
 def encode(m):
