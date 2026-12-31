@@ -1,0 +1,5 @@
+# R48 ek açık geliştirme tanısı
+
+Ön kayıtlı light46game deneyindeki dokuz eşli an protokolü, üç v14 adayıyla tekrarlanacak. R48 canlı. X, R42, R47 ve R48 aynı X üzerinde. Önceki koşuların kareleri kullanılmaz. Yeni kamera rotası, eleme, eğitim veya kör kabul yok. Aynı C++ kodu ve ölçer gözlem kontrolü zorunlu. Adayların yalnız film kolu farklı olmalı. Ölçerin sınırlama öncesi ve sonrası katsayıları ile FP32 ve RGB8 eşliği kaydedilecek.
+
+Ortak kilit, özel Xvfb, easy, fence ve maze, rota 2, 320×180, oyun kareleri 18, 34 ve 52. Her karede aynı kamera ve fizik adımı, X/D/E/B ve T/U için tam RGBA uyumu, tüm tampon biçimlerinde aynı alfa derinliği. R48 canlı ve CPU farkı en fazla bir RGB8 kodu. X GL_LIGHT1 kapalı, N eş boy iki ışık, L ve T sırasıyla tek ve iki ışıkla her eksende iki kat örnekli, doğrusal 2×2 ortalama. Eşit bölüm ve kare ağırlıklı doğrusal RGB mutlak hatası. R48’in R47’ye göre ışıktan etkilenmeyen bölgeyi (N=X ve T=L) daha iyi koruyup korumadığı, tam kare T ve N ile tek ışıklı örnekleme L sonuçları ve eski ışık iç bölgesi birlikte incelenecek.

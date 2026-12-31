@@ -1,0 +1,47 @@
+{
+  "model": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+  "package": "f9f18d4256370ffcd130146125539782bda8a445ebd483805fc3dd9ae5cf9a6b",
+  "binary": "eb09d4baf9a2b3d6b2a1364328eb2b621f290a63630ee9de51ec3edb5e310a14",
+  "negative": {
+    "missing": {
+      "reason": "G2 error: missing model",
+      "model": null,
+      "off": 64
+    },
+    "truncated": {
+      "reason": "G2 error: model length",
+      "model": "dbc600c9ffc25a8ec505347c14ea5b54c5a0abf488ef83ab987928daf2e16363",
+      "off": 64
+    },
+    "format": {
+      "reason": "G2 error: wrong model bytes",
+      "model": "3edb0db764525a6524e59e80edfcf7f462db8a8ed4b97034c3badc48b89131e2",
+      "off": 64
+    },
+    "width": {
+      "reason": "G2 error: wrong model bytes",
+      "model": "604c39fc6f7885286d8b4513db6b62d9fd76d265c7064fc16816d32bc54d7e0d",
+      "off": 64
+    },
+    "changed": {
+      "reason": "G2 error: wrong model bytes",
+      "model": "7855eaa32e71004d3846423810c90fc8fcb829e94709d966e8a99868e8e7255b",
+      "off": 64
+    },
+    "wrong": {
+      "reason": "G2 error: wrong model bytes",
+      "model": "8ce0d0bdd4617f19978810a449904f4c2373795f934fa4d728ba93a4e2cc96ad",
+      "off": 64
+    },
+    "other": {
+      "reason": "G2 error: model length",
+      "model": "16623d60e07b49bd64e25b65fc3731ace8408db83860aeb33e6cbde29d894a73",
+      "off": 64
+    },
+    "zero": {
+      "reason": "G2 error: wrong model bytes",
+      "model": "8cd1fb1a95b3ff24f3af0ffd1c65ed8c704440f2235691d97a6cb5439262041d",
+      "off": 64
+    }
+  }
+}

@@ -1042,8 +1042,134 @@
       "output": "b2394667e784e03974806acd73ccba41bc71d5c86c488b845f1ebcd9789b5eac",
       "command": "python3 s32/next/balance.py",
       "state": "tanı",
-      "failure": "Malzeme sınaması",
+      "failure": "Taş ve metal kaybı",
       "record": "evidence/r44.json",
+      "next": "r45"
+    },
+    {
+      "id": "r45",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r42",
+      "comparison_sha": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "variable": "İki uzmanın kare başına T kaybıyla ölçer eğitimi",
+      "parameters": {
+        "steps": 1600,
+        "seed": 391,
+        "data": [
+          "7f10b47f1942a65e25807d8919369ad93750e0fe32e68b173fa50e569b23c559",
+          "97ab0550a6312ff34983ae368f28227acb305d1a07997274a2c024e5248c17a4",
+          "69b7c16b638a53db84045f99e646103c372134ec49a6fcb6ffb0ecd44078b0fe",
+          "b944549ab69944c66919ebcd12374510f9d8402e0d9ba83e76cc69072262baa0",
+          "45c3c0417d5e741241df81310d93483acff1d3c663cb314982f7523030e44e04",
+          "2cf8578c6111226c70b1825b592c9160d146cd72414df4d965a3984993ee9438",
+          "36bbc1c2ee6fe18ddf80256aae07267219b3472ffb6f29008c5767dc2134a3fe",
+          "011ef9afe40eca60fc247e9b00037ab747439da8ce2fa4743ad226a4407ee17e",
+          "69123c15b7d9a3f4f908dee849f17516a94a9cd2a5439f374953414631309be8",
+          "5bcd3b86616e2f0eaa3d2b824f050917f4aa59b22423d3f49615f12edaa77479",
+          "d567e45b3a4f59919bf5833deceb20f0f35e88cc51e1d4c7972de7a05b7210a7",
+          "72911af1b88860b6694c85ef72ec0d9501c3d67b51740305ad2d0ae92bca6db6",
+          "3349d1237cb49195bd1e51256f8acdf8332f604061827185e256732ab8c3bdf1",
+          "d2182bfba1de16c01a20ffd82ddbbf0e6bb172f1b38ecde489e86cec5a9bc1da"
+        ],
+        "parent": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "6f687021fd12077a89a38f57f5299bb339f15a6c4953e2ac9ee0efbd3eeb1e28",
+      "output": "c55b7d0e7d33dda0ebd6591c3dc6a5eb6ce3b6d1efd2a60a5b8f524fa784654c",
+      "command": "python3 s32/next/mixture.py",
+      "state": "tanı",
+      "failure": "Ters iz alanı ve aynı oyun çıktısı",
+      "record": "evidence/r45.json",
+      "next": "r46"
+    },
+    {
+      "id": "r46",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r42",
+      "comparison_sha": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "variable": "Aynı radyometri kaybına örtücüsüz ikiz bağlama",
+      "parameters": {
+        "steps": 1600,
+        "seed": 391,
+        "data": [
+          "7f10b47f1942a65e25807d8919369ad93750e0fe32e68b173fa50e569b23c559",
+          "97ab0550a6312ff34983ae368f28227acb305d1a07997274a2c024e5248c17a4",
+          "69b7c16b638a53db84045f99e646103c372134ec49a6fcb6ffb0ecd44078b0fe",
+          "b944549ab69944c66919ebcd12374510f9d8402e0d9ba83e76cc69072262baa0",
+          "45c3c0417d5e741241df81310d93483acff1d3c663cb314982f7523030e44e04",
+          "2cf8578c6111226c70b1825b592c9160d146cd72414df4d965a3984993ee9438",
+          "36bbc1c2ee6fe18ddf80256aae07267219b3472ffb6f29008c5767dc2134a3fe",
+          "011ef9afe40eca60fc247e9b00037ab747439da8ce2fa4743ad226a4407ee17e",
+          "69123c15b7d9a3f4f908dee849f17516a94a9cd2a5439f374953414631309be8",
+          "5bcd3b86616e2f0eaa3d2b824f050917f4aa59b22423d3f49615f12edaa77479",
+          "d567e45b3a4f59919bf5833deceb20f0f35e88cc51e1d4c7972de7a05b7210a7",
+          "72911af1b88860b6694c85ef72ec0d9501c3d67b51740305ad2d0ae92bca6db6",
+          "3349d1237cb49195bd1e51256f8acdf8332f604061827185e256732ab8c3bdf1",
+          "d2182bfba1de16c01a20ffd82ddbbf0e6bb172f1b38ecde489e86cec5a9bc1da"
+        ],
+        "parent": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "cca413571cd62166c000a5f2a77cc08b2a0fd37fa72a492b5be8ea017e82c0b1",
+      "output": "ee483433dfc3c1b4b3373001c480630de062261a42119aa7de72a7cda10ab3fd",
+      "command": "python3 s32/next/mixture.py",
+      "state": "tanı",
+      "failure": "Ters iz alanı ve aynı oyun çıktısı",
+      "record": "evidence/r46.json",
+      "next": "r47"
+    },
+    {
+      "id": "r47",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r42",
+      "comparison_sha": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "variable": "Film uzmanını gerçek dolgu ışığıyla güncelleme",
+      "parameters": {
+        "steps": 1200,
+        "seed": 391,
+        "data": [
+          "fe40b48824207d949904f70aa5406eb8590783f4ed4c233f0de331cb33e69342",
+          "d3c06d4d987d9d6612678a6049f4b7169a9f6fdd6a5ad05351d29af37c146a9e",
+          "a143a72ff9b6313cb1df9a6c8233729df323ea6b8b7c180c6e0fc32275da8ec9"
+        ],
+        "parent": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "a4af1df2d8b50294852696a64363bf4ed438038ec703c9add38c2877922aa9b4",
+      "output": "f03da09ac30a152f566b7bf2788f64bd5fa7d74d17a97e3fad949fe10bc81c62",
+      "command": "python3 s32/next/fill.py",
+      "state": "tanı",
+      "failure": "Işıksız alanda gereksiz tepki",
+      "record": "evidence/r47.json",
+      "next": "r48"
+    },
+    {
+      "id": "r48",
+      "goal": "Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt",
+      "comparison": "r42",
+      "comparison_sha": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "variable": "Aynı dolgu eğitimine değişmeyen yüzey kaybı ekleme",
+      "parameters": {
+        "steps": 1200,
+        "seed": 391,
+        "data": [
+          "fe40b48824207d949904f70aa5406eb8590783f4ed4c233f0de331cb33e69342",
+          "d3c06d4d987d9d6612678a6049f4b7169a9f6fdd6a5ad05351d29af37c146a9e",
+          "a143a72ff9b6313cb1df9a6c8233729df323ea6b8b7c180c6e0fc32275da8ec9"
+        ],
+        "parent": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e"
+      },
+      "target": "A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px",
+      "requires": "CPU, Python 3.12, NumPy, PyTorch, ilgili train ve dev",
+      "input_record": "68c8bb08b0a8fe3215618720befe3224acd2e6ec5dd09ef04efb9ad18b1e32c5",
+      "output": "1a8423a848bdb1da01e12ff08e08ec19940786e3c66abedabfddf8252d928990",
+      "command": "python3 s32/next/fill.py",
+      "state": "tanı",
+      "failure": "Tek lambada yüksek hata ve R47’ye gerileme",
+      "record": "evidence/r48.json",
       "next": "Bağımsız R/R2 ve fiziksel çalışma zamanı ölçümü"
     }
   ],
@@ -4954,7 +5080,74 @@
         "missing_transition": 0,
         "new_transition": 0
       },
-      "linux_diagnostics": []
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 7.963611501000001,
+            "p95": 41.255465599999994,
+            "p99": 58.19864850999997,
+            "max": 76.552456
+          },
+          "rss_KiB": [
+            143816,
+            143124,
+            143816,
+            143124
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 9.632183998999999,
+            "p95": 41.354907599999976,
+            "p99": 55.99968145999998,
+            "max": 163.636163
+          },
+          "rss_KiB": [
+            146772,
+            146152,
+            146772,
+            146152
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 14.550348,
+            "p95": 44.02342439999999,
+            "p99": 56.88332883999997,
+            "max": 179.761227
+          },
+          "rss_KiB": [
+            144020,
+            143424,
+            144020,
+            143424
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
     },
     {
       "model": "r42",
@@ -5006,7 +5199,74 @@
         "missing_transition": 0,
         "new_transition": 0
       },
-      "linux_diagnostics": []
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 7.963611501000001,
+            "p95": 41.255465599999994,
+            "p99": 58.19864850999997,
+            "max": 76.552456
+          },
+          "rss_KiB": [
+            143816,
+            143124,
+            143816,
+            143124
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 9.632183998999999,
+            "p95": 41.354907599999976,
+            "p99": 55.99968145999998,
+            "max": 163.636163
+          },
+          "rss_KiB": [
+            146772,
+            146152,
+            146772,
+            146152
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 14.550348,
+            "p95": 44.02342439999999,
+            "p99": 56.88332883999997,
+            "max": 179.761227
+          },
+          "rss_KiB": [
+            144020,
+            143424,
+            144020,
+            143424
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
     },
     {
       "model": "r42",
@@ -5058,7 +5318,74 @@
         "missing_transition": 0,
         "new_transition": 0
       },
-      "linux_diagnostics": []
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 7.963611501000001,
+            "p95": 41.255465599999994,
+            "p99": 58.19864850999997,
+            "max": 76.552456
+          },
+          "rss_KiB": [
+            143816,
+            143124,
+            143816,
+            143124
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 9.632183998999999,
+            "p95": 41.354907599999976,
+            "p99": 55.99968145999998,
+            "max": 163.636163
+          },
+          "rss_KiB": [
+            146772,
+            146152,
+            146772,
+            146152
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 14.550348,
+            "p95": 44.02342439999999,
+            "p99": 56.88332883999997,
+            "max": 179.761227
+          },
+          "rss_KiB": [
+            144020,
+            143424,
+            144020,
+            143424
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
     },
     {
       "model": "r42",
@@ -5110,7 +5437,74 @@
         "missing_transition": 0,
         "new_transition": 0
       },
-      "linux_diagnostics": []
+      "linux_diagnostics": [
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 7.963611501000001,
+            "p95": 41.255465599999994,
+            "p99": 58.19864850999997,
+            "max": 76.552456
+          },
+          "rss_KiB": [
+            143816,
+            143124,
+            143816,
+            143124
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/fence",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 9.632183998999999,
+            "p95": 41.354907599999976,
+            "p99": 55.99968145999998,
+            "max": 163.636163
+          },
+          "rss_KiB": [
+            146772,
+            146152,
+            146772,
+            146152
+          ],
+          "gpu_ms": null,
+          "vram": null
+        },
+        {
+          "level": "map-easy/easy",
+          "resolution": [
+            320,
+            180
+          ],
+          "cpu": {
+            "n": 240,
+            "p50": 14.550348,
+            "p95": 44.02342439999999,
+            "p99": 56.88332883999997,
+            "max": 179.761227
+          },
+          "rss_KiB": [
+            144020,
+            143424,
+            144020,
+            143424
+          ],
+          "gpu_ms": null,
+          "vram": null
+        }
+      ]
     },
     {
       "model": "r43",
@@ -5266,6 +5660,806 @@
         "mat4": 0.9514998573254441,
         "mat5": 0.5649286802576247,
         "mat6": 2.2468611045662743
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r44",
+      "sha256": "b2394667e784e03974806acd73ccba41bc71d5c86c488b845f1ebcd9789b5eac",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.023163803757393908,
+        "static": 0.02370905628801994,
+        "moving": 0.02282071478056706,
+        "mat1": 0.01743967362351404,
+        "mat2": 0.009874294037618015,
+        "mat3": 0.0161146462284637,
+        "mat4": 0.04933411517459261,
+        "mat5": 0.02510971022370314,
+        "mat6": 0.01722109152093831,
+        "ghost1": 0.0017574877898003376,
+        "reverse1": 0.0011436940832988012,
+        "ghost2": 0.0021556993537955645,
+        "reverse2": 0.0007933815701111314,
+        "chroma": 0.004967870312731416,
+        "texture": 0.013616360948883981,
+        "flicker": 0.017826105133183376
+      },
+      "g": 0.061133614634894265,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r44",
+      "sha256": "b2394667e784e03974806acd73ccba41bc71d5c86c488b845f1ebcd9789b5eac",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.023262805149326472,
+        "static": 0.023785532650198705,
+        "moving": 0.02295136433980788,
+        "mat1": 0.01761101316903605,
+        "mat2": 0.009892020596570194,
+        "mat3": 0.01621856352808971,
+        "mat4": 0.04939211854275649,
+        "mat5": 0.02517015733325504,
+        "mat6": 0.01727989463926142,
+        "ghost1": 0.0018268128346072472,
+        "reverse1": 0.0011562703513731585,
+        "ghost2": 0.002263305598063149,
+        "reverse2": 0.0008061039011477056,
+        "chroma": 0.005221879017637803,
+        "texture": 0.013660883423215635,
+        "flicker": 0.017948745175674345
+      },
+      "g": 0.06122911607456191,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r44",
+      "sha256": "b2394667e784e03974806acd73ccba41bc71d5c86c488b845f1ebcd9789b5eac",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03509124719000982,
+        "static": 0.04641358915333525,
+        "moving": 0.028447682683791796,
+        "mat1": 0.016570516512292077,
+        "mat2": 0.02401523225857803,
+        "mat3": 0.009612324591899942,
+        "mat4": 0.11727417560474016,
+        "mat5": 0.032103548304232135,
+        "mat6": 0.007418634463595851,
+        "ghost1": 0.001083688662973462,
+        "reverse1": 0.00012295309555330518,
+        "ghost2": 5.82343439990843e-05,
+        "reverse2": 0.00013463849958604657,
+        "chroma": 0.010548033870900555,
+        "texture": 0.0160245363284631,
+        "flicker": 0.019564035209425255
+      },
+      "g": 0.4062519300701406,
+      "K": {
+        "all": 0.9284523728734481,
+        "static": 0.9224822147024392,
+        "moving": 0.9261401309156996,
+        "mat1": 1.2268279353330278,
+        "mat2": 1.381671378284352,
+        "mat3": 2.528600077152954,
+        "mat4": 0.9006739760648951,
+        "mat5": 0.6060624629371536,
+        "mat6": 2.2809232415481278
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r44",
+      "sha256": "b2394667e784e03974806acd73ccba41bc71d5c86c488b845f1ebcd9789b5eac",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03517189744235176,
+        "static": 0.04658777941972097,
+        "moving": 0.028484979389549706,
+        "mat1": 0.016696225115514177,
+        "mat2": 0.02398165116504704,
+        "mat3": 0.009888738908996015,
+        "mat4": 0.11757098029690576,
+        "mat5": 0.03213100389785224,
+        "mat6": 0.007593575033324649,
+        "ghost1": 0.0010704927077417462,
+        "reverse1": 0.00013416705918927745,
+        "ghost2": 5.7961556183941225e-05,
+        "reverse2": 0.00013478930529116113,
+        "chroma": 0.010577311220769898,
+        "texture": 0.016206240222620023,
+        "flicker": 0.01991369176717337
+      },
+      "g": 0.4055563708793424,
+      "K": {
+        "all": 0.9257390268589452,
+        "static": 0.9164547541023882,
+        "moving": 0.9272326649118939,
+        "mat1": 1.227208727653037,
+        "mat2": 1.383935848191971,
+        "mat3": 2.497950085870846,
+        "mat4": 0.8959224246616194,
+        "mat5": 0.6062300329152686,
+        "mat6": 2.2622587505219225
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r45",
+      "sha256": "c55b7d0e7d33dda0ebd6591c3dc6a5eb6ce3b6d1efd2a60a5b8f524fa784654c",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.02218262913898942,
+        "static": 0.022566886196435276,
+        "moving": 0.022315781509197576,
+        "mat1": 0.016246078947867698,
+        "mat2": 0.007958616241232303,
+        "mat3": 0.01569880520761904,
+        "mat4": 0.04743741275969109,
+        "mat5": 0.02425147881484434,
+        "mat6": 0.0158266144365365,
+        "ghost1": 0.0003505309488631941,
+        "reverse1": 0.0007800429020838899,
+        "ghost2": 0.001265168071493392,
+        "reverse2": 0.0006150448987648615,
+        "chroma": 0.004598915365517615,
+        "texture": 0.013336394328104082,
+        "flicker": 0.01692983517900731
+      },
+      "g": 0.05578999193888002,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r45",
+      "sha256": "c55b7d0e7d33dda0ebd6591c3dc6a5eb6ce3b6d1efd2a60a5b8f524fa784654c",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.022269560823134825,
+        "static": 0.022630176055057495,
+        "moving": 0.02243421985088549,
+        "mat1": 0.01637658886186522,
+        "mat2": 0.007980436873506353,
+        "mat3": 0.01580159621954688,
+        "mat4": 0.04748092926283182,
+        "mat5": 0.024300879011612153,
+        "mat6": 0.01588128394113393,
+        "ghost1": 0.00044857907321552794,
+        "reverse1": 0.000751835899622222,
+        "ghost2": 0.0013658695148172188,
+        "reverse2": 0.0006072062353130076,
+        "chroma": 0.00485978366108148,
+        "texture": 0.0133710223971761,
+        "flicker": 0.01704596762953326
+      },
+      "g": 0.05589070722871657,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r45",
+      "sha256": "c55b7d0e7d33dda0ebd6591c3dc6a5eb6ce3b6d1efd2a60a5b8f524fa784654c",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.031614323890089155,
+        "static": 0.044887850801084775,
+        "moving": 0.023831360230248733,
+        "mat1": 0.01746718447072286,
+        "mat2": 0.02574483508990177,
+        "mat3": 0.009930259818626422,
+        "mat4": 0.10931931114414825,
+        "mat5": 0.03233056450012939,
+        "mat6": 0.008459845377916084,
+        "ghost1": 0.00015803833525046508,
+        "reverse1": 0.0001081562949608538,
+        "ghost2": 8.191319466560558e-06,
+        "reverse2": 7.550574453559549e-05,
+        "chroma": 0.009732761029954698,
+        "texture": 0.015580678098755463,
+        "flicker": 0.019305287467520645
+      },
+      "g": 0.4532500464997588,
+      "K": {
+        "all": 1.1425161533697008,
+        "static": 0.9864631562243484,
+        "moving": 1.280629218674089,
+        "mat1": 1.1567193839987384,
+        "mat2": 1.243028542588474,
+        "mat3": 2.3533438458149463,
+        "mat4": 1.0313854763359611,
+        "mat5": 0.5945846062810403,
+        "mat6": 2.153188011854335
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r45",
+      "sha256": "c55b7d0e7d33dda0ebd6591c3dc6a5eb6ce3b6d1efd2a60a5b8f524fa784654c",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03174218801366133,
+        "static": 0.045073457042793,
+        "moving": 0.023946264316432826,
+        "mat1": 0.01759219505682097,
+        "mat2": 0.025722049843904065,
+        "mat3": 0.01012874631820915,
+        "mat4": 0.10965324551172743,
+        "mat5": 0.03238776051315353,
+        "mat6": 0.008623289118749437,
+        "ghost1": 0.00015127388353691404,
+        "reverse1": 0.00012019653797801682,
+        "ghost2": 7.373206411448353e-06,
+        "reverse2": 7.728843342786365e-05,
+        "chroma": 0.00983137163442252,
+        "texture": 0.015739362981759403,
+        "flicker": 0.019564371751114612
+      },
+      "g": 0.45201252468094755,
+      "K": {
+        "all": 1.1372348732325714,
+        "static": 0.9799936406672369,
+        "moving": 1.2765154037109214,
+        "mat1": 1.1565730906982354,
+        "mat2": 1.2444043659825172,
+        "mat3": 2.3590981282586836,
+        "mat4": 1.0261380140566487,
+        "mat5": 0.5932204643275718,
+        "mat6": 2.135801285384726
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r46",
+      "sha256": "ee483433dfc3c1b4b3373001c480630de062261a42119aa7de72a7cda10ab3fd",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.022233061454783307,
+        "static": 0.02254710166114153,
+        "moving": 0.022415453107388034,
+        "mat1": 0.016008492560383877,
+        "mat2": 0.00822778020658261,
+        "mat3": 0.015611929379953177,
+        "mat4": 0.04786084323380761,
+        "mat5": 0.024279922605392634,
+        "mat6": 0.01587354031367226,
+        "ghost1": 0.0003977480000213438,
+        "reverse1": 0.0008671494956936229,
+        "ghost2": 0.0011574414278346257,
+        "reverse2": 0.0006097227339103762,
+        "chroma": 0.004617506463642352,
+        "texture": 0.013353742648337445,
+        "flicker": 0.01685557106972341
+      },
+      "g": 0.05597908502739487,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r46",
+      "sha256": "ee483433dfc3c1b4b3373001c480630de062261a42119aa7de72a7cda10ab3fd",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.02232111986758111,
+        "static": 0.022609186905171406,
+        "moving": 0.022537700451040282,
+        "mat1": 0.016149904867708204,
+        "mat2": 0.008242387860725888,
+        "mat3": 0.015702468401498602,
+        "mat4": 0.04789041311871489,
+        "mat5": 0.0243333942922507,
+        "mat6": 0.015930598879268773,
+        "ghost1": 0.0003808869587570118,
+        "reverse1": 0.0008707236857267457,
+        "ghost2": 0.0011416761057555002,
+        "reverse2": 0.0006110101452336286,
+        "chroma": 0.004881195290675821,
+        "texture": 0.013387769004888635,
+        "flicker": 0.016960919533229743
+      },
+      "g": 0.056049312761017406,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r46",
+      "sha256": "ee483433dfc3c1b4b3373001c480630de062261a42119aa7de72a7cda10ab3fd",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.031612924819580446,
+        "static": 0.04488886688883286,
+        "moving": 0.023831268055209874,
+        "mat1": 0.01746471766317659,
+        "mat2": 0.0257437762957543,
+        "mat3": 0.009925027128522189,
+        "mat4": 0.10934062553985083,
+        "mat5": 0.03230380285613034,
+        "mat6": 0.008465675218980024,
+        "ghost1": 0.0002586171850671517,
+        "reverse1": 0.00010783620189624155,
+        "ghost2": 1.3479004048953517e-05,
+        "reverse2": 9.100010851783041e-05,
+        "chroma": 0.009734221111409085,
+        "texture": 0.01557748005423562,
+        "flicker": 0.019286796222025795
+      },
+      "g": 0.4529565751032223,
+      "K": {
+        "all": 1.1426022899612909,
+        "static": 0.9864205471815227,
+        "moving": 1.2806362968289982,
+        "mat1": 1.1569122584087845,
+        "mat2": 1.2431134142251095,
+        "mat3": 2.3562282746870467,
+        "mat4": 1.0310352457753458,
+        "mat5": 0.5959376653105468,
+        "mat6": 2.1524728098936765
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r46",
+      "sha256": "ee483433dfc3c1b4b3373001c480630de062261a42119aa7de72a7cda10ab3fd",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.031740950495144526,
+        "static": 0.04507350177661422,
+        "moving": 0.023947253978879195,
+        "mat1": 0.017588641078884644,
+        "mat2": 0.025721219264115733,
+        "mat3": 0.010124229611058603,
+        "mat4": 0.10967498583467755,
+        "mat5": 0.03236054641874039,
+        "mat6": 0.00862964647272339,
+        "ghost1": 0.00025191130435235973,
+        "reverse1": 0.00011937138231331761,
+        "ghost2": 1.2855196383522596e-05,
+        "reverse2": 9.187272500091433e-05,
+        "chroma": 0.009833207704215932,
+        "texture": 0.015736228771050614,
+        "flicker": 0.019546044781014
+      },
+      "g": 0.4517146285779128,
+      "K": {
+        "all": 1.1373111858274298,
+        "static": 0.9799917636975536,
+        "moving": 1.276439242946435,
+        "mat1": 1.1568532758737444,
+        "mat2": 1.2444709553395232,
+        "mat3": 2.3617111877132664,
+        "mat4": 1.0257804712690468,
+        "mat5": 0.5945993718482384,
+        "mat6": 2.135020549372754
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r47",
+      "sha256": "f03da09ac30a152f566b7bf2788f64bd5fa7d74d17a97e3fad949fe10bc81c62",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.02311499335911308,
+        "static": 0.02369278607854383,
+        "moving": 0.022822530468405267,
+        "mat1": 0.018053237213553168,
+        "mat2": 0.010688972816706619,
+        "mat3": 0.017050596745659195,
+        "mat4": 0.04910353711159692,
+        "mat5": 0.024934360232180437,
+        "mat6": 0.017083803536628556,
+        "ghost1": 0.0013898568370809665,
+        "reverse1": 0.0011792307882067749,
+        "ghost2": 0.0019131985060182283,
+        "reverse2": 0.0008971882125906923,
+        "chroma": 0.004832705306596323,
+        "texture": 0.013491600894428302,
+        "flicker": 0.0176568602847682
+      },
+      "g": 0.08443125471682011,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r47",
+      "sha256": "f03da09ac30a152f566b7bf2788f64bd5fa7d74d17a97e3fad949fe10bc81c62",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.023229173903556877,
+        "static": 0.02378713927570362,
+        "moving": 0.022968337883800545,
+        "mat1": 0.018135766950276758,
+        "mat2": 0.010665024380708658,
+        "mat3": 0.01713010928621178,
+        "mat4": 0.049249540060803745,
+        "mat5": 0.02501745281318613,
+        "mat6": 0.01712841275622952,
+        "ghost1": 0.0014604556072591232,
+        "reverse1": 0.0011980332117179373,
+        "ghost2": 0.0020568168823772407,
+        "reverse2": 0.0009130332906040573,
+        "chroma": 0.005108409707735473,
+        "texture": 0.01353929244874543,
+        "flicker": 0.017791129304049313
+      },
+      "g": 0.08432104556893455,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r47",
+      "sha256": "f03da09ac30a152f566b7bf2788f64bd5fa7d74d17a97e3fad949fe10bc81c62",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.031585016825374596,
+        "static": 0.044818293460110084,
+        "moving": 0.023856499215177886,
+        "mat1": 0.017374594306686073,
+        "mat2": 0.02572998103807754,
+        "mat3": 0.00989721001202697,
+        "mat4": 0.1095617448813629,
+        "mat5": 0.03191888338820688,
+        "mat6": 0.008589426280499829,
+        "ghost1": 0.001149862006400547,
+        "reverse1": 0.00013281833947534287,
+        "ghost2": 5.627100475979735e-05,
+        "reverse2": 0.0001442063832640625,
+        "chroma": 0.0097501799793809,
+        "texture": 0.015531538364856799,
+        "flicker": 0.019074744385818652
+      },
+      "g": 0.44912677675908386,
+      "K": {
+        "all": 1.1443205017912466,
+        "static": 0.9893800024573585,
+        "moving": 1.2786987868369737,
+        "mat1": 1.163958811043487,
+        "mat2": 1.2442192251134951,
+        "mat3": 2.371561973484244,
+        "mat4": 1.0274018914911618,
+        "mat5": 0.6153990542194354,
+        "mat6": 2.137291092096948
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r47",
+      "sha256": "f03da09ac30a152f566b7bf2788f64bd5fa7d74d17a97e3fad949fe10bc81c62",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03171301745938145,
+        "static": 0.045003004426050305,
+        "moving": 0.023972581994201388,
+        "mat1": 0.017497601224948693,
+        "mat2": 0.025706953656817286,
+        "mat3": 0.010095647663239294,
+        "mat4": 0.10990031414444085,
+        "mat5": 0.03197137710727187,
+        "mat6": 0.00875085841596095,
+        "ghost1": 0.0011442145843584212,
+        "reverse1": 0.0001427221515579996,
+        "ghost2": 5.6785394421187306e-05,
+        "reverse2": 0.0001477205140476213,
+        "chroma": 0.009849543175478818,
+        "texture": 0.01568827505335206,
+        "flicker": 0.019328911885421608
+      },
+      "g": 0.44787700169136646,
+      "K": {
+        "all": 1.1390336993998849,
+        "static": 0.9829497356781894,
+        "moving": 1.2744900924891882,
+        "mat1": 1.1640305903957682,
+        "mat2": 1.2456146595695665,
+        "mat3": 2.3782467580945763,
+        "mat4": 1.02207470699943,
+        "mat5": 0.6143181426531712,
+        "mat6": 2.120134713291516
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r48",
+      "sha256": "1a8423a848bdb1da01e12ff08e08ec19940786e3c66abedabfddf8252d928990",
+      "set": "light32_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.023101945200107506,
+        "static": 0.023673790069495215,
+        "moving": 0.02281124060865277,
+        "mat1": 0.01810604578391704,
+        "mat2": 0.010664001565950812,
+        "mat3": 0.017004220061528123,
+        "mat4": 0.04916731145362084,
+        "mat5": 0.02490453810777239,
+        "mat6": 0.017088602829078373,
+        "ghost1": 0.0013956874486776144,
+        "reverse1": 0.001189100783341849,
+        "ghost2": 0.0019121951111146288,
+        "reverse2": 0.0009076714629225908,
+        "chroma": 0.004839233470497117,
+        "texture": 0.013487967074618586,
+        "flicker": 0.01764467447218914
+      },
+      "g": 0.0840263845562889,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r48",
+      "sha256": "1a8423a848bdb1da01e12ff08e08ec19940786e3c66abedabfddf8252d928990",
+      "set": "light32_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.02322291905196807,
+        "static": 0.023774585970194453,
+        "moving": 0.022964822613248302,
+        "mat1": 0.018216790824229293,
+        "mat2": 0.010638464046515458,
+        "mat3": 0.017092435543890287,
+        "mat4": 0.049313907472996146,
+        "mat5": 0.025000574398996188,
+        "mat6": 0.0171397250206076,
+        "ghost1": 0.0014430523768453076,
+        "reverse1": 0.00119010228439729,
+        "ghost2": 0.002003901439093529,
+        "reverse2": 0.0009127383289880212,
+        "chroma": 0.005123199856136528,
+        "texture": 0.013541983814791079,
+        "flicker": 0.017788356030904662
+      },
+      "g": 0.08338072332362023,
+      "K": {
+        "all": null,
+        "static": null,
+        "moving": null,
+        "mat1": null,
+        "mat2": null,
+        "mat3": null,
+        "mat4": null,
+        "mat5": null,
+        "mat6": null
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r48",
+      "sha256": "1a8423a848bdb1da01e12ff08e08ec19940786e3c66abedabfddf8252d928990",
+      "set": "ray2_fp32",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03158422930201084,
+        "static": 0.04481668874256699,
+        "moving": 0.023856059717876923,
+        "mat1": 0.01737265673322113,
+        "mat2": 0.025729811026830467,
+        "mat3": 0.009896342939609297,
+        "mat4": 0.10956062379287534,
+        "mat5": 0.03191860417834587,
+        "mat6": 0.008589199891331981,
+        "ghost1": 0.0011475240867460485,
+        "reverse1": 0.00013283123056255316,
+        "ghost2": 5.629896995864694e-05,
+        "reverse2": 0.00014342089363454422,
+        "chroma": 0.009749712472251454,
+        "texture": 0.015531597261737817,
+        "flicker": 0.019071729298800064
+      },
+      "g": 0.44912888221789055,
+      "K": {
+        "all": 1.144368987252079,
+        "static": 0.9894472953448532,
+        "moving": 1.2787325359952828,
+        "mat1": 1.1641103057717794,
+        "mat2": 1.2442328530059616,
+        "mat3": 2.3720399319847316,
+        "mat4": 1.0274203128179955,
+        "mat5": 0.6154131709688994,
+        "mat6": 2.13731886540585
+      },
+      "strength_matched": false,
+      "halo": null,
+      "lines": null,
+      "linux_diagnostics": []
+    },
+    {
+      "model": "r48",
+      "sha256": "1a8423a848bdb1da01e12ff08e08ec19940786e3c66abedabfddf8252d928990",
+      "set": "ray2_srgb8",
+      "bytes": 10780,
+      "mae": {
+        "all": 0.03171212210539852,
+        "static": 0.045001054263888694,
+        "moving": 0.0239721956015208,
+        "mat1": 0.01749573811457069,
+        "mat2": 0.02570648626707486,
+        "mat3": 0.010094818707775326,
+        "mat4": 0.10989906372439595,
+        "mat5": 0.03197103991298118,
+        "mat6": 0.008750556725952846,
+        "ghost1": 0.0011413889170473386,
+        "reverse1": 0.00014270210384173537,
+        "ghost2": 5.6785394421187306e-05,
+        "reverse2": 0.00014677523510168194,
+        "chroma": 0.009848813837131504,
+        "texture": 0.015688185249851203,
+        "flicker": 0.019326330755147794
+      },
+      "g": 0.4478828008223767,
+      "K": {
+        "all": 1.1390889121379788,
+        "static": 0.9830315618033644,
+        "moving": 1.2745198278419374,
+        "mat1": 1.1641774725423673,
+        "mat2": 1.2456521312042685,
+        "mat3": 2.378726335326473,
+        "mat4": 1.0220952714901026,
+        "mat5": 0.6143352279081974,
+        "mat6": 2.120171763336981
       },
       "strength_matched": false,
       "halo": null,

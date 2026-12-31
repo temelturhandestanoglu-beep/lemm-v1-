@@ -1,10 +1,10 @@
 {
-  "name": "r32",
-  "path": "models/r32.lnr",
-  "sha256": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+  "name": "r42",
+  "path": "models/r42.lnr",
+  "sha256": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
   "parameters": 2683,
   "width": 48,
-  "architecture": "LNG3 v13 FP32, linear Rec.709, RGB, current frame before HUD",
+  "architecture": "LNG3 v14 FP32, linear Rec.709, RGB, current frame before HUD",
   "development": true,
   "game": "Neverball 1.6.0",
   "upstream": "284c53808bd5fc29bc31f4adc6a55583f58d693f",
@@ -12,9 +12,11 @@
   "windows": "x64 cross-link only",
   "selection": "diagnostic",
   "accepted": false,
-  "last_working": "r32",
+  "last_working": "r42",
   "best_accepted": null,
-  "quality_probe": "r17",
+  "quality_probe": "r42",
+  "previous_working": "r32",
+  "last_investigated": "r48",
   "evidence": {
     "A": {
       "command": "git diff --no-renames b1438da3 HEAD",
@@ -24,45 +26,50 @@
       }
     },
     "B": {
-      "command": "python3 -m benefit.compare s32/next/models/r32.lnr .work/new-benefit.json.gz",
+      "command": "python3 -m benefit.compare s32/next/models/r42.lnr .work/new-benefit.json.gz",
       "files": {
-        "benefit/r32.json.gz": "d13339b60e8ac5a8cfa64f499ba76cd7829a22039323028dc66bca8943ec81ff",
-        "controls/r32.json.gz": "665119c919383d4e32f78d1618ae43dfc1338f6c4ef389711d2afc67457aaadd",
-        "controls/r32-pairs.json.gz": "2446dce85200880d596bf43c4ad6a8c913567aa2bdfecc29e89f84b9cfed0da7",
-        "evidence/r32.json": "92a11a2d023334d17a7406735f1d6b37deff7cdca358fab5a0a65e9152e46319"
+        "benefit/r42.json.gz": "614b23be5cf66c8aa939897cc98a373fb13e32afe277a3e065375f88857a12a6",
+        "controls/r42.json.gz": "261fb7b77a8a7d9f5db969a5e14b77295b683f0a1110292d640e5a587228ca3e",
+        "controls/r42-pairs.json.gz": "301dc57cbe93ae89aa9c5f36bb997feec755f53cb130d03acca1b2fc17ae10e8",
+        "evidence/r42.json": "2eb2d8fc611a7bfdd786b5e41ff5338452241397ffc2a31996e8a25752ecfd2d",
+        "field/r42-dev.json.gz": "f152bb31d8c74666129770b4ebec00b9e3c5403e8172cff1d1cc799a23687b75",
+        "field/native42.json.gz": "7d81b2a870889da5589e22ef5b9825774824d0baa11bc67611eef8aaccc79287",
+        "evidence/r39.json": "b80e9ff1d512a6513a37efd2e8fadafc41fedc3fcadfd2100f4f119c7f021f04"
       }
     },
     "C": {
-      "command": "python3 s32/next/temporal/evaluate.py --model s32/next/models/r32.lnr --alpha 1 --out .work/new-time.json.gz",
+      "command": "python3 s32/next/temporal/evaluate.py --model s32/next/models/r42.lnr --alpha 1 --out .work/new-time.json.gz",
       "files": {
-        "geometry/evidence/r32-geometry.json.gz": "d36b3112e60a51afabd44871c4ac17bf7605680863fade9c2ab760efe929198a",
-        "temporal/evidence/r32-temporal.json.gz": "e1137ec2bd08dae043d4933be1117897c4851f61bb9aa3162fb9e50c8765fbf9",
-        "temporal/evidence/r32-frame.json": "6b8e00aac012f632ace4378300bbc9086c9fef57a8d5edcd4a4d13eee67c1601",
-        "evidence/r32-tile.json": "df6e23b8a7c575037df9320744236ca22c59aebbbae793958a5a95871cde252a"
+        "geometry/evidence/r42-geometry.json.gz": "d53de36b604cf7a5ad3ff43ca91f1e6adc827c9f0761f737996075e242fdf48c",
+        "temporal/evidence/r42-temporal.json.gz": "4c2776afd5be8a30f4487225d0f2ef38a2b53d21b8f84f81ea441f542c9392a0",
+        "temporal/evidence/r42-frame.json": "041341a66456de44d42bedae4d1780aa48165337fe94f5a5c586a9f62e562df1",
+        "evidence/r42-tile.json": "0ce82251b27d66689a2213fb91d6eb8de5934c1ba392d1ab2ad92ed509e220cd",
+        "temporal/evidence/exposure.json.gz": "8bdea4222bae165cfa35fa9d0a125958b507176f90365ac4554e183004a487f5",
+        "benefit/r42.json.gz": "614b23be5cf66c8aa939897cc98a373fb13e32afe277a3e065375f88857a12a6"
       }
     },
     "D": {
-      "command": "python3 s32/next/live.py s32/next/models/r32.lnr .work/new-cycle.json all",
+      "command": "python3 s32/next/live.py s32/next/models/r42.lnr .work/new-cycle.json all",
       "files": {
-        "evidence/r32-cycle.json": "1865a36611ada249687eb2629df8dd2035a8b7bb91339e9d9e5b81f6e096ff35",
-        "evidence/r32-negative.json": "d66de287495f94cff980124282854b0804623a06baf4ecf64e9284e604209445",
-        "evidence/r32-parity.json": "f2162d96dc6c51664e1dbce25692b5018ae8b72df9f1f67cbfc129d6dae19654",
-        "high/r32-high.json.gz": "e2403d4fdb471644d452c966ee908f597df8fdf5a1e4bdc47f5660155317cef1",
-        "taa/evidence/r32.json": "5a8890926a7e469552497e89df3497d8f365317a27fd6289e4f174f314d8c135"
+        "evidence/r42-cycle.json": "d7504965fe9bb766cb3f6becd4d086e66a4d39e97e6036b7c0963b33e1811ebe",
+        "evidence/r42-negative.json": "886832824eb1d11f08e6cd0d24eb02affecb0f7c967e09063aa1d19dd2079124",
+        "evidence/r42-parity.json": "ebe6dc6a3a37ee24a912a33c992ba17893c3b68212c37fc401fda108f7cb82ea",
+        "high/r42-high.json.gz": "47e25dde64a25128acd671f754c81ca99e3f4048b9a8ff26cdc00532ba84bb86",
+        "taa/evidence/r42.json": "cc0226656343d94b10d564431c37da7fb90e102b1bd7190ed0924b96bb8c5493"
       }
     },
     "E": {
       "command": "python3 s32/next/lnr.py report",
       "files": {
-        "light32game/lightgame.json": "024de833caf1fdbb47b77d9f627625980aa5c81eac6675e269e6f5a5ab9bdd43",
-        "light32game/post.json": "4a3595f1b860c3694c549e69c0f8bfdb02fb8e3a33d586ed6a7355ae429741b3",
-        "taa/evidence/r32.json": "5a8890926a7e469552497e89df3497d8f365317a27fd6289e4f174f314d8c135"
+        "light42game/lightgame.json": "dd74d7d4432a42baa4342b14947c3a7aeac7a44736d4bb9bd09a818013e06999",
+        "light42game/plan.md": "981e3d2fa70f2f06eec1bf2480f6b69227fd6f8793155020a49ca909b0798450",
+        "taa/evidence/r42.json": "cc0226656343d94b10d564431c37da7fb90e102b1bd7190ed0924b96bb8c5493"
       }
     },
     "F": {
-      "command": "python3 s32/next/silver/paired.py compare --model s32/next/models/r32.lnr",
+      "command": "python3 s32/next/silver/paired.py compare --model s32/next/models/r42.lnr",
       "files": {
-        "evidence/silver32.json": "23cd8f8c9e0c73f8c40ae4b8521a94f5934710924dfa6a00072790ee64c18076"
+        "evidence/silver42.json": "05979ba25a30f45e3c8eb8d6d10269d1a71e75eb8618d24656a0f0093ef6371f"
       }
     },
     "G": {
@@ -70,17 +77,19 @@
       "files": {
         "audit/windows_audit.py": "ea91f24e7798c1370a7b3ef2561ce972a19fe270c03d0d74a08ea41e876f6dbc",
         "win/record.py": "317a21b33e2f49899c0064ef54a69f6096015710f0e12fb4fc5ce33073c3ddb0",
-        "evidence/r32-windows.json": "bcc76f6b736466efbc97c43311f13cb9324ef32c1d7be5e31213da732875be73"
+        "evidence/r42-windows.json": "bdd2dc4dff0703a5cd6b720841724e068a8aee0ad11ed8e6c79f64ddfdbcd6db"
       }
     },
     "H": {
-      "command": "python3 s32/next/win/package_windows.py s32/next/models/r32.lnr .work/new.zip",
+      "command": "python3 s32/next/win/package_windows.py s32/next/models/r42.lnr .work/new.zip",
       "files": {
-        "evidence/r32-windows.json": "bcc76f6b736466efbc97c43311f13cb9324ef32c1d7be5e31213da732875be73",
-        "delivery/r32-win-source.zip": "24ffea1dbe71e607a67713d580c3ce541e0da42ae23f9814bf56b2eec5e157a5",
-        "evidence/r32-cycle.json": "1865a36611ada249687eb2629df8dd2035a8b7bb91339e9d9e5b81f6e096ff35",
+        "evidence/r42-windows.json": "bdd2dc4dff0703a5cd6b720841724e068a8aee0ad11ed8e6c79f64ddfdbcd6db",
+        "delivery/r42-win-source.zip": "dbba86d6c72e24db5d82ff2eb471932f525186e04d1513c16bb680c20040434b",
+        "evidence/r42-cycle.json": "d7504965fe9bb766cb3f6becd4d086e66a4d39e97e6036b7c0963b33e1811ebe",
         "evidence/continuity.json": "b82756edc3a4f232127cb987b1d0514a75fc53e40c7aafa24921c695c9e86a04",
-        "evidence/seeds.json": "e9e4de77d008e85d8d712a79fe286901149ae151bf58397b94d5a110bb271957"
+        "evidence/seeds.json": "e9e4de77d008e85d8d712a79fe286901149ae151bf58397b94d5a110bb271957",
+        "evidence/reproduce42.json": "c5426b5ee87a79d1fbbe8e0962c0bc865244564c73a151eb0ecc06aa56e693ca",
+        "evidence/retrain14.json": "203a016b138221d80b7ad0ca947dcc61d41823171fe9d9a476efa1a6680bd485"
       }
     }
   }

@@ -19,7 +19,7 @@ def extra(args,tag):
     from audit import windows_audit as wa
     suites={}
     common=None
-    windows=read('evidence/r32-windows.json')
+    windows=read('evidence/'+read('candidate.json')['name']+'-windows.json')
     for kind in ('speed','long'):
         request=getattr(args,kind)
         if request:
@@ -58,7 +58,7 @@ def tests():
     env=dict(os.environ,PYTHONDONTWRITEBYTECODE='1',PYTHONPATH=os.pathsep.join(map(str,(HERE,HERE.parent,ROOT))))
     results={}
     for package in ('audit','benefit','chroma','controls','domain','field','geometry/tests','high','lightgame',
-                    'light32game','light41game','light42game','routepick','silver/tests','taa/tests','temporal/tests','win','tests'):
+                    'light32game','light41game','light42game','light46game','light48game','routepick','silver/tests','taa/tests','temporal/tests','win','tests'):
         folder=HERE/package
         if (folder/'__init__.py').exists():
             parts=[package+'.'+p.stem for p in sorted(folder.glob('test*.py'))]

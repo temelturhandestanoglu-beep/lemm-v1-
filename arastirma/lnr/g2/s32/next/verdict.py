@@ -82,43 +82,67 @@ def decide(a,b,c,d,game,rollback,hardware_status,silver,h):
                 playable=e,silver_closer=silver['closer'],silver_appearance=silver['appearance'],
                 target=hardware_status)
 
+def regression_trails(data):
+    """The identity controls and actual disocclusions have different targets."""
+    failures={}
+    for key,b in data['sets'].items():
+        rows=b['contrast']['G32']
+        fields=[sign+age for age in ('1','2','3_6','7p') for sign in ('ghost','reverse')]
+        failures[key]={metric:rows[metric]['mean'] for metric in fields
+                       if rows[metric]['n']==8 and rows[metric]['mean']>1.e-6}
+    return failures
+
 def evaluate(verified,hardware_input=None,silver=None):
     tag=verified['model']
-    b=read('benefit/r32.json.gz')
-    g=read('geometry/evidence/r32-geometry.json.gz')
-    t=read('temporal/evidence/r32-temporal.json.gz')
-    w=read('evidence/r32-windows.json')
-    cy=read('evidence/r32-cycle.json')
-    live=read('light32game/lightgame.json')
-    paired=read('taa/evidence/r32.json')
-    ctrl=read('controls/r32.json.gz')
-    if silver is None:silver=read('evidence/silver32.json')
+    manifest=read('candidate.json')
+    if manifest['sha256']!=tag:
+        manifest=read('evidence/candidate32.json')
+    name=manifest['name']
+    require(name in ('r32','r42') and manifest['sha256']==tag==sha(HERE/manifest['path']),'wrong candidate')
+    suffix=name[1:]
+    b=read('benefit/'+name+'.json.gz')
+    g=read('geometry/evidence/'+name+'-geometry.json.gz')
+    t=read('temporal/evidence/'+name+'-temporal.json.gz')
+    w=read('evidence/'+name+'-windows.json')
+    cy=read('evidence/'+name+'-cycle.json')
+    live=read('light'+suffix+'game/lightgame.json')
+    paired=read('taa/evidence/'+name+'.json')
+    ctrl=read('controls/'+name+'.json.gz')
+    if silver is None:silver=read('evidence/silver'+suffix+'.json')
     require(tag==b['model']==g['sha256']==t['sha256']==silver['model']==w['model']==paired['model']
-            ==live['pins']['models']['r32']==ctrl['config']['methods']['candidate'],'mixed evidence')
-    failed=preservation(b,read('controls/r32-pairs.json.gz'))
-    # Open development results can veto a candidate. Success would require an independent lock.
+            ==live['pins']['models'][name]==ctrl['config']['methods']['candidate'],'mixed evidence')
+    require(live.get('live',name)==name and len(live['rows'])==9 and
+            all(row['checks']['valid'] for row in live['rows']),'broken game pairing')
+    failed=preservation(b,read('controls/'+name+'-pairs.json.gz'))
+    trails=regression_trails(b)
+    # These are known, already opened regressions. They may veto but never certify.
     B=FAIL if failed else UNKNOWN
-    C=FAIL if not g['pass'] or not t['pass'] else UNKNOWN
-    D=transport(cy,read('evidence/r32-negative.json'),read('evidence/r32-parity.json'),
-                read('high/r32-high.json.gz'),read('taa/evidence/r32.json'),tag)
+    C=FAIL if not g['pass'] or not t['pass'] or any(trails.values()) else UNKNOWN
+    D=transport(cy,read('evidence/'+name+'-negative.json'),read('evidence/'+name+'-parity.json'),
+                read('high/'+name+'-high.json.gz'),paired,tag)
     restored=cy['stock']['stock'] and len(set(cy['stock']['frames']))==2 and (
-        (cy['start'].get('absent') is True or cy['start'].get('removed')==cy['package']) and cy['removed']['removed']==cy['reinstall']==cy['rechecked']==cy['package'])
+        (cy['start'].get('absent') is True or cy['start'].get('removed')==cy['package']) and
+        cy['removed']['removed']==cy['reinstall']==cy['rechecked']==cy['package'])
     re=read('evidence/continuity.json')
     local=PASS if restored and re['identical'] and re['final']==re['uninterrupted'] else FAIL
     H=combine(local,PASS if w['files_verified'] else FAIL,NONE if not w['powershell_51'] else UNKNOWN)
     G,detail=hardware(hardware_input,tag,w['package'])
     levels=live['aggregate']['mean']
     aa=paired['mean']
-    game=FAIL if (levels['r32_T']-levels['x_T']>.001 or aa['live']['mae']-aa['X']['mae']>.001
-                  or aa['live']['mae']-aa['F']['mae']>.001) else UNKNOWN
-    if silver['split']!='exam' or silver['measured']<8 or not silver.get('lock'):
+    game=FAIL if (levels[name+'_T']-levels['x_T']>.001 or aa['live']['mae']-aa['X']['mae']>.001
+                  or aa['live']['mae']-aa['F']['mae']>.001 or
+                  levels[name+'_L']-levels['x_L']>.001) else UNKNOWN
+    opened=silver['split']=='exam' and bool(silver.get('lock'))
+    if not opened or silver['measured']<8:
         silver={k:(UNKNOWN if v==PASS else v) for k,v in silver.items()}
     result=decide(PASS if verified['verified'] else FAIL,B,C,D,game,local,G,silver,H)
-    result.update(light={k:levels[k] for k in ('x_T','r32_T','s32_T','g32_T','x_N','r32_N')},
-                  taa={k:aa[k]['mae'] for k in ('X','F','g32','s32','live')},model=tag,package=w['package'],linux_package=cy['package'],linux_install=local,
+    result.update(light={k:levels[k] for k in ('x_T',name+'_T','s32_T','g32_T','x_N',name+'_N','x_L',name+'_L')},
+                  taa={k:aa[k]['mae'] for k in ('X','F','s32','g32','live')},model=tag,package=w['package'],
+                  candidate=name,linux_package=cy['package'],linux_install=local,
                   device=cy['play'][0]['driver'],equipment=detail,game_light_and_edges=game,
                   longest_active_s=max(p['credited_s'] for q in cy['play'] for p in q['active']),
-                  failed_b=failed,geometry=g['summary']['fp32']['checks'],
-                  temporal=t['summary']['fp32']['failed'],exam_opened=False,
-                  refs=read('candidate.json')['evidence'])
+                  failed_b=failed,geometry={mode:g['summary'][mode]['checks'] for mode in MODES},
+                  temporal={mode:t['summary'][mode]['failed'] for mode in MODES},regression_trails=trails,
+                  physical_exam_opened=False,silver_exam_opened=opened,exam_opened=opened,
+                  refs=manifest['evidence'])
     return result

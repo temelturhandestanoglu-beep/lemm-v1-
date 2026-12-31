@@ -1,37 +1,54 @@
-**R32 · Neverball 1.6.0 · Linux x86-64 · Mesa llvmpipe / özel Xvfb · 320×180 · kesintisiz 8,616 s. Windows’ta bugün kaynak paketi denenebilir. RX 9070 XT’de doğrulanmadı.**
+**R42 · Neverball 1.6.0 · Linux x86-64 · Mesa llvmpipe, özel Xvfb · 320×180 · en uzun kesintisiz etkin oyun 10,149 saniye · Windows’ta bugün kaynak paketi denenebilir. RX 9070 XT’de doğrulanmadı.**
 
-[Windows x64 araştırma kaynağı ve eğitilmiş model](delivery/r32-win-source.zip) · [Sonuç](R32.md) · [Devam](DEVAM.md) · [Karar](state.json) · [Kayıtlar](evidence/failures.md)
+[Windows x64 özel deneme kaynağı ve eğitilmiş R42](delivery/r42-win-source.zip) · [Sonuçlar](SONUC.md) · [Devam ve yeniden üretim](DEVAM.md) · [Kabul](state.json) · [Başarısız deneyler](evidence/failures.md)
 
-ZIP’i kısa ve boş bir özel dizine çıkarın. 64 bit Windows PowerShell 5.1’de bu dizinden ilk kurulumu başlatın.
+ZIP’i kısa, boş bir özel dizine çıkarın. İlk kurulumu bu dizinde 64 bit Windows PowerShell 5.1’de başlatın.
 
 ```powershell
 .\LNR.ps1 Kur
 ```
 
-İlk kurulum internet ve yerel derleme gerektirir. Arşiv oyun, ekran görüntüsü veya üçüncü taraf ikilisi içermez. Kur, gerekli sabit sürümleri ayrı bir çalışma alanına hazırlar. Mevcut Lemmylevni veya kişisel oyun dizininde çalıştırmayın. **F3** açar ve kapatır. Başlangıç kapalıdır. Pencereyi kapattıktan sonra GeriAl yalnız sahipliği doğrulanan deneme kurulumunu kaldırır. Asil, ayrı karşılaştırma kopyasını açar.
+İlk kurulum internet, disk alanı ve yerel derleme gerektirir. Gerekli sabit sürümler deneme alanına hazırlanır. Mevcut Lemmylevni veya kişisel oyun dizinini kullanmayın. Arşiv oyun, görüntü ve üçüncü taraf ikilisi içermez. Oyunu başlatın ve **F3** ile açıp kapatın. Başlangıç kapalıdır.
+
+```powershell
+.\LNR.ps1 Oyna -Level easy -Height 1440 -Offline
+```
+
+Kaldırmak için oyun penceresini kapattıktan sonra aynı dizinde çalıştırın. Yalnızca sahipliği doğrulanmış özel kurulum kaldırılır.
+
+```powershell
+.\LNR.ps1 GeriAl -Offline
+```
+
+### Diğer işlemler
+
+Kontrol ilk kurulumdan önce kullanılabilir. Dogrula, Test, Oyna, Olc ve Uzun kurulumdan sonra çalıştırılır. Asil ayrı karşılaştırma kopyasını açar. Çevrimdışı yeniden kurulum için doğrulanmış önbellek gerekir.
 
 ```powershell
 .\LNR.ps1 Kontrol
 .\LNR.ps1 Dogrula -Offline
-.\LNR.ps1 Oyna -Level easy -Height 1440 -Offline
 .\LNR.ps1 Oyna -Level fence -Height 1080 -Offline
 .\LNR.ps1 Test -Level easy -Offline
 .\LNR.ps1 Olc -Offline
 .\LNR.ps1 Uzun -Offline
-.\LNR.ps1 GeriAl -Offline
 .\LNR.ps1 Asil -Level easy -Offline
+.\LNR.ps1 Kur -Offline
 ```
 
-Arşiv SHA-256 değeri `24ffea1dbe71e607a67713d580c3ce541e0da42ae23f9814bf56b2eec5e157a5`. R32 SHA-256 değeri `17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063`. Windows kurulumunun çalışması bu Linux bilgisayarda sınanamadı. Çapraz derleme ve PowerShell 7 ayrıştırma kanıtı [burada](evidence/r32-windows.json). [Eylemler ve kayıtlar](win/KULLANIM.md).
+[Kurulum ve ölçüm ayrıntıları](win/KULLANIM.md) · [Ölçüm denetimi](audit/KULLANIM.md) · [Silver oturumları](silver/README.md)
 
-## Hangi adayı denemeli?
+| SHA-256 | Değer |
+|---|---|
+| 83.416 bayt ZIP | `dbba86d6c72e24db5d82ff2eb471932f525186e04d1513c16bb680c20040434b` |
+| selected.lnr | `073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e` |
+| package.json | `2e10b5a21d7476e8ef5618632a3ee3f3374282fa799b32b7c1618c7d495a047e` |
 
-R32 aynı anda bağımsız C++, Vulkan hesaplama ve oyun içi OpenGL denemeleri, yüksek çözünürlük, geri alma ve kaynak paketi bulunan ana tanı adayı. R39 ve daha sonra R41 de oyunda denendi. R41, aydınlanan bölgede daha iyi olmasına rağmen aynı dokuz karede tam görüntü hatasını artırdı. R32 üzerinde oynanabilirlik veya görünüm onayı yok. Ana ürüne aktarma yapılmadı.
+Linux’ta ayrı oyun, CPU ve Vulkan denetimleri çalıştı. [Windows çapraz derleme ve PowerShell 7 ayrıştırma](evidence/r42-windows.json) Windows 5.1 çalıştırması, donanım hızı veya uzun oyun kararlılığını kanıtlamaz. R42’nin oynanabilirlik onayı yok. Önceki [R32 paketi ve olumsuz sonuçları](R32.md) ayrı saklandı. İkisini aynı klasöre açmayın.
 
-## Çalışma biçimi
+### Motor
 
-LNG3 sürüm 13, doğrusal Rec.709 RGB. Her biri 24 kanallı iki yol toplam 2.683 FP32 katsayı içerir. Biri güçlü doğrudan aydınlatma düzeltmesini, diğeri daha önceden tonlanmış görüntüdeki düzeltmeyi öğrenir. Aynı kareden 32×32 örnekte renk istatistiği çıkaran ağ karışımı belirler. Piksel başına iki ayrı 24 kanallı ağ, parlaklık ile iki renk farkını üretir. Ortak çevre örnekleri en fazla 30 piksel uzağa uzanır. Gerçek gri gölge için ayrı öğrenilen katsayılar vardır. Çıkarım yalnız o anda HUD öncesinde çizilen oyun karesini alır. Eğitim verisi, geçmiş kareler veya Silver çalıştırıcısı gerekmez. Yerel özelliklerin etkisi ağırlıklara bağlıdır. R32’de birçok sütun sıfırdır. 32×32 ızgarada öğrenilmiş özniteliklerin ortalamasını kullanan karar ve uzak ışık kaynağının konumunu anlama ayrı denetlenir.
+LNG3 sürüm 14, HUD öncesinde çizilen o anki doğrusal Rec.709 RGB görüntüsünü alır. İki 24 kanallı uzman ve ışık ölçeri toplam 2.683 FP32 katsayı içerir. Uzmanlardan biri doğrudan ışık alanını, diğeri önceden tonlanmış yüzeyleri düzeltir. Her biri parlaklık ve iki bağımsız renk farkı öğrenir. Ölçer 32×32 ızgarada öğrenilmiş özelliklerin ortalamasından bu iki çıktının karışımını hesaplar. 30 piksele uzanan komşulukta renklerin ne kadar çeşitlendiğini iki farklı ölçekte denetler. Renk dağılımı ile gerçek ışık yönü ayrı deneylerle sınanır. Nötr gölge için ayrı öğrenilen katsayılar vardır. Oyun yolunda Silver, S32, geçmiş kare, hareket alanı veya eğitim verisi gerekmez.
 
-İki uzman için yoğun üst sınır piksel başına 2 × (24×24 + 24×24 + 24×3 + 2) = 2.452 çarp-topla. Ölçerde kare başına yaklaşık 98.320 ek çarp-topla vardır. Renk dönüşümü, dokudan okumalar ve diğer aritmetik bu sayıya dahil değildir. OpenGL yolu tek RGBA8 sahne kopyası ve 1×1 RGBA32F ölçer hedefi kullanır. Bu iki doku için 1440p’de 14,06 MiB, 1080p’de 7,91 MiB kuramsal alan gerekir. Donanım tahsisi, trafik, sürücü önbelleği ve gerçek hız farklı ölçümlerdir. Windows kartında ölçülmediler.
+İki yoğun uzman için piksel başına üst sınır 2 × (24×24 + 24×24 + 24×3 + 2) = 2.452 çarp-topla. Bazı sütunlar sıfırdır. Ölçer kare başına yaklaşık 98.320 çarp-topla ekler. Renk dönüşümleri, doku okumaları ve destek hesabı bu sayıya dahil değildir. İkinci ölçekte mevcut 24 örnek yeniden kullanılır. OpenGL yolunda RGBA8 sahne kopyası ve 1×1 RGBA32F ölçer hedefi 1440p’de yaklaşık 14,06 MiB, 1080p’de 7,91 MiB kuramsal alan gerektirir. Gerçek VRAM, trafik ve zamanlama ayrıca ölçülmelidir.
 
-[Kaynaklar ve roller](candidate.json) · [Ön kayıt](ON-KAYIT.md) · [Sürüm kilidi](lock.json) · [Deneyler ve aynı ağırlıktaki metrikler](evidence/survey.json) · [İki oturumlu Silver aracı](silver/README.md) · [Windows ölçüm doğrulayıcısı](audit/KULLANIM.md).
+[Aday kimliği](candidate.json) · [Ön kayıt](ON-KAYIT.md) · [Kilit](lock.json) · [Dosya özetleri](checksums.json) · [Deney dizini](evidence/survey.json)

@@ -1,0 +1,7 @@
+# R46 aynı kare karşılaştırması
+
+Önceki light42game açık geliştirme protokolü. R46 v14 canlı. R42, R43, R44, R45, R46, G32 ve S32 aynı tam X üzerinde değişmemiş C++ CPU ile. Beş v14 adayının CPU hesapları ve başlıkları aynı olmalı. Her X’te doğrusal FP32 çıkışları ile yuvarlanmış RGB8 çıkışlarının özdeşliği ayrı SHA-256 özetleriyle sınanır. İkinci CPU kopyası 32×32 örnekli karışım ölçerini [0,1] aralığına sınırlamadan önce ve sonra okur. Her aday ve karede tam çıktısı ilk CPU ile bit düzeyinde aynı olmak zorunda. Canlı Y ve R46 CPU ayrıca karşılaştırılır.
+
+GL_LIGHT1 müdahalesi. 320×180, özel çevrimdışı Xvfb ve ölçüm kilidi. Easy, fence ve maze içinde rota 2, 18, 34 ve 52. oyun kareleri. HUD öncesi dokuz eşlenik an, aynı kamera ve fizik adımı. X tek lamba, N eş boy iki lamba, L ve T sırasıyla tek ve iki lambalı 640×360 çizimlerin doğrusal 2×2 ortalamaları. X/D/E/B ve T/U tam RGBA eşliği, her ölçüm tamponunda pencereyle aynı alfa derinliği ve CPU ile oyun arasında en fazla bir RGB8 kodu fark zorunlu.
+
+İç ve etkisiz alanlar için önceki maskeler, eşit kare ve bölüm ağırlıklı mutlak doğrusal RGB farkları korunur. T ile N’den ayrı olarak aynı ışıkta örnekleme hatası L ölçülür. Hipotez, doğrudan kol aynı girdide devre dışı kalıyorsa yalnız onu değiştiren R43 ve R44’ün R42 ile özdeş çıkacağıdır. Ölçer değişiminin hangi karelerde bu davranışı değiştirdiği raporlanır. Yeni eğitim, seçim veya kör kabul yoktur.

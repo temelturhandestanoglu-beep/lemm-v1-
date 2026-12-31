@@ -1,0 +1,87 @@
+{
+  "name": "r32",
+  "path": "models/r32.lnr",
+  "sha256": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+  "parameters": 2683,
+  "width": 48,
+  "architecture": "LNG3 v13 FP32, linear Rec.709, RGB, current frame before HUD",
+  "development": true,
+  "game": "Neverball 1.6.0",
+  "upstream": "284c53808bd5fc29bc31f4adc6a55583f58d693f",
+  "platform": "Linux x86_64, Xvfb, Mesa llvmpipe",
+  "windows": "x64 cross-link only",
+  "selection": "diagnostic",
+  "accepted": false,
+  "last_working": "r32",
+  "best_accepted": null,
+  "quality_probe": "r17",
+  "evidence": {
+    "A": {
+      "command": "git diff --no-renames b1438da3 HEAD",
+      "files": {
+        "protected.json": "fc4ffef94576304b348314f3f4ed6072607a2c584782aacbea72de9c0350fccd",
+        "evidence/legacy.txt": "3b596bfe94e78fb13b5650598baa8bbbba3d829b185cd085840b214f8b5f8e62"
+      }
+    },
+    "B": {
+      "command": "python3 -m benefit.compare s32/next/models/r32.lnr .work/new-benefit.json.gz",
+      "files": {
+        "benefit/r32.json.gz": "d13339b60e8ac5a8cfa64f499ba76cd7829a22039323028dc66bca8943ec81ff",
+        "controls/r32.json.gz": "665119c919383d4e32f78d1618ae43dfc1338f6c4ef389711d2afc67457aaadd",
+        "controls/r32-pairs.json.gz": "2446dce85200880d596bf43c4ad6a8c913567aa2bdfecc29e89f84b9cfed0da7",
+        "evidence/r32.json": "92a11a2d023334d17a7406735f1d6b37deff7cdca358fab5a0a65e9152e46319"
+      }
+    },
+    "C": {
+      "command": "python3 s32/next/temporal/evaluate.py --model s32/next/models/r32.lnr --alpha 1 --out .work/new-time.json.gz",
+      "files": {
+        "geometry/evidence/r32-geometry.json.gz": "d36b3112e60a51afabd44871c4ac17bf7605680863fade9c2ab760efe929198a",
+        "temporal/evidence/r32-temporal.json.gz": "e1137ec2bd08dae043d4933be1117897c4851f61bb9aa3162fb9e50c8765fbf9",
+        "temporal/evidence/r32-frame.json": "6b8e00aac012f632ace4378300bbc9086c9fef57a8d5edcd4a4d13eee67c1601",
+        "evidence/r32-tile.json": "df6e23b8a7c575037df9320744236ca22c59aebbbae793958a5a95871cde252a"
+      }
+    },
+    "D": {
+      "command": "python3 s32/next/live.py s32/next/models/r32.lnr .work/new-cycle.json all",
+      "files": {
+        "evidence/r32-cycle.json": "1865a36611ada249687eb2629df8dd2035a8b7bb91339e9d9e5b81f6e096ff35",
+        "evidence/r32-negative.json": "d66de287495f94cff980124282854b0804623a06baf4ecf64e9284e604209445",
+        "evidence/r32-parity.json": "f2162d96dc6c51664e1dbce25692b5018ae8b72df9f1f67cbfc129d6dae19654",
+        "high/r32-high.json.gz": "e2403d4fdb471644d452c966ee908f597df8fdf5a1e4bdc47f5660155317cef1",
+        "taa/evidence/r32.json": "5a8890926a7e469552497e89df3497d8f365317a27fd6289e4f174f314d8c135"
+      }
+    },
+    "E": {
+      "command": "python3 s32/next/lnr.py report",
+      "files": {
+        "light32game/lightgame.json": "024de833caf1fdbb47b77d9f627625980aa5c81eac6675e269e6f5a5ab9bdd43",
+        "light32game/post.json": "4a3595f1b860c3694c549e69c0f8bfdb02fb8e3a33d586ed6a7355ae429741b3",
+        "taa/evidence/r32.json": "5a8890926a7e469552497e89df3497d8f365317a27fd6289e4f174f314d8c135"
+      }
+    },
+    "F": {
+      "command": "python3 s32/next/silver/paired.py compare --model s32/next/models/r32.lnr",
+      "files": {
+        "evidence/silver32.json": "23cd8f8c9e0c73f8c40ae4b8521a94f5934710924dfa6a00072790ee64c18076"
+      }
+    },
+    "G": {
+      "command": "LNR.ps1 Olc + LNR.ps1 Uzun",
+      "files": {
+        "audit/windows_audit.py": "ea91f24e7798c1370a7b3ef2561ce972a19fe270c03d0d74a08ea41e876f6dbc",
+        "win/record.py": "317a21b33e2f49899c0064ef54a69f6096015710f0e12fb4fc5ce33073c3ddb0",
+        "evidence/r32-windows.json": "bcc76f6b736466efbc97c43311f13cb9324ef32c1d7be5e31213da732875be73"
+      }
+    },
+    "H": {
+      "command": "python3 s32/next/win/package_windows.py s32/next/models/r32.lnr .work/new.zip",
+      "files": {
+        "evidence/r32-windows.json": "bcc76f6b736466efbc97c43311f13cb9324ef32c1d7be5e31213da732875be73",
+        "delivery/r32-win-source.zip": "24ffea1dbe71e607a67713d580c3ce541e0da42ae23f9814bf56b2eec5e157a5",
+        "evidence/r32-cycle.json": "1865a36611ada249687eb2629df8dd2035a8b7bb91339e9d9e5b81f6e096ff35",
+        "evidence/continuity.json": "b82756edc3a4f232127cb987b1d0514a75fc53e40c7aafa24921c695c9e86a04",
+        "evidence/seeds.json": "e9e4de77d008e85d8d712a79fe286901149ae151bf58397b94d5a110bb271957"
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "snapshot": "b74f7daf19348be23f6e82349236b8611113ce39",
+  "platform": "Linux x86_64 CPU",
+  "source": "clean git archive arastirma/lnr",
+  "model_inputs": {
+    "r17": "db229ea04f367f0a36c6ace9084771f88ab2f4969d32c4a533a33a46c42d2684",
+    "r25": "0b1028c40fa21d64fa757e609e3bc85ff3cdd0181e82f1ea9111b98374f5567d"
+  },
+  "generated": {
+    "ray2-train": {
+      "sha": "51e75072ddc230d0ae87bd77b8bc70a1d43944e08e915de6a68602e2194692b1",
+      "scenes": 16
+    },
+    "light32-train": {
+      "sha": "59ff0d656859435d31f56f9c5e8006a73282f11788551711fb5eef97fedc0e26",
+      "scenes": 16
+    },
+    "ray2-dev": {
+      "sha": "b759349d03ef3101449f5c265ed3cd68880187b6398a8ba1c18555803703b829",
+      "scenes": 4
+    },
+    "light32-dev": {
+      "sha": "2d484736e96971249830bbea4dcf6cda789b824da3ee2c32f70c4f5466745086",
+      "scenes": 8
+    }
+  },
+  "outputs": {
+    "r32": "17cc9d6403b074038a033d3ef31c1ec14463b03c3e38dff28eea243ed02cc063",
+    "r39": "9b65f7ad2aa586ab8e7d88373edb5f6eb9fa1aff02a29798fe372386ed991fc8",
+    "r42": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e"
+  },
+  "identical": true,
+  "script": [
+    "python3 -P - <<'PY'",
+    "from train import RAY,LIGHT",
+    "import scene2,light32",
+    "for split in ('train','dev'):",
+    "    for gen,root in ((scene2,RAY),(light32,LIGHT)):",
+    "        folder=root/split",
+    "        if not (folder/'manifest.json').is_file():gen.generate(split,folder)",
+    "        print(split,gen.__name__,len(gen.verify(split,folder)),flush=True)",
+    "PY",
+    "python3 -P -m domain.fit .work/lumen/replay-domain",
+    "cmp .work/lumen/replay-domain/r32/model.lnr s32/next/models/r32.lnr",
+    "python3 -P -m lowlight",
+    "cmp .work/lumen/lowlight/r39.lnr s32/next/models/r39.lnr",
+    "python3 -P -m chart",
+    "cmp .work/lumen/projection/r42.lnr s32/next/models/r42.lnr"
+  ]
+}

@@ -23,7 +23,11 @@ SERIES=[
  ('r',40,41,'r32','Işık yönü ve sıfır fark kaybı','Kenar hedefinden uzaklaşıyor','progress'),
  ('r',42,42,'r39','Doğrusal ve izdüşümsel renk uzayında ortak çevre desteği','Taş, Light32 ve tek ışıkta örnekleme hatası','chart'),
  ('r',43,43,'r42','Eşit malzeme gruplu doğrudan kol eğitimi','Genel ray2 kazanımı azaldı','balance'),
- ('r',44,44,'r42','En çok gerileyen malzeme grubunun kaybı','Malzeme sınaması','balance')]
+ ('r',44,44,'r42','En çok gerileyen malzeme grubunun kaybı','Taş ve metal kaybı','balance'),
+ ('r',45,45,'r42','İki uzmanın kare başına T kaybıyla ölçer eğitimi','Ters iz alanı ve aynı oyun çıktısı','mixture'),
+ ('r',46,46,'r42','Aynı radyometri kaybına örtücüsüz ikiz bağlama','Ters iz alanı ve aynı oyun çıktısı','mixture'),
+ ('r',47,47,'r42','Film uzmanını gerçek dolgu ışığıyla güncelleme','Işıksız alanda gereksiz tepki','fill'),
+ ('r',48,48,'r42','Aynı dolgu eğitimine değişmeyen yüzey kaybı ekleme','Tek lambada yüksek hata ve R47’ye gerileme','fill')]
 COMMANDS={'frame':'python3 s32/next/experts.py && python3 s32/next/photometry.py && python3 s32/next/frame.py',
           'progress':'python3 s32/next/lnr.py continue','robust':'python3 s32/next/robust.py'}
 def ledger():
