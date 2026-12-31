@@ -47,8 +47,15 @@ def frames(d,policy="full",twin=False):
     if x.ndim!=4 or x.shape[-1]!=3:
         raise ValueError("RGB frames required")
     f,h,w,_=x.shape
-    if len(d["cut"])!=f:
-        raise ValueError("cut count")
+    if policy not in ("full","legacy","estimated","noDepth","noFlow","wrong","reset","auto","noHUD","freeze"):
+        raise ValueError("unknown guide policy")
+    if not (f and 0<h<=4096 and 0<w<=4096 and w*h<=4096*2160):
+        raise ValueError("dimensions")
+    if d["cut"].shape!=(f,) or not np.isin(d["cut"],[0,1]).all():
+        raise ValueError("cut flags")
+    for key,shape in ((pre+"mv",(f,h,w,2)),(pre+"depth",(f,h,w)),("hud",(f,h,w))):
+        if key in d and (d[key].shape!=shape or not np.isfinite(d[key]).all()):
+            raise ValueError("guide layout "+key)
     for i,rgb in enumerate(x):
         a=np.zeros((h,w,7),"<f4")
         a[...,:3]=convert(rgb,"linear709")

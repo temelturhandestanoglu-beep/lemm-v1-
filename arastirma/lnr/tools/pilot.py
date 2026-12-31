@@ -7,10 +7,7 @@ from tools.metrics import controls, score, visuals
 from tools.play import replay, check_export
 
 
-def classic(x):
-    p=np.pad(x,((0,0),(1,1),(1,1),(0,0)),mode="edge")
-    high=x-.25*(p[:,2:,1:-1]+p[:,:-2,1:-1]+p[:,1:-1,2:]+p[:,1:-1,:-2])
-    return (1.06*x+.1*high).clip(0,1)
+from tools.evaluate import classic
 
 
 def pilot():
