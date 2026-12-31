@@ -105,6 +105,7 @@ def run(folder,job,widths):
         cases=[]
         for i,level in enumerate(levels):
             home=folder/str(w)/f'L{i}'
+            if job=='partial' and not (home/'measure.json').is_file():continue
             file=home/'score.json'
             if file.exists():row=json.loads(file.read_text())
             else:
@@ -114,6 +115,7 @@ def run(folder,job,widths):
                 raise ValueError('mismatch')
             cases.append(row)
             print(w,level,row['valid'],flush=True)
+        if len(cases)!=len(levels):continue
         valid=[c for c in cases if c['valid']]
         record=dict(checks=checks,resolution=w,levels=cases,valid_levels=[m['level'] for m in valid],
                     paired=ratio([m['mean'] for m in valid]))
@@ -122,7 +124,7 @@ def run(folder,job,widths):
 
 if __name__=='__main__':
     cli=argparse.ArgumentParser()
-    cli.add_argument('job',choices=['acquire','score'])
+    cli.add_argument('job',choices=['acquire','partial','score'])
     cli.add_argument('directory',type=Path)
     cli.add_argument('--width',choices=[1920,2560],type=int)
     a=cli.parse_args()

@@ -60,9 +60,13 @@ def verify():
             for name,v in load(manifest).items():
                 p=BASE/name
                 if not p.is_file() or p.is_symlink() or digest(p)!=v:raise ValueError(name)
-    for name,v in load(EV/'a1-g2-check.json')['checked_sha256'].items():
-        if digest(BASE.parent/name)!=v:raise ValueError('changed A1 '+name)
-    result.update(locked=len(lock['files']),a1=189,game=lock['game_model'],models=sorted(p.name for p in M.glob('*.g2')))
+    check_a1='head' in result or (BASE.parent/'model').exists()
+    a1files=load(EV/'a1-g2-check.json')['checked_sha256']
+    if len(a1files)!=189:raise ValueError('A1 list')
+    if check_a1:
+        for name,v in a1files.items():
+            if digest(BASE.parent/name)!=v:raise ValueError('changed A1 '+name)
+    result.update(locked=len(lock['files']),a1=189 if check_a1 else 'standalone, unavailable',game=lock['game_model'],models=sorted(p.name for p in M.glob('*.g2')))
     if installer.LIVE.exists():installer.audit()
     return result
 def modelpath(name):
@@ -150,12 +154,21 @@ def cli():
         return report2.make(out)
     if job=='continue':
         import resume
-        return resume.run()
+        return resume.run(a.offline)
     import torch,spatial,fast,fit2,scene2,evaluate2 as ev,holdout
     torch.set_num_threads(1)
     model=modelpath(a.model)
     if job in ('train','game-train','resume'):
-        if job=='resume' and not out:parser.error('resume needs --out with an existing study')
+        if job=='resume' and (out is None or not out.is_dir()):parser.error('resume needs --out with an existing study')
+        if job=='resume' and (a.game or job=='game-train'):
+            import game_fit,game_target
+            old=load(out/'manifest.json')
+            for k,levels in [('train',game_target.TRAIN),('dev',game_target.LEVELS)]:
+                if game_fit.inputs(data/k,levels)[1]!=old[k]:raise ValueError('different game data')
+        elif job=='resume':
+            previous=load(out/'color.json')
+            actual=spatial.sha(b''.join((data/k/'manifest.json').read_bytes() for k in ('train','dev')))
+            if previous['data_id']!=actual:raise ValueError('different ray2 data')
         out=out or WORK/('study-'+str(time.time_ns()))
         if job=='game-train' or a.game:
             import game_fit
