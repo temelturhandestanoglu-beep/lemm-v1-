@@ -1,0 +1,9 @@
+# Eşit bütçeyle 17×17 görüş alanı tanısı
+
+31 Aralık 2026 UTC. Light32 geliştirmesinde aynı merkez ve aynı 5×5 RGB penceresine karşı farklı Tışık değerleri olduğu biliniyor. Amaç yalnız geliştirme tanısı. Eğitim yalnız Light32 train. Değerlendirme yalnız geliştirmenin sekiz ailesinde ve sabit nötr denetimlerde. Kör bölüm, ana model, oyun ve kilit değişmeyecek.
+
+Hipotez, daha geniş bağlamın yakındaki metalin dolaylı ışığını tahmin etmeye yardımcı olabileceği. 5×5 penceresi birebir eşit, 17×17 penceresinde en az bir X kanalında 0,01'den büyük fark olan ve T'nin bir kanalında 0,001'den fazla değişim bulunan merkezlerde iki çıkarımın farkını ölçeceğiz. ΔY'nin ΔT'ye doğrultulu izdüşüm kazanımı ve |ΔY−ΔT| ortalaması, ayrıca tüm geliştirmede RGB MAE, doku, renk, malzemeler, hareket ve yaş izleri raporlanacak. Bağlamı kaldırınca ağın kaybettiği katkı da ölçülecek.
+
+Özgün S32 ağırlıklarıyla başla. İki kolda aynı yeni yan dal. Tek giriş doğrusal RGB. Dört köşe yönünde sabit ortalamalardan merkez çıkarılacak. Sabit grup evrişimi OIHW 12×1×17×17. Denetimde yalnız merkezle birlikte 3×3 köşe blokları, geniş kolda 9×9 köşe blokları etkin. Böylece iki koşuda aynı yoğun işlem, toplam 5×5 veya 17×17 görüş alanı. Aynı sapmasız 12→8→3 öğrenilen 1×1 ReLU dalı, son ağırlıklar sıfır başlangıçlı. RGB artıklarına eklenir. Gövde ile birlikte ince ayar. Aynı 391, 400 adım, dört 24×24 yama, Adam 0,001, gradyan sınırı 1, özgün G2 kayıp terimleri ve 0,15 kimlik kaybı. Son adım sabit. Aynı bütçe ve aynı kırpmalar. Tüm kenarlarda en yakın değer dolgusu. Çıkarımda eğitim maskesi ve öğretmen yok.
+
+Geniş alanda hem ΔT hem genel MAE için eşli 2027 tohumlu 4.000 aile örneğinin %95 kazanç alt sınırı 0,0001 ve tekrar tabanını geçmeli. En kötü aile veya alt grupta hata ya da alan kaybı 0,001'i aşmamalı. Süre ve uzamsal ölçüler farklı birimlerde. Yetersiz destek başarı sayılamaz. Sonuç ana modele, cihaza veya oyuna aktarılmaz.
