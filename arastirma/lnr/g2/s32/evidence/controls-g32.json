@@ -1,0 +1,71 @@
+{
+  "package": "44691c09514f6d4b5d1c46c5af08d8cf51c44991d5bb2d5c0f8f3afcc7d9da0e",
+  "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+  "cases": {
+    "missing": {
+      "input": null,
+      "reason": "G2 error: missing model",
+      "frames": 63,
+      "applied": 0,
+      "screen_max": 0,
+      "off_max": 0
+    },
+    "truncated": {
+      "input": "734fd5aa11b58d05a04c8c74c90821e4ace100b02080147c630e6b8bb498b3e5",
+      "reason": "G2 error: model length",
+      "frames": 63,
+      "applied": 0,
+      "screen_max": 0,
+      "off_max": 0
+    },
+    "version": {
+      "input": "c7b4da688b3145e6a6aae40f27a90147ccd95a73e1cf7583a115b0005acf0f26",
+      "reason": "G2 error: wrong model bytes",
+      "frames": 63,
+      "applied": 0,
+      "screen_max": 0,
+      "off_max": 0
+    },
+    "width": {
+      "input": "cb5708fafedb1c9ec39c9b14548c1934a3581ff34dbe63a875a193813b22c261",
+      "reason": "G2 error: wrong model bytes",
+      "frames": 63,
+      "applied": 0,
+      "screen_max": 0,
+      "off_max": 0
+    },
+    "modified": {
+      "input": "025094594c59318f4f06c446203f24b13be7852f5ee403c694648f366ab3b972",
+      "reason": "G2 error: wrong model bytes",
+      "frames": 63,
+      "applied": 0,
+      "screen_max": 0,
+      "off_max": 0
+    },
+    "wrong-valid-F": {
+      "input": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "reason": "G2 error: model length",
+      "frames": 63,
+      "applied": 0,
+      "screen_max": 0,
+      "off_max": 0
+    },
+    "wrong-valid-spatial": {
+      "input": "711237786f90f03db171dc9cf0d1810afeac7c29061bbadbb389b73851976913",
+      "reason": "G2 error: model length",
+      "frames": 63,
+      "applied": 0,
+      "screen_max": 0,
+      "off_max": 0
+    },
+    "zero": {
+      "input": "b78806528aad059b2618c473a2e13062423c9b4d136d62f858f3e7e6d2a1124b",
+      "reason": "G2 error: wrong model bytes",
+      "frames": 63,
+      "applied": 0,
+      "screen_max": 0,
+      "off_max": 0
+    }
+  },
+  "independent_zero_identity": true
+}
