@@ -3,7 +3,7 @@ import json,gzip,subprocess
 from pathlib import Path
 import numpy as np
 import torch
-import fit2,spatial,scene2,measure2,phase2,stress2,temporal2,guarded2
+import fast,fit2,spatial,scene2,measure2,phase2,stress2,temporal2,guarded2
 ROOT=Path(__file__).resolve().parent
 MODELS=ROOT/'models'
 EV=ROOT/'evidence'
@@ -35,6 +35,7 @@ def methods(main='s32'):
         paths[k]=inference(m)
     for k in ['s8','s16','s32']:
         paths[k]=inference(spatial.decode((MODELS/(k+'.g2')).read_bytes()))
+    paths["F"]=inference(fast.decode((MODELS/"fast.g2").read_bytes()))
     return paths
 
 def series(path,funcs,main,gate):

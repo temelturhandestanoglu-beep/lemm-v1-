@@ -1,5 +1,9 @@
 #pragma once
-#include <vulkan/vulkan.h>
+#include "compose.inc"
+#include "gate16.inc"
+#include "gate32.inc"
+#include "net16.inc"
+#include "net32.inc"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -9,9 +13,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include "net16.inc"
-#include "net32.inc"
-#include "compose.inc"
+#include <vulkan/vulkan.h>
 
 using namespace std;
 using Clock = chrono::steady_clock;
@@ -51,7 +53,7 @@ struct Device {
     size_t allocated = 0, peak = 0;
     double compileMs = 0;
 
-    void init(bool half) {
+    void init(bool half, bool gate) {
         VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
         app.pApplicationName = "LNR-G2";
         app.apiVersion = VK_API_VERSION_1_2;
@@ -148,7 +150,10 @@ struct Device {
         pl.pPushConstantRanges = &range;
         VK(vkCreatePipelineLayout(dev, &pl, nullptr, &pipelineLayout));
         auto start = Clock::now();
-        net = half ? pipeline(net16, sizeof(net16)) : pipeline(net32, sizeof(net32));
+        if (gate)
+            net = half ? pipeline(gate16, sizeof(gate16)) : pipeline(gate32, sizeof(gate32));
+        else
+            net = half ? pipeline(net16, sizeof(net16)) : pipeline(net32, sizeof(net32));
         post = pipeline(compose, sizeof(compose));
         compileMs = elapsed(start);
     }

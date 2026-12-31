@@ -37,12 +37,13 @@ int route=option("G2_ROUTE"),diagnose=option("G2_CAPTURE"),timing=option("G2_TIM
 int duration=option("G2_SECONDS",10);
 int key=SDL_GetKeyFromName("F3");
 float pos[3];
-double start,previous=0,initMs=0,drawMs=0,activity=0;
+double start,previous=0,initMs=0,drawMs=0,activity=0,measured=0;
+int measuredSteps=0,lastTick=-1;
 SDL_Window* window=nullptr;
 void title(){
     if(!window)return;
     char buf[512];
-    snprintf(buf,sizeof buf,"Neverball | G2-S %08x %s | frame %d | %s | %s",filter?filter->id:0,
+    snprintf(buf,sizeof buf,"Neverball | G2-%s %08x %s | frame %d | %s | %s",filter&&!filter->g?"F":"S",filter?filter->id:0,
         enabled&&ready?"ON":"OFF",processed,ready?"loaded":error.c_str(),SDL_GetKeyName(key));
     SDL_SetWindowTitle(window,buf);
 }
@@ -98,7 +99,7 @@ extern "C" void nr_poll(int state){
     if(state==2){
         if(!run){run=true; if(route==2)tap(key);}
         double a=t-entered;
-        bool d=a>.25&&a<.65,rot=fmod(a,4)<1.55;
+        bool d=(a>.25&&a<.65),rot=fmod(a,4)<1.55;
         if(d!=drive)input(SDLK_UP,drive=d);
         if(rot!=turn)input(SDLK_d,turn=rot);
         if(a>14&&episode==1){tap(SDLK_r);episode=2;}
@@ -112,7 +113,9 @@ extern "C" void nr_poll(int state){
                 SDL_SetWindowSize(window,option("G2_WIDTH",320),option("G2_HEIGHT",180));
         }
     }
-    if((activity>=duration && playCount>=option("G2_MIN",0))||t-start>duration*2+60){
+    bool limit=activity>=duration && playCount>=option("G2_MIN",0);
+    if(option("G2_FULL"))limit=measured>=120.5 && measuredSteps>=1005;
+    if(limit||t-start>option("G2_DEADLINE",duration*2+60)){
         SDL_Event e={};e.type=SDL_QUIT;SDL_PushEvent(&e);done=true;
     }
 }
@@ -171,7 +174,14 @@ extern "C" void nr_present(){
     double t=now();
     double dt=previous?t-previous:0;
     previous=t;
-    if(play)activity+=dt;
+    if(play){
+        activity+=dt;
+        if(playCount>120){
+            measured+=dt;
+            if(tick!=lastTick && tick>0)++measuredSteps;
+        }
+        lastTick=tick;
+    }
     if(capture && option("G2_PRIVATE_XVFB")){
         auto* display=glXGetCurrentDisplay();
         if(!display)return;

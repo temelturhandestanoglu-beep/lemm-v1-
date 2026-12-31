@@ -155,3 +155,82 @@ def report(root, models):
                         for name in ("pilot.g2","s8.g2","s16.g2","s32.g2",
                                      "refit.npz","pixel.npz","color.json")}
     return result
+
+
+TRAIN = ("map-mym2/basket", "map-mym2/bombman", "map-mym2/bounces", "map-mym2/grinder",
+         "map-mym2/rainbow", "map-mym2/webs", "map-paxed2/castle", "map-paxed2/downchute",
+         "map-paxed2/jumpyramid", "map-paxed2/louvred", "map-paxed2/spheroids",
+         "map-paxed3/bridgejump", "map-paxed3/bubbles", "map-paxed3/curvacious",
+         "map-paxed3/rotators", "map-paxed3/snake")
+
+
+def acquire(folder, binary, model, levels, *, sdk_root=None, data=None):
+    """New isolated directory only. Level/candidate selection stays with the experiment driver."""
+    import json
+    import subprocess
+    import game_deps as g
+    root = g.private(sdk_root or g.ROOT)
+    folder = g.private(folder)
+    model = Path(model).resolve()
+    binary = g.private(binary).resolve()
+    data = g.private(data or g.ROOT/"stock/data").resolve()
+    folder.mkdir(exist_ok=False,parents=True)
+    e = g.env(root,folder/"xhome")
+    e.update(G2_TARGET="1",G2_PRIVATE_XVFB="1",G2_MODEL=str(model),
+             G2_ROUTE="2",G2_SECONDS="1",G2_MIN="165",G2_TIMING="0",G2_CAPTURE="0")
+    rows = {}
+    sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+    seen = set()
+    with g.display(e,folder/"xvfb",640,480) as display:
+        for j,level in enumerate(levels):
+            path = (data/(level+".sol")).resolve()
+            if not path.is_relative_to(data) or sha(path) in seen:
+                raise ValueError("Invalid or repeated level")
+            seen.add(sha(path))
+            home = folder/f"L{j}"
+            (home/".neverball").mkdir(parents=True)
+            env = g.env(root,home)
+            for key in ("HOME","XDG_CONFIG_HOME","XDG_DATA_HOME","XDG_CACHE_HOME","TMPDIR"):
+                display[key] = env[key]
+            (home/".neverball"/"neverballrc").write_text(
+                "width 320\nheight 180\nvsync 0\nonline 0\nmusic_volume 0\nsound_volume 0\n")
+            with (home/"run.log").open("xb") as log:
+                cmd = [binary,"-d",data,"-l",level+".sol"]
+                p = subprocess.run(cmd,env=display,cwd=home,stdout=log,stderr=log,timeout=60)
+            row = dict(level=level,sha256=sha(path),exit_code=p.returncode,valid=False)
+            try:
+                samples = assess(home)
+                row["samples"] = samples
+                row["valid"] = (p.returncode==0 and len(samples)==3 and all(
+                    v["valid"] and "presented" in v["rgb8_max"] for v in samples)
+                    and len({v["tick"] for v in samples})==3
+                    and len({v["hashes"]["X"] for v in samples})==3)
+            except (OSError,ValueError) as err:
+                row["failure"] = type(err).__name__
+            rows[home.name] = row
+            (home/"measure.json").write_text(json.dumps(row,allow_nan=False))
+            print(home.name,level,row["valid"],flush=True)
+    meta = dict(model=sha(model),binary=sha(binary),levels=rows)
+    (folder/"captures.json").write_text(json.dumps(meta,allow_nan=False))
+    return meta
+
+
+def pairs(folder):
+    """Return two [3,H,W,3] top-down linear RGB arrays after exact local checks."""
+    folder = Path(folder)
+    rows = assess(folder)
+    if (len(rows)!=3 or len({r["tick"] for r in rows})!=3 or
+            len({r["hashes"]["X"] for r in rows})!=3 or
+            not all(r["valid"] and "presented" in r["rgb8_max"] for r in rows)):
+        raise ValueError("Unverified gameplay sequence")
+    x,t = [],[]
+    for row in rows:
+        w,h = row["size"]
+        def load(key,scale):
+            data = (folder/f"{row['frame']}{key}.rgba").read_bytes()
+            if hashlib.sha256(data).hexdigest()!=row["hashes"][key]:
+                raise ValueError("Changed image")
+            return _linear(np.frombuffer(data,"u1").reshape(scale*h,scale*w,4)[::-1,:,:3])
+        x.append(load("X",1))
+        t.append(load("T",2).reshape(h,2,w,2,3).mean((1,3)))
+    return np.stack(x),np.stack(t)

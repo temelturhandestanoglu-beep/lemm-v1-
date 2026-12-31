@@ -78,6 +78,27 @@ vec3 enc(vec3 u){return mix(12.92*u,1.055*pow(u,vec3(1./2.4))-.055,greaterThan(u
     }
     return s.str()+"}";
 }
+inline std::string fast_shader(const Model&m){
+    std::ostringstream s; s.imbue(std::locale::classic());
+    s<<std::scientific<<std::setprecision(9)<<R"(#version 330 compatibility
+uniform sampler2D X;
+layout(location=0)out vec4 Y;
+vec3 lin(vec3 u){return mix(u/12.92,pow((u+0.055)/1.055,vec3(2.4)),greaterThan(u,vec3(0.04045)));}
+vec3 enc(vec3 u){return mix(12.92*u,1.055*pow(u,vec3(1./2.4))-.055,greaterThan(u,vec3(0.0031308)));}
+vec3 tap(ivec2 p){return lin(texelFetch(X,clamp(p,ivec2(0),textureSize(X,0)-1),0).rgb);}
+void main(){
+    ivec2 q=ivec2(gl_FragCoord.xy);
+    vec4 src=texelFetch(X,q,0);
+    vec3 x=lin(src.rgb),l=tap(q-ivec2(1,0)),r=tap(q+ivec2(1,0));
+    vec3 t=tap(q+ivec2(0,1)),b=tap(q-ivec2(0,1));
+    vec3 d=.25*(l+r+t+b)-x,u=abs(d),v=abs(l-r)+abs(t-b),a=abs((l+r)-(t+b));
+    vec3 g=vec3()"<<m.p[40]<<");\n";
+    for(int k=0;k<8;++k){
+        s<<"g+=("<<m.p[32+k]<<")*max(vec3(0),u*("<<m.p[k*3]<<")+v*("<<m.p[k*3+1]<<")+a*("<<m.p[k*3+2]<<")+("<<m.p[24+k]<<"));\n";
+    }
+    s<<"Y=vec4(enc(clamp(x+d*clamp(g,0.,1.),0.,1.)),src.a);}";
+    return s.str();
+}
 struct Guard {
     GLint fb,prog,active;
     Guard(){
@@ -102,14 +123,14 @@ struct Filter {
     }
     void init(const Model&m){
         Guard state;
-        g=m.w/4;id=m.id;
+        g=m.version==3?0:m.w/4;id=m.id;
         GLint n;glGetIntegerv(GL_MAX_DRAW_BUFFERS,&n);
         if(n<g || !SDL_GL_ExtensionSupported("GL_ARB_compatibility"))throw std::runtime_error("needs GL compatibility and MRT");
-        for(int i=0;i<2;++i){
-            auto p=stages[i]=program(gen(m,i));
+        for(int i=g?0:1;i<2;++i){
+            auto p=stages[i]=program(g?gen(m,i):fast_shader(m));
             glUseProgram(p);
             glUniform1i(glGetUniformLocation(p,"X"),0);
-            if(i){
+            if(i&&g){
                 GLint slots[8]={1,2,3,4,5,6,7,8};
                 glUniform1iv(glGetUniformLocation(p,"A[0]"),g,slots);
             }
@@ -135,8 +156,8 @@ struct Filter {
                 glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,buffers[j-1],GL_TEXTURE_2D,tex[j],0);
             }
         }
-        glDrawBuffers(g,buffers);
-        if(glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)throw std::runtime_error("MRT incomplete");
+        if(g)glDrawBuffers(g,buffers);
+        if(g&&glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)throw std::runtime_error("MRT incomplete");
         check("size");width=w;height=h;
     }
     void draw(GLuint* stamps){
@@ -152,7 +173,8 @@ struct Filter {
         glCopyTexSubImage2D(GL_TEXTURE_2D,0,0,0,0,0,width,height);
         if(stamps)glQueryCounter(stamps[1],GL_TIMESTAMP);
         check("scene copy");
-        for(int step=0;step<2;++step){
+        if(!g&&stamps)glQueryCounter(stamps[2],GL_TIMESTAMP);
+        for(int step=g?0:1;step<2;++step){
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER,step?0:fbo);
             if(step) for(int j=1;j<=g;++j){
                 glActiveTexture(GL_TEXTURE0+j);glBindTexture(GL_TEXTURE_2D,tex[j]);

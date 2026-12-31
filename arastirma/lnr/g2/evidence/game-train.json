@@ -1,0 +1,292 @@
+{
+  "train": [
+    {
+      "level": "map-mym2/basket",
+      "x": "802f7a35a5b0413c889f122dfbc80edbc24d36a0cae7f06faed47abb26b64d9f",
+      "t": "13d2ab2d069708f836c083ada0111a551261d38fd311349737305fcbd92858ad",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-mym2/bombman",
+      "x": "3feeed653da05c89b88dbe24584b415b302d989f1090e624a966fb81c89b003c",
+      "t": "3cb2293c8c4235c8e8723cb93e9886a39c7290819f59a2cdfa0f28a92a6ce986",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-mym2/bounces",
+      "x": "385ad2ff2b27c2f9b6edcf55e92892bb3956c67419a4ccedda77e00aff827ec6",
+      "t": "146689b66ca2ab676b3be1f62c3fd836d0595b6369ed21da7f2a12b79fa202b3",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-mym2/grinder",
+      "x": "8057d0b4f29e0c3dcbe3dade842c251d945d713c375d9deac4bdcb2b64c741af",
+      "t": "4e7969b45235b11086af2cdf4eb44a714ac42beaad954876b0a24f190baae853",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-mym2/rainbow",
+      "x": "c575c43f0facec01802ac38b4fdbba4219c4b05fa7e27e4d8abf0a50176c955a",
+      "t": "69762f598f1deafe579b2d1ec079f50e32d083ab202a76cd6244858c619a0e15",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-mym2/webs",
+      "x": "c91b84ccbfc7e18e38dff29d2a4d468ace955a2664736f445f5cf760b3f7903b",
+      "t": "f28fe69a0105a55ba71813d0b43ab0cc5cc6b3edd7e11ab64355785404af1325",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-paxed2/castle",
+      "x": "1380ff4dc2e51d26d187efb6f041437c937fc71d31dc3d725174b6df09eec06c",
+      "t": "33a57523d7adc5b89fb0743be04d5335dad8045a6503a5aff4c9faabd899badd",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-paxed2/downchute",
+      "x": "5d574e570667a29faa36f08f10ca65e672a6586edde17a42fb55b0e69c77f41c",
+      "t": "e02795f510351f828bad94dc861d96092030d0fba33727edba00ca86dd7379fc",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-paxed2/jumpyramid",
+      "x": "297b0664561d2fff0fd32d4ec50956a9c69c4783209b5d3b3fc0ee6874b9d551",
+      "t": "0babd57850c35d96098b0bec2eb063c9a2bd3d9b03a2637725f2890aa2bb77ea",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-paxed2/louvred",
+      "x": "d47e701059879872914b06551daa8e4dc32fb583badaba0765d62fbd3c7f6f1b",
+      "t": "b826ce1f54454f69cb746b155145972105ea2439d50bfc206aa610cd9b9a89bf",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-paxed2/spheroids",
+      "x": "a93050e4de9be0809a3ddd24b09a015300d970d9668047531f5df19606f54846",
+      "t": "98036a376470e1e2fcb3d8e93814c3227f3e3e2bec40de9de37462af2447fae6",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-paxed3/bridgejump",
+      "x": "b43228b8c2a596b52471cba6686865207eda72fd81f726b1c93f9c13613861f2",
+      "t": "82e3db969052cfee4e411c874eeab226caaaa4c5c4792fd7bc18b2ce63b4751e",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-paxed3/bubbles",
+      "x": "9a98b62929939c57c44a03b0481b14e43715b3b84fd844d71344bd7dca47ff51",
+      "t": "019493a1baccd9a59df9592aecda8970f60239c604ea1aa2f717e6a19ea1bb05",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-paxed3/curvacious",
+      "x": "7bd96ffb4afb1e6ebdde5bb0dae4775d2d31019d526ad521628d69ab9035817b",
+      "t": "244a2a0885c084234303535ecb6517c9e3078ea7a7e92ef385ee85dd36b7f257",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-paxed3/rotators",
+      "x": "bedab07f12e9d845d2ec63f7b9104c0fc1c6e0f3c67912ba15da0624b9096e49",
+      "t": "896b530cb20606e93108c549b91d9450c3580f8c295a42170cf3c121994ba9ad",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-paxed3/snake",
+      "x": "3c8f02bad3be1896bae923c02d6651dd39c08d8e503334b902d8112e25ae44e9",
+      "t": "5f880e3a3e5a80898091d1b6d5706188d4262793c7a0b6f1acd4ab0c6704536a",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    }
+  ],
+  "dev": [
+    {
+      "level": "map-easy/easy",
+      "x": "eb5523ec77cb3fc0642c49e525640e2b8c00e9b805f5e8bb588eca25263a0b7c",
+      "t": "8252350ac44e162b62b0818deb1660b13d6c8cd189cd2ece98c80b06d78bf1f6",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-medium/accordian",
+      "x": "7509b77696c3a035eb72e2fd09087a1a232ab74480734c79a6bff0c211a0672c",
+      "t": "2614c93eb0b50e2e9453ffe982f4a6e5f41e97c26b1ab7b4c396620c790235e0",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-hard/airways",
+      "x": "e99b0f4f0315bf3f557995ae13402f3b15356072d84cbd6b7bf8ead3025699c7",
+      "t": "3f838523afde0fe55ffccaf28ffa10cdb90dc84c78a844b72fa849ce3437d717",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-ckk/01",
+      "x": "6bd739250c6d80665772fcd87f0f610bb6ec46b2d8c25db21a728cf7e39436eb",
+      "t": "f80c51983daa075fbdcfcf294ebd39291be68f55ac69ed9a2e14d6b7f353784f",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-fwp/atrium",
+      "x": "69a40eec871fd6c039991a8d18e304bff679b3d115a702ea3dda4a84be2ab8fe",
+      "t": "2f99b7a9cc155ac101e17d2c3dce94b876dec476237d333a380b2c3bf5db5f28",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-mym/climb",
+      "x": "2c73a862938078fbbb6747822c01745c96d60fd873e20ea3288519fbcbdead1a",
+      "t": "47f89065c56e48016eec0a6a214cbd4c84e9d404567cb2a63968acc44d92d90a",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-slippi/03_stepsramps",
+      "x": "39aa0332e38a3db471b8204fd47935ef441c3d39eb63fb2408e7bff10df4b2ed",
+      "t": "481fc54e849e6e128299c39e11df076dd0b5cd74a34c73620fd691fcd28d4451",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    },
+    {
+      "level": "map-tones/bigtube",
+      "x": "7c7450111a103af7b0abc6839109d2d9c95942fc68431f758434bdc4abd94d87",
+      "t": "09a5bcc0a481e5a31d4adcda8618e529a97a96c548df7602bdc96a6e697ecd7b",
+      "shape": [
+        3,
+        180,
+        320,
+        3
+      ]
+    }
+  ],
+  "color": [
+    [
+      0.9979140456682943,
+      -0.001970781748996926,
+      -0.001402256196737062
+    ],
+    [
+      -0.002633342851004582,
+      0.9960370651363016,
+      -0.0014623572732879763
+    ],
+    [
+      0.00013236882705297063,
+      -0.0002008144434562472,
+      0.9971142811489956
+    ],
+    [
+      0.0009987178917780714,
+      0.001064023859771765,
+      0.0010049645483905811
+    ]
+  ]
+}

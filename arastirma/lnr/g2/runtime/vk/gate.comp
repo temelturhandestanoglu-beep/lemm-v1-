@@ -1,0 +1,60 @@
+#version 450
+#ifdef HALF
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+#endif
+layout(local_size_x=8, local_size_y=8) in;
+layout(push_constant) uniform Params {
+    int w, h, channels, first, rows, stage;
+} p;
+layout(std430,binding=0) readonly buffer Model { float weight[]; };
+layout(std430,binding=1) readonly buffer Image { float x[]; };
+layout(std430,binding=2) writeonly buffer Hidden { float feature[]; };
+layout(std430,binding=3) writeonly buffer Gate { float strength[]; };
+layout(std430,binding=4) writeonly buffer Correction { float delta[]; };
+
+layout(std430,binding=5) writeonly buffer Target { float y[]; };
+
+vec3 times(float v, vec3 z) {
+#ifdef HALF
+    return vec3(float16_t(v)*f16vec3(z));
+#else
+    return v*z;
+#endif
+}
+
+vec3 sampleRGB(ivec2 q) {
+    q=clamp(q,ivec2(0),ivec2(p.w-1,p.h-1));
+    int i=3*(q.y*p.w+q.x);
+    return vec3(x[i],x[i+1],x[i+2]);
+}
+
+void main() {
+    ivec2 q=ivec2(gl_GlobalInvocationID.xy);
+    if(q.x>=p.w || q.y>=p.rows) return;
+    bool diagnostic=(p.stage==4 || p.stage==6), fused=(p.stage>=5);
+    int local=3*(q.y*p.w+q.x);
+    q.y+=p.first;
+    vec3 l=sampleRGB(q+ivec2(-1,0)), r=sampleRGB(q+ivec2(1,0));
+    vec3 t=sampleRGB(q+ivec2(0,-1)), b=sampleRGB(q+ivec2(0,1));
+    vec3 center=sampleRGB(q);
+    vec3 d=0.25*(l+r+t+b)-center;
+    vec3 z0=abs(d), z1=abs(l-r)+abs(t-b), z2=abs((l+r)-(t+b));
+    vec3 g=vec3(weight[40]);
+    for(int i=0;i<8;++i) {
+        vec3 h=times(weight[3*i],z0);
+        h+=times(weight[3*i+1],z1);
+        h+=times(weight[3*i+2],z2);
+        h=max(h+vec3(weight[24+i]),vec3(0.0));
+        g+=times(weight[32+i],h);
+        if(diagnostic)
+            for(int c=0;c<3;++c) feature[(local+c)*8+i]=h[c];
+    }
+    g=clamp(g,vec3(0.0),vec3(1.0));
+    int outBase=3*(q.y*p.w+q.x);
+    for(int c=0;c<3;++c) {
+        if(diagnostic) strength[local+c]=g[c];
+        precise float correction=g[c]*d[c];
+        if(!fused || diagnostic) delta[outBase+c]=correction;
+        if(fused) y[outBase+c]=clamp(center[c]+correction,0.0,1.0);
+    }
+}

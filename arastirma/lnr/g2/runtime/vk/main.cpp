@@ -43,7 +43,7 @@ static vector<float> pack(const g2::Model &m) {
 struct Player {
     Device &d;
     int w, h, c, strip;
-    bool layers, bench;
+    bool layers, bench, gate, fused;
     size_t rgb, hidden, output;
     Buffer model, x, a, b, delta, y;
     VkDescriptorSet set{};
@@ -51,24 +51,28 @@ struct Player {
     size_t sent = 0, done = 0;
     vector<Sample> samples;
 
-    Player(Device &device, int width, int height, int channels, int stripHeight, bool dump, bool timing)
-        : d(device), w(width), h(height), c(channels), strip(min(stripHeight, height)), layers(dump),
-          bench(timing), rgb(size_t(w) * h * 12), hidden(size_t(w) * h * c * 4),
+    Player(Device &device, int width, int height, const g2::Model &m, int stripHeight, bool dump,
+           bool timing, bool fusion)
+        : d(device), w(width), h(height), c(m.w), strip(min(stripHeight, height)), layers(dump),
+          bench(timing), gate(m.version == 3), fused(fusion), rgb(size_t(w) * h * 12),
+          hidden(size_t(w) * h * c * 4 * (gate ? 3 : 1)),
           output(bench    ? 0
-                 : layers ? 2 * hidden + 2 * rgb
+                 : layers ? hidden + (gate ? rgb : hidden) + 2 * rgb
                           : rgb) {}
 
     void init(const g2::Model &m) {
-        const size_t scratch = size_t(w) * (strip + 2) * c * 4;
+        const size_t scratch =
+            gate ? (layers ? size_t(w) * strip * 3 * c * 4 : 4) : size_t(w) * (strip + 2) * c * 4;
+        const size_t second = gate ? (layers ? size_t(w) * strip * 12 : 4) : size_t(w) * strip * c * 4;
         check(max(rgb, scratch) <= d.props.limits.maxStorageBufferRange, "maxStorageBufferRange");
         check(output <= 1024ull * 1024 * 1024, "Diagnostic output exceeds 1 GiB per frame");
-        auto p = pack(m);
+        auto p = gate ? m.p : pack(m);
         model.init(d, p.size() * 4, true);
         memcpy(model.mapped, p.data(), p.size() * 4);
         x.init(d, rgb);
         a.init(d, scratch);
-        b.init(d, size_t(w) * strip * c * 4);
-        delta.init(d, rgb);
+        b.init(d, second);
+        delta.init(d, fused && !layers ? 4 : rgb);
         y.init(d, rgb);
 
         VkDescriptorSetAllocateInfo si{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
@@ -145,6 +149,18 @@ struct Player {
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, d.net);
         for (int first = 0; first < h; first += strip) {
             int rows = min(strip, h - first);
+            if (gate) {
+                // Gate features live in registers unless explicitly requested.
+                run(first, rows, 3 + int(layers) + 2 * int(fused));
+                barrier();
+                if (layers) {
+                    const size_t stride = size_t(w) * 12;
+                    read(a, 0, first * stride * c, rows * stride * c);
+                    read(b, 0, hidden + first * stride, rows * stride);
+                    barrier();
+                }
+                continue;
+            }
             run(first, rows, 0);
             barrier();
             run(first, rows, 1);
@@ -159,13 +175,15 @@ struct Player {
             }
         }
         stamp(2);
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, d.post);
-        run(0, h, 3);
-        barrier();
+        if (!fused) {
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, d.post);
+            run(0, h, 3);
+            barrier();
+        }
         stamp(3);
         if (!bench) {
             if (layers)
-                read(delta, 0, 2 * hidden, rgb);
+                read(delta, 0, output - 2 * rgb, rgb);
             read(y, 0, output - rgb, rgb);
             VkMemoryBarrier bar{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
             bar.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -264,15 +282,17 @@ int number(const char *s, int limit) {
 int main(int argc, char **argv) try {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
-    check(argc >= 4, "usage: g2vk MODEL W H [layers|bench] [fp16|fp32] [stripe=N]");
+    check(argc >= 4, "usage: g2vk MODEL W H [layers|bench] [fp16|fp32] [stripe=N] [fuse]");
     int w = number(argv[2], 4096), h = number(argv[3], 4096);
     check(w * h <= 4096 * 2160, "Frame too large");
-    bool layers = false, bench = false, half = false;
+    bool layers = false, bench = false, half = false, fused = false;
     int stripe = 64;
     for (int i = 4; i < argc; i++) {
         string s = argv[i];
         if (s == "layers")
             layers = true;
+        else if (s == "fuse")
+            fused = true;
         else if (s == "bench")
             bench = true;
         else if (s == "fp16" || s == "fp32")
@@ -285,13 +305,14 @@ int main(int argc, char **argv) try {
     check(!layers || !bench, "Benchmark disallows diagnostic copies");
     auto start = Clock::now();
     g2::Model model(argv[1]);
+    check(!fused || model.version == 3, "Fusion only for G2-F");
     Device d;
-    d.init(half);
+    d.init(half, model.version == 3);
     double load = elapsed(start) - d.compileMs, init, wall;
     int64_t heap = d.heapUsage(), peak = heap;
     vector<Sample> samples;
     {
-        Player player(d, w, h, model.w, stripe, layers, bench);
+        Player player(d, w, h, model, stripe, layers, bench, fused);
         start = Clock::now();
         player.init(model);
         init = elapsed(start);
@@ -306,12 +327,13 @@ int main(int argc, char **argv) try {
          << ",\"type\":" << quoted(d.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU ? "CPU" : "GPU")
          << ",\"driver\":" << d.props.driverVersion << ",\"api\":" << d.props.apiVersion
          << ",\"w\":" << w << ",\"h\":" << h << ",\"channels\":" << model.w
-         << ",\"model_id\":" << model.id << ",\"bench\":" << bench << ",\"layers\":" << layers
-         << ",\"stripe\":" << stripe << ",\"precision\":" << quoted(half ? "fp16" : "fp32")
-         << ",\"load_ms\":" << load << ",\"compile_ms\":" << d.compileMs << ",\"init_ms\":" << init
-         << ",\"wall_ms\":" << wall << ",\"peak_alloc_bytes\":" << d.peak
-         << ",\"live_alloc_bytes\":" << d.allocated << ",\"heap_start\":" << heap
-         << ",\"heap_peak\":" << peak << ",\"heap_end\":" << d.heapUsage() << ",\"frames\":[";
+         << ",\"version\":" << model.version << ",\"model_id\":" << model.id << ",\"fused\":" << fused
+         << ",\"bench\":" << bench << ",\"layers\":" << layers << ",\"stripe\":" << stripe
+         << ",\"precision\":" << quoted(half ? "fp16" : "fp32") << ",\"load_ms\":" << load
+         << ",\"compile_ms\":" << d.compileMs << ",\"init_ms\":" << init << ",\"wall_ms\":" << wall
+         << ",\"peak_alloc_bytes\":" << d.peak << ",\"live_alloc_bytes\":" << d.allocated
+         << ",\"heap_start\":" << heap << ",\"heap_peak\":" << peak << ",\"heap_end\":" << d.heapUsage()
+         << ",\"frames\":[";
     for (auto &t : samples) {
         if (&t != samples.data())
             cerr << ",";

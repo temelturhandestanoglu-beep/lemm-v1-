@@ -1,0 +1,144 @@
+{
+  "id": "checkpoint-fast-20261231T110408Z",
+  "test": "1ecf3b1ffee854b23a0521bf12c899dd35f587ae4508c37812fc3b492393eef2",
+  "training": "093dbe01ffa04585b91cba0ea9e41cdffa79d83d7298e6654f94ef10933dcb66",
+  "record": {
+    "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+    "checkpoint": "c0c29725a9182fa435c1b142924f0d87127f02d0211a4798bcef1a1bb20a8c47",
+    "chosen": 400,
+    "seed": 391,
+    "maximum": 0.0,
+    "identical": true
+  },
+  "long": {
+    "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+    "sequence": "8660411a5ebede482bb70a4fba583d4c6c4a0a0cc7cbb27a6ecb556379b8f74b",
+    "shape": [
+      1201,
+      11,
+      7,
+      3
+    ],
+    "interval": 50,
+    "seed": 2027,
+    "fp32": {
+      "errors": {
+        "hidden": {
+          "p99": 0.0,
+          "max": 0.0,
+          "last": 0.0,
+          "worst": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "n": 2219448,
+          "passed": true
+        },
+        "gate": {
+          "p99": 0.0,
+          "max": 0.0,
+          "last": 0.0,
+          "worst": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "n": 277431,
+          "passed": true
+        },
+        "delta": {
+          "p99": 0.0,
+          "max": 0.0,
+          "last": 0.0,
+          "worst": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "n": 277431,
+          "passed": true
+        },
+        "y": {
+          "p99": 0.0,
+          "max": 0.0,
+          "last": 0.0,
+          "worst": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "n": 277431,
+          "passed": true
+        }
+      },
+      "repeats": true,
+      "live": 0,
+      "peak": 44516
+    },
+    "fp16": {
+      "errors": {
+        "hidden": {
+          "p99": 0.0004569888114929199,
+          "max": 0.0013010501861572266,
+          "last": 0.0007784366607666016,
+          "worst": [
+            374,
+            8,
+            2,
+            16
+          ],
+          "n": 2219448,
+          "passed": true
+        },
+        "gate": {
+          "p99": 0.00027304887771606445,
+          "max": 0.0005991905927658081,
+          "last": 0.00037047266960144043,
+          "worst": [
+            94,
+            0,
+            0,
+            0
+          ],
+          "n": 277431,
+          "passed": true
+        },
+        "delta": {
+          "p99": 0.00011689495295286179,
+          "max": 0.00031700730323791504,
+          "last": 0.00016120076179504395,
+          "worst": [
+            272,
+            8,
+            4,
+            0
+          ],
+          "n": 277431,
+          "passed": true
+        },
+        "y": {
+          "p99": 0.00011688470840454102,
+          "max": 0.00031700730323791504,
+          "last": 0.00016120076179504395,
+          "worst": [
+            272,
+            8,
+            4,
+            0
+          ],
+          "n": 277431,
+          "passed": true
+        }
+      },
+      "repeats": true,
+      "live": 0,
+      "peak": 44516
+    }
+  },
+  "seconds": 2.668302985999617
+}
