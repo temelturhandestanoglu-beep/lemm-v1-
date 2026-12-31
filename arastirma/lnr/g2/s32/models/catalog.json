@@ -38,5 +38,45 @@
     "profile": "Original",
     "toggle": "F3",
     "default_on": false
+  },
+  "n32": {
+    "sha256": "5a5a42dc62491bba207f9d59595cc277632928e91b3d1199f5fd2a788e442a09",
+    "format": "LNG2-2",
+    "width": 32,
+    "params": 10243,
+    "layout": "OIHW f32le",
+    "layers": [
+      [
+        32,
+        3,
+        3,
+        3
+      ],
+      [
+        32,
+        32,
+        3,
+        3
+      ],
+      [
+        3,
+        32,
+        1,
+        1
+      ]
+    ],
+    "color": "linear Rec.709 [0,1]",
+    "history": false,
+    "input": "RGB sRGB8, before HUD",
+    "precision": "FP32",
+    "activation": "ReLU, ReLU, residual, clamp",
+    "name": "n32",
+    "file": "s32/models/n32.g2",
+    "parent": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+    "source_commit": "ccd958bcafe43877ec7aecff1bdc5894305b58b0",
+    "fg": false,
+    "profile": "Original",
+    "toggle": "F3",
+    "default_on": false
   }
 }

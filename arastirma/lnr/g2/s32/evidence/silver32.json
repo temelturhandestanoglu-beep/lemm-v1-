@@ -1,0 +1,29 @@
+{
+  "status": "ÖLÇÜLMEDİ",
+  "question": "11D appearance only",
+  "split": "dev",
+  "accepted": [],
+  "rejected": [],
+  "model": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+  "width": 32,
+  "tool": "2e24d61e86d5b49fe141b5e30f26525da31db74886b7721e3b8969a8d43f6d49",
+  "rows": [],
+  "missing_files": [
+    "capture.json",
+    "r.json",
+    "repeat.json",
+    "x.npy",
+    "r.npy",
+    "repeat.npy",
+    "valid.npy",
+    "hud.npy",
+    "skin.npy",
+    "mv.npy"
+  ],
+  "instructions": "İzinli yerel X dizisini Original, Quality optimized_layers=0, ACO açık, fallback kapalı, Sade V3 2.00, FG kapalı iki ayrı temiz oturumda kaydet. Aynı zaman, jitter, aşama ve pozlama gerekir. Etkin optimized=1, info_size>=376, pass_path=7, depth_path ve frame_calls günlüklerini, görüntüleri ve bağımsız maskeleri LNR-R1 olarak hazırla. Bkz. docs/silver32.md.",
+  "independent_families": 0,
+  "appearance": {
+    "status": "ÖLÇÜLMEDİ",
+    "groups": {}
+  }
+}

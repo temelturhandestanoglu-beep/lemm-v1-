@@ -38,6 +38,9 @@ def cli():
     if a.action=='rollback':return p.rollback(name)
     if a.action=='audit':return p.audit(name)
     if a.action in ('play','toggle'):return p.play(name,a.virtual or a.action=='toggle',a.level)
+    if a.action in ('controls','stock'):
+        import controls32
+        return controls32.negative(name) if a.action=='controls' else controls32.stock(name)
     parser.error('unknown action')
 
 if __name__=='__main__':
