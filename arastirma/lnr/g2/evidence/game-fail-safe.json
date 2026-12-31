@@ -1,0 +1,90 @@
+{
+  "missing": {
+    "sha": null,
+    "captures": 63,
+    "original_max": 0,
+    "present_max": 0,
+    "reason": "G2 error: missing or short model",
+    "counts": {
+      "present": 150,
+      "transition": 24,
+      "on": 0,
+      "off": 126,
+      "missed": 0,
+      "toggles": 0,
+      "reentries": 1,
+      "resizes": 0
+    },
+    "tick": 269,
+    "size": [
+      321,
+      181
+    ]
+  },
+  "damaged": {
+    "sha": "23d2d2fda113300730808265c8c032f567568b120dafa21599de2645f6b64be4",
+    "captures": 63,
+    "original_max": 0,
+    "present_max": 0,
+    "reason": "G2 error: model checksum",
+    "counts": {
+      "present": 150,
+      "transition": 33,
+      "on": 0,
+      "off": 117,
+      "missed": 0,
+      "toggles": 0,
+      "reentries": 1,
+      "resizes": 0
+    },
+    "tick": 266,
+    "size": [
+      321,
+      181
+    ]
+  },
+  "unknown": {
+    "sha": "4353f7c75b0189d155ea07460f6dc1e19ac502a38c91fb44bfebac70094c8053",
+    "captures": 64,
+    "original_max": 0,
+    "present_max": 0,
+    "reason": "G2 error: expected LNG2 v2 or v3",
+    "counts": {
+      "present": 233,
+      "transition": 35,
+      "on": 0,
+      "off": 198,
+      "missed": 0,
+      "toggles": 0,
+      "reentries": 1,
+      "resizes": 0
+    },
+    "tick": 269,
+    "size": [
+      321,
+      181
+    ]
+  },
+  "zero": {
+    "sha": "288720fe5dfe6110179983aaf524bc75cc7bd6852c1ba3b80ddd1d4f017f0d43",
+    "captures": 64,
+    "original_max": 0,
+    "present_max": 0,
+    "reason": null,
+    "counts": {
+      "present": 216,
+      "transition": 36,
+      "on": 162,
+      "off": 18,
+      "missed": 0,
+      "toggles": 3,
+      "reentries": 1,
+      "resizes": 0
+    },
+    "tick": 269,
+    "size": [
+      321,
+      181
+    ]
+  }
+}
