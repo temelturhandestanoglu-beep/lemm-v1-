@@ -1,0 +1,418 @@
+{
+  "api": "CPU",
+  "model_sha256": "ffce5e0da7689ad92ac1eb67cee2903ff3f2fdb801d7ac1104848b66a87226bb",
+  "player_sha256": "c8f8215d99137eabdd43d36d434410a08cca1cdb1c4afe45a4159b9d95b2a407",
+  "config": {
+    "sizes": [
+      [
+        1920,
+        1080
+      ],
+      [
+        2560,
+        1440
+      ],
+      [
+        3840,
+        2160
+      ]
+    ],
+    "warmup": 120,
+    "frames": 1000,
+    "pairs": 3,
+    "order": [
+      "AB",
+      "BA",
+      "AB"
+    ],
+    "spike_ms": 16.667,
+    "target": "AMD Radeon RX 9070 XT"
+  },
+  "precision": "fp32",
+  "runs": [
+    {
+      "raw": "case-0-0-B.json",
+      "label": "B",
+      "pair": 0,
+      "mode": 0,
+      "sha256": "7d553be4e7c09a71a5b785082659b046478b3bdaa095ee6f6eeb3eddfb534c66",
+      "geometry": [
+        {
+          "input": [
+            65,
+            47
+          ],
+          "output": [
+            65,
+            47
+          ],
+          "pixels": 3055,
+          "network": [
+            65,
+            47
+          ],
+          "context": [
+            17,
+            12
+          ]
+        }
+      ],
+      "repeat": 3,
+      "flags": [
+        15
+      ],
+      "seconds": 0.006231462999949144,
+      "offline_hz": 481.4278765715986,
+      "thermal_before": null,
+      "thermal_after": null,
+      "engine": {
+        "device": "CPU",
+        "type": "CPU",
+        "precision": "fp32",
+        "compile_ms": 0,
+        "init_ms": 0.117978,
+        "peak_alloc_bytes": 320168
+      },
+      "summary": {
+        "model_ms": {
+          "p50": 0.6015915000000001,
+          "p95": 0.77966505,
+          "p99": 0.79549381,
+          "max": 0.799451
+        },
+        "read_ms": {
+          "p50": 0.0080375,
+          "p95": 0.00872735,
+          "p99": 0.00878867,
+          "max": 0.008804
+        },
+        "total_ms": {
+          "p50": 0.636189,
+          "p95": 0.8153673,
+          "p99": 0.8312942600000001,
+          "max": 0.835276
+        },
+        "write_ms": {
+          "p50": 3e-05,
+          "p95": 3e-05,
+          "p99": 3e-05,
+          "max": 3e-05
+        },
+        "n": 2,
+        "warmup": 1,
+        "warmup_ms": {
+          "p50": 0.362489,
+          "p95": 0.362489,
+          "p99": 0.362489,
+          "max": 0.362489
+        },
+        "spikes": 0,
+        "longest_streak": 0,
+        "consecutive": 0,
+        "heap_bytes": null,
+        "slowest": [
+          {
+            "index": 1,
+            "id": 0,
+            "ms": 0.835276
+          },
+          {
+            "index": 2,
+            "id": 0,
+            "ms": 0.437102
+          }
+        ]
+      }
+    },
+    {
+      "raw": "case-1-0-B.json",
+      "label": "B",
+      "pair": 0,
+      "mode": 0,
+      "sha256": "7a0d4280fe79db954b9bea794f22b4e4bc90e135078c40521b5892c7686b15e4",
+      "geometry": [
+        {
+          "input": [
+            1920,
+            1080
+          ],
+          "output": [
+            1920,
+            1080
+          ],
+          "pixels": 2073600,
+          "network": [
+            1920,
+            1080
+          ],
+          "context": [
+            480,
+            270
+          ]
+        }
+      ],
+      "repeat": 3,
+      "flags": [
+        15
+      ],
+      "seconds": 1.8481421660000024,
+      "offline_hz": 1.6232517471818757,
+      "thermal_before": null,
+      "thermal_after": null,
+      "engine": {
+        "device": "CPU",
+        "type": "CPU",
+        "precision": "fp32",
+        "compile_ms": 0,
+        "init_ms": 0.533007,
+        "peak_alloc_bytes": 217209600
+      },
+      "summary": {
+        "model_ms": {
+          "p50": 289.311,
+          "p95": 304.9656,
+          "p99": 306.35712,
+          "max": 306.705
+        },
+        "read_ms": {
+          "p50": 7.14101,
+          "p95": 7.494377,
+          "p99": 7.5257874000000005,
+          "max": 7.53364
+        },
+        "total_ms": {
+          "p50": 338.4655,
+          "p95": 361.26475,
+          "p99": 363.29135,
+          "max": 363.798
+        },
+        "write_ms": {
+          "p50": 3e-05,
+          "p95": 3e-05,
+          "p99": 3e-05,
+          "max": 3e-05
+        },
+        "n": 2,
+        "warmup": 1,
+        "warmup_ms": {
+          "p50": 931.715,
+          "p95": 931.715,
+          "p99": 931.715,
+          "max": 931.715
+        },
+        "spikes": 2,
+        "longest_streak": 2,
+        "consecutive": 1,
+        "heap_bytes": null,
+        "slowest": [
+          {
+            "index": 2,
+            "id": 0,
+            "ms": 363.798
+          },
+          {
+            "index": 1,
+            "id": 0,
+            "ms": 313.133
+          }
+        ]
+      }
+    },
+    {
+      "raw": "case-2-0-B.json",
+      "label": "B",
+      "pair": 0,
+      "mode": 0,
+      "sha256": "3fa3610abe5e576236b2173408b51cdaab22a8a1c8b944718b8f8a8be308600c",
+      "geometry": [
+        {
+          "input": [
+            2560,
+            1440
+          ],
+          "output": [
+            2560,
+            1440
+          ],
+          "pixels": 3686400,
+          "network": [
+            2560,
+            1440
+          ],
+          "context": [
+            640,
+            360
+          ]
+        }
+      ],
+      "repeat": 3,
+      "flags": [
+        15
+      ],
+      "seconds": 2.269630445999951,
+      "offline_hz": 1.3218010911367837,
+      "thermal_before": null,
+      "thermal_after": null,
+      "engine": {
+        "device": "CPU",
+        "type": "CPU",
+        "precision": "fp32",
+        "compile_ms": 0,
+        "init_ms": 1.78124,
+        "peak_alloc_bytes": 386150400
+      },
+      "summary": {
+        "model_ms": {
+          "p50": 435.11,
+          "p95": 436.5149,
+          "p99": 436.63978,
+          "max": 436.671
+        },
+        "read_ms": {
+          "p50": 14.195,
+          "p95": 15.4658,
+          "p99": 15.578759999999999,
+          "max": 15.607
+        },
+        "total_ms": {
+          "p50": 517.0585,
+          "p95": 526.42255,
+          "p99": 527.25491,
+          "max": 527.463
+        },
+        "write_ms": {
+          "p50": 2.55e-05,
+          "p95": 2.955e-05,
+          "p99": 2.991e-05,
+          "max": 3e-05
+        },
+        "n": 2,
+        "warmup": 1,
+        "warmup_ms": {
+          "p50": 1104.17,
+          "p95": 1104.17,
+          "p99": 1104.17,
+          "max": 1104.17
+        },
+        "spikes": 2,
+        "longest_streak": 2,
+        "consecutive": 1,
+        "heap_bytes": null,
+        "slowest": [
+          {
+            "index": 2,
+            "id": 0,
+            "ms": 527.463
+          },
+          {
+            "index": 1,
+            "id": 0,
+            "ms": 506.654
+          }
+        ]
+      }
+    },
+    {
+      "raw": "case-3-0-B.json",
+      "label": "B",
+      "pair": 0,
+      "mode": 0,
+      "sha256": "cb1e22d703e3ed542f9c91256adb12dc4f280fb667cf526707a2b80e64003f27",
+      "geometry": [
+        {
+          "input": [
+            3840,
+            2160
+          ],
+          "output": [
+            3840,
+            2160
+          ],
+          "pixels": 8294400,
+          "network": [
+            3840,
+            2160
+          ],
+          "context": [
+            960,
+            540
+          ]
+        }
+      ],
+      "repeat": 3,
+      "flags": [
+        15
+      ],
+      "seconds": 4.41543736999995,
+      "offline_hz": 0.6794343908902584,
+      "thermal_before": null,
+      "thermal_after": null,
+      "engine": {
+        "device": "CPU",
+        "type": "CPU",
+        "precision": "fp32",
+        "compile_ms": 0,
+        "init_ms": 0.094754,
+        "peak_alloc_bytes": 868838400
+      },
+      "summary": {
+        "model_ms": {
+          "p50": 1120.51,
+          "p95": 1210.6,
+          "p99": 1218.608,
+          "max": 1220.61
+        },
+        "read_ms": {
+          "p50": 29.48505,
+          "p95": 30.541065,
+          "p99": 30.634933,
+          "max": 30.6584
+        },
+        "total_ms": {
+          "p50": 1296.935,
+          "p95": 1389.1985,
+          "p99": 1397.3997,
+          "max": 1399.45
+        },
+        "write_ms": {
+          "p50": 2e-05,
+          "p95": 2e-05,
+          "p99": 2e-05,
+          "max": 2e-05
+        },
+        "n": 2,
+        "warmup": 1,
+        "warmup_ms": {
+          "p50": 1607.77,
+          "p95": 1607.77,
+          "p99": 1607.77,
+          "max": 1607.77
+        },
+        "spikes": 2,
+        "longest_streak": 2,
+        "consecutive": 1,
+        "heap_bytes": null,
+        "slowest": [
+          {
+            "index": 2,
+            "id": 0,
+            "ms": 1399.45
+          },
+          {
+            "index": 1,
+            "id": 0,
+            "ms": 1194.42
+          }
+        ]
+      }
+    }
+  ],
+  "source": "synthetic",
+  "scope": "ön inceleme",
+  "real_fps": null,
+  "generated_fps": null,
+  "display_latency": null,
+  "other_load": null,
+  "comparison": "Silver Optimized karşılaştırması bekliyor",
+  "acceptance": "ÖLÇÜLMEDİ"
+}

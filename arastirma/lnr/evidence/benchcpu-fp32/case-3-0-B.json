@@ -1,0 +1,43 @@
+{
+  "device": "CPU",
+  "type": "CPU",
+  "precision": "fp32",
+  "compile_ms": 0,
+  "init_ms": 0.094754,
+  "frames": [
+    {
+      "id": 0,
+      "w": 3840,
+      "h": 2160,
+      "total_ms": 1607.77,
+      "model_ms": 1074.21,
+      "read_ms": 111.801,
+      "write_ms": 2e-05,
+      "duplicate": 0,
+      "reset": 1
+    },
+    {
+      "id": 0,
+      "w": 3840,
+      "h": 2160,
+      "total_ms": 1194.42,
+      "model_ms": 1020.41,
+      "read_ms": 28.3117,
+      "write_ms": 2e-05,
+      "duplicate": 0,
+      "reset": 1
+    },
+    {
+      "id": 0,
+      "w": 3840,
+      "h": 2160,
+      "total_ms": 1399.45,
+      "model_ms": 1220.61,
+      "read_ms": 30.6584,
+      "write_ms": 2e-05,
+      "duplicate": 0,
+      "reset": 1
+    }
+  ],
+  "peak_alloc_bytes": 868838400
+}

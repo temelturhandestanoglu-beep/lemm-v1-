@@ -1,0 +1,81 @@
+{
+  "id": "20261231T095845Z-benchvk-fp16-a50509ba",
+  "commit": "f9f975b287cc5125f49392fac3cf7cec6a5e48b8",
+  "changes": "M arastirma/lnr/tools/pilot.py\n?? arastirma/lnr/docs/vulkan.md\n?? arastirma/lnr/evidence/A2.json\n?? arastirma/lnr/evidence/A4.json\n?? arastirma/lnr/evidence/vulkan-a1.json\n?? arastirma/lnr/evidence/vulkan-regression.json\n?? arastirma/lnr/model/A2.json\n?? arastirma/lnr/model/A2.lnm\n?? arastirma/lnr/model/A4.json\n?? arastirma/lnr/model/A4.lnm\n?? arastirma/lnr/model/study.py\n?? arastirma/lnr/runtime/vk/CMakeLists.txt\n?? arastirma/lnr/runtime/vk/compose.comp\n?? arastirma/lnr/runtime/vk/device.h\n?? arastirma/lnr/runtime/vk/embed.cmake\n?? arastirma/lnr/runtime/vk/main.cpp\n?? arastirma/lnr/runtime/vk/net.comp\n?? arastirma/lnr/runtime/vk/ring.h\n?? arastirma/lnr/tests/test_vulkan.py\n?? arastirma/lnr/tools/evaluate.py\n?? arastirma/lnr/tools/parity.py",
+  "command": [],
+  "config": {
+    "sizes": [
+      [
+        1920,
+        1080
+      ],
+      [
+        2560,
+        1440
+      ],
+      [
+        3840,
+        2160
+      ]
+    ],
+    "warmup": 120,
+    "frames": 1000,
+    "pairs": 3,
+    "order": [
+      "AB",
+      "BA",
+      "AB"
+    ],
+    "spike_ms": 16.667,
+    "target": "AMD Radeon RX 9070 XT"
+  },
+  "data": "ortho-1",
+  "source": {
+    "lnr.py": "c738ee035d4b83880708297e5ed8a566e033bb18ca28e87d6b497934db1218d8",
+    "tools/bench.py": "86d6855977cc1c84b5f66b4c6ad2ab6c973d8f928aec57b8d713b99a114d04a1",
+    "tools/clean.py": "08db54623499655d620acf541e8c4c185bda115b7d6dfa66803ace64abb46cd2",
+    "tools/common.py": "ba834dce047c65a1aa937073942ba61b04c9e0af2b482cf3a2335e3aa6fceebe",
+    "tools/evaluate.py": "a86be68dc8896d6f57001712372910714afd297f64e3da74d1e63aebe7fe0b19",
+    "tools/metrics.py": "a863ecf647e880b1cd5967f1ea54bae2e07833648252d1ab373d92862bc770c2",
+    "tools/parity.py": "e32b7c4cdb74d6542376db724abb9650b4daf99595f44dec0c9e751b220b7d22",
+    "tools/pilot.py": "600d4dab7ee044c9c433b689645ac04c6976c7e2d8c48efde2c1d6e8e436caaa",
+    "tools/play.py": "ec96a51a0d6b6dba1a114575f1e438e381280f692aa9e8e650611b331ca0eff4",
+    "tools/reference.py": "cdfff7f056503b5cc2ab6462f21e6a87308bfba0a489c6f97c68488d9535ad44",
+    "data/scenes.py": "fe0b0354646a266d31ab7170a91cd85d08cca983acd5203c50de1dc47bdeee10",
+    "model/fit.py": "583ee6e0ebe629aca55f7f9fa8996c327919233a73f6b4270e54dc7a4fbf92c6",
+    "model/net.py": "7f35bec2fe4f9f55192d1e7327baf1a16192bec96c843bbed2f9fbfa9856ca54",
+    "model/study.py": "add290371d169564efd885b6d92069e26f3f434eac506114ac313a915272a15e",
+    "runtime/player.cpp": "3a47671cdb83f8fc178412783a196c312a3d661c551fac3500b10f47e2947d24",
+    "runtime/vk/main.cpp": "85aa3286d427d7776d9860ef5eb9fa15f258e6ace6d7e4b9f76978a8862f2dfb",
+    "runtime/session.h": "b33a427f3b6b5771a45bbb220f91f2e686227cf30c6a7b77dc47e01245e07189",
+    "runtime/vk/device.h": "b8cac9bb6affb45a6519ceda2373fc25ce2bef32316eaea903fdb2ec3ff29b8b",
+    "runtime/vk/ring.h": "7f6139748bc4749404eb9291bdc9c6a2da68715569d694bab148b4cbe49c24bb",
+    "runtime/vk/compose.comp": "f559346b8964acd347303e7268819b459399e962bb608b8299da89b60cd0863b",
+    "runtime/vk/net.comp": "7e1be257f0d182f231f4a654691eb1c05fc68ad459c8b1f865f506dcb381722a",
+    "runtime/CMakeLists.txt": "d605ab6f6429d200496f9a116f8ade454d3af20955cb89fab441efd5ce102374",
+    "runtime/vk/CMakeLists.txt": "b1ff1581aba568a962cc3ede69b310a0845d1da500537e8105d90377d2001ab3",
+    "configs/data.json": "81da6e3f17e86f06e7b5e5462628462b2857a7c483ec8669cde34a1931c4e648",
+    "configs/exam.json": "3e73b3d3923644097eae48dff95583f1b59f16bfbeebbf6cbfa2a665378d73a3",
+    "configs/full.json": "c2aa0d830794cbf1da1b4591ee9e4930a9ebee0aaa3bf1038d28514cd98cb2e7",
+    "configs/hardware.json": "e3e7d41b106feb070d50235066dc06b9f6e44e656a3042cd4fbab0d971aa8040",
+    "configs/pilot.json": "7bd8848e86aadde63c655553a51e24482d0ab4887535539d4bd0e38e4a5f069b",
+    "configs/temporal.json": "840a7e0fe17efefc80363a736150f30f310d5b2fd3041eca53d31120facb3570",
+    "configs/thresholds.json": "d73734aff179ff62534f24b17a0aad1831d4797f6968dc760372e63f00b34d95",
+    "ON-KAYIT.md": "df27b3f4aabd74298704ec5a95138d1ec85b3244461a6318e3464d5deb8edff8",
+    "docs/olcum.md": "d3a4acfa96ce7a7152b21ba3e5549337c40681c0107b2351b82bc976f17acfb5"
+  },
+  "machine": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "threads": "1",
+    "precision": "FP32"
+  },
+  "state": "complete",
+  "error": null,
+  "model": "ffce5e0da7689ad92ac1eb67cee2903ff3f2fdb801d7ac1104848b66a87226bb",
+  "method": "Vulkan compute",
+  "precision": "fp16",
+  "scope": "ön inceleme",
+  "seconds": 28.41424734599991
+}

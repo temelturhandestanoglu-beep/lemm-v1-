@@ -1,0 +1,142 @@
+{
+  "id": "vk-regression-095537",
+  "source": "vulkan-a1.json",
+  "tests": "tests/test_vulkan.py",
+  "logs": {
+    "red": [
+      "test_hud (test_vulkan.Vulkan.test_hud) ... FAIL",
+      "test_invalid (test_vulkan.Vulkan.test_invalid) ...",
+      "test_resize_ring (test_vulkan.Vulkan.test_resize_ring) ... ok",
+      "FAIL: test_hud (test_vulkan.Vulkan.test_hud)",
+      "AssertionError:",
+      "FAIL: test_invalid (test_vulkan.Vulkan.test_invalid) (w=4097, ts=0, depth=0.5)",
+      "AssertionError: 0 == 0",
+      "FAIL: test_invalid (test_vulkan.Vulkan.test_invalid) (w=1, ts=-1, depth=0.5)",
+      "AssertionError: 0 == 0",
+      "FAIL: test_invalid (test_vulkan.Vulkan.test_invalid) (w=1, ts=0, depth=1.2)",
+      "AssertionError: 0 == 0",
+      "Ran 3 tests in 1.221s",
+      "FAILED (failures=4)"
+    ],
+    "green": [
+      "test_hud (test_vulkan.Vulkan.test_hud) ... ok",
+      "test_invalid (test_vulkan.Vulkan.test_invalid) ... ok",
+      "test_resize_ring (test_vulkan.Vulkan.test_resize_ring) ... ok",
+      "Ran 3 tests in 1.496s",
+      "OK"
+    ],
+    "red2": [
+      "test_duplicate (test_vulkan.Vulkan.test_duplicate) ... FAIL",
+      "test_hud (test_vulkan.Vulkan.test_hud) ... ok",
+      "test_invalid (test_vulkan.Vulkan.test_invalid) ... ok",
+      "test_ranges (test_vulkan.Vulkan.test_ranges) ...",
+      "test_resize_ring (test_vulkan.Vulkan.test_resize_ring) ... ok",
+      "FAIL: test_duplicate (test_vulkan.Vulkan.test_duplicate)",
+      "AssertionError: 1 != 0 : lnrvk: Duplicate real frame",
+      "FAIL: test_ranges (test_vulkan.Vulkan.test_ranges) (motion=True)",
+      "AssertionError: 0 == 0",
+      "FAIL: test_ranges (test_vulkan.Vulkan.test_ranges) (model=True)",
+      "AssertionError: 0 == 0",
+      "Ran 5 tests in 1.402s",
+      "FAILED (failures=3)"
+    ],
+    "green2": [
+      "test_duplicate (test_vulkan.Vulkan.test_duplicate) ... ok",
+      "test_hud (test_vulkan.Vulkan.test_hud) ... ok",
+      "test_invalid (test_vulkan.Vulkan.test_invalid) ... ok",
+      "test_ranges (test_vulkan.Vulkan.test_ranges) ... ok",
+      "test_resize_ring (test_vulkan.Vulkan.test_resize_ring) ... ok",
+      "Ran 5 tests in 1.161s",
+      "OK"
+    ]
+  },
+  "reasons": {
+    "red": [
+      "HUD frame index 1 confidence was 1",
+      "width 4097 accepted",
+      "negative timestamp accepted",
+      "depth 1.2 accepted"
+    ],
+    "red2": [
+      "identical duplicate rejected",
+      "motion 32769 accepted",
+      "weight 17 accepted"
+    ]
+  },
+  "validation": "VK_LAYER_KHRONOS_validation 1.4.309.0-1; VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT",
+  "validation_input": {
+    "run": "run-9411e95e",
+    "seed": 449,
+    "input_sha256": "eb5271d16e84c7dbc166704445887818cdab19c34fca7fba3eadfe3c04799641",
+    "model_sha256": "b7347c48d1d8d88c2609f0885869751cddda43df469d20a78b7cb1a0adc25b71",
+    "mode": 2,
+    "sizes_hw": [
+      [
+        1,
+        1,
+        2
+      ],
+      [
+        7,
+        3,
+        5
+      ],
+      [
+        19,
+        27,
+        101
+      ],
+      [
+        32,
+        32,
+        9
+      ],
+      [
+        1,
+        1,
+        2
+      ]
+    ],
+    "fp16_repeat": 2,
+    "fp32_debug": 1,
+    "fp16_debug": 2
+  },
+  "validation_runs": {
+    "validation.json": {
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "type": "CPU",
+      "driver": 1,
+      "api": 4210993,
+      "precision": "fp32",
+      "init_ms": 149.605873,
+      "compile_ms": 45.089354,
+      "slot_alloc_ms": 2.804448,
+      "wall_ms": 591.369548,
+      "peak_alloc_bytes": 566512,
+      "live_alloc_bytes": 0,
+      "heap_start": 1161285632,
+      "heap_peak": 1177079808,
+      "heap_end": 1176997888,
+      "frames": 119,
+      "log_errors": 0
+    },
+    "validation-half.json": {
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "type": "CPU",
+      "driver": 1,
+      "api": 4210993,
+      "precision": "fp16",
+      "init_ms": 70.192345,
+      "compile_ms": 84.165343,
+      "slot_alloc_ms": 6.912957,
+      "wall_ms": 615.904539,
+      "peak_alloc_bytes": 308488,
+      "live_alloc_bytes": 0,
+      "heap_start": 1193885696,
+      "heap_peak": 1210585088,
+      "heap_end": 1210572800,
+      "frames": 238,
+      "log_errors": 0
+    }
+  }
+}

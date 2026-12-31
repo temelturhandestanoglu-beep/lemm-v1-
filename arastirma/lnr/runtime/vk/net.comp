@@ -1,0 +1,56 @@
+#version 450
+#ifdef HALF
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+#define V float16_t
+#else
+#define V float
+#endif
+layout(local_size_x=8,local_size_y=8) in;
+layout(push_constant) uniform Params { int w,h,flags,mode,debug; float exposure; } p;
+layout(binding=0,std430) readonly buffer Model { float m[]; };
+layout(binding=1,std430) readonly buffer Image { vec4 src[]; };
+layout(binding=5,std430) writeonly buffer Delta { float delta[]; };
+shared vec3 tile[64];
+
+vec3 at(ivec2 q) {
+    q=clamp(q, ivec2(0),ivec2(p.w-1,p.h-1));
+    return src[q.y*p.w+q.x].rgb;
+}
+
+void main() {
+    ivec2 q=ivec2(gl_GlobalInvocationID.xy);
+    vec3 c=at(q);
+    int i=int(gl_LocalInvocationIndex);
+    tile[i]=c; // Include replicated edge samples in partial groups.
+    barrier();
+    if ((i & 27)==0) {
+        vec3 sum=vec3(0);
+        for(int y=0;y<4;y++) for(int x=0;x<4;x++) sum+=tile[i+8*y+x];
+        tile[i]=sum/16.0;
+    }
+    barrier();
+    if(q.x>=p.w || q.y>=p.h) return;
+
+    vec3 detail=c-0.25*(at(q+ivec2(-1,0))+at(q+ivec2(1,0))+
+                        at(q+ivec2(0,-1))+at(q+ivec2(0,1)));
+    vec3 mean=tile[i & 36];
+    V f[9], a[12], b[12];
+    for(int j=0;j<3;j++) {
+        f[j]=V(c[j]); f[j+3]=V(detail[j]); f[j+6]=V(mean[j]);
+    }
+    for(int k=0;k<12;k++) {
+        V s=V(m[108+k]);
+        for(int j=0;j<9;j++) s+=V(m[9*k+j])*f[j];
+        a[k]=max(s,V(0));
+    }
+    for(int k=0;k<12;k++) {
+        V s=V(m[264+k]);
+        for(int j=0;j<12;j++) s+=V(m[120+12*k+j])*a[j];
+        b[k]=max(s,V(0));
+    }
+    for(int k=0;k<3;k++) {
+        V s=V(m[312+k]);
+        for(int j=0;j<12;j++) s+=V(m[276+12*k+j])*b[j];
+        delta[3*(q.y*p.w+q.x)+k]=float(s);
+    }
+}
