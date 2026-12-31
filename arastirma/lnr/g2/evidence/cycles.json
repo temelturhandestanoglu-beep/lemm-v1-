@@ -1,0 +1,25 @@
+{
+  "blender": "4.3.2",
+  "engine": "CYCLES",
+  "device": "CPU",
+  "samples": 16,
+  "seed": 62000,
+  "resolution": [
+    40,
+    40
+  ],
+  "images": {
+    "x": {
+      "sha256": "d48a1cb34daf6b3eacdd39baa987ebc8538c47a1a077e4b3df7a20c23783a06a",
+      "bounces": 0,
+      "light_size": 0.15,
+      "roughness": 0.8
+    },
+    "t": {
+      "sha256": "857f49c73fa26fbf3486d8f0f0010624f9ada3750ce55c6557aa46cc51f2891f",
+      "bounces": 4,
+      "light_size": 2.0,
+      "roughness": 0.28
+    }
+  }
+}

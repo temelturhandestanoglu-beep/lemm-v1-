@@ -1,0 +1,28 @@
+G2-ray2-phase-controls-01
+İlk testler, uygulamalar yazılmadan önce
+python -m unittest discover -s tests -p test_scene2.py
+ModuleNotFoundError: No module named 'scene2'
+python -m unittest discover -s tests -p test_phase2.py
+ModuleNotFoundError: No module named 'phase2'
+
+Cycles ilk koşu cycles1
+X kaydedildi. Doğrulamada Blender görüntü dizisine doğrudan adımlı dilim uygulanamadı.
+TypeError: slice indices must be integers or None or have an __index__ method
+Düzeltme, önce tam dilimi almak, sonra her dördüncü değeri okumak.
+cycles2 aynı tohum ve sahnede X ve T doğrulandı. Kimlikler cycles.json dosyasında.
+
+Son kontrol
+python -m unittest discover -s tests -p 'test_*2.py' -v
+test_first_difference (test_phase2.Phase.test_first_difference) ... ok
+test_identity (test_phase2.Phase.test_identity) ... ok
+test_invalid (test_phase2.Phase.test_invalid) ... ok
+test_old_peaks_and_signs (test_phase2.Phase.test_old_peaks_and_signs) ... ok
+test_context (test_scene2.PhysicalScene.test_context) ... ok
+test_exact_transfer (test_scene2.PhysicalScene.test_exact_transfer) ... ok
+test_partition (test_scene2.PhysicalScene.test_partition) ... ok
+test_reprojection (test_scene2.PhysicalScene.test_reprojection) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.392s
+
+OK
