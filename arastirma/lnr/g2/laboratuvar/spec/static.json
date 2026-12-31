@@ -1,0 +1,47 @@
+{
+  "A": {
+    "source": "02789649ad631a11a98dbce42d2f19e26defec18568c3d855192aeefdfecc7bc",
+    "optimized": "3149d3e368259654e375c7e4e4e59d91258c56f213c12c36e4afd1bdcff1b04a",
+    "fixed": null,
+    "bindings": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "conditional": 10,
+    "stores": 10
+  },
+  "B5": {
+    "source": "9d3e0e08a3d9d811011fc82c41302f1cfe9d8b3b6c486b85495f061ccf490aa6",
+    "optimized": "ea93c2535ef2d353284eca22c41169577c0d347917095112aa9c65c1ec3781bf",
+    "fixed": 5,
+    "bindings": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "conditional": 4,
+    "stores": 6
+  },
+  "B6": {
+    "source": "9d3e0e08a3d9d811011fc82c41302f1cfe9d8b3b6c486b85495f061ccf490aa6",
+    "optimized": "654a6069c4409ee4d6ea0708aa3804c34bae9d2f395c43124b825348c3afbaab",
+    "fixed": 6,
+    "bindings": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "conditional": 5,
+    "stores": 10
+  }
+}
