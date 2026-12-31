@@ -1,0 +1,2244 @@
+{
+  "1920-1-off": {
+    "counts": {
+      "present": 1333,
+      "transition": 34,
+      "on": 0,
+      "off": 1299,
+      "missed": 0,
+      "toggles": 0,
+      "reentries": 10,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      1920,
+      1080
+    ],
+    "tick": 12146,
+    "inputs": 137,
+    "x_range": 3.491543949,
+    "z_range": 2.3259736304,
+    "init_ms": 891.616,
+    "errors": 0,
+    "rss_KiB": [
+      140196,
+      140576,
+      142488,
+      140700
+    ],
+    "minute_rss_KiB": [
+      141496,
+      142488
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 136.22353879699997,
+      "frames": 1299,
+      "unique": 1289,
+      "fps": 9.46238815540437,
+      "swaps_per_s": 9.535796907579732,
+      "frame_ms": {
+        "n": 1299,
+        "p50": 91.366182,
+        "p95": 192.9142800999999,
+        "p99": 291.06271913999996,
+        "max": 443.006134
+      },
+      "over": 1299,
+      "clusters": 1,
+      "longest": 1299,
+      "stage_ms": {
+        "cpu": {
+          "n": 1299,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "warmup": {
+      "seconds": 15.655715268,
+      "frames": 120,
+      "unique": 118,
+      "fps": 7.537183576734426,
+      "swaps_per_s": 7.664932450916365,
+      "frame_ms": {
+        "n": 120,
+        "p50": 107.44652149999999,
+        "p95": 267.7558765,
+        "p99": 348.66920481000005,
+        "max": 443.006134
+      },
+      "over": 120,
+      "clusters": 1,
+      "longest": 120,
+      "stage_ms": {
+        "cpu": {
+          "n": 120,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "steady": {
+      "seconds": 120.567823529,
+      "frames": 1179,
+      "unique": 1171,
+      "fps": 9.712375704603652,
+      "swaps_per_s": 9.77872839942588,
+      "frame_ms": {
+        "n": 1179,
+        "p50": 89.637554,
+        "p95": 184.86290619999997,
+        "p99": 271.7093077200001,
+        "max": 405.836668
+      },
+      "over": 1179,
+      "clusters": 1,
+      "longest": 1179,
+      "stage_ms": {
+        "cpu": {
+          "n": 1179,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "trace_sha": "71dcf1b004602f60c58d62cfe1b59a25e35f6080236602fb24c94bb5f5bb4101",
+    "run": {
+      "route": 1,
+      "level": "map-easy/easy",
+      "seconds": 130,
+      "minimum": 1200,
+      "width": 1920,
+      "height": 1080,
+      "key": "F3",
+      "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+      "capture": false,
+      "utc": "20261231T110247Z"
+    },
+    "wall_to_last_present": 142.4717174,
+    "sizes": [
+      [
+        1920,
+        1080
+      ]
+    ],
+    "play_ranges": {
+      "off": {
+        "seconds": 136.22353879699997,
+        "frames": 1299,
+        "unique": 1289
+      },
+      "on": {
+        "seconds": 0.0,
+        "frames": 0,
+        "unique": 0
+      }
+    },
+    "sufficient": true,
+    "speed_ok": false
+  },
+  "1920-1-on": {
+    "counts": {
+      "present": 1197,
+      "transition": 57,
+      "on": 1139,
+      "off": 1,
+      "missed": 0,
+      "toggles": 1,
+      "reentries": 17,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      1920,
+      1080
+    ],
+    "tick": 20427,
+    "inputs": 233,
+    "x_range": 3.4897565842000002,
+    "z_range": 3.6101427078,
+    "init_ms": 643.55,
+    "errors": 0,
+    "rss_KiB": [
+      139916,
+      139916,
+      142276,
+      140156
+    ],
+    "minute_rss_KiB": [
+      139916,
+      139916,
+      140940
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 230.517537568,
+      "frames": 1140,
+      "unique": 1123,
+      "fps": 4.8716466948582084,
+      "swaps_per_s": 4.945393795314655,
+      "frame_ms": {
+        "n": 1140,
+        "p50": 182.9312625,
+        "p95": 337.76426355,
+        "p99": 454.10382556999946,
+        "max": 799.826365
+      },
+      "over": 1140,
+      "clusters": 1,
+      "longest": 1140,
+      "stage_ms": {
+        "cpu": {
+          "n": 1140,
+          "p50": 104.74093500000001,
+          "p95": 202.60953099999998,
+          "p99": 302.6697728099996,
+          "max": 620.787865
+        },
+        "copy": {
+          "n": 1139,
+          "p50": 13.788737,
+          "p95": 40.43955289999998,
+          "p99": 80.15501927999978,
+          "max": 225.963426
+        },
+        "features": {
+          "n": 1139,
+          "p50": 3e-05,
+          "p95": 4.1e-05,
+          "p99": 0.0003639199999999764,
+          "max": 0.080397
+        },
+        "compose": {
+          "n": 1139,
+          "p50": 3e-05,
+          "p95": 0.000161,
+          "p99": 0.01587143999999991,
+          "max": 4.574172
+        }
+      }
+    },
+    "warmup": {
+      "seconds": 26.534123279,
+      "frames": 120,
+      "unique": 118,
+      "fps": 4.447103782524037,
+      "swaps_per_s": 4.522478422905801,
+      "frame_ms": {
+        "n": 120,
+        "p50": 195.5396385,
+        "p95": 354.44036019999993,
+        "p99": 638.2251317500002,
+        "max": 666.07943
+      },
+      "over": 120,
+      "clusters": 1,
+      "longest": 120,
+      "stage_ms": {
+        "cpu": {
+          "n": 120,
+          "p50": 111.8930125,
+          "p95": 201.61252389999993,
+          "p99": 349.76675632000024,
+          "max": 414.071994
+        },
+        "copy": {
+          "n": 119,
+          "p50": 15.115431,
+          "p95": 41.630096499999965,
+          "p99": 63.38063827999987,
+          "max": 85.63861
+        },
+        "features": {
+          "n": 119,
+          "p50": 3e-05,
+          "p95": 5e-05,
+          "p99": 0.00017099999999999966,
+          "max": 0.00023
+        },
+        "compose": {
+          "n": 119,
+          "p50": 3e-05,
+          "p95": 5.0999999999999945e-05,
+          "p99": 0.11277893999999954,
+          "max": 0.140583
+        }
+      }
+    },
+    "steady": {
+      "seconds": 203.983414289,
+      "frames": 1020,
+      "unique": 1005,
+      "fps": 4.926871155201542,
+      "swaps_per_s": 5.000406545577683,
+      "frame_ms": {
+        "n": 1020,
+        "p50": 181.4123515,
+        "p95": 326.22621194999965,
+        "p99": 440.85497936999997,
+        "max": 799.826365
+      },
+      "over": 1020,
+      "clusters": 1,
+      "longest": 1020,
+      "stage_ms": {
+        "cpu": {
+          "n": 1020,
+          "p50": 103.4904935,
+          "p95": 202.60953099999998,
+          "p99": 299.4728135299999,
+          "max": 620.787865
+        },
+        "copy": {
+          "n": 1020,
+          "p50": 13.629982,
+          "p95": 40.35007029999999,
+          "p99": 80.53445763999989,
+          "max": 225.963426
+        },
+        "features": {
+          "n": 1020,
+          "p50": 3e-05,
+          "p95": 4.1e-05,
+          "p99": 0.0006201499999999883,
+          "max": 0.080397
+        },
+        "compose": {
+          "n": 1020,
+          "p50": 3e-05,
+          "p95": 0.000161,
+          "p99": 0.001025349999999998,
+          "max": 4.574172
+        }
+      }
+    },
+    "trace_sha": "45268202b7e552b182160a53761e881d82083e33b0af15e869ec046ca2633efb",
+    "run": {
+      "route": 2,
+      "level": "map-easy/easy",
+      "seconds": 130,
+      "minimum": 1200,
+      "width": 1920,
+      "height": 1080,
+      "key": "F3",
+      "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+      "capture": false,
+      "utc": "20261231T110511Z"
+    },
+    "wall_to_last_present": 238.9987439,
+    "sizes": [
+      [
+        1920,
+        1080
+      ]
+    ],
+    "play_ranges": {
+      "off": {
+        "seconds": 0.287536864,
+        "frames": 1,
+        "unique": 0
+      },
+      "on": {
+        "seconds": 230.23000070400002,
+        "frames": 1139,
+        "unique": 1123
+      }
+    },
+    "sufficient": true,
+    "speed_ok": false
+  },
+  "2560-1-off": {
+    "counts": {
+      "present": 1171,
+      "transition": 35,
+      "on": 0,
+      "off": 1136,
+      "missed": 0,
+      "toggles": 0,
+      "reentries": 12,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      2560,
+      1440
+    ],
+    "tick": 15191,
+    "inputs": 167,
+    "x_range": 4.48223567,
+    "z_range": 6.598785162,
+    "init_ms": 455.731,
+    "errors": 0,
+    "rss_KiB": [
+      166996,
+      167424,
+      169620,
+      169620
+    ],
+    "minute_rss_KiB": [
+      167424,
+      168600
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 170.994125917,
+      "frames": 1136,
+      "unique": 1124,
+      "fps": 6.573325217882549,
+      "swaps_per_s": 6.6435030671837865,
+      "frame_ms": {
+        "n": 1136,
+        "p50": 133.801765,
+        "p95": 270.52871700000003,
+        "p99": 366.31212110000064,
+        "max": 649.414642
+      },
+      "over": 1136,
+      "clusters": 1,
+      "longest": 1136,
+      "stage_ms": {
+        "cpu": {
+          "n": 1136,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "warmup": {
+      "seconds": 14.178293668,
+      "frames": 120,
+      "unique": 119,
+      "fps": 8.393111525724676,
+      "swaps_per_s": 8.463641874680347,
+      "frame_ms": {
+        "n": 120,
+        "p50": 112.7664375,
+        "p95": 156.8742288,
+        "p99": 192.96674065000005,
+        "max": 225.053359
+      },
+      "over": 120,
+      "clusters": 1,
+      "longest": 120,
+      "stage_ms": {
+        "cpu": {
+          "n": 120,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "steady": {
+      "seconds": 156.815832249,
+      "frames": 1016,
+      "unique": 1005,
+      "fps": 6.408791673561447,
+      "swaps_per_s": 6.478937652078041,
+      "frame_ms": {
+        "n": 1016,
+        "p50": 136.4378575,
+        "p95": 275.86103125,
+        "p99": 378.42330520000024,
+        "max": 649.414642
+      },
+      "over": 1016,
+      "clusters": 1,
+      "longest": 1016,
+      "stage_ms": {
+        "cpu": {
+          "n": 1016,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "trace_sha": "5557d5c36ad946801b74133b3cb3bcddf83b97e035caa61500e88165ab280361",
+    "run": {
+      "route": 1,
+      "level": "map-easy/easy",
+      "seconds": 130,
+      "minimum": 1200,
+      "width": 2560,
+      "height": 1440,
+      "key": "F3",
+      "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+      "capture": false,
+      "utc": "20261231T110911Z"
+    },
+    "wall_to_last_present": 178.503579,
+    "sizes": [
+      [
+        2560,
+        1440
+      ]
+    ],
+    "play_ranges": {
+      "off": {
+        "seconds": 170.994125917,
+        "frames": 1136,
+        "unique": 1124
+      },
+      "on": {
+        "seconds": 0.0,
+        "frames": 0,
+        "unique": 0
+      }
+    },
+    "sufficient": true,
+    "speed_ok": false
+  },
+  "2560-1-on": {
+    "counts": {
+      "present": 1274,
+      "transition": 84,
+      "on": 1189,
+      "off": 1,
+      "missed": 0,
+      "toggles": 1,
+      "reentries": 39,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      2560,
+      1440
+    ],
+    "tick": 45958,
+    "inputs": 512,
+    "x_range": 7.407092809,
+    "z_range": 11.2731410833,
+    "init_ms": 502.582,
+    "errors": 0,
+    "rss_KiB": [
+      167860,
+      168256,
+      168944,
+      166544
+    ],
+    "minute_rss_KiB": [
+      168256,
+      168256,
+      168124,
+      168124,
+      168256,
+      168456,
+      168944,
+      168476,
+      168476
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 570.795138208,
+      "frames": 1190,
+      "unique": 1122,
+      "fps": 1.9656789711322642,
+      "swaps_per_s": 2.084811029988765,
+      "frame_ms": {
+        "n": 1190,
+        "p50": 442.9349495,
+        "p95": 931.2987801999998,
+        "p99": 1132.647387709998,
+        "max": 1894.968484
+      },
+      "over": 1190,
+      "clusters": 1,
+      "longest": 1190,
+      "stage_ms": {
+        "cpu": {
+          "n": 1190,
+          "p50": 252.819438,
+          "p95": 556.2466879499999,
+          "p99": 733.9923498699983,
+          "max": 1450.03505
+        },
+        "copy": {
+          "n": 1189,
+          "p50": 36.122088,
+          "p95": 100.52332899999999,
+          "p99": 181.0379029199992,
+          "max": 381.435519
+        },
+        "features": {
+          "n": 1189,
+          "p50": 3e-05,
+          "p95": 0.00015,
+          "p99": 0.0389210399999985,
+          "max": 23.551724
+        },
+        "compose": {
+          "n": 1189,
+          "p50": 3e-05,
+          "p95": 0.00015,
+          "p99": 0.003534399999999973,
+          "max": 4.85095
+        }
+      }
+    },
+    "warmup": {
+      "seconds": 32.510935595,
+      "frames": 120,
+      "unique": 117,
+      "fps": 3.5987890800040203,
+      "swaps_per_s": 3.691065723081046,
+      "frame_ms": {
+        "n": 120,
+        "p50": 257.368437,
+        "p95": 378.49706259999994,
+        "p99": 438.57248224,
+        "max": 442.694763
+      },
+      "over": 120,
+      "clusters": 1,
+      "longest": 120,
+      "stage_ms": {
+        "cpu": {
+          "n": 120,
+          "p50": 143.21263599999997,
+          "p95": 225.0940634,
+          "p99": 278.4354093900001,
+          "max": 307.070003
+        },
+        "copy": {
+          "n": 119,
+          "p50": 22.303199,
+          "p95": 34.834229999999984,
+          "p99": 55.59095193999997,
+          "max": 57.02791
+        },
+        "features": {
+          "n": 119,
+          "p50": 3e-05,
+          "p95": 5e-05,
+          "p99": 0.00010082,
+          "max": 0.00014
+        },
+        "compose": {
+          "n": 119,
+          "p50": 3e-05,
+          "p95": 4e-05,
+          "p99": 4.819999999999993e-05,
+          "max": 0.097698
+        }
+      }
+    },
+    "steady": {
+      "seconds": 538.284202613,
+      "frames": 1070,
+      "unique": 1005,
+      "fps": 1.8670434597958019,
+      "swaps_per_s": 1.9877975144094606,
+      "frame_ms": {
+        "n": 1070,
+        "p50": 480.01912000000004,
+        "p95": 947.4491723499999,
+        "p99": 1158.2004300499987,
+        "max": 1894.968484
+      },
+      "over": 1070,
+      "clusters": 1,
+      "longest": 1070,
+      "stage_ms": {
+        "cpu": {
+          "n": 1070,
+          "p50": 275.9028585,
+          "p95": 560.2715777499999,
+          "p99": 755.717897899999,
+          "max": 1450.03505
+        },
+        "copy": {
+          "n": 1070,
+          "p50": 40.1325985,
+          "p95": 104.61977039999994,
+          "p99": 187.83853533999994,
+          "max": 381.435519
+        },
+        "features": {
+          "n": 1070,
+          "p50": 3e-05,
+          "p95": 0.00015,
+          "p99": 0.05666496999999901,
+          "max": 23.551724
+        },
+        "compose": {
+          "n": 1070,
+          "p50": 3e-05,
+          "p95": 0.00015,
+          "p99": 0.0035809499999999864,
+          "max": 4.85095
+        }
+      }
+    },
+    "trace_sha": "e96b8f664d6f18ed6aba3cdae7ae8978d2e152fb513e09ea2486f0405b4030bf",
+    "run": {
+      "route": 2,
+      "level": "map-easy/easy",
+      "seconds": 130,
+      "minimum": 1200,
+      "width": 2560,
+      "height": 1440,
+      "key": "F3",
+      "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+      "capture": false,
+      "utc": "20261231T111211Z"
+    },
+    "wall_to_last_present": 597.1751571,
+    "sizes": [
+      [
+        2560,
+        1440
+      ]
+    ],
+    "play_ranges": {
+      "off": {
+        "seconds": 0.19185627500000002,
+        "frames": 1,
+        "unique": 0
+      },
+      "on": {
+        "seconds": 570.6032819330001,
+        "frames": 1189,
+        "unique": 1122
+      }
+    },
+    "sufficient": true,
+    "speed_ok": false
+  },
+  "1920-2-on": {
+    "counts": {
+      "present": 1214,
+      "transition": 67,
+      "on": 1146,
+      "off": 1,
+      "missed": 0,
+      "toggles": 1,
+      "reentries": 25,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      1920,
+      1080
+    ],
+    "tick": 30763,
+    "inputs": 346,
+    "x_range": 6.527066946,
+    "z_range": 13.3875307397,
+    "init_ms": 1501.71,
+    "errors": 0,
+    "rss_KiB": [
+      140436,
+      140440,
+      141776,
+      140680
+    ],
+    "minute_rss_KiB": [
+      140440,
+      141776,
+      140440,
+      140440,
+      141772,
+      140680
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 353.40665766899997,
+      "frames": 1147,
+      "unique": 1120,
+      "fps": 3.1691536525862225,
+      "swaps_per_s": 3.2455528924253545,
+      "frame_ms": {
+        "n": 1147,
+        "p50": 278.675261,
+        "p95": 550.0194006000002,
+        "p99": 717.8949025199996,
+        "max": 1110.321122
+      },
+      "over": 1147,
+      "clusters": 1,
+      "longest": 1147,
+      "stage_ms": {
+        "cpu": {
+          "n": 1147,
+          "p50": 159.929542,
+          "p95": 350.7998159,
+          "p99": 466.42697519999996,
+          "max": 643.326366
+        },
+        "copy": {
+          "n": 1146,
+          "p50": 23.042333499999998,
+          "p95": 68.53968925000001,
+          "p99": 145.67450994999876,
+          "max": 277.688946
+        },
+        "features": {
+          "n": 1146,
+          "p50": 3e-05,
+          "p95": 0.0001575,
+          "p99": 0.06097004999999968,
+          "max": 3.357489
+        },
+        "compose": {
+          "n": 1146,
+          "p50": 3e-05,
+          "p95": 0.00017,
+          "p99": 0.01768109999999912,
+          "max": 0.183111
+        }
+      }
+    },
+    "warmup": {
+      "seconds": 51.75026097800001,
+      "frames": 120,
+      "unique": 115,
+      "fps": 2.2222110154939823,
+      "swaps_per_s": 2.318828885732851,
+      "frame_ms": {
+        "n": 120,
+        "p50": 411.3206705,
+        "p95": 693.0394192499999,
+        "p99": 932.2394695900002,
+        "max": 1110.321122
+      },
+      "over": 120,
+      "clusters": 1,
+      "longest": 120,
+      "stage_ms": {
+        "cpu": {
+          "n": 120,
+          "p50": 235.8811015,
+          "p95": 456.2864055999999,
+          "p99": 556.99489082,
+          "max": 642.15031
+        },
+        "copy": {
+          "n": 119,
+          "p50": 36.829537,
+          "p95": 97.42066279999999,
+          "p99": 168.9505581799999,
+          "max": 277.688946
+        },
+        "features": {
+          "n": 119,
+          "p50": 3e-05,
+          "p95": 0.00031589999999999976,
+          "p99": 0.08963383999999973,
+          "max": 0.548902
+        },
+        "compose": {
+          "n": 119,
+          "p50": 3e-05,
+          "p95": 0.0002510999999999999,
+          "p99": 0.0026421599999999898,
+          "max": 0.105048
+        }
+      }
+    },
+    "steady": {
+      "seconds": 301.656396691,
+      "frames": 1027,
+      "unique": 1005,
+      "fps": 3.3316051342662756,
+      "swaps_per_s": 3.404535793921856,
+      "frame_ms": {
+        "n": 1027,
+        "p50": 267.908915,
+        "p95": 525.1321853000001,
+        "p99": 672.2545756000001,
+        "max": 1062.912159
+      },
+      "over": 1027,
+      "clusters": 1,
+      "longest": 1027,
+      "stage_ms": {
+        "cpu": {
+          "n": 1027,
+          "p50": 152.446223,
+          "p95": 336.08022319999986,
+          "p99": 447.72430994,
+          "max": 643.326366
+        },
+        "copy": {
+          "n": 1027,
+          "p50": 21.825283,
+          "p95": 60.85285159999994,
+          "p99": 110.43572328000002,
+          "max": 273.676126
+        },
+        "features": {
+          "n": 1027,
+          "p50": 3e-05,
+          "p95": 0.00014729999999999938,
+          "p99": 0.04992424000000025,
+          "max": 3.357489
+        },
+        "compose": {
+          "n": 1027,
+          "p50": 3e-05,
+          "p95": 0.000161,
+          "p99": 0.021359880000000178,
+          "max": 0.183111
+        }
+      }
+    },
+    "trace_sha": "42076abdfa6562598b1bb6417811c479ab639136f6e25465810299ddf6fbbd95",
+    "run": {
+      "route": 2,
+      "level": "map-easy/easy",
+      "seconds": 130,
+      "minimum": 1200,
+      "width": 1920,
+      "height": 1080,
+      "key": "F3",
+      "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+      "capture": false,
+      "utc": "20261231T112210Z"
+    },
+    "wall_to_last_present": 369.8987803,
+    "sizes": [
+      [
+        1920,
+        1080
+      ]
+    ],
+    "play_ranges": {
+      "off": {
+        "seconds": 0.281063454,
+        "frames": 1,
+        "unique": 0
+      },
+      "on": {
+        "seconds": 353.125594215,
+        "frames": 1146,
+        "unique": 1120
+      }
+    },
+    "sufficient": true,
+    "speed_ok": false
+  },
+  "1920-2-off": {
+    "counts": {
+      "present": 1167,
+      "transition": 33,
+      "on": 0,
+      "off": 1134,
+      "missed": 0,
+      "toggles": 0,
+      "reentries": 11,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      1920,
+      1080
+    ],
+    "tick": 13881,
+    "inputs": 153,
+    "x_range": 3.4925101401000003,
+    "z_range": 5.247016728,
+    "init_ms": 495.489,
+    "errors": 0,
+    "rss_KiB": [
+      140212,
+      140184,
+      140980,
+      140184
+    ],
+    "minute_rss_KiB": [
+      139952,
+      139952
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 156.391002626,
+      "frames": 1134,
+      "unique": 1123,
+      "fps": 7.180719997592121,
+      "swaps_per_s": 7.25105652472793,
+      "frame_ms": {
+        "n": 1134,
+        "p50": 119.251936,
+        "p95": 253.81472179999952,
+        "p99": 365.6996211800003,
+        "max": 638.659046
+      },
+      "over": 1134,
+      "clusters": 1,
+      "longest": 1134,
+      "stage_ms": {
+        "cpu": {
+          "n": 1134,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "warmup": {
+      "seconds": 16.993877613,
+      "frames": 120,
+      "unique": 118,
+      "fps": 6.9436771693431645,
+      "swaps_per_s": 7.061366612891353,
+      "frame_ms": {
+        "n": 120,
+        "p50": 119.76657900000001,
+        "p95": 261.32499069999994,
+        "p99": 470.05579662000025,
+        "max": 551.923306
+      },
+      "over": 120,
+      "clusters": 1,
+      "longest": 120,
+      "stage_ms": {
+        "cpu": {
+          "n": 120,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "steady": {
+      "seconds": 139.397125013,
+      "frames": 1014,
+      "unique": 1005,
+      "fps": 7.209617844745901,
+      "swaps_per_s": 7.274181586639148,
+      "frame_ms": {
+        "n": 1014,
+        "p50": 118.8777795,
+        "p95": 251.82504534999998,
+        "p99": 346.3094727000001,
+        "max": 638.659046
+      },
+      "over": 1014,
+      "clusters": 1,
+      "longest": 1014,
+      "stage_ms": {
+        "cpu": {
+          "n": 1014,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "trace_sha": "aaa4de5055c94be1aed953a84160fe015c1134176f2d4cb1066861cd1d0af7b1",
+    "run": {
+      "route": 1,
+      "level": "map-easy/easy",
+      "seconds": 130,
+      "minimum": 1200,
+      "width": 1920,
+      "height": 1080,
+      "key": "F3",
+      "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+      "capture": false,
+      "utc": "20261231T112821Z"
+    },
+    "wall_to_last_present": 164.1491385,
+    "sizes": [
+      [
+        1920,
+        1080
+      ]
+    ],
+    "play_ranges": {
+      "off": {
+        "seconds": 156.391002626,
+        "frames": 1134,
+        "unique": 1123
+      },
+      "on": {
+        "seconds": 0.0,
+        "frames": 0,
+        "unique": 0
+      }
+    },
+    "sufficient": true,
+    "speed_ok": false
+  },
+  "2560-2-on": {
+    "counts": {
+      "present": 1244,
+      "transition": 80,
+      "on": 1163,
+      "off": 1,
+      "missed": 0,
+      "toggles": 1,
+      "reentries": 37,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      2560,
+      1440
+    ],
+    "tick": 46126,
+    "inputs": 506,
+    "x_range": 7.434623480000001,
+    "z_range": 13.0552695953,
+    "init_ms": 718.245,
+    "errors": 0,
+    "rss_KiB": [
+      168032,
+      168560,
+      169628,
+      168560
+    ],
+    "minute_rss_KiB": [
+      168944,
+      168172,
+      168436,
+      168692,
+      168436,
+      168932,
+      169628,
+      168304,
+      168560
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 537.935889731,
+      "frames": 1164,
+      "unique": 1121,
+      "fps": 2.083891447660365,
+      "swaps_per_s": 2.163826623618791,
+      "frame_ms": {
+        "n": 1164,
+        "p50": 426.602672,
+        "p95": 715.9891179999998,
+        "p99": 936.4820808499998,
+        "max": 1190.506307
+      },
+      "over": 1164,
+      "clusters": 1,
+      "longest": 1164,
+      "stage_ms": {
+        "cpu": {
+          "n": 1164,
+          "p50": 242.750049,
+          "p95": 441.17646625,
+          "p99": 565.0849480799989,
+          "max": 915.424078
+        },
+        "copy": {
+          "n": 1163,
+          "p50": 39.840752,
+          "p95": 86.83970839999999,
+          "p99": 124.21342081999967,
+          "max": 417.186623
+        },
+        "features": {
+          "n": 1163,
+          "p50": 3e-05,
+          "p95": 0.00014,
+          "p99": 0.04902637999999949,
+          "max": 2.73021
+        },
+        "compose": {
+          "n": 1163,
+          "p50": 4e-05,
+          "p95": 0.00027,
+          "p99": 0.10637789999999799,
+          "max": 2.48286
+        }
+      }
+    },
+    "warmup": {
+      "seconds": 54.647110885,
+      "frames": 120,
+      "unique": 116,
+      "fps": 2.122710571911326,
+      "swaps_per_s": 2.1959074881841305,
+      "frame_ms": {
+        "n": 120,
+        "p50": 416.74953949999997,
+        "p95": 700.58851795,
+        "p99": 848.8749533700003,
+        "max": 978.303703
+      },
+      "over": 120,
+      "clusters": 1,
+      "longest": 120,
+      "stage_ms": {
+        "cpu": {
+          "n": 120,
+          "p50": 245.29623600000002,
+          "p95": 395.58697609999996,
+          "p99": 530.2565018900002,
+          "max": 571.60065
+        },
+        "copy": {
+          "n": 119,
+          "p50": 40.25633,
+          "p95": 75.7103265,
+          "p99": 84.05856175999996,
+          "max": 142.168066
+        },
+        "features": {
+          "n": 119,
+          "p50": 3e-05,
+          "p95": 0.00019189999999999995,
+          "p99": 0.06548689999999946,
+          "max": 2.73021
+        },
+        "compose": {
+          "n": 119,
+          "p50": 3e-05,
+          "p95": 5.199999999999989e-05,
+          "p99": 0.0004105799999999985,
+          "max": 0.427374
+        }
+      }
+    },
+    "steady": {
+      "seconds": 483.288778846,
+      "frames": 1044,
+      "unique": 1005,
+      "fps": 2.0795020368561947,
+      "swaps_per_s": 2.1601991308237483,
+      "frame_ms": {
+        "n": 1044,
+        "p50": 427.276886,
+        "p95": 722.73878965,
+        "p99": 936.8774618499999,
+        "max": 1190.506307
+      },
+      "over": 1044,
+      "clusters": 1,
+      "longest": 1044,
+      "stage_ms": {
+        "cpu": {
+          "n": 1044,
+          "p50": 242.3617565,
+          "p95": 442.33674364999996,
+          "p99": 568.1850160099992,
+          "max": 915.424078
+        },
+        "copy": {
+          "n": 1044,
+          "p50": 39.7668815,
+          "p95": 89.90013914999996,
+          "p99": 124.74170422999983,
+          "max": 417.186623
+        },
+        "features": {
+          "n": 1044,
+          "p50": 3e-05,
+          "p95": 9.9349999999999e-05,
+          "p99": 0.04716796999999997,
+          "max": 2.418308
+        },
+        "compose": {
+          "n": 1044,
+          "p50": 5e-05,
+          "p95": 0.0002808499999999999,
+          "p99": 0.10960884999999893,
+          "max": 2.48286
+        }
+      }
+    },
+    "trace_sha": "657dc72ad927a15b87daad5fa38420c097008da6055e8dddd471306b75f17e1b",
+    "run": {
+      "route": 2,
+      "level": "map-easy/easy",
+      "seconds": 130,
+      "minimum": 1200,
+      "width": 2560,
+      "height": 1440,
+      "key": "F3",
+      "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+      "capture": false,
+      "utc": "20261231T113107Z"
+    },
+    "wall_to_last_present": 561.7204138,
+    "sizes": [
+      [
+        2560,
+        1440
+      ]
+    ],
+    "play_ranges": {
+      "off": {
+        "seconds": 0.295122059,
+        "frames": 1,
+        "unique": 0
+      },
+      "on": {
+        "seconds": 537.640767672,
+        "frames": 1163,
+        "unique": 1121
+      }
+    },
+    "sufficient": true,
+    "speed_ok": false
+  },
+  "2560-2-off": {
+    "counts": {
+      "present": 1182,
+      "transition": 41,
+      "on": 0,
+      "off": 1141,
+      "missed": 0,
+      "toggles": 0,
+      "reentries": 18,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      2560,
+      1440
+    ],
+    "tick": 22664,
+    "inputs": 250,
+    "x_range": 4.44938767,
+    "z_range": 9.6485482456,
+    "init_ms": 986.548,
+    "errors": 0,
+    "rss_KiB": [
+      167956,
+      168052,
+      169108,
+      167136
+    ],
+    "minute_rss_KiB": [
+      168344,
+      168344,
+      166644,
+      166644
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 256.472310449,
+      "frames": 1141,
+      "unique": 1123,
+      "fps": 4.378640321966884,
+      "swaps_per_s": 4.44882333692272,
+      "frame_ms": {
+        "n": 1141,
+        "p50": 200.121311,
+        "p95": 414.132291,
+        "p99": 553.6732383999997,
+        "max": 759.345158
+      },
+      "over": 1141,
+      "clusters": 1,
+      "longest": 1141,
+      "stage_ms": {
+        "cpu": {
+          "n": 1141,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "warmup": {
+      "seconds": 26.382098019999997,
+      "frames": 120,
+      "unique": 118,
+      "fps": 4.47272995159617,
+      "swaps_per_s": 4.548538933826613,
+      "frame_ms": {
+        "n": 120,
+        "p50": 195.10569049999998,
+        "p95": 396.28689814999984,
+        "p99": 516.72167175,
+        "max": 554.934582
+      },
+      "over": 120,
+      "clusters": 1,
+      "longest": 120,
+      "stage_ms": {
+        "cpu": {
+          "n": 120,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "steady": {
+      "seconds": 230.090212429,
+      "frames": 1021,
+      "unique": 1005,
+      "fps": 4.367852023736636,
+      "swaps_per_s": 4.43738996640309,
+      "frame_ms": {
+        "n": 1021,
+        "p50": 201.381489,
+        "p95": 414.132291,
+        "p99": 557.2551685999997,
+        "max": 759.345158
+      },
+      "over": 1021,
+      "clusters": 1,
+      "longest": 1021,
+      "stage_ms": {
+        "cpu": {
+          "n": 1021,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "trace_sha": "c74a02a8cd98325dbdd094ab6e52dee73ace504dd884ab70b8fe7280fba3b3dc",
+    "run": {
+      "route": 1,
+      "level": "map-easy/easy",
+      "seconds": 130,
+      "minimum": 1200,
+      "width": 2560,
+      "height": 1440,
+      "key": "F3",
+      "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+      "capture": false,
+      "utc": "20261231T114030Z"
+    },
+    "wall_to_last_present": 270.4732976,
+    "sizes": [
+      [
+        2560,
+        1440
+      ]
+    ],
+    "play_ranges": {
+      "off": {
+        "seconds": 256.472310449,
+        "frames": 1141,
+        "unique": 1123
+      },
+      "on": {
+        "seconds": 0.0,
+        "frames": 0,
+        "unique": 0
+      }
+    },
+    "sufficient": true,
+    "speed_ok": false
+  },
+  "1920-3-off": {
+    "counts": {
+      "present": 1170,
+      "transition": 34,
+      "on": 0,
+      "off": 1136,
+      "missed": 0,
+      "toggles": 0,
+      "reentries": 12,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      1920,
+      1080
+    ],
+    "tick": 15259,
+    "inputs": 168,
+    "x_range": 4.7274187209,
+    "z_range": 8.1543017032,
+    "init_ms": 507.715,
+    "errors": 0,
+    "rss_KiB": [
+      139360,
+      140872,
+      142492,
+      140892
+    ],
+    "minute_rss_KiB": [
+      141004,
+      140872,
+      140892
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 171.830048154,
+      "frames": 1136,
+      "unique": 1124,
+      "fps": 6.541347174579341,
+      "swaps_per_s": 6.611183621283035,
+      "frame_ms": {
+        "n": 1136,
+        "p50": 123.0316125,
+        "p95": 309.07976975,
+        "p99": 477.8131106500015,
+        "max": 783.808837
+      },
+      "over": 1136,
+      "clusters": 1,
+      "longest": 1136,
+      "stage_ms": {
+        "cpu": {
+          "n": 1136,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "warmup": {
+      "seconds": 14.207365032,
+      "frames": 120,
+      "unique": 119,
+      "fps": 8.375937391062312,
+      "swaps_per_s": 8.446323419558635,
+      "frame_ms": {
+        "n": 120,
+        "p50": 92.19785300000001,
+        "p95": 247.7268819999999,
+        "p99": 497.37633482,
+        "max": 540.594751
+      },
+      "over": 120,
+      "clusters": 1,
+      "longest": 120,
+      "stage_ms": {
+        "cpu": {
+          "n": 120,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "steady": {
+      "seconds": 157.622683122,
+      "frames": 1016,
+      "unique": 1006,
+      "fps": 6.382330132150813,
+      "swaps_per_s": 6.445772777599628,
+      "frame_ms": {
+        "n": 1016,
+        "p50": 127.109863,
+        "p95": 314.43142,
+        "p99": 465.2572009500001,
+        "max": 783.808837
+      },
+      "over": 1016,
+      "clusters": 1,
+      "longest": 1016,
+      "stage_ms": {
+        "cpu": {
+          "n": 1016,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "trace_sha": "cb57a418338b9f005b39f5c2cc7abd0101a4abcdb7a3a75c34bb34ccb6b3e39d",
+    "run": {
+      "route": 1,
+      "level": "map-easy/easy",
+      "seconds": 130,
+      "minimum": 1200,
+      "width": 1920,
+      "height": 1080,
+      "key": "F3",
+      "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+      "capture": false,
+      "utc": "20261231T114502Z"
+    },
+    "wall_to_last_present": 180.4062931,
+    "sizes": [
+      [
+        1920,
+        1080
+      ]
+    ],
+    "play_ranges": {
+      "off": {
+        "seconds": 171.830048154,
+        "frames": 1136,
+        "unique": 1124
+      },
+      "on": {
+        "seconds": 0.0,
+        "frames": 0,
+        "unique": 0
+      }
+    },
+    "sufficient": true,
+    "speed_ok": false
+  },
+  "1920-3-on": {
+    "counts": {
+      "present": 1203,
+      "transition": 59,
+      "on": 1143,
+      "off": 1,
+      "missed": 0,
+      "toggles": 1,
+      "reentries": 22,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      1920,
+      1080
+    ],
+    "tick": 27073,
+    "inputs": 300,
+    "x_range": 7.424720049,
+    "z_range": 12.8618717163,
+    "init_ms": 514.92,
+    "errors": 0,
+    "rss_KiB": [
+      139128,
+      141292,
+      142068,
+      141552
+    ],
+    "minute_rss_KiB": [
+      141292,
+      139984,
+      140056,
+      142068,
+      141252
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 309.452966572,
+      "frames": 1144,
+      "unique": 1122,
+      "fps": 3.6257529292062736,
+      "swaps_per_s": 3.696846123896593,
+      "frame_ms": {
+        "n": 1144,
+        "p50": 232.4501585,
+        "p95": 521.3396022999993,
+        "p99": 763.5506383799997,
+        "max": 1352.205868
+      },
+      "over": 1144,
+      "clusters": 1,
+      "longest": 1144,
+      "stage_ms": {
+        "cpu": {
+          "n": 1144,
+          "p50": 133.8792805,
+          "p95": 304.6230180999999,
+          "p99": 454.75747737999853,
+          "max": 1078.748079
+        },
+        "copy": {
+          "n": 1143,
+          "p50": 18.481385,
+          "p95": 59.25632779999984,
+          "p99": 141.35439189999985,
+          "max": 687.262223
+        },
+        "features": {
+          "n": 1143,
+          "p50": 3e-05,
+          "p95": 6e-05,
+          "p99": 0.04378579999999951,
+          "max": 3.820148
+        },
+        "compose": {
+          "n": 1143,
+          "p50": 3e-05,
+          "p95": 0.00018,
+          "p99": 0.05936431999999903,
+          "max": 1.248981
+        }
+      }
+    },
+    "warmup": {
+      "seconds": 30.817441120999998,
+      "frames": 120,
+      "unique": 117,
+      "fps": 3.796551424909592,
+      "swaps_per_s": 3.8938988973431714,
+      "frame_ms": {
+        "n": 120,
+        "p50": 221.5022285,
+        "p95": 538.94117235,
+        "p99": 607.57042593,
+        "max": 634.595135
+      },
+      "over": 120,
+      "clusters": 1,
+      "longest": 120,
+      "stage_ms": {
+        "cpu": {
+          "n": 120,
+          "p50": 126.609019,
+          "p95": 332.15895069999993,
+          "p99": 392.81933297,
+          "max": 401.071525
+        },
+        "copy": {
+          "n": 119,
+          "p50": 18.321334,
+          "p95": 64.78352939999996,
+          "p99": 153.2169306599996,
+          "max": 188.150702
+        },
+        "features": {
+          "n": 119,
+          "p50": 3e-05,
+          "p95": 0.00013199999999999987,
+          "p99": 0.06847353999999943,
+          "max": 0.31782
+        },
+        "compose": {
+          "n": 119,
+          "p50": 3e-05,
+          "p95": 0.00017,
+          "p99": 0.017792599999999856,
+          "max": 0.496141
+        }
+      }
+    },
+    "steady": {
+      "seconds": 278.63552545100003,
+      "frames": 1024,
+      "unique": 1005,
+      "fps": 3.606862399808154,
+      "swaps_per_s": 3.6750518382124873,
+      "frame_ms": {
+        "n": 1024,
+        "p50": 233.95073,
+        "p95": 511.62845409999994,
+        "p99": 779.4893340499997,
+        "max": 1352.205868
+      },
+      "over": 1024,
+      "clusters": 1,
+      "longest": 1024,
+      "stage_ms": {
+        "cpu": {
+          "n": 1024,
+          "p50": 135.166774,
+          "p95": 304.0211819,
+          "p99": 467.05637362999994,
+          "max": 1078.748079
+        },
+        "copy": {
+          "n": 1024,
+          "p50": 18.5911465,
+          "p95": 58.03297834999992,
+          "p99": 139.24804455999993,
+          "max": 687.262223
+        },
+        "features": {
+          "n": 1024,
+          "p50": 3e-05,
+          "p95": 6e-05,
+          "p99": 0.038161849999999865,
+          "max": 3.820148
+        },
+        "compose": {
+          "n": 1024,
+          "p50": 3e-05,
+          "p95": 0.00018,
+          "p99": 0.06189207999999975,
+          "max": 1.248981
+        }
+      }
+    },
+    "trace_sha": "0ff2d8e81f2b22389a66d1ccc6396f9cd8e4dd3d3b90ed7e7b103e860c3d1693",
+    "run": {
+      "route": 2,
+      "level": "map-easy/easy",
+      "seconds": 130,
+      "minimum": 1200,
+      "width": 1920,
+      "height": 1080,
+      "key": "F3",
+      "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+      "capture": false,
+      "utc": "20261231T114804Z"
+    },
+    "wall_to_last_present": 323.9943957,
+    "sizes": [
+      [
+        1920,
+        1080
+      ]
+    ],
+    "play_ranges": {
+      "off": {
+        "seconds": 0.141400117,
+        "frames": 1,
+        "unique": 0
+      },
+      "on": {
+        "seconds": 309.31156645500005,
+        "frames": 1143,
+        "unique": 1122
+      }
+    },
+    "sufficient": true,
+    "speed_ok": false
+  },
+  "2560-3-off": {
+    "counts": {
+      "present": 1192,
+      "transition": 46,
+      "on": 0,
+      "off": 1146,
+      "missed": 0,
+      "toggles": 0,
+      "reentries": 22,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      2560,
+      1440
+    ],
+    "tick": 27455,
+    "inputs": 305,
+    "x_range": 5.491907834999999,
+    "z_range": 7.591468513300001,
+    "init_ms": 1227.91,
+    "errors": 0,
+    "rss_KiB": [
+      167988,
+      167988,
+      169420,
+      167208
+    ],
+    "minute_rss_KiB": [
+      168392,
+      166720,
+      168644,
+      167736,
+      167208
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 313.838637279,
+      "frames": 1146,
+      "unique": 1123,
+      "fps": 3.5782719735736745,
+      "swaps_per_s": 3.651558042489253,
+      "frame_ms": {
+        "n": 1146,
+        "p50": 244.9689295,
+        "p95": 484.6804495,
+        "p99": 721.5457106999996,
+        "max": 1127.448887
+      },
+      "over": 1146,
+      "clusters": 1,
+      "longest": 1146,
+      "stage_ms": {
+        "cpu": {
+          "n": 1146,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "warmup": {
+      "seconds": 28.539844041000002,
+      "frames": 120,
+      "unique": 118,
+      "fps": 4.134570596478474,
+      "swaps_per_s": 4.204648064215397,
+      "frame_ms": {
+        "n": 120,
+        "p50": 212.6972515,
+        "p95": 402.8456780499999,
+        "p99": 500.32709497,
+        "max": 737.459642
+      },
+      "over": 120,
+      "clusters": 1,
+      "longest": 120,
+      "stage_ms": {
+        "cpu": {
+          "n": 120,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "steady": {
+      "seconds": 285.29879323800003,
+      "frames": 1026,
+      "unique": 1005,
+      "fps": 3.5226226812730177,
+      "swaps_per_s": 3.596229722374245,
+      "frame_ms": {
+        "n": 1026,
+        "p50": 247.8109785,
+        "p95": 496.94840174999996,
+        "p99": 723.3344374999999,
+        "max": 1127.448887
+      },
+      "over": 1026,
+      "clusters": 1,
+      "longest": 1026,
+      "stage_ms": {
+        "cpu": {
+          "n": 1026,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "copy": null,
+        "features": null,
+        "compose": null
+      }
+    },
+    "trace_sha": "073067c6bfac73011d30a0842f367a4efcd72aa9d91558e5071c7a7dd7f82f2e",
+    "run": {
+      "route": 1,
+      "level": "map-easy/easy",
+      "seconds": 130,
+      "minimum": 1200,
+      "width": 2560,
+      "height": 1440,
+      "key": "F3",
+      "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+      "capture": false,
+      "utc": "20261231T115330Z"
+    },
+    "wall_to_last_present": 331.744037,
+    "sizes": [
+      [
+        2560,
+        1440
+      ]
+    ],
+    "play_ranges": {
+      "off": {
+        "seconds": 313.838637279,
+        "frames": 1146,
+        "unique": 1123
+      },
+      "on": {
+        "seconds": 0.0,
+        "frames": 0,
+        "unique": 0
+      }
+    },
+    "sufficient": true,
+    "speed_ok": false
+  },
+  "2560-3-on": {
+    "counts": {
+      "present": 1236,
+      "transition": 79,
+      "on": 1156,
+      "off": 1,
+      "missed": 0,
+      "toggles": 1,
+      "reentries": 33,
+      "resizes": 0
+    },
+    "driver": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+    "resolution": [
+      2560,
+      1440
+    ],
+    "tick": 40982,
+    "inputs": 443,
+    "x_range": 7.4345061779999995,
+    "z_range": 11.0868509412,
+    "init_ms": 922.392,
+    "errors": 0,
+    "rss_KiB": [
+      166980,
+      167484,
+      168272,
+      167484
+    ],
+    "minute_rss_KiB": [
+      166204,
+      167548,
+      167420,
+      165880,
+      168036,
+      165840,
+      168272,
+      168272
+    ],
+    "vram": null,
+    "input_to_display": null,
+    "all_play": {
+      "seconds": 475.223583048,
+      "frames": 1157,
+      "unique": 1120,
+      "fps": 2.356785395237581,
+      "swaps_per_s": 2.4346434841873936,
+      "frame_ms": {
+        "n": 1157,
+        "p50": 376.821107,
+        "p95": 688.9058876000003,
+        "p99": 847.0329163200001,
+        "max": 1190.223034
+      },
+      "over": 1157,
+      "clusters": 1,
+      "longest": 1157,
+      "stage_ms": {
+        "cpu": {
+          "n": 1157,
+          "p50": 211.655435,
+          "p95": 406.5113950000001,
+          "p99": 555.1333130400001,
+          "max": 818.153016
+        },
+        "copy": {
+          "n": 1156,
+          "p50": 31.094591,
+          "p95": 75.95117975,
+          "p99": 120.01839880000027,
+          "max": 269.383681
+        },
+        "features": {
+          "n": 1156,
+          "p50": 3e-05,
+          "p95": 7e-05,
+          "p99": 0.000697700000000024,
+          "max": 1.558095
+        },
+        "compose": {
+          "n": 1156,
+          "p50": 3e-05,
+          "p95": 0.00019025000000000002,
+          "p99": 0.08277515000000196,
+          "max": 1.841408
+        }
+      }
+    },
+    "warmup": {
+      "seconds": 50.930762127,
+      "frames": 120,
+      "unique": 115,
+      "fps": 2.257967389398928,
+      "swaps_per_s": 2.356139884590186,
+      "frame_ms": {
+        "n": 120,
+        "p50": 388.9897065,
+        "p95": 675.6169787499999,
+        "p99": 868.4178647500001,
+        "max": 1070.107353
+      },
+      "over": 120,
+      "clusters": 1,
+      "longest": 120,
+      "stage_ms": {
+        "cpu": {
+          "n": 120,
+          "p50": 214.134792,
+          "p95": 398.0112965,
+          "p99": 609.6925688700004,
+          "max": 715.986453
+        },
+        "copy": {
+          "n": 119,
+          "p50": 30.030184,
+          "p95": 81.10243009999999,
+          "p99": 101.12574049999998,
+          "max": 105.115275
+        },
+        "features": {
+          "n": 119,
+          "p50": 3e-05,
+          "p95": 4.0999999999999946e-05,
+          "p99": 9.819999999999993e-05,
+          "max": 0.179322
+        },
+        "compose": {
+          "n": 119,
+          "p50": 3e-05,
+          "p95": 0.00016,
+          "p99": 0.04085949999999991,
+          "max": 0.150528
+        }
+      }
+    },
+    "steady": {
+      "seconds": 424.29282092100004,
+      "frames": 1037,
+      "unique": 1005,
+      "fps": 2.3686471946861505,
+      "swaps_per_s": 2.444066806855262,
+      "frame_ms": {
+        "n": 1037,
+        "p50": 376.181994,
+        "p95": 688.9058875999996,
+        "p99": 843.2167349600008,
+        "max": 1190.223034
+      },
+      "over": 1037,
+      "clusters": 1,
+      "longest": 1037,
+      "stage_ms": {
+        "cpu": {
+          "n": 1037,
+          "p50": 210.880915,
+          "p95": 409.29143559999994,
+          "p99": 554.2939088800001,
+          "max": 818.153016
+        },
+        "copy": {
+          "n": 1037,
+          "p50": 31.185841,
+          "p95": 74.758713,
+          "p99": 128.76789388000086,
+          "max": 269.383681
+        },
+        "features": {
+          "n": 1037,
+          "p50": 3e-05,
+          "p95": 7.199999999999931e-05,
+          "p99": 0.0007976400000000527,
+          "max": 1.558095
+        },
+        "compose": {
+          "n": 1037,
+          "p50": 3e-05,
+          "p95": 0.000191,
+          "p99": 0.09101488000000434,
+          "max": 1.841408
+        }
+      }
+    },
+    "trace_sha": "843e73af0ffc3b3229185dd9a75bf3cfce30763c0ba2ec97432a32153a723b92",
+    "run": {
+      "route": 2,
+      "level": "map-easy/easy",
+      "seconds": 130,
+      "minimum": 1200,
+      "width": 2560,
+      "height": 1440,
+      "key": "F3",
+      "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+      "capture": false,
+      "utc": "20261231T115903Z"
+    },
+    "wall_to_last_present": 497.0122603,
+    "sizes": [
+      [
+        2560,
+        1440
+      ]
+    ],
+    "play_ranges": {
+      "off": {
+        "seconds": 0.368274918,
+        "frames": 1,
+        "unique": 0
+      },
+      "on": {
+        "seconds": 474.85530813,
+        "frames": 1156,
+        "unique": 1120
+      }
+    },
+    "sufficient": true,
+    "speed_ok": false
+  }
+}
