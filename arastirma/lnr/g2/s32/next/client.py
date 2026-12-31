@@ -76,9 +76,10 @@ def install(model,offline=True):
         dest.rename(out)
     return audit(model)
 
-def run(model,level='easy',route=3,size=(320,180),seconds=8,minimum=72):
+def run(model,level='easy',route=3,size=(320,180),seconds=8,minimum=72,work=None):
     home,rec=audit(model)
-    work=Path(tempfile.mkdtemp(dir=WORK,prefix='play-'))
+    if work is None:work=Path(tempfile.mkdtemp(dir=WORK,prefix='play-'))
+    else:work=g.private(work)
     print(work,flush=True)
     folder=work/'run'
     binary=home/'neverball'
