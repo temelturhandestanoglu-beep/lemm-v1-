@@ -1,0 +1,7 @@
+# Aynı modelin iki yüksek çözünürlüğe aktarım tanısı
+
+320×180 örnekleme sınavı bitti. Ölçeği değiştirince fayda korunuyor mu? Aynı sekiz sınav bölümünü tek bir oyunun **görülmüş** bölümleri olarak tekrar çalıştır. Ayrı bir kör sınav veya on altı bağımsız bölüm sayma. Ek geliştirme tanısıdır. Kilit ve aday değişmeyecek.
+
+- 1920×1080 ve 2560×1440, tam kare. Yalnız Xvfb. G2-F 391, dağıtımdaki ikili ve SHA kimliği, başlangıçta kapalı ve rota 2. HUD öncesi 24, 60 ve 160. Anlık 1× tekrarı X ile, eski arka tampon B ile, 2×2 T bağımsız U ile, HUD sonrası Z son ekran P ile kod kod aynı olmalı. X, T ve fizik adımları ayrık olmalı. Aksi durumda tüm bölümü dışla, eksik bölümü sıfır sayma. İlk hatayı kaydet. 8 bölümden az ise sonuç belirsiz.
+- Görüntü ölçümü süre koşusundan ayrıdır. Aynı durumun yüksek çözünürlüklü çizimini doğrusal alanda alan ortalamasıyla küçült. Model veya X küçültülmez. Girdiler tam boyuttadır. CPU denetimleri bellek sınırı için 4 hizalı, dört satır komşuluk paylı şerit, geçersiz kenar kesilir. Donmuş A1, oyunda öğrenilmiş 12 katsayı, yeniden eğitilmiş A1, yalnız piksel, sabit %25, klasik, eğitimsiz F ve aynı ağın bağımsız FP32 oynatımı ile kıyasla. Ayrı sahnelerden eşli fark, 2027 tohumla 4000 örnek, en kötü bölüm ve ilk ön kayıt eşikleri geçerli. Yalnız oyun örneklemesi tanısı. Herhangi bir dış hizmete veri aktarımı yok.
+- Yüksek çözünürlükte zamanlama farkından dolayı düşük boyutla birebir X eşleşmesi beklenmez. Çözünürlükler arası farkın nedenini sırf piksel sayısına atfetme. Yeni eğitim veya seçim bu tanıdan yapılmayacak.
