@@ -49,7 +49,7 @@ def inventory():
         if not p.is_dir() and p!=G/'manifest.json':result[p.relative_to(G).as_posix()]=sha(p)
     return result
 def scope():
-    if not (TOP/'.git').exists():return None
+    require((TOP/'.git').exists(),'verify from the Git worktree to establish branch identity')
     require(git('branch','--show-current')==['arastirma/lnr'],'wrong branch')
     git('merge-base','--is-ancestor',BASE,'HEAD')
     tree=git('ls-tree','-r',BASE,'arastirma/lnr')
@@ -83,6 +83,16 @@ def verify():
     target=G/'models'/f'{name}.lnr'
     require(parse(target.read_bytes(),name)==candidate['spec'],'wrong candidate')
     require(package(name,target)==candidate['windows'],'wrong package')
+    import bindings
+    require(candidate['base']==BASE and bindings.context(candidate)==read(G/'lock.json'),'exam plan mismatch')
+    for job in read(G/'experiments/queue.json').values():
+        require(len(job['jobs'])==job['count'] and all(sha(G/'models'/(r['name']+'.lnr'))==r['model']
+                for r in job['jobs']),'incorrect progression')
+    for label,path in [('D15','recovery'),('D25','recovery25')]:
+        rec=read(G/'experiments'/(path+'.json'))
+        row=read(G/'experiments'/(label+'.json.gz'))
+        require(rec['interrupted']==400 and rec['steps']==1200 and rec['same_history'] and
+                rec['task']==row['task'] and rec['restart']==row['model']==rec['full'],'wrong resume')
     return dict(base=BASE,head=scope(),protected=old,inventory=len(entries)+1,trials=review(),model=sha(target),verified=True)
 
 def outcome(open_b,open_c,open_d,silver,independent=None):
@@ -127,12 +137,21 @@ def open_report():
             any(not v['direct']['all']['passed'] for v in vis.values()))
     fail_d=(not all(game[k] for k in ('linked','live_valid','paired_valid','geometry_valid')) or
             game['limits']['status']==BAD)
-    silver=bridge.evaluate([],target)
+    import bindings,records
+    evidence=records.extra(candidate)
+    benefit=records.contribution(target,rank)
+    fail_b |= not benefit['necessary']
+    fail_c |= bool(evidence['mismatches'])
+    fail_d |= bool(evidence['mismatches'])
+    silver=bindings.development(target)
     return dict(name=name,model=tag,windows=candidate['windows'],linux=candidate['linux'],
+                benefit=benefit,extended=evidence,reference={k:silver[k] for k in ('closer','appearance','measured')},
                 game=game,open_image=metrics,visibility={k:v['direct']['all'] for k,v in vis.items()},
                 **outcome(*(BAD if v else UNK for v in (fail_b,fail_c,fail_d)),silver))
 def report():
     verify()
+    import secondary
+    require(digest(secondary.compare())==digest(read(G/'experiments/decisions.json')),'stale diagnostics')
     result=open_report()
     require(digest(result)==digest(read(G/'state.json')),'stale verdict')
     return result

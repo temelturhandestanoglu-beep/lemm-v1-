@@ -1,0 +1,1696 @@
+{
+  "D01": {
+    "model": "94d00e543942496c16645097c54fea4fbcaed8a544f88b61021b1765788bebd4",
+    "task": "99c409c038b437f0a30c4fa9b9c5a52233fc740bb21ed7360909c758875352c5",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D02": {
+    "model": "1fa3e0eecff2e46395e5389df70a8c5254dabf4a3b8c1092c1311a285fdbd1cd",
+    "task": "9d114630c90a8fe982c58070436336629950bd1f46b9c50701e8b22bc55e10b5",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D03": {
+    "model": "aca54cdb5ecfc7b762bcad9e139e70bf0359de9224aee26dd4c0aa84ca4b8177",
+    "task": "0c8b3223040dc98f75127150e86165f43d878fdc97339d838b5260a8833e6ca0",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D04": {
+    "model": "bd899a9a3a8da1121b4a570738a0e5ad821a78acf3116695dafd53738d458d2c",
+    "task": "9ca88d23b2e28f8db1b0402b8b432e5e759c56b6b21adde010da6142f472e4cf",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D05": {
+    "model": "47420425f88f98f872dca764e3923299b2c67206dcfce6eca1b0ab7a0be87866",
+    "task": "6f86272752739ea467dad3d10053d05de8b99e9277b5b4929c9a4209c5729ab4",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D06": {
+    "model": "632dbc5101bbf20092695d09c22f5d4849cae9108f385d599e09df27d053e057",
+    "task": "6f40d64ccb259c8aa6642a69a63fc03c05b9c97c89d7d3ebf9d7a9a037483bbd",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D07": {
+    "model": "e8d9c56e9b0504e4e13713bb93f535e9797e429c86acc8a95c7cd6cefd2401cf",
+    "task": "70eeed58db4f892207e3649ca19983aabfbfd77fd09f55439d239ead8f9fcdb3",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D07local": {
+    "model": "f145136e789d74648e3c60aaf012d059f7a8a28087cf00396c55c79b34cd016f",
+    "task": "39f02eb64d852e258fcdfe4aa9df014740005b0da13d90d244a4415166f4ef63",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D08r180": {
+    "model": "3a06e339c2bd468fdce42908c8f4c569c3c635c21fdce77ca8c05f472cce3642",
+    "task": "6fbdb1ad004338247623886c659b44a25b77d2f964b1b4a4322fd1f3441e30ec",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D08r30": {
+    "model": "3454c5b9155956f82f370298594e6877ba3d3dff24906c232781597e0cc7a298",
+    "task": "795138c39afc6838071fd87bcf9209f178d7e8de7f3adb055d87b03d3781e7f5",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D08r60": {
+    "model": "e22bd3b4710935683b4babb9bc5fcaf2e36c00eb0db53766b85015060454d63f",
+    "task": "e6db36002751f3bb2cffeeed08b1e9e303fdef47b41440aa130b1b74edbc7477",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D08r90": {
+    "model": "67327a804641e70a821e644e14b33cbe9ff4139c12c12c6d487293c5bcf65d57",
+    "task": "5991eaf2167f822f00bf15a87f4ba2e7616a2a9d85aa7f01a9243f9f0083a2b7",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D09": {
+    "model": "9c0f263b396addd6075aae34f12c5127e236891c105ca77337a15f5784690353",
+    "task": "9a622ca02cd85b883b2758e420fa8ca568d262a6a4c295f2d3ba319c24902147",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D10": {
+    "model": "419a63a01eef0cc800dcc08282be44387f84c982409fc32f7429dc2c293e5291",
+    "task": "c0535a48195f745b5a287d5d61e9da77fcdb05058f1e3114c8d9ee46e60a592d",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D11": {
+    "model": "fa589a30c9d0f6fe550e77697b612a88891e29c242f6d91dfa76837480ed4d22",
+    "task": "a718d8d7e0e5c032ecabf0109749998d163a374cb954649bbb337a3e64dbbf1a",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D12": {
+    "model": "1f58b27d792f1d5fb6006d618eae94a1f941afb19a484a53850a5ad0a8b58149",
+    "task": "9d88af4d277538d6328943a0eeaeaa657800f3762fdd52ed5d809de3e107fa21",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D13": {
+    "model": "b7e1649da31684ca59c92547b06018f45c4d5d5b398f146076a555bf98fdb132",
+    "task": "71860a5c154d9a30c4b5b8b83d7a94225c5d135a5dc7cdde3d647307112f1b84",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D14": {
+    "model": "42ba6f782e0b326f048885e72a49fd188d6d4a7ba608843cfcbbdcd81d56a4d9",
+    "task": "72b1acf5e513832ffb3e0b4789c30e6bfbccc36efccdd9e6dab6c5b075647287",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D15": {
+    "model": "afc9953c771f8b4bb8b287008daf6e97d66a5aa6b6a9461cbfb316a00ff6fd16",
+    "task": "4bec7af72f5e75e3c6617ac68834e3f0e691aad6bb7b8441f34752b48398546d",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D15s2027": {
+    "model": "871744ce02c43a800b9e0def96987eb60b4eb67afaffa24d320324ad3fbe1568",
+    "task": "655c99bdfe9981ec768371b6b60e7314118ad189fb63060bca7d97c1e7f8b7c1",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D15s947": {
+    "model": "75a4dc77251db61ca302c6ad1a4009a9206f2081169485b09d20ac959113f7b7",
+    "task": "13c4761a9e37af8714966429e0594be0c668d6a561cd40056972dbcb9f5d9b6c",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D16": {
+    "model": "9a419b340f7427f0193d4a16d090f858def5fd0f554c892a633baa40a8e413eb",
+    "task": "ba223bd1c75324e06846778ccd9059e8a1c9fb5daed0bc55b2ae0385bd961684",
+    "status": "KALDI",
+    "reason": "see state.json for all gates",
+    "accepted": false
+  },
+  "D17": {
+    "model": "b1ad05218b15698b409e70cfcb0a58177e4e4203464a8d414977f7d459c2ad7b",
+    "task": "a7879e1ebd7eb4cbc4279cdc9c7d2168314beb4b95fd90c18b53340969deb9cd",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D18": {
+    "model": "c9a898dc8cbbaeaa685562f483123976af38a9a0f88f72cd07fec843791d9833",
+    "task": "0934c6a1e3dc0b43fdcb0a3ce6ec9dafd85c2d2bc1d2449f84c944ace9416eab",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D19": {
+    "model": "64a49484dc992150eddcba0efb356611cc3cc2dde7fdea2724cec1ba7763534d",
+    "task": "9586ddc9a6431a23a4cc75f493b1e5876b64b27d4d993136991885339a5159fb",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D20": {
+    "model": "c9767c790a046e6e67964107445e26ba0a17f03f66d76708ae0d156f8185d393",
+    "task": "5b65c9ca62edf644df9eb014bb28d05a9f3a530fcc4db93a8a7fa063a76ebc8a",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D21": {
+    "model": "c10489a22d0ecfbe2bf430402f56a80280506fca53c4d8789219de171d5399a1",
+    "task": "5be70e9cc800f420fbe99f1e987469901922c53291654938e81dcc2e7744a462",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D22": {
+    "model": "445c1175d9468cb62ee6e8447b18cfb361718f36c9ca3018f5a687d035ca9949",
+    "task": "661ff67e2b558b5ec1965f59f9c4e15e68e45df28c78feb441437f70c4c34cc7",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D23": {
+    "model": "4d796f6a8adc31cba998c5019cc1eff7bd1f6a4dbb5c423aff943c41c93c6402",
+    "task": "125090af12d124b1cf485430f05a6057bcefa27b02b55d70f636d97fbf2f37a1",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D24": {
+    "model": "58b0e7ce111c5b7a04d419a6c588812bfefa81e2001e752b5b5bd58cc26fa109",
+    "task": "8ef4311be608a737d7a3d3702394e0f2a2aa87f485f6dfaaf64c6ddf039e08c2",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D25": {
+    "model": "c1a9b98dee4859a9060b41dce1486e4e1a53d2a54c4e2cd650614a6b41642d12",
+    "task": "508b28da734e9eeb43db6d4686fd0a72fa35006d7f0a4026b7c515027b99eb34",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D25s2027": {
+    "model": "9735a00b5d9456e207fb9e96afc5eea6aef199739a2e254acb052c6130e2fffc",
+    "task": "9de233b57499da94f0ff56ab8dd27b81893d3137d6512e23923d0742f73e5ad9",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D25s947": {
+    "model": "00ccff1616eb4817dd8805688ae11e6205674238d6d58305abc29cb59de03293",
+    "task": "b3bd8934a3df15005f9457edbe00f1a63c25e121db25ba1f78248e5ddd603570",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D26a": {
+    "model": "756dd1bee1ad3d496da71d1c02f02c3e0f1b5884dd545c28f5a80604b70157bc",
+    "task": "f0dd51840dc152bdbe30d28987f3606449dbce7cac73fd94d44069b0895f70a6",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D26b": {
+    "model": "18772a3eb90c2caa4c3b7763a79abdd9cf75fd79cdea26533bb904349ae322c8",
+    "task": "051a0a09b4f4a9967187b3c3571d4431a4d5123bb0ee55b1f31bfcf901d7096e",
+    "status": "KALDI",
+    "reason": "single level, six frames",
+    "accepted": false,
+    "short": {
+      "mismatches": [],
+      "delta": {
+        "Taa_X": 0.001805716725278744,
+        "Taa_F": 0.0018997740981402797,
+        "T": -0.0007137625562481745,
+        "L": 0.002245717251528304
+      },
+      "model": "18772a3eb90c2caa4c3b7763a79abdd9cf75fd79cdea26533bb904349ae322c8",
+      "shader": "27821be42b3d13dede6e3f1f714d99bde806fc055074be5db757c5b11712212e",
+      "package": "5e777055f4744d60a66abd3493255a7f20c90ca7b518e492120c72ea6ec16192",
+      "accepted": false,
+      "active": 150,
+      "status": "KALDI"
+    }
+  },
+  "D26c": {
+    "model": "4751ff9cfadab33a2f55a9d7e2c23873014a6d848901ab1cc6c6e31fbc42fa57",
+    "task": "75c5c90d08c1cfa2565404c14f8f4d5cfacc67deac247bad6134c69fa0f3f609",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D27a": {
+    "model": "78bea72e501406362d562d8f8d7a91aacb13ff96edc9bdb95b6d19c3caa47326",
+    "task": "9ff4c8f4e0b46699196167124ac6af3f60871fdb827e3c367fd0bce9c377b8f5",
+    "status": "KALDI",
+    "reason": "single level, six frames",
+    "accepted": false,
+    "short": {
+      "mismatches": [],
+      "delta": {
+        "Taa_X": 0.0030968610646873404,
+        "Taa_F": 0.0032699142304122297,
+        "T": -0.001194069026194844,
+        "L": 0.0034373285456939374
+      },
+      "model": "78bea72e501406362d562d8f8d7a91aacb13ff96edc9bdb95b6d19c3caa47326",
+      "shader": "b5a685c7ec55adc4384d136eb2422522462e9c5bd5b467538c53245145fa3e31",
+      "package": "0142b2ede5eca42df7758270e3013bb74dfb07f94295f7711b195e60b19adcb9",
+      "accepted": false,
+      "active": 150,
+      "status": "KALDI"
+    }
+  },
+  "D27b": {
+    "model": "eafade1f3c6e9f95ea5bc6065e92907cdc1f44c5d094a5f77015173558431d98",
+    "task": "8852730b434bbba125d2252ffadbabebfab2f32ad8d0b428165baa9e743714c8",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D27c": {
+    "model": "8382edbaae64747f65018f11805c2d0a52a057c37552e345358f9a7ddf90017c",
+    "task": "ad618bb35808d1e7e21f219bf3b2215cc52849d62d539ccfe63a3188a9f7fb2e",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D28a": {
+    "model": "c17d8901369ab5f450e71374f9edb75d93df111a7359482e72435a808dc1b445",
+    "task": "d4c00c1c06b1fd5bc8342073b9b70b50ce66271d3df946b73b5bd68b6d15cfaf",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D28b": {
+    "model": "e450fdc50b73407d24bc02a8d9661ee8797fb182566302e67cfb322184ac2a0e",
+    "task": "31736aba6f95f209bd02c0100e7bdb0fd461d6ca19e35d49d5ea0f34a0584cb5",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D28c": {
+    "model": "1977bf83b54395efe7007217dc10e50b2a83b0845c49ecdbd29827fed3907641",
+    "task": "0f3f55eaffc8104d8335d6a59bdc1e8264829e4977d60d48ff4e68e139315819",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D28d": {
+    "model": "77ee8e2981e4c37ca4a8c3d62d3f9e0132a331c52d0350a93965e76aa93f09ab",
+    "task": "199d73ebedc8200fb870693f16ea2bfd6017a4298d9464d3cbd262bf0aa6278e",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D28e": {
+    "model": "faf1991f66478311ccca0839c5e2f332a06eba993e9714cb4ef49b7af4351e55",
+    "task": "77eafa185c94efc3192043df645dde7ec49673f4bece63515e43c36f45f08db6",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D28f": {
+    "model": "0b2a1b8a3cd1df6e0c08dac9c71c13b600ec5f846a5dcd99c7f8d17a2a4b1cb5",
+    "task": "cba4028843a6bfdbb6729519960260103a7f05f0e06e0b691a78d99fe29b939d",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D28g": {
+    "model": "97b8bd4cf0d857d86fa51833f128e17320b1cf72937ddc0cfa115116b0736ab8",
+    "task": "543e729a4b8ebad80bf2195e311970ca1f1d9e5c5932a58201c202415667a5b0",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D29": {
+    "model": "b0ef1a6c25eaf0425545476fedd90cb26d912cee551fe51da9f6f59ac6684cbe",
+    "task": "eacd17c298286fc629ee440cc3b233965af5704b63692f6ad0f0a111ee58d8df",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D30": {
+    "model": "22c856b138227f3d19647e76a3f39d76cf13846fedadc7a5da9e20db524d8f8e",
+    "task": "e3fc907065596f2dce3318f1140d0a21345b1cc0eabc0988d158cf1b897734dd",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D31": {
+    "model": "1de97d88f078c59c000265a7e9b0f6da59f2d35ce03ee86e895a57eec43235fa",
+    "task": "21e600bbc494c43e16bcbaa42d89baf44eef65cd3623bf5c76dfd4c8f2ced23c",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D32": {
+    "model": "a5816942c9f5cb6db56db9f458fc6a5c97216e0e1ad62a7cc4b0c2006e2d5230",
+    "task": "a41666b683b951772f0ad52421c8e875b8d6690ba997bf6339bcaf8d340b54f8",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D33a": {
+    "model": "33defe2bd64bb1a38b0e1e865b450466b188422f6d7c5a1ec5165930f3cda17a",
+    "task": "10a5a1f6f2502f626862f17ab118b2563d2b102727942182c44f55d95a41130a",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D33b": {
+    "model": "47113b737ed141dab5d4ffbd936c42a2f3f4fc639ef46488a691e149da58ca4f",
+    "task": "e80a0011a2221a72726e9c3032541b8841f7ac8ea052dd50e0ffa8e37314baab",
+    "status": "KALDI",
+    "reason": "single level, six frames",
+    "accepted": false,
+    "short": {
+      "mismatches": [],
+      "delta": {
+        "Taa_X": 0.0018758275898805245,
+        "Taa_F": 0.001794351206911381,
+        "T": -0.0005676385350204942,
+        "L": 0.0020046497950903515
+      },
+      "model": "47113b737ed141dab5d4ffbd936c42a2f3f4fc639ef46488a691e149da58ca4f",
+      "shader": "f78fa68a639ef260ae7fee0479d0e6117ee68c96480fa508d9edc0ee046b4148",
+      "package": "76d42774246200b0f01aa84464e45e3e39a930b21d8741d0e8819116239fd346",
+      "accepted": false,
+      "active": 150,
+      "status": "KALDI"
+    }
+  },
+  "D33c": {
+    "model": "be7d373944132e03740b626f3842edc6b4d5553750666c481b05ea625d842b50",
+    "task": "844fed492e8655b9b580598160f70923096c807cc01b187c2a53fd86f88cfbc2",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D34": {
+    "model": "e1cdd3e2afa93f50dfe0ffda0e1210434403933be3267dd0e437d9b3421822d5",
+    "task": "aaba0e98ce9877e61333532f51556e18ba3f7caac7fcf633e9a6abceb9413e0a",
+    "status": "KALDI",
+    "reason": "single level, six frames",
+    "accepted": false,
+    "short": {
+      "mismatches": [
+        {
+          "frame": 59,
+          "D": 0,
+          "V": 1
+        }
+      ],
+      "delta": {
+        "Taa_X": 0.0015461584295478389,
+        "Taa_F": 0.001846686945057874,
+        "T": -0.0005724862108513936,
+        "L": 0.001840479324650128
+      },
+      "model": "e1cdd3e2afa93f50dfe0ffda0e1210434403933be3267dd0e437d9b3421822d5",
+      "shader": "b2cf603ed98dd2dd61d4819094b1e935435cb40b7cff62f94eb15dac83515c54",
+      "package": "00aeb88146270f27cb9ee9e2b40768b90eab733c361873bcce64306aba042d41",
+      "accepted": false,
+      "active": 150,
+      "status": "KALDI"
+    }
+  },
+  "D35": {
+    "model": "251c03e68d2ff9012b61e87b9028cf6428bec6fe6188cbda9f07075b916deedb",
+    "task": "21832244f8a9280e0ceec2771801b624c8a70d0738800d906c3199c933d2743d",
+    "status": "KALDI",
+    "reason": "full-frame open veto",
+    "accepted": false,
+    "short": {
+      "mismatches": [
+        {
+          "frame": 72,
+          "D": 1,
+          "V": 1
+        }
+      ],
+      "delta": {
+        "Taa_X": 0.0009582811493711787,
+        "Taa_F": 0.0011657183613404999,
+        "T": -0.0005266857817724374,
+        "L": 0.0010377160918932093
+      },
+      "model": "251c03e68d2ff9012b61e87b9028cf6428bec6fe6188cbda9f07075b916deedb",
+      "shader": "b99a2dcab4209d3f5ecedc0973bd9120719101676f834f4f482b1f87c88b5635",
+      "package": "26a1dce18993e11b93f69d8987d642223644a897ddcd70dd9402a2c3bfea7929",
+      "accepted": false,
+      "active": 150,
+      "status": "KALDI"
+    },
+    "panels": {
+      "ray2_fp32": {
+        "metrics": {
+          "all": 0.03402831318334165,
+          "moving": 0.027401379512712105,
+          "mat4": 0.10492557804720246,
+          "mat5": 0.02788240349401476,
+          "ghost2": 0.0010427896133101224,
+          "reverse2": 0.0010699883387585542,
+          "ghost3_6": 0.001599948178147603,
+          "ghost7p": 0.0003576527642382019
+        },
+        "joint": [
+          "R42 all",
+          "R42 moving",
+          "R52 mat4",
+          "P07m mat4",
+          "P07m mat5",
+          "S32 mat5"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      },
+      "ray2_srgb8": {
+        "metrics": {
+          "all": 0.034073597936325944,
+          "moving": 0.027461172128250375,
+          "mat4": 0.10501949432029133,
+          "mat5": 0.027931271888890042,
+          "ghost2": 0.0012104292861956113,
+          "reverse2": 0.0012716598159152894,
+          "ghost3_6": 0.001694764928369342,
+          "ghost7p": 0.00040003069297498545
+        },
+        "joint": [
+          "R42 all",
+          "R42 moving",
+          "R52 mat4",
+          "P07m mat4",
+          "P07m mat5",
+          "S32 mat5"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      },
+      "light32_fp32": {
+        "metrics": {
+          "all": 0.027389405444427407,
+          "moving": 0.027628171684771816,
+          "mat4": 0.05599710361032255,
+          "mat5": 0.030142595047427313,
+          "ghost2": 0.0010396506402417112,
+          "reverse2": 0.00456821592540404,
+          "ghost3_6": 0.000777883219414034,
+          "ghost7p": 0.0001795541501485709
+        },
+        "joint": [
+          "R50 ghost2",
+          "R50 ghost3_6",
+          "R52 reverse2",
+          "P07m ghost3_6",
+          "P07m ghost7p"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      },
+      "light32_srgb8": {
+        "metrics": {
+          "all": 0.027479850292610214,
+          "moving": 0.02774620159081259,
+          "mat4": 0.0559686932419019,
+          "mat5": 0.030240515539022992,
+          "ghost2": 0.0011811154817739098,
+          "reverse2": 0.004650252899419571,
+          "ghost3_6": 0.0008676297360117205,
+          "ghost7p": 0.00019870740553545288
+        },
+        "joint": [
+          "R50 ghost2",
+          "R50 ghost3_6",
+          "R52 reverse2",
+          "P07m ghost3_6",
+          "P07m ghost7p"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      }
+    }
+  },
+  "D36": {
+    "model": "8bb0b284312c75a4b6ee5ff35bb86e24452f481b3d5262bee0fc7cd8097f2971",
+    "task": "18ff531be73dea1c86fa5015366a2956064d823731f3b091e82a112480a2a175",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D37": {
+    "model": "7323dd9cdd87dae247242bc1478ae938e35aa1c4bd2dae207ba7ae68a11c214f",
+    "task": "9e717adff9ab6f8b06ccce6acb649008db195511c301d5f1deaa468e3121b441",
+    "status": "KALDI",
+    "reason": "full-frame open veto",
+    "accepted": false,
+    "short": {
+      "mismatches": [],
+      "delta": {
+        "Taa_X": 0.002220925901025606,
+        "Taa_F": 0.0023218286750655653,
+        "T": -0.0005822977116391748,
+        "L": 0.0010974833116975272
+      },
+      "model": "7323dd9cdd87dae247242bc1478ae938e35aa1c4bd2dae207ba7ae68a11c214f",
+      "shader": "62226fb433885a906ca8032b4591191113a2aca107b0d003267c1fd863020501",
+      "package": "351603b637a8c06ac464a5500daaca0e763ad5f60397f43df196e1940af7d762",
+      "accepted": false,
+      "active": 150,
+      "status": "KALDI"
+    },
+    "panels": {
+      "ray2_fp32": {
+        "metrics": {
+          "all": 0.03388199030341585,
+          "moving": 0.027273162207211397,
+          "mat4": 0.10234187049227385,
+          "mat5": 0.028230339609401047,
+          "ghost2": 0.0013859623085829926,
+          "reverse2": 0.0008756557268916449,
+          "ghost3_6": 0.001642446743864469,
+          "ghost7p": 0.0004096986882566813
+        },
+        "joint": [
+          "R42 all",
+          "R42 moving",
+          "P07m mat5",
+          "S32 mat5"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      },
+      "ray2_srgb8": {
+        "metrics": {
+          "all": 0.033910132443590035,
+          "moving": 0.027295641268234465,
+          "mat4": 0.10247351450904421,
+          "mat5": 0.028269594088152508,
+          "ghost2": 0.0015063134381219545,
+          "reverse2": 0.0010222315852314288,
+          "ghost3_6": 0.001717267350767404,
+          "ghost7p": 0.00045099410094088296
+        },
+        "joint": [
+          "R42 all",
+          "R42 moving",
+          "P07m mat5",
+          "S32 mat5"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      },
+      "light32_fp32": {
+        "metrics": {
+          "all": 0.026321473384212535,
+          "moving": 0.026804927460654004,
+          "mat4": 0.0542673218219966,
+          "mat5": 0.02844969752542215,
+          "ghost2": 0.0010166503761977926,
+          "reverse2": 0.0032058918507401513,
+          "ghost3_6": 0.0007382319448858241,
+          "ghost7p": 0.00013488008319516873
+        },
+        "joint": [
+          "R50 ghost2",
+          "R50 ghost3_6",
+          "R52 reverse2",
+          "P07m ghost3_6",
+          "P07m ghost7p"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      },
+      "light32_srgb8": {
+        "metrics": {
+          "all": 0.026415069639800986,
+          "moving": 0.02691871315246515,
+          "mat4": 0.054228755103808104,
+          "mat5": 0.028546649544467142,
+          "ghost2": 0.001165552052652359,
+          "reverse2": 0.0032989217576053064,
+          "ghost3_6": 0.000831747691869067,
+          "ghost7p": 0.00015481902936358326
+        },
+        "joint": [
+          "R50 ghost2",
+          "R50 ghost3_6",
+          "R52 reverse2",
+          "P07m ghost3_6",
+          "P07m ghost7p"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      }
+    },
+    "full": {
+      "model": "7323dd9cdd87dae247242bc1478ae938e35aa1c4bd2dae207ba7ae68a11c214f",
+      "package": "351603b637a8c06ac464a5500daaca0e763ad5f60397f43df196e1940af7d762",
+      "paired_package": "351603b637a8c06ac464a5500daaca0e763ad5f60397f43df196e1940af7d762",
+      "shader": "62226fb433885a906ca8032b4591191113a2aca107b0d003267c1fd863020501",
+      "linked": true,
+      "live_valid": true,
+      "paired_valid": true,
+      "geometry_valid": true,
+      "min_center": 5867,
+      "cpu_peak": 1,
+      "frames": 168,
+      "active": 150,
+      "toggles": 3,
+      "missed": 0,
+      "progressing_intervals": 167,
+      "limits": {
+        "delta": {
+          "T": -0.0004080460571083931,
+          "L": 0.0014771975705346165,
+          "Taa_X": 0.0010925015388643699,
+          "Taa_F": 0.0013247724122339294
+        },
+        "max_allowed": 0.001,
+        "status": "KALDI"
+      },
+      "summary": {
+        "single": {
+          "F_L": 0.004484452191246482,
+          "F_N": 0.018082901715936087,
+          "F_T": 0.02050162380359566,
+          "F_change": 0.0012788438064542434,
+          "X_L": 0.004758922202545157,
+          "X_N": 0.01718360159242882,
+          "X_T": 0.020739915049463736,
+          "X_change": 0.0,
+          "Y_L": 0.006236119773079774,
+          "Y_N": 0.016841586284412964,
+          "Y_T": 0.020331868992355343,
+          "Y_change": 0.0019851530118067326,
+          "g32_L": 0.00790007129426171,
+          "g32_N": 0.017327751015488384,
+          "g32_T": 0.02035478666694308,
+          "g32_change": 0.004036206446339504,
+          "p07m_L": 0.009758222519118703,
+          "p07m_N": 0.016742963172734035,
+          "p07m_T": 0.020068859846100556,
+          "p07m_change": 0.005943995191043125,
+          "p17_L": 0.010521275365816131,
+          "p17_N": 0.018533590563713582,
+          "p17_T": 0.021447021324606866,
+          "p17_change": 0.0070030757316967935,
+          "p20_L": 0.010700763701864726,
+          "p20_N": 0.018646640529179585,
+          "p20_T": 0.02158761752113959,
+          "p20_change": 0.007155474126504914,
+          "r42_L": 0.006575927443474224,
+          "r42_N": 0.016364900741843817,
+          "r42_T": 0.01983593237003369,
+          "r42_change": 0.0021859422275956456,
+          "r50_L": 0.006575927443474224,
+          "r50_N": 0.016364900741843817,
+          "r50_T": 0.01983593237003369,
+          "r50_change": 0.0021859422275956456,
+          "r52_L": 0.006575927443474224,
+          "r52_N": 0.016364900741843817,
+          "r52_T": 0.01983593237003369,
+          "r52_change": 0.0021859422275956456,
+          "s32_L": 0.029827642667019864,
+          "s32_N": 0.03590719359201694,
+          "s32_T": 0.03780779584402417,
+          "s32_change": 0.027497036136364953
+        },
+        "normal": {
+          "F_L": 0.004961157360349593,
+          "F_N": 0.0013158287600957988,
+          "F_T": 0.004961157360349593,
+          "F_change": 0.0013158287600957988,
+          "X_L": 0.0051934282337191525,
+          "X_N": 0.0,
+          "X_T": 0.0051934282337191525,
+          "X_change": 0.0,
+          "Y_L": 0.006285929772583522,
+          "Y_N": 0.0015967646179552005,
+          "Y_T": 0.006285929772583522,
+          "Y_change": 0.0015967646179552005,
+          "g32_L": 0.006962004469833231,
+          "g32_N": 0.0027859956229344474,
+          "g32_T": 0.006962004469833231,
+          "g32_change": 0.0027859956229344474,
+          "p07m_L": 0.009703550181064972,
+          "p07m_N": 0.005548217479414765,
+          "p07m_T": 0.009703550181064972,
+          "p07m_change": 0.005548217479414765,
+          "p17_L": 0.01094348987300433,
+          "p17_N": 0.007158314471882791,
+          "p17_T": 0.01094348987300433,
+          "p17_change": 0.007158314471882791,
+          "p20_L": 0.011499582424022084,
+          "p20_N": 0.007698497185203466,
+          "p20_T": 0.011499582424022084,
+          "p20_change": 0.007698497185203466,
+          "r42_L": 0.005837649961910547,
+          "r42_N": 0.0010199277560146852,
+          "r42_T": 0.005837649961910547,
+          "r42_change": 0.0010199277560146852,
+          "r50_L": 0.005837649961910547,
+          "r50_N": 0.0010199277560146852,
+          "r50_T": 0.005837649961910547,
+          "r50_change": 0.0010199277560146852,
+          "r52_L": 0.005837649961910547,
+          "r52_N": 0.0010199277560146852,
+          "r52_T": 0.005837649961910547,
+          "r52_change": 0.0010199277560146852,
+          "s32_L": 0.032566388639869645,
+          "s32_N": 0.030153150152353328,
+          "s32_T": 0.032566388639869645,
+          "s32_change": 0.030153150152353328
+        }
+      },
+      "independent": false
+    },
+    "normal": {
+      "shadow": {
+        "n": 9065,
+        "frames": 21,
+        "mae": {
+          "X": 0.0022450572919678422,
+          "F": 0.0019427137143552542,
+          "p07m": 0.009237806716798124,
+          "Y": 0.0034342522112059477
+        }
+      },
+      "metal": {
+        "n": 17854,
+        "frames": 6,
+        "mae": {
+          "X": 0.034549815082502815,
+          "F": 0.0301986777814866,
+          "p07m": 0.038165778115798014,
+          "Y": 0.03685701695775007
+        }
+      },
+      "stone": {
+        "n": 0,
+        "frames": 0,
+        "mae": {
+          "X": null,
+          "F": null,
+          "p07m": null,
+          "Y": null
+        }
+      },
+      "motion": {
+        "n": 166743,
+        "frames": 14,
+        "mae": {
+          "X": 0.006915329164433738,
+          "F": 0.0059906839819874975,
+          "p07m": 0.014916130904959064,
+          "Y": 0.010199835799202773
+        }
+      }
+    },
+    "mismatch_frames": [],
+    "motion": {
+      "fp32": {
+        "zero_failures": 109,
+        "dark": 16,
+        "camera": 0.0033324211835861206,
+        "passed": false
+      },
+      "srgb8": {
+        "zero_failures": 109,
+        "dark": 16,
+        "camera": 0.006245017051696777,
+        "passed": false
+      }
+    },
+    "borders": {
+      "missing": {
+        "fp32": true,
+        "srgb8": true
+      },
+      "plane": {
+        "fp32": true,
+        "srgb8": true
+      }
+    },
+    "extra": {
+      "map-fwp/museum": {
+        "shadow": {
+          "n": 1157,
+          "frames": 3,
+          "mae": {
+            "X": 0.0046388453711657986,
+            "F": 0.004489043542311998,
+            "p07m": 0.008973770083886863,
+            "Y": 0.00813770989905039
+          }
+        },
+        "metal": {
+          "n": 0,
+          "frames": 0,
+          "mae": {
+            "X": null,
+            "F": null,
+            "p07m": null,
+            "Y": null
+          }
+        },
+        "stone": {
+          "n": 54806,
+          "frames": 3,
+          "mae": {
+            "X": 0.004462991453558843,
+            "F": 0.003982809929131509,
+            "p07m": 0.007567065581409444,
+            "Y": 0.00747947327760225
+          }
+        },
+        "motion": {
+          "n": 78778,
+          "frames": 3,
+          "mae": {
+            "X": 0.004197213323444045,
+            "F": 0.0037001115200501456,
+            "p07m": 0.015209597385995704,
+            "Y": 0.015255675393469286
+          }
+        }
+      },
+      "map-tones/city": {
+        "shadow": {
+          "n": 436,
+          "frames": 1,
+          "mae": {
+            "X": 0.004486179339559891,
+            "F": 0.0042482097633183,
+            "p07m": 0.005761633717365255,
+            "Y": 0.005856233158729834
+          }
+        },
+        "metal": {
+          "n": 0,
+          "frames": 0,
+          "mae": {
+            "X": null,
+            "F": null,
+            "p07m": null,
+            "Y": null
+          }
+        },
+        "stone": {
+          "n": 24817,
+          "frames": 1,
+          "mae": {
+            "X": 0.005382681434235397,
+            "F": 0.004882944213855403,
+            "p07m": 0.012113658744962782,
+            "Y": 0.009937254006488113
+          }
+        },
+        "motion": {
+          "n": 1428,
+          "frames": 1,
+          "mae": {
+            "X": 0.023466276672939847,
+            "F": 0.020793411761422183,
+            "p07m": 0.031345250798896065,
+            "Y": 0.027230715058324598
+          }
+        }
+      },
+      "map-medium/spiralup": {
+        "shadow": {
+          "n": 1309,
+          "frames": 3,
+          "mae": {
+            "X": 0.0022401971300338923,
+            "F": 0.002212961745954178,
+            "p07m": 0.00800408693444936,
+            "Y": 0.003356466153672312
+          }
+        },
+        "metal": {
+          "n": 0,
+          "frames": 0,
+          "mae": {
+            "X": null,
+            "F": null,
+            "p07m": null,
+            "Y": null
+          }
+        },
+        "stone": {
+          "n": 0,
+          "frames": 0,
+          "mae": {
+            "X": null,
+            "F": null,
+            "p07m": null,
+            "Y": null
+          }
+        },
+        "motion": {
+          "n": 18922,
+          "frames": 3,
+          "mae": {
+            "X": 0.0044269767446489935,
+            "F": 0.0036930997656075965,
+            "p07m": 0.012080661611515539,
+            "Y": 0.006170893666365084
+          }
+        }
+      }
+    },
+    "extra_support": [
+      [
+        "map-fwp/museum",
+        28456,
+        0,
+        0
+      ],
+      [
+        "map-fwp/museum",
+        26953,
+        0,
+        0
+      ],
+      [
+        "map-fwp/museum",
+        26598,
+        0,
+        0
+      ],
+      [
+        "map-tones/city",
+        0,
+        0,
+        0
+      ],
+      [
+        "map-tones/city",
+        1428,
+        0,
+        0
+      ],
+      [
+        "map-tones/city",
+        1,
+        0,
+        0
+      ],
+      [
+        "map-medium/spiralup",
+        4516,
+        0,
+        0
+      ],
+      [
+        "map-medium/spiralup",
+        6753,
+        0,
+        0
+      ],
+      [
+        "map-medium/spiralup",
+        8362,
+        0,
+        0
+      ]
+    ],
+    "high": {
+      "1080": 280419,
+      "1440": 384715
+    },
+    "studio": {
+      "fp32": {
+        "V_object": {
+          "families": 8,
+          "min_support": 3072,
+          "mean": 0.001283030666155923,
+          "ci": [
+            0.00045477773147667216,
+            0.0022565692351826745
+          ],
+          "worst": "slate-rod",
+          "worst_gain": -2.694698540788021e-05,
+          "support_ok": true
+        },
+        "D_edge": {
+          "families": 8,
+          "min_support": 2323,
+          "mean": -0.0007944402487063051,
+          "ci": [
+            -0.0016220301620319983,
+            -8.310420810561366e-06
+          ],
+          "worst": "brick-arcs",
+          "worst_gain": -0.0028571712689719614,
+          "support_ok": true
+        },
+        "V_reveal": {
+          "families": 8,
+          "min_support": 8874,
+          "mean": 4.472871816252073e-05,
+          "ci": [
+            -5.563910296430625e-05,
+            0.0001315159645796372
+          ],
+          "worst": "slate-rod",
+          "worst_gain": -0.00024090143269498918,
+          "support_ok": true
+        }
+      },
+      "srgb8": {
+        "V_object": {
+          "families": 8,
+          "min_support": 3072,
+          "mean": 0.0013605863901955367,
+          "ci": [
+            0.0005543594987407099,
+            0.0023000158173112207
+          ],
+          "worst": "slate-rod",
+          "worst_gain": 9.987940739469847e-05,
+          "support_ok": true
+        },
+        "D_edge": {
+          "families": 8,
+          "min_support": 2323,
+          "mean": -0.0008841298964386559,
+          "ci": [
+            -0.0016828131400217765,
+            -9.645069605687543e-05
+          ],
+          "worst": "brick-arcs",
+          "worst_gain": -0.002829807178997796,
+          "support_ok": true
+        },
+        "V_reveal": {
+          "families": 8,
+          "min_support": 8874,
+          "mean": 3.332678864765258e-05,
+          "ci": [
+            -7.782364697690272e-05,
+            0.00013313542588884488
+          ],
+          "worst": "slate-rod",
+          "worst_gain": -0.0002785978301825219,
+          "support_ok": true
+        }
+      }
+    },
+    "source_zip": "c27a88c5f750ccf0e50e4485ce3ff42f40f3cd8c05a0b15c74ce9db806109273"
+  },
+  "D38": {
+    "model": "15ed7a2b97e912648b559bae663a80a07024a6bae1018ef5aa3955b80a23d9ec",
+    "task": "c9fb6b998bc0a7815f9804d7961caad2006f5db157ae9b6deead3a9823ab8baf",
+    "status": "KALDI",
+    "reason": "full-frame open veto",
+    "accepted": false,
+    "short": {
+      "mismatches": [
+        {
+          "frame": 86,
+          "D": 0,
+          "V": 1
+        }
+      ],
+      "delta": {
+        "Taa_X": 0.0009525782086387905,
+        "Taa_F": 0.001104532810063911,
+        "T": -0.0003212572300198095,
+        "L": 0.0008077522836504016
+      },
+      "model": "15ed7a2b97e912648b559bae663a80a07024a6bae1018ef5aa3955b80a23d9ec",
+      "shader": "3b190baf3901312317165048a60b8299772da2115e1a56cd399b9b8d070d9886",
+      "package": "d7375de782a2ccb7cdf79839879aa1ab0ebe694c33bf8de622f93deebcd2b315",
+      "accepted": false,
+      "active": 150,
+      "status": "KALDI"
+    },
+    "panels": {
+      "ray2_fp32": {
+        "metrics": {
+          "all": 0.034261927223835364,
+          "moving": 0.027802479530396763,
+          "mat4": 0.10504540700887058,
+          "mat5": 0.028119902783243788,
+          "ghost2": 0.0013353994717208773,
+          "reverse2": 0.0008924450162705197,
+          "ghost3_6": 0.0017001177966460435,
+          "ghost7p": 0.00040191636304937376
+        },
+        "joint": [
+          "R42 all",
+          "R42 moving",
+          "R42 all.gain",
+          "R42 moving.gain",
+          "R52 mat4",
+          "P07m mat4",
+          "P07m mat5",
+          "S32 mat5"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      },
+      "ray2_srgb8": {
+        "metrics": {
+          "all": 0.03430323983458573,
+          "moving": 0.027861366575463765,
+          "mat4": 0.10512157790881907,
+          "mat5": 0.028147588479063044,
+          "ghost2": 0.0014740243297540552,
+          "reverse2": 0.0010546475115688408,
+          "ghost3_6": 0.0017808387323228164,
+          "ghost7p": 0.00043916682741559
+        },
+        "joint": [
+          "R42 all",
+          "R42 moving",
+          "R42 all.gain",
+          "R42 moving.gain",
+          "R52 mat4",
+          "P07m mat4",
+          "P07m mat5",
+          "S32 mat5"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      },
+      "light32_fp32": {
+        "metrics": {
+          "all": 0.02597734827833547,
+          "moving": 0.02637345313631273,
+          "mat4": 0.05398376123034919,
+          "mat5": 0.02827463107932859,
+          "ghost2": 0.0009773734167003198,
+          "reverse2": 0.0031653462731512667,
+          "ghost3_6": 0.0007145218306760998,
+          "ghost7p": 0.0001333481685369354
+        },
+        "joint": [
+          "R50 ghost2",
+          "R50 ghost3_6",
+          "R52 reverse2",
+          "P07m ghost3_6",
+          "P07m ghost7p"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      },
+      "light32_srgb8": {
+        "metrics": {
+          "all": 0.026080018381246704,
+          "moving": 0.026492058946850493,
+          "mat4": 0.0539429904239242,
+          "mat5": 0.02839060647913008,
+          "ghost2": 0.0010744221371778752,
+          "reverse2": 0.003253783125147661,
+          "ghost3_6": 0.0007853823969995452,
+          "ghost7p": 0.0001476547277852547
+        },
+        "joint": [
+          "R50 ghost2",
+          "R50 ghost3_6",
+          "R52 reverse2",
+          "P07m ghost3_6",
+          "P07m ghost7p"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      }
+    },
+    "full": {
+      "model": "15ed7a2b97e912648b559bae663a80a07024a6bae1018ef5aa3955b80a23d9ec",
+      "package": "d7375de782a2ccb7cdf79839879aa1ab0ebe694c33bf8de622f93deebcd2b315",
+      "paired_package": "d7375de782a2ccb7cdf79839879aa1ab0ebe694c33bf8de622f93deebcd2b315",
+      "shader": "3b190baf3901312317165048a60b8299772da2115e1a56cd399b9b8d070d9886",
+      "linked": true,
+      "live_valid": true,
+      "paired_valid": true,
+      "geometry_valid": true,
+      "min_center": 5542,
+      "cpu_peak": 1,
+      "frames": 168,
+      "active": 150,
+      "toggles": 3,
+      "missed": 0,
+      "progressing_intervals": 167,
+      "limits": {
+        "delta": {
+          "T": -0.00021439698891239506,
+          "L": 0.001260405795113568,
+          "Taa_X": 0.001450969849618844,
+          "Taa_F": 0.0016424052790198814
+        },
+        "max_allowed": 0.001,
+        "status": "KALDI"
+      },
+      "summary": {
+        "single": {
+          "F_L": 0.00445965952029246,
+          "F_N": 0.01819417109703249,
+          "F_T": 0.020622845014411802,
+          "F_change": 0.0012258875203951902,
+          "X_L": 0.004668688941295065,
+          "X_N": 0.017327837112083775,
+          "X_T": 0.020811291028177643,
+          "X_change": 0.0,
+          "Y_L": 0.005929094736408633,
+          "Y_N": 0.017196367605260908,
+          "Y_T": 0.02059689403926525,
+          "Y_change": 0.0017160186705488156,
+          "g32_L": 0.007654196024992762,
+          "g32_N": 0.017518730976449445,
+          "g32_T": 0.020474377934126486,
+          "g32_change": 0.003863918986410348,
+          "p07m_L": 0.009460623264854905,
+          "p07m_N": 0.016933766630793764,
+          "p07m_T": 0.020158433107504144,
+          "p07m_change": 0.005724001173661865,
+          "p17_L": 0.01032354106673667,
+          "p17_N": 0.018782739130283256,
+          "p17_T": 0.021612362486438105,
+          "p17_change": 0.006883882324745334,
+          "p20_L": 0.010654765524377767,
+          "p20_N": 0.01900956270603356,
+          "p20_T": 0.02185698385210215,
+          "p20_change": 0.0071987359531647845,
+          "r42_L": 0.0063896957700454084,
+          "r42_N": 0.016559243648394922,
+          "r42_T": 0.019960474137099917,
+          "r42_change": 0.0020751993028883167,
+          "r50_L": 0.0063896957700454084,
+          "r50_N": 0.016559243648394922,
+          "r50_T": 0.019960474137099917,
+          "r50_change": 0.0020751993028883167,
+          "r52_L": 0.0063896957700454084,
+          "r52_N": 0.016559243648394922,
+          "r52_T": 0.019960474137099917,
+          "r52_change": 0.0020751993028883167,
+          "s32_L": 0.029885119922278904,
+          "s32_N": 0.03611314454355922,
+          "s32_T": 0.03790911788093861,
+          "s32_change": 0.027644870046387052
+        },
+        "normal": {
+          "F_L": 0.005008050796242348,
+          "F_N": 0.001269111889917668,
+          "F_T": 0.005008050796242348,
+          "F_change": 0.001269111889917668,
+          "X_L": 0.005199486225643386,
+          "X_N": 0.0,
+          "X_T": 0.005199486225643386,
+          "X_change": 0.0,
+          "Y_L": 0.0066504560752622295,
+          "Y_N": 0.0019178696409804098,
+          "Y_T": 0.0066504560752622295,
+          "Y_change": 0.0019178696409804098,
+          "g32_L": 0.006926642071411313,
+          "g32_N": 0.0027130931540772577,
+          "g32_T": 0.006926642071411313,
+          "g32_change": 0.0027130931540772577,
+          "p07m_L": 0.01001327605582029,
+          "p07m_N": 0.005847634621621504,
+          "p07m_T": 0.01001327605582029,
+          "p07m_change": 0.005847634621621504,
+          "p17_L": 0.011162744435273302,
+          "p17_N": 0.007355405694259673,
+          "p17_T": 0.011162744435273302,
+          "p17_change": 0.007355405694259673,
+          "p20_L": 0.011727714957549177,
+          "p20_N": 0.00790883338410549,
+          "p20_T": 0.011727714957549177,
+          "p20_change": 0.00790883338410549,
+          "r42_L": 0.0058445539075174515,
+          "r42_N": 0.001018898370646699,
+          "r42_T": 0.0058445539075174515,
+          "r42_change": 0.001018898370646699,
+          "r50_L": 0.0058445539075174515,
+          "r50_N": 0.001018898370646699,
+          "r50_T": 0.0058445539075174515,
+          "r50_change": 0.001018898370646699,
+          "r52_L": 0.0058445539075174515,
+          "r52_N": 0.001018898370646699,
+          "r52_T": 0.0058445539075174515,
+          "r52_change": 0.001018898370646699,
+          "s32_L": 0.03269716746571204,
+          "s32_N": 0.03025878377927709,
+          "s32_T": 0.03269716746571204,
+          "s32_change": 0.03025878377927709
+        }
+      },
+      "independent": false
+    },
+    "normal": {
+      "shadow": {
+        "n": 9183,
+        "frames": 21,
+        "mae": {
+          "X": 0.002448061123902131,
+          "F": 0.002129223627002298,
+          "p07m": 0.009553885441059968,
+          "Y": 0.003209876007069514
+        }
+      },
+      "metal": {
+        "n": 18208,
+        "frames": 6,
+        "mae": {
+          "X": 0.03531354760692419,
+          "F": 0.031635570035689356,
+          "p07m": 0.04899971054882926,
+          "Y": 0.05316656030511715
+        }
+      },
+      "stone": {
+        "n": 0,
+        "frames": 0,
+        "mae": {
+          "X": null,
+          "F": null,
+          "p07m": null,
+          "Y": null
+        }
+      },
+      "motion": {
+        "n": 172527,
+        "frames": 14,
+        "mae": {
+          "X": 0.006690165875431144,
+          "F": 0.005885481838076062,
+          "p07m": 0.015177914520630295,
+          "Y": 0.010184254550048033
+        }
+      }
+    },
+    "mismatch_frames": [
+      74
+    ]
+  },
+  "D39": {
+    "model": "5bf1a360de951ffe0264f5e85cbb43523cdb621085a49ace87c7904b79729a44",
+    "task": "3862eedff5fc9fb5140b7723df3ae5a445e8694786faa671c95a46e0e67834a9",
+    "status": "KALDI",
+    "reason": "single level, six frames",
+    "accepted": false,
+    "short": {
+      "mismatches": [],
+      "delta": {
+        "Taa_X": 0.0010599777246902088,
+        "Taa_F": 0.001244206343601631,
+        "T": -0.0005692386326174732,
+        "L": 0.0011237283644443521
+      },
+      "model": "5bf1a360de951ffe0264f5e85cbb43523cdb621085a49ace87c7904b79729a44",
+      "shader": "a7c58172741431f92e564077183cd09687f5c666b39c21a297b9e4423264379a",
+      "package": "bdec83cc4b7e665f3897f44e5f0bde731c20afbc4037c3ac38345cbcfee4dc78",
+      "accepted": false,
+      "active": 150,
+      "status": "KALDI"
+    }
+  },
+  "D40": {
+    "model": "2348a61c3d976295cce2bccc4de92ef723403556de420a7fc112fd8376504560",
+    "task": "019d6c29b976b69804dadb804be3e56d8a1452533f00aee35e0b0f4993d8f13c",
+    "status": "KALDI",
+    "reason": "full-frame open veto",
+    "accepted": false,
+    "short": {
+      "mismatches": [],
+      "delta": {
+        "Taa_X": 0.001955432642109124,
+        "Taa_F": 0.001978853556873409,
+        "T": -0.0006660148729023055,
+        "L": 0.0009377717472967492
+      },
+      "model": "2348a61c3d976295cce2bccc4de92ef723403556de420a7fc112fd8376504560",
+      "shader": "989097720e986531aeb5f29451de645f1ace977576cbcfa4c505100f07980ccb",
+      "package": "ed4a4ebf455046ca5cce65cdc1315bd3fef9dcb5213bcf87b86fa12c0070b15b",
+      "accepted": false,
+      "active": 150,
+      "status": "KALDI"
+    },
+    "panels": {
+      "ray2_fp32": {
+        "metrics": {
+          "all": 0.03422751479389048,
+          "moving": 0.027676211590706178,
+          "mat4": 0.10666627917610583,
+          "mat5": 0.028294269877037034,
+          "ghost2": 0.0010656013363145277,
+          "reverse2": 0.001325277128589973,
+          "ghost3_6": 0.0014822503515970202,
+          "ghost7p": 0.0003753477848432076
+        },
+        "joint": [
+          "R42 all",
+          "R42 moving",
+          "R42 all.gain",
+          "R42 moving.gain",
+          "R52 mat4",
+          "P07m mat4",
+          "P07m mat5",
+          "S32 mat5"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      },
+      "ray2_srgb8": {
+        "metrics": {
+          "all": 0.03426979373968202,
+          "moving": 0.027726399612571354,
+          "mat4": 0.10674953336355561,
+          "mat5": 0.028325178350947257,
+          "ghost2": 0.0012288898738562403,
+          "reverse2": 0.0015255041781046,
+          "ghost3_6": 0.001571346329722291,
+          "ghost7p": 0.000416819712079858
+        },
+        "joint": [
+          "R42 all",
+          "R42 moving",
+          "R42 all.gain",
+          "R42 moving.gain",
+          "R52 mat4",
+          "P07m mat4",
+          "P07m mat5",
+          "S32 mat5"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      },
+      "light32_fp32": {
+        "metrics": {
+          "all": 0.026184514418836482,
+          "moving": 0.026705934424036983,
+          "mat4": 0.054172265417883114,
+          "mat5": 0.02863745487601793,
+          "ghost2": 0.0009680042486492078,
+          "reverse2": 0.003296464545860662,
+          "ghost3_6": 0.000724142259606618,
+          "ghost7p": 0.00014368111122184586
+        },
+        "joint": [
+          "R50 ghost2",
+          "R50 ghost3_6",
+          "R52 reverse2",
+          "P07m ghost3_6",
+          "P07m ghost7p"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      },
+      "light32_srgb8": {
+        "metrics": {
+          "all": 0.026292821236102742,
+          "moving": 0.026837537234344507,
+          "mat4": 0.054142081813425974,
+          "mat5": 0.02876264812288926,
+          "ghost2": 0.0010650794169810873,
+          "reverse2": 0.003339645664500867,
+          "ghost3_6": 0.0007940876890915762,
+          "ghost7p": 0.00015528426395260603
+        },
+        "joint": [
+          "R50 ghost2",
+          "R50 ghost3_6",
+          "R52 reverse2",
+          "P07m ghost3_6",
+          "P07m ghost7p"
+        ],
+        "veto": [
+          "ghost1",
+          "reverse1",
+          "ghost2",
+          "reverse2",
+          "ghost3_6",
+          "reverse3_6",
+          "ghost7p",
+          "reverse7p"
+        ]
+      }
+    }
+  },
+  "D41": {
+    "model": "55dd21e817b0666d4e7ddee65b80e275b9237769f5101b07750bd6fdafb2932c",
+    "task": "c0b0efddbfbb5e7d22db5315e37acaf6aeaf6e965905b37d9dda19d8b85e473b",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  },
+  "D42": {
+    "model": "f752fcac4c182dfce7cc1f2dbf2cd3b429546e2797e3ce43b228c7409d1aa94b",
+    "task": "104f1fd5c9890907131a4d2edec1d96c05b93e511f9cc12c5b857eab3d045303",
+    "status": "\u00d6L\u00c7\u00dcLMED\u0130",
+    "reason": "no joint acceptance evidence",
+    "accepted": false
+  }
+}

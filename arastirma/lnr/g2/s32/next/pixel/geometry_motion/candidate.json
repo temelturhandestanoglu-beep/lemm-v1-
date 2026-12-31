@@ -1,0 +1,32 @@
+{
+  "name": "D16",
+  "spec": {
+    "name": "D16",
+    "sha256": "9a419b340f7427f0193d4a16d090f858def5fd0f554c892a633baa40a8e413eb",
+    "format": "LGM1",
+    "version": 31,
+    "width": 24,
+    "params": 1854,
+    "layout": "OI f32le",
+    "color": "linear Rec.709 RGB, pre-HUD",
+    "history": true,
+    "precision": "FP32",
+    "fg": false,
+    "toggle": "F3",
+    "default_on": false,
+    "flags": 135,
+    "radius": 0,
+    "hidden": 12
+  },
+  "linux": "30cc5d87c0587a43c8a6f21863a0f340b1eac1fbc32319b9b83b53ca7cfa396c",
+  "shader": "7f3516b59e8ea9d23faa80c5730d2c08ac5cd54ffcd55c1e07d6ed75424d3de3",
+  "windows": {
+    "zip": "e0831d9fa57642135df9e069bd59cff8bfa27602cefc5abe94e7d04d3ca50597",
+    "shader": "7f3516b59e8ea9d23faa80c5730d2c08ac5cd54ffcd55c1e07d6ed75424d3de3",
+    "pin": "0928bc5adc161487b55d732ca770446532174539c54d7cbb83983ad75df73066",
+    "files": 23
+  },
+  "task": "ba223bd1c75324e06846778ccd9059e8a1c9fb5daed0bc55b2ae0385bd961684",
+  "base": "0747eb34040f584fcb3ed53e18bdb3bdd96bc59c",
+  "starting_model": "e7f694da96ac23a230699f875fb716ba4e001dda86ac7e4b09e98695aba5605e"
+}

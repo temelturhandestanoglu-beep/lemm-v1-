@@ -614,5 +614,71 @@
     "light_reverse2": 0.0031376,
     "field_all": 0.0173853,
     "field_edge": 0.0145382
+  },
+  "D37": {
+    "ray_all": 0.0462516,
+    "ray_moving": 0.0371125,
+    "ray_metal": 0.1529517,
+    "ray_stone": 0.043418,
+    "light_all": 0.0233767,
+    "light_forward2": 0.0006638,
+    "light_reverse2": 0.0031166,
+    "field_all": 0.0173304,
+    "field_edge": 0.0145379
+  },
+  "D38": {
+    "ray_all": 0.0462787,
+    "ray_moving": 0.0375056,
+    "ray_metal": 0.1508789,
+    "ray_stone": 0.0432888,
+    "light_all": 0.0231638,
+    "light_forward2": 0.0006403,
+    "light_reverse2": 0.0033551,
+    "field_all": 0.0171586,
+    "field_edge": 0.0143928
+  },
+  "D39": {
+    "ray_all": 0.0464075,
+    "ray_moving": 0.0377662,
+    "ray_metal": 0.150952,
+    "ray_stone": 0.043597,
+    "light_all": 0.0234965,
+    "light_forward2": 0.0006023,
+    "light_reverse2": 0.0035338,
+    "field_all": 0.0171899,
+    "field_edge": 0.0144289
+  },
+  "D40": {
+    "ray_all": 0.045301,
+    "ray_moving": 0.0368183,
+    "ray_metal": 0.1469962,
+    "ray_stone": 0.0422257,
+    "light_all": 0.0230716,
+    "light_forward2": 0.0006729,
+    "light_reverse2": 0.0033472,
+    "field_all": 0.0170789,
+    "field_edge": 0.0143147
+  },
+  "D41": {
+    "ray_all": 0.0459573,
+    "ray_moving": 0.03751,
+    "ray_metal": 0.1474281,
+    "ray_stone": 0.0430989,
+    "light_all": 0.0229947,
+    "light_forward2": 0.0006439,
+    "light_reverse2": 0.0036547,
+    "field_all": 0.0170738,
+    "field_edge": 0.0142612
+  },
+  "D42": {
+    "ray_all": 0.0468854,
+    "ray_moving": 0.0380765,
+    "ray_metal": 0.152549,
+    "ray_stone": 0.0445505,
+    "light_all": 0.0229568,
+    "light_forward2": 0.0006716,
+    "light_reverse2": 0.0031066,
+    "field_all": 0.0170806,
+    "field_edge": 0.014294
   }
 }

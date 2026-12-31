@@ -33,8 +33,10 @@ def results(row,path):
                                [('T','X','T'),('L','X','L')]):
             group[key]=float(np.mean([r['metrics']['Y_'+ref]-r['metrics'][method+'_'+ref] for r in records]))
     guard(len(row['matches'])==6,'unexpected frame')
-    return dict(delta=group,model=g.sha(path),shader=shader,package=row['package'],accepted=False,
-                active=sum(r[4] for r in play),status='KALDI' if max(group.values())>.001 else 'BELİRSİZ')
+    errors=[dict(frame=r['frame'],D=r['geo']['mismatch_D'],V=r['geo']['mismatch_V'])
+            for r in row['matches'] if r['geo']['mismatch_D'] or r['geo']['mismatch_V'] or not check_game.geometry(r)]
+    return dict(mismatches=errors,delta=group,model=g.sha(path),shader=shader,package=row['package'],accepted=False,
+                active=sum(r[4] for r in play),status='KALDI' if errors or max(group.values())>.001 else 'BELİRSİZ')
 
 def follow(one):
     import budget,train_live
@@ -80,8 +82,47 @@ def follow(one):
     m=results(evidence(key),path if path.exists() else g.HERE/'models'/f'{key}.lnr')
     train.record(g.WORK/'latest.json',dict(probe=key,study=m,predecessor=former,
                  dev_rank={k:score(q) for k,q in rows.items()},accepted=False))
+    if one and actions:return actions
+    if m['status']=='KALDI':
+        actions.extend(calibrate(one))
     if not actions:
         actions.append(dict(probe=key,last=m,eligible=False,blocked=[
             'new controlled training families with independent illumination and geometry',
             'authorized paired Silver sessions','physical Windows RX 9070 XT']))
+    return actions
+
+def calibrate(one):
+    """Counterfactual L and T are captured on training maps only."""
+    import dual,two_lamps,paired_fit,stratified
+    actions=[]
+    if any(not (two_lamps.ROOT/f'{i}.json').is_file() for i in range(8)):
+        two_lamps.collect()
+        actions.append(dict(name='single-and-normal'))
+        if one:return actions
+    for method,names in ((dual.experiment,('D37','D38','D39')),(stratified.experiments,('D40','D41','D42'))):
+        ranks={}
+        before={n:(g.WORK/'runs'/n/'done.json').is_file() for n in names}
+        for n,r in zip(names,method(),strict=True):
+            guard(r['recipe']['args']['name']==n,'wrong study')
+            ranks[n]=score(r)
+            if not before[n]:
+                actions.append(dict(name=n,model=r['model'],dev=t.summary(r)))
+                if one:return actions
+        best=min(ranks,key=ranks.get)
+        for label in dict.fromkeys((names[0],best)):
+            path=g.WORK/'runs'/label/'model.lnr'
+            row=evidence(label)
+            if row is None:
+                row=paired_fit.run(label)
+                actions.append(dict(name='live-'+label,probe=results(row,path)))
+                if one:return actions
+            summary=results(row,path)
+            train.record(g.WORK/f'follow-{label}.json',dict(dev_rank=ranks,probe=summary))
+            if not any(p.exists() for p in (g.WORK/f'{label}-open.json.gz',g.HERE/'experiments'/f'{label}-open.json.gz')):
+                from measure import regress
+                doc=regress.run(path)
+                regress.review(doc)
+                regress.base.save(g.WORK/f'{label}-open.json.gz',doc)
+                actions.append(dict(name='measure-'+label,model=r['model'] if label==n else g.sha(path)))
+                if one:return actions
     return actions
