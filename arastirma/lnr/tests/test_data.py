@@ -45,7 +45,7 @@ class Scenes(unittest.TestCase):
             with np.load(files[0]) as d:
                 for name, value in _render(spec).items():
                     np.testing.assert_array_equal(d[name], value)
-            manifest = root/"dev"/"manifest.json"
+            manifest = root / "dev" / "manifest.json"
             data = json.loads(manifest.read_text())
             data["scenes"][0]["split"] = "train"
             manifest.write_text(json.dumps(data))

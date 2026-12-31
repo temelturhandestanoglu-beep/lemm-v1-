@@ -1,0 +1,55 @@
+{
+  "id": "20261231T100513Z-loop-e921b646",
+  "commit": "420725cc379ad45e861df8d26e5c8b16bb4862c4",
+  "changes": "M arastirma/lnr/ON-KAYIT.md\n M arastirma/lnr/configs/exam.json\n M arastirma/lnr/data/scenes.py\n M arastirma/lnr/evidence/hatalar.md\n M arastirma/lnr/lnr.py\n M arastirma/lnr/model/fit.py\n M arastirma/lnr/model/net.py\n M arastirma/lnr/model/study.py\n M arastirma/lnr/requirements.txt\n M arastirma/lnr/runtime/CMakeLists.txt\n M arastirma/lnr/runtime/player.cpp\n M arastirma/lnr/runtime/session.h\n M arastirma/lnr/runtime/vk/device.h\n M arastirma/lnr/runtime/vk/main.cpp\n M arastirma/lnr/runtime/vk/ring.h\n M arastirma/lnr/tests/test_bench.py\n M arastirma/lnr/tests/test_data.py\n M arastirma/lnr/tests/test_metrics.py\n M arastirma/lnr/tests/test_model.py\n M arastirma/lnr/tests/test_reference.py\n M arastirma/lnr/tests/test_vulkan.py\n M arastirma/lnr/tools/bench.py\n M arastirma/lnr/tools/clean.py\n M arastirma/lnr/tools/common.py\n M arastirma/lnr/tools/evaluate.py\n M arastirma/lnr/tools/metrics.py\n M arastirma/lnr/tools/parity.py\n M arastirma/lnr/tools/pilot.py\n M arastirma/lnr/tools/play.py\n M arastirma/lnr/tools/reference.py\n?? arastirma/lnr/docs/maliyet-sonuc.md\n?? arastirma/lnr/docs/maliyet.md\n?? arastirma/lnr/evidence/cost.json\n?? arastirma/lnr/model/cost.py\n?? arastirma/lnr/runtime/check.cpp\n?? arastirma/lnr/tests/test_contract.py\n?? arastirma/lnr/tests/test_delivery.py\n?? arastirma/lnr/tests/test_player.py\n?? arastirma/lnr/tools/contract.py\n?? arastirma/lnr/tools/delivery.py\n?? arastirma/lnr/tools/loop.py",
+  "command": [],
+  "config": {
+    "sizes": [
+      [
+        1920,
+        1080
+      ],
+      [
+        2560,
+        1440
+      ],
+      [
+        3840,
+        2160
+      ]
+    ],
+    "warmup": 120,
+    "frames": 1000,
+    "pairs": 3,
+    "order": [
+      "AB",
+      "BA",
+      "AB"
+    ],
+    "spike_ms": 16.667,
+    "target": "AMD Radeon RX 9070 XT"
+  },
+  "data": "ortho-1",
+  "source": "synthetic quarry-1 repeated 56 times",
+  "machine": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "threads": "1",
+    "precision": "FP32"
+  },
+  "state": "complete",
+  "error": null,
+  "model": "7e4d9ea5d29f339d46c3c3e6fe8808553bcb0d6b273908627bd79a3781e3fadc",
+  "cpu": [
+    1.134990199999999,
+    1.8388113999999969,
+    -0.32010340000000137
+  ],
+  "vulkan": [
+    1.1673870200000018,
+    2.6208953899999985,
+    2.4694235300000003
+  ],
+  "seconds": 18.915162003000205
+}

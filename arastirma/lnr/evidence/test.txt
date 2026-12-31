@@ -1,0 +1,64 @@
+20261231T100442Z-test-ab4ac681
+-- Configuring done (0.1s)
+-- Generating done (0.0s)
+-- Build files have been written to: .work/vkbuild
+[ 22%] Built target lnrcpu
+[ 44%] Built target lnrcheck
+[100%] Built target lnrvk
+Internal ctest changing into directory: .work/vkbuild
+Test project .work/vkbuild
+    Start 1: state
+1/1 Test #1: state ............................   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.01 sec
+test_paired_order_on_fixture (test_bench.BenchTests.test_paired_order_on_fixture)
+Exercise orchestration only. Timing values are test fixtures, never evidence. ... ok
+test_short_stream (test_bench.BenchTests.test_short_stream) ... ok
+test_statistics (test_bench.BenchTests.test_statistics) ... ok
+test_bad (test_contract.Contract.test_bad) ... ok
+test_conversion (test_contract.Contract.test_conversion) ... ok
+test_disjoint_recipes (test_data.Scenes.test_disjoint_recipes) ... ok
+test_manifest (test_data.Scenes.test_manifest) ... ok
+test_visibility_and_registration (test_data.Scenes.test_visibility_and_registration) ... ok
+test_configured_set (test_delivery.Delivery.test_configured_set) ... ok
+test_decision (test_delivery.Delivery.test_decision) ... ok
+test_identity_pin (test_delivery.Delivery.test_identity_pin) ... ok
+test_model_metadata (test_delivery.Delivery.test_model_metadata) ... ok
+test_controls (test_metrics.Metrics.test_controls) ... ok
+test_empty_masks_no_score (test_metrics.Metrics.test_empty_masks_no_score) ... ok
+test_hdr_nan_and_broadcast_rejected (test_metrics.Metrics.test_hdr_nan_and_broadcast_rejected) ... ok
+test_real_lighting_not_a_trail (test_metrics.Metrics.test_real_lighting_not_a_trail) ... ok
+test_consistent_guidance_control (test_model.Training.test_consistent_guidance_control) ... ok
+test_resume (test_model.Training.test_resume) ... ok
+test_shape (test_model.Training.test_shape) ... ok
+test_duplicate_is_read_only (test_player.Player.test_duplicate_is_read_only) ... ok
+test_guide_dropout_and_occlusion (test_player.Player.test_guide_dropout_and_occlusion) ... ok
+test_guide_expansion_scale_direction_and_jitter (test_player.Player.test_guide_expansion_scale_direction_and_jitter) ... ok
+test_identity_and_weight_dependence (test_player.Player.test_identity_and_weight_dependence) ... ok
+test_invalid_frame_size_and_pixels (test_player.Player.test_invalid_frame_size_and_pixels) ... ok
+test_invalid_metadata (test_player.Player.test_invalid_metadata) ... ok
+test_known_translation_and_subpixel (test_player.Player.test_known_translation_and_subpixel) ... ok
+test_missing_corrupt_incompatible_models (test_player.Player.test_missing_corrupt_incompatible_models) ... ok
+test_no_silent_broadcast (test_player.Player.test_no_silent_broadcast) ... ok
+test_no_target_no_future_no_external_state (test_player.Player.test_no_target_no_future_no_external_state) ... ok
+test_output_scope_and_no_overwrite (test_player.Player.test_output_scope_and_no_overwrite) ... ok
+test_reset_skip_pause_resize_scene_and_session (test_player.Player.test_reset_skip_pause_resize_scene_and_session) ... ok
+test_signals_sdr_and_hud (test_player.Player.test_signals_sdr_and_hud) ... ok
+test_transfer (test_player.Player.test_transfer) ... ok
+test_bad_hash (test_reference.Capture.test_bad_hash) ... ok
+test_effective_settings (test_reference.Capture.test_effective_settings) ... ok
+test_no_fallback_or_desync (test_reference.Capture.test_no_fallback_or_desync) ... ok
+test_shape_and_isolation (test_reference.Capture.test_shape_and_isolation) ... ok
+test_weighted_series (test_reference.Capture.test_weighted_series) ... ok
+test_duplicate (test_vulkan.Vulkan.test_duplicate) ... ok
+test_hud (test_vulkan.Vulkan.test_hud) ... ok
+test_invalid (test_vulkan.Vulkan.test_invalid) ... ok
+test_ranges (test_vulkan.Vulkan.test_ranges) ... ok
+test_resize_ring (test_vulkan.Vulkan.test_resize_ring) ... ok
+
+----------------------------------------------------------------------
+Ran 43 tests in 6.418s
+
+OK
