@@ -78,7 +78,7 @@ def modelpath(name):
 def cli():
     parser=argparse.ArgumentParser()
     parser.add_argument('job',choices=('doctor','a1','generate','train','resume','export','evaluate','reference',
-        'verify','test','build','parity','game-build','play','toggle','performance','stability','profile','rollback',
+        'verify','test','build','parity','game-build','play','toggle','performance','stability','memory-test','profile','rollback',
         'stock-test','native-perf','controls','capture','game-score','game-train','report','continue'))
     parser.add_argument('--offline',action='store_true')
     parser.add_argument('--vk',action='store_true')
@@ -128,7 +128,14 @@ def cli():
         art=film((BASE/summary['proof']).parent/'play')
         summary.update(local_frames=len(art['frames']))
         return summary
-    if job in ('performance','stability','capture'):
+    if job in ('stability','memory-test'):
+        import bounded
+        installer.prepare(a.offline)
+        out=out or (WORK/(job+'-'+str(time.time_ns())))
+        result=bounded.run(out,modelpath(a.model),1801 if job=='stability' else 180)
+        return dict(output=str(out.relative_to(BASE)),frames=result['rows'],
+                    last_minute_change_KiB=result['last_minute_change_KiB'])
+    if job in ('performance','capture'):
         installer.prepare(a.offline)
         import trials
         out=out or (WORK/(job+'-'+str(time.time_ns())))
@@ -142,12 +149,6 @@ def cli():
             elif job=='performance':
                 sizes={'320':[(320,180)],'1080':[(1920,1080)],'1440':[(2560,1440)],'both':[(1920,1080),(2560,1440)]}
                 trials.batch(binary,model,out,sizes[a.size])
-            else:
-                out.mkdir(exist_ok=False,parents=True)
-                with g.display(g.env(g.ROOT,out/'server'),out/'xvfb',800,600) as display:
-                    trials.run(binary,model,out/'long',4,seconds=1801,private_display=display)
-                    installer.diagnose(binary,model,out/'restart',display,level='map-easy/fence')
-                trials.confirm(out/'restart',model,installer.LIVE/'g2cpu')
         return str(out.relative_to(BASE))
     if job=='report':
         import report2

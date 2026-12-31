@@ -41,6 +41,7 @@ Komutlar `arastirma/lnr/g2/` içinden çalışır. Tek başına G2 arşivi oyun 
 |Oyun tuşu, sunum, yerel yan yana APNG| `python3 g2.py toggle --offline` |
 |Eksik, bozuk, uyumsuz ve sıfır denetimleri| `python3 g2.py controls --offline` |
 |Yazılım çizicisi, iki çözünürlük, üç çift| `python3 g2.py performance --offline` |
+|[Sınırlı bellekle](docs/bellek.md) 180 saniyelik tanı| `python3 g2.py memory-test --offline` |
 |30 dakika, yeniden boyutlandırma ve yeniden açma| `python3 g2.py stability --offline` |
 |[Fiziksel Linux grafik yolu](docs/yerel-kart.md), koşullar sağlanırsa| `python3 g2.py native-perf --offline` |
 |R/R2 ön denetimi| `python3 g2.py reference` veya gerçek kayıtla `python3 g2.py reference --input .work/silver` |
