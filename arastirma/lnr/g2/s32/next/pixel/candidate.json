@@ -46,7 +46,7 @@
     "screen/paired.py": "873ef29d298ea12460c0a5737ad5a6d420b95bedd61d35b3ebbfe1b9c16a9942",
     "sealed.py": "8b8a4ebcd039c8b5540551ae2fc985e745aba53c4d667d00f50a868765192ccc",
     "silver_pixel.py": "96d8b9bfa03d3ae83a4162b65c80e4305a4d05649812eb7bcd5d7ca5736ba085",
-    "verdict_pixel.py": "8ecd3fee20a56e4b0ad7a53699766e6bfdfda096a54f959eddf4ac3ac2c98117"
+    "verdict_pixel.py": "91b6139480428b4b43ae7d367232cea2e330dfe8ed094737d463881af7cca765"
   },
   "name": "p07m",
   "precision": "FP32",

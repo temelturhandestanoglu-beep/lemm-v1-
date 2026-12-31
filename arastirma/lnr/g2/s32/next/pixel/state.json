@@ -179,7 +179,16 @@
     "weights": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
     "zip": "dbba86d6c72e24db5d82ff2eb471932f525186e04d1513c16bb680c20040434b"
   },
+  "latest_live": {
+    "label": "p17d3",
+    "package": "da34710b82ea02fe576184819fb359b577a229b9b8a240beb5ce2f1f31b8f023",
+    "paired_game": false,
+    "sampling_step": 3,
+    "seconds": 5.537338376888889,
+    "weights": "3b8da5b4f8059a6e1ecc0540f69656dd52842756b317dff556f1eb86985dfafb"
+  },
   "latest_live_package": "p17",
   "models": 65,
-  "playable_closer": false
+  "playable_closer": false,
+  "trial_count": 10
 }

@@ -99,6 +99,13 @@ def all_results():
     state=compute()
     other=compute('p17')
     state['alternate']=other
+    d=read('stride/p17d3-live.json')
+    from engine.test_evidence import check_game
+    check_game(d)
+    must(d['spec']['sha256']==other['game']['model'] and d['spec']['name']=='p17d3','stride')
+    state['latest_live']=dict(label='p17d3',package=d['package'],weights=d['spec']['sha256'],
+         seconds=max(u['credited_s'] for u in d['active']),sampling_step=3,paired_game=False)
+    state['trial_count']=len(list((HERE/'engine').glob('p*-live.json')))+1
     state['first_failure']='R42 ray2 global and moving MAE'
     state['last_verified_delivery']=dict(name='r42',weights=sha(HERE.parent/'models/r42.lnr'),
         zip=sha(HERE.parent/'delivery/r42-win-source.zip'))
