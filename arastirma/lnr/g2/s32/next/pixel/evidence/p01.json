@@ -1,0 +1,191 @@
+{
+  "name": "p01",
+  "task": "51041efd8ae007806ab3bbd9d51ad316979961fb94b0649e3811da3669d0a4d8",
+  "recipe": {
+    "intent": "keep light and materials, reduce both trace directions",
+    "args": {
+      "version": 15,
+      "width": 48,
+      "cols": 24,
+      "helps": "",
+      "seed": 391,
+      "steps": 400,
+      "weight": "equal",
+      "extra": "",
+      "domain": "all",
+      "variable": "Train local selector with frozen R42 heads"
+    },
+    "parent": "4362d6e5357b40829d391ad5ef0350d21fcfd3aa242664bb3af4c877abb832d3",
+    "trainable": [
+      "selector.0.weight",
+      "selector.0.bias",
+      "selector.2.weight",
+      "selector.2.bias"
+    ],
+    "source": {
+      "pnet.py": "fe940802f33133aaf9835ebb01608762555a25e680e03e206df32bb9f6634971",
+      "ptrain.py": "5fd80fb042213b3b5e90d21b6364fed2bafb2b7284eeb597f9b3c3fc115603c0",
+      "pbank.py": "099bbadc5c898d6e95ed2d4b4f5c89f426f069ebd1fb98cb4571ec1faa9e0185",
+      "ON-KAYIT.md": "158879d19473033d77bf832a2dcf529181518873c99e2d997c029e2415758230"
+    },
+    "device": "cpu-fp32",
+    "optimizer": "Adam",
+    "torch": "2.8.0+cpu",
+    "format": "LNG3",
+    "split": "train",
+    "measure": "held-out dev frame samples + frozen regression veto",
+    "data": "c16b7a708af364c25ccb29b946f3057339870768d392996ff5964f6cac462f3f",
+    "sources": {
+      "s32/next/pixel/pbank.py": "099bbadc5c898d6e95ed2d4b4f5c89f426f069ebd1fb98cb4571ec1faa9e0185",
+      "s32/next/contextnet.py": "4c6054522af02fac621f66640d8295c3e3461550dc454e32a545f18f1d6da161",
+      "s32/next/projection.py": "bbb31ca50e77ad75c69ae29a8e7f08163e1218ae34338718b7f4fffc4d8f676c",
+      "s32/next/radiance.py": "ab9418cfb466c83f8e00c72a1e8174e99091a900be2d351d2e15eb47e4d5f0ed",
+      "s32/next/field/stage.py": "5cf369af7fe6a13dafbbaa9ecf76c1400046a4e89d32a8266e2fb2ea2f45184d",
+      "s32/next/field/probe.py": "b2f2d2f02c117272d89a4bec56cc161f382b787daf89b42833fd32a44e82e6ac",
+      ".work/scene2/.work/train/manifest.json": "51e75072ddc230d0ae87bd77b8bc70a1d43944e08e915de6a68602e2194692b1",
+      ".work/s32-probe/light/data/train/manifest.json": "59ff0d656859435d31f56f9c5e8006a73282f11788551711fb5eef97fedc0e26",
+      "models/s32.g2": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+      "s32/next/models/r42.lnr": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "s32/next/models/r50.lnr": "5787c535192c103d48d6b971002cb2f9e9c3e580135cb4c6f0b8ae85b0d3cb32",
+      "s32/next/models/r52.lnr": "e60dd43cff7f6015e7c6783bf5fdba6162ef3e5aafa8452b88c243d9fa2cd8d4"
+    }
+  },
+  "sha256": "6c3641b39315b5cbac3bddc92d332b5af7c9e1c5d38413bbd518211acfe749b1",
+  "steps": 400,
+  "seconds": 3.654018346001976,
+  "order": "d4c53a9a3248db41ea758c9dd285756f1f18f0659e4f62c148c356bdc16dcab2",
+  "log": [
+    {
+      "step": 1,
+      "total": 0.038198407739400864,
+      "raw": {
+        "radiance": 0.037873655557632446,
+        "clip": 1.5520340639341157e-06,
+        "twins": 0.00032444202224723995
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0
+      },
+      "gate_mean": 0.4958867132663727,
+      "gate_std": 0.012617023661732674,
+      "saturated": 0.0
+    },
+    {
+      "step": 100,
+      "total": 0.03666459769010544,
+      "raw": {
+        "radiance": 0.03622099384665489,
+        "clip": 0.0,
+        "twins": 0.0004436038143467158
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0
+      },
+      "gate_mean": 0.2876051366329193,
+      "gate_std": 0.08260936290025711,
+      "saturated": 0.0
+    },
+    {
+      "step": 200,
+      "total": 0.03389591723680496,
+      "raw": {
+        "radiance": 0.03328307718038559,
+        "clip": 1.2848759070038795e-05,
+        "twins": 0.0006102690240368247
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0
+      },
+      "gate_mean": 0.4480424225330353,
+      "gate_std": 0.16789177060127258,
+      "saturated": 0.0045572915114462376
+    },
+    {
+      "step": 300,
+      "total": 0.031365200877189636,
+      "raw": {
+        "radiance": 0.03054778464138508,
+        "clip": 0.0,
+        "twins": 0.0008174162940122187
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0
+      },
+      "gate_mean": 0.350490540266037,
+      "gate_std": 0.1948881596326828,
+      "saturated": 0.0755208358168602
+    },
+    {
+      "step": 400,
+      "total": 0.03170190751552582,
+      "raw": {
+        "radiance": 0.03068716824054718,
+        "clip": 2.602330278023146e-05,
+        "twins": 0.0010095367906615138
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0
+      },
+      "gate_mean": 0.3614851236343384,
+      "gate_std": 0.21509625017642975,
+      "saturated": 0.125
+    }
+  ],
+  "grads": {
+    "1": {
+      "radiance": {
+        "norm": 0.004301183857023716,
+        "share": 0.7652714788608095
+      },
+      "clip": {
+        "norm": 4.3626440060506866e-07,
+        "share": 7.762065378353452e-05
+      },
+      "twins": {
+        "norm": 0.0013188478769734502,
+        "share": 0.23465090048540702
+      }
+    },
+    "200": {
+      "radiance": {
+        "norm": 0.006646901834756136,
+        "share": 0.8175458662320642
+      },
+      "clip": {
+        "norm": 2.4860955818439834e-06,
+        "share": 0.0003057811317998675
+      },
+      "twins": {
+        "norm": 0.0014809226850047708,
+        "share": 0.18214835263613594
+      }
+    },
+    "400": {
+      "radiance": {
+        "norm": 0.006484778132289648,
+        "share": 0.7044821335858886
+      },
+      "clip": {
+        "norm": 1.023254753818037e-05,
+        "share": 0.001111625837408736
+      },
+      "twins": {
+        "norm": 0.002710017841309309,
+        "share": 0.2944062405767026
+      }
+    }
+  },
+  "rejected": [],
+  "start": 0,
+  "accepted": false
+}

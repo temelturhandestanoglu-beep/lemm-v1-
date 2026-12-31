@@ -1,0 +1,30 @@
+{
+  "python": "3.12.14",
+  "platform": "Linux",
+  "machine": "x86_64",
+  "free_MiB": 343,
+  "card_nodes": [],
+  "modules": {
+    "numpy": true,
+    "torch": true
+  },
+  "programs": {
+    "Xvfb": false,
+    "g++": true,
+    "cmake": true,
+    "glslangValidator": false,
+    "pwsh": false
+  },
+  "sdk": false,
+  "gpu_verified": null,
+  "silver_runtime": null,
+  "identity": {
+    "verified": true,
+    "protected": 665,
+    "new": 553,
+    "head": null,
+    "archive": true,
+    "model": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+    "lock": "d6b73d5444d3df57b9f15d0e5fceea5f65b38af997c0a715b0b74c3609c220fe"
+  }
+}

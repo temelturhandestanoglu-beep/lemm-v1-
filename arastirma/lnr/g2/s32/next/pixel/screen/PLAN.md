@@ -1,0 +1,5 @@
+# Oyun eşleşmesi ve yerel karşılaştırma
+
+P00, önceki R52 kodunu bir kez yeniden derler ve easy, fence, maze için aynı açık rota 2 içindeki 18, 34 ve 52. oynanış karelerini eşler. Eski oturum ortalaması yeni ölçümün karşı yöntemi olamaz. Üç açık bölüm olumlu bağımsız karar için yeterli değildir. Yeni araştırma istemcisinde tek öğrenci canlıdır. Yalnız tanı için ayrı süreçte X'e R42, R50, R52, S32, G32, F ve karar müdahaleleri uygulanır. Tek lamba ve normal iki lamba aynı fizik anında karşılaştırılır. Aynı X, saat, kamera, fizik adımı, pozlama, boy, alfa ve hedef eşliği şarttır. Eşikler ve başarısızlıklar korunur. Oyun görüntüsü ve üçüncü taraf dosyası kayda eklenmez.
+
+Yerel inceleme için örnek sıralaması önceden belirlendi. Aynı ışık deneyinde doğrusal RGB mutlak hata azalmasına göre en iyi, sıra ortası, en kötü. Hızlı dönüş için birim zaman başına en yüksek kamera doğrultusu değişimi. Tartışmalı örnek için T kazanımı ile L kazanımı arasındaki en büyük mutlak açıklık. Bağlar bölüm adı ve oynanış karesiyle çözülür. Geliştirme görüntüleri ayrı tutulur ve kullanıcı tercihi kaydedilmez.

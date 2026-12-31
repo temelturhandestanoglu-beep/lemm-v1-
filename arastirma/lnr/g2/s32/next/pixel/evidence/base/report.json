@@ -1,0 +1,229 @@
+{
+  "gates": {
+    "A": "GEÇTİ",
+    "B": "KALDI",
+    "C": "KALDI",
+    "D": "GEÇTİ",
+    "E": "KALDI",
+    "F": "ÖLÇÜLMEDİ",
+    "G": "ÖLÇÜLMEDİ",
+    "H": "BELİRSİZ"
+  },
+  "accepted": false,
+  "research": "GEÇTİ",
+  "playable": "KALDI",
+  "silver_closer": "ÖLÇÜLMEDİ",
+  "silver_appearance": "ÖLÇÜLMEDİ",
+  "target": "ÖLÇÜLMEDİ",
+  "light": {
+    "x_T": 0.020234709482954624,
+    "r42_T": 0.01932046179361412,
+    "s32_T": 0.03755893986429786,
+    "g32_T": 0.019860297251432343,
+    "x_N": 0.01685495976398273,
+    "r42_N": 0.016024902791571028,
+    "x_L": 0.00465598421792251,
+    "r42_L": 0.00647632379972455
+  },
+  "taa": {
+    "X": 0.006216573605163488,
+    "F": 0.0060679460699929015,
+    "s32": 0.031895741962200845,
+    "g32": 0.008434330767380782,
+    "live": 0.006797247846700879
+  },
+  "model": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+  "package": "2e10b5a21d7476e8ef5618632a3ee3f3374282fa799b32b7c1618c7d495a047e",
+  "candidate": "r42",
+  "linux_package": "f9f18d4256370ffcd130146125539782bda8a445ebd483805fc3dd9ae5cf9a6b",
+  "linux_install": "GEÇTİ",
+  "device": "GL llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 vsync 0",
+  "equipment": {},
+  "game_light_and_edges": "KALDI",
+  "longest_active_s": 10.148794324444445,
+  "failed_b": [
+    "ray2_fp32 all",
+    "ray2_fp32 static",
+    "ray2_fp32 moving",
+    "ray2_fp32 mat1",
+    "ray2_fp32 mat2",
+    "ray2_fp32 mat4",
+    "ray2_fp32 mat5",
+    "light32_fp32 all vs X",
+    "light32_fp32 static vs X",
+    "light32_fp32 mat1 vs X",
+    "light32_fp32 mat2 vs X",
+    "light32_fp32 mat3 vs X",
+    "light32_fp32 mat4 vs X",
+    "light32_fp32 mat5 vs X",
+    "light32_fp32 mat6 vs X",
+    "fp32 field vs color",
+    "fp32 field vs refit-391",
+    "fp32 field vs pixel-391",
+    "ray2_srgb8 all",
+    "ray2_srgb8 static",
+    "ray2_srgb8 moving",
+    "ray2_srgb8 mat1",
+    "ray2_srgb8 mat2",
+    "ray2_srgb8 mat4",
+    "ray2_srgb8 mat5",
+    "light32_srgb8 all vs X",
+    "light32_srgb8 static vs X",
+    "light32_srgb8 mat1 vs X",
+    "light32_srgb8 mat2 vs X",
+    "light32_srgb8 mat3 vs X",
+    "light32_srgb8 mat4 vs X",
+    "light32_srgb8 mat5 vs X",
+    "light32_srgb8 mat6 vs X",
+    "srgb8 field vs color",
+    "srgb8 field vs refit-391",
+    "srgb8 field vs pixel-391"
+  ],
+  "geometry": {
+    "fp32": {
+      "p1": true,
+      "neutral": true,
+      "steps": true,
+      "legacy_halo": true,
+      "extended_halo": true,
+      "lines": true,
+      "alignment": true,
+      "colors": true
+    },
+    "srgb8": {
+      "p1": true,
+      "neutral": true,
+      "steps": true,
+      "legacy_halo": true,
+      "extended_halo": true,
+      "lines": true,
+      "alignment": true,
+      "colors": true
+    }
+  },
+  "temporal": {
+    "fp32": [],
+    "srgb8": []
+  },
+  "regression_trails": {
+    "light32_fp32": {
+      "ghost1": 0.001103122011334718,
+      "reverse1": 0.0009820813597939762,
+      "ghost2": 0.0018757631596449465,
+      "reverse2": 0.0008399632364111712,
+      "ghost3_6": 0.0017292163725087044,
+      "reverse3_6": 0.001958732798583351,
+      "ghost7p": 0.001681524152403716,
+      "reverse7p": 0.0016862564734919793
+    },
+    "light32_srgb8": {
+      "ghost1": 0.0011683049132235079,
+      "reverse1": 0.0009700088678179299,
+      "ghost2": 0.0019656994181861003,
+      "reverse2": 0.0008367764867496814,
+      "ghost3_6": 0.0017577215773431328,
+      "reverse3_6": 0.0019709053213217264,
+      "ghost7p": 0.0017387901003336442,
+      "reverse7p": 0.0017174455343124699
+    },
+    "ray2_fp32": {
+      "ghost1": 0.0004057855832283424,
+      "ghost2": 2.1117605801052803e-05,
+      "reverse2": 0.00010891301891491,
+      "ghost3_6": 0.0011963757510537409,
+      "reverse3_6": 0.0008838405679088938,
+      "ghost7p": 0.001123953938837365,
+      "reverse7p": 0.0008016807548509548
+    },
+    "ray2_srgb8": {
+      "ghost1": 0.0004248021659412686,
+      "ghost2": 1.556466679543607e-05,
+      "reverse2": 0.00010959625129298941,
+      "ghost3_6": 0.0012061611643004876,
+      "reverse3_6": 0.0009087203751741906,
+      "ghost7p": 0.0011309008825029759,
+      "reverse7p": 0.0008171105795566314
+    }
+  },
+  "physical_exam_opened": false,
+  "silver_exam_opened": false,
+  "exam_opened": false,
+  "refs": {
+    "A": {
+      "command": "git diff --no-renames b1438da3 HEAD",
+      "files": {
+        "protected.json": "fc4ffef94576304b348314f3f4ed6072607a2c584782aacbea72de9c0350fccd",
+        "evidence/legacy.txt": "3b596bfe94e78fb13b5650598baa8bbbba3d829b185cd085840b214f8b5f8e62"
+      }
+    },
+    "B": {
+      "command": "python3 -m benefit.compare s32/next/models/r42.lnr .work/new-benefit.json.gz",
+      "files": {
+        "benefit/r42.json.gz": "614b23be5cf66c8aa939897cc98a373fb13e32afe277a3e065375f88857a12a6",
+        "controls/r42.json.gz": "261fb7b77a8a7d9f5db969a5e14b77295b683f0a1110292d640e5a587228ca3e",
+        "controls/r42-pairs.json.gz": "301dc57cbe93ae89aa9c5f36bb997feec755f53cb130d03acca1b2fc17ae10e8",
+        "evidence/r42.json": "2eb2d8fc611a7bfdd786b5e41ff5338452241397ffc2a31996e8a25752ecfd2d",
+        "field/r42-dev.json.gz": "f152bb31d8c74666129770b4ebec00b9e3c5403e8172cff1d1cc799a23687b75",
+        "field/native42.json.gz": "7d81b2a870889da5589e22ef5b9825774824d0baa11bc67611eef8aaccc79287",
+        "factor/limit.json.gz": "15d8b8bb1f7e31cab36029effbe8e40ffa3a302d1e0e801a21ad3d8a60341048",
+        "evidence/r39.json": "b80e9ff1d512a6513a37efd2e8fadafc41fedc3fcadfd2100f4f119c7f021f04"
+      }
+    },
+    "C": {
+      "command": "python3 s32/next/temporal/evaluate.py --model s32/next/models/r42.lnr --alpha 1 --out .work/new-time.json.gz",
+      "files": {
+        "geometry/evidence/r42-geometry.json.gz": "d53de36b604cf7a5ad3ff43ca91f1e6adc827c9f0761f737996075e242fdf48c",
+        "temporal/evidence/r42-temporal.json.gz": "4c2776afd5be8a30f4487225d0f2ef38a2b53d21b8f84f81ea441f542c9392a0",
+        "temporal/evidence/r42-frame.json": "041341a66456de44d42bedae4d1780aa48165337fe94f5a5c586a9f62e562df1",
+        "evidence/r42-tile.json": "0ce82251b27d66689a2213fb91d6eb8de5934c1ba392d1ab2ad92ed509e220cd",
+        "factor/cause42.json.gz": "d93ddeb345c53149332045394551d02c4eba33b7af7d515e57baed21c0059e7f",
+        "temporal/evidence/exposure.json.gz": "8bdea4222bae165cfa35fa9d0a125958b507176f90365ac4554e183004a487f5",
+        "benefit/r42.json.gz": "614b23be5cf66c8aa939897cc98a373fb13e32afe277a3e065375f88857a12a6"
+      }
+    },
+    "D": {
+      "command": "python3 s32/next/live.py s32/next/models/r42.lnr .work/new-cycle.json all",
+      "files": {
+        "evidence/r42-cycle.json": "d7504965fe9bb766cb3f6becd4d086e66a4d39e97e6036b7c0963b33e1811ebe",
+        "evidence/r42-negative.json": "886832824eb1d11f08e6cd0d24eb02affecb0f7c967e09063aa1d19dd2079124",
+        "evidence/r42-parity.json": "ebe6dc6a3a37ee24a912a33c992ba17893c3b68212c37fc401fda108f7cb82ea",
+        "high/r42-high.json.gz": "47e25dde64a25128acd671f754c81ca99e3f4048b9a8ff26cdc00532ba84bb86",
+        "taa/evidence/r42.json": "cc0226656343d94b10d564431c37da7fb90e102b1bd7190ed0924b96bb8c5493"
+      }
+    },
+    "E": {
+      "command": "python3 s32/next/lnr.py report",
+      "files": {
+        "light42game/lightgame.json": "dd74d7d4432a42baa4342b14947c3a7aeac7a44736d4bb9bd09a818013e06999",
+        "light42game/plan.md": "981e3d2fa70f2f06eec1bf2480f6b69227fd6f8793155020a49ca909b0798450",
+        "taa/evidence/r42.json": "cc0226656343d94b10d564431c37da7fb90e102b1bd7190ed0924b96bb8c5493"
+      }
+    },
+    "F": {
+      "command": "python3 s32/next/silver/paired.py compare --model s32/next/models/r42.lnr",
+      "files": {
+        "evidence/silver42.json": "05979ba25a30f45e3c8eb8d6d10269d1a71e75eb8618d24656a0f0093ef6371f"
+      }
+    },
+    "G": {
+      "command": "LNR.ps1 Olc + LNR.ps1 Uzun",
+      "files": {
+        "audit/windows_audit.py": "ea91f24e7798c1370a7b3ef2561ce972a19fe270c03d0d74a08ea41e876f6dbc",
+        "win/record.py": "317a21b33e2f49899c0064ef54a69f6096015710f0e12fb4fc5ce33073c3ddb0",
+        "evidence/r42-windows.json": "bdd2dc4dff0703a5cd6b720841724e068a8aee0ad11ed8e6c79f64ddfdbcd6db"
+      }
+    },
+    "H": {
+      "command": "python3 s32/next/win/package_windows.py s32/next/models/r42.lnr .work/new.zip",
+      "files": {
+        "evidence/r42-windows.json": "bdd2dc4dff0703a5cd6b720841724e068a8aee0ad11ed8e6c79f64ddfdbcd6db",
+        "delivery/r42-win-source.zip": "dbba86d6c72e24db5d82ff2eb471932f525186e04d1513c16bb680c20040434b",
+        "evidence/r42-cycle.json": "d7504965fe9bb766cb3f6becd4d086e66a4d39e97e6036b7c0963b33e1811ebe",
+        "evidence/continuity.json": "b82756edc3a4f232127cb987b1d0514a75fc53e40c7aafa24921c695c9e86a04",
+        "evidence/seeds.json": "e9e4de77d008e85d8d712a79fe286901149ae151bf58397b94d5a110bb271957",
+        "evidence/reproduce42.json": "c5426b5ee87a79d1fbbe8e0962c0bc865244564c73a151eb0ecc06aa56e693ca",
+        "evidence/retrain14.json": "203a016b138221d80b7ad0ca947dcc61d41823171fe9d9a476efa1a6680bd485"
+      }
+    }
+  }
+}

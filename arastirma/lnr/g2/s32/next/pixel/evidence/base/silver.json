@@ -1,0 +1,40 @@
+{
+  "platform": "Linux",
+  "machine": "x86_64",
+  "previous_entry": {
+    "split": true,
+    "lock": false
+  },
+  "previous_standalone": {
+    "split": true,
+    "lock": true
+  },
+  "native_capture": false,
+  "local_handoff": true,
+  "protocol": "LNR-R1",
+  "requirement": "Authorized independent recorder and two clean runtime sessions",
+  "required_inputs": [
+    "x.npy",
+    "valid.npy",
+    "hud.npy",
+    "mv.npy",
+    "skin.npy"
+  ],
+  "returned_streams": [
+    "r",
+    "repeat"
+  ],
+  "fixed": {
+    "family": "CC_SILVER_AARDWOLD_OPTIMIZED",
+    "optimized_layers": 0,
+    "reno_passes_mode": 1,
+    "reno_fast_method": 4,
+    "reno_fast_interleaved_passes": 2,
+    "reno_fast_interleaved_preset": 2,
+    "reno_fast_sade": 3,
+    "power": 2.0,
+    "profile": "Original"
+  },
+  "appearance": "ÖLÇÜLMEDİ",
+  "closer": "ÖLÇÜLMEDİ"
+}

@@ -1,0 +1,19 @@
+# Yerel ışık ve malzeme kararı
+
+Başlangıç ef297f92ae96883231b9e2f70f3d5f742cdb930a. İlk öğrenme öncesi yazıldı. Yalnız HUD öncesi güncel doğrusal tam aralıklı Rec.709 RGB. Alfa korunur. Bağımsız koordinatlar parlaklık ve kırmızı/mavi farklarıdır. T sabit fiziksel hedef. FP32 ve sRGB8 kodu çöz → ağ → kırp → en yakın sRGB8 → doğrusal karşılaştırma, ayrı. Kamera, etiketler, örtücüsüz ikiz, Taa ve öğretmenler çalışma zamanına giremez. Silver yalnız iki gerçek oturumla kilitli karşılaştırma için.
+
+## Açık veri ve deneme sırası
+
+Açılan ray2, Light32, field, P1, eski kimlik, zaman, oyun easy, fence, maze ve tüm daha önce incelenmiş kayıtlar bağımsız kabul dışıdır. Öğrenme yalnız train. Geliştirmede önce kusur elemesi, hareket, taş, metal, ışık ve iz sonuçları, sonra eşit koşulda daha az hesap. Ortak terimlerden biri gerilerse toplam puanla kapatılamaz. Daha önce açılmış sınav yalnız olumsuz karar verebilir. Yeni fiziksel, geometri, oyun ve Silver sınavları ayrı, ağırlık, yürütücü, hassasiyet, ayar, kaynak, grup ve aile listesi sabitlenmeden ve geliştirme geçmeden açılmayacak. Varyant ve ikizleri ayırma. Her yeni sahne ve malzeme tarifi tek bölüme ait olacak.
+
+* P00. Arşiv, iki dokuzlu eş, etkin olmayan uzman, gradyan kesintisi ve hedefi bilen seçim. Geliştirme için kırpılmış üç doğrusal RGB öğretmen çıktısının L1 hatası. Sürekli karışım için toplamı bir olan, negatif olmayan katsayıların 1/8 aralıklı yaklaşık ızgarası.
+* P01. Sabit R42 uzmanları, 27 özellik, yerel 12 birimli ölçer. P02 aynı fiziksel son çıktı ve ikiz kaybı, kare başına ortak karar. P03 ortak gövde, seçicisiz, merkez, ortak ve ayrı karar kontrolleri. P04 R42, R50, R52 ve S32 eğitim yardımları ile tek tek çıkarımları. P05 serbest düzeltme ve gözlem müdahaleleri. P06 hafif gövde. Sonraki işler olumsuz bulguyla gerekçelendirilir. Önce 391, tarama 400, uzun eğitim 1200 adım. 947 ve 2027 ile tekrar. Her eş aynı sırada örnek görür.
+* Negatif kontroller sabit karar, eş başlık, geri yayılmayan seçim, bozuk kayıt, erken durma, yetersiz aile. Bir kolu zorlamak gelişme sayılmaz. İlk P01 ve sonraki adaylar yalıtılmış Neverball 1.6.0 üzerinde ayrı çalıştırılır. Dokuz karşılaştırma aynı oturumda aynı X üzerinde easy, fence, maze bölüm başına 18, 34, 52. Tek lamba hedefi L, çift T ve normal Taa ayrı. Sunulan gerçek oyun süresi yalnız aktif, ileri fizik ve tüm gerekli kareler işlenirken sayılır.
+
+## Karar sınırları
+
+Üst dizindeki ON-KAYIT.md ve configs/thresholds.json korunur. En az sekiz bağımsız aile, her zorunlu grupta aile başına en az 64 piksel, eşit aile ağırlığı, 2027 tohumu ile 4000 eşli yeniden örnek ve %95 aralık. İyileşme alt sınırı hem 0,0001 hem tekrar tabanını aşmalı. B=X−S32, A=X−Y hata azalması. Güvenilir B için ilk tarama A≥0,90B, son koruma A≥B. Genel, gölge, sabit, hareket, yavaş, hızlı ve altı malzeme ayrı. Eş güç katsayıları geliştirmede her kontrol için tek, tolerans tekrar farkı artı 1e−6. S32 ve R42 için 0, 0,05, 0,25, 0,50, 0,75, 1. Katsayılar oyuna taşınmaz.
+
+R42 ray2 genel ve hareket, R52 metal ve taş, R50 Light32 düz 2, 3–6, 7+, R52 ters 2 ayrı korunmalı. Her iki yönde her yaşta G32 ortalamasını 1e−6 geçen hata veto. Kimlikte her yaşta iki işaret sıfır. En kötü gerileme ≤0,001, konum ve genişlik ≤0,1 piksel, kayıp, çift kenar ve yeni kırpma sıfır. Nötr hata ve kanal aralığı ≤0,001. FP32 p99 ≤1e−5 ve tepe ≤5e−5, RGB8 farkı ≤1 kod. Orta bölgede en az 64 görünür değişim. T ve L için X'e, Taa için X ve F'ye karşı +0,001 sınırı. Gerçek katkı bağımsız olumlu sınav gerektirir.
+
+İki ayrı fiziksel boy, 120 ısınma, ≥120 s ve ≥1000 fizik adımı, AB/BA/AB, her etkin koşuda ≥60 FPS ve p99 ≤16,667 ms. Kayıpsızlık ayrıca sıfır gerileme gerektirir. 1440p iki ayrı 1800 s, bağımsız monitör, gerçek Windows x64 RX 9070 XT. Silver R ve R2, yaklaşma ve tam görünüm ayrı. A–H ve iki Silver sonucu aynı adayda geçmeden kabul yok.

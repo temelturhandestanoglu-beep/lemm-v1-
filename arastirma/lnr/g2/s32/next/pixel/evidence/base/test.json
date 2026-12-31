@@ -1,0 +1,28 @@
+{
+  "suites": {
+    "audit": 19,
+    "benefit": 5,
+    "chroma": 2,
+    "controls": 5,
+    "domain": 4,
+    "field": 13,
+    "geometry/tests": 6,
+    "high": 26,
+    "lightgame": 6,
+    "light32game": 10,
+    "light41game": 7,
+    "light42game": 9,
+    "light46game": 9,
+    "light48game": 6,
+    "light50game": 9,
+    "light52game": 9,
+    "force52": 5,
+    "routepick": 4,
+    "silver/tests": 15,
+    "taa/tests": 8,
+    "temporal/tests": 15,
+    "win": 7,
+    "tests": 26
+  },
+  "passed": 225
+}

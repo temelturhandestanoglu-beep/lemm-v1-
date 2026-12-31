@@ -1,0 +1,18 @@
+ray2_fp32 r42 K% genel hareket sabit metal taş [114.442, 127.884, 98.946, 102.735, 61.553]
+ray2_fp32 r50 K% genel hareket sabit metal taş [114.33, 128.256, 98.645, 102.993, 59.625]
+ray2_fp32 r52 K% genel hareket sabit metal taş [97.968, 85.531, 109.93, 112.124, 76.522]
+light32_fp32 r42 MAE iz2 ters2 iz3_6 iz7p [0.02325569, 0.00192124, 0.00090164, 0.00174632, 0.00168152]
+light32_fp32 r50 MAE iz2 ters2 iz3_6 iz7p [0.02425658, 0.00054527, 0.00057993, 0.00060819, 0.00041532]
+light32_fp32 r52 MAE iz2 ters2 iz3_6 iz7p [0.02212847, 0.00113568, 0.00016936, 0.00073567, 0.00046996]
+ray2_fp32 taş aile başına en düşük hata / S32 0.028705573273976548 0.02431200640189387 ['arch-0', 'crater-0', 'prism-0', 'stair-0', 'vault-0']
+ray2_srgb8 r42 K% genel hareket sabit metal taş [113.914, 127.467, 98.301, 102.204, 61.447]
+ray2_srgb8 r50 K% genel hareket sabit metal taş [113.796, 127.839, 97.99, 102.459, 59.5]
+ray2_srgb8 r52 K% genel hareket sabit metal taş [97.565, 85.514, 109.368, 111.856, 76.695]
+light32_srgb8 r42 MAE iz2 ters2 iz3_6 iz7p [0.023351, 0.00201256, 0.00090642, 0.00177835, 0.00173879]
+light32_srgb8 r50 MAE iz2 ters2 iz3_6 iz7p [0.02434868, 0.00055376, 0.00058538, 0.00060714, 0.00042948]
+light32_srgb8 r52 MAE iz2 ters2 iz3_6 iz7p [0.02221552, 0.00113689, 0.00018786, 0.00075329, 0.00053385]
+ray2_srgb8 taş aile başına en düşük hata / S32 0.028715138940594097 0.02435956679950075 ['arch-0', 'crater-0', 'prism-0', 'stair-0', 'vault-0']
+light52game/lightgame.json ortak film ve eşit CPU çıktısı 9
+force52/forced.json ortak film ve eşit CPU çıktısı 9
+normal / zorlanmış CPU 0.019084959889682156 0.04001595520127549
+Yalnız arşiv tutarlılığı doğrulandı. Yeni aday, oyun, GPU ve Silver kabulü verilmedi.
