@@ -1,0 +1,145 @@
+{
+  "branch": "arastirma/lnr",
+  "baseline": "2b92ae57395e234bce435fd1881e79f4f3779360",
+  "last_good": "1ea193748fc3a6ea788c333dc22fa990a81bd90b",
+  "lock_commit": "d8a6cc4b1949b44f7f47e7a2bf49a36b11a927a6",
+  "remote_verified": "2b92ae57395e234bce435fd1881e79f4f3779360",
+  "published": false,
+  "source_id": "38b1b26f565da4999e8b4a85eafd5f807f96c215b9e887f5af8fac1326164632",
+  "stage": "DEVAM EDİYOR — son doğrulanmış aşama temiz oyun başlatma ve kaldırma",
+  "model": {
+    "file": "models/fast.g2",
+    "sha256": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+    "format": "LNG2-3",
+    "width": 8,
+    "params": 41,
+    "color": "linear Rec.709 [0,1]",
+    "layout": "OI f32le",
+    "tensors": {
+      "first.weight": [
+        8,
+        3
+      ],
+      "first.bias": [
+        8
+      ],
+      "head.weight": [
+        1,
+        8
+      ],
+      "head.bias": [
+        1
+      ]
+    }
+  },
+  "other_models": {
+    "fast.g2": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+    "pilot.g2": "1b528d6daa22e7f6687a3058b623d233b45356216a14d91e0ec3ccb2fcc887fa",
+    "s16.g2": "711237786f90f03db171dc9cf0d1810afeac7c29061bbadbb389b73851976913",
+    "s32.g2": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+    "s8.g2": "1742d5b25a24786325f898e3c41e471c401aede529495f4ec1f6209f2a47aaaa"
+  },
+  "game": {
+    "name": "Neverball",
+    "version": "1.6.0",
+    "revision": "284c53808bd5fc29bc31f4adc6a55583f58d693f",
+    "files": {
+      "fast.g2": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "g2cpu": "f9c196a0780bf2a63b8f8f7d237a7bfef7621610e3e2cd682d25ba617a255d2f",
+      "neverball-g2": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0"
+    },
+    "startup": "python3 g2.py play --offline",
+    "key": "F3",
+    "rollback": "python3 g2.py rollback",
+    "virtual": "python3 g2.py play --virtual --offline"
+  },
+  "environment": {
+    "os": "Debian 13 x86_64",
+    "cpu_quota": 4,
+    "ram_gib": 16,
+    "python": "3.12.14",
+    "torch": "2.8.0+cpu",
+    "numpy": "2.3.5",
+    "driver": "Mesa 25.0.7 llvmpipe + lavapipe, LLVM 19.1.7",
+    "physical_gpu": null
+  },
+  "checkpoints": {
+    "s32-391": {
+      "path": ".work/study/s32-391/last.pt",
+      "step": 400,
+      "sha256": "a3657968af8add89c50bb394dd7f63e9fd74aac4a5f25d785abdf1165db84c9d",
+      "data": "e06dbe34e51b292d02ad5cb644f5282c6e3a541edf63f9b7d96741bdd043f269",
+      "seed": 391,
+      "chosen": 400,
+      "optimizer": "Adam, opt",
+      "lr": 0.003,
+      "rng": [
+        "rng (NumPy PCG64)",
+        "torch (CPU)"
+      ],
+      "best": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+      "validated": "optimizer ve iki RNG doğrulandı"
+    },
+    "fast-391": {
+      "path": ".work/fastStudy/fast-391/last.pt",
+      "step": 400,
+      "sha256": "c0c29725a9182fa435c1b142924f0d87127f02d0211a4798bcef1a1bb20a8c47",
+      "data": "3e6db29378e95e2e3c48c5d057afcf16870fd1e2ec2565297258ac769f445496",
+      "seed": 391,
+      "chosen": 400,
+      "optimizer": "Adam, opt",
+      "lr": 0.003,
+      "rng": [
+        "rng (NumPy PCG64)",
+        "torch (CPU)"
+      ],
+      "best": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "validated": "optimizer ve iki RNG doğrulandı"
+    }
+  },
+  "evidence": {
+    "evidence/clean.json": "be1bab754455c598be0390361573231c37d0466a3768341370f9f00546362c3d",
+    "evidence/interactive.json": "9b6bd328907da654bf78f0af22ff3a31031d871b78a43559cb4fd529191f9a30",
+    "evidence/exam-lock.json": "a849fe9343c0bc8efbe196a043dcc4b6b103637d55eb3b70d6beb2045526e742",
+    "evidence/exam-game.json.gz": "e4276adfa3d1da3df5e03076e0e7126feab60373607618e04bd5a385169689b2",
+    "evidence/exam/summary.json.gz": "abefe8f3ad450f876d8e343ebff3d3bd3954952658ee1983c57b9e4e22024d9a",
+    "evidence/a1-g2-check.json": "6b8a25f8dbc8413e951091d59296d218bab0ec5f2323282b2cd9e88b01579048",
+    "evidence/training.json": "ca4c905ce5b61c798bae8b959f4718ef9204f7758edd65cb2f0d2d99c958d915",
+    "evidence/game-training.json": "44b953f32e48f02012c532d475be91aa4b9bf536559a89c2c56e178e9f5dd9a2",
+    "evidence/soak-s8.json": "9674ab99cdb7d164ded3766ea356a00ee673b729bde9d751839b954555423236",
+    "evidence/vulkan-v3.json": "6ff6f114dce2131394bd88269f677d8f4008763bc83f7b231816e5e93ab2b4c3",
+    "evidence/silver.json": "2d908791739bd8e219a4cbbc056c747ca7b0ad6a6c0b9c2ec7922deb69a1c681",
+    "evidence/game-fail-safe.json": "6bc773d6904c46986db62a00abf2598ca0818835af5668390d5f39319371c363"
+  },
+  "manifests": [
+    "evidence/game-train.json",
+    "evidence/exam/manifest.json",
+    "evidence/exam-game-audit.json.gz",
+    "evidence/dev/manifest.json"
+  ],
+  "rejected": {
+    "T": "yaş 2 ileri ve ters iz",
+    "S32": "hale, ilk yaş ve oyuna aktarım",
+    "S32-ikiz": "koyu hale ve hata",
+    "S32-hale": "genişlik ve metal",
+    "F-inward": "kırpma kazancı yetersiz",
+    "GL tablo": "p99 ve tutarsız p50",
+    "VK spec": "hız tutarsız"
+  },
+  "limits": [
+    "F için örnekleme hedefi, ışık aktarımı sağlanmadı",
+    "60 FPS ve 16,667 ms p99",
+    "doğrulanmış R ve R2 yok",
+    "fiziksel RX 9070 XT, VRAM ve girişten ekrana ölçüm yok",
+    "Windows ve gerçek yüz doğrulanmadı",
+    "G2 için uzak yazma otomatik incelemede reddedildi"
+  ],
+  "next": "Devam eden iki çözünürlük, 30 dakika ve temiz yeniden üretim koşularının dosya ve süreç durumunu kontrol et. Çalışanı çoğaltma.",
+  "continue": "python3 g2.py continue",
+  "pending": [
+    ".work/fullPerf",
+    ".work/nativequality",
+    ".work/soakF",
+    ".work/clean01"
+  ]
+}
