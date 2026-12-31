@@ -15,10 +15,18 @@ def manifest(p):
     return {k:sha(p/k) for k in FILES}
 
 @contextlib.contextmanager
-def exclusive():
+def exclusive(timeout=0):
+    import time
     g.private(WORK).mkdir(parents=True,exist_ok=True)
     with open(WORK/'busy.lock','a') as f:
-        fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        deadline=time.monotonic()+timeout
+        while True:
+            try:
+                fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic()>=deadline:raise
+                time.sleep(.5)
         yield
 
 def integrity(model):

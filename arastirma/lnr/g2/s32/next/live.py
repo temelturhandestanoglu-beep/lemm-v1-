@@ -125,7 +125,7 @@ def stock(model):
 
 def cycle(model,out,mode='all'):
     if out.exists():raise FileExistsError(out)
-    with c.exclusive():
+    with c.exclusive(timeout=180):
         home,rec=c.install(model)
         data=dict(model=c.sha(model),package=rec['package'],binary=rec['files']['neverball'])
         if mode=='negative':

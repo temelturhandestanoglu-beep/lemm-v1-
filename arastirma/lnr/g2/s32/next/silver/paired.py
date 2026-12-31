@@ -40,7 +40,7 @@ def identity(model):
     module=radiance.load(model)
     r.need(r.sha(model)==before,"model changed")
     files={name:r.sha(HERE/name) for name in ("paired.py","look.py","r1pair.py")}
-    for name in ("s32/next/radiance.py","s32/next/contextnet.py","spatial.py","s32/next/ON-KAYIT.md"):
+    for name in ("s32/next/radiance.py","s32/next/contextnet.py","s32/next/frame.py","s32/next/photometry.py","spatial.py","s32/next/ON-KAYIT.md"):
         file=ROOT/name
         if file.is_file():
             files[name]=r.sha(file)
