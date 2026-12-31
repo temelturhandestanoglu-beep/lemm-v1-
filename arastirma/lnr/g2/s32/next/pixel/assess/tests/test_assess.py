@@ -96,3 +96,18 @@ class SharedFeatures(unittest.TestCase):
         self.assertIn("R52 reverse2",r["flags"]["joint"])
         self.assertIsNone(r["paired"]["Y"]["all"]["K"])
         self.assertEqual(r["contrast"]["R42"]["all"]["maximum"],0.)
+
+
+class Mixed(unittest.TestCase):
+    def test_worst_counts(self):
+        from assess.mixed import summary
+        rows={str(i):{"a":dict(n=64,mae=.003*i,raw=.002,effect=.1,twin=.1,
+                              texture=.2,chroma=.1,saturation=.1)} for i in range(9)}
+        a=summary(rows,"a")
+        self.assertTrue(a["supported"])
+        self.assertEqual(a["loss_vs_x"]["worst"],"8")
+        rows["8"]["a"]["n"]=63
+        rows["7"]["a"]["n"]=63
+        b=summary(rows,"a")
+        self.assertFalse(b["supported"])
+        self.assertIsNone(b["loss_vs_x"]["ci"])

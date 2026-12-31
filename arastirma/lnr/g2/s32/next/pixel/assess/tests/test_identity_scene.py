@@ -52,3 +52,14 @@ class SharedGeometry(unittest.TestCase):
                 np.testing.assert_array_equal(expected[0],actual[0])
                 np.testing.assert_array_equal(expected[1],actual[1])
             batch.release(name)
+
+
+class SharedTemporal(unittest.TestCase):
+    def test_identity_and_exposure(self):
+        from assess import times
+        refs=u.archived()
+        item,rows,methods=times.assess(lambda x:x,refs["fp32"],"fp32")
+        self.assertTrue(item["pass"])
+        self.assertEqual(len(methods),8)
+        self.assertEqual(len(rows),16)
+        self.assertEqual(item["unresolved_dark"],0)

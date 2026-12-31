@@ -1,0 +1,58 @@
+[
+  {
+    "model": "p14",
+    "sha256": "639bfcc05d1f1b3164bbf326af29c9419b9b7e682468a0162eb27c80a7ff51af",
+    "task": "26c24ac077acf4531af8c27357fee085e2f5d4be91caca3166f83fc720373ff4",
+    "development": {
+      "stable": 0.0008282277267426252,
+      "contour": 0.0016937576001510024,
+      "wet_stone": 0.050173431634902954,
+      "polished_metal": 0.08544352650642395,
+      "gain": -0.0022929119877517223
+    },
+    "status": "KALDI",
+    "accepted": false
+  },
+  {
+    "model": "p14q",
+    "sha256": "2b17998bc89bd517e6127323e2970475b35ca1e1895a87e888a51d93d6fa4f9c",
+    "task": "e928eb681b7ee6bff7bebc40d51afc3b3a1183c7d419e284a585ac318e1330fd",
+    "development": {
+      "stable": 0.0008733461727388203,
+      "contour": 0.0013574095210060477,
+      "wet_stone": 0.050417061895132065,
+      "polished_metal": 0.08475663512945175,
+      "gain": -0.0021988139487802982
+    },
+    "status": "KALDI",
+    "accepted": false
+  },
+  {
+    "model": "p14b",
+    "sha256": "e5b53008706d0ba04189389d097eaa9c2e95e52c832ef80f9d74824eb0db4ebc",
+    "task": "83c61f01de190040a5d102b89402de0ff62169fb16590a82c6d1dc8d3f901bf1",
+    "development": {
+      "stable": 0.0007006867090240121,
+      "contour": 0.0015645406674593687,
+      "wet_stone": 0.05038103088736534,
+      "polished_metal": 0.08472216874361038,
+      "gain": -0.002152499742805958
+    },
+    "status": "KALDI",
+    "accepted": false
+  },
+  {
+    "model": "p15",
+    "sha256": "77dc248407ff6a3ac75e2d71a4a0d5dabbeaa9465720826848d6f5c2074f6090",
+    "task": "2b23980028ab5674a7e7ac993eea63950e6249bcf95a6146163c9d203fae9e2f",
+    "development": {
+      "stable": 0.0007504684035666287,
+      "contour": 0.0013481280766427517,
+      "wet_stone": 0.050641752779483795,
+      "polished_metal": 0.0844203531742096,
+      "gain": -0.002139907330274582
+    },
+    "status": "KALDI",
+    "accepted": false
+  }
+]

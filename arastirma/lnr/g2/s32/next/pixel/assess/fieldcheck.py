@@ -31,9 +31,19 @@ def reference():
     return ref
 
 
+def rank_gain(info,rows,name,key):
+    families,(reference,candidate) = p.common(rows,(name,"Y"),key)
+    changes = (reference-candidate).tolist()
+    if len(changes)!=info["n"] or (changes and min(changes)!=info["minimum"]):
+        raise ValueError("gain group mismatch")
+    info["worst3"] = sorted(zip(families,changes),key=lambda pair:pair[1])[:3]
+    info["worst"] = info["worst3"][0][0] if changes else None
+    return info
+
+
 def table(rows):
     keys = next(iter(rows.values()))
-    methods = {name:{k:p.delta(rows,name,"Y",k) for k in keys["Y"]["values"]}
+    methods = {name:{k:rank_gain(p.delta(rows,name,"Y",k),rows,name,k) for k in keys["Y"]["values"]}
                for name in keys if name!="Y"}
     failed,missing = [],[]
     for name in MANDATORY:

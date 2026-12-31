@@ -1,0 +1,14 @@
+{
+  "model": "p15",
+  "sha256": "77dc248407ff6a3ac75e2d71a4a0d5dabbeaa9465720826848d6f5c2074f6090",
+  "task": "2b23980028ab5674a7e7ac993eea63950e6249bcf95a6146163c9d203fae9e2f",
+  "development": {
+    "stable": 0.0007504684035666287,
+    "contour": 0.0013481280766427517,
+    "wet_stone": 0.050641752779483795,
+    "polished_metal": 0.0844203531742096,
+    "gain": -0.002139907330274582
+  },
+  "status": "KALDI",
+  "accepted": false
+}

@@ -1,0 +1,480 @@
+{
+  "name": "p18f",
+  "task": "753986f624a06bfa00c82f6d6d945d7b5bc1af9ee7059d52e6f35b0215da51c0",
+  "recipe": {
+    "intent": "keep light and materials, reduce both trace directions",
+    "args": {
+      "version": 20,
+      "width": 24,
+      "cols": 24,
+      "helps": "abcs",
+      "seed": 391,
+      "steps": 400,
+      "weight": "equal",
+      "extra": "m",
+      "domain": "lamp",
+      "source": "p07m",
+      "mode": "both",
+      "rule": "fixed-body",
+      "variable": "Retain the twin direction during photometric training fixed-body"
+    },
+    "parent": "e7f694da96ac23a230699f875fb716ba4e001dda86ac7e4b09e98695aba5605e",
+    "trainable": [
+      "out.weight",
+      "out.bias"
+    ],
+    "source": {
+      "pnet.py": "fe940802f33133aaf9835ebb01608762555a25e680e03e206df32bb9f6634971",
+      "ptrain.py": "5fd80fb042213b3b5e90d21b6364fed2bafb2b7284eeb597f9b3c3fc115603c0",
+      "pbank.py": "099bbadc5c898d6e95ed2d4b4f5c89f426f069ebd1fb98cb4571ec1faa9e0185",
+      "ON-KAYIT.md": "158879d19473033d77bf832a2dcf529181518873c99e2d997c029e2415758230"
+    },
+    "device": "cpu-fp32",
+    "optimizer": "Adam",
+    "torch": "2.8.0+cpu",
+    "format": "LNG3",
+    "split": "train",
+    "measure": "held-out dev frame samples + frozen regression veto",
+    "data": "0e2ae986c7a7cd82049f0fadb434c25b1eed1366ed5460c7ac7f651fc74322d1",
+    "sources": {
+      "s32/next/pixel/pbank.py": "099bbadc5c898d6e95ed2d4b4f5c89f426f069ebd1fb98cb4571ec1faa9e0185",
+      "s32/next/contextnet.py": "4c6054522af02fac621f66640d8295c3e3461550dc454e32a545f18f1d6da161",
+      "s32/next/projection.py": "bbb31ca50e77ad75c69ae29a8e7f08163e1218ae34338718b7f4fffc4d8f676c",
+      "s32/next/radiance.py": "ab9418cfb466c83f8e00c72a1e8174e99091a900be2d351d2e15eb47e4d5f0ed",
+      "s32/next/field/stage.py": "5cf369af7fe6a13dafbbaa9ecf76c1400046a4e89d32a8266e2fb2ea2f45184d",
+      "s32/next/field/probe.py": "b2f2d2f02c117272d89a4bec56cc161f382b787daf89b42833fd32a44e82e6ac",
+      ".work/scene2/.work/train/manifest.json": "51e75072ddc230d0ae87bd77b8bc70a1d43944e08e915de6a68602e2194692b1",
+      ".work/s32-probe/light/data/train/manifest.json": "59ff0d656859435d31f56f9c5e8006a73282f11788551711fb5eef97fedc0e26",
+      "models/s32.g2": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+      "s32/next/models/r42.lnr": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "s32/next/models/r50.lnr": "5787c535192c103d48d6b971002cb2f9e9c3e580135cb4c6f0b8ae85b0d3cb32",
+      "s32/next/models/r52.lnr": "e60dd43cff7f6015e7c6783bf5fdba6162ef3e5aafa8452b88c243d9fa2cd8d4",
+      "cue": "db04aa49c47caa7c8ad60fd49396d081da9039d1ab7183ffebfffc584e012752"
+    },
+    "control_source": "c6cf1b5f905aa44b7a1d047ea08094c7e251935ff06fa6344f227a86eda75352"
+  },
+  "sha256": "6b2ecd5e3127813e0f77880726e9a4894ddf6148ff6fa4736ba8c7bd6aefc424",
+  "steps": 400,
+  "seconds": 7.880089415997645,
+  "order": "4077de2a2b5d807aa2126cd0eb8b6db9aaee1fda9a62bc8fcef8bfefdf3338cd",
+  "log": [
+    {
+      "step": 1,
+      "total": 0.11267940700054169,
+      "raw": {
+        "radiance": 0.027712484821677208,
+        "clip": 0.0,
+        "twins": 0.0016643538838252425,
+        "luma": 0.02789999544620514,
+        "chroma": 0.008071734569966793,
+        "edge": 0.02605275623500347,
+        "response": 0.030878523364663124,
+        "light42": 0.012052898295223713,
+        "surface52": 0.012183166109025478,
+        "stone32": 0.006245406344532967,
+        "forward50": 0.00023921323008835316,
+        "reverse52": 0.0005705266376025975,
+        "temporal": 0.015445495024323463,
+        "jump23": 0.026618244126439095,
+        "light": 0.036516495048999786,
+        "shutter": 0.00220318790525198
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0,
+        "luma": 0.15,
+        "chroma": 0.1,
+        "edge": 0.15,
+        "response": 0.1,
+        "light42": 0.45,
+        "surface52": 0.45,
+        "stone32": 0.55,
+        "forward50": 1.5,
+        "reverse52": 1.5,
+        "temporal": 0.5,
+        "jump23": 0.35,
+        "light": 1.0,
+        "shutter": 1.0
+      },
+      "gate_mean": 0.48175549507141113,
+      "gate_std": 0.030124761164188385,
+      "saturated": 0.0
+    },
+    {
+      "step": 100,
+      "total": 0.12146361917257309,
+      "raw": {
+        "radiance": 0.02923775650560856,
+        "clip": 0.00024560687597841024,
+        "twins": 0.002145174890756607,
+        "luma": 0.02895212732255459,
+        "chroma": 0.006554170046001673,
+        "edge": 0.02295181155204773,
+        "response": 0.033593833446502686,
+        "light42": 0.00985842477530241,
+        "surface52": 0.024664605036377907,
+        "stone32": 0.0078823771327734,
+        "forward50": 0.0009127588709816337,
+        "reverse52": 0.0007687282632105052,
+        "temporal": 0.0008107151370495558,
+        "jump23": 0.0017134008230641484,
+        "light": 0.050737399607896805,
+        "shutter": 0.004095829091966152
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0,
+        "luma": 0.15,
+        "chroma": 0.1,
+        "edge": 0.15,
+        "response": 0.1,
+        "light42": 0.45,
+        "surface52": 0.45,
+        "stone32": 0.55,
+        "forward50": 1.5,
+        "reverse52": 1.5,
+        "temporal": 0.5,
+        "jump23": 0.35,
+        "light": 1.0,
+        "shutter": 1.0
+      },
+      "gate_mean": 0.4906392991542816,
+      "gate_std": 0.03568563610315323,
+      "saturated": 0.0
+    },
+    {
+      "step": 200,
+      "total": 0.15231294929981232,
+      "raw": {
+        "radiance": 0.029926462098956108,
+        "clip": 0.00037045020144432783,
+        "twins": 0.0018613586435094476,
+        "luma": 0.030712896957993507,
+        "chroma": 0.008683115243911743,
+        "edge": 0.02670321986079216,
+        "response": 0.04499703645706177,
+        "light42": 0.013432370498776436,
+        "surface52": 0.0061563896015286446,
+        "stone32": 0.004655534401535988,
+        "forward50": 0.0005586986662819982,
+        "reverse52": 0.0004529230354819447,
+        "temporal": 0.013383356854319572,
+        "jump23": 0.014757562428712845,
+        "light": 0.07883131504058838,
+        "shutter": 0.0028895395807921886
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0,
+        "luma": 0.15,
+        "chroma": 0.1,
+        "edge": 0.15,
+        "response": 0.1,
+        "light42": 0.45,
+        "surface52": 0.45,
+        "stone32": 0.55,
+        "forward50": 1.5,
+        "reverse52": 1.5,
+        "temporal": 0.5,
+        "jump23": 0.35,
+        "light": 1.0,
+        "shutter": 1.0
+      },
+      "gate_mean": 0.4829132556915283,
+      "gate_std": 0.045167598873376846,
+      "saturated": 0.0
+    },
+    {
+      "step": 300,
+      "total": 0.11373702436685562,
+      "raw": {
+        "radiance": 0.024441706016659737,
+        "clip": 2.7706693799700588e-05,
+        "twins": 0.0018696329789236188,
+        "luma": 0.02432093769311905,
+        "chroma": 0.005487786140292883,
+        "edge": 0.020349347963929176,
+        "response": 0.02137055993080139,
+        "light42": 0.009453931823372841,
+        "surface52": 0.01520758680999279,
+        "stone32": 0.0029508713632822037,
+        "forward50": 0.0008953127544373274,
+        "reverse52": 0.0009614349692128599,
+        "temporal": 0.01349889300763607,
+        "jump23": 0.023895421996712685,
+        "light": 0.04431905224919319,
+        "shutter": 0.003096082480624318
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0,
+        "luma": 0.15,
+        "chroma": 0.1,
+        "edge": 0.15,
+        "response": 0.1,
+        "light42": 0.45,
+        "surface52": 0.45,
+        "stone32": 0.55,
+        "forward50": 1.5,
+        "reverse52": 1.5,
+        "temporal": 0.5,
+        "jump23": 0.35,
+        "light": 1.0,
+        "shutter": 1.0
+      },
+      "gate_mean": 0.46570315957069397,
+      "gate_std": 0.05724126473069191,
+      "saturated": 0.0
+    },
+    {
+      "step": 400,
+      "total": 0.0997949093580246,
+      "raw": {
+        "radiance": 0.02505679428577423,
+        "clip": 1.4126211681286804e-05,
+        "twins": 0.0025444203056395054,
+        "luma": 0.025573356077075005,
+        "chroma": 0.006762318313121796,
+        "edge": 0.02373919077217579,
+        "response": 0.02917667292058468,
+        "light42": 0.013103286735713482,
+        "surface52": 0.014196506701409817,
+        "stone32": 0.007470426149666309,
+        "forward50": 0.00036991151864640415,
+        "reverse52": 0.00040288857417181134,
+        "temporal": 0.0,
+        "jump23": 0.0,
+        "light": 0.04012347012758255,
+        "shutter": 0.0035237811971455812
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0,
+        "luma": 0.15,
+        "chroma": 0.1,
+        "edge": 0.15,
+        "response": 0.1,
+        "light42": 0.45,
+        "surface52": 0.45,
+        "stone32": 0.55,
+        "forward50": 1.5,
+        "reverse52": 1.5,
+        "temporal": 0.5,
+        "jump23": 0.35,
+        "light": 1.0,
+        "shutter": 1.0
+      },
+      "gate_mean": 0.46479669213294983,
+      "gate_std": 0.06508173793554306,
+      "saturated": 0.0
+    }
+  ],
+  "grads": {
+    "1": {
+      "radiance": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "clip": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "twins": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "luma": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "chroma": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "edge": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "response": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "light42": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "surface52": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "stone32": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "forward50": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "reverse52": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "temporal": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "jump23": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "light": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "shutter": {
+        "norm": 0.0,
+        "share": 0.0
+      }
+    },
+    "200": {
+      "radiance": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "clip": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "twins": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "luma": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "chroma": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "edge": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "response": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "light42": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "surface52": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "stone32": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "forward50": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "reverse52": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "temporal": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "jump23": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "light": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "shutter": {
+        "norm": 0.0,
+        "share": 0.0
+      }
+    },
+    "400": {
+      "radiance": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "clip": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "twins": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "luma": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "chroma": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "edge": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "response": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "light42": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "surface52": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "stone32": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "forward50": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "reverse52": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "temporal": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "jump23": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "light": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "shutter": {
+        "norm": 0.0,
+        "share": 0.0
+      }
+    }
+  },
+  "rejected": [],
+  "start": 0,
+  "accepted": false
+}

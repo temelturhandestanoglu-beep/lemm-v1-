@@ -1,0 +1,19 @@
+{
+  "character_device_counts": {
+    "dri/card*": 0,
+    "dri/renderD*": 0,
+    "dxg": 0,
+    "kfd": 0,
+    "nvidia[0-9]*": 0
+  },
+  "drm_class_entries": 0,
+  "gl_observed": "llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1",
+  "machine": "x86_64",
+  "native_windows": false,
+  "pci_display_vendor_device": [],
+  "pci_visible": true,
+  "physical_windows_measurement": null,
+  "platform": "Linux",
+  "scope": "Local workload visibility only. No remote or host inspection.",
+  "windows_powershell_on_path": false
+}

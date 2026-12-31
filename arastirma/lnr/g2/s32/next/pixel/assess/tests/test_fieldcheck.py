@@ -19,3 +19,11 @@ class Controls(unittest.TestCase):
             if n>=8:
                 rows["0"]["classic"]=measurement(.008)
                 self.assertIn("classic",f.table(rows)["failed"])
+
+    def test_gain_order(self):
+        def v(a):
+            return dict(n={"mae":84},values={"mae":a})
+        rows={str(i):dict(Y=v(.002*i),**{k:v(.020) for k in f.MANDATORY}) for i in range(9)}
+        record=f.table(rows)["gain"]["X"]["mae"]
+        self.assertEqual(record["worst"],"8")
+        self.assertAlmostEqual(record["worst3"][0][1],record["minimum"])

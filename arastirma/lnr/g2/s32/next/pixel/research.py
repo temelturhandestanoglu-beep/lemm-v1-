@@ -68,6 +68,37 @@ def advance(one=False):
                 if one:return actions
             rows.append(item)
         train.record(WORK/'frontier.json',dict(assessments=rows,external=['Windows x64 RX 9070 XT','R/R2']))
+        # An sRGB8 geometry veto calls for an input-level counterfactual, not another seed.
+        import sensor
+        geometry=gz(HERE/'assess/results/p07m-geometry.json.gz')
+        must(geometry['model']==tag(c.weights('p07m')),'sensor model')
+        if not geometry['pass']:
+            for cfg in sensor.trials():
+                if complete(cfg['name']) and ((WORK/'runs'/cfg['name']/'decision.json').exists()
+                        or (HERE/'evidence'/(cfg['name']+'-decision.json')).exists()):continue
+                actions.append(sensor.step(cfg,*sensor.bank()))
+                if one:return actions
+        # Measure each response only on dev. Never use a hidden-target contradiction in training.
+        import cue_train
+        decoy=gz(HERE/'evidence/diag1.json.gz')['lights']['decoy']
+        if sum(v['p07m']['response'] for v in decoy)>.001*len(decoy):
+            for cfg in cue_train.trials():
+                if complete(cfg['name']) and ((WORK/'runs'/cfg['name']/'decision.json').exists()
+                        or (HERE/'evidence'/(cfg['name']+'-decision.json')).exists()):continue
+                actions.append(cue_train.step(cfg,*cue_train.bank()))
+                if one:return actions
+        # Gradient adjustment is justified only when cue supervision improved one objective
+        # and made the unchanged background worse.
+        import conflict
+        if (HERE/'evidence/dev8.json.gz').exists():
+            before=gz(HERE/'evidence/dev2.json.gz')['summary']['p07m']['ray']['tie']
+            after=gz(HERE/'evidence/dev8.json.gz')['summary']['p17']['ray']['tie']
+            if after>before:
+                for cfg in conflict.jobs():
+                    if complete(cfg['name']) and ((WORK/'runs'/cfg['name']/'decision.json').exists()
+                            or (HERE/'evidence'/(cfg['name']+'-decision.json')).exists()):continue
+                    actions.append(conflict.step(cfg,*cue_train.bank()))
+                    if one:return actions
         if not actions:
             return [dict(pending='revisit counterexamples with spatial light cues',open=rows[-1]['deficits'],
                          external=['R/R2','physical GPU'],accepted=False)]

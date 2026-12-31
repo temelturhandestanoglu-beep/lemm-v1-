@@ -61,3 +61,14 @@ Aynı tanıyı birden çok ağda çalıştırırken yalnız değişmez hesaplar 
 "$PY" -B -m assess.together "$D/runs" "$D/replay" p03 p03d
 "$PY" -B -m assess.curves "$D/runs" "$D/replay" p03 p03d
 ```
+
+Zaman ölçümünün eşdeğer toplu aracı `assess.times` aynı girdi paylaşımını kullanır. `assess.mixed` hareketli taş, karanlık metal, aydınlanan ten, bitki sınırı ve diğer ek kesişimlerde en kötü üç aileyi, Y−X hata farkını ve eşli aralığı ham satırlardan çıkarır. 64 piksel altındaki bir aile atlanınca `omitted` içindeki özgün sayı korunur. Örneğin ray2'de karanlık metal grubunda bir aile için yalnız 6 piksel vardır. Bu kesişimde sekiz aile desteği sağlanmaz.
+
+```sh
+"$PY" -B -m assess.times "$D/runs" "$D/replay" p03 p03d
+"$PY" -B -m assess.mixed "$D/replay" "$D/runs" "$D/kesisim.json.gz" p03 p03d
+```
+
+## Sıralama yönü
+
+Fiziksel hata satırlarında `contrast` ve `loss` içindeki `worst3`, aday eksi kontrol farkının en büyük üç değeridir. Yalnız `contrast` içindeki `.gain` son ekli yön satırlarında aynı sıralama g artışını gösterir. Orada en büyük düşüş `minimum` alanındadır. `fieldcheck` sonuçlarındaki kontrol eksi aday hata kazancında ise `worst3` en küçük üç değerdir. İlk field taslağında en büyük değerin etiketi en kötü diye gösteriliyor, sayısal eşikte doğru minimum kullanılıyordu. Aile satırlarından en küçük üç kazanç tekrar sıralandı ve dokuz aileli ters yön kontrolü eklendi.
