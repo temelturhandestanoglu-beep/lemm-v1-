@@ -1,12 +1,12 @@
 {
   "branch": "arastirma/lnr",
   "baseline": "2b92ae57395e234bce435fd1881e79f4f3779360",
-  "last_good": "1ea193748fc3a6ea788c333dc22fa990a81bd90b",
+  "last_good": "db6296a7c0042dbaad7648a7f190da53d00f6c34",
   "lock_commit": "d8a6cc4b1949b44f7f47e7a2bf49a36b11a927a6",
   "remote_verified": "2b92ae57395e234bce435fd1881e79f4f3779360",
   "published": false,
-  "source_id": "38b1b26f565da4999e8b4a85eafd5f807f96c215b9e887f5af8fac1326164632",
-  "stage": "DEVAM EDİYOR — son doğrulanmış aşama temiz oyun başlatma ve kaldırma",
+  "source_id": "10477e81837b802357d864f127c5386d2f07b39fae2d0ca8574d3bf3d8f41edf",
+  "stage": "DEVAM EDİYOR — son doğrulanmış aşama temiz 44 tekrar, 1080p ve ilk 30 dakika",
   "model": {
     "file": "models/fast.g2",
     "sha256": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
@@ -109,7 +109,12 @@
     "evidence/soak-s8.json": "9674ab99cdb7d164ded3766ea356a00ee673b729bde9d751839b954555423236",
     "evidence/vulkan-v3.json": "6ff6f114dce2131394bd88269f677d8f4008763bc83f7b231816e5e93ab2b4c3",
     "evidence/silver.json": "2d908791739bd8e219a4cbbc056c747ca7b0ad6a6c0b9c2ec7922deb69a1c681",
-    "evidence/game-fail-safe.json": "6bc773d6904c46986db62a00abf2598ca0818835af5668390d5f39319371c363"
+    "evidence/game-fail-safe.json": "6bc773d6904c46986db62a00abf2598ca0818835af5668390d5f39319371c363",
+    "evidence/bounded-short.json": "fc68ec31166d3c27d9e9d46fa768210b64b3001ae2558bd8dfdede3ba072f42e",
+    "evidence/resolution-1920.json.gz": "a12bf24ad18951d7fc4b59a233e792af1705cd6ef50afea09c2c4202fbf4fc3a",
+    "evidence/soak-fast.json": "c400f99eda83406e692441059fa83be8d26fa03803bdc96642315d4a48c78e3d",
+    "evidence/g2-final-tests.txt": "a305a9db396ef34875a86cf3e8a87aaa257b05d58ce4df89b134ed6a64fb3429",
+    "evidence/clean-replay.json": "3e7b44c7a1d143e07ee645aea092edb386270a4b2f4b5ea67ec16080c8562059"
   },
   "manifests": [
     "evidence/game-train.json",
@@ -134,12 +139,12 @@
     "Windows ve gerçek yüz doğrulanmadı",
     "G2 için uzak yazma otomatik incelemede reddedildi"
   ],
-  "next": "Devam eden iki çözünürlük, 30 dakika ve temiz yeniden üretim koşularının dosya ve süreç durumunu kontrol et. Çalışanı çoğaltma.",
+  "next": "Devam eden iki çözünürlük, 30 dakika sınırlı bellek ve yeni ölçek eğitimi koşularının dosya ve süreç durumunu kontrol et. Çalışanı çoğaltma.",
   "continue": "python3 g2.py continue",
   "pending": [
     ".work/fullPerf",
     ".work/nativequality",
-    ".work/soakF",
-    ".work/clean01"
+    ".work/bounded30",
+    ".work/scale-fit"
   ]
 }
