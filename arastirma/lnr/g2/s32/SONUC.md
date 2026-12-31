@@ -13,7 +13,7 @@ Ana adayın SHA-256 değeri `6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685
 |E Oynanabilir aday|KALDI|B ve C kaldı. İki hedef boyutta sürekli fizik, sunum, hız ve dayanıklılık birlikte gösterilemedi. [Yazılım tanısı](evidence/software.json.gz)|
 |F Silver|ÖLÇÜLMEDİ|Doğrulanmış bağımsız R/R2 yok. [Eksik dosyalar ve ayarlar](evidence/silver-g32.json)|
 |G Windows ve RX 9070 XT|ÖLÇÜLMEDİ|[Çapraz derleme](evidence/g32-pe.json) var. Yerel çalışma, fiziksel kart, VRAM ve girişten ekrana gecikme açık.|
-|H Teslim|BELİRSİZ|[Kurulum döngüsü](evidence/clean.json) ve [kesinti](evidence/resume-check.json) sınandı. Uzak uçla devam ve arşiv doğrulaması ayrıca kaydedilecek.|
+|H Teslim|GEÇTİ|Linux kaynak teslimi. [Kurulum döngüsü](evidence/clean.json), [kesinti](evidence/resume-check.json), [arşiv ve devam](evidence/handover.json) doğrulandı. Windows çalışma kabulü G satırında ayrı.|
 
 ## Oyun ve geri alma
 

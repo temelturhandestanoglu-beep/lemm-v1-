@@ -1,0 +1,33 @@
+{
+  "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+  "resume": {
+    "source": "a590c085f52dafa278d60e04f89f410f0b090e6b",
+    "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "phase": "recorded",
+    "job": "contrast",
+    "lock": "518e48005321fef0448858bb0c57d9667d96dc9f5cba234f66ecf84720462614",
+    "step": 400,
+    "hardware": [],
+    "evidence": "caac6e281df803cbe95b283cf0eeaecc0dc6c740337d608e1f9d56e95ae4963c",
+    "effect": 0.04861687093561221,
+    "checkpoint": "25c6f1903dc2c30bc1fe27f893527058328dfa67f5a0a8f721861eabfd7868cb"
+  },
+  "archive_verified": true,
+  "verified_source": "a590c085f52dafa278d60e04f89f410f0b090e6b",
+  "regular_files": 664,
+  "archive": "692ac1286a590d9798cf080edb3e81e6a0297bb6e9ff85fe70186001d96f605d",
+  "patch": "50c5a3e6472f1cf3af52217e1ae53d6c298bd6f4943794b7d4279cb7141f9139",
+  "tests": {
+    "count": 75,
+    "skipped": 0,
+    "linux": 55,
+    "windows_logic": 9,
+    "lifecycle": 2,
+    "long_logic": 9
+  },
+  "packages": {
+    "g32-win-uzun.zip": "313a4ef156c7b8484f0df26367883d3c5f89a2ae14e47eef9c94f2317324466b",
+    "g32-win.zip": "a598fe85a91d77830dd16aa3ca069f16ba4f6ac84e9df0102b4d50fc1cc7205d"
+  },
+  "scope": "Linux private Xvfb, archived tree verify/doctor/view-check, Windows source re-pack; no Windows execution"
+}
