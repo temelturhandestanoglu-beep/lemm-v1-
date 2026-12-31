@@ -1,0 +1,326 @@
+{
+  "first": {
+    "level": "map-mym/circuit2",
+    "valid": false,
+    "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+    "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+    "counts": {
+      "present": 183,
+      "transition": 18,
+      "on": 164,
+      "off": 1,
+      "missed": 0,
+      "toggles": 1,
+      "reentries": 14,
+      "resizes": 0
+    },
+    "frames": [
+      {
+        "number": 29,
+        "ranges": {
+          "X": [
+            0,
+            255
+          ],
+          "Y": [
+            0,
+            255
+          ],
+          "Z": [
+            0,
+            255
+          ],
+          "P": [
+            0,
+            255
+          ],
+          "T": [
+            0,
+            255
+          ]
+        },
+        "diffs": {
+          "duplicate": 0,
+          "unchanged": 0,
+          "repeat": 0,
+          "presented": 0
+        },
+        "edge": 110434,
+        "tick": 943,
+        "same_tick": false,
+        "previous_play": true,
+        "post_nonzero": true,
+        "raw": 0.000996638778253048,
+        "live": 0.0009605233565894491,
+        "hashes": {
+          "X": "585aad83081d27c527645aca185a1bdcad8c2885398c32c5feee35b456dd351b",
+          "D": "9262fa43bdb8ad43e5c21a8f4c39ea819b02156fd99e3452d5abeb3622612783",
+          "B": "585aad83081d27c527645aca185a1bdcad8c2885398c32c5feee35b456dd351b",
+          "T": "1f5531c339b1adb10c086b3220e29b4f0119faf07b941d342ad89640757e8486",
+          "U": "1f5531c339b1adb10c086b3220e29b4f0119faf07b941d342ad89640757e8486",
+          "Y": "ddec0a2df0f991816fc9c159ef57daed95eaedffa056dea3975a5e3aebdf0f1d",
+          "Z": "f238e6d0f81ba1770a968f724cba09c9bd4d7b4bc1e80cedaa6dfadb39e3ed5a",
+          "P": "f238e6d0f81ba1770a968f724cba09c9bd4d7b4bc1e80cedaa6dfadb39e3ed5a"
+        }
+      },
+      {
+        "number": 68,
+        "ranges": {
+          "X": [
+            0,
+            0
+          ],
+          "Y": [
+            0,
+            0
+          ],
+          "Z": [
+            0,
+            255
+          ],
+          "P": [
+            0,
+            255
+          ],
+          "T": [
+            0,
+            0
+          ]
+        },
+        "diffs": {
+          "duplicate": 0,
+          "unchanged": 0,
+          "repeat": 0,
+          "presented": 0
+        },
+        "edge": 0,
+        "tick": 2511,
+        "same_tick": true,
+        "previous_play": false,
+        "post_nonzero": true,
+        "raw": 0.0,
+        "live": 0.0,
+        "hashes": {
+          "X": "cdea412a9ed18f710d049559b136cac7464688e601467877214a7316fd55753b",
+          "D": "cdea412a9ed18f710d049559b136cac7464688e601467877214a7316fd55753b",
+          "B": "cdea412a9ed18f710d049559b136cac7464688e601467877214a7316fd55753b",
+          "T": "76389607b8415ead7b50cbb126541d0101357a1fb7f4974fd0f397409173cbb7",
+          "U": "76389607b8415ead7b50cbb126541d0101357a1fb7f4974fd0f397409173cbb7",
+          "Y": "cdea412a9ed18f710d049559b136cac7464688e601467877214a7316fd55753b",
+          "Z": "1fb614ce40b099e09b3293c08e5cbd775d629890954a0472114233f60c21a3fa",
+          "P": "1fb614ce40b099e09b3293c08e5cbd775d629890954a0472114233f60c21a3fa"
+        }
+      },
+      {
+        "number": 177,
+        "ranges": {
+          "X": [
+            0,
+            255
+          ],
+          "Y": [
+            0,
+            255
+          ],
+          "Z": [
+            0,
+            255
+          ],
+          "P": [
+            0,
+            255
+          ],
+          "T": [
+            0,
+            255
+          ]
+        },
+        "diffs": {
+          "duplicate": 0,
+          "unchanged": 0,
+          "repeat": 0,
+          "presented": 0
+        },
+        "edge": 114044,
+        "tick": 4139,
+        "same_tick": true,
+        "previous_play": true,
+        "post_nonzero": true,
+        "raw": 0.001201004577320222,
+        "live": 0.0011301608564540202,
+        "hashes": {
+          "X": "8d446b7d9b927efcf92ee35a74a46642830af51864a8d5ba8cda42cb54abe4c6",
+          "D": "d8f9a7fd52c43aea8401d4719c3ec768b60ff435be0cc847ca77d4b42e1fce32",
+          "B": "8d446b7d9b927efcf92ee35a74a46642830af51864a8d5ba8cda42cb54abe4c6",
+          "T": "f788e388edac1ea6b4cf1832965ae563e7dfd5a9c237af6bd581fc7ea34865f5",
+          "U": "f788e388edac1ea6b4cf1832965ae563e7dfd5a9c237af6bd581fc7ea34865f5",
+          "Y": "64b95a9a2bea42ddf2676dcf5ac278c0d655df7a4e7a5e754575c83872a1b007",
+          "Z": "cbe8de12b2fd7d0b264ed589cdc14272930242c258a48260cb843dba2d14510a",
+          "P": "cbe8de12b2fd7d0b264ed589cdc14272930242c258a48260cb843dba2d14510a"
+        }
+      }
+    ]
+  },
+  "retry": {
+    "level": "map-mym/circuit2",
+    "valid": true,
+    "binary": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0",
+    "model": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+    "counts": {
+      "present": 206,
+      "transition": 41,
+      "on": 164,
+      "off": 1,
+      "missed": 0,
+      "toggles": 1,
+      "reentries": 13,
+      "resizes": 0
+    },
+    "frames": [
+      {
+        "number": 28,
+        "ranges": {
+          "X": [
+            0,
+            255
+          ],
+          "Y": [
+            0,
+            255
+          ],
+          "Z": [
+            0,
+            255
+          ],
+          "P": [
+            0,
+            255
+          ],
+          "T": [
+            0,
+            255
+          ]
+        },
+        "diffs": {
+          "duplicate": 0,
+          "unchanged": 0,
+          "repeat": 0,
+          "presented": 0
+        },
+        "edge": 69758,
+        "tick": 1034,
+        "same_tick": false,
+        "previous_play": true,
+        "post_nonzero": true,
+        "raw": 0.000989206293378207,
+        "live": 0.0009071560903267716,
+        "hashes": {
+          "X": "9471e60b33b8e9f4865f5e80ac224ef72bd4c414adc5a85307f162e1afa888f0",
+          "D": "b9b2b570beb7d20f9862cd60760e350c4754fa57ebe6d67717ac14db86365417",
+          "B": "9471e60b33b8e9f4865f5e80ac224ef72bd4c414adc5a85307f162e1afa888f0",
+          "T": "e736740be15a2bde1f13958db5e53d0f6761c57dcff8adf92db61c66b09fa1f9",
+          "U": "e736740be15a2bde1f13958db5e53d0f6761c57dcff8adf92db61c66b09fa1f9",
+          "Y": "34042cced27c4b55fc04b7fd0bd7fe8787082da86354f569fcca39bbbcbdb8e4",
+          "Z": "65cb40edac5707068bfafe82c3d3a35529a6ede2fb7e3574a74776ccda8bca06",
+          "P": "65cb40edac5707068bfafe82c3d3a35529a6ede2fb7e3574a74776ccda8bca06"
+        }
+      },
+      {
+        "number": 77,
+        "ranges": {
+          "X": [
+            0,
+            255
+          ],
+          "Y": [
+            0,
+            255
+          ],
+          "Z": [
+            0,
+            255
+          ],
+          "P": [
+            0,
+            255
+          ],
+          "T": [
+            0,
+            255
+          ]
+        },
+        "diffs": {
+          "duplicate": 0,
+          "unchanged": 0,
+          "repeat": 0,
+          "presented": 0
+        },
+        "edge": 105455,
+        "tick": 2616,
+        "same_tick": false,
+        "previous_play": true,
+        "post_nonzero": true,
+        "raw": 0.0010279192183094026,
+        "live": 0.0009556372567640847,
+        "hashes": {
+          "X": "c111b55d0c21dad7620f61fcc2f1b3d2aed45cd932e9af263012bb8da4a7ea86",
+          "D": "bd031d3bcd97d9d06da97c02e5363c27221ff25c845b787009990304eeeab741",
+          "B": "c111b55d0c21dad7620f61fcc2f1b3d2aed45cd932e9af263012bb8da4a7ea86",
+          "T": "d960f0d3a4e565d89a583de46b99f116f4745cdbe60d9fc6105fd11f7fec8edd",
+          "U": "d960f0d3a4e565d89a583de46b99f116f4745cdbe60d9fc6105fd11f7fec8edd",
+          "Y": "97d0121c3c59c65415415ff67215d1f9070dd0dfaa228c6230ccf3f03d4b888c",
+          "Z": "2e2b0102e93e1f6e032b7e9522f524739300b773fbb41ad303118978bf59033f",
+          "P": "2e2b0102e93e1f6e032b7e9522f524739300b773fbb41ad303118978bf59033f"
+        }
+      },
+      {
+        "number": 200,
+        "ranges": {
+          "X": [
+            0,
+            255
+          ],
+          "Y": [
+            0,
+            255
+          ],
+          "Z": [
+            0,
+            255
+          ],
+          "P": [
+            0,
+            255
+          ],
+          "T": [
+            0,
+            255
+          ]
+        },
+        "diffs": {
+          "duplicate": 0,
+          "unchanged": 0,
+          "repeat": 0,
+          "presented": 0
+        },
+        "edge": 69507,
+        "tick": 8157,
+        "same_tick": false,
+        "previous_play": true,
+        "post_nonzero": true,
+        "raw": 0.0009776238288899727,
+        "live": 0.0008870400911866377,
+        "hashes": {
+          "X": "efdd8ef406067c611c1553cdb36b599f757c8072c42f617a90be2f83d77203a5",
+          "D": "6ca6107483cf8651d6bf3e9f2bab359d55508bb236c23570f46ccec3f502f67c",
+          "B": "efdd8ef406067c611c1553cdb36b599f757c8072c42f617a90be2f83d77203a5",
+          "T": "cefbef0d151528016ac7102fecef877223bb48cf73b5b0b544a6c6f0cb98c8e2",
+          "U": "cefbef0d151528016ac7102fecef877223bb48cf73b5b0b544a6c6f0cb98c8e2",
+          "Y": "6366108e4c0a7ccbd3269f1983473668e947da4a60dcc9c18401fe76c76ba931",
+          "Z": "875281fb607aec2f6a9bb244cb907f228ae3d3ffeeb479612413ebd8a4234b50",
+          "P": "875281fb607aec2f6a9bb244cb907f228ae3d3ffeeb479612413ebd8a4234b50"
+        }
+      }
+    ]
+  }
+}
