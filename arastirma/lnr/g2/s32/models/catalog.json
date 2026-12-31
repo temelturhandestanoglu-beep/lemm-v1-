@@ -293,5 +293,131 @@
     "teacher": "2d692f0147982232cbe3d8c08aa82f930a0911d1e1b76b651d3680bdc6bfb7de",
     "ancestor": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
     "recipe": "453a404776de4e00f288af0420f7ea20822c1acea297768ba926d325762e30df"
+  },
+  "g32": {
+    "sha256": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+    "format": "LNG2-2",
+    "width": 32,
+    "params": 10243,
+    "layout": "OIHW f32le",
+    "layers": [
+      [
+        32,
+        3,
+        3,
+        3
+      ],
+      [
+        32,
+        32,
+        3,
+        3
+      ],
+      [
+        3,
+        32,
+        1,
+        1
+      ]
+    ],
+    "color": "linear Rec.709 [0,1]",
+    "history": false,
+    "input": "RGB sRGB8, before HUD",
+    "precision": "FP32",
+    "activation": "ReLU, ReLU, residual, clamp",
+    "name": "g32",
+    "file": "s32/models/g32.g2",
+    "parent": "070fea7111dce3880a1a153b22f6442929d0fbaf252a2da17de3453b7b17ac41",
+    "source_commit": "35e6dcc54e6c7fce351ffeb5f73f85264edbca5f",
+    "fg": false,
+    "profile": "Original",
+    "toggle": "F3",
+    "default_on": false,
+    "ancestor": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+    "recipe": "7eb980cc4d74449f5132ccf5e204212a7e95d9b22ecf3ac6046829d1d84181ac"
+  },
+  "e32": {
+    "sha256": "7f05cf89086948b68631058bb87cada8a0e8d4cf955d6d02fb932378bb8e6e57",
+    "format": "LNG2-2",
+    "width": 32,
+    "params": 10243,
+    "layout": "OIHW f32le",
+    "layers": [
+      [
+        32,
+        3,
+        3,
+        3
+      ],
+      [
+        32,
+        32,
+        3,
+        3
+      ],
+      [
+        3,
+        32,
+        1,
+        1
+      ]
+    ],
+    "color": "linear Rec.709 [0,1]",
+    "history": false,
+    "input": "RGB sRGB8, before HUD",
+    "precision": "FP32",
+    "activation": "ReLU, ReLU, residual, clamp",
+    "name": "e32",
+    "file": "s32/models/e32.g2",
+    "parent": "070fea7111dce3880a1a153b22f6442929d0fbaf252a2da17de3453b7b17ac41",
+    "source_commit": "35e6dcc54e6c7fce351ffeb5f73f85264edbca5f",
+    "fg": false,
+    "profile": "Original",
+    "toggle": "F3",
+    "default_on": false,
+    "ancestor": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+    "recipe": "7eb980cc4d74449f5132ccf5e204212a7e95d9b22ecf3ac6046829d1d84181ac"
+  },
+  "u32": {
+    "sha256": "f5e75778e505bf4aa160fba2ead47f8bd956714ae72f5cd88261c65ca1fb74fc",
+    "format": "LNG2-2",
+    "width": 32,
+    "params": 10243,
+    "layout": "OIHW f32le",
+    "layers": [
+      [
+        32,
+        3,
+        3,
+        3
+      ],
+      [
+        32,
+        32,
+        3,
+        3
+      ],
+      [
+        3,
+        32,
+        1,
+        1
+      ]
+    ],
+    "color": "linear Rec.709 [0,1]",
+    "history": false,
+    "input": "RGB sRGB8, before HUD",
+    "precision": "FP32",
+    "activation": "ReLU, ReLU, residual, clamp",
+    "name": "u32",
+    "file": "s32/models/u32.g2",
+    "parent": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+    "source_commit": "35e6dcc54e6c7fce351ffeb5f73f85264edbca5f",
+    "fg": false,
+    "profile": "Original",
+    "toggle": "F3",
+    "default_on": false,
+    "ancestor": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+    "recipe": "7eb980cc4d74449f5132ccf5e204212a7e95d9b22ecf3ac6046829d1d84181ac"
   }
 }
