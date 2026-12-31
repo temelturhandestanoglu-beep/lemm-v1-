@@ -1,0 +1,19 @@
+test_profile2 (unittest.loader._FailedTest.test_profile2) ... ERROR
+
+======================================================================
+ERROR: test_profile2 (unittest.loader._FailedTest.test_profile2)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_profile2
+Traceback (most recent call last):
+  File "unittest/loader.py", line 137, in loadTestsFromName
+    module = __import__(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "tests/test_profile2.py", line 3, in <module>
+    import profile2 as p
+ModuleNotFoundError: No module named 'profile2'
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (errors=1)

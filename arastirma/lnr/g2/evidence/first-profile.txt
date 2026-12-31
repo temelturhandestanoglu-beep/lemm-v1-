@@ -1,0 +1,10 @@
+test_halo_and_contrast (test_profile2.Profiles.test_halo_and_contrast) ... ok
+test_missing_and_doubled (test_profile2.Profiles.test_missing_and_doubled) ... ok
+test_motion_and_reference (test_profile2.Profiles.test_motion_and_reference) ... ok
+test_offset_and_blur (test_profile2.Profiles.test_offset_and_blur) ... ok
+test_under_sampled_target (test_profile2.Profiles.test_under_sampled_target) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.108s
+
+OK
