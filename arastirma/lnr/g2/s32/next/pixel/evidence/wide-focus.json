@@ -1,0 +1,58 @@
+[
+  {
+    "task": "3f324194e1614ebb553d646faeedd2a104337fc37039150817b57d3c17920a41",
+    "index": 0,
+    "scale": 1.0,
+    "worst": 0.003790678456425667,
+    "status": "KALDI"
+  },
+  {
+    "task": "54f302153f2f170e0271e9ce425609ed464fc103cf735f3c505e76ec621fad69",
+    "index": 1,
+    "scale": 1.0,
+    "worst": 0.0012847743928432465,
+    "status": "KALDI"
+  },
+  {
+    "task": "c64e69ba4f2b1efbdaf407c57179f7904e45668a80a9163de5a426718e2ae927",
+    "index": 2,
+    "scale": 1.0,
+    "worst": 0.0013410262763500214,
+    "status": "KALDI"
+  },
+  {
+    "task": "20020123fb546706b0d8818359b9048cd86eef4e88cc49c4d25dc32d23e85d1c",
+    "index": 3,
+    "scale": 1.0,
+    "worst": 0.0031731296330690384,
+    "status": "KALDI"
+  },
+  {
+    "task": "f13ac0e88217d9263727c3eb614adc3e9d47f7f55c0777e8f7575076ef253843",
+    "index": 4,
+    "scale": 1.0,
+    "worst": 0.0026155784726142883,
+    "status": "KALDI"
+  },
+  {
+    "task": "c130a2d43c0167f6e0418b3e13211c04c78cd0e10171babb9f19e5477a679dbb",
+    "index": 5,
+    "scale": 1.0,
+    "worst": -0.00011165003525093198,
+    "status": "BELİRSİZ"
+  },
+  {
+    "task": "7abe1fcbde698a886636f82b0cceb199ea77e7671db569bbaf58ee533fe58309",
+    "index": 6,
+    "scale": 1.0,
+    "worst": 0.003649890422821045,
+    "status": "KALDI"
+  },
+  {
+    "task": "6cd574b5c4ca51c3e42de6436d35d0e45013066b12bfd12ce66cf0001cd3da5a",
+    "index": 7,
+    "scale": 1.0,
+    "worst": 0.00345582515001297,
+    "status": "KALDI"
+  }
+]

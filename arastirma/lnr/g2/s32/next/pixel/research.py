@@ -107,6 +107,9 @@ def advance(one=False):
         if not actions:
             import native_probe
             actions.extend(native_probe.advance(one))
+        if not actions and (HERE/'wide/gate.json').is_file():
+            from wide import focus
+            actions.extend(focus.advance(one))
         if not actions:
             import reach
             actions.extend(reach.advance(one))

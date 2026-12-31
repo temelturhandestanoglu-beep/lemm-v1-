@@ -1,0 +1,125 @@
+{
+  "recipe": {
+    "aim": "separate useful light response from remote occluder error",
+    "split": "dev",
+    "index": 2,
+    "scale": 1.0,
+    "profile": "cusp",
+    "source": {
+      "source": "f2917fa85fc82c3e13ee11815c32b0858e2102c16c51d0ec0aeeccb5eafdde0d",
+      "body": "3b8da5b4f8059a6e1ecc0540f69656dd52842756b317dff556f1eb86985dfafb",
+      "features": "d15773a9891b9a0a3cc4645c2c3a606a7b5a87e8ca3a621722f32ddfd057f40c",
+      "gallery": "78a696bc18c7618550c368fb69808dd15783ecff5bc3632f09eba70d8e1469c6",
+      "probe": "b2f2d2f02c117272d89a4bec56cc161f382b787daf89b42833fd32a44e82e6ac",
+      "split": "train",
+      "optimizer": "1 FP64 normal solve",
+      "trainable": "5 scalar luma coefficients",
+      "data": "be5969fd17d10d2435faf3795bebb80c2e81d023c54b3d76c28b73851b9ce304",
+      "precision": "fp32",
+      "device": "cpu",
+      "family": "field / gallery train",
+      "seed": "analytic",
+      "measure": "paired light and shutter at scales 1 and 3",
+      "architecture": "P20-D3"
+    },
+    "study": "a108ae17d63e2bb9623c75286dd33e3b5f5864d06111853658ca067d040e8b83",
+    "gate": "a2ff3ca674705d648f36695b5bb25f9052af020db44971015ec189a2573073ef",
+    "device": "CPU",
+    "precision": [
+      "fp32",
+      "srgb8"
+    ],
+    "trainable": [],
+    "core": 16,
+    "margin": 94
+  },
+  "scores": {
+    "cue-fp32": {
+      "input": "4147d4a00efa84b41ac60d6a7be185859ee05d4c887326f511035daf2380f464",
+      "target": "b8f3d750022549653a711956a7d3aedcbac011c2015aa9e37cd225b25c92fbc6",
+      "n": 256,
+      "p17": {
+        "mae": 0.014246686361730099,
+        "delta": 0.021260658279061317
+      },
+      "p20": {
+        "mae": 0.014300963841378689,
+        "delta": 0.02260168455541134
+      },
+      "constant": {
+        "mae": 0.013980229385197163,
+        "delta": 0.022271519526839256
+      },
+      "full": {
+        "mae": 0.015849580988287926,
+        "delta": 0.026900967583060265
+      }
+    },
+    "cue-srgb8": {
+      "input": "5f282f947dfe89c9f6be2dfdcf508b6f04c3d272cf253b99b6be135aef723219",
+      "target": "b8f3d750022549653a711956a7d3aedcbac011c2015aa9e37cd225b25c92fbc6",
+      "n": 256,
+      "p17": {
+        "mae": 0.014364863745868206,
+        "delta": 0.021473625674843788
+      },
+      "p20": {
+        "mae": 0.014394857920706272,
+        "delta": 0.022718170657753944
+      },
+      "constant": {
+        "mae": 0.014050119556486607,
+        "delta": 0.0222563985735178
+      },
+      "full": {
+        "mae": 0.015852462500333786,
+        "delta": 0.026879705488681793
+      }
+    },
+    "decoy-fp32": {
+      "input": "047a5f0c28be7618b2c0a7e301d78efbce5fb4a1aef4bd63aed069e1a46de59d",
+      "target": "64436fc0c859ce206e16c0f0885e5af745d583d9d8ff7c7bcf0216e1eeeb0038",
+      "n": 256,
+      "p17": {
+        "mae": 0.007710486650466919,
+        "delta": 0.0012254327302798629
+      },
+      "p20": {
+        "mae": 0.006751339882612228,
+        "delta": 0.00092752167256549
+      },
+      "constant": {
+        "mae": 0.006516176741570234,
+        "delta": 0.0007855172152630985
+      },
+      "full": {
+        "mae": 0.005186847876757383,
+        "delta": 0.0004709111526608467
+      }
+    },
+    "decoy-srgb8": {
+      "input": "eafd9a730612bf884ece8863ef401ba51c7811a4ae9927eda99bbbad3c8399d6",
+      "target": "64436fc0c859ce206e16c0f0885e5af745d583d9d8ff7c7bcf0216e1eeeb0038",
+      "n": 256,
+      "p17": {
+        "mae": 0.007833202369511127,
+        "delta": 0.001325119286775589
+      },
+      "p20": {
+        "mae": 0.006867766845971346,
+        "delta": 0.0010531601728871465
+      },
+      "constant": {
+        "mae": 0.0065719857811927795,
+        "delta": 0.0008299999753944576
+      },
+      "full": {
+        "mae": 0.00526910787448287,
+        "delta": 0.0005142096779309213
+      }
+    }
+  },
+  "checksum": "eab284481d34c31e1527566ddfc0b716fbd1fda22c3849a0810445888033749b",
+  "risk": 0.0013410262763500214,
+  "accepted": false
+}

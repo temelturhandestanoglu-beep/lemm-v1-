@@ -111,6 +111,19 @@ def all_results():
         zip=sha(HERE.parent/'delivery/r42-win-source.zip'))
     state['diagnostic_preference']=dict(model='p07m',basis='paired light, material, motion and delivery coverage',
                                         qualified=False)
+    from wide import review
+    wide=review.verify()
+    state['p20']=wide
+    state['last_direct_lng3']=state['last_trained']
+    state['last_trained']=state['latest_research_model']='p20'
+    state['last_trained_sha']=wide['model']
+    state['stride_test']=state['latest_live']
+    state['latest_live']=dict(label='p20',package=wide['package'],weights=wide['model'],
+                              seconds=wide['seconds'],paired_game=False)
+    state['trial_count']+=1
+    state['lng3_models']=state['models']
+    state['models']+=1
+    state['gates']=dict(state['gates'])
     return state
 
 def report():

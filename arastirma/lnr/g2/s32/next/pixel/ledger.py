@@ -27,6 +27,10 @@ def report():
           if (root/(k+'.json.gz')).exists()]
     data={k:gz(root/(k+'.json.gz')) for k in jobs}
     for k in jobs:must(data[k]['model']==sha(HERE/'models'/(k+'.lnr')),'test model')
+    wide=gz(HERE/'wide/p20-open.json.gz')
+    must(wide['gate']==sha(HERE/'wide/gate.json') and wide['trunk']==sha(HERE/'models/p17.lnr'),'P20 data')
+    data['p20']=wide
+    jobs.append('p20')
     lines=['# Aynı girdi üzerinde sonuçlar','',
       'Tüm hata ve iz tablolarında düşük değer daha iyi. Eşit aile ağırlığı. FP32 ve sRGB8 ayrı. X, S32, G32, R42, R50 ve R52 aynı aile satırlarından hesaplandı. Öğrenciler kendi Y sütunundan okunuyor. Eski alanlar açık gerileme testleri. Silver R ve R2 eksik, bu tablolarda Silver puanı yok.','']
     for sig in ('fp32','srgb8'):
@@ -50,10 +54,16 @@ def report():
     for k in ['p01','p06','p07m','p12','p13n','p17']:
         if (HERE/'screen'/(k+'.json.gz')).exists():
             lines+=['### '+k.upper(),'']+game_table(k)
+    v=gz(HERE/'wide/paired_game.json.gz')
+    a,b=v['summary']['single'],v['summary']['normal']
+    lines+=['### P20 yeniden oynatma','',
+            'Bu 18 anda P17 canlı, P20 aynı kayıpsız X üzerinde CPU hesabı. P20 canlı oturumu ayrıdır. MEAN aynı kararı kare ortalamasına sabitler, FULL geniş aydınlatmayı daima açık tutar.','']
+    lines+=table(['Yöntem','T','L','Taa'],[[k.upper(),a[k+'_T'],a[k+'_L'],b[k+'_T']]
+                     for k in ('X','F','p17','p20','mean','full')])
     lines+=['## Gerçek oyun, yazılım çizicisi','',
        '320×180, Mesa llvmpipe, tanı açık. Her ilk koşunun en uzun kesintisiz etkin bölümünde FPS ve %1 düşük için yüksek, p99 için düşük daha iyi. İşlemci eşzamanlı araştırma yükü altında. Donanım kıyası veya performans kabulü için kullanılamaz.','']
     rows=[]
-    for f in sorted((HERE/'engine').glob('p*-live.json')):
+    for f in [*sorted((HERE/'engine').glob('p*-live.json')),HERE/'stride/p17d3-live.json',HERE/'wide/p20-live.json']:
         r=read(f);k=r['spec']['name']
         x=max(r['active'],key=lambda v:v['credited_s'])
         rows.append([k.upper(),x['credited_s'],x['fps'],x['p99_ms'],x['low1'],r['summary']['counts']['missed'],

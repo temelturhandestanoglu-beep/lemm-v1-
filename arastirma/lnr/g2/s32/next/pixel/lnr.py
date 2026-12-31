@@ -7,8 +7,8 @@ for s in ['OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS']:os.environ
 sys.dont_write_bytecode=True
 def tests():
     env=dict(os.environ,PYTHONDONTWRITEBYTECODE='1',PYTHONPATH=os.pathsep.join(sys.path[:4]))
-    for name in ('tests','assess/tests','engine','screen'):
-        subprocess.run([sys.executable,'-B','-m','unittest','discover','-s',str(base/name)]+(['-t',str(base)] if name in ('engine','screen') else []),env=env,check=True)
+    for name in ('tests','assess/tests','engine','screen','wide'):
+        subprocess.run([sys.executable,'-B','-m','unittest','discover','-s',str(base/name)]+(['-t',str(base)] if name in ('engine','screen','wide') else []),env=env,check=True)
     return dict(tests='passed')
 def doctor():
     import torch,numpy
