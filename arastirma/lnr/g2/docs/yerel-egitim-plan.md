@@ -1,0 +1,5 @@
+# F için 1080p eğitim verisi, geliştirme tanısı
+
+1080p'de asıl F'nin gözlenen ortalama kazanımı 0,000079. Hipotez, yalnız düşük boyutta örnekler gören kapının yüksek çözünürlükte yanlış büyüklükte düzeltme yaptığıdır. İlk model ve sınavlar korunacak. Yeni sınav seçimi yok. Yeni aday dağıtıma alınmayacak.
+
+Önceki 16 eğitim haritasının çift sıra numaralı sekizi (sıfır tabanlı) ve sekiz özgün geliştirme haritası. Yalnız Xvfb, 1920×1080, açık G2-F, aynı rota ve ikili, bölüm başına 24, 60, 160. Düşük boyut eğitimindeki oyuncu zamanları zorla eşlenmeyecek. Ara öğrenme ve ölçüm yeni modelin dışındaki görüntüleri değiştirmez. 320×180 ve 1920×1080 eğitimi aynı sekiz bölüm ve tohumla, 400 adım, son ağlar. Ortak 1080p geliştirme çiftleri. X, canlı F ve kontroller. Renk dönüşümü tek eğitimde sabit. Azami her maske, ortalama hata ve alan bozulma kuralı değişmeyecek. Eşli bölüm örneklemesi ve önceki 0,0001 alt sınırı. En iyi geliştirme halkasını kör sınav sayma. Kalan disk denetimi ve yerel piksel gizliliği ana protokolle aynı.
