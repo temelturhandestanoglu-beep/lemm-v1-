@@ -31,3 +31,19 @@ class Evidence(unittest.TestCase):
         self.assertEqual(a['n'],2)
         self.assertEqual(a['worst'],1)
         self.assertLess(a['min'],0)
+
+    def test_public_trace(self):
+        traces=report2.read('performance.frames.gz')
+        data=report2.read('performance.json')
+        report2.verify_timings(data,traces)
+        key='1920-1-on'
+        data[key]['steady']['fps']+=1
+        with self.assertRaises(ValueError):
+            report2.verify_timings(data,traces)
+
+    def test_missing_repetition(self):
+        traces=report2.read('performance.frames.gz')
+        data=report2.read('performance.json')
+        traces['traces'].pop('2560-3-on')
+        with self.assertRaises(ValueError):
+            report2.verify_timings(data,traces)

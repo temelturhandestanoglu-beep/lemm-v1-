@@ -18,6 +18,53 @@ def num(x, digits=6):
         return f"{x:.{digits}f}".replace(".", ",")
     return str(x)
 
+def verify_timings(perf, traces):
+    """Rebuild gameplay statistics from the public, pixel-free trace."""
+    import math
+    import numpy as np
+    from game.proof import stats
+
+    keys = {f'{w}-{i}-{state}' for w in (1920, 2560) for i in (1, 2, 3) for state in ('off', 'on')}
+    fields = 'frame tick w h play on applied end ms cpu copy features compose rssKiB'.split()
+    if set(perf) != keys or set(traces['traces']) != keys or traces['fields'] != fields:
+        raise ValueError('incomplete paired trial')
+
+    for key, run in perf.items():
+        records = np.array(traces['traces'][key], dtype=float)
+        if records.ndim != 2 or records.shape[1] != len(fields) or not np.isfinite(records).all():
+            raise ValueError('invalid trace '+key)
+        data = dict(zip(fields,records.T,strict=True))
+        play = data['play'] == 1
+        w = int(key.split('-')[0])
+        if (not np.array_equal(data['frame'],np.arange(1,len(records)+1))
+                or np.any(np.diff(data['tick'])<0) or np.any(np.diff(data['end'])<0)
+                or np.any(data['ms']<0) or np.any(data['w']!=w) or np.any(data['h']!=w*9//16)
+                or np.any(data['on'][play]!=data['applied'][play])
+                or np.any(data['applied'][play][120:]!=int(key.endswith('-on')))
+                or run['errors'] or run['counts']['missed'] or run['run']['capture']):
+            raise ValueError('inconsistent trial '+key)
+        active = {k: v[play][120:] for k,v in data.items()}
+        delta = active['ms']
+        seconds = float(delta.sum()/1000)
+        ticks = len(np.unique(active['tick'][active['tick']>0]))
+        if seconds < 120 or ticks < 1000 or not run['sufficient']:
+            raise ValueError('insufficient gameplay '+key)
+        over = delta>16.667
+        changes = np.flatnonzero(np.diff(np.r_[0,over,0]))
+        lengths = changes[1::2]-changes[::2]
+        stats_ms = stats(delta)
+        durations = {k:stats(active[k][active[k]>=0]) for k in ('cpu','copy','features','compose')}
+        actual = run['steady']
+        if (not math.isclose(actual['seconds'],seconds,rel_tol=1e-12)
+                or not math.isclose(actual['fps'],ticks/seconds,rel_tol=1e-12)
+                or actual['unique']!=ticks or actual['frames']!=len(delta)
+                or actual['frame_ms']!=stats_ms or actual['stage_ms']!=durations
+                or actual['clusters']!=len(lengths) or actual['over']!=int(over.sum())
+                or actual['longest']!=int(lengths.max(initial=0))
+                or run['speed_ok']!=(ticks/seconds>=60 and stats_ms['p99']<=16.667)):
+            raise ValueError('summary disagrees with trace '+key)
+
+
 def render():
     lines = []
     def title(t):
@@ -129,6 +176,7 @@ def render():
              ([k]+values(v,"params seed steps pixels chosen dev seconds rss_kib") for k,v in read(path).items()))
     if (EVIDENCE/'performance.json').exists():
         perf=read('performance.json')
+        verify_timings(perf,read('performance.frames.gz'))
         title("Oyun, 120 ısınma sonrasında etkin oynanış")
         lines.extend(["Mesa llvmpipe, Xvfb, vSync kapalı. Her fizik adımı en fazla bir kez sayıldı. "
             "CPU paylaşımı ve farklı simülasyon adımları nedeniyle bu bir donanım kıyası değildir. "
@@ -138,6 +186,16 @@ def render():
                values(r['steady']['frame_ms'],'p50 p95 p99 max')+values(r['steady'],'over clusters longest') for k,r in perf.items()),3)
         table(["Koşu","RSS ilk","Ortanca","Tepe","Son KiB","İşlenen","Kapalı","Atlama","Hata","Girdi","Geçiş kareleri"],
               ([k,*r['rss_KiB'],*values(r['counts'],'on off missed'),r['errors'],r['inputs'],r['counts']['transition']] for k,r in perf.items()))
+        lines.extend(["G2-F açıkken CPU tarafındaki çağrı ve gecikmeli GL zaman damgaları, ms. "
+                      "Tek geçişte özellikler, model ve bileşim birlikte. Geçmiş kullanılmıyor. "
+                      "Kopyadan sonraki iki ardışık damga ayrı bir özellik katmanı ölçmez. "
+                      "Yazılım sürücüsünün çizim aralığı çok küçük, tek başına model süresi sayılamaz. "
+                      "Çağrı süresi ve damga aralıkları birbiriyle örtüşür, toplanmaz. "
+                      "Ayrı bir bekleme süresi veya fiziksel ekranda giriş gecikmesi ölçülmedi.", ""])
+        table(["Koşu","Ölçüm","n","p50","p95","p99","En uzun"],
+              ([k,label]+values(r['steady']['stage_ms'][stage],'n p50 p95 p99 max')
+               for k,r in perf.items() if k.endswith('-on')
+               for stage,label in (('cpu','CPU çağrısı'),('copy','GL kopya'),('compose','GL çizim'))))
         table(["Genişlik","Durum","Tekrar","Ortanca gerçek FPS","Ortanca p99 ms"],
               ([w,label,len(runs),median(r['steady']['fps'] for r in runs),median(r['steady']['frame_ms']['p99'] for r in runs)]
                 for w in (1920,2560) for label in ('off','on')
