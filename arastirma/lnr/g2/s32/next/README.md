@@ -1,4 +1,4 @@
-**R42 · Neverball 1.6.0 · Linux x86-64 · Mesa llvmpipe, özel Xvfb · 320×180 · en uzun kesintisiz etkin oyun 10,149 saniye · Windows’ta bugün kaynak paketi denenebilir. RX 9070 XT’de doğrulanmadı.**
+**R42 deneme paketi, son canlı deney R52 · Neverball 1.6.0 · Linux x86-64 · Mesa llvmpipe, özel Xvfb · 320×180 · en uzun kesintisiz etkin oyun 10,149 saniye · Windows’ta bugün kaynak paketi denenebilir. RX 9070 XT’de doğrulanmadı.**
 
 [Windows x64 özel deneme kaynağı ve eğitilmiş R42](delivery/r42-win-source.zip) · [Sonuçlar](SONUC.md) · [Devam ve yeniden üretim](DEVAM.md) · [Kabul](state.json) · [Başarısız deneyler](evidence/failures.md)
 

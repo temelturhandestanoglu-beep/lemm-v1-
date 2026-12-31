@@ -1,0 +1,50 @@
+{
+  "script": "0f38c2295e55676a212245ad784e38bc7f245a81c88c3b520b0815c0b92162df",
+  "entries": {
+    "r50": {
+      "step": 400,
+      "checkpoint": "119a4debe59124bcfd7cda96ffcd738ac53c9ece0bd6aa238e15c201f5eb1149",
+      "reference": "5787c535192c103d48d6b971002cb2f9e9c3e580135cb4c6f0b8ae85b0d3cb32",
+      "restored": "5787c535192c103d48d6b971002cb2f9e9c3e580135cb4c6f0b8ae85b0d3cb32"
+    },
+    "r52": {
+      "step": 400,
+      "checkpoint": "00ca49fbc3ad032d7225fa488e64125e3d5f8d4a606a40926c5e411bb41e658e",
+      "reference": "e60dd43cff7f6015e7c6783bf5fdba6162ef3e5aafa8452b88c243d9fa2cd8d4",
+      "restored": "e60dd43cff7f6015e7c6783bf5fdba6162ef3e5aafa8452b88c243d9fa2cd8d4"
+    }
+  },
+  "rows": [
+    {
+      "restored": [
+        "r50"
+      ],
+      "states": {
+        "r49": "archived",
+        "r50": "completed",
+        "r51": "archived",
+        "r52": "interrupted"
+      }
+    },
+    {
+      "restored": [
+        "r52"
+      ],
+      "states": {
+        "r49": "archived",
+        "r50": "completed",
+        "r51": "archived",
+        "r52": "completed"
+      }
+    },
+    {
+      "restored": [],
+      "states": {
+        "r49": "archived",
+        "r50": "completed",
+        "r51": "archived",
+        "r52": "completed"
+      }
+    }
+  ]
+}

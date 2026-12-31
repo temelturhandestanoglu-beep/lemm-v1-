@@ -27,7 +27,11 @@ SERIES=[
  ('r',45,45,'r42','İki uzmanın kare başına T kaybıyla ölçer eğitimi','Ters iz alanı ve aynı oyun çıktısı','mixture'),
  ('r',46,46,'r42','Aynı radyometri kaybına örtücüsüz ikiz bağlama','Ters iz alanı ve aynı oyun çıktısı','mixture'),
  ('r',47,47,'r42','Film uzmanını gerçek dolgu ışığıyla güncelleme','Işıksız alanda gereksiz tepki','fill'),
- ('r',48,48,'r42','Aynı dolgu eğitimine değişmeyen yüzey kaybı ekleme','Tek lambada yüksek hata ve R47’ye gerileme','fill')]
+ ('r',48,48,'r42','Aynı dolgu eğitimine değişmeyen yüzey kaybı ekleme','Tek lambada yüksek hata ve R47’ye gerileme','fill'),
+ ('r',49,49,'r42','Tam karede 0,75 karar payı ve en yüksek altı kayıp','Taş, ikinci yaş ve oyunda değişmeyen çıktı','margin'),
+ ('r',50,50,'r42','Aynı eğitimde en kötü 40 örneğe göre karar','Fence geçişi, taş ve Light32 ortalaması','margin'),
+ ('r',51,51,'r49','Işın hedefi ve denetlenmiş S32 hata farkı','Hareket, taş ve prism-0 gerilemesi','tutor'),
+ ('r',52,52,'r49','Aynı eğitimde yerel komşuluk ve gradyan','Hareket ve prism-0 geriledi, oyun kolu kapalı','tutor')]
 COMMANDS={'frame':'python3 s32/next/experts.py && python3 s32/next/photometry.py && python3 s32/next/frame.py',
           'progress':'python3 s32/next/lnr.py continue','robust':'python3 s32/next/robust.py'}
 def ledger():
@@ -47,7 +51,7 @@ def ledger():
             detail=read(data)
             cfg=detail.get('config',detail) if isinstance(detail,dict) else {}
             params={a:cfg[a] for a in ('v','version','steps','seed','trace','weights','columns','bound','penalty',
-                   'tag','data','inputs','train','parent','point','teacher') if a in cfg and not isinstance(cfg[a],dict)}
+                   'tag','replace','columns','safe_n','data','inputs','train','parent','point','teacher') if a in cfg and not isinstance(cfg[a],dict)}
             records.append(dict(id=k,goal='Işık yönünü ve altı malzeme kazanımını koruyarak izi azalt',
                  comparison=base,comparison_sha=sha(parent_path),variable=variable,parameters=params,
                  target='A−B ≥ 0, en kötü kayıp ≤0,001, her iki iz G32 sınırında, çizgi ≤0,1 px',

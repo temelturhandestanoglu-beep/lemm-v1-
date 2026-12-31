@@ -1,4 +1,4 @@
-**R42 deneme paketi, R48 son canlı deney · Neverball 1.6.0 · Linux x86-64, özel Xvfb, Mesa llvmpipe · 320×180 · R42 kesintisiz 10,149 saniye · Windows’ta kaynak denemesi bugün yapılabilir. RX 9070 XT doğrulanmadı.**
+**R42 deneme paketi, R52 son canlı deney · Neverball 1.6.0 · Linux x86-64, özel Xvfb, Mesa llvmpipe · 320×180 · R42 kesintisiz 10,149 saniye · Windows’ta kaynak denemesi bugün yapılabilir. RX 9070 XT doğrulanmadı.**
 
 [Kaynak ZIP’i](delivery/r42-win-source.zip) boş, kısa bir dizine çıkarın. Windows PowerShell 5.1 x64 içinde ilk işlem `.\LNR.ps1 Kur`. Ardından `.\LNR.ps1 Oyna -Level easy -Height 1440 -Offline`. Başlangıçta kapalıdır. F3 açar ve kapatır. Çıkınca `.\LNR.ps1 GeriAl -Offline` ile özel kurulumu kaldırın. [Paket özetleri ve tüm seçenekler](README.md). ZIP’in ilk doğrulanmış uzak kopyası [b74f7daf](https://github.com/temelturhandestanoglu-beep/lemm-v1-/commit/b74f7daf19348be23f6e82349236b8611113ce39) içindedir.
 
@@ -54,6 +54,15 @@ R39’da koyu yüzeye parlak nesne yaklaştığında, yerel merkez aynı kalsa d
 * R43 ve R44 için altı malzeme eşit örneklendi. R44 ayrıca en çok gerileyen gruba göre güncellendi. ray2 genel hataları 0,035449 ve 0,035091, taş hataları 0,032946 ve 0,032104 oldu. İkisi de R42’nin gerisinde.
 * R45 ve R46’da karışım hedefi, yalnız eğitim karelerinde iki uzmanın dokuz ağırlıkta hesaplanmış fiziksel hatasından üretildi. R46 ayrıca nesnesiz ikizi kullandı. R45 ray2 ilk yaş ileri izi 0,000158’e düşürdü. Light32’de ikinci yaş izi 0,001265 kaldı. İki aday da yeni hareketli yüzeylerin ters iz alanında kaldı. [Canlı R46 karşılaştırmasında](light46game/KULLANIM.md) beş adayın 45 ölçer değerinin tamamı sıfıra sınırlandı. Oyun görüntülerinin CPU çıktıları her kamera anında aynıydı.
 * R47 ve R48 doğrudan o sırada etkin olan film kolunu değiştirdi. R48’de ayrıca fiziksel rengi değişmeyen piksel kaybı kullanıldı. [Canlı R48, aynı X üzerinde R42 ve R47](light48game/KULLANIM.md). R47’nin T hatası 0,019466, R42’nin 0,020057, R48’in 0,019520. L için sırasıyla 0,007887, 0,006521 ve 0,008067. Işığın değişmediği bölgede N hatası R42’de 0,000401 iken R47’de 0,001480 ve R48’de 0,001630 oldu. R47 ve R48 sekiz hareketli yüzey kontrolünü geçseler de fiziksel dizilerdeki kusurları gidermediler. Işığı olmayan alanda daha az hata yapan, tüm kurulum zinciri sınanmış R42’yi deneme paketi olarak korudum.
+
+## R49–R52 ve ışık kararının sınırı
+
+[İz ayrıştırması, erişilebilir hata ve son dört eğitim](factor/README.md). R42'nin Light32 ikinci yaş ileri izi, yalnız sahne genelindeki karışım kararı eşlenince 0,001921’den 0,000025’e indi. Bu tanı nesnesiz ikiz gerektirir. Çalışma zamanında tek görüntü var. İki sabit uzmanın hedefi bilen en iyi kare başına karışımı bile taşta 0,027855 verdi. S32’deki 0,024312’ye ulaşamadı.
+
+* R49 ve R50’nin ölçerini tam kare örnekleriyle eğittik. R49’un taşta K değeri 0,611. R50’nin Light32 ikinci yaş ileri izi 0,000545'e indi. G32’de 0,000046. [Canlı R50](light50game/KULLANIM.md) iki Fence karesinde doğrudan kola kısmen geçti. T hatası her ikisinde de arttı.
+* R51 ve R52, doğrudan kolu değiştiriyor. S32 yalnız eğitimde, fiziksel hedefe yaklaşan ve taşmayan örnekte yardımcı hata sınırı sağladı. R52’de metal K 1,121, taş 0,765, hareketli 0,855. En kötü ray2 ailesi prism-0, kayıp +0,012077. [Canlı R52](light52game/KULLANIM.md) ile eşli R42, R49, R51 ve R52 CPU çıktıları dokuz karede de aynıydı. Bu karelerde doğrudan kolun ağırlığı sıfır. İki oturumun hataları birbiriyle karşılaştırılmadı.
+* [Doğrudan kolu tek başına sınama](force52/KULLANIM.md) için yeni bir oyun oturumunda R52 normal çalıştı. Sadece iki ek CPU hesabında karışım oranı 1 yapıldı. İki lambalı T hatası normal R52’de 0,019085, tam doğrudan R49’da 0,041848 ve tam doğrudan R52’de 0,040016 çıktı. Bu dokuz sahne anında doğrudan kolu zorlamak sonucu kötüleştirdi.
+* Ana paket değişmedi. R42'nin kurulum, yeniden açma, geri alma ve sunum ölçümleri yalnız R42 için geçerlidir. [R50 ile R52’nin kesintiden dönme sonuçları](factor/restart.json) her iki eğitimde 400. adımdan başlayan denemenin 1.200. adımda aynı ağırlığı verdiğini gösteriyor.
 
 ## Kanıtın kapsamı
 
