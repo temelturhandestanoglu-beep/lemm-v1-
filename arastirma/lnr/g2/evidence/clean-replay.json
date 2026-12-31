@@ -1,0 +1,170 @@
+{
+  "source": "7d8554d3",
+  "inputs": [
+    "arastirma/lnr tracked sources",
+    "game/upstream",
+    "game/cache",
+    "game/tree.json",
+    "local paired RGB8 training and development captures without user sessions",
+    "external pinned Python environment and Vulkan SDK"
+  ],
+  "stages": [
+    "doctor",
+    "verify",
+    "train-data",
+    "dev-data",
+    "train",
+    "resume",
+    "export",
+    "test",
+    "parity",
+    "reference",
+    "evaluate",
+    "report",
+    "verify2"
+  ],
+  "start": "Thu Dec 31 11:29:18 UTC 2026",
+  "completed": "Thu Dec 31 11:40:42 UTC 2026",
+  "verify": {
+    "scope": "standalone",
+    "locked": 68,
+    "a1": 189,
+    "game": "models/fast.g2",
+    "models": [
+      "fast.g2",
+      "pilot.g2",
+      "s16.g2",
+      "s32.g2",
+      "s8.g2"
+    ]
+  },
+  "external_test": {
+    "status": "ÖLÇÜLMEDİ",
+    "missing_files": [
+      "capture.json",
+      "r.json",
+      "repeat.json",
+      "x.npy",
+      "r.npy",
+      "repeat.npy",
+      "valid.npy",
+      "hud.npy",
+      "skin.npy",
+      "mv.npy"
+    ],
+    "required_runtime": "CC_SILVER_AARDWOLD_OPTIMIZED layers=0 optimized=1 ACO fallback=0 mode=1 method=4 passes=2 preset=2 sade=3 power=2.00 pass_path=7 info_size>=376 FG=0 Original, R ve bağımsız R2"
+  },
+  "models": {
+    "s32": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+    "fast": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26"
+  },
+  "training": {
+    "study": {
+      "count": 35,
+      "checked": [
+        "params",
+        "steps",
+        "pixels",
+        "best",
+        "last",
+        "initial",
+        "seed",
+        "chosen",
+        "data_id",
+        "dev"
+      ],
+      "mismatches": 0,
+      "ids": [
+        "center",
+        "center-aligned",
+        "local",
+        "local-aligned",
+        "pixel-2027",
+        "pixel-391",
+        "pixel-947",
+        "pixel-aligned",
+        "refit-2027",
+        "refit-391",
+        "refit-947",
+        "refit-aligned",
+        "s16-2027",
+        "s16-391",
+        "s16-947",
+        "s16-aligned",
+        "s32-2027",
+        "s32-391",
+        "s32-947",
+        "s32-aligned",
+        "s8-2027",
+        "s8-391",
+        "s8-947",
+        "s8-aligned",
+        "short-chroma",
+        "short-clip",
+        "short-edge",
+        "short-full",
+        "short-luma",
+        "short-overshoot",
+        "short-reveal",
+        "short-robust",
+        "short-scale2",
+        "short-scale4",
+        "short-texture"
+      ]
+    },
+    "fastStudy": {
+      "count": 9,
+      "checked": [
+        "params",
+        "steps",
+        "pixels",
+        "best",
+        "last",
+        "initial",
+        "seed",
+        "chosen",
+        "data_id",
+        "dev"
+      ],
+      "mismatches": 0,
+      "ids": [
+        "fast-2027",
+        "fast-391",
+        "fast-947",
+        "pixel-2027",
+        "pixel-391",
+        "pixel-947",
+        "refit-2027",
+        "refit-391",
+        "refit-947"
+      ]
+    }
+  },
+  "manifest": {
+    "train": "51e75072ddc230d0ae87bd77b8bc70a1d43944e08e915de6a68602e2194692b1",
+    "dev": "b759349d03ef3101449f5c265ed3cd68880187b6398a8ba1c18555803703b829"
+  },
+  "development": {
+    "common": 20,
+    "equal": 20,
+    "extra": [
+      "F"
+    ],
+    "F_mae": 0.0635983432198505
+  },
+  "tests": 71,
+  "skipped": 0,
+  "vk": {
+    "passed": true,
+    "sha256": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+    "model_id": 208528491,
+    "version": 3,
+    "roundtrip": true,
+    "device": {
+      "type": "CPU",
+      "device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "driver": 1,
+      "api": 4210993
+    }
+  }
+}
