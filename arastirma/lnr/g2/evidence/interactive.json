@@ -1,0 +1,42 @@
+[
+  {
+    "key": "F3",
+    "level": "easy",
+    "files": {
+      "fast.g2": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "g2cpu": "f9c196a0780bf2a63b8f8f7d237a7bfef7621610e3e2cd682d25ba617a255d2f",
+      "neverball-g2": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0"
+    },
+    "observed": [
+      "Neverball | G2-F 0c6de46b OFF | frame 0 | loaded | F3",
+      "Neverball | G2-F 0c6de46b ON | frame 30 | loaded | F3",
+      "Neverball | G2-F 0c6de46b OFF | frame 32 | loaded | F3",
+      "Neverball | G2-F 0c6de46b ON | frame 45 | loaded | F3"
+    ],
+    "size": [
+      800,
+      600
+    ],
+    "closed": true
+  },
+  {
+    "key": "F2",
+    "level": "fence",
+    "files": {
+      "fast.g2": "40bc2bbcfb988dd12b98b6fe6f70606e9e9dd7f938b66237513aeed417ec4d26",
+      "g2cpu": "f9c196a0780bf2a63b8f8f7d237a7bfef7621610e3e2cd682d25ba617a255d2f",
+      "neverball-g2": "a828162cdfb01d46ffc4136d24ff2f44762d58931d84c2a9a6293492e3dc40f0"
+    },
+    "observed": [
+      "Neverball | G2-F 0c6de46b OFF | frame 0 | loaded | F2",
+      "Neverball | G2-F 0c6de46b ON | frame 30 | loaded | F2",
+      "Neverball | G2-F 0c6de46b OFF | frame 32 | loaded | F2",
+      "Neverball | G2-F 0c6de46b ON | frame 45 | loaded | F2"
+    ],
+    "size": [
+      800,
+      600
+    ],
+    "closed": true
+  }
+]

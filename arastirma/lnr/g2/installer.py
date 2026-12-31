@@ -62,6 +62,10 @@ def build_game(tree):
     sp.run(['g++','-std=c++17','-Wall','-O3','-c',BASE/'game/bridge.cpp','-o',tree/'nr.o'],env=e,check=True)
     return deps.build(deps.ROOT,tree,'nr.o -lstdc++ -l:libX11.so.6')
 def prepare(offline=False):
+    # A complete, immutable package may have multiple isolated readers.
+    # Both creation and removal still require exclusive access.
+    with locked(False):
+        if LIVE.exists():return audit()
     with locked(True):
         if LIVE.exists():return audit()
         deps.ensure(offline=offline)

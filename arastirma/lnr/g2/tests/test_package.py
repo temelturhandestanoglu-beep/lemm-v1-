@@ -27,3 +27,8 @@ class Safety(unittest.TestCase):
         self.assertGreaterEqual(run.call_args.kwargs['minimum'],65)
         self.assertEqual(run.call_args.kwargs['key'],'F2')
         self.assertEqual(run.call_args.kwargs['level'],'map-easy/fence')
+    def test_ready_package_allows_independent_readers_only(self):
+        with i.locked(False),patch.object(i,'LIVE') as path,patch.object(i,'audit',return_value={'read':True}):
+            path.exists.return_value=True
+            self.assertEqual(i.prepare(offline=True),{'read':True})
+            with self.assertRaises(BlockingIOError):i.rollback()
