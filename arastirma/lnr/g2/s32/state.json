@@ -1,0 +1,54 @@
+{
+  "status": "ENGELLİ",
+  "source": "63e59372405deee4778fc66b4b241633a733a576",
+  "training_source": "35e6dcc54e6c7fce351ffeb5f73f85264edbca5f",
+  "lock_commit": "2f3582141559fed3e5d509e4f51561d3b5b3d4dd",
+  "lock": "518e48005321fef0448858bb0c57d9667d96dc9f5cba234f66ecf84720462614",
+  "name": "g32",
+  "model": "6d1486568826a21e54b4f2e0cd16f349b11158f278bf8927685f654833756afe",
+  "install": "44691c09514f6d4b5d1c46c5af08d8cf51c44991d5bb2d5c0f8f3afcc7d9da0e",
+  "installer": "aa60fc01202deb1efa7370f0271e0772d1dafc15388e48b9f6a590405ea9ddef",
+  "last_client": "a0920a2be96403096ced02c00739e76a96460578485f200a91d5f552bbf445c5",
+  "game": "284c53808bd5fc29bc31f4adc6a55583f58d693f",
+  "best_dev_mae": "fresh",
+  "best_diagnostic": "g32",
+  "last_experiment": "q32",
+  "data": {
+    "train": "59ff0d656859435d31f56f9c5e8006a73282f11788551711fb5eef97fedc0e26",
+    "dev": "2d484736e96971249830bbea4dcf6cda789b824da3ee2c32f70c4f5466745086",
+    "exam": "443f37def9e32d8f5e486bdcd0886bf012087c364f38cf9b4c482311db0f0fff"
+  },
+  "seed": 391,
+  "optimizer": "Adam",
+  "lr": 0.001,
+  "step": 400,
+  "rng": [
+    "NumPy PCG64",
+    "torch CPU"
+  ],
+  "checkpoint": "25c6f1903dc2c30bc1fe27f893527058328dfa67f5a0a8f721861eabfd7868cb",
+  "sample_order": "4518180da69a93fa9ed5e87780674266eff2376a3c130e3fcc205735579ae40b",
+  "local_checkpoint": ".work/s32/opponent/g32-391/last.pt",
+  "fallback": "python3 s32/lnr.py train --model g32 --seed 391",
+  "failures": [
+    "evidence/failures.md",
+    "evidence/lifecycle32-failures.json",
+    "evidence/light32-failures.md"
+  ],
+  "open": [
+    "refit",
+    "sRGB8",
+    "line loss",
+    "effect",
+    "material",
+    "physical timing",
+    "two 1800s runs",
+    "Silver R/R2",
+    "Windows RX 9070 XT"
+  ],
+  "holdout": "consumed once, regression only",
+  "next": "python3 s32/lnr.py continue",
+  "expected": "Restore the 391 checkpoint when missing. Otherwise measure response to chroma at constant luminance on dev. No change to acceptance.",
+  "accepted": false,
+  "release": false
+}
