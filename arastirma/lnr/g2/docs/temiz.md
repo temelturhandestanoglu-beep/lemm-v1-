@@ -8,4 +8,12 @@
 
 Temiz tekrarda 71 test ve bağımsız Vulkan sayısal doğrulaması geçti. Daha sonra kesintili oyun eğitimi, profil ve hata sınırı kontrolleri de eklenerek [80 test](../evidence/g2-final-tests.txt) geçti. Ayrıca [A1'in 43 testi](../evidence/a1-recheck.json) Vulkan ile yeni geçici kopyada tekrar geçti. Önceki test sonucu yeni denemeye taşınmadı.
 
-Son temiz derlemede sınırlı günlük, ölçek, profil ve diğer ek denetimler dahil [86 test](../evidence/g2-clean-tests.txt) geçti. Vulkan yolu lavapipe üzerinde çalıştı. Bu sonuç, gerçek kartın performansına karar vermez.
+Bir sonraki temiz derlemede sınırlı günlük, ölçek, profil ve diğer ek denetimler dahil [86 test](../evidence/g2-clean-tests.txt) geçti. Vulkan yolu lavapipe üzerinde çalıştı. Bu sonuç, gerçek kartın performansına karar vermez.
+
+## Son bağımsız kurulum
+
+`ecdbdff629b5e6e63ad6532b3c84468a15939a69` içindeki izlenen LNR dosyalarını ikinci kez boş dizine açtık. [91 test](../evidence/tests-91.txt) Vulkan dahil geçti. Denetim için gereken eğitim durumları önceki temiz tekrardaki study ve fastStudy dizinlerinden yalnız iki kontrol noktası testine sağlandı. Oyun derlemesi ve başlatma bunları kullanmadı. [A1'in 43 testi](../evidence/a1-final.json) aynı commit'in geçici kopyasında ayrı olarak geçti. Yeni raporun SHA-256 özeti yeniden hesaplandı, 12 zaman kaydı ve ortak sonuç tabloları aynı çıktı.
+
+[Son kurulumun kaydı](../evidence/clean-final.json) hazır oyun verisi veya ikilisi almayan ikinci derlemede de ilk G2 ikilisi, model ve C++ karşılaştırıcısıyla birebir eşlik gösteriyor. İlk girdiler doğrulanmış kaynak, ağaç listesi ve Debian paket önbelleği. `python3 g2.py game-build --offline` sonrasında `python3 g2.py play --virtual --offline` komutuyla easy üzerinde F3, ek `--level fence --key F2` seçeneğiyle ikinci bölümde F2 sınandı. İki oturumda kapalı → açık → kapalı → açık sırası ve 64 + 63 karşılaştırmada ekran farkı sıfır. Ardından `python3 g2.py rollback`, `python3 g2.py stock-test` ve `python3 g2.py verify` geçti. Özgün istemcide G2 simgesi yoktu ve oynanışta iki farklı görüntü alındı. Deneyde yalnız temiz kopyadaki paketi kaldırdık.
+
+Ana araştırma dizinindeki hazırlanan kopyayı ayrıca etkin sanal Python ortamı olmadan, sistemin varsayılan Python 3.12 ve NumPy'siyle `python3 g2.py play --virtual --offline` komutundan çalıştırdık. PyTorch bu yorumlayıcıda kurulu değildi. [Bu denemede](../evidence/default-play.json) 64 sunum örneği, aynı üç durum değişimi, sıfır ekran farkı, sıfır etkin atlama ve sıfır GL hatası vardı. Tam eğitim ve denetim araçları için PyTorch gerekir.

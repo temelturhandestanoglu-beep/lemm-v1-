@@ -48,6 +48,8 @@ Komutlar `arastirma/lnr/g2/` içinden çalışır. Tek başına G2 arşivi oyun 
 |[Tabloları](evidence/tablolar.md) yeniden üret| `python3 g2.py report` |
 |[Durumu doğrula ve sürdür](DEVAM.md)| `python3 g2.py continue` |
 
+Yerel hazır oyun Python 3.12 ve NumPy ile çalıştı. Eğitim, `verify` ve `continue` için [araştırma ortamını](requirements.txt) etkinleştirin. Bu çalışma bilgisayarında araştırma yorumlayıcısı `../.work/fresh/bin/python3`. Araç tek başına bir dağıtımda da çalışır, ancak A1 ile ilgili işlemler için doğrulanmış araştırma deposu gerekir. `continue` çalıştığı ortamda uygun X11 ve fiziksel aygıt varsa ayrı bir performans koşusu başlatabilir.
+
 Vulkan desteği yoksa derleme, test ve A1 denetiminden `--vk` kaldırılabilir. Yalnız CPU sonucu elde edilir. İlk çalıştırma öncesinde istenirse Python ortamını `python3 -m venv .work/venv`, `. .work/venv/bin/activate` ve `python -m pip install -r requirements.txt` komutlarıyla yalıtın. Oyunun etkin karelerinde Python veya PyTorch çıkarımı yoktur. `g2cpu` ve `g2vk` bağımsız yürütücülerinin ham veri biçimi [model ve çalışma yolu belgesinde](docs/vulkan.md).
 
 ## G2-F'yi baştan eğitmek
