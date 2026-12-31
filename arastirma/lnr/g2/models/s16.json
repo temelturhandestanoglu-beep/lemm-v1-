@@ -1,0 +1,37 @@
+{
+  "sha256": "711237786f90f03db171dc9cf0d1810afeac7c29061bbadbb389b73851976913",
+  "format": "LNG2-2",
+  "width": 16,
+  "params": 2819,
+  "color": "linear Rec.709 [0,1]",
+  "layout": "OIHW f32le",
+  "tensors": {
+    "first.weight": [
+      16,
+      3,
+      3,
+      3
+    ],
+    "first.bias": [
+      16
+    ],
+    "second.weight": [
+      16,
+      16,
+      3,
+      3
+    ],
+    "second.bias": [
+      16
+    ],
+    "head.weight": [
+      3,
+      16,
+      1,
+      1
+    ],
+    "head.bias": [
+      3
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "status": "ÖLÇÜLMEDİ",
+  "missing_files": [
+    "capture.json",
+    "r.json",
+    "repeat.json",
+    "x.npy",
+    "r.npy",
+    "repeat.npy",
+    "valid.npy",
+    "hud.npy",
+    "skin.npy",
+    "mv.npy"
+  ],
+  "required_runtime": "CC_SILVER_AARDWOLD_OPTIMIZED layers=0 optimized=1 ACO fallback=0 mode=1 method=4 passes=2 preset=2 sade=3 power=2.00 pass_path=7 info_size>=376 FG=0 Original, R ve bağımsız R2"
+}
