@@ -581,5 +581,38 @@
     "light_reverse2": 0.0034862,
     "field_all": 0.0173464,
     "field_edge": 0.0145113
+  },
+  "D34": {
+    "ray_all": 0.044792,
+    "ray_moving": 0.0357397,
+    "ray_metal": 0.1475103,
+    "ray_stone": 0.041961,
+    "light_all": 0.0242274,
+    "light_forward2": 0.0007304,
+    "light_reverse2": 0.0039221,
+    "field_all": 0.0174123,
+    "field_edge": 0.0146269
+  },
+  "D35": {
+    "ray_all": 0.0455231,
+    "ray_moving": 0.0365684,
+    "ray_metal": 0.1502088,
+    "ray_stone": 0.0429005,
+    "light_all": 0.0236854,
+    "light_forward2": 0.0006979,
+    "light_reverse2": 0.0029731,
+    "field_all": 0.0173975,
+    "field_edge": 0.0145506
+  },
+  "D36": {
+    "ray_all": 0.0459164,
+    "ray_moving": 0.0368788,
+    "ray_metal": 0.1519346,
+    "ray_stone": 0.0433739,
+    "light_all": 0.0235624,
+    "light_forward2": 0.0006721,
+    "light_reverse2": 0.0031376,
+    "field_all": 0.0173853,
+    "field_edge": 0.0145382
   }
 }

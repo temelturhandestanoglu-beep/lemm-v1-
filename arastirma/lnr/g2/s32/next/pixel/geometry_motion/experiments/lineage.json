@@ -1,0 +1,1272 @@
+{
+  "train": {
+    "families": [
+      {
+        "domain": "ray",
+        "family": "bowl-0",
+        "n": 744,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          98,
+          102,
+          168,
+          84,
+          100,
+          147
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "6646fe2c3bb3970c72502b75af2aac62a3d417b152c4d618dcc0a730b8070b70"
+      },
+      {
+        "domain": "ray",
+        "family": "bowl-1",
+        "n": 744,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          96,
+          111,
+          141,
+          88,
+          103,
+          155
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "90b0f46bf1429f97244519fe86defa37bac9c88851f96bd03c9878d8f7742ebb"
+      },
+      {
+        "domain": "ray",
+        "family": "bowl-2",
+        "n": 744,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          109,
+          122,
+          140,
+          77,
+          99,
+          142
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "d74a8be0bcdd6c5021df86b0fd09a4576cd0be2388b44b83b0363386844b5d8e"
+      },
+      {
+        "domain": "ray",
+        "family": "bowl-3",
+        "n": 746,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          104,
+          122,
+          118,
+          84,
+          111,
+          148
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "d18c1b4951d4bd630adb1db23ac26b7040e9078fe5c68baf1a98f2355c09f273"
+      },
+      {
+        "domain": "ray",
+        "family": "dome-0",
+        "n": 743,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          85,
+          105,
+          156,
+          99,
+          124,
+          121
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "4b2fdc189f9660291320dd2c01f0f941ca3f4ba94cee6ad4814845c5e56a1528"
+      },
+      {
+        "domain": "ray",
+        "family": "dome-1",
+        "n": 745,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          88,
+          115,
+          137,
+          93,
+          114,
+          141
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "25f58cca912282158b8d89729f2db1360dec410c4c917e27d27df3eaf4dfff63"
+      },
+      {
+        "domain": "ray",
+        "family": "dome-2",
+        "n": 746,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          85,
+          107,
+          133,
+          95,
+          127,
+          143
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "a127b8a08522713eb156b4539a196188a8ae78850f6fe4d7e5d755f763b8634e"
+      },
+      {
+        "domain": "ray",
+        "family": "dome-3",
+        "n": 746,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          88,
+          127,
+          135,
+          102,
+          109,
+          128
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "6d53d299a8aae318e9583ee4aaeaa9f008ff035387aa7d561a6f0532c4c95fa6"
+      },
+      {
+        "domain": "ray",
+        "family": "pipe-0",
+        "n": 745,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          145,
+          89,
+          128,
+          114,
+          106,
+          119
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "53f37ad774ed1702967bbae75c77b7284b509ec1f890bcea6e2f67299802d5e2"
+      },
+      {
+        "domain": "ray",
+        "family": "pipe-1",
+        "n": 743,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          132,
+          97,
+          104,
+          144,
+          92,
+          111
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "8d3d8c09aa09cae5a423343c3a28716fcaae4c0a19828a36098483087dd76925"
+      },
+      {
+        "domain": "ray",
+        "family": "pipe-2",
+        "n": 741,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          116,
+          103,
+          114,
+          144,
+          93,
+          121
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "e68b542ea9e8db263780805c045f8d7f60261ee1f56a75b3d1c4dd242bb02f4f"
+      },
+      {
+        "domain": "ray",
+        "family": "pipe-3",
+        "n": 745,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          142,
+          94,
+          123,
+          120,
+          99,
+          119
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "203c81dc41328560336ad1b8121d0e11399d05ba053f047dad7ad9f525788ed0"
+      },
+      {
+        "domain": "ray",
+        "family": "ridge-0",
+        "n": 746,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          97,
+          122,
+          99,
+          83,
+          174,
+          117
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "1aa8aad302f2c62b4e21359d393770c32da2cd382f308867065283afb81ee4e3"
+      },
+      {
+        "domain": "ray",
+        "family": "ridge-1",
+        "n": 743,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          96,
+          141,
+          92,
+          103,
+          163,
+          90
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "5771396b00a226d7a0fd01ffe46936fe74a9ba59361c769fd10b3d1207909729"
+      },
+      {
+        "domain": "ray",
+        "family": "ridge-2",
+        "n": 743,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          98,
+          136,
+          81,
+          108,
+          159,
+          109
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "690ab42103e011b97c21d7c21800c65a1ea3f63cda67b5379763956a3555d043"
+      },
+      {
+        "domain": "ray",
+        "family": "ridge-3",
+        "n": 746,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          105,
+          125,
+          94,
+          103,
+          158,
+          105
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "7bf6fc649d3e2a5222b836705497d22a7c7d6f1ac7040b78c8624aa8b596807e"
+      },
+      {
+        "domain": "light",
+        "family": "anvil-0",
+        "n": 748,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          52,
+          65,
+          55,
+          75,
+          357,
+          69
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "d589916a79533b0730fe618bd694434c8aa226a0b7b0d8917d9d276b9e45d04f"
+      },
+      {
+        "domain": "light",
+        "family": "anvil-1",
+        "n": 744,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          55,
+          67,
+          65,
+          59,
+          369,
+          67
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "f633243b7ef0eab2668abacf9baca06f8dc514f1d61ae22d155439dd466edb08"
+      },
+      {
+        "domain": "light",
+        "family": "cabinet-0",
+        "n": 747,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          50,
+          64,
+          66,
+          70,
+          349,
+          64
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "cbbee38af2dc2984232f66980e5c0c90f67acb279fcc7b20e827aa5f943c8971"
+      },
+      {
+        "domain": "light",
+        "family": "cabinet-1",
+        "n": 746,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          50,
+          63,
+          60,
+          78,
+          368,
+          64
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "3ad23aec7c36f957ca335c717246ef017ae2ee867347d35a58eb9e2830b3d3a3"
+      },
+      {
+        "domain": "light",
+        "family": "counter-0",
+        "n": 748,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          56,
+          63,
+          62,
+          61,
+          368,
+          68
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "67c23cfa64ce903c37f1b4f94c954859741dde69b2df4c8c4e46c7789c4aa1b6"
+      },
+      {
+        "domain": "light",
+        "family": "counter-1",
+        "n": 747,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          52,
+          59,
+          66,
+          65,
+          363,
+          76
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "6add0ad875a2d161f57ff9801eb1074d899f61e384e3175c8dd301abcaeede99"
+      },
+      {
+        "domain": "light",
+        "family": "crossbeam-0",
+        "n": 747,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          54,
+          74,
+          66,
+          74,
+          352,
+          58
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "520201ef6ca98f4309711ccf8b2e401cd556c3ba882c162573a1d2966e7186ae"
+      },
+      {
+        "domain": "light",
+        "family": "crossbeam-1",
+        "n": 748,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          51,
+          61,
+          63,
+          65,
+          367,
+          65
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "c240ec4114815a94b44059410d65037a489cc47916734ffc888f874f4cfe1582"
+      },
+      {
+        "domain": "light",
+        "family": "kiln-0",
+        "n": 748,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          46,
+          65,
+          56,
+          74,
+          364,
+          68
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "bc59f6d5cafd9e29411f2dcb6cd17a9e1f1d1d963eb8a159be8c26a4b6552a8e"
+      },
+      {
+        "domain": "light",
+        "family": "kiln-1",
+        "n": 746,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          49,
+          71,
+          68,
+          58,
+          368,
+          61
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "d3961ca890df0ca7fdd0569dcfc47cd4059914e0eaf89347ae4b577398accb1d"
+      },
+      {
+        "domain": "light",
+        "family": "piano-0",
+        "n": 747,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          50,
+          65,
+          61,
+          69,
+          370,
+          66
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "d6f9b85b3b0d5aa15b428e155730b6daad78740dcd4851e11652fc65c5859eac"
+      },
+      {
+        "domain": "light",
+        "family": "piano-1",
+        "n": 747,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          47,
+          63,
+          59,
+          70,
+          374,
+          67
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "e5e5e733213f932d9f0e6e2ad8248d443f3b0e743c21e508f1988ce6ca523782"
+      },
+      {
+        "domain": "light",
+        "family": "quay-0",
+        "n": 747,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          46,
+          58,
+          60,
+          87,
+          371,
+          63
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "2172bce89a3275ca12fdd71e467c4d1fb591571acf0f203f8758f85c1ee8f338"
+      },
+      {
+        "domain": "light",
+        "family": "quay-1",
+        "n": 747,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          46,
+          76,
+          63,
+          81,
+          358,
+          60
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "268e934164a445bcd66597c251afc4f4b38370cb0aa430753ee3095294201230"
+      },
+      {
+        "domain": "light",
+        "family": "silo-0",
+        "n": 746,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          53,
+          72,
+          63,
+          88,
+          346,
+          60
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "731c82b1dcb490ad85073b7f67d5a145e55ba534d0f2de203d1d34dfaa7049f3"
+      },
+      {
+        "domain": "light",
+        "family": "silo-1",
+        "n": 747,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          50,
+          51,
+          59,
+          94,
+          356,
+          71
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "5b804a751813d20d14a54538b30eae5db7294b4dbd805f228ee64344712d1156"
+      },
+      {
+        "domain": "field",
+        "family": "flute",
+        "n": 744,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          112,
+          99,
+          113,
+          125,
+          146,
+          91
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "ea0a76c2343b8a298488065dc1964de651d48534c79e5d4fd7a3ed0f72dbe11b"
+      },
+      {
+        "domain": "field",
+        "family": "scallop",
+        "n": 748,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          112,
+          108,
+          101,
+          129,
+          148,
+          91
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "c7cacf16a83600c9ddc459381ace05a07b158511dad3203367c4c4acc2996777"
+      },
+      {
+        "domain": "field",
+        "family": "crimp",
+        "n": 748,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          105,
+          110,
+          116,
+          128,
+          128,
+          101
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "d227e4d770555bfa26df98ed036ddb9520ff039962349968792042022c6f736f"
+      },
+      {
+        "domain": "field",
+        "family": "herringbone",
+        "n": 748,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          99,
+          115,
+          115,
+          123,
+          128,
+          104
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "f3c1b247354f350347884408a246874bb8793ca4955a1b56f2371da791b11b7d"
+      },
+      {
+        "domain": "field",
+        "family": "lattice",
+        "n": 748,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          112,
+          108,
+          107,
+          135,
+          120,
+          108
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "7ea395582b35c12a78874e98c88f074dcf748acb280e3807ee548259a50fe377"
+      },
+      {
+        "domain": "field",
+        "family": "waist",
+        "n": 748,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          112,
+          100,
+          113,
+          110,
+          148,
+          111
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "d8d4bc4ed79ccc8f3e593041b001c29537123f0ef3c8221b72f716c5536a1971"
+      },
+      {
+        "domain": "field",
+        "family": "stepshell",
+        "n": 747,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          109,
+          99,
+          119,
+          133,
+          116,
+          118
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "b747ca5df9cd2f020f571ba7367b2815c30deeb124257cdee1a4e342c72708cc"
+      },
+      {
+        "domain": "field",
+        "family": "stitch",
+        "n": 747,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          115,
+          120,
+          102,
+          129,
+          118,
+          100
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "b9989272479bf467cf25d39e4ba1829c910b891c85482f570c9a6f9e10452599"
+      }
+    ],
+    "sha": "b5a847e4b109fb46a9814573b94ca6fd9887e9a36137b6254b81297b59d38806"
+  },
+  "dev": {
+    "families": [
+      {
+        "domain": "ray",
+        "family": "saddle-0",
+        "n": 744,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          127,
+          122,
+          112,
+          124,
+          91,
+          115
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "0eafb47cc2418932ac05cdb14e48e96f00e665ae83736bab84ce5ff0f771f4ef"
+      },
+      {
+        "domain": "ray",
+        "family": "saddle-1",
+        "n": 745,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          127,
+          123,
+          126,
+          125,
+          95,
+          112
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "9b490a4284bca5acf0cdb3448705f7d084c966eb83bb2e8c864775f241cb5d32"
+      },
+      {
+        "domain": "ray",
+        "family": "tent-0",
+        "n": 743,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          123,
+          94,
+          126,
+          114,
+          125,
+          105
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "da6e211c274a4081f71db9c4da025ec4c39733471fe172dad0ee54db63c4b8e1"
+      },
+      {
+        "domain": "ray",
+        "family": "tent-1",
+        "n": 744,
+        "frames": 24,
+        "pixels": 53385,
+        "classes": [
+          123,
+          114,
+          126,
+          107,
+          117,
+          105
+        ],
+        "size": [
+          24,
+          48,
+          48
+        ],
+        "identity": "63aedb17a628ee9c5333f114ede4add95734cc896e8190b56f91edff1bc83764"
+      },
+      {
+        "domain": "light",
+        "family": "bridge-0",
+        "n": 746,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          50,
+          59,
+          58,
+          75,
+          366,
+          67
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "e988ac5ca821ed6c715f29bd29093ff058b06d0964bf2bed7462af8c9d47cc7d"
+      },
+      {
+        "domain": "light",
+        "family": "cart-0",
+        "n": 747,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          52,
+          58,
+          57,
+          82,
+          360,
+          63
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "1b14701f162ea4ad081a175363850d23cd8e32384a95532242b097cf22504e04"
+      },
+      {
+        "domain": "light",
+        "family": "chandelier-0",
+        "n": 747,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          55,
+          68,
+          65,
+          69,
+          357,
+          65
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "8bdbb41ac8616546006b3a6145ffe3e495bae0a183beeec6cdf66062c5faf26a"
+      },
+      {
+        "domain": "light",
+        "family": "clock-0",
+        "n": 746,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          52,
+          59,
+          52,
+          75,
+          370,
+          68
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "948e428421d3069ea7699521fdb871e79c5ba63130e388b1d61751c55f3052ca"
+      },
+      {
+        "domain": "light",
+        "family": "forge-0",
+        "n": 745,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          57,
+          58,
+          72,
+          68,
+          348,
+          72
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "5eb904e0a5d20ba8629ee5ca6fdf735c35d3e9106321868afb10ad95ea2b8922"
+      },
+      {
+        "domain": "light",
+        "family": "pedestal-0",
+        "n": 746,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          52,
+          64,
+          59,
+          67,
+          364,
+          71
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "0a0218cbc76249d41e8890d982a4e3600d33572c36eb49d03b4a8ed02acd42c3"
+      },
+      {
+        "domain": "light",
+        "family": "scaffold-0",
+        "n": 746,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          52,
+          61,
+          62,
+          80,
+          364,
+          64
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "ecb7bf66cfdf21b99f4a12f16dd441d52fdd75f71fcaef9e2550f5de733ce0d9"
+      },
+      {
+        "domain": "light",
+        "family": "seat-0",
+        "n": 748,
+        "frames": 24,
+        "pixels": 143276,
+        "classes": [
+          47,
+          68,
+          64,
+          52,
+          391,
+          55
+        ],
+        "size": [
+          24,
+          64,
+          96
+        ],
+        "identity": "4349b4f4440253bc128362fc25dcb9e84ebd16fe1ff2b55366880c76c0512bfb"
+      },
+      {
+        "domain": "field",
+        "family": "screw",
+        "n": 748,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          101,
+          113,
+          120,
+          129,
+          126,
+          93
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "5c9baa217ad2af58ff18e0f713eda508b4396f03b11e0d4a06072e454603208a"
+      },
+      {
+        "domain": "field",
+        "family": "fold",
+        "n": 748,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          117,
+          100,
+          115,
+          129,
+          126,
+          103
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "afa6ae6b54feb82f7e834cfc1c7d0dbb500e0f294d87a9e3ac90a114c123b946"
+      },
+      {
+        "domain": "field",
+        "family": "cusp",
+        "n": 748,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          128,
+          89,
+          98,
+          138,
+          133,
+          101
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "32119a0b009eb4db56913d13284d4d9c5e06d09ceda9143eabf687fbef782d27"
+      },
+      {
+        "domain": "field",
+        "family": "pillow",
+        "n": 748,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          96,
+          105,
+          105,
+          136,
+          147,
+          105
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "f8c9c26c49f75932cbd0c988930d19674e6d53ada856a54613040f461d48a249"
+      },
+      {
+        "domain": "field",
+        "family": "gather",
+        "n": 747,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          90,
+          104,
+          120,
+          129,
+          124,
+          114
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "925dd97bbdb865711d8e4108cbdabef4878533580afcd7605ee0100e1cc6b809"
+      },
+      {
+        "domain": "field",
+        "family": "braid",
+        "n": 747,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          109,
+          108,
+          101,
+          137,
+          119,
+          106
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "c6fa2d668ea362f6f7cfeb1a57e614b8df0cac2d3cae5c4737fb56534f119be4"
+      },
+      {
+        "domain": "field",
+        "family": "bellows",
+        "n": 748,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          103,
+          99,
+          117,
+          119,
+          149,
+          97
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "dd6d23d3e3bfb79a7908e25d7cc358f6e195db80ffebf283f962564bd287b014"
+      },
+      {
+        "domain": "field",
+        "family": "wing",
+        "n": 745,
+        "frames": 24,
+        "pixels": 270336,
+        "classes": [
+          120,
+          93,
+          104,
+          129,
+          125,
+          114
+        ],
+        "size": [
+          24,
+          88,
+          128
+        ],
+        "identity": "186baf2eaa33ff13324253fe6b6713d1444e509982627289a3a6a43671873d2a"
+      }
+    ],
+    "sha": "4dca7bfea8a3205f25880285786e123b764645dcfa42029cc7bd5065eb9f91fc"
+  }
+}
