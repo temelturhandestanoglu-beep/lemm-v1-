@@ -1,0 +1,93 @@
+[
+  {
+    "name": "p03",
+    "task": "fd09ec4d12096e062ef559b5f2379529e4389cafe07b48a6a6205823e5efa6b6",
+    "model": "9b8dcd3d15117574412c09a85eeb1b22a9e7168dd2f4ffc157aa85433bef00b1",
+    "start": 0,
+    "loss": 0.04474300891160965
+  },
+  {
+    "name": "p03d",
+    "task": "85f993193eda39cb617554f35fa2010915e966647ba45a8492b086fa4954ab0e",
+    "model": "82af769e6e727e8d77ae8223bfb391358daa59a32f5584b90cd46fd69d953939",
+    "start": 0,
+    "loss": 0.04409434273838997
+  },
+  {
+    "name": "p03c",
+    "task": "0f831ef4252743140b31af23eaaf1f3640c940223ae993176e369e9cf2160d96",
+    "model": "ddcfa16dd1a585ae22bc473ba0e7c329b02d3993950352d19341aa74b2c215c7",
+    "start": 0,
+    "loss": 0.04317505657672882
+  },
+  {
+    "name": "p03s",
+    "task": "9f8d83f0b50802abb3884f8cc86a4a24493f500e3088688b40f062b58be3db5d",
+    "model": "2a24088c8a1fe22765685f6889cd79d6f25f008112dc7dcc1b12131ca7210a12",
+    "start": 0,
+    "loss": 0.0444754883646965
+  },
+  {
+    "name": "p04",
+    "task": "c81360e3b919f1908330069ebbbe7768fdafad55218fa86bb948d5153c15fae9",
+    "model": "5c27b84afc70cae0efbf65e8fe1ec9d1484d38b1c234c69aa1c53124c93b0ef1",
+    "start": 0,
+    "loss": 0.0685327872633934
+  },
+  {
+    "name": "p04a",
+    "task": "20ba21181468536a631c928d35aeb16270b45f0d52c6ba9d052baac501a30882",
+    "model": "1b4aacbc3f44b5166763585dab7f77db889872ad43bbcc7b0f4f6af9d1fba6c7",
+    "start": 0,
+    "loss": 0.059458378702402115
+  },
+  {
+    "name": "p04b",
+    "task": "74431ca78342f9edc926920f22c3b1537e4cabb9a82fd11c38a3616a5902bd74",
+    "model": "b59b6d23a26296bbc1c176113ef0a165108107e113c86234c619a7f8e83d558c",
+    "start": 0,
+    "loss": 0.06865222007036209
+  },
+  {
+    "name": "p04c",
+    "task": "46429cf43f8dcd8d6a23a27877ae3e0c6a5d8aa1448aebf9c0586bac6fa67e26",
+    "model": "9fabbbd9844024fd061823f0dabe645cb43d174cfafda9d5840c0aeb8782f0c1",
+    "start": 0,
+    "loss": 0.05546218901872635
+  },
+  {
+    "name": "p04t",
+    "task": "9dddd48e67883004b0c52a9c0523a2d8e4352a3867601ad0f5be86103480b414",
+    "model": "711ffb785a082212057cfcc7311dc8cba7ffdee44f002e0c04d493144c0e259f",
+    "start": 0,
+    "loss": 0.07256509363651276
+  },
+  {
+    "name": "p05",
+    "task": "3123860af7e5f4d40c88b283f93029a2462b2775d18da87348d2acbf2b84ebfe",
+    "model": "d2baf3d239d6d9b625a11669e4bc11a2fe4cba1556b6393d682a3794ed7a8de9",
+    "start": 0,
+    "loss": 0.07235851883888245
+  },
+  {
+    "name": "p05n",
+    "task": "0447323967bf0e7e97063e6fd76a490a2bdcb9dfde177bad218a0ea1238bd13a",
+    "model": "65b1d2754c11afe95b72746979f8210570c5d46a55b8738e6f9be932062de062",
+    "start": 0,
+    "loss": 0.08086416870355606
+  },
+  {
+    "name": "p05c",
+    "task": "5471803d5ea9c7a5ae80bfa69512da7141ac7194ac58c79710994e72d59894d3",
+    "model": "f9608295e12569664eb698aa872d53b9dc183048ffefbc87a74898c043d58a89",
+    "start": 0,
+    "loss": 0.07132428139448166
+  },
+  {
+    "name": "p06",
+    "task": "c9087ffab97e59b46eabec4a7950e338987627c717dd72b324457195e458b571",
+    "model": "ed351900de66885d2864f400da51ee62e57382ff5d82ab0df70159b76253699b",
+    "start": 0,
+    "loss": 0.09582314640283585
+  }
+]

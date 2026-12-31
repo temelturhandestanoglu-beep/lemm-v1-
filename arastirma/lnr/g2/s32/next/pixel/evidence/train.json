@@ -1,0 +1,1585 @@
+{
+  "source": {
+    "s32/next/pixel/pbank.py": "099bbadc5c898d6e95ed2d4b4f5c89f426f069ebd1fb98cb4571ec1faa9e0185",
+    "s32/next/contextnet.py": "4c6054522af02fac621f66640d8295c3e3461550dc454e32a545f18f1d6da161",
+    "s32/next/projection.py": "bbb31ca50e77ad75c69ae29a8e7f08163e1218ae34338718b7f4fffc4d8f676c",
+    "s32/next/radiance.py": "ab9418cfb466c83f8e00c72a1e8174e99091a900be2d351d2e15eb47e4d5f0ed",
+    "s32/next/field/stage.py": "5cf369af7fe6a13dafbbaa9ecf76c1400046a4e89d32a8266e2fb2ea2f45184d",
+    "s32/next/field/probe.py": "b2f2d2f02c117272d89a4bec56cc161f382b787daf89b42833fd32a44e82e6ac",
+    ".work/scene2/.work/train/manifest.json": "51e75072ddc230d0ae87bd77b8bc70a1d43944e08e915de6a68602e2194692b1",
+    ".work/s32-probe/light/data/train/manifest.json": "59ff0d656859435d31f56f9c5e8006a73282f11788551711fb5eef97fedc0e26",
+    "models/s32.g2": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+    "s32/next/models/r42.lnr": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+    "s32/next/models/r50.lnr": "5787c535192c103d48d6b971002cb2f9e9c3e580135cb4c6f0b8ae85b0d3cb32",
+    "s32/next/models/r52.lnr": "e60dd43cff7f6015e7c6783bf5fdba6162ef3e5aafa8452b88c243d9fa2cd8d4"
+  },
+  "sha256": "42cf03e2bb88abf2cb11c490de95d3c5c0e35505aa0f0f15ab671076581e71a3",
+  "data": "c16b7a708af364c25ccb29b946f3057339870768d392996ff5964f6cac462f3f",
+  "shape": [
+    240,
+    256,
+    135
+  ],
+  "rows": [
+    {
+      "domain": "ray",
+      "family": "bowl-0",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "26505c2da8ab1c57a2fe35726c44b8550a7d2a5acdb048ebefdbf1f7e5f64bb6",
+      "t": "301a81b8fb6d559de84657106219dcdf4e81e2a0802efdd8241827ccfef491e0",
+      "teachers": [
+        {
+          "raw": "b6108c8a24b7fbd195d5a5b2f19f639a9c97e01ce9182ff774a4bc067fd5ac51",
+          "screen": "1d715d20ccb241f6c1d832aeef8e9b853cc84eb30c6c5101e3ee9a77568c4b1e"
+        },
+        {
+          "raw": "b6108c8a24b7fbd195d5a5b2f19f639a9c97e01ce9182ff774a4bc067fd5ac51",
+          "screen": "1d715d20ccb241f6c1d832aeef8e9b853cc84eb30c6c5101e3ee9a77568c4b1e"
+        },
+        {
+          "raw": "590890eaf347d6afcd44c76e3f2c104f97ae72971e9e15b5632efa2313067019",
+          "screen": "6840e09ae11958a3ddb91a47839ffd2fda89f80a21e90c96d085d9a35078b6f6"
+        },
+        {
+          "raw": "c00832c49f91d5dc5a0aa9f60a912f862f445596ca3185f4b17023e00492b83e",
+          "screen": "7436fae0387a7a4d42fc1aa919c55a9a38a24d15dfd955949d34933c1389de35"
+        }
+      ],
+      "safe": [
+        3163,
+        3163,
+        2962,
+        1982
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "bowl-1",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "f8b9c81ccd6a3018890d93e6e0c9b4cfe396f09b6e00b4e4cc98fb84382357fe",
+      "t": "a4fb2202a66a5106a46fa07cbc394f00d0f1f12f9d1a5312e1bbaa33a3488beb",
+      "teachers": [
+        {
+          "raw": "4e0f2a4a8414c2f1d2408840685c11f1ee9d748eeb63c47b9da97995361e6a61",
+          "screen": "ff3c1c8e7dc1333b94c1cd5051b5268fd5b6cff0d2e64021c726a81071d157b3"
+        },
+        {
+          "raw": "4e0f2a4a8414c2f1d2408840685c11f1ee9d748eeb63c47b9da97995361e6a61",
+          "screen": "ff3c1c8e7dc1333b94c1cd5051b5268fd5b6cff0d2e64021c726a81071d157b3"
+        },
+        {
+          "raw": "8258285c5a4c79b786f18b5fa2442716dff7f96fb42d8fd92749e047c98f10d4",
+          "screen": "72d157ec9f83ab67177ab193a5f4a0d1573c18df3677ce07e7dce967afba0ae1"
+        },
+        {
+          "raw": "b5f902f4ef195d016b9c39435fda295fc1c3276571772f398954092b37326932",
+          "screen": "5d80e5b406f1e1613cc267ffbf76a6782bd2f936a68fb50a5780601485d0e804"
+        }
+      ],
+      "safe": [
+        3392,
+        3392,
+        2811,
+        2123
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "bowl-2",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "1ad0211e27582f0d3524d0302edd1d5853460f4cc7555efaf4101a16181aa3df",
+      "t": "18163833a0d01bda6c0dadc995e778342820da74c92c925e533d570a45ba866c",
+      "teachers": [
+        {
+          "raw": "c77c4160aa8c35d3a57d138f2fc8a7a5635393226c9279d00687aa6d81630d9d",
+          "screen": "6493482e49cf8e1e16961378d1ea6dd49b06bd041b9fca91e2e82e7d3dd48342"
+        },
+        {
+          "raw": "c77c4160aa8c35d3a57d138f2fc8a7a5635393226c9279d00687aa6d81630d9d",
+          "screen": "6493482e49cf8e1e16961378d1ea6dd49b06bd041b9fca91e2e82e7d3dd48342"
+        },
+        {
+          "raw": "2453d083447a34887f493498f64436d16faf5901254a6dc10680a9f04db241e7",
+          "screen": "59a7e11b971ff11b11de26fe4b06e5abd4f9c4e13435f0de3e8a99c16259006f"
+        },
+        {
+          "raw": "f10885d19a0ed16d03701c02466b9a3f460421d96f22d428533bd040ff6e6af5",
+          "screen": "0c146d451220ca1c281a4f181057233de691c628380d6729d9b6543a89e7afae"
+        }
+      ],
+      "safe": [
+        3333,
+        3333,
+        2967,
+        2109
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "bowl-3",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "88846f350c410fcafc9c841cdc9e6c9e38dfb5a0f20c567df6370e403ab5a76f",
+      "t": "68fac2c50ae2c2fd9e915853550f35513fea951c25623afae3ad98bb1fc8c800",
+      "teachers": [
+        {
+          "raw": "65ea19de5e0e10b7b951a4eed9e5a2961d84f4d0f11e6f745300fc3dbe8dc229",
+          "screen": "fce4b54d47ff87a7bb8690849b8da14d6b0504acf6c3a2f8e0167da08dcedfdf"
+        },
+        {
+          "raw": "65ea19de5e0e10b7b951a4eed9e5a2961d84f4d0f11e6f745300fc3dbe8dc229",
+          "screen": "fce4b54d47ff87a7bb8690849b8da14d6b0504acf6c3a2f8e0167da08dcedfdf"
+        },
+        {
+          "raw": "981399f54c7b4faa8f9a809825c06f510dc478d2421983fd3f97ba878fab4b5a",
+          "screen": "2ec4f54a204835ecc9a038f6729ba1392d53031c33d1263500cb9e5c55f5d915"
+        },
+        {
+          "raw": "78a62aec0d00acf2f87744fdc99becb47b70a8aa03966aa68ef5ccf41bdf264d",
+          "screen": "3bc3d4612d80195fafb49e9ee0df99c90b886387d510b2e99c3fc663c2f67955"
+        }
+      ],
+      "safe": [
+        2608,
+        2608,
+        2364,
+        2184
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "dome-0",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "d57719264b8f28e8d9ff85fea5fe73dfa414e32e8660e70262a754ab220d91ea",
+      "t": "cfbab8b482191ba6003ac255b6632d6ae231a38e4936c42cc4f0b8e8223387ff",
+      "teachers": [
+        {
+          "raw": "f5ca408859492f7d7b4452d3b45636895d0d60543fdb8c31c5455562a82cdb2e",
+          "screen": "393e07d2d37b0a77f9f54230dfe44398cee682c35a70415d34e00c4903507aec"
+        },
+        {
+          "raw": "f5ca408859492f7d7b4452d3b45636895d0d60543fdb8c31c5455562a82cdb2e",
+          "screen": "393e07d2d37b0a77f9f54230dfe44398cee682c35a70415d34e00c4903507aec"
+        },
+        {
+          "raw": "b9f6b632619bca533bfd37dc47b7a025c6bcfd66a9bd8d9cbef052f933d41c92",
+          "screen": "021041068d6b3ba69a9899c50e51e100f4747ad8bf1db1bd07dc190b0a3bb59d"
+        },
+        {
+          "raw": "f1b98d893c5bf5b0df68b4373a4bd072d6255fe9e0acb053a78ecd46d066ba70",
+          "screen": "4cd88efdf47247dbf0c2ec982ee6d368954b24c34d22255762e4ddb237ac0c83"
+        }
+      ],
+      "safe": [
+        3356,
+        3356,
+        2993,
+        1918
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "dome-1",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "6adfef207a5dca268c902345f27d0dbb3fd4db9d4de06a8628980de19028f53d",
+      "t": "ce36916c5cddf5fe18edd4378025e5209d8aef984bada5dd1d909cc9182a9522",
+      "teachers": [
+        {
+          "raw": "e65fc1fc236c6032fe9527a79e0a4a5712498596baaf28ed6f417a6b4ef2329c",
+          "screen": "de37f8e43ed7fbd1ba67ffe1106723ee9d26a5eda0e987571a39095a8bb702e2"
+        },
+        {
+          "raw": "e65fc1fc236c6032fe9527a79e0a4a5712498596baaf28ed6f417a6b4ef2329c",
+          "screen": "de37f8e43ed7fbd1ba67ffe1106723ee9d26a5eda0e987571a39095a8bb702e2"
+        },
+        {
+          "raw": "9d952015ed7d684f3ff18e083e47c341904693b9b458bf5922e9a4c658c3a4a0",
+          "screen": "b3cddd0a723c66f1e15fbad7225c1043f65f8b2cae28b060d7d9e22b3f706881"
+        },
+        {
+          "raw": "2c35c803d3cefb294c96f8bfe7f94ecc9e99de17a8f12749959f734e5fe943b3",
+          "screen": "c6adcf6f4858b85645967daf05cf4c42dce983c081823c6a8164bc3b83fb72ab"
+        }
+      ],
+      "safe": [
+        3348,
+        3348,
+        2570,
+        2162
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "dome-2",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "71534025594a6fc05ab84c02f0dc3715573717af137f966a3fd8d32d6edc628e",
+      "t": "d23390db9bf9d0f38d900fa73cb27808637de74835c7d4bebcf744ca3d5fb98f",
+      "teachers": [
+        {
+          "raw": "96b3d85f366da631a07614a4ab4f201c11034bfeb2903c70c26c752be4cca342",
+          "screen": "5e694ff1e14b61cf39f5e88472c49c0d898b37f01b15a23bf2e1355c1c3d5796"
+        },
+        {
+          "raw": "96b3d85f366da631a07614a4ab4f201c11034bfeb2903c70c26c752be4cca342",
+          "screen": "5e694ff1e14b61cf39f5e88472c49c0d898b37f01b15a23bf2e1355c1c3d5796"
+        },
+        {
+          "raw": "35656f03288820956c8be8477bfc606c0393a9ec4d3a9879e9d9c929da4e2a3a",
+          "screen": "321126118da4bd137d7647fe020b607f4069d395fa9bb43686da2a8138d884af"
+        },
+        {
+          "raw": "8904b4a407de3cb0ed379af2490e8129c5c4e0d760b4d96bc73ca6d956f1ead8",
+          "screen": "636d5742293b3a0708de2b078308aba6c0eaf2a1229498efdcd6cb7988bc1265"
+        }
+      ],
+      "safe": [
+        3379,
+        3379,
+        2864,
+        2200
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "dome-3",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "e0f77aeaa59d01a2578f5c0e72b55767c75232b07487ec6bc79ced85ef26214f",
+      "t": "a5682e10fdd3748d84b3d33241a7da1863abc4e40f5808fe66be91dabf6fbe8b",
+      "teachers": [
+        {
+          "raw": "3fe095f245190df36c91d5c38c0c579dfd26fee653cded07e82e1e2b95e92ab0",
+          "screen": "8afb6062d6606eb4f0ef1033b58bead38388418ef58799a2651c87b8a88d5587"
+        },
+        {
+          "raw": "3fe095f245190df36c91d5c38c0c579dfd26fee653cded07e82e1e2b95e92ab0",
+          "screen": "8afb6062d6606eb4f0ef1033b58bead38388418ef58799a2651c87b8a88d5587"
+        },
+        {
+          "raw": "8346e65be7a1cf74c2f566d37753bfd9729cd1d986914aadf0e22d2a9a4539c0",
+          "screen": "20be529e130add9d4fd922cf5425583685bf6da29cab64593e01b6b7342955ca"
+        },
+        {
+          "raw": "dd69bfb97a6473dd23b897cc213894ac67cf96a3c81dbc6e4f88328476ce128d",
+          "screen": "24bde7fb5ae0e37259c8aa71779deb2a21cc61e11a0b33c7da69b2426411fc85"
+        }
+      ],
+      "safe": [
+        2528,
+        2528,
+        2240,
+        2199
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "pipe-0",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "e1e4283d74f8df3ce7bc4f1bd8794456d5cdb8922eb980aac6285871ff093d10",
+      "t": "dc18d162b14df52a647bfda21ac709ffec81e10d2de05f1eba1bb0d9df419ce4",
+      "teachers": [
+        {
+          "raw": "04cd1c988d710bff216512c1b1ebc6a677e4b688359312cc5f7a8f67d7b705db",
+          "screen": "ca4a404237cb60278d894d6937dd5f13f6cdd91836e13238b59b0abc39d889e8"
+        },
+        {
+          "raw": "04cd1c988d710bff216512c1b1ebc6a677e4b688359312cc5f7a8f67d7b705db",
+          "screen": "ca4a404237cb60278d894d6937dd5f13f6cdd91836e13238b59b0abc39d889e8"
+        },
+        {
+          "raw": "6e336a7b2efc292831a60bd92d8c5fe5b65a3774dda5391ea585367c2f21080b",
+          "screen": "73e22a9468e8ad27996c32d2cf9a0fff36655fbe702868712724d543184a7020"
+        },
+        {
+          "raw": "ce8968b21d1c9c5771b2487f008ca0f962a628ede43b0612a662fa1c258b4701",
+          "screen": "8650377611479337b9ac51c62776da127b0540f004ceef35b321db1dfa931475"
+        }
+      ],
+      "safe": [
+        3273,
+        3273,
+        3557,
+        2322
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "pipe-1",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "f8fc7c0c30062b975aed796677cff6ba043305af3ede66bef8803a18d484149e",
+      "t": "e5ef9660ecb5995854832c325f6aaba87df3ccc5a09668017182e49ff93f37cf",
+      "teachers": [
+        {
+          "raw": "4431faedba3b6e88abdf49ac8082603310937759acc4bc989ba48134885c1fdb",
+          "screen": "a3592fd5fd0f00979281d331d2a965b3249d7eee34aaa5662cdeef5dad886e45"
+        },
+        {
+          "raw": "4431faedba3b6e88abdf49ac8082603310937759acc4bc989ba48134885c1fdb",
+          "screen": "a3592fd5fd0f00979281d331d2a965b3249d7eee34aaa5662cdeef5dad886e45"
+        },
+        {
+          "raw": "4030ba1e953b23ae5936c330654119f37121f1f3a87db7f43c1852ab04b2ad14",
+          "screen": "bc550f847c7b91d33a6c0b281ce45cfd225a3e38a055ff682fff3eac4a85b132"
+        },
+        {
+          "raw": "6ea617b4b74284831982ee12aa8ad1d2db5145ed30067bf62cdc6aa35444b012",
+          "screen": "32ad0d57e6898dc383ea52c7aa7109f66260777630456f28a6f7be56bfb4d6d4"
+        }
+      ],
+      "safe": [
+        3287,
+        3287,
+        2445,
+        2896
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "pipe-2",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "a67102fcf23520fff238fc8778f8bb4a80adf8ef41a1ca4004e6668faeb9e15a",
+      "t": "3aadaf2d72a57429edfdd60c40138fe0c6cf538941bf378da78276d06a1a9b3e",
+      "teachers": [
+        {
+          "raw": "b19cdec6f8769b4f134df079642651e0b7759ffb99dd046b816c525c6b7440d9",
+          "screen": "54d58248f656160238b5858be11644e09020e4d62bbbe2833d3a1a3f499a95b1"
+        },
+        {
+          "raw": "b19cdec6f8769b4f134df079642651e0b7759ffb99dd046b816c525c6b7440d9",
+          "screen": "54d58248f656160238b5858be11644e09020e4d62bbbe2833d3a1a3f499a95b1"
+        },
+        {
+          "raw": "96ec82404878e4615d578677b2e51ec78697e1e10643ab2561e2e357c6b6c769",
+          "screen": "ccf4a025a18914a68728346df73b7d1d7032e417a9d320225f5be7e1c37938be"
+        },
+        {
+          "raw": "86d668097399b4786638065209b5269e589c9bd87df1794a42f6d21c9e3e6993",
+          "screen": "e9117cdff059533a3a7038df8be3856b2ed255890df195d0dd60d3befe4e1193"
+        }
+      ],
+      "safe": [
+        3133,
+        3133,
+        2721,
+        2529
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "pipe-3",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "01bb4d96f65c0aa43743da4adcb904208f8626234caa45c86b81f12d8d2c874e",
+      "t": "c393548df51aef3637d2105ea478ab1aee061537fee6d84976f116c64cc82b5c",
+      "teachers": [
+        {
+          "raw": "62a22f4672d5dccd9b081a963492ac78116817a9df18997fb1b98a7c7a65981b",
+          "screen": "31a2a3a2ca85832f140927e1f903f3aac7467ae99e168a185812c7d2029f08d3"
+        },
+        {
+          "raw": "62a22f4672d5dccd9b081a963492ac78116817a9df18997fb1b98a7c7a65981b",
+          "screen": "31a2a3a2ca85832f140927e1f903f3aac7467ae99e168a185812c7d2029f08d3"
+        },
+        {
+          "raw": "b760798b379480c7c6b40712bb1a4b3743fa101ae6d11b0baed9f26079f36e0f",
+          "screen": "96e4f5d289e43b7ed7059fdd7f795e9cf2cd7f88423f8c4886317eecf6ea6635"
+        },
+        {
+          "raw": "bcab46c1899a9bc7b59b5590c96d651f737451aa5cf1746768e7a68bdbe5728d",
+          "screen": "ea08c5b779db06da9abe2f9f5fe2e9e8baf0988a47ff2304405aea25c19534f3"
+        }
+      ],
+      "safe": [
+        3057,
+        3057,
+        2744,
+        2546
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "ridge-0",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "e0a37d771bfa049e57ac1155e50757b545330600a8cc9765fdfc91c1a77b22ac",
+      "t": "e2c288caf69d81c351230ef5917021193c98e9e5ca26b4841407e6785c09bd17",
+      "teachers": [
+        {
+          "raw": "be82f144e0a6c7791df5eb104568894f9b252c163f3c79c9241a851db501e2dd",
+          "screen": "683db92de1cf31b926c2ffbb4875fcedd048198c8b4341a46d0381b6b1edcf23"
+        },
+        {
+          "raw": "be82f144e0a6c7791df5eb104568894f9b252c163f3c79c9241a851db501e2dd",
+          "screen": "683db92de1cf31b926c2ffbb4875fcedd048198c8b4341a46d0381b6b1edcf23"
+        },
+        {
+          "raw": "169a5eeaf959a6588f00349c4d2d8514d26328c1ff6bedc9d9083f03bb3e1725",
+          "screen": "af80115b9981e666c743c9114eaa1f1aabbd79f44ae6ad563180cf359ee23b0c"
+        },
+        {
+          "raw": "7d313ff82f5bcc059e706b33de15cd7614df8e443d652d2eb1054041041e7e44",
+          "screen": "25fcd4dd77d942965cc372ee9472a0d7ea73ab902913da588571c998cb6a4a1d"
+        }
+      ],
+      "safe": [
+        3320,
+        3320,
+        2422,
+        1771
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "ridge-1",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "28bfe2cbdfde2b4c5e3506ceddc4948bb61f044941328176692911d235d79796",
+      "t": "3b4e85f17852b800a35859eac13c655bfadde6b467d3598918bd072510bceb7a",
+      "teachers": [
+        {
+          "raw": "4b72241cdb404e7cdb12e080dd7b1496bd0d77a9f6f3095028e1bcbabcd970e2",
+          "screen": "c33c174021a9b6153204e25744ebf4697b907dd95e58b02624eea45bb6582b3a"
+        },
+        {
+          "raw": "4b72241cdb404e7cdb12e080dd7b1496bd0d77a9f6f3095028e1bcbabcd970e2",
+          "screen": "c33c174021a9b6153204e25744ebf4697b907dd95e58b02624eea45bb6582b3a"
+        },
+        {
+          "raw": "c2fc3c67433661390ee3085297199ac9b9591993a0175794d303786405bce113",
+          "screen": "637a471146cf6a38c4f04376b60406d7c4925dca175707a3b5faadc24c0ef0d7"
+        },
+        {
+          "raw": "1f7f58f4048c43353b4f68fd4c690c16a5b0e6ea86853d4c490c729ef7687a56",
+          "screen": "84f6b78cbbdaef4d0fedda0946d6d1f916add1735c5fd63a5f9e44951c030028"
+        }
+      ],
+      "safe": [
+        2853,
+        2853,
+        2202,
+        1981
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "ridge-2",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "f84ba33e09c7ca2f9014a07ef106ff9922b341ed59a02b404ccc250e93ad40bc",
+      "t": "2ab729bb3e6b44a1342fc34a844075bfeae8be5f3bbaeae19e03e1f99cd16245",
+      "teachers": [
+        {
+          "raw": "5b8d4ffb54bc7cd46648627a873947fa471a16898da1604d3991c2f7e869cce3",
+          "screen": "201d2b01aef1928699940e27dbd3f43ad718d92ad29fb10cfc3dcdcd072d1159"
+        },
+        {
+          "raw": "5b8d4ffb54bc7cd46648627a873947fa471a16898da1604d3991c2f7e869cce3",
+          "screen": "201d2b01aef1928699940e27dbd3f43ad718d92ad29fb10cfc3dcdcd072d1159"
+        },
+        {
+          "raw": "99a3a916c9d6e06b667aeea5a8ea3013a61c87e13faacf599d4e71c45f1c8f63",
+          "screen": "51ac95962aec222abdc7363d35296477d9ce7abb6c8fc7a99c5a729987796e20"
+        },
+        {
+          "raw": "602ff2621cdfff098783b5006a80205fa6d6148a5a1cf94eb1b93dea9751e232",
+          "screen": "14add0b9b2e86c42d9b9bee8ffaa5155ec1416bbd16b3ff10887997e68672ad0"
+        }
+      ],
+      "safe": [
+        3514,
+        3514,
+        2708,
+        1689
+      ]
+    },
+    {
+      "domain": "ray",
+      "family": "ridge-3",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "dceb04964349001392eafa5d81bb6373873688eff657a22e80c90942819bf10e",
+      "t": "861d7578e45f0206c298123b5b87eb6194db60b4bbef66dd56b439a5c4831467",
+      "teachers": [
+        {
+          "raw": "490be56f3eb9371e0f58cca918166154ca911b684476ba0f553fe4b78023fd2b",
+          "screen": "17f1296baeba6eb8be73bcc8b502c1857222144679b5024ae570eb7e2c40dca3"
+        },
+        {
+          "raw": "490be56f3eb9371e0f58cca918166154ca911b684476ba0f553fe4b78023fd2b",
+          "screen": "17f1296baeba6eb8be73bcc8b502c1857222144679b5024ae570eb7e2c40dca3"
+        },
+        {
+          "raw": "8622dbd1ba74a049e6696ea8d4ba70e11dd63066e3f593bddda419f05dbd91c8",
+          "screen": "1ab3823dc5654496e909cc10485148a5e3a9af1dacc3a5f915bdae0c4e189696"
+        },
+        {
+          "raw": "ac343ec75bc8413655dca01679efadabb791d5945c7fed956d3db5251c49ba71",
+          "screen": "cc1bdb39e2e577c5873dccfa3ef474820686f72e149afc344168127e8715f9e0"
+        }
+      ],
+      "safe": [
+        3154,
+        3154,
+        1964,
+        1883
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "anvil-0",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "d7bc29aa36dc0a5d1512d09790ae6d16b26a4e9fb8d607b9bf343d61c188c515",
+      "t": "ed3c97761000a99a4ea5ae66bb8ab0f339c3f84cac91a8f8b45af56458c92ed5",
+      "teachers": [
+        {
+          "raw": "032386ab5d5015714881e46028f8b973e124c13b0965a3b4489d319568ee3201",
+          "screen": "4f0c298fa71fd3847b421d36f5165bd4e017daba729f5221a2bd3169588d2808"
+        },
+        {
+          "raw": "032386ab5d5015714881e46028f8b973e124c13b0965a3b4489d319568ee3201",
+          "screen": "4f0c298fa71fd3847b421d36f5165bd4e017daba729f5221a2bd3169588d2808"
+        },
+        {
+          "raw": "032386ab5d5015714881e46028f8b973e124c13b0965a3b4489d319568ee3201",
+          "screen": "4f0c298fa71fd3847b421d36f5165bd4e017daba729f5221a2bd3169588d2808"
+        },
+        {
+          "raw": "4224a7926ba6e5fc86c377b083e5e26d89642561012515c51686cc88b3565270",
+          "screen": "de77ada7f49d2157ce5bd6a3a7c51253c0bc68a585e37d29685f1a54746df056"
+        }
+      ],
+      "safe": [
+        2126,
+        2126,
+        2126,
+        2661
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "anvil-1",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "0e23ede78629ae19a43655d16cb5355d68475645e1e0b43d547491793006fef6",
+      "t": "6a7c2721000823f9ff45010f5ad7857e817f972ca037dec2a9770caf51a85c8c",
+      "teachers": [
+        {
+          "raw": "1d30b8cd38937bf5b58e5e4a0a63ba6a93c6bb4bcde8ba5413ad612f7324da3f",
+          "screen": "6ded713dc7a423b423469c75e0d34218f4ea1ad642bc0bfe9f359a2c9a2d2ce3"
+        },
+        {
+          "raw": "1d30b8cd38937bf5b58e5e4a0a63ba6a93c6bb4bcde8ba5413ad612f7324da3f",
+          "screen": "6ded713dc7a423b423469c75e0d34218f4ea1ad642bc0bfe9f359a2c9a2d2ce3"
+        },
+        {
+          "raw": "1d30b8cd38937bf5b58e5e4a0a63ba6a93c6bb4bcde8ba5413ad612f7324da3f",
+          "screen": "6ded713dc7a423b423469c75e0d34218f4ea1ad642bc0bfe9f359a2c9a2d2ce3"
+        },
+        {
+          "raw": "cf7d0079bee7b39d0628bc2449dff4796539d70ebaf982950de60fa9aa10f6a8",
+          "screen": "cfbeb0ddb4739f294449b1b7f34e0abaa4fc70645b6d48759c5075d1b1a9830e"
+        }
+      ],
+      "safe": [
+        2006,
+        2006,
+        2006,
+        2786
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "cabinet-0",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "ba2566447be4747bdf6807a01c41e6668fe406f96ba859f55bdb347d25d31bfd",
+      "t": "dcd8a370e8e205d6a112e7afed6f10f388904fd048d5eb522953c8ee910bb267",
+      "teachers": [
+        {
+          "raw": "a83e895d7d6cd85a33190d863fed7693bf82effa30f142d549b04e54bae2f95c",
+          "screen": "c44fbc79a467dac819e8c54f6278edfe31f7e9e503aa64c829b62249f09987a8"
+        },
+        {
+          "raw": "5cbed414242a69dc06ed5936b95dc104fe3e06521d70ec36c24c805b728bc971",
+          "screen": "8b9b3346e6842aa326bedd6f3658796ceeef9b049e57a18dff9b74a93ca969f6"
+        },
+        {
+          "raw": "f219e10efa38c6d1d95e8486ae0c9f7dda4a8d0cd7cf446a88570800ef04b68a",
+          "screen": "6a38b182cc6fe741c118676240ec63e9381fc32ed3667d302ccbce0e400fda6d"
+        },
+        {
+          "raw": "d4312413f25d6b4c0fcba7f83b1ec5b97173ec92b888822c29d0c316e33a6f15",
+          "screen": "ba2930161a48e15a1ad8b2506281a83d203afcb12af2462aca1e216ed0978a60"
+        }
+      ],
+      "safe": [
+        5600,
+        5703,
+        5905,
+        1592
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "cabinet-1",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "492b4a88aafccfd7191a76fe78f6bfcccc36c078b0ca9ee33506f9ba2be4d992",
+      "t": "0f2ecc60f4ea077b4a6351164fa530821659a33c1204b751e729a6b23b7017b3",
+      "teachers": [
+        {
+          "raw": "9e5894369a8b70c8feada0680d2de449e896add02014c82fa756f62385fb68ab",
+          "screen": "c782f8534562e490b3a7c1024295f49f399f95e3b2d4ca45d01caccddac9e98b"
+        },
+        {
+          "raw": "8e03cfc29a7168bfebf350a7443cf336016a7f2771610137835f846cf6972983",
+          "screen": "549fdb3691deb68f20b7fb0122d0fddcc728dddbf76d3820c8a4e265a5d8f1e6"
+        },
+        {
+          "raw": "435695d058fc55eeb3f978bc47d76a1f7e43f36ad70f234823d9dfb37cfd4d3f",
+          "screen": "74e8470a199eda42824fee6b7460d361f3cafaca68bc65287455d02924ad5718"
+        },
+        {
+          "raw": "f253dc435d168f2522a84634b30ed79c60e3e567caf9d5c501d31d22e3822b65",
+          "screen": "91522c872e31d30148e0d3ae70c4dd88f6950736995a8fd39b3c064f104b4278"
+        }
+      ],
+      "safe": [
+        6803,
+        6803,
+        6803,
+        1393
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "counter-0",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "50c963e7a1b31f1d06433fd3558dfd74765d38c945fe370c4d7d91371b1e80f7",
+      "t": "436b5d31480fbcc01031ff25a4d306dee2a12212293a28c26b734304244fa3d9",
+      "teachers": [
+        {
+          "raw": "deb7c917b055f967b90d729f5ac75652f5b6400ae2c59a44b79bda6d458e4100",
+          "screen": "a4140143b2547275e7c9b987552236cdc317dc2ded9666e09ed6a6524be0d7dd"
+        },
+        {
+          "raw": "6d3392d69db40565febea3b2a7ff3a6f48d29f700131dba9fd0d35cd66994983",
+          "screen": "1a462674ab954adb14c049aa402ceae4a979d9073b6cf85e006ca9fa236d193e"
+        },
+        {
+          "raw": "fa4992c33f7982785eefe79d308f44650822c4f6ba5dc8e2502c5b35333e20af",
+          "screen": "f631387434b7b692a77cd42b6edbff2856a085d284ae112582ee3cf0a06fba78"
+        },
+        {
+          "raw": "71de418cd3f9974f2860de0aa0c36a551971b82c04c18d3187b740e11ae8fb4e",
+          "screen": "208e3f6b671c3d8970a9a7c6b22e8272bcd0d5ee0893aa6930113ba62672b640"
+        }
+      ],
+      "safe": [
+        9657,
+        9001,
+        9657,
+        1889
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "counter-1",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "17c265c272d306590aa57afb664db78bd564fd4ec1c86f8bb3ab69becf3318ac",
+      "t": "4b3796d71a4c8fcb915146eec2909d7f8910e3708191a5ca5de5068181375376",
+      "teachers": [
+        {
+          "raw": "116c9b07cb1274f91303edcd051e67114a3b65a5a7d3287381689f51a6339516",
+          "screen": "4d6acee11d9b7a4895a17776ef9e1135c87177c63744261b75cfa3a572a86a5e"
+        },
+        {
+          "raw": "f3145bed7b5f55364b3f8ab105880c744c005399f6cc11c34f04c78c889c2515",
+          "screen": "737e0d5ba4adec3850e9337386c4e671878516b60126635562fb5b2650acd0eb"
+        },
+        {
+          "raw": "619415509913f150e0ec5c7d240b7fa88f6d28cb5fcde3f80a97276e4b58bb49",
+          "screen": "813739d60d2dcee38d2abafa6436915978c201101a89c05ad080002563464380"
+        },
+        {
+          "raw": "6a8e33ae788dce52f81d552dcef7c5e7df8be15ae840d55747d031fe9f39ecd7",
+          "screen": "b689278694c13fe588106d60aec4822b347e02d5806fa5ceaf6067321f100c74"
+        }
+      ],
+      "safe": [
+        5012,
+        3694,
+        6611,
+        1868
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "crossbeam-0",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "e040bb196c459267faff593bbc5ada2cc1a8e6145d80240d20662e11e605f493",
+      "t": "c954a6d0968b639962b8cdd85d8f868bcfbd2f8ff24d88fafcd316c12d4f283a",
+      "teachers": [
+        {
+          "raw": "e79f233faf70d318d6a97150f7479c7b3c43be948e4fd92c9a588f74cacd5d55",
+          "screen": "2664d9c3147f9be54e6aabaafec71d74867f00629a441b2ca1bd21fae07a44d8"
+        },
+        {
+          "raw": "e79f233faf70d318d6a97150f7479c7b3c43be948e4fd92c9a588f74cacd5d55",
+          "screen": "2664d9c3147f9be54e6aabaafec71d74867f00629a441b2ca1bd21fae07a44d8"
+        },
+        {
+          "raw": "04b176881d773f1c03d346b0d5710f93c5ada1294b4a1dce5ecc3bce69c24531",
+          "screen": "2891315d4bf510641e4dd86b62f2cd32a9919bac9d8b2259f9239dbd9d2fd15a"
+        },
+        {
+          "raw": "09161e8ae184192982b9fad43eedbee5b260a2616fe3bb6d0b08852e63ebcdbc",
+          "screen": "25ab94825204ac33563212193d8fbd365d4388237824deaf44c28a6658a0919f"
+        }
+      ],
+      "safe": [
+        6479,
+        6479,
+        6524,
+        1775
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "crossbeam-1",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "9e0d70ea35710048570fc19a71c04d49cbca585b8c459afd8aad76f4c1bd9377",
+      "t": "18d9d9b6329b9a4b76b0e47e0ffe981530bf818fb56dd7b8c51e0a693a700ba1",
+      "teachers": [
+        {
+          "raw": "51e640a67bec2a3af9daed87928af9ee1362eb2271cd94e885b56d12c229a80b",
+          "screen": "e51e67888d57a71c7ff66d6a7893c1050afd021a6ac22d4ae1f8c6a30bf97b2c"
+        },
+        {
+          "raw": "51e640a67bec2a3af9daed87928af9ee1362eb2271cd94e885b56d12c229a80b",
+          "screen": "e51e67888d57a71c7ff66d6a7893c1050afd021a6ac22d4ae1f8c6a30bf97b2c"
+        },
+        {
+          "raw": "51e640a67bec2a3af9daed87928af9ee1362eb2271cd94e885b56d12c229a80b",
+          "screen": "e51e67888d57a71c7ff66d6a7893c1050afd021a6ac22d4ae1f8c6a30bf97b2c"
+        },
+        {
+          "raw": "34936c10973f575df6fdbe549a1570702f6b3e702716653d2a1b20d6a7af83d9",
+          "screen": "ebce205d6b36f28707efccdac6f841f1f7f84cdb5bf4b9071d54288b57687df3"
+        }
+      ],
+      "safe": [
+        5703,
+        5703,
+        5703,
+        2407
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "kiln-0",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "3263f2d417f331c5dbeed7e6269c3a35e14e5a847f7707de07e2365e2197df99",
+      "t": "1fe1844ea59188de33b0147f5e519fdf80e7eeaaded045a958e9428bf99e52f5",
+      "teachers": [
+        {
+          "raw": "46f2e0388bbc126625e00c4e5331cdb10144f095c217edb84f79f5b5f1cb69b5",
+          "screen": "62ac84014fa81be61ff1bdffeb91dd10c9c763a94f9eacfd7a073f02890b0566"
+        },
+        {
+          "raw": "f272ba5dfefa8dd83bcb238b05ee0ffe0bf808fef91471983b29dff0ed5d85e4",
+          "screen": "ca926174860dcd7fbfb62ada4157bef1eff4cb71efce38cd40fac1bc8ef51420"
+        },
+        {
+          "raw": "7ccf9a8cc5295d39e7ec49cebad5131f518291844df1432292701e1f05fa7e31",
+          "screen": "846519270c5259c0f88dbe361a7ac86e63b6fb11888a44af93d72448a9448763"
+        },
+        {
+          "raw": "e005cddcaea4e7d33e51b6444c73f3eb821f6688512d5b4cfb7a440395532d17",
+          "screen": "dad184f3a8a39fc95f2c43361bf807b2f9ed80c57cb1968c4fb8b2a0d8d5793e"
+        }
+      ],
+      "safe": [
+        1537,
+        1774,
+        1537,
+        1509
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "kiln-1",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "96a1063fa7a05594d0fbf4e504ce7b39155683f4973e52f9c1462b4f05b5e59f",
+      "t": "b9cd2965a8376c60f5b012150b5e65385c9da2064132f31ba5547c61a6e0675b",
+      "teachers": [
+        {
+          "raw": "28d7fbb2a8c43254e552bc08b1d1b2552bbdd22f24b4fc0272f0456ab15bb613",
+          "screen": "10142260655b394fc0ff1b82aebf8f07cbe671d12b83622edd89c2398c04f699"
+        },
+        {
+          "raw": "28d7fbb2a8c43254e552bc08b1d1b2552bbdd22f24b4fc0272f0456ab15bb613",
+          "screen": "10142260655b394fc0ff1b82aebf8f07cbe671d12b83622edd89c2398c04f699"
+        },
+        {
+          "raw": "28d7fbb2a8c43254e552bc08b1d1b2552bbdd22f24b4fc0272f0456ab15bb613",
+          "screen": "10142260655b394fc0ff1b82aebf8f07cbe671d12b83622edd89c2398c04f699"
+        },
+        {
+          "raw": "15ba27b7206c01ccc0b67f6c446c3af4e191120e90bc9ef2b21e9dabcb2cdd3d",
+          "screen": "900aaf60b69019fc4847093e76a9b5a1c5f2d23367a4c12c7f7d87b114633523"
+        }
+      ],
+      "safe": [
+        1559,
+        1559,
+        1559,
+        1891
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "piano-0",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "fa4bd864f3ab9b83d082fe194ce9679ef4285786a7c18cbeae6035996c5951c6",
+      "t": "97fbb20bf985aa0122cf780f446d939433cccb253c4a604e2f2d14bebd6ed17c",
+      "teachers": [
+        {
+          "raw": "f63f7de91c62143ecd82606249ea9752815efaaca0391c07e2322915c7c0338c",
+          "screen": "dd005e702dbd46663d22cf3616b20c20b4a6316f9014a9147f2b908966a31481"
+        },
+        {
+          "raw": "bbb4686b922cd45d9b87e90539ffffbcea51c8e6e1bc9d3416e22c863ced7efd",
+          "screen": "d6e32489d03912ca2e2707e0f33827b48639dea54800537ec45f2e76de52a211"
+        },
+        {
+          "raw": "bbb4686b922cd45d9b87e90539ffffbcea51c8e6e1bc9d3416e22c863ced7efd",
+          "screen": "d6e32489d03912ca2e2707e0f33827b48639dea54800537ec45f2e76de52a211"
+        },
+        {
+          "raw": "32f0e235aeb468503ced914448658784cde5fe509dc92caebae686b758b0932e",
+          "screen": "9622d6fca05877dfcaeea5547bb6678c7cbfa268e0992d2720431f49731fd7bf"
+        }
+      ],
+      "safe": [
+        7304,
+        7779,
+        7779,
+        2365
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "piano-1",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "9136eb2f53d33f0be05036cd14f6b7ab5c8b1820fd441136da36922a4d70c496",
+      "t": "d1eb9fe392acf48c48f0ee5db72e8fad76802d921a46b593b42db878ef6620a5",
+      "teachers": [
+        {
+          "raw": "ba8d3c3c20cc12022450b6acf45817bf0dbb72b1b241e76234a3faa05147abf4",
+          "screen": "e2f0dc9c1d0e8e8e5eaf2d18d7e902d9f7cc38b715e2990a03ee23b7fa54e4a6"
+        },
+        {
+          "raw": "ba8d3c3c20cc12022450b6acf45817bf0dbb72b1b241e76234a3faa05147abf4",
+          "screen": "e2f0dc9c1d0e8e8e5eaf2d18d7e902d9f7cc38b715e2990a03ee23b7fa54e4a6"
+        },
+        {
+          "raw": "ba8d3c3c20cc12022450b6acf45817bf0dbb72b1b241e76234a3faa05147abf4",
+          "screen": "e2f0dc9c1d0e8e8e5eaf2d18d7e902d9f7cc38b715e2990a03ee23b7fa54e4a6"
+        },
+        {
+          "raw": "1ed6deaea7e0a6e996ea7d75160604715f5f52708427623a26454447cf167207",
+          "screen": "c5efc9c07d5cd24c512f68d7268ad5b724cebc99d7446c1e67306846ee5179dd"
+        }
+      ],
+      "safe": [
+        5517,
+        5517,
+        5517,
+        1679
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "quay-0",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "b8a476ae77e7f4ebfe2cc8fa0cebdceb75dc552dad87b63d18fd1c241fbdc781",
+      "t": "9120f5a884c7e7a126c6e25a61453ae41f090dafeeca5269de5bff8f22d244b2",
+      "teachers": [
+        {
+          "raw": "c4c349cac2b06a81d878bcfdd5d609e2c5e1ad34fce808bf0dff68a1d8880480",
+          "screen": "5cc75ffcd56f8699ec44103f2bd55e27a0a0241f9032f9bd169847b7d909af4d"
+        },
+        {
+          "raw": "49720511fa9ed2da7e772dad2fca2722a066a7b6bd804ec83ab044b43e6c19a2",
+          "screen": "e42e4d73d5188208311a7f422e20cebae11092464360dda0258014959fc060ce"
+        },
+        {
+          "raw": "1fdeb84520e424a669a210408178e5247c43fbe95dbe561e80af7dd264cc29f1",
+          "screen": "1e4f7bcde7deb724f3d76727b19f4c5a14f20d1a9e423412f30a563903d1a3c5"
+        },
+        {
+          "raw": "32c2b454d3c1bbead6415f929d859f2b8d76183f29baa26cbfd1a44d92217859",
+          "screen": "ed990eb516b932ed030ef4e0419c540cd4ec0f76df0b3b04d9f81df66165acac"
+        }
+      ],
+      "safe": [
+        4995,
+        3219,
+        5705,
+        1641
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "quay-1",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "c1d10d3b0d45d9f1307c0e1a5bce146a756ec73fa6d7f62af5f3ec15ee998373",
+      "t": "06dd956666487d4568412356467df3630a2d5a02029ecaadcdd2ca8d73b441b0",
+      "teachers": [
+        {
+          "raw": "eb969fb4cefdf05322777b6a0d5f9a88b6063c832095665b85167777f15bf720",
+          "screen": "cf157a8997b9636c08c33122b278bf39f776ba89b80b636aa1c457bfd70e86d0"
+        },
+        {
+          "raw": "5f94ada33ca3aa10fcac10727064bd1e364edeae9a9204ec6a6d579cca1bc36e",
+          "screen": "725c7ae27342e520ad8a8d875fed5f9acc20acd4c4f16820b58c1d3078bf8ceb"
+        },
+        {
+          "raw": "78ddb9fd476c47c63a8ff8eb2fae68302cf4f135ac8478641276770fb43ad20f",
+          "screen": "26952d489830ac65daa7f7a6acf1f0be8380064a583f5fdc90514f5f8692a5a0"
+        },
+        {
+          "raw": "f3071a9d2aff673ebe9931e2fda9c1787c862655567f4a89738e875f2c01fc4e",
+          "screen": "6adf83e98e81ddd2233c7b340102ea7f0509a9c5c4b2f8e2a4e1f181b1c22855"
+        }
+      ],
+      "safe": [
+        6718,
+        6718,
+        6718,
+        1427
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "silo-0",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "21279223a588ebae1bce756c1dcc716d06770257826d1b9dd939a2e623323d7d",
+      "t": "bce98673d50d3e3e2a72320cfd27e382164b496329a70e3ef1f157d5d602471b",
+      "teachers": [
+        {
+          "raw": "0bf96cd4f7282ad822ff217d0fb522d589cc03a0e56d6087afced5b708748350",
+          "screen": "657b9bcc7c91900a8aeb0006351deb66b4a827a94a9522f56d90550b5bfe26ad"
+        },
+        {
+          "raw": "0bf96cd4f7282ad822ff217d0fb522d589cc03a0e56d6087afced5b708748350",
+          "screen": "657b9bcc7c91900a8aeb0006351deb66b4a827a94a9522f56d90550b5bfe26ad"
+        },
+        {
+          "raw": "0bf96cd4f7282ad822ff217d0fb522d589cc03a0e56d6087afced5b708748350",
+          "screen": "657b9bcc7c91900a8aeb0006351deb66b4a827a94a9522f56d90550b5bfe26ad"
+        },
+        {
+          "raw": "df4a25c125c2aaa66b49af134b611f23f072c4ac28c5ec40dd91109d1d3ab13c",
+          "screen": "aef196770be8606105eef81db5b4247a9f71f3c7598bc95de0b43f198b484d60"
+        }
+      ],
+      "safe": [
+        7449,
+        7449,
+        7449,
+        2967
+      ]
+    },
+    {
+      "domain": "light",
+      "family": "silo-1",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "94c9bf838e8e659fa9d364635511f77fbdf9e0e865ecba0991cbcc7be377aefa",
+      "t": "b0eb7bfed82fd785d459ab82706ee0a0dada19e0d2cb153fc399c8b78ce7d1e2",
+      "teachers": [
+        {
+          "raw": "bb02c78b6430c6e2a38c57e3fa8a07d9992980b3816cd92936264f0a258009d7",
+          "screen": "2d484a923e6eaf8b67b6f002cdd048d77ec992d60e1e3310b6c2ba6a8dd56593"
+        },
+        {
+          "raw": "bb02c78b6430c6e2a38c57e3fa8a07d9992980b3816cd92936264f0a258009d7",
+          "screen": "2d484a923e6eaf8b67b6f002cdd048d77ec992d60e1e3310b6c2ba6a8dd56593"
+        },
+        {
+          "raw": "60416791f30c4783947036cde187b9c6cd30d740f6ccd0ac164b1aacaf2a0537",
+          "screen": "49f9a806e01a61f8e5c99363dd6c81cce284bb00144fd8e38fde65de04e8e434"
+        },
+        {
+          "raw": "7595839902ebf0d39777287d55e40bf643710e4026bb96d6374061e9019d8f67",
+          "screen": "4f04bd24a68c34e5f400a62bb30aa81e116a61b1cc20fc52d76996807c5b663e"
+        }
+      ],
+      "safe": [
+        7984,
+        7984,
+        8087,
+        2175
+      ]
+    },
+    {
+      "domain": "field",
+      "family": "flute",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "a9c6839eef9792e1a68e4dc6deff7d000cca0314500414b71862138b35fad825",
+      "t": "4e95ff6b4127af4aab41966583c8bfe82c3f22880f3877f8a985e093998244bb",
+      "teachers": [
+        {
+          "raw": "1ff33d84858bd0c2fa02e57787a673e3a44282390a9cc4ecee4a7b1f107d05f6",
+          "screen": "98eed5132dfced8c58963ef0139060f5cea3ba3ee4c851c8185b0c49934e0ea8"
+        },
+        {
+          "raw": "c46a40b64c718836fc6d6ba80e95843c73a35ef61ad84b48884cc4173a069e2e",
+          "screen": "3206ce56501c0c35f6466ee69b238af266e80c6fda8a50ba3ad6565a3c90d602"
+        },
+        {
+          "raw": "9db7159fed4ff7a66fe645bf938bf67f19e5ef91ccbfa1cc547df44c3dc279cc",
+          "screen": "263fbe2f6da1fd3caec40af64e6249ad9087680aa071320ef756b7c689c48f29"
+        },
+        {
+          "raw": "013d01aaa1ea8e873a6ea2ae0a3f0abb25e8a59bee5c3fbefb79ec0b8acd385c",
+          "screen": "75d9bd6ad67203018bb09cfcf4f8522259b534d42987fbcfa316d0339ca2f885"
+        }
+      ],
+      "safe": [
+        6811,
+        6597,
+        6597,
+        3238
+      ]
+    },
+    {
+      "domain": "field",
+      "family": "scallop",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "4fc0d83317c25bc7293e9302bedf746409c88848c7a7fd91dbcc6a94b333f03c",
+      "t": "47ea088d776b2eacc1b0f1057109b949f98749d0a025778bd23944835f7b2f73",
+      "teachers": [
+        {
+          "raw": "f18b0deb24ae410db219f9b04da836092e347487b2274002bdb89478a77bd268",
+          "screen": "96e18bc565d142ecfb12220c9f5be4f3a55d1dbb270c0440c7d3269631266db5"
+        },
+        {
+          "raw": "a839198a178c01c37b255ef9a011dd1725052f8e6199620ced9010cbacb20eab",
+          "screen": "70892c67efb81bfbb0aac6fb184a443b924fd928d91433ed0617f9365a59febd"
+        },
+        {
+          "raw": "7eb85bc3185b9d213c3d57433a6bbc946d8179759992b02330a5f6cd7314545d",
+          "screen": "24c2823822beeded0d1383b326341eb40c65e669ff176729210d3d71c21a39f7"
+        },
+        {
+          "raw": "df664b22ab2e3e9fc7b496e398cf39e258625b7fd5113d7c6c835a04fbd3e793",
+          "screen": "8b4a7d8947019fd285a53b022a873de91ac8132533427ca6b2a9225daf9c575c"
+        }
+      ],
+      "safe": [
+        6577,
+        6577,
+        6577,
+        2236
+      ]
+    },
+    {
+      "domain": "field",
+      "family": "crimp",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "ee4d52ffd60cb4e9fec26550f62b3cb985efcf9139fae55826632cc2d6fe9289",
+      "t": "e02895b87edc3093a7edf0c50d7e3de7bfabc78b8ffd287ce04b0cf42b711570",
+      "teachers": [
+        {
+          "raw": "e4a919ae01bac5bff38b849f127283d25e3adf42300e6e26d89e587592d904c2",
+          "screen": "7d99172d1fea36ca681663e23587615c6fbcdc4b51b0dd61bc6ccca0d607bccf"
+        },
+        {
+          "raw": "dd860643b96a02588777f13df5250520e3fe664264c6450ac719a1ba815264a4",
+          "screen": "0882057eff5812bee2461c383ee41b58cf89d3def13ab86d3467a3039168f641"
+        },
+        {
+          "raw": "dd860643b96a02588777f13df5250520e3fe664264c6450ac719a1ba815264a4",
+          "screen": "0882057eff5812bee2461c383ee41b58cf89d3def13ab86d3467a3039168f641"
+        },
+        {
+          "raw": "094c0fdaf960b6e48cdc1a05085a4d981039d27867332b627bd90f17767c8d9c",
+          "screen": "1091dd69471f2b10b49f8c22c3975ec538601bb03682ccfdc98cb73d6ae2aade"
+        }
+      ],
+      "safe": [
+        7685,
+        7685,
+        7685,
+        2718
+      ]
+    },
+    {
+      "domain": "field",
+      "family": "herringbone",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "11c49730e38d0851c8758ccdfcec8bbe7b4120624212a45fe6b7b989382e609f",
+      "t": "89d01f0856d9ebf8b5eb78f029d8de8b5b0c5a8f4b59c69b1cd35d35fb4d6520",
+      "teachers": [
+        {
+          "raw": "591f279a66c8ffd3604a9065270c97f23d097e8a5638f7b4dd3ae5d80b1109c2",
+          "screen": "e3ccf124b9a53cf13451dae36a796b64f9b91c58839989a16a2fca690d31546c"
+        },
+        {
+          "raw": "591f279a66c8ffd3604a9065270c97f23d097e8a5638f7b4dd3ae5d80b1109c2",
+          "screen": "e3ccf124b9a53cf13451dae36a796b64f9b91c58839989a16a2fca690d31546c"
+        },
+        {
+          "raw": "591f279a66c8ffd3604a9065270c97f23d097e8a5638f7b4dd3ae5d80b1109c2",
+          "screen": "e3ccf124b9a53cf13451dae36a796b64f9b91c58839989a16a2fca690d31546c"
+        },
+        {
+          "raw": "099017aec7d831b250ef182ec474462723a40843c37cbd1dfc8f770e9255c91d",
+          "screen": "faeb2717c6ffc77db9f34bc722cac473c3635c7723c7798e47210c3fdfb90411"
+        }
+      ],
+      "safe": [
+        6733,
+        6733,
+        6733,
+        2291
+      ]
+    },
+    {
+      "domain": "field",
+      "family": "lattice",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "7a46b948e96c904a38d9cdd76187b53a33ed79f1aca71189b3e7026e76d8e17f",
+      "t": "63ca0602f508349b60b8817d8c7af93b4b1dba4f11f27e31ba4914986d73c446",
+      "teachers": [
+        {
+          "raw": "7befe5554a52547c0d98c78d3fc45fc59419c6b004280bbee8cde9ec69a5d4f5",
+          "screen": "6b9121716378a8327706dfebc1b8c703d778c91565c0ef84b23d589a902424c4"
+        },
+        {
+          "raw": "7befe5554a52547c0d98c78d3fc45fc59419c6b004280bbee8cde9ec69a5d4f5",
+          "screen": "6b9121716378a8327706dfebc1b8c703d778c91565c0ef84b23d589a902424c4"
+        },
+        {
+          "raw": "7befe5554a52547c0d98c78d3fc45fc59419c6b004280bbee8cde9ec69a5d4f5",
+          "screen": "6b9121716378a8327706dfebc1b8c703d778c91565c0ef84b23d589a902424c4"
+        },
+        {
+          "raw": "8af495908a26bbf00b8d77bdf8dd77120b5089269de70197086eaa4bf20b7b71",
+          "screen": "abc3367e57a2ed48f83c034175cd6989f14ae7367d59866bc1d3a8f9a9cbd0f5"
+        }
+      ],
+      "safe": [
+        6929,
+        6929,
+        6929,
+        2778
+      ]
+    },
+    {
+      "domain": "field",
+      "family": "waist",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "c5346876f6334e7c38501fb98297f48f598afae00d36f46ab3d619d95dccb994",
+      "t": "1a8273225041211ace99dd2e8192f020833482698d4adc63267b8c684360211c",
+      "teachers": [
+        {
+          "raw": "54ba9f9696d8abd1620aadb8054d1830c3c90473ced53f6c11a57288a01317e8",
+          "screen": "5a1133b6bc842f9df3a9a27e68230763f9a7a234f093803d3992678a048e2cc3"
+        },
+        {
+          "raw": "54ba9f9696d8abd1620aadb8054d1830c3c90473ced53f6c11a57288a01317e8",
+          "screen": "5a1133b6bc842f9df3a9a27e68230763f9a7a234f093803d3992678a048e2cc3"
+        },
+        {
+          "raw": "54ba9f9696d8abd1620aadb8054d1830c3c90473ced53f6c11a57288a01317e8",
+          "screen": "5a1133b6bc842f9df3a9a27e68230763f9a7a234f093803d3992678a048e2cc3"
+        },
+        {
+          "raw": "1f0cf1297a3f5b32a57fb36765f3c699e9483596be27d480d281650c3323ee2c",
+          "screen": "79461f8fb45de0796318e179a91e2b794930b5cc9e509ec5a37b840f808d191c"
+        }
+      ],
+      "safe": [
+        6517,
+        6517,
+        6517,
+        2684
+      ]
+    },
+    {
+      "domain": "field",
+      "family": "stepshell",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "fp32",
+      "x": "032070d8c3961cfd986b9fe72fb98d6143a3640e398f980cb8f167ca1e451e94",
+      "t": "e47fa44d790f6c5e3b7acf87e7a467c4d544bf72fc5aad58148265fb3adefc9d",
+      "teachers": [
+        {
+          "raw": "963f09b2866c6d2cffe175870eb12391e78ce5d2bc34a2cbbd46afe9034829c7",
+          "screen": "f5068b906f44301cb1778f7cdcd108cffd7f1bcaafbc90e65768ad91ad2727a6"
+        },
+        {
+          "raw": "963f09b2866c6d2cffe175870eb12391e78ce5d2bc34a2cbbd46afe9034829c7",
+          "screen": "f5068b906f44301cb1778f7cdcd108cffd7f1bcaafbc90e65768ad91ad2727a6"
+        },
+        {
+          "raw": "963f09b2866c6d2cffe175870eb12391e78ce5d2bc34a2cbbd46afe9034829c7",
+          "screen": "f5068b906f44301cb1778f7cdcd108cffd7f1bcaafbc90e65768ad91ad2727a6"
+        },
+        {
+          "raw": "0714888e58a7e6e9315cfe4c71240cee3283e95e9feea160211197b9ab59ef1f",
+          "screen": "5f16f726088ca58f2c7f585fd0ba06541facd6906304d0bfe031e1cf63f95db4"
+        }
+      ],
+      "safe": [
+        7727,
+        7727,
+        7727,
+        2574
+      ]
+    },
+    {
+      "domain": "field",
+      "family": "stitch",
+      "ticks": [
+        4,
+        10,
+        11,
+        12,
+        18,
+        20
+      ],
+      "transfer": "srgb8",
+      "x": "5cf35e6e136ded388dea2e54d9001ab2f2b11bf651a8e74a7856c5865b9002d1",
+      "t": "72da39feab2101f36976485637ce3cb3021c75db9e1d6da4ab6c48995e081197",
+      "teachers": [
+        {
+          "raw": "f350c9ae6cff3f8bf2a2aa1cb1b2876d3399a937da69780817b6777a9f9ddddf",
+          "screen": "dfe37d52e794cd6c0c7575a1838dbbb9ce6b43404da8052165a4ccbc62b773ec"
+        },
+        {
+          "raw": "54979c1ffe9c6263ff3ec43fc845852e79c3be1dd0ce1bfb8424e29dcc81a887",
+          "screen": "edd0483a3348b049bfb9ac5df9f1f72b6a0451f97e470b0d5e65a568dd8b480d"
+        },
+        {
+          "raw": "79b32594de6bc6cf3bea56d281dae69f6660de1a55f9f5087d34fe973731c88f",
+          "screen": "c34d3b897e978063d8ef8402523dd5b3894e61c28de25e3c8b71fba354bf07db"
+        },
+        {
+          "raw": "7fe5c52087f28d0f92472e2f6518910407a0468a5fe17e84ae48b69d4ab89d3f",
+          "screen": "7cfcc48bfa7165e52f7976a5197f20b65d7af1419b78626326ce776a31ea3f89"
+        }
+      ],
+      "safe": [
+        7663,
+        7663,
+        7663,
+        2505
+      ]
+    }
+  ]
+}

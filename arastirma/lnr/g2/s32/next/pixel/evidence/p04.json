@@ -1,0 +1,370 @@
+{
+  "name": "p04",
+  "task": "c81360e3b919f1908330069ebbbe7768fdafad55218fa86bb948d5153c15fae9",
+  "recipe": {
+    "intent": "keep light and materials, reduce both trace directions",
+    "args": {
+      "version": 17,
+      "width": 24,
+      "cols": 24,
+      "helps": "abc",
+      "seed": 391,
+      "steps": 400,
+      "weight": "equal",
+      "extra": "",
+      "domain": "all",
+      "variable": "Teacher subset abc"
+    },
+    "parent": "c578eac302f3a8487bd738b460659dd9e3a2bef2fa9406ce094f08c4ed16af1a",
+    "trainable": [
+      "a.weight",
+      "a.bias",
+      "b.weight",
+      "b.bias",
+      "out.weight",
+      "out.bias",
+      "cast.weight"
+    ],
+    "source": {
+      "pnet.py": "fe940802f33133aaf9835ebb01608762555a25e680e03e206df32bb9f6634971",
+      "ptrain.py": "5fd80fb042213b3b5e90d21b6364fed2bafb2b7284eeb597f9b3c3fc115603c0",
+      "pbank.py": "099bbadc5c898d6e95ed2d4b4f5c89f426f069ebd1fb98cb4571ec1faa9e0185",
+      "ON-KAYIT.md": "158879d19473033d77bf832a2dcf529181518873c99e2d997c029e2415758230"
+    },
+    "device": "cpu-fp32",
+    "optimizer": "Adam",
+    "torch": "2.8.0+cpu",
+    "format": "LNG3",
+    "split": "train",
+    "measure": "held-out dev frame samples + frozen regression veto",
+    "data": "c16b7a708af364c25ccb29b946f3057339870768d392996ff5964f6cac462f3f",
+    "sources": {
+      "s32/next/pixel/pbank.py": "099bbadc5c898d6e95ed2d4b4f5c89f426f069ebd1fb98cb4571ec1faa9e0185",
+      "s32/next/contextnet.py": "4c6054522af02fac621f66640d8295c3e3461550dc454e32a545f18f1d6da161",
+      "s32/next/projection.py": "bbb31ca50e77ad75c69ae29a8e7f08163e1218ae34338718b7f4fffc4d8f676c",
+      "s32/next/radiance.py": "ab9418cfb466c83f8e00c72a1e8174e99091a900be2d351d2e15eb47e4d5f0ed",
+      "s32/next/field/stage.py": "5cf369af7fe6a13dafbbaa9ecf76c1400046a4e89d32a8266e2fb2ea2f45184d",
+      "s32/next/field/probe.py": "b2f2d2f02c117272d89a4bec56cc161f382b787daf89b42833fd32a44e82e6ac",
+      ".work/scene2/.work/train/manifest.json": "51e75072ddc230d0ae87bd77b8bc70a1d43944e08e915de6a68602e2194692b1",
+      ".work/s32-probe/light/data/train/manifest.json": "59ff0d656859435d31f56f9c5e8006a73282f11788551711fb5eef97fedc0e26",
+      "models/s32.g2": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+      "s32/next/models/r42.lnr": "073bdf069e338602ce8484b0ce1a785618dfbeef95a72cad7fe28f8a59ab403e",
+      "s32/next/models/r50.lnr": "5787c535192c103d48d6b971002cb2f9e9c3e580135cb4c6f0b8ae85b0d3cb32",
+      "s32/next/models/r52.lnr": "e60dd43cff7f6015e7c6783bf5fdba6162ef3e5aafa8452b88c243d9fa2cd8d4"
+    }
+  },
+  "sha256": "5c27b84afc70cae0efbf65e8fe1ec9d1484d38b1c234c69aa1c53124c93b0ef1",
+  "steps": 400,
+  "seconds": 3.6105417639992083,
+  "order": "4077de2a2b5d807aa2126cd0eb8b6db9aaee1fda9a62bc8fcef8bfefdf3338cd",
+  "log": [
+    {
+      "step": 1,
+      "total": 0.09929870069026947,
+      "raw": {
+        "radiance": 0.03937682509422302,
+        "clip": 2.946034101114492e-07,
+        "twins": 0.00038919522194191813,
+        "luma": 0.040795933455228806,
+        "chroma": 0.010486353188753128,
+        "edge": 0.03543664142489433,
+        "response": 0.029719781130552292,
+        "light42": 0.03925164416432381,
+        "surface52": 0.057568229734897614,
+        "forward50": 0.00018514417752157897,
+        "reverse52": 0.00015364332648459822
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0,
+        "luma": 0.15,
+        "chroma": 0.1,
+        "edge": 0.15,
+        "response": 0.1,
+        "light42": 0.45,
+        "surface52": 0.45,
+        "forward50": 1.5,
+        "reverse52": 1.5
+      },
+      "gate_mean": 0.5027860999107361,
+      "gate_std": 0.001102509326301515,
+      "saturated": 0.0
+    },
+    {
+      "step": 100,
+      "total": 0.06056184694170952,
+      "raw": {
+        "radiance": 0.02931307815015316,
+        "clip": 0.0,
+        "twins": 0.0006682574166916311,
+        "luma": 0.02940618433058262,
+        "chroma": 0.006715476978570223,
+        "edge": 0.021466927602887154,
+        "response": 0.02613428607583046,
+        "light42": 0.02086394652724266,
+        "surface52": 0.020852474495768547,
+        "forward50": 0.00016133650206029415,
+        "reverse52": 0.0004334507684689015
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0,
+        "luma": 0.15,
+        "chroma": 0.1,
+        "edge": 0.15,
+        "response": 0.1,
+        "light42": 0.45,
+        "surface52": 0.45,
+        "forward50": 1.5,
+        "reverse52": 1.5
+      },
+      "gate_mean": 0.5260952711105347,
+      "gate_std": 0.003159081097692251,
+      "saturated": 0.0
+    },
+    {
+      "step": 200,
+      "total": 0.08435321599245071,
+      "raw": {
+        "radiance": 0.03887416049838066,
+        "clip": 4.049263952765614e-05,
+        "twins": 0.001199425314553082,
+        "luma": 0.03976946696639061,
+        "chroma": 0.008766934275627136,
+        "edge": 0.029607374221086502,
+        "response": 0.0395401306450367,
+        "light42": 0.024708786979317665,
+        "surface52": 0.03704823553562164,
+        "forward50": 0.000467589678009972,
+        "reverse52": 0.0003615084569901228
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0,
+        "luma": 0.15,
+        "chroma": 0.1,
+        "edge": 0.15,
+        "response": 0.1,
+        "light42": 0.45,
+        "surface52": 0.45,
+        "forward50": 1.5,
+        "reverse52": 1.5
+      },
+      "gate_mean": 0.5415032505989075,
+      "gate_std": 0.007750418037176132,
+      "saturated": 0.0
+    },
+    {
+      "step": 300,
+      "total": 0.06720361858606339,
+      "raw": {
+        "radiance": 0.02677631378173828,
+        "clip": 0.0,
+        "twins": 0.0009393561631441116,
+        "luma": 0.026229508221149445,
+        "chroma": 0.005693172104656696,
+        "edge": 0.026678219437599182,
+        "response": 0.02247929759323597,
+        "light42": 0.017019711434841156,
+        "surface52": 0.043489083647727966,
+        "forward50": 0.00017075664072763175,
+        "reverse52": 0.0008329653064720333
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0,
+        "luma": 0.15,
+        "chroma": 0.1,
+        "edge": 0.15,
+        "response": 0.1,
+        "light42": 0.45,
+        "surface52": 0.45,
+        "forward50": 1.5,
+        "reverse52": 1.5
+      },
+      "gate_mean": 0.5279256105422974,
+      "gate_std": 0.01729130931198597,
+      "saturated": 0.0
+    },
+    {
+      "step": 400,
+      "total": 0.0685327872633934,
+      "raw": {
+        "radiance": 0.03079671412706375,
+        "clip": 0.0,
+        "twins": 0.002106491709128022,
+        "luma": 0.03126142546534538,
+        "chroma": 0.007122430484741926,
+        "edge": 0.028281036764383316,
+        "response": 0.028411008417606354,
+        "light42": 0.01842922903597355,
+        "surface52": 0.028724228963255882,
+        "forward50": 0.0009045202750712633,
+        "reverse52": 0.00037935914588160813
+      },
+      "weight": {
+        "radiance": 1.0,
+        "clip": 0.2,
+        "twins": 1.0,
+        "luma": 0.15,
+        "chroma": 0.1,
+        "edge": 0.15,
+        "response": 0.1,
+        "light42": 0.45,
+        "surface52": 0.45,
+        "forward50": 1.5,
+        "reverse52": 1.5
+      },
+      "gate_mean": 0.5416077971458435,
+      "gate_std": 0.02472679503262043,
+      "saturated": 0.0
+    }
+  ],
+  "grads": {
+    "1": {
+      "radiance": {
+        "norm": 0.008750386536121368,
+        "share": 0.3115556429046487
+      },
+      "clip": {
+        "norm": 2.641918626977713e-06,
+        "share": 9.406494820909379e-05
+      },
+      "twins": {
+        "norm": 0.0019181561656296253,
+        "share": 0.06829554042068033
+      },
+      "luma": {
+        "norm": 0.0014163610758259892,
+        "share": 0.05042923346786032
+      },
+      "chroma": {
+        "norm": 0.0006769389729015529,
+        "share": 0.024102267487150313
+      },
+      "edge": {
+        "norm": 0.0012954480480402708,
+        "share": 0.04612415094929708
+      },
+      "response": {
+        "norm": 0.00019670564506668597,
+        "share": 0.007003662462080174
+      },
+      "light42": {
+        "norm": 0.00392175605520606,
+        "share": 0.13963328637554215
+      },
+      "surface52": {
+        "norm": 0.0031002562027424574,
+        "share": 0.11038395966021977
+      },
+      "forward50": {
+        "norm": 0.0037361278664320707,
+        "share": 0.13302403437781946
+      },
+      "reverse52": {
+        "norm": 0.003071333048865199,
+        "share": 0.10935415694649261
+      }
+    },
+    "200": {
+      "radiance": {
+        "norm": 0.00568564934656024,
+        "share": 0.10455823209118942
+      },
+      "clip": {
+        "norm": 5.511772906174883e-05,
+        "share": 0.001013606706341149
+      },
+      "twins": {
+        "norm": 0.005492640659213066,
+        "share": 0.10100883150434692
+      },
+      "luma": {
+        "norm": 0.0007559118675999343,
+        "share": 0.013901104988265738
+      },
+      "chroma": {
+        "norm": 0.000260733300819993,
+        "share": 0.004794845991959011
+      },
+      "edge": {
+        "norm": 0.0013848422095179558,
+        "share": 0.02546703891263616
+      },
+      "response": {
+        "norm": 0.001013474422506988,
+        "share": 0.01863764144214747
+      },
+      "light42": {
+        "norm": 0.017044223845005035,
+        "share": 0.31344070025675824
+      },
+      "surface52": {
+        "norm": 0.011819040402770042,
+        "share": 0.2173503665461902
+      },
+      "forward50": {
+        "norm": 0.007328413426876068,
+        "share": 0.13476841522262847
+      },
+      "reverse52": {
+        "norm": 0.0035377787426114082,
+        "share": 0.06505921633753724
+      }
+    },
+    "400": {
+      "radiance": {
+        "norm": 0.018459118902683258,
+        "share": 0.15307436712676636
+      },
+      "clip": {
+        "norm": 0.0,
+        "share": 0.0
+      },
+      "twins": {
+        "norm": 0.018744606524705887,
+        "share": 0.15544180607626504
+      },
+      "luma": {
+        "norm": 0.0023261141031980515,
+        "share": 0.01928956880818014
+      },
+      "chroma": {
+        "norm": 0.0006031309021636844,
+        "share": 0.005001532393286726
+      },
+      "edge": {
+        "norm": 0.003280768869444728,
+        "share": 0.027206153285379585
+      },
+      "response": {
+        "norm": 0.002759180963039398,
+        "share": 0.022880825565519406
+      },
+      "light42": {
+        "norm": 0.014846180565655231,
+        "share": 0.1231136603170711
+      },
+      "surface52": {
+        "norm": 0.025465644896030426,
+        "share": 0.21117678999121586
+      },
+      "forward50": {
+        "norm": 0.025871984660625458,
+        "share": 0.21454640923641083
+      },
+      "reverse52": {
+        "norm": 0.00823249202221632,
+        "share": 0.06826888719990493
+      }
+    }
+  },
+  "rejected": [],
+  "start": 0,
+  "accepted": false
+}
