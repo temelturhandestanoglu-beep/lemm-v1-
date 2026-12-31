@@ -1,0 +1,66 @@
+#version 450
+#ifdef HALF
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+#endif
+layout(local_size_x=8, local_size_y=8) in;
+layout(push_constant) uniform Params {
+    int w, h, channels, first, rows, stage;
+} p;
+layout(std430, binding=0) readonly buffer Model { vec4 packedWeights[]; };
+layout(std430, binding=1) readonly buffer Image { float x[]; };
+layout(std430, binding=2) buffer First { float a[]; };
+layout(std430, binding=3) buffer Second { float b[]; };
+layout(std430, binding=4) writeonly buffer Correction { float delta[]; };
+
+vec4 product(vec4 weights, float value) {
+#ifdef HALF
+    return vec4(f16vec4(weights) * float16_t(value));
+#else
+    return weights * value;
+#endif
+}
+
+void main() {
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy);
+    int group = int(gl_GlobalInvocationID.z);
+    int c = p.channels;
+    if (q.x >= p.w || q.y >= p.rows + (p.stage == 0 ? 2 : 0)) return;
+
+    // Each invocation accumulates four output channels in original IHW order.
+    // Stage zero keeps one extra row above and below the active strip.
+    if (p.stage == 0) {
+        int weight = 28 * group;
+        vec4 value = packedWeights[weight++];
+        int center = clamp(p.first + q.y - 1, 0, p.h - 1);
+        for (int i=0; i<3; ++i)
+            for (int r=-1; r<=1; ++r) {
+                int row = clamp(center+r, 0, p.h-1) * p.w;
+                for (int k=-1; k<=1; ++k) {
+                    int index = row + clamp(q.x+k, 0, p.w-1);
+                    value += product(packedWeights[weight++], x[3*index+i]);
+                }
+            }
+        int outBase = (q.y*p.w+q.x)*c + group*4;
+        for (int k=0; k<4; ++k) a[outBase+k]=max(value[k],0.0);
+    } else if (p.stage == 1) {
+        int weight = 7*c + (9*c+1)*group;
+        vec4 value = packedWeights[weight++];
+        for (int i=0; i<c; ++i)
+            for (int r=0; r<3; ++r) {
+                int row = (q.y+r)*p.w;
+                for (int k=-1; k<=1; ++k) {
+                    int index = row + clamp(q.x+k, 0, p.w-1);
+                    value += product(packedWeights[weight++], a[index*c+i]);
+                }
+            }
+        int outBase = (q.y*p.w+q.x)*c + group*4;
+        for (int k=0; k<4; ++k) b[outBase+k] = max(value[k],0.0);
+    } else {
+        int weight = 7*c + (9*c+1)*(c/4);
+        vec4 value = packedWeights[weight++];
+        int base = (q.y*p.w+q.x)*c;
+        for (int i=0; i<c; ++i) value += product(packedWeights[weight++], b[base+i]);
+        int outBase = ((q.y+p.first)*p.w+q.x)*3;
+        for (int k=0; k<3; ++k) delta[outBase+k] = value[k];
+    }
+}

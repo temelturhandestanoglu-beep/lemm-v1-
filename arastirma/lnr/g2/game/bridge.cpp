@@ -1,5 +1,6 @@
 // Loaded only in the private test build. Diagnostics never feed the renderer.
 #include "filter.h"
+#include "target.h"
 #include <memory>
 #include <iostream>
 #include <chrono>
@@ -138,10 +139,19 @@ extern "C" void nr_begin(){
     SDL_GL_GetDrawableSize(window,&width,&height);
     if(ready)try{filter->resize(width,height);}catch(const std::exception&e){fail(e.what());}
 }
-extern "C" void nr_scene(){
+extern "C" void nr_scene(float sceneTime){
     play=true;++playCount;
     capture=diagnose&&((playCount>=3&&playCount<=65)||(playCount%160==0&&playCount<800));
+    bool target=option("G2_TARGET")&&ready&&enabled&&
+        (playCount==24||playCount==60||playCount==160);
+    capture=capture||target;
     snap('X');
+    if(target)try{
+        g2::capture_reference(frame,width,height,sceneTime,1,'D');
+        g2::capture_reference(frame,width,height,sceneTime,2,'T');
+        g2::capture_reference(frame,width,height,sceneTime,2,'U');
+        snap('B');
+    }catch(const std::exception& e){std::cerr<<"Reference failure: "<<e.what()<<"\n";}
     if(enabled&&ready){
         auto t=now();
         try{

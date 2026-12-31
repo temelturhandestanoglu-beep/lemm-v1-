@@ -1,0 +1,42 @@
+{
+  "id": "checkpoint-chain-20261231T1057",
+  "test": "c85924af5373704955704918a80ad934f41e349c416edb7dded362ec86f524f8",
+  "training": "3b72315ffb2fc171b93f7635d1581e2cfd5f36519ac4015d33c708232a39bcd0",
+  "records": {
+    "s8": {
+      "model": "1742d5b25a24786325f898e3c41e471c401aede529495f4ec1f6209f2a47aaaa",
+      "checkpoint": "d8884b2d55dd37061eb4464df32d6f1e58f1eece616e5d35948c0d527a24dd66",
+      "chosen": 400,
+      "seed": 391,
+      "maximum": 0.0,
+      "identical": true
+    },
+    "s16": {
+      "model": "711237786f90f03db171dc9cf0d1810afeac7c29061bbadbb389b73851976913",
+      "checkpoint": "a527d15a3721cdcf2aea5cde82ba4e129badce22c6abe0da5aef3c3613724c99",
+      "chosen": 400,
+      "seed": 391,
+      "maximum": 0.0,
+      "identical": true
+    },
+    "s32": {
+      "model": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+      "checkpoint": "a3657968af8add89c50bb394dd7f63e9fd74aac4a5f25d785abdf1165db84c9d",
+      "chosen": 400,
+      "seed": 391,
+      "maximum": 0.0,
+      "identical": true
+    }
+  },
+  "seconds": 0.4614049949996115,
+  "tests": [
+    "test_best (test_vk.CheckpointTests.test_best) ... ok",
+    "test_invalid (test_vk.VulkanTests.test_invalid) ... ok",
+    "test_stripes (test_vk.VulkanTests.test_stripes) ... ok",
+    "",
+    "----------------------------------------------------------------------",
+    "Ran 3 tests in 4.071s",
+    "",
+    "OK"
+  ]
+}

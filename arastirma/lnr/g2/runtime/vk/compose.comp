@@ -1,0 +1,15 @@
+#version 450
+layout(local_size_x=8, local_size_y=8) in;
+layout(push_constant) uniform Params {
+    int w, h, channels, first, rows, stage;
+} p;
+layout(std430, binding=1) readonly buffer Image { float x[]; };
+layout(std430, binding=4) readonly buffer Correction { float delta[]; };
+layout(std430, binding=5) writeonly buffer Target { float y[]; };
+
+void main() {
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy);
+    if(q.x>=p.w || q.y>=p.h) return;
+    int base = (q.y*p.w+q.x)*3;
+    for (int i=base; i<base+3; ++i) y[i] = clamp(x[i]+delta[i], 0.0, 1.0);
+}

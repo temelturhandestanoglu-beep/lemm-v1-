@@ -1,0 +1,251 @@
+{
+  "device": {
+    "type": "CPU",
+    "device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "driver": 1,
+    "api": 4210993
+  },
+  "runs": [
+    {
+      "id": "vk-20261231T105311Z-7a9c2ee7",
+      "file": "control16.g2",
+      "width": 16,
+      "sha256": "10fd1e0606109e0dcdcfefb55edc01e0217cb5b67d1a20304a3233309b1ff497",
+      "seconds": 7.044075078999413,
+      "passed": true,
+      "torch_cpu": {
+        "y_max": 5.960464477539063e-08,
+        "all_max": 5.960464477539062e-07,
+        "all_p99_upper": 2.4259099973278353e-07
+      },
+      "cpu_fp32": {
+        "y_max": 0.0,
+        "all_max": 0.0,
+        "all_p99_upper": 0.0
+      },
+      "cpu_fp16": {
+        "y_max": 3.415346145629883e-05,
+        "all_max": 0.0005941092967987061,
+        "all_p99_upper": 0.000251084566116333
+      },
+      "fp32_fp16": {
+        "y_max": 3.415346145629883e-05,
+        "all_max": 0.0005941092967987061,
+        "all_p99_upper": 0.000251084566116333
+      }
+    },
+    {
+      "id": "vk-20261231T105318Z-336c1ed1",
+      "file": "control32.g2",
+      "width": 32,
+      "sha256": "c82d39bbd4ffaeb216eba498b41d4c4c9066fed8f39ce05e517885bae90513a0",
+      "seconds": 12.155783141000029,
+      "passed": true,
+      "torch_cpu": {
+        "y_max": 5.960464477539063e-08,
+        "all_max": 3.5762786865234375e-07,
+        "all_p99_upper": 1.2196599641356443e-07
+      },
+      "cpu_fp32": {
+        "y_max": 0.0,
+        "all_max": 0.0,
+        "all_p99_upper": 0.0
+      },
+      "cpu_fp16": {
+        "y_max": 2.9265880584716797e-05,
+        "all_max": 0.0005729943513870239,
+        "all_p99_upper": 0.00024706125259399414
+      },
+      "fp32_fp16": {
+        "y_max": 2.9265880584716797e-05,
+        "all_max": 0.0005729943513870239,
+        "all_p99_upper": 0.00024706125259399414
+      }
+    },
+    {
+      "id": "vk-20261231T105330Z-7bf1a471",
+      "file": "s8.g2",
+      "width": 8,
+      "sha256": "1742d5b25a24786325f898e3c41e471c401aede529495f4ec1f6209f2a47aaaa",
+      "seconds": 3.79710732500007,
+      "passed": true,
+      "torch_cpu": {
+        "y_max": 1.1920928955078125e-07,
+        "all_max": 5.960464477539062e-07,
+        "all_p99_upper": 1.7881393432617188e-07
+      },
+      "cpu_fp32": {
+        "y_max": 0.0,
+        "all_max": 0.0,
+        "all_p99_upper": 0.0
+      },
+      "cpu_fp16": {
+        "y_max": 0.00023412704467773438,
+        "all_max": 0.0011913776397705078,
+        "all_p99_upper": 0.00042307376861572266
+      },
+      "fp32_fp16": {
+        "y_max": 0.00023412704467773438,
+        "all_max": 0.0011913776397705078,
+        "all_p99_upper": 0.00042307376861572266
+      }
+    },
+    {
+      "id": "vk-20261231T105330Z-f989edf8",
+      "file": "pilot.g2",
+      "width": 8,
+      "sha256": "1b528d6daa22e7f6687a3058b623d233b45356216a14d91e0ec3ccb2fcc887fa",
+      "seconds": 5.139081753999562,
+      "passed": true,
+      "torch_cpu": {
+        "y_max": 5.960464477539063e-08,
+        "all_max": 8.344650268554688e-07,
+        "all_p99_upper": 2.2947790512262145e-07
+      },
+      "cpu_fp32": {
+        "y_max": 0.0,
+        "all_max": 0.0,
+        "all_p99_upper": 0.0
+      },
+      "cpu_fp16": {
+        "y_max": 0.00015562772750854492,
+        "all_max": 0.0009544491767883301,
+        "all_p99_upper": 0.000325965927913785
+      },
+      "fp32_fp16": {
+        "y_max": 0.00015562772750854492,
+        "all_max": 0.0009544491767883301,
+        "all_p99_upper": 0.000325965927913785
+      }
+    },
+    {
+      "id": "vk-20261231T105338Z-8b60a89b",
+      "file": "s16.g2",
+      "width": 16,
+      "sha256": "711237786f90f03db171dc9cf0d1810afeac7c29061bbadbb389b73851976913",
+      "seconds": 11.540641458999744,
+      "passed": true,
+      "torch_cpu": {
+        "y_max": 1.1920928955078125e-07,
+        "all_max": 6.556510925292969e-07,
+        "all_p99_upper": 2.384185791015625e-07
+      },
+      "cpu_fp32": {
+        "y_max": 0.0,
+        "all_max": 0.0,
+        "all_p99_upper": 0.0
+      },
+      "cpu_fp16": {
+        "y_max": 0.0002307891845703125,
+        "all_max": 0.0009912475943565369,
+        "all_p99_upper": 0.00032335519790649414
+      },
+      "fp32_fp16": {
+        "y_max": 0.0002307891845703125,
+        "all_max": 0.0009912475943565369,
+        "all_p99_upper": 0.00032335519790649414
+      }
+    },
+    {
+      "id": "vk-20261231T105356Z-628a6c5b",
+      "file": "s32.g2",
+      "width": 32,
+      "sha256": "e968499c9ebba05a0369bda249920172aec5b7b23c62c700eec1131950ccc33b",
+      "seconds": 13.083072163999532,
+      "passed": true,
+      "torch_cpu": {
+        "y_max": 1.1920928955078125e-07,
+        "all_max": 1.0728836059570312e-06,
+        "all_p99_upper": 1.4901161193847656e-07
+      },
+      "cpu_fp32": {
+        "y_max": 0.0,
+        "all_max": 0.0,
+        "all_p99_upper": 0.0
+      },
+      "cpu_fp16": {
+        "y_max": 0.00033718347549438477,
+        "all_max": 0.000897526741027832,
+        "all_p99_upper": 0.00031624853727407753
+      },
+      "fp32_fp16": {
+        "y_max": 0.00033718347549438477,
+        "all_max": 0.000897526741027832,
+        "all_p99_upper": 0.00031624853727407753
+      }
+    }
+  ],
+  "tests": [
+    "test_invalid (test_vk.VulkanTests.test_invalid) ... ok",
+    "test_stripes (test_vk.VulkanTests.test_stripes) ... ok",
+    "",
+    "----------------------------------------------------------------------",
+    "Ran 2 tests in 2.226s",
+    "",
+    "OK"
+  ],
+  "diagnostic_profile": {
+    "device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "type": "CPU",
+    "driver": 1,
+    "api": 4210993,
+    "w": 1920,
+    "h": 1080,
+    "channels": 8,
+    "model_id": 28355804,
+    "bench": 1,
+    "layers": 0,
+    "stripe": 64,
+    "precision": "fp32",
+    "load_ms": 68.318853,
+    "compile_ms": 11.340284,
+    "init_ms": 0.598627,
+    "wall_ms": 20059.702114,
+    "peak_alloc_bytes": 157289776,
+    "live_alloc_bytes": 0,
+    "heap_start": 1734512640,
+    "heap_peak": 1864761344,
+    "heap_end": 1864761344,
+    "frames": [
+      {
+        "read_ms": 89.881218,
+        "validate_ms": 4.860411,
+        "submit_ms": 4.825387,
+        "wait_ms": 6573.047352,
+        "upload_ms": 66.479468,
+        "model_ms": 6710.282317,
+        "compose_ms": 119.32345,
+        "download_ms": 0.037637,
+        "total_ms": 6896.122872,
+        "write_ms": 0,
+        "heap_bytes": 1864761344
+      },
+      {
+        "read_ms": 164.351225,
+        "validate_ms": 5.032662,
+        "submit_ms": 0.014813,
+        "wait_ms": 0.002694,
+        "upload_ms": 4.237227,
+        "model_ms": 6018.489016,
+        "compose_ms": 176.437551,
+        "download_ms": 0.026783,
+        "total_ms": 6199.190577,
+        "write_ms": 0,
+        "heap_bytes": 1864761344
+      },
+      {
+        "read_ms": 145.097568,
+        "validate_ms": 9.559287,
+        "submit_ms": 0.014582,
+        "wait_ms": 0.000411,
+        "upload_ms": 14.302881,
+        "model_ms": 6652.667562,
+        "compose_ms": 196.389969,
+        "download_ms": 0.045149,
+        "total_ms": 6863.405561,
+        "write_ms": 0,
+        "heap_bytes": 1864761344
+      }
+    ]
+  }
+}

@@ -25,6 +25,13 @@ extern int nr_key(SDL_KeyboardEvent *);
     add('main.c','video_quit();',before='nr_stop();\n    ')
     add('main.c','fetch_enable(config_get_d(CONFIG_ONLINE));',before='config_set_d(CONFIG_ONLINE,0);\n    ')
     add('st_play.c','static void play_loop_paint(int id, float t)\n{\n    game_client_draw(0, t);',
-        before='extern void nr_scene(void);\n',after='\n    nr_scene();')
+        before='extern void nr_scene(float);\n',after='\n    nr_scene(t);')
+    add('game_client.c','void game_client_draw(int pose, float t)',before="""
+void nr_redraw(float t)
+{
+    video_clear();
+    game_draw(&gd, 0, t);
+}
+""")
     add('game_server.c','static void game_server_iter(float dt)\n{',before='extern void nr_tick(const float *);\n',after='\n    nr_tick(vary.uv->p);')
 if __name__=='__main__': wire(Path(sys.argv[1]))
