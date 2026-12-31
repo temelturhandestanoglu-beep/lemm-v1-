@@ -34,6 +34,22 @@ def next_trial(done):
     for seed in (947,2027):
         name='D25s'+str(seed)
         if name not in done:return dict(args,name=name,steps=1200,seed=seed)
+    # Paired intervention. Remove only one loss, keep indices and seed fixed.
+    if metric(a,'light_reverse2')>0:
+        for i,loss in enumerate(('reverse52','twins','forward50','temporal','light42','surface52','stone32')):
+            key='D28'+chr(97+i)
+            if key not in done:return dict(args,name=key,skip=loss)
+        # Corrected bank and rank guard with the same-locality counterfactual.
+        if 'D29' not in done:return dict(args,name='D29',flags=args['flags']|8)
+        if 'D30' not in done:return dict(args,name='D30',camera=True)
+        if 'D31' not in done:return dict(args,name='D31',flags=args['flags']&~4)
+        if 'D32' not in done:
+            # Rebalance the high-error material only if its loss had an effect.
+            key='ray_metal' if metric(a,'ray_metal')>metric(a,'ray_stone') else 'ray_stone'
+            target='D28f' if key=='ray_metal' else 'D28g'
+            field='metal' if key=='ray_metal' else 'stone'
+            factor=1.5 if metric(target,key)>metric(a,key) else .5
+            return dict(args,name='D32',**{field:args[field]*factor})
     return None
 
 def score(row):
