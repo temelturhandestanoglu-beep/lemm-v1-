@@ -1,0 +1,6 @@
+# Başarısız deneyler
+
+* P00. Eski kaynak kontrolü doğrudan çağrıda bir sanal ekran testi atladı. Özel X11 oturumuyla ikinci koşuda 55+9+2+9 testin tamamı geçti. İki paralel hazırlama aynı yeni deneme önbelleğini kullandı. Sonuçtaki 431 harita dosyasını eski doğrulanmış deneme kopyasıyla bayt düzeyinde karşılaştırdık. Fark sıfır. Sonraki istemci kurulumları kilitli.
+* P01. G32 ilk katman çiftleri gri alanda en çok 1,2e−7 ayrılıyor. İkinci katmanda neredeyse hiç sinyal kalmıyor. Gri gölge 0,64 yerine 0,80. Aynı parlaklık ile iki başlığa geçildi.
+* P02. 391 ile altı eşli eğitim, her biri 400 Adam adımı. Ayrıştırma ilk anda 1,19e−7 tepe farkı verdi. Koruma renk hatasını giderdi, nötr parlaklık hatası 0,095355 kaldı. Gölge örneği 0,81818. Eğitim hedefi ray2 içinde kalınca Light32 geliştirme ilk dört kare hatası 0,053129. Pilot elendi. Sonraki değişken daha geniş bağlam ve farklı ışık durumlarını gösteren karşı örnekler.
+* P03. İlk Neverball pilotu, 8,003 saniye ve 141 sunum. İlk etkin karede GL ve PyTorch en çok bir kod farklıydı. C++ referansında kırmızı başlık ağırlık dizisi sonrasındaki mavi ağırlık ofset olarak okunuyordu. En büyük doğrusal fark 0,0029137135. İki ortak renk ofseti için adres düzeltildi. Eski koşu kabul dışı. Yeni derleme ve yeni süreçte pilot-play.json üretildi.
