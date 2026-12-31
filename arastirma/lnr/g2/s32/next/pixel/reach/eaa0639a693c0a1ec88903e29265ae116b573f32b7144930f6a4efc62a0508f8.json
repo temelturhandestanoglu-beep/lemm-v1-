@@ -1,0 +1,167 @@
+{
+  "recipe": {
+    "split": "dev",
+    "models": {
+      "p07m": "e7f694da96ac23a230699f875fb716ba4e001dda86ac7e4b09e98695aba5605e",
+      "p17": "3b8da5b4f8059a6e1ecc0540f69656dd52842756b317dff556f1eb86985dfafb",
+      "p18": "b62a78d386cc80faadca106b0460d33bfb9978d4ddd6bd432177a7f6507f270e"
+    },
+    "code": "a78691005fd7f47fb528118c1e3de5ae403f2cd72a99ccb45189b5625259c6a5",
+    "renderer": "b2f2d2f02c117272d89a4bec56cc161f382b787daf89b42833fd32a44e82e6ac",
+    "engine": "fe940802f33133aaf9835ebb01608762555a25e680e03e206df32bb9f6634971",
+    "method": "adaptive physical pitch on emitter twins",
+    "device": "CPU",
+    "precision": [
+      "fp32",
+      "srgb8"
+    ],
+    "trainable": [],
+    "frame": 88,
+    "valid": 16,
+    "seed": 391,
+    "family": "screw",
+    "scale": 3.0
+  },
+  "sha": "78173551f003261d5c4df87bd4e9e84fd9ce8d0f35f9e9e11da491d8507257ce",
+  "rows": {
+    "cue-fp32": {
+      "results": {
+        "p07m": {
+          "error": 0.07129006087779999,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p17": {
+          "error": 0.07129006087779999,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p18": {
+          "error": 0.07129006087779999,
+          "response": 0.0,
+          "peak": 0.0
+        }
+      },
+      "identical_window": true,
+      "input": "073ce53e81ad71ea2ce0a1d6a4d422bb3d83dedeac8e5d141334c736675169a0",
+      "target": "772a1bd7a0396062d501378a57f8f56bbec25b841c8ebbf8ad9c8a318b5461a4",
+      "floor": 0.035645030438899994
+    },
+    "cue-srgb8": {
+      "results": {
+        "p07m": {
+          "error": 0.07129006087779999,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p17": {
+          "error": 0.07129006087779999,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p18": {
+          "error": 0.07129006087779999,
+          "response": 0.0,
+          "peak": 0.0
+        }
+      },
+      "identical_window": true,
+      "input": "942c8ab2c1fdc0f4465ce4e867e739d42ff760d917a1d64330b6cdf8bfeaf634",
+      "target": "772a1bd7a0396062d501378a57f8f56bbec25b841c8ebbf8ad9c8a318b5461a4",
+      "floor": 0.035645030438899994
+    },
+    "decoy-fp32": {
+      "results": {
+        "p07m": {
+          "error": 0.0,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p17": {
+          "error": 0.0,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p18": {
+          "error": 0.0,
+          "response": 0.0,
+          "peak": 0.0
+        }
+      },
+      "identical_window": true,
+      "input": "8b6cec1ec5f7168b0ea0ed9186454105c7845cded5647ca14a668bf89a9b01ef",
+      "target": "bf7918a7fbaae0a2ef8f3e54a3640705c6fa79b27f2ea27bf34609ce963de204",
+      "floor": 0.0
+    },
+    "decoy-srgb8": {
+      "results": {
+        "p07m": {
+          "error": 0.0,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p17": {
+          "error": 0.0,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p18": {
+          "error": 0.0,
+          "response": 0.0,
+          "peak": 0.0
+        }
+      },
+      "identical_window": true,
+      "input": "17aebe3ecb372de830001816b075d76c516b60f0af399aa734005e565fbe82e4",
+      "target": "bf7918a7fbaae0a2ef8f3e54a3640705c6fa79b27f2ea27bf34609ce963de204",
+      "floor": 0.0
+    },
+    "hidden-fp32": {
+      "results": {
+        "p07m": {
+          "error": 0.07129006087779999,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p17": {
+          "error": 0.07129006087779999,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p18": {
+          "error": 0.07129006087779999,
+          "response": 0.0,
+          "peak": 0.0
+        }
+      },
+      "identical_window": true,
+      "input": "d93ce4d012d0ff168f675d0ffffccf34e5d3cf93a15d9f4c375db87d0292b7e6",
+      "target": "772a1bd7a0396062d501378a57f8f56bbec25b841c8ebbf8ad9c8a318b5461a4",
+      "floor": 0.035645030438899994
+    },
+    "hidden-srgb8": {
+      "results": {
+        "p07m": {
+          "error": 0.07129006087779999,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p17": {
+          "error": 0.07129006087779999,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p18": {
+          "error": 0.07129006087779999,
+          "response": 0.0,
+          "peak": 0.0
+        }
+      },
+      "identical_window": true,
+      "input": "d0c668d40bafbd13a17ab5e54bda2739b2b688ec81b46b5e891a0bf64e2882c5",
+      "target": "772a1bd7a0396062d501378a57f8f56bbec25b841c8ebbf8ad9c8a318b5461a4",
+      "floor": 0.035645030438899994
+    }
+  },
+  "accepted": false
+}

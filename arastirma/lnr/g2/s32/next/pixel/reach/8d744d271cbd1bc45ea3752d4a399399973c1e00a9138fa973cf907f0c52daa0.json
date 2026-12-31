@@ -1,0 +1,167 @@
+{
+  "recipe": {
+    "split": "dev",
+    "models": {
+      "p07m": "e7f694da96ac23a230699f875fb716ba4e001dda86ac7e4b09e98695aba5605e",
+      "p17": "3b8da5b4f8059a6e1ecc0540f69656dd52842756b317dff556f1eb86985dfafb",
+      "p18": "b62a78d386cc80faadca106b0460d33bfb9978d4ddd6bd432177a7f6507f270e"
+    },
+    "code": "a78691005fd7f47fb528118c1e3de5ae403f2cd72a99ccb45189b5625259c6a5",
+    "renderer": "b2f2d2f02c117272d89a4bec56cc161f382b787daf89b42833fd32a44e82e6ac",
+    "engine": "fe940802f33133aaf9835ebb01608762555a25e680e03e206df32bb9f6634971",
+    "method": "adaptive physical pitch on emitter twins",
+    "device": "CPU",
+    "precision": [
+      "fp32",
+      "srgb8"
+    ],
+    "trainable": [],
+    "frame": 88,
+    "valid": 16,
+    "seed": 391,
+    "family": "screw",
+    "scale": 1.0
+  },
+  "sha": "b8fe510f32aa3fd3b4cff1192203f1b16206fb66d0c63fa95bd23b6fbcffce4a",
+  "rows": {
+    "cue-fp32": {
+      "results": {
+        "p07m": {
+          "error": 0.05945499613881111,
+          "response": 0.004927067551761866,
+          "peak": 0.053681015968322754
+        },
+        "p17": {
+          "error": 0.023434743285179138,
+          "response": 0.05130781605839729,
+          "peak": 0.09049052000045776
+        },
+        "p18": {
+          "error": 0.02345433086156845,
+          "response": 0.050790444016456604,
+          "peak": 0.08836287260055542
+        }
+      },
+      "identical_window": false,
+      "input": "157dc4afa15b3c90de580629acd05562989caa0a59832935671618c0ad696965",
+      "target": "74dca416d095bb541b69959dac5997eefb4e528236cd432ebfe2c527e9a6772b",
+      "floor": 0.0
+    },
+    "cue-srgb8": {
+      "results": {
+        "p07m": {
+          "error": 0.05958567187190056,
+          "response": 0.004849821794778109,
+          "peak": 0.05099627375602722
+        },
+        "p17": {
+          "error": 0.02345854789018631,
+          "response": 0.05133965611457825,
+          "peak": 0.09017038345336914
+        },
+        "p18": {
+          "error": 0.02348783053457737,
+          "response": 0.05080321803689003,
+          "peak": 0.091059610247612
+        }
+      },
+      "identical_window": false,
+      "input": "d81d602e0893baa2267ef5735569b689db888ae0f205b08ba87f11ba1308f418",
+      "target": "74dca416d095bb541b69959dac5997eefb4e528236cd432ebfe2c527e9a6772b",
+      "floor": 0.0
+    },
+    "decoy-fp32": {
+      "results": {
+        "p07m": {
+          "error": 0.0014180759899318218,
+          "response": 0.0014180759899318218,
+          "peak": 0.07622599601745605
+        },
+        "p17": {
+          "error": 0.001367129385471344,
+          "response": 0.001367129385471344,
+          "peak": 0.059992820024490356
+        },
+        "p18": {
+          "error": 0.0012411074712872505,
+          "response": 0.0012411074712872505,
+          "peak": 0.05336311459541321
+        }
+      },
+      "identical_window": false,
+      "input": "1c6086c2c2248b98ea3974687dc28d7e8420a02a58ae08999460c1705d4747ce",
+      "target": "5111c4a3cfba899ebcbe84d5ca73d594dc504e119fbc9dea09f2cda213027211",
+      "floor": 0.0
+    },
+    "decoy-srgb8": {
+      "results": {
+        "p07m": {
+          "error": 0.0013797885039821267,
+          "response": 0.0013797885039821267,
+          "peak": 0.0779096782207489
+        },
+        "p17": {
+          "error": 0.0014680527383461595,
+          "response": 0.0014680527383461595,
+          "peak": 0.06583860516548157
+        },
+        "p18": {
+          "error": 0.00121566082816571,
+          "response": 0.00121566082816571,
+          "peak": 0.05745279788970947
+        }
+      },
+      "identical_window": false,
+      "input": "962013ffef787c16f36f61478642ab53b8ab9f9e32b731d415567b68b2bdc1f3",
+      "target": "5111c4a3cfba899ebcbe84d5ca73d594dc504e119fbc9dea09f2cda213027211",
+      "floor": 0.0
+    },
+    "hidden-fp32": {
+      "results": {
+        "p07m": {
+          "error": 0.06283634901046753,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p17": {
+          "error": 0.06283634901046753,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p18": {
+          "error": 0.06283634901046753,
+          "response": 0.0,
+          "peak": 0.0
+        }
+      },
+      "identical_window": true,
+      "input": "27846276346746b23a7db47412818d016f54f5cb27e71bcd9da60f936a78b597",
+      "target": "74dca416d095bb541b69959dac5997eefb4e528236cd432ebfe2c527e9a6772b",
+      "floor": 0.031418174505233765
+    },
+    "hidden-srgb8": {
+      "results": {
+        "p07m": {
+          "error": 0.06283634901046753,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p17": {
+          "error": 0.06283634901046753,
+          "response": 0.0,
+          "peak": 0.0
+        },
+        "p18": {
+          "error": 0.06283634901046753,
+          "response": 0.0,
+          "peak": 0.0
+        }
+      },
+      "identical_window": true,
+      "input": "35aab6fa3d5be46b5e71d022b920142d8b19f4d794384e3cf1d51f72f4e3fef1",
+      "target": "74dca416d095bb541b69959dac5997eefb4e528236cd432ebfe2c527e9a6772b",
+      "floor": 0.031418174505233765
+    }
+  },
+  "accepted": false
+}

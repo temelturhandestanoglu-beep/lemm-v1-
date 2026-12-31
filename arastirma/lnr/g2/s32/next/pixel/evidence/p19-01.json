@@ -1,0 +1,41 @@
+{
+  "name": "p19-01",
+  "task": "7bc8eebbe2989739cb0ad40c20141e25a44693a1c119d8e90fa137be91548504",
+  "recipe": {
+    "source": {
+      "receiver.py": "fe5d0b0ebe3d919272333a04365fd33b2fda9f1fbb16022337cf2c1bfa9a4cb1",
+      "gallery.py": "78a696bc18c7618550c368fb69808dd15783ecff5bc3632f09eba70d8e1469c6",
+      "pnet.py": "fe940802f33133aaf9835ebb01608762555a25e680e03e206df32bb9f6634971"
+    },
+    "parent": "e7f694da96ac23a230699f875fb716ba4e001dda86ac7e4b09e98695aba5605e",
+    "device": "cpu-fp64 solve, fp32 inference",
+    "torch": "2.8.0+cpu",
+    "args": {
+      "active": [
+        "stable"
+      ],
+      "seed": 391,
+      "steps": 1,
+      "version": 20,
+      "width": 24,
+      "ridge": 0.012
+    },
+    "optimizer": "single normal-equation solve",
+    "trainable": [
+      "out[0:6]"
+    ],
+    "measure": "gallery.dev paired RGB",
+    "format": "LNG3",
+    "data": "c0b94f478c4500c3602f966c563c8a11cbce0d4f43c110bc9d32f75f6b943988",
+    "split": "train"
+  },
+  "sha256": "8e4c4bb3c3feaea96fd30f643cf02d0f874272bae44b3c0583b63eca8d7ed9a5",
+  "steps": 1,
+  "log": [
+    {
+      "step": 1,
+      "max_residual": 5.421010862427522e-20
+    }
+  ],
+  "accepted": false
+}

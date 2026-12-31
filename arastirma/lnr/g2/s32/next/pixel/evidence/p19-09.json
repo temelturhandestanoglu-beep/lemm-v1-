@@ -1,0 +1,49 @@
+{
+  "name": "p19-09",
+  "task": "40802ecc50d079e8cba0e1a032ad50538c31cdb1cead26095b44881ce15080de",
+  "recipe": {
+    "source": {
+      "receiver.py": "fe5d0b0ebe3d919272333a04365fd33b2fda9f1fbb16022337cf2c1bfa9a4cb1",
+      "gallery.py": "78a696bc18c7618550c368fb69808dd15783ecff5bc3632f09eba70d8e1469c6",
+      "pnet.py": "fe940802f33133aaf9835ebb01608762555a25e680e03e206df32bb9f6634971"
+    },
+    "parent": "e7f694da96ac23a230699f875fb716ba4e001dda86ac7e4b09e98695aba5605e",
+    "device": "cpu-fp64 solve, fp32 inference",
+    "torch": "2.8.0+cpu",
+    "args": {
+      "active": [
+        "stable",
+        "foreground",
+        "polished_metal",
+        "fabric",
+        "plant",
+        "skin",
+        "wet_stone",
+        "hair",
+        "dry_stone"
+      ],
+      "seed": 391,
+      "steps": 1,
+      "version": 20,
+      "width": 24,
+      "ridge": 0.012
+    },
+    "optimizer": "single normal-equation solve",
+    "trainable": [
+      "out[0:6]"
+    ],
+    "measure": "gallery.dev paired RGB",
+    "format": "LNG3",
+    "data": "a8041380668817b1ae403006aef0ca9a4c476695ef15e22f04d32b0a2e896c9f",
+    "split": "train"
+  },
+  "sha256": "31356ee1b4b2745fdeade4ca84c63a25f4222e7f262346e61dfedf40c0fb127e",
+  "steps": 1,
+  "log": [
+    {
+      "step": 1,
+      "max_residual": 6.938893903907228e-18
+    }
+  ],
+  "accepted": false
+}

@@ -1,0 +1,58 @@
+[
+  {
+    "task": "8d744d271cbd1bc45ea3752d4a399399973c1e00a9138fa973cf907f0c52daa0",
+    "profile": "screw",
+    "scale": 1.0,
+    "floor": 0.0,
+    "status": "BELİRSİZ"
+  },
+  {
+    "task": "eaa0639a693c0a1ec88903e29265ae116b573f32b7144930f6a4efc62a0508f8",
+    "profile": "screw",
+    "scale": 3.0,
+    "floor": 0.035645030438899994,
+    "status": "KALDI"
+  },
+  {
+    "task": "69f753136163c1d9e6414ff4c9ea694cb7ee0d1f5784b6dd0d64e86887b098cc",
+    "profile": "screw",
+    "scale": 2.0,
+    "floor": 0.0,
+    "status": "BELİRSİZ"
+  },
+  {
+    "task": "96402c2bf6207296e124875bd9dd3ff07e8abbc0a5c0234165f11b3b62afa088",
+    "profile": "screw",
+    "scale": 1.5,
+    "floor": 0.0,
+    "status": "BELİRSİZ"
+  },
+  {
+    "task": "f16ac908584f17624650068ff51ee2d0a1916b124e9a2b029fa416b2dbdecd23",
+    "profile": "screw",
+    "scale": 1.75,
+    "floor": 0.0,
+    "status": "BELİRSİZ"
+  },
+  {
+    "task": "13f37fa673feeab7371336d0ae5e694050faaea1a6ebe95abf83b39a448eb070",
+    "profile": "screw",
+    "scale": 1.25,
+    "floor": 0.0,
+    "status": "BELİRSİZ"
+  },
+  {
+    "task": "9ecf7dc0db7e6a2504aa67dffc1e5c3e8163b3771120f36d57b565282924a74c",
+    "profile": "screw",
+    "scale": 2.5,
+    "floor": 0.0,
+    "status": "BELİRSİZ"
+  },
+  {
+    "task": "5412ed9aa6a5d7b47dcaa367c68fa7ce840e65ea4a4a601c75857610ac0a046f",
+    "profile": "screw",
+    "scale": 1.375,
+    "floor": 0.0,
+    "status": "BELİRSİZ"
+  }
+]

@@ -100,6 +100,17 @@ def advance(one=False):
                     actions.append(conflict.step(cfg,*cue_train.bank()))
                     if one:return actions
         if not actions:
+            # A post-regression run now introduces new physical constraints using the
+            # remaining measured surface errors. Two solves per foreground invocation.
+            import receiver
+            actions.extend(receiver.advance(one))
+        if not actions:
+            import native_probe
+            actions.extend(native_probe.advance(one))
+        if not actions:
+            import reach
+            actions.extend(reach.advance(one))
+        if not actions:
             return [dict(pending='revisit counterexamples with spatial light cues',open=rows[-1]['deficits'],
                          external=['R/R2','physical GPU'],accepted=False)]
         return actions

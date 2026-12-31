@@ -1,0 +1,212 @@
+[
+  {
+    "profile": "cusp",
+    "tick": 0,
+    "task": "c3a61311b7f660f041844ccd3e604943dc741624e2d8b7bf8dfbef33da8f9692",
+    "worst": 0.04324127547442913,
+    "status": "KALDI"
+  },
+  {
+    "profile": "pillow",
+    "tick": 0,
+    "task": "478558b9beb71be5379c1618eba7c72ed20075416e34535c117dafa4c44bb9ba",
+    "worst": 0.04317407123744488,
+    "status": "KALDI"
+  },
+  {
+    "profile": "gather",
+    "tick": 0,
+    "task": "3c86c297fb4bccc6adbc7ab591ffbae246763ca2789f3cc6efca4f6a9045e17e",
+    "worst": 0.01663418672978878,
+    "status": "KALDI"
+  },
+  {
+    "profile": "braid",
+    "tick": 0,
+    "task": "332273b96c56473c8756aa48d14c47877267724b62c1a2d29fee29ee6811a020",
+    "worst": 0.03082423284649849,
+    "status": "KALDI"
+  },
+  {
+    "profile": "bellows",
+    "tick": 0,
+    "task": "ca5a571fdd77dd86d0f4ab31b8019ccf2ecd8018b5e24e6cf2db7e3307514556",
+    "worst": 0.045036548748612404,
+    "status": "KALDI"
+  },
+  {
+    "profile": "wing",
+    "tick": 0,
+    "task": "f728f03861c50cc2ba80dda13573da748eb3e7c7404a544a4eaa263a7af58392",
+    "worst": 0.044118424877524376,
+    "status": "KALDI"
+  },
+  {
+    "profile": "bellows",
+    "tick": 10,
+    "task": "b8a2f8dd6092273df9162ac5d6b1f41a86ada3ae1b3502974ce079d4efc5602d",
+    "worst": 0.04022806044667959,
+    "status": "KALDI"
+  },
+  {
+    "profile": "screw",
+    "tick": 10,
+    "task": "a5549322ce35201c120a9a2cd1b4c057d83e4a5ae7e45f8eba3d0e97b914c881",
+    "worst": 0.024681154638528824,
+    "status": "KALDI"
+  },
+  {
+    "profile": "fold",
+    "tick": 10,
+    "task": "801d1dc373b580750583f6c001d47cd137241cf03fb01b4d1f48077d300d6a03",
+    "worst": 0.03267418220639229,
+    "status": "KALDI"
+  },
+  {
+    "profile": "wing",
+    "tick": 10,
+    "task": "fd6a10362cbaac89624d08b9082a4f6bcb5b8e7989da02f3afbf410b6dec1793",
+    "worst": 0.03844472952187061,
+    "status": "KALDI"
+  },
+  {
+    "profile": "cusp",
+    "tick": 10,
+    "task": "0940ddff56396517a3ee6966ef883480ab5a22ba81fe37023b17a97ba2b2071f",
+    "worst": 0.034943874925374985,
+    "status": "KALDI"
+  },
+  {
+    "profile": "pillow",
+    "tick": 10,
+    "task": "560ce63e4cbb6ab74190019c4fca046228c88ebf385a5d16f1362fe3d5bd63f2",
+    "worst": 0.02054377645254135,
+    "status": "KALDI"
+  },
+  {
+    "profile": "braid",
+    "tick": 10,
+    "task": "794c5671f492c2ab4bbb288291c4df18a23803dd7657abf9f0f5aa234d701c30",
+    "worst": 0.03202424570918083,
+    "status": "KALDI"
+  },
+  {
+    "profile": "gather",
+    "tick": 10,
+    "task": "11e066b965deed8c90b3cf0c0b7d2c5ad35a820c656900becae671751bbd6a18",
+    "worst": 0.04930870933458209,
+    "status": "KALDI"
+  },
+  {
+    "profile": "gather",
+    "tick": 12,
+    "task": "cfe2b951a72751fc3f37c27a81354efe57aa3f5ed1b5807ac97fced8856127d6",
+    "worst": 0.03729327395558357,
+    "status": "KALDI"
+  },
+  {
+    "profile": "bellows",
+    "tick": 12,
+    "task": "0cf1d8b0c032c997000de8004bbec2a93d4eb210356ab22a82a47262d1d2746a",
+    "worst": 0.05334444995969534,
+    "status": "KALDI"
+  },
+  {
+    "profile": "wing",
+    "tick": 12,
+    "task": "04ee736e1eebe3cc4809fd022eebae4666b7cebe8b90724e31f09f251b60b7d4",
+    "worst": 0.04394334740936756,
+    "status": "KALDI"
+  },
+  {
+    "profile": "cusp",
+    "tick": 12,
+    "task": "e9994719e78f861d955452ad3d5a4baada94ec75b817abf53194f6033044ec8a",
+    "worst": 0.03445175476372242,
+    "status": "KALDI"
+  },
+  {
+    "profile": "fold",
+    "tick": 12,
+    "task": "d15fe2b9d595314953f3b35a08109dd7401884f5c738d09440d8aae5b9cd4f8c",
+    "worst": 0.04395235702395439,
+    "status": "KALDI"
+  },
+  {
+    "profile": "braid",
+    "tick": 12,
+    "task": "1c945c15816ea4d44301ffebabe5d44d351707c5ddce41ed9db107277331891b",
+    "worst": 0.017429577186703682,
+    "status": "KALDI"
+  },
+  {
+    "profile": "screw",
+    "tick": 12,
+    "task": "e5419151486b4bd22fa4f09a1c1a9ea4b5c77c01bebc54c1389e2a1ad1a513b3",
+    "worst": 0.024681154638528824,
+    "status": "KALDI"
+  },
+  {
+    "profile": "pillow",
+    "tick": 12,
+    "task": "835a69c6d38709554bf6bdd8f95ee6022eb8716414b71681076b1b6553841bd7",
+    "worst": 0.02054377645254135,
+    "status": "KALDI"
+  },
+  {
+    "profile": "bellows",
+    "tick": 17,
+    "task": "864f9a346ccb4c04a0ca27d35905c51a11efe24ace049375832896261f8b03bd",
+    "worst": 0.047388602048158646,
+    "status": "KALDI"
+  },
+  {
+    "profile": "fold",
+    "tick": 17,
+    "task": "03fe0fabfd3d8a6691654594e53fdfa5923cc31dc3729545936015ee39bbad83",
+    "worst": 0.040302058681845665,
+    "status": "KALDI"
+  },
+  {
+    "profile": "wing",
+    "tick": 17,
+    "task": "338f5fd158b59ae98fb312cfae6160e51fc1bc34f2f5ee944595f9cd5bcdcbcb",
+    "worst": 0.046002089977264404,
+    "status": "KALDI"
+  },
+  {
+    "profile": "gather",
+    "tick": 17,
+    "task": "6e71cb76985b3c4a7bef8243ad70f201d3c44804bef4a171724a5a5dff5e8f09",
+    "worst": 0.032195985317230225,
+    "status": "KALDI"
+  },
+  {
+    "profile": "cusp",
+    "tick": 17,
+    "task": "86a6c9984b012a9266ed5ad1e5c108b6a3f96d358a8e7181e794b90a87fa3a34",
+    "worst": 0.03458823449909687,
+    "status": "KALDI"
+  },
+  {
+    "profile": "screw",
+    "tick": 17,
+    "task": "14830d1d5958dd6e274ece1635104bb3e25f1f67d3901b423991396feb647be5",
+    "worst": 0.04678898677229881,
+    "status": "KALDI"
+  },
+  {
+    "profile": "pillow",
+    "tick": 17,
+    "task": "b9d0c5da186761a06b8c71fc82b83a29241ecb61ce9f81276d2d118403692b43",
+    "worst": 0.04563107714056969,
+    "status": "KALDI"
+  },
+  {
+    "profile": "braid",
+    "tick": 17,
+    "task": "b8ddea0851fd4eef3c6eebf3af002ed70b607d3e066f31a47636637770855856",
+    "worst": 0.043528977781534195,
+    "status": "KALDI"
+  }
+]

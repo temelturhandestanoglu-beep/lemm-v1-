@@ -1,0 +1,75 @@
+{
+  "exam_consumed": false,
+  "external": {
+    "silver": false,
+    "windows": false
+  },
+  "independent": {
+    "game": "unopened",
+    "geometry": "unopened",
+    "physical": "unopened",
+    "silver": "unopened"
+  },
+  "open": [
+    "ray2 legacy",
+    "Light32 legacy",
+    "field dev",
+    "gallery train/dev",
+    "Neverball easy fence maze atrium climb"
+  ],
+  "pins": {
+    "architecture": "LNG3 v20 width=24",
+    "archive": "cfc0d56ec73b511277d4aafe88c16018d86fb4bb9daa4e5837e8ee23c08be8d1",
+    "control": "p17",
+    "defaults": {
+      "enabled": false,
+      "history": false,
+      "key": "F3",
+      "teachers": false
+    },
+    "eligible": false,
+    "encoding": "linear Rec709 SDR, sRGB8, alpha unchanged, pre HUD",
+    "files": {
+      "ON-KAYIT.md": "158879d19473033d77bf832a2dcf529181518873c99e2d997c029e2415758230",
+      "assess/paired.py": "66f4f32cfdf90c23635e5b0864d6f4ee25eafcc28a1b56038f5ba4cd444df755",
+      "assess/quick.py": "a1761372d2deb3f3b4fd2f7afd36909ef540edf23725aa0cd6f0be07a668f4a2",
+      "assess/results/p07m-geometry.json.gz": "bae9da3e43e02eec97231fbc445fa4b7875146e27a553d4ee6847154262c1ba8",
+      "assess/results/p07m-temporal.json.gz": "0d040fcdcf9119e632872233821ef5a747798b49e3f6092690206c5caad51a7f",
+      "assess/results/p07m.json.gz": "b7bd41684a149976c4a6e81082dd07d5a332e765b661d656a326aa48cc21b7ea",
+      "assess/results/p17-geometry.json.gz": "83d2b9018e772b6639f5a49ebeeb356d04f2a6016c1b7690e6a39af6d43e4237",
+      "assess/results/p17-temporal.json.gz": "965fc183f9d88812861d6680f437c6bbdbc16e0a9b6412097a6522474d07f1f4",
+      "assess/results/p17.json.gz": "0863edc349cd23fa677ae50f3c9674a65e2d9f3cc020153c13355d16d59682bb",
+      "engine/native_pixel.py": "7d7ee4e10115da4679c36ff21d4a0c5844d9879cf34a761e195bc14fbdbd6c0f",
+      "engine/p07m-live.json": "33f1563d141463337596374f3caeab39f8b53019bd656878991ac6a06a42b65e",
+      "engine/p07m-parity.json": "83c608aeb6e5b41d9b025032c2d0e0aef30f9c43048d7bce3b0c65770e61f46d",
+      "engine/p07m-win.zip": "cfc0d56ec73b511277d4aafe88c16018d86fb4bb9daa4e5837e8ee23c08be8d1",
+      "engine/p07m-windows.json": "6badd29a969e08f8e1ac7951329b6546e02711d0c2a5261b9571dca15de59b20",
+      "engine/p17-live.json": "de67e2bb43ec4e9a537476e79fab541a22523439183cc35d7327df4c85850795",
+      "engine/p17-parity.json": "ebec96733e03270154033d3dfbe38496b30824dd56a2b5db51f830625c4a36ac",
+      "engine/p17-win.zip": "00e6e9536f79b746715ada5cf1b38eca008097aa58e06d29e67f3a7c1b9441b2",
+      "engine/p17-windows.json": "560035c18dee9357985e43502b4c70fe93d5fe7c3850576db73e55f80673752f",
+      "engine/runner.py": "797d9cdd3f89ebed4dcd457b7a843a416ccff92aaa8e8e64e36fd998b3cbf611",
+      "engine/windows.py": "e20cac6e9337657c9ff34bce18ddda78cd3f86e5ffdaf578bfa71ec3b6cece0f",
+      "evidence/p07m.json": "9ae82c1b40c6ca94c13286b45ec34e23f4f99b27aefb536af33480dcdcb77b60",
+      "evidence/p17.json": "2672910d43cffb100ddcc52110574de38feb36254911891e5928b1e0812719db",
+      "ledger.py": "cace9588bffcda7ceb715427dc4a6d15a4163da79060e1f7164f0772073fc025",
+      "models/p07m.lnr": "e7f694da96ac23a230699f875fb716ba4e001dda86ac7e4b09e98695aba5605e",
+      "models/p17.lnr": "3b8da5b4f8059a6e1ecc0540f69656dd52842756b317dff556f1eb86985dfafb",
+      "pnet.py": "fe940802f33133aaf9835ebb01608762555a25e680e03e206df32bb9f6634971",
+      "research.py": "1fa12ada4e5cc3cae24cee9f61f7c03f2865d9c9099b55c372de5f63e7441aeb",
+      "screen/MASK.md": "74fefa46b2b075af3e730732cc95a8dc7ba3a4c92a94c6493ac7e63d60e9db84",
+      "screen/PLAN.md": "9a315575055a24a90d7fe180b2036c61f722a2e4444f5326a229f712c20ed754",
+      "screen/analyse.py": "89e5901d99a446f14489e727dc602a602fc6fae64a866b6c7faad3145412336b",
+      "screen/p07m.json.gz": "173c0f853d9e5f9e7970a7cba9e6540ac7f4209f4df83ca0544258683c57dcfd",
+      "screen/p17.json.gz": "7e3282ee28aa6a5b8f9c97473f3c45eed778addf9f921eb2c9802050da3904a8",
+      "screen/paired.py": "873ef29d298ea12460c0a5737ad5a6d420b95bedd61d35b3ebbfe1b9c16a9942",
+      "sealed.py": "8b8a4ebcd039c8b5540551ae2fc985e745aba53c4d667d00f50a868765192ccc",
+      "silver_pixel.py": "96d8b9bfa03d3ae83a4162b65c80e4305a4d05649812eb7bcd5d7ca5736ba085",
+      "verdict_pixel.py": "8ecd3fee20a56e4b0ad7a53699766e6bfdfda096a54f959eddf4ac3ac2c98117"
+    },
+    "name": "p07m",
+    "precision": "FP32",
+    "weights": "e7f694da96ac23a230699f875fb716ba4e001dda86ac7e4b09e98695aba5605e"
+  },
+  "thresholds": "a1a80f72decccabeadff049ae6bc609411d002d0ea266618981c46d2ab78f98f"
+}

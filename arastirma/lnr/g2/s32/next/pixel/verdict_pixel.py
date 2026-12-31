@@ -52,7 +52,10 @@ def game(name):
     must(p==d['meta']['models']['Y']==v['run']['model']==a['spec']['sha256']==v['spec']['sha256']==w['model'],'mixed game weights')
     must(v['spec']['settings']==a['spec']['settings'] and v['spec']['source']==a['spec']['source'],'mixed program')
     archive=HERE/'engine'/(name+'-win.zip')
-    must(sha(archive)==w['archive']==w['cross']['archive'],'source zip')
+    must(sha(archive)==w['archive'],'source zip')
+    if w['cross'] is not None:must(w['cross']['archive']==w['archive'],'cross zip')
+    from engine.test_evidence import check_game
+    check_game(v)
     with zipfile.ZipFile(archive) as z:
         must(z.read('selected.lnr')==path.read_bytes() and z.testzip() is None,'zip model')
     counts=v['summary']['counts']
@@ -86,11 +89,25 @@ def compute(name='p07m'):
     gates=dict(A=GOOD,B=b,C=c,D=d,E=e,F=dict(closer=NONE,appearance=NONE),G=g,H=h)
     passed=all(gates[k]==GOOD for k in 'ABCDEGH') and gates['F']['closer']==GOOD
     return dict(candidate=name,models=n,baseline=BASE,flags=flags,barriers=barriers,game=live,gates=gates,
-                last_preserved='r42',latest_live_package=name,best_verified=None,
+                last_preserved='r42',latest_live_package='p17',best_verified=None,
+                last_trained='p19-11',last_trained_sha=sha(HERE/'models/p19-11.lnr'),
                 playable_closer=passed,accepted=passed and gates['F']['appearance']==GOOD,accepted_candidate=None)
 
-def report():
+def all_results():
+    from ledger import report as render
+    must((HERE/'OLCUMLER.md').read_text()==render(),'stale display table')
     state=compute()
+    other=compute('p17')
+    state['alternate']=other
+    state['first_failure']='R42 ray2 global and moving MAE'
+    state['last_verified_delivery']=dict(name='r42',weights=sha(HERE.parent/'models/r42.lnr'),
+        zip=sha(HERE.parent/'delivery/r42-win-source.zip'))
+    state['diagnostic_preference']=dict(model='p07m',basis='paired light, material, motion and delivery coverage',
+                                        qualified=False)
+    return state
+
+def report():
+    state=all_results()
     manifest=read('candidate.json')
     lock=read('lock.json')
     must(manifest['weights']==state['game']['model'] and manifest['archive']==state['game']['archive'],'manifest')

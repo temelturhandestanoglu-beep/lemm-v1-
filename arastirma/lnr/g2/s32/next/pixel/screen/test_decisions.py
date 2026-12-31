@@ -8,7 +8,7 @@ HERE=Path(__file__).resolve().parent
 
 class Decisions(unittest.TestCase):
     def test_paired(self):
-        for name in ('p01','p06','p07m','p12','p13n'):
+        for name in ('p01','p06','p07m','p12','p13n','p17'):
             with self.subTest(name=name):
                 base=HERE/(name+'.json.gz')
                 model=acquire.ROOT/('s32/next/pixel/models/'+name+'.lnr')

@@ -1,0 +1,42 @@
+{
+  "model": "p19-07",
+  "sha256": "20c3aec219ca48842734c2c9759c25f9cc51f9dc9f66b252ac32efcec43dc2a4",
+  "task": "cff67740c8470b6efc8ae2f9f2bb27c2bca7b7648a38421a50deca712f2f984f",
+  "active": [
+    "stable",
+    "foreground",
+    "polished_metal",
+    "fabric",
+    "plant",
+    "skin",
+    "wet_stone"
+  ],
+  "errors": {
+    "stable": 0.0011493103423466287,
+    "foreground": 0.008154253915654767,
+    "wet_stone": 0.01473184226463258,
+    "dry_stone": 0.00930367847889927,
+    "brushed_metal": 0.004161846526295246,
+    "polished_metal": 0.02675042556154189,
+    "fabric": 0.018670150252755466,
+    "skin": 0.015206954256722005,
+    "hair": 0.010551399041163948,
+    "plant": 0.014593872475502504,
+    "wall": 0.0008039793991243445
+  },
+  "before": {
+    "stable": 0.0011522302664121547,
+    "foreground": 0.007516378366682828,
+    "wet_stone": 0.014421423614995281,
+    "dry_stone": 0.009085449950083589,
+    "brushed_metal": 0.0040133287186973655,
+    "polished_metal": 0.02619640492174699,
+    "fabric": 0.018428822079984017,
+    "skin": 0.014737336591611772,
+    "hair": 0.010017753653107385,
+    "plant": 0.014251965860009316,
+    "wall": 0.00041481244611849856
+  },
+  "status": "KALDI",
+  "accepted": false
+}
