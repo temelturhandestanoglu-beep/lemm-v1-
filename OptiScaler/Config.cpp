@@ -43,8 +43,8 @@ static inline bool isUInt(const std::string& str, uint32_t& value)
 
 static inline bool isFloat(const std::string& str, float& value)
 {
-    std::istringstream iss(str);
-    return (iss >> value) && iss.eof();
+    // The game can select different C and C++ numeric locales.
+    return PassStrengthIni::TryParse(str, value);
 }
 
 // Zero is an explicit choice for XeFG but means off (no key) for the Boiling Filter.
@@ -1428,7 +1428,7 @@ std::string GetFloatValue(std::optional<float> value)
     if (!value.has_value())
         return "auto";
 
-    return std::to_string(value.value());
+    return PassStrengthIni::Fixed(value.value());
 }
 
 std::string GetIntValue(std::optional<int> value)
@@ -1740,8 +1740,8 @@ bool Config::SaveIni()
 
     // Framerate
     {
-        ini.SetValue("Framerate", "FramerateLimit",
-                     GetFloatValue(Instance()->FramerateLimit.value_for_config()).c_str());
+        PassStrengthIni::SetValue("Framerate", "FramerateLimit", ini,
+                                  Instance()->FramerateLimit.value_as_chosen());
     }
 
     // Output Scaling
@@ -2062,7 +2062,7 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "LemmyGuardHalo", GetBoolValue(Instance()->LemmyGuardHalo.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "LemmyDither", GetBoolValue(Instance()->LemmyDither.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LemmyLookProfile", GetIntValue(Instance()->LemmyLookProfile.value_as_chosen()).c_str());
-        ini.SetValue("DlssNr", "LemmyLookStrength", GetFloatValue(Instance()->LemmyLookStrength.value_as_chosen()).c_str());
+        PassStrengthIni::SetValue("DlssNr", "LemmyLookStrength", ini, Instance()->LemmyLookStrength.value_as_chosen());
         ini.SetValue("DlssNr", "LemmyAutoPostDetail", GetBoolValue(Instance()->LemmyAutoPostDetail.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "LemmyDualHalo", GetBoolValue(Instance()->LemmyDualHalo.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "LemmySkinGuard", GetBoolValue(Instance()->LemmySkinGuard.value_as_chosen()).c_str());
@@ -2951,8 +2951,8 @@ std::optional<float> Config::readFloat(std::string section, std::string key)
 {
     auto value = readString(section, key);
 
-    if (value && section == "DlssNr" && PassStrengthIni::Applies(key))
-        return PassStrengthIni::Parse(*value);
+    if (value && section == "Framerate" && key == "FramerateLimit")
+        return PassStrengthIni::Parse(*value, true);
 
     try
     {

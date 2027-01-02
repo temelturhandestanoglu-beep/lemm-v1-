@@ -1,13 +1,18 @@
 {
  "added": {
-  "OptiScaler/PassStrengthIni.h": "aa9515088c53784a2fe31dad50892c5021eb5915"
+  "OptiScaler/PassStrengthIni.h": "bca8726ec945a14ac07379c8f7ea907163074dff"
  },
  "base": "63312fbb6eed0e4ce8f803119dc171c88f5ac9be",
  "changed": {
   "OptiScaler/Config.cpp": [
    "caf948b54f5489e140ce1392a1bfa2a0066168f3",
-   "c07cad14e65d76d863442b219c320e724ef9f0d6",
+   "99ff966a90cd8d4573a5be728ec506af519d6859",
    [
+    [
+     45,
+     47,
+     "    std::istringstream iss(str);\n    return (iss >> value) && iss.eof();\n"
+    ],
     [
      766,
      767,
@@ -17,6 +22,21 @@
      772,
      773,
      ""
+    ],
+    [
+     1430,
+     1431,
+     "    return std::to_string(value.value());\n"
+    ],
+    [
+     1742,
+     1744,
+     "        ini.SetValue(\"Framerate\", \"FramerateLimit\",\n                     GetFloatValue(Instance()->FramerateLimit.value_for_config()).c_str());\n"
+    ],
+    [
+     2064,
+     2065,
+     "        ini.SetValue(\"DlssNr\", \"LemmyLookStrength\", GetFloatValue(Instance()->LemmyLookStrength.value_as_chosen()).c_str());\n"
     ],
     [
      2144,
@@ -136,6 +156,27 @@
      194,
      195,
      "        if (!reasons) warn(f.combined ? \"#503 + Boiling\" : \"#503\");\n"
+    ]
+   ]
+  ],
+  "OptiScaler/menu/menu_common.cpp": [
+   "4a122b17383c05fcb2c7eed18494c7ccb9d861bb",
+   "e20233cf07472a472b92cde913575910f4685706",
+   [
+    [
+     9261,
+     9262,
+     "        if (ImGui::Button(\"Apply Limit\"))\n"
+    ],
+    [
+     9288,
+     9289,
+     "            float frameCap = std::round(10000.f / (1000.f / refreshRateF + margin)) / 10.f;\n"
+    ],
+    [
+     9297,
+     9298,
+     "            if (ImGui::Button(\"Set as FPS Limit\"))\n"
     ]
    ]
   ]
