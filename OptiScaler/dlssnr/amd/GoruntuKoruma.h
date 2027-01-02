@@ -158,7 +158,8 @@ float3 EdgeLine(int2 p,float3 f,float3 e,bool hdr){
  float light=hdr?Code(dot(Decode3(own,scale),luma),scale):dot(own,luma);
  own=own*min(1,allow/max(light,1e-6))+max(0.,allow-light);
  here=min(here,lerp(here,own,over/most));
- return hdr?Decode3(here,scale):here;
+ // A write to a half-float texture cuts the value off. Without this nudge a pixel back at the game's level would land one step below it.
+ return hdr?min(e,Decode3(here,scale)*(1.+1./8192.)):here;
 }
 // EDGELINE_END
 )"

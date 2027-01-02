@@ -60,6 +60,12 @@ def apply(exe, game, nr, hdr):
     return np.frombuffer(out, '<f4').reshape(h, w, 3)
 
 
+def stored(out):
+    """What a D3D12 card keeps of it in an RGBA16F texture: a write cuts the value off, it does not round it."""
+    half = out.astype('<f2')
+    return np.where(half.astype('f') > out, np.nextafter(half, np.float16(-np.inf)), half).astype('<f2')
+
+
 def scenes(exe):
     for hdr in (False, True):
         for name, game, nr in line.scenes():
@@ -79,7 +85,7 @@ def older(exe):
     def run(f, nr, mode):
         hdr = mode == halo210.FP16
         out = apply(exe, *(v.astype('f') / (1 if hdr else 255) for v in (f, nr)), hdr)
-        return out.astype('<f2').astype('f') if hdr else np.rint(out * 255)
+        return stored(out).astype('f') if hdr else np.rint(out * 255)
 
     def left(out, f, nr, mask):
         src = f[mask, :3].astype('f')
@@ -118,6 +124,12 @@ def older(exe):
         assert len(arcs) == 48 and np.mean(arcs) < .058
         print(f'mode {mode}: {kept} glints, wires and highlights untouched, {len(arcs)} arcs, {np.mean(arcs):.3f} of their added light left')
     for mode in (halo210.FP16, halo210.SDR):
+        for i in range(2):
+            f, nr = halo210.pair(mode, i == 1)
+            edge = nr.shape[1] - (3 if mode == halo210.FP16 else 0)  # The last three columns are padding the pass copies.
+            out = nr.astype('f').copy()
+            out[:, :edge, :3] = run(f[:, :edge], nr[:, :edge], mode)
+            halo210.judge(out, f, nr, mode, i)
         for wide in (False, True):
             for sky in (False, True):
                 f, nr, mask, protected = halo210.helmet(mode, wide, sky)

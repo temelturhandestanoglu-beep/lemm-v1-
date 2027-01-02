@@ -102,7 +102,8 @@ def reference(frame, answer, hdr):
     own = own * np.minimum(1, allow / np.maximum(light, 1e-6))[..., None] + np.maximum(0, allow - light)[..., None]
     out = np.minimum(here, here + (own - here) * (over / np.maximum(most, 1e-9))[..., None])
     # Below a quarter of an 8-bit step the pixel stays NR's, bit for bit.
-    return np.where((on & (over > 1 / 1024))[..., None], decode3(out) if hdr else out, answer)
+    # Linear light is written to half floats, which cut the value off: nudged so that the game's level stays the game's level.
+    return np.where((on & (over > 1 / 1024))[..., None], np.minimum(answer, decode3(out) * (1 + 1 / 8192)) if hdr else out, answer)
 
 
 def same(got, want, label, atol, rtol=0.):

@@ -99,6 +99,23 @@ def pixels(a, mode):
     return (r >> 4) | ((g >> 4) << 11) | ((b >> 5) << 22)
 
 
+def judge(out, f, nr, mode, i):
+    """One picture of pair(): also read by the CPU look at the rule (tests/lemmylevni2/outline223.py)."""
+    h, w = f.shape[:2]
+    y, x = h//2, w//2
+    assert np.isfinite(out).all()
+    np.testing.assert_array_equal(out[..., 3], nr[..., 3])
+    if mode != SDR:
+        np.testing.assert_array_equal(out[:, -4:], nr[:, -4:])
+    for region in [np.s_[y, x+3:3*w//4-3], np.s_[:, 3*w//4+3:-19], np.s_[y-2:y, :x-3],
+                   np.s_[y+1:y+3, :x-3]]:
+        np.testing.assert_allclose(out[region], nr[region], atol=1 if mode == SDR else 0, rtol=0)
+    line = np.s_[y, :x-3, :3]
+    frac = (out[line].astype('f') - f[line]) / (nr[line].astype('f') - f[line])
+    assert (frac >= 0).all() and (frac < .3).all(), (mode, i, frac.min(), frac.max())
+    assert np.ptp(frac, axis=1).max() < (.04 if mode == SDR else .01), 'unequal RGB retraction'
+
+
 def check(tmp, exe, mode):
     for i in range(3):
         f, nr = pair(mode, i == 1)
@@ -106,25 +123,14 @@ def check(tmp, exe, mode):
         pixels(f, mode).tofile(tmp / f'giris-{i:03d}.rgba')
         pixels(nr, mode).tofile(tmp / f'nr-{i:03d}.rgba')
     h, w = f.shape[:2]
-    y, x = h//2, w//2
     subprocess.run([exe, tmp, str(w), str(h), '3', '0', '0', '0', '0', str(mode)],
                    cwd=tmp, check=True, timeout=180)
     for i in range(3):
         f, nr = pair(mode, i == 1)
         out = np.fromfile(tmp / f'cikis-{i:03d}.f16', '<f2').reshape(h, w, 4)
-        assert np.isfinite(out).all()
         if mode == SDR:
             out = np.rint(out.astype('f') * 255)
-        np.testing.assert_array_equal(out[..., 3], nr[..., 3])
-        if mode != SDR:
-            np.testing.assert_array_equal(out[:, -4:], nr[:, -4:])
-        for region in [np.s_[y, x+3:3*w//4-3], np.s_[:, 3*w//4+3:-19], np.s_[y-2:y, :x-3],
-                       np.s_[y+1:y+3, :x-3]]:
-            np.testing.assert_allclose(out[region], nr[region], atol=1 if mode == SDR else 0, rtol=0)
-        line = np.s_[y, :x-3, :3]
-        frac = (out[line].astype('f') - f[line]) / (nr[line].astype('f') - f[line])
-        assert (frac >= 0).all() and (frac < .3).all(), (mode, i, frac.min(), frac.max())
-        assert np.ptp(frac, axis=1).max() < (.04 if mode == SDR else .01), 'unequal RGB retraction'
+        judge(out, f, nr, mode, i)
         if i == 0:
             first = out
         elif i == 2:
