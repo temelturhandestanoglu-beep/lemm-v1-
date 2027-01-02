@@ -9,6 +9,9 @@ task = '780a74201156f2295a0f7774d1ee16286f46c2bd'
 released = '9532cdcd5d791e10b106ff6b1c886a3a044bd35a'
 
 
+pinned = '63312fbb6eed0e4ce8f803119dc171c88f5ac9be'
+
+
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
@@ -57,11 +60,17 @@ def main():
     run('git','diff','--exit-code',released,old,'--',*frozen)
     run('git','diff','--exit-code',old,review,'--',*frozen)
     run('git','diff','--exit-code',review,task,'--',*frozen)
-    run('git','diff','--exit-code',old,'HEAD','--',*frozen,'OptiScaler/low_latency','OptiScaler/legacy_motion',
+    run('git','diff','--exit-code',old,pinned,'--','OptiScaler/low_latency')
+    timing = runpy.run_path('tests/lemmylevni2/timing_review217.py')
+    al2 = 'OptiScaler/low_latency/low_latency_tech/ll_antilag2.cpp'
+    changed = subprocess.check_output(['git','diff','--name-only',pinned,'HEAD','--','OptiScaler/low_latency'])
+    assert changed.decode().splitlines() == [al2]
+    restored = timing['undo'](al2, (root/al2).read_bytes(), timing['REVIEW_223'][al2])
+    assert restored == subprocess.check_output(['git','show',pinned+':'+al2])
+    run('git','diff','--exit-code',old,'HEAD','--',*frozen,'OptiScaler/legacy_motion',
         'OptiScaler/framegen/xefg','OptiScaler/misc/FrameLimit.cpp')
     # Restore only the four reviewed projection edits. Keep modes, file names and
     # all other FG inputs under the original byte-for-byte comparison.
-    timing = runpy.run_path('tests/lemmylevni2/timing_review217.py')
     def fg_tree(rev):
         return subprocess.check_output(['git', 'ls-tree', '-rz', rev, '--', 'OptiScaler/inputs/FG'])
     records = fg_tree('HEAD')
@@ -76,13 +85,13 @@ def main():
         assert restored == subprocess.check_output(['git', 'show', old + ':' + path]), path
         records = records.replace(entry, entry.replace(after.encode(), before.encode()))
     assert records == fg_tree(old), 'Unreviewed FG input change'
-    print('PASS 2.1.21 and d0cff78 RenoDX + fixture identity, unchanged latency and XeFG inputs after reversing 4 reviewed camera edits', flush=True)
+    print('PASS 2.1.21 and d0cff78 RenoDX + fixture identity, latency and XeFG restored after FG-01 and 4 camera edits', flush=True)
     # Use the exact same build flags and driver as the historical comparison. Keep its original RGB tests intact.
     shell = Path('tests/compare218.sh').read_text().split('if [[ ${1:-} == --compile-only ]]; then exit 0; fi')[0]
-    shell = one(shell,'for build in released tested candidate','for build in pre222 tested task candidate')
+    shell = one(shell,'for build in released tested candidate','for build in pre222 tested task release222 candidate')
     shell = one(shell,'470134b9f015f512f67a7b077c7961140f268a57',old)
     shell = one(shell,'5dba0cd57ce243dc2ac42d4a2297559881c7886e',review)
-    shell = one(shell, '        git archive', '        if [[ $build == task ]]; then rev=' + task + '; fi\n        git archive')
+    shell = one(shell, '        git archive', '        if [[ $build == task ]]; then rev=' + task + '; fi\n        if [[ $build == release222 ]]; then rev=' + pinned + '; fi\n        git archive')
     shell = one(shell,'tmp=$(mktemp -d)', 'tmp="$PAIR_ROOT"')
     shell = one(shell, 'trap \'rm -rf -- "$tmp"\' EXIT','')
     shell = one(shell, 'tests/sade217.cpp >', '"$tmp/stage.cpp" >')
@@ -101,7 +110,7 @@ def main():
         (tmp/'compare.inc').write_text(program)
         (tmp/'build.sh').write_text(shell)
         run('bash',str(tmp/'build.sh'),env={**os.environ,'PAIR_ROOT':folder})
-        for path, sha in [('pre222', old), ('tested', review), ('task', task)]:
+        for path, sha in [('pre222', old), ('tested', review), ('task', task), ('release222', pinned)]:
             compare((tmp/path/'Sade.bin').read_bytes(), (tmp/'candidate'/'Sade.bin').read_bytes(), 'Sade', sha)
 
 
