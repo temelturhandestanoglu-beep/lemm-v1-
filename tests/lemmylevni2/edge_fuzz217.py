@@ -1,10 +1,11 @@
-"""D3D12 WARP. One guard, 160 frames, every setting drawn anew: Sade's edge rule, the older halo filter, HUD guard, temporal
-smoothing, dither, tone and colour match, both legacy strengths, a changing active size, pauses, resets and guard-off gaps.
+"""D3D12 WARP. One guard, 160 frames, every setting drawn anew: the halo rule, HUD guard, temporal smoothing, dither, tone and
+colour match, both legacy strengths, a changing active size, pauses, resets and guard-off gaps.
 
   python tests/lemmylevni2/edge_fuzz217.py <GoruntuKoruma.h of e1430906>   (Windows, MSVC environment)
 
-With another method the previous package's bits come out in every frame. With Sade only pixels at an outline differ from the same
-run without the halo option, none is brighter, none sinks below its surroundings, and no value is invalid."""
+The earlier guard with today's rule in the place of its own (halo_rule223.py) gives the same bits in every frame. With the option on
+only pixels at an outline differ from the same run without it, none is brighter, none sinks below its surroundings, and no value is
+invalid."""
 from pathlib import Path
 import subprocess
 import sys
@@ -16,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from edge_line217 import LUMA
 from edge_mix217 import build
 from halo211 import warp
+from halo_rule223 import with_rule
 
 W, H, FRAMES = 208, 144, 160
 
@@ -26,11 +28,11 @@ def harness():
             ('            const UINT phase = i % 8;\n            UINT activeW = w, activeH = h;\n',
              '            const UINT phase = 0;\n            UINT activeW = w, activeH = h;\n            {\n'
              '                static std::ifstream plan(dir + "/plan.txt");\n'
-             '                int dither, temporal, halo, sade, act, again;\n                float strength;\n'
-             '                if (!(plan >> s.tone >> s.colour >> s.hud >> dither >> temporal >> halo >> sade >> strength >>\n'
+             '                int dither, temporal, halo, act, again;\n                float strength;\n'
+             '                if (!(plan >> s.tone >> s.colour >> s.hud >> dither >> temporal >> halo >> strength >>\n'
              '                      activeW >> activeH >> act >> again))\n                    return 45;\n'
              '                s.dither = dither != 0;\n                s.temporal = temporal != 0;\n                s.halo = halo != 0;\n'
-             '                cut = again != 0;\n                if (!own(s, sade != 0) || !match(s, strength, false))\n'
+             '                cut = again != 0;\n                if (!match(s, strength, false))\n'
              '                    return 46;\n                if (act == 1)\n                    guard.Idle();\n'
              '                if (act == 2)\n                    guard.Invalidate();\n                if (act == 3)\n                {\n'
              '                    const AmdPreSr::GoruntuKoruma::Settings blank {};\n'
@@ -80,9 +82,10 @@ def plan():
             pick = lambda p, *v: float(rng.choice(v)) if rng.random() < p else 0.
             legacy = rng.random() < .2
             keep = [pick(.9, .3, .6) if legacy else 0., pick(.9, .3, .6) if legacy else 0., pick(.5, .3, .7, 1.), int(rng.random() < .5),
-                    int(rng.random() < .5), int(rng.random() < .8), int(rng.random() < .7),
-                    0. if legacy else pick(.5, .4, 1.)]
-            if not any(keep[:5]) and not keep[7]:
+                    int(rng.random() < .5), int(rng.random() < .8)]
+            rng.random()       # drew Sade's own rule until 2.1.22; drawn still, so that the plan stays the one it was
+            keep.append(0. if legacy else pick(.5, .4, 1.))
+            if not any(keep[:5]) and not keep[6]:
                 keep[3] = 1    # something other than the halo option stays on, so that both runs have a picture
         if rng.random() < .12:
             size = (int(rng.integers(W // 2, W + 1)), int(rng.integers(H // 2, H + 1))) if rng.random() < .6 else (W, H)
@@ -93,17 +96,16 @@ def plan():
 def main(prior):
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
-        (tmp / 'prior.h').write_bytes(prior.read_bytes())
+        (tmp / 'prior.h').write_text(with_rule(prior.read_text(encoding='utf-8-sig')), encoding='utf-8')
         old, new = build(tmp, harness(), tmp / 'prior.h', 'old'), build(tmp, harness(), warp.AMD / 'GoruntuKoruma.h', 'new')
         seq, rows = frames(), plan()
         for i, (game, nr, _) in enumerate(seq):
             game.tofile(tmp / f'giris-{i:03d}.rgba')
             nr.tofile(tmp / f'nr-{i:03d}.rgba')
 
-        def run(exe, halo, sade):
-            """halo and sade: on or off for the whole run, or None: as drawn for each frame."""
-            text = [' '.join(str(v) for v in [*r[:5], *(int(v) if h is None else h for v, h in zip(r[5:7], (halo, sade))), *r[7:]])
-                    for r in rows]
+        def run(exe, halo):
+            """halo: on or off for the whole run, or None: as drawn for each frame."""
+            text = [' '.join(str(v) for v in [*r[:5], r[5] if halo is None else halo, *r[6:]]) for r in rows]
             (tmp / 'plan.txt').write_text('\n'.join(text) + '\n', encoding='ascii')
             for i in range(FRAMES):
                 (tmp / f'cikis-{i:03d}.f16').unlink(missing_ok=True)
@@ -111,14 +113,15 @@ def main(prior):
                            stdout=subprocess.DEVNULL)
             return np.stack([np.fromfile(tmp / f'cikis-{i:03d}.f16', '<u2').reshape(H, W, 4) for i in range(FRAMES)])
 
-        for halo in (0, 1, None):
-            np.testing.assert_array_equal(run(old, halo, 0), run(new, halo, 0), err_msg=f'halo {halo}')
-        # Switched on and off, and from the older filter to Sade's rule, at any frame.
+        seen = {halo: run(new, halo) for halo in (0, 1, None)}
+        for halo, out in seen.items():
+            np.testing.assert_array_equal(run(old, halo), out, err_msg=f'halo {halo}')
+        # None: switched on and off at any frame.
         live = np.zeros((FRAMES, H, W), bool)
         for i, r in enumerate(rows):
-            live[i, :r[9], :r[8]] = True
-        assert np.isfinite(run(new, None, None).view('<f2')[live]).all(), 'invalid value'
-        off, on = run(new, 0, 0), run(new, 1, 1)
+            live[i, :r[8], :r[7]] = True
+        assert np.isfinite(seen[None].view('<f2')[live]).all(), 'invalid value'
+        off, on = seen[0], seen[1]
         changed, worst = 0, 0.
         history = np.zeros((H, W), bool)
         for i, (_, _, d) in enumerate(seq):
@@ -135,14 +138,14 @@ def main(prior):
             assert (q <= p + (4.6 if rows[i][4] else 1.01))[near].all(), (i, 'brighter', (q - p)[near].max())
             least = np.minimum.reduce([np.roll(p, (j, k), (0, 1)) for j in range(-2, 3) for k in range(-2, 3)])
             inner = np.zeros((H, W), bool)
-            inner[3:rows[i][9] - 3, 3:rows[i][8] - 3] = True
+            inner[3:rows[i][8] - 3, 3:rows[i][7] - 3] = True
             worst = max(worst, float((least - q)[inner & band].max()))
             changed += int((np.abs(p - q)[live[i]] > 2).sum())
         print(f'edge_fuzz217: {changed} pixels changed by more than 2 codes in {FRAMES} frames, darkest below surroundings '
               f'{worst:.2f} codes', flush=True)
         assert changed > 5000 and worst <= 5.
-        print(f'PASS edge_fuzz217: {FRAMES} frames of random settings, sizes, pauses and resets; other methods bit-identical to the '
-              'previous package', flush=True)
+        print(f'PASS edge_fuzz217: {FRAMES} frames of random settings, sizes, pauses and resets; everything but the rule bit-identical '
+              'to the earlier guard', flush=True)
 
 
 if __name__ == '__main__':

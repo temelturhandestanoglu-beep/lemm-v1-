@@ -1,11 +1,12 @@
-"""D3D12 WARP. Sade's edge rule beside every other correction of the guard, against the previous test package.
+"""D3D12 WARP. The halo rule beside every other correction of the guard, against a frozen earlier guard.
 
   python tests/lemmylevni2/edge_mix217.py <GoruntuKoruma.h of e1430906>   (Windows, MSVC environment)
 
-1. The option off, or on with another method: every output bit of the previous package, with the HUD guard, temporal smoothing,
-   dither, the tone and colour match and both legacy strengths, alone and together, on 8-bit frames and on pre-SR float surfaces.
-2. The option on with Sade, together with the same corrections: only pixels at the outline change, none gets brighter, none sinks
-   below its surroundings, still frames do not flicker more, the line goes."""
+1. The earlier guard with today's rule in the place of its own (halo_rule223.py), the option off and on: every output bit is the same,
+   with the HUD guard, temporal smoothing, dither, the tone and colour match and both legacy strengths, alone and together, on 8-bit
+   frames and on pre-SR float surfaces. So nothing but the rule itself has changed.
+2. The option on, together with the same corrections: only pixels at the outline change, none gets brighter, none sinks below its
+   surroundings, still frames do not flicker more, the line goes."""
 from pathlib import Path
 import subprocess
 import sys
@@ -16,9 +17,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from edge_line217 import LUMA
 from halo211 import ref, warp
+from halo_rule223 import with_rule
 
 W, H, FRAMES = 256, 160, 9
-TEMPORAL, HALO, SADE = 2, 8, 262144
+TEMPORAL, HALO = 2, 8
 # name: tone, colour, hud, dither, temporal, match
 MIX = {'alone': (0, 0, 0, 0, 0, 0), 'hud': (0, 0, .45, 0, 0, 0), 'hud full + temporal': (0, 0, 1, 0, 1, 0),
        'dither': (0, 0, 0, 1, 0, 0), 'temporal': (0, 0, 0, 0, 1, 0), 'match': (0, 0, 0, 0, 0, 1),
@@ -81,7 +83,7 @@ def main(prior):
     source = (warp.ROOT / 'tests/goruntu_koruma_warp.cpp').read_text(encoding='utf-8-sig')
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
-        (tmp / 'prior.h').write_bytes(prior.read_bytes())
+        (tmp / 'prior.h').write_text(with_rule(prior.read_text(encoding='utf-8-sig')), encoding='utf-8')
         old, new = build(tmp, source, tmp / 'prior.h', 'old'), build(tmp, source, warp.AMD / 'GoruntuKoruma.h', 'new')
         same = 0
         for seed in range(2):
@@ -95,7 +97,7 @@ def main(prior):
                     if not halo and not any(mix):
                         continue  # nothing is on: the guard hands NR's picture back untouched
                     a, b = run(tmp, old, FRAMES, mix, halo), run(tmp, new, FRAMES, mix, halo)
-                    np.testing.assert_array_equal(a, b, err_msg=f'{name}, halo {halo}: not the previous package')
+                    np.testing.assert_array_equal(a, b, err_msg=f'{name}, halo {halo}: not the earlier guard')
                     same += a.size
                     if not halo:
                         off = b
@@ -103,7 +105,7 @@ def main(prior):
                     off = np.ones_like(a)
                     for i, (_, nr, _) in enumerate(seq):
                         off[i] = (nr.astype('f') / 255).astype('<f2').view('<u2')
-                on = run(tmp, new, FRAMES, mix, HALO | SADE)
+                on = b
                 np.testing.assert_array_equal(on[..., 3], off[..., 3])
                 worst, lines, flicker = 0., [], []
                 for i, (_, _, d) in enumerate(seq):
@@ -133,7 +135,7 @@ def main(prior):
                 assert len(lines) >= 4 and (after <= .4 * before).all(), (name, lines)
                 assert worst <= 1.6, (name, worst)
                 assert f[1] <= f[0] * 1.03 + .05, (name, f)
-        # The pre-SR surface path, float textures: the older filter's bits do not move either.
+        # The pre-SR surface path, float textures.
         source = ref.harness().replace('#define LEMMY_GUARD_DXBC 1\n#define LEMMY_VERIFY_GUARD_DXBC 1\n', '')
         old, new = build(tmp, source, tmp / 'prior.h', 'oldf'), build(tmp, source, warp.AMD / 'GoruntuKoruma.h', 'newf')
         for mode in (ref.FP16, ref.R11):
@@ -144,7 +146,8 @@ def main(prior):
             x, y = (run(tmp, e, 3, MIX['alone'], mode, size) for e in (old, new))
             np.testing.assert_array_equal(x, y, err_msg=f'surface {mode}')
             same += x.size
-        print(f'PASS edge_mix217: {same} output values equal to the previous package; Sade\'s rule with {len(MIX)} settings', flush=True)
+        print(f'PASS edge_mix217: {same} output values equal to the earlier guard with the same rule; the rule with {len(MIX)} settings',
+              flush=True)
 
 
 if __name__ == '__main__':

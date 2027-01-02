@@ -68,6 +68,12 @@ jobs:
           SANITIZE=1 python3 -IB tests/lemmylevni2/bridge221.py
           python3 -IB tests/lemmylevni2/fg221.py
           python3 -IB tools/karsilastir221.py --self-test
+      - name: 2.1.23 the halo rule's own shader text on the CPU, with the limits of the older halo tests
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/numpy"
+          "$RUNNER_TEMP/numpy/bin/python" -m pip install --disable-pip-version-check -q numpy==2.3.5
+          "$RUNNER_TEMP/numpy/bin/python" -IB tests/lemmylevni2/outline223.py
       - name: 2.1.22 DX9 early trial across the speed floor
         run: |
           set -euo pipefail

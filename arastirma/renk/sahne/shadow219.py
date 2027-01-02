@@ -1,4 +1,6 @@
-"""Compare two actual WARP image guards on controlled dark SDR lifts/crushes and moving detail."""
+"""Compare two actual WARP image guards on controlled dark SDR lifts/crushes and moving detail.
+
+The earlier guard is read with today's halo rule in the place of its own (tests/lemmylevni2/halo_rule223.py)."""
 from pathlib import Path
 import subprocess
 import sys
@@ -8,6 +10,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import warp
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'tests/lemmylevni2'))
+from halo_rule223 import with_rule
 
 W, H, N = 320, 180, 24
 BLACK, LIGHT = warp.BLACK, warp.LIGHT
@@ -88,7 +92,9 @@ def main(header):
             frame.tofile(tmp / f'giris-{i:03d}.rgba')
             answer.tofile(tmp / f'nr-{i:03d}.rgba')
         # Both headers implement the existing scene options, unlike the 2.1.3 regression baseline.
-        before = warp.compile_test(tmp, False, header).rename(tmp / 'v218.exe')
+        earlier = tmp / 'earlier.h'
+        earlier.write_text(with_rule(header.read_text(encoding='utf-8-sig')), encoding='utf-8')
+        before = warp.compile_test(tmp, False, earlier).rename(tmp / 'v218.exe')
         after = warp.compile_test(tmp, False)
 
         def run(which, mode):

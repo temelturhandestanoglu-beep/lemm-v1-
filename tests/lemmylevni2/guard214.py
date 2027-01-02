@@ -13,6 +13,8 @@ contents before an invalidated frame: 2.1.13's share follows it, 2.1.14's does n
 (partial 16x16 blocks), 1920x1080, 2560x1440 and 3840x2160. The D3D12 debug layer validates every submission when it
 is available (WARP214_AGILITY_DIR: a folder with D3D12Core.dll and d3d12SDKLayers.dll, placed beside the test).
 WARP time is software time on the CPU, printed for the large sizes only; it is not a GPU measurement.
+2.1.23 has another halo rule: 2.1.13 is read with that rule in the place of its own (halo_rule223.py), so the cases with the halo
+option still compare everything else bit for bit.
 
   python tests/lemmylevni2/guard214.py [<2.1.13 GoruntuKoruma.h>]   (Windows, MSVC environment)
 """
@@ -22,6 +24,9 @@ import os
 import shutil
 import subprocess
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from halo_rule223 import with_rule  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 AMD = ROOT / 'OptiScaler/dlssnr/amd'
@@ -72,7 +77,7 @@ def main():
             prior = subprocess.check_output(['git', 'show', BASE + ':OptiScaler/dlssnr/amd/GoruntuKoruma.h'],
                                             cwd=ROOT).decode('utf-8-sig')
         current = (AMD / 'GoruntuKoruma.h').read_text(encoding='utf-8-sig')
-        (tmp / 'guard_before.h').write_text(namespaced(prior, 'Guard213'), encoding='utf-8')
+        (tmp / 'guard_before.h').write_text(namespaced(with_rule(prior), 'Guard213'), encoding='utf-8')
         (tmp / 'guard_after.h').write_text(namespaced(current, 'Guard214'), encoding='utf-8')
         exe = tmp / 'guard214_warp.exe'
         subprocess.run(['cl', '/nologo', '/std:c++20', '/O2', '/EHsc', '/MT', '/utf-8', '/DNOMINMAX', '/I' + str(tmp),

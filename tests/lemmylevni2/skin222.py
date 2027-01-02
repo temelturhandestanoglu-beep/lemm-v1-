@@ -60,7 +60,7 @@ int main() {
             assert(Summary(cfg,{},true,100,[&](int model,int){ assert(model==2);return reason; })==reason);
             Fill(cfg,after);
             assert(!std::memcmp(&before,&after,sizeof(before)));
-            assert(SadeRuns(cfg) && after.reno_fast_strength==2.f && after.reno_skin_structure==.63f);
+            assert(after.reno_passes_mode==1u && after.reno_fast_sade==3u && after.reno_fast_strength==2.f && after.reno_skin_structure==.63f);
             assert(cfg.MochizukiPreprocessBias.value_or_default()==-.25f && cfg.MochizukiPreprocessExposure.value_or_default()==2);
             assert(cfg.NrPersonStrength.value_or_default()==.8f && cfg.NrPersonDetailGain.value_or_default()==.72f);
             cfg.Save();

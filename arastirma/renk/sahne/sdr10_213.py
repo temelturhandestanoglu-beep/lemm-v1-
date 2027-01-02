@@ -149,7 +149,6 @@ void Test() {
         assert(admitted == (!ten || valid));
         assert(warning == (pause && requested));
         assert(s.halo == (!pause && c.LemmyGuardHalo.v));
-        assert(s.sade == (!pause && (mask & 2) && interleaved));
         assert(s.hud == (!pause ? c.LemmyHudGuard.v : 0.f));
         assert(s.temporal == (!pause && !ten && c.LemmyGuardTemporal.v));
         assert(s.lateReference == late);
@@ -185,49 +184,27 @@ void Test() {
             assert(s.adaptiveBlack == scene && s.lightColour == scene);
         }
     }
-    // Sade's own edge rule: only with the option on, and only while Sade really composes the passes.
-    // Bit 2 is the obsolete Sade flag. Both values must give the same answer. The engine
-    // clamps a manually entered mode 2 to the same pair as mode 1 (FillMochizukiControls).
-    enum class Method { Real, Sade, Extrapolation };
-    constexpr Method byProfile[3][2] = {
-        {Method::Real, Method::Real},
-        {Method::Sade, Method::Extrapolation},
-        {Method::Sade, Method::Extrapolation}
-    };
-    for (int m = 0; m < 32; ++m) for (unsigned passes : {0u, 1u, 2u}) for (bool mayLag : {false, true}) {
+    // One halo rule: only the option and a possibly delayed answer decide, never the pass setting, the method or an obsolete flag.
+    for (int m = 0; m < 32; ++m) for (unsigned passes : {0u, 1u, 2u}) for (unsigned variant : {0u, 1u, 2u, 3u, 4u})
+    for (bool mayLag : {false, true}) {
         Config c;
         c.LemmyGuardHalo.v = (m & 1) != 0;
         c.MochizukiRenoFastSade.v = (m & 2) != 0;
         c.MochizukiRenoFastUseExtrapolation.v = (m & 4) != 0;
         c.LemmyHudGuard.v = (m & 8) ? .45f : 0.f;
         c.MochizukiRenoPassesMode.v = passes;
+        c.MochizukiRenoFastVariant.v = variant;
         const auto f = (m & 16) ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
         bool warning = false;
         Settings s;
         assert(Select(s, f, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c, &warning, false, true, mayLag));
         assert(s.halo == (!mayLag && (m & 1)));
-        const auto method = byProfile[passes][(m & 4) != 0];
-        assert(s.sade == (!mayLag && (m & 1) && method == Method::Sade));
         ++checked;
-        for (unsigned variant : {1u, 2u, 3u, 4u}) {
-            c.MochizukiRenoFastVariant.v = variant;
-            Settings restored;
-            assert(Select(restored, f, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, false, 0, &c, &warning, false, true, mayLag));
-            assert(restored.halo == s.halo && !restored.sade);
-            ++checked;
-        }
     }
     std::printf("PASS: %u SDR / Frame Reuse selection and delayed-warning cases\n", checked);
 }
 }
 """
-
-
-def rule():
-    # The CPU build has no D3D12 header: the product's own SadeRuns, cut out of the guard.
-    guard = (AMD / 'GoruntuKoruma.h').read_text(encoding='utf-8-sig')
-    start = guard.index('    template <class Options> static bool SadeRuns(')
-    return 'namespace AmdPreSr { struct GoruntuKoruma {\n' + guard[start:guard.index('\n    }', start) + 6] + '\n}; }\n'
 
 
 def harness():
@@ -368,7 +345,7 @@ using DXGI_FORMAT = int;
 enum { DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM,
        DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020,
        DXGI_COLOR_SPACE_RGB_STUDIO_G22_NONE_P709 };
-""" + rule() + gate() + '\nint main() { Admission213::Test(); }'
+""" + gate() + '\nint main() { Admission213::Test(); }'
             subprocess.run(['g++','-std=c++20','-Wall','-Wextra','-Werror','-I'+str(AMD),'-x','c++','-',
                             '-o',work/'gate'],input=code,text=True,check=True)
             subprocess.run([work/'gate'],check=True)

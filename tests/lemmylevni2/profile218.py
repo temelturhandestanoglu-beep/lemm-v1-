@@ -1,4 +1,4 @@
-"""Real SimpleIni, Config, pass picker, ABI controls and halo gate. Includes old and hand-edited profiles."""
+"""Real SimpleIni, Config, pass picker and ABI controls. Includes old and hand-edited profiles."""
 from pathlib import Path
 import argparse
 import re
@@ -13,7 +13,6 @@ backend = opti / 'dlssnr/backend'
 config = (opti / 'Config.cpp').read_text(encoding='utf-8-sig')
 header = (opti / 'Config.h').read_text(encoding='utf-8-sig')
 host = (backend / 'MochizukiBackend.cpp').read_text(encoding='utf-8-sig')
-guard = (opti / 'dlssnr/amd/GoruntuKoruma.h').read_text(encoding='utf-8-sig')
 menu = (opti / 'dlssnr/DlssNr_Menu.cpp').read_text(encoding='utf-8-sig')
 
 
@@ -48,7 +47,6 @@ src = '\n'.join((
     section(host, 'float MzSetting(', '// What mochizuki takes with each frame'),
     'void Fill(const Config& cfg, MochizukiNrControls& c) {',
     section(host[host.index('void FillMochizukiControls('):], '#define MZR_F', '// The live mochizuki session'),
-    section(guard, 'template <class Options> static bool SadeRuns', '// Separate instance from Present.'),
     'namespace ImGui { bool Combo(const char*,int*,const char*) { return false; } }',
     'void HelpMarker(const char*) {}',
     function(menu, 'static int PassMode217('),
@@ -92,7 +90,6 @@ int main() {
             assert(cfg.MochizukiRenoFastStrength.value_or_default()==strength);
             assert(controls.reno_fast_sade==(expected==1 ? 3u : 0u));
             if (fast) assert(controls.reno_fast_method==(expected==1 ? 4u : 0u));
-            assert(SadeRuns(cfg)==(expected==1));
             assert(initial==snapshot());
             if (!round) {
                 cfg.Save();
@@ -131,7 +128,6 @@ int main() {
             Config cfg;
             cfg.Load();
             assert(PassMode217(&cfg)==int(mode));
-            assert(SadeRuns(cfg)==(mode==1));
             MochizukiNrControls c{};
             Fill(cfg,c);
             assert(c.reno_passes_mode==unsigned(fast));
@@ -155,7 +151,7 @@ int main() {
     }
     assert(restored==420);
     std::cout<<"PASS "<<restored<<" additional Fast profile round trips\n";
-    std::cout<<"PASS "<<count<<" SimpleIni profiles and explicit save/reload cycles, picker, ABI and halo rule\n";
+    std::cout<<"PASS "<<count<<" SimpleIni profiles and explicit save/reload cycles, picker and ABI\n";
 }
 """
 

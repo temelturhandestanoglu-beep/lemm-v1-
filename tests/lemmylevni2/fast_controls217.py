@@ -23,10 +23,11 @@ assert "prepare_fast(abandon, styled, fast || replacing)" in runtime
 options = (backend / "mochizuki_runtime/MochizukiRenoOptions.inc").read_text()
 assert "RDX_U(reno_fast_sade, fast_sade, 0u, 0, 3)" in options and "out.reno.field = std::clamp(c.member, uint32_t(low), uint32_t(high));" in runtime
 guard = (backend.parent / 'amd/GoruntuKoruma.h').read_text()
-predicate = guard[guard.index('template <class Options> static bool SadeRuns'):guard.index('// Separate instance from Present.')]
-assert "guard.sade = guard.halo && mochizuki && AmdPreSr::GoruntuKoruma::SadeRuns(cfg);" in present
-assert 'AmdPreSr::GoruntuKoruma::SadeRuns(cfg)' in (backend.parent / 'amd/AmdBridge.cpp').read_text()
-assert 's.halo && s.sade ? 2048u : 0u' in guard and '(sade ? 2u : 0u)' in guard
+bridge = (backend.parent / 'amd/AmdBridge.cpp').read_text()
+# One halo rule: the option alone turns it on, whatever composes the passes.
+assert guard.count('EdgeLine(int2(id.xy)') == 2 and 'ReduceHalo' not in guard and 'SadeRuns' not in guard + present + bridge
+assert 'guard.halo = sdr && cfg.LemmyGuardHalo.value_or_default();' in present
+assert 'if (replacement && mochizuki && cfg.LemmyGuardHalo.value_or_default() && !edgeGuardFailed)' in bridge
 config = (root/'OptiScaler/Config.cpp').read_text()
 start = config.index('#define MZR_F', config.index('MochizukiPreprocessInverse.set_from_config'))
 load = config[start:config.index('#undef MZR_B', start)+len('#undef MZR_B')].replace('dlssnr/backend/', '')
@@ -47,7 +48,6 @@ template<class T> struct Option {
     template<class U> void set_from_config(std::optional<U> x) { if(x) v=T(*x); }
 };
 using Profile = std::map<std::string,float>;
-""" + predicate + r"""
 struct Config {
 #define MZR_F(name, def, lo, hi, group, label, member, help) Option<float> name{def};
 #define MZR_U(name, def, lo, hi, group, label, member, help) Option<uint32_t> name{def};
@@ -79,7 +79,7 @@ int main() {
         assert((written >= 376)==(n >= 376));
         if (n>=364 && n<368) assert(written==364);
     }
-    // Compile the production Config table, host mapping and edge rule together. Missing keys, old versions, an
+    // Compile the production Config table and host mapping together. Missing keys, old versions, an
     // old FastMethod without an explicit choice, and even conflicting manual edits must all pick one method.
     static_assert(offsetof(MochizukiNrControls,reno_fast_sade)==620 && sizeof(MochizukiNrControls)==624);
     unsigned checked = 0;
@@ -106,7 +106,6 @@ int main() {
         assert(!std::memcmp(&expected,&c,sizeof c));
         const bool sade=mode==1 && extrap!=1;
         assert(c.reno_passes_mode==unsigned(mode==1) && c.reno_fast_sade==(sade ? 3u : 0u));
-        assert(SadeRuns(cfg)==sade);
         assert(cfg.MochizukiRenoFastStrength.v==strength && c.reno_fast_strength==(mode==1 ? strength : 2.f));
         if (sade) assert(c.reno_fast_method==4 && c.reno_fast_interleaved_preset==2 && c.reno_fast_interleaved_passes==2);
         if (mode==1 && !sade) assert(!c.reno_fast_method && c.reno_fast_passes_0==strength && !c.reno_frame_reuse);
@@ -121,7 +120,6 @@ int main() {
         MochizukiNrControls c{};
         fill(cfg,c);
         assert(c.reno_passes_mode==1u && c.reno_fast_sade==(extrap ? 0u : 3u));
-        assert(SadeRuns(cfg)==!extrap);
     }
     // Only a new explicit opt-in may override the pair, never a historic Fast method.
     for (unsigned saved : {0u,1u,2u,3u,4u,5u,99u}) {
@@ -196,6 +194,6 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['g++', '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-I', backend,
                     '-x', 'c++', '-', '-o', exe], input=code, text=True, check=True)
     subprocess.run([exe], check=True)
-print("PASS 7560 saved profiles and halo routes, 2240 real/Fast/real round trips, 67200 strength edits, 63 explicit extrapolation round trips, 616-byte prefix and 4097 info sizes")
+print("PASS 7560 saved profiles, one halo rule for every method, 2240 real/Fast/real round trips, 67200 strength edits, 63 explicit extrapolation round trips, 616-byte prefix and 4097 info sizes")
 
 subprocess.run(['python3', '-I', '-B', Path(__file__).with_name('stage217.py')], check=True)

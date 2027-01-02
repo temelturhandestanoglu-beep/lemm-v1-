@@ -27,7 +27,7 @@ Mevcut Sade 2,00 görünümünü korumak için kendi ağ ve geçiş seçiminizi 
 | Ayar | Etkisi |
 |---|---|
 | Dengeli Sinema ve Full N | Dengeli Sinema kontrast değişimini yumuşatır. Full N renk ve doku katkısını artırır. Profil gücü yalnız seçili profile uygulanır. |
-| Hale koruması | Açık veya kapalı. NR’nin koyu dış hatlar boyunca eklediği ince ışık çizgisini geri alır. 2.1.22’nin **Çift taraflı** seçeneği kaldırıldı: haleyi azaltmıyor, açık renkli duvarlara ışık ekliyordu. Onu kullanan profillerde Hale koruması açık gelir. |
+| Hale koruması | Açık veya kapalı. NR’nin koyu dış hatlar boyunca eklediği ince ışık çizgisini geri alır. Oyunun kendi ışığı, NR’nin yüzeylerin içindeki ışığı ve çok ince nesneler kalır. Gerçek aşamalarda, Sade’de ve Ekstrapolasyon’da aynı kural çalışır. 2.1.22’nin **Çift taraflı** seçeneği kaldırıldı: haleyi azaltmıyor, açık renkli duvarlara ışık ekliyordu. Onu kullanan profillerde Hale koruması açık gelir. |
 | Ten ve parlaklık koruması | Modelin ten maskesini kullanır. Sonraki kareleri de etkileyebilir. |
 | Yükseltme sonrası otomatik ayrıntı | İşlem noktasını yükseltme sonrası seçip kaydedin ve oyunu yeniden başlatın. Ayrıntı kararlılığı Otomatik olmalı. Geçerli hareket verisi gerekir. Yükseltmesiz 32 bit son görüntü yolunda çalışmaz. |
 
