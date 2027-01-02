@@ -101,7 +101,8 @@ def reference(frame, answer, hdr):
     light = code(decode3(own) @ LUMA) if hdr else own @ LUMA
     own = own * np.minimum(1, allow / np.maximum(light, 1e-6))[..., None] + np.maximum(0, allow - light)[..., None]
     out = np.minimum(here, here + (own - here) * (over / np.maximum(most, 1e-9))[..., None])
-    return np.where((on & (over > 0))[..., None], decode3(out) if hdr else out, answer)
+    # Below a quarter of an 8-bit step the pixel stays NR's, bit for bit.
+    return np.where((on & (over > 1 / 1024))[..., None], decode3(out) if hdr else out, answer)
 
 
 def same(got, want, label, atol, rtol=0.):

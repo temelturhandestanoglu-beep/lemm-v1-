@@ -146,7 +146,7 @@
   ],
   "OptiScaler/dlssnr/amd/GoruntuKoruma.h": [
    "4e5d2cac4de5d75e9df5d1c42c78038affe340c8",
-   "a2b7153a00a0024bca15d02b685ea39141ecefa0",
+   "ef4ae4c65325d20511f34e2a4a9a64fcf8bae13f",
    [
     [
      55,
@@ -195,52 +195,47 @@
     ],
     [
      103,
-     149,
-     " [unroll]for(k=0;k<8;++k)far+=abs(s[k]-s[(k+1)&7]);\n gb/=wb;zb/=wb;\n float whole=(1-smoothstep(2.25,3.,near))*(1-smoothstep(2.4,3.4,far))*smoothstep(20./255.,32./255.,gap)*smoothstep(.5,1.5,wb);\n float over=whole*max(0.,z-zb-max(0.,y-gb)-2./255.);\n"
+     161,
+     " [unroll]for(k=0;k<8;++k)far+=abs(s[k]-s[(k+1)&7]);\n gb/=wb;zb/=wb;\n float whole=(1-smoothstep(2.25,3.,near))*(1-smoothstep(2.4,3.4,far))*smoothstep(20./255.,32./255.,gap)*smoothstep(.5,1.5,wb);\n float over=whole*max(0.,z-zb-max(0.,y-gb)-2./255.);\n // An infinite highlight stays as it is: scaling it to zero would make an invalid pixel for the upscaler.\n [branch]if(!(over>0&&over<1e30))return e;\n // Only a line is taken back: not below the brightest 3x3 patch of NR's picture this pixel belongs to (an opening).\n // Light wider than two pixels stays as NR made it, and a pixel does not sink below its surroundings. Few pixels come here.\n float v[25];\n [unroll]for(k=0;k<25;++k)v[k]=Code(dot(answer.Load(int3(clamp(p+int2(k%5-2,k/5-2),0,int2(w-1,h-1)),0)).rgb,luma),scale);\n float least=0;\n [unroll]for(k=0;k<9;++k){int o=k%3+5*(k/3);\n  least=max(least,min(min(min(v[o],v[o+1]),min(v[o+2],v[o+5])),min(min(v[o+6],v[o+7]),min(v[o+10],min(v[o+11],v[o+12])))));}\n float keep=saturate(max(z-over,least)/max(z,1e-5));\n return e*(hdr?pow(keep,2.2):keep);\n"
     ],
     [
-     151,
-     160,
-     " // Only a line is taken back: not below the brightest 3x3 patch of NR's picture this pixel belongs to (an opening).\n // Light wider than two pixels stays as NR made it, and a pixel does not sink below its surroundings. Few pixels come here.\n float v[25];\n [unroll]for(k=0;k<25;++k)v[k]=Code(dot(answer.Load(int3(clamp(p+int2(k%5-2,k/5-2),0,int2(w-1,h-1)),0)).rgb,luma),scale);\n float least=0;\n [unroll]for(k=0;k<9;++k){int o=k%3+5*(k/3);\n  least=max(least,min(min(min(v[o],v[o+1]),min(v[o+2],v[o+5])),min(min(v[o+6],v[o+7]),min(v[o+10],min(v[o+11],v[o+12])))));}\n float keep=saturate(max(z-over,least)/max(z,1e-5));\n return e*(hdr?pow(keep,2.2):keep);\n"
-    ],
-    [
-     168,
      169,
+     170,
      " if(id.x<w&&id.y<h){\n  float3 f=frame.Load(int3(id.xy,0)).rgb;\n  [branch]if(flags&2)a.rgb=EdgeLine(int2(id.xy),f,a.rgb,(flags&1)!=0);\n  else a.rgb=ReduceHalo(int2(id.xy),f,a.rgb,(flags&1)!=0);\n }\n"
     ],
     [
-     344,
-     346,
+     345,
+     347,
      " // SDR edge halos only. Shadow correction uses the scene-aware path below.\n // Sade: judged on NR's own answer, as its neighbours are, and applied to what the steps above made of it. Not on the HUD.\n [branch]if(flags&2048){\n  const float3 luma=float3(.2126,.7152,.0722);\n  float before=dot(a.rgb,luma),after=dot(EdgeLine(int2(id.xy),f,a.rgb,false),luma);\n  e*=lerp(after/max(before,1e-4),1,hudMix);\n }\n else if(flags&128){\n  float3 luma=float3(.2126,.7152,.0722);\n  float y=dot(f,luma),z=dot(e,luma);\n  // Measure the source range without flattening dark texture.\n  float lo=y,hi=y;\n  [unroll]for(int j=-2;j<=2;++j)[unroll]for(int i=-2;i<=2;++i){\n   int2 q=clamp(int2(id.xy)+int2(i,j),0,int2(w-1,h-1));\n   float v=dot(frame.Load(int3(q,0)).rgb,luma);lo=min(lo,v);hi=max(hi,v);\n  }\n  float excess=z-clamp(z,lo-3./255,hi+3./255);\n  float correction=-smoothstep(.08,.20,hi-lo)*clamp(excess*.5,-.5/255,.5/255);\n  e=saturate(e+correction);\n  if(dot(a.rgb,luma)>y+7./255.)e=ReduceHalo(int2(id.xy),f,e,false);\n }\n"
     ],
     [
-     493,
-     493,
+     494,
+     494,
      "        bool sade = false; // halo by Sade's own rule (EdgeLine), while Sade composes the passes\n"
     ],
     [
-     885,
-     885,
+     886,
+     886,
      "    // Same gate as FillMochizukiControls. The former shared pair and all Sade profiles now use Sade.\n    template <class Options> static bool SadeRuns(const Options& cfg)\n    {\n        const auto variant = cfg.MochizukiRenoFastVariant.value_or_default();\n        return cfg.MochizukiRenoPassesMode.value_or_default() != 0u &&\n               !cfg.MochizukiRenoFastUseExtrapolation.value_or_default() && (variant == 0u || variant > 4u);\n    }\n"
     ],
     [
-     887,
      888,
+     889,
      "    ID3D12Resource* RecordSurface(ID3D12GraphicsCommandList* c, const Frame& f, ID3D12Resource* result, UINT encoding,\n                                  bool sade = false)\n"
     ],
     [
-     970,
      971,
+     972,
      "        UINT k[12] = { f.width, f.height, width, height, 0, 0, 0, 0, (hdr ? 1u : 0u) | (sade ? 2u : 0u) };\n"
     ],
     [
-     1116,
-     1118,
+     1117,
+     1119,
      "                              last.halo != s.halo || last.sade != s.sade || last.dither != s.dither ||\n                              last.levelMatch != s.levelMatch || last.lateReference != s.lateReference;\n"
     ],
     [
-     1197,
      1198,
+     1199,
      "                           (s.halo && s.sade ? 2048u : 0u) | (s.lateReference ? 8192u : 0u);\n"
     ]
    ]

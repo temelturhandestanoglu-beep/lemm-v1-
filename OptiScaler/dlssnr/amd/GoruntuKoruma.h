@@ -147,8 +147,9 @@ float3 EdgeLine(int2 p,float3 f,float3 e,bool hdr){
  float most=over;
  over=min(over,2*along);
  over*=whole*smoothstep(0.,4./255.,over);
- // An infinite highlight stays as it is: scaling it to zero would make an invalid pixel for the upscaler.
- [branch]if(!(over>0&&over<1e30))return e;
+ // Less than a quarter of an 8-bit step is no line: the pixel stays NR's, bit for bit. An infinite highlight stays as it is too:
+ // scaling it to zero would make an invalid pixel for the upscaler.
+ [branch]if(!(over>1./1024.&&over<1e30))return e;
  // Towards the surface's own colour: what NR's edit of the two surfaces makes of the game's pixel in every channel, at the light the
  // rule allows. No channel gets brighter than NR made it.
  float part=saturate((y-gameD)/step_),allow=z-most;
