@@ -57,12 +57,10 @@ struct MochizukiBackend::Api
     MochizukiNrControls controlDefaults {};
     MochizukiNrControls controlsSent {};
     bool controlsSentValid = false;
-    bool dualHaloAccepted = false;
     // Present has zero camera jitter, but its optional conversion changes
     // the actual motion texture from RG16F to RG32F.
     DXGI_FORMAT presentMotion = DXGI_FORMAT_UNKNOWN;
     UINT presentWidth = 0, presentHeight = 0;
-    bool lastDualHalo = false; // Last frame sent to PrepareFrame, excluding Reserve.
 };
 
 namespace
@@ -387,13 +385,9 @@ bool MochizukiBackend::SendControls()
         return false;
     MochizukiNrControls c = api->controlDefaults;
     FillMochizukiControls(*Config::Instance(), c);
-    const bool dualHalo = Profile221::Apply(c, *Config::Instance());
+    Profile221::Apply(c, *Config::Instance());
     if (api->controlsSentValid && std::memcmp(&c, &api->controlsSent, sizeof c) == 0)
-    {
-        // A manual look can already have both gains set. The switch can change without changing the ABI bytes.
-        api->dualHaloAccepted = dualHalo;
         return true;
-    }
     const int32_t rc = api->setControls(session, &c);
     if (rc != MZ_NR_OK)
     {
@@ -409,7 +403,6 @@ bool MochizukiBackend::SendControls()
         return false;
     }
     api->controlsSent = c;
-    api->dualHaloAccepted = dualHalo;
     api->controlsSentValid = true;
     // A slider moves them every frame; the log keeps the first few and then every hundredth.
     static std::atomic<uint32_t> sends { 0 };
@@ -1166,8 +1159,6 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
     {
         if (!frame.grid.passes)
             SendControls();
-        if (frame.dualHaloApplied)
-            *frame.dualHaloApplied = api->controlsSentValid && api->dualHaloAccepted;
         if (api->setExposure)
             api->setExposure(session, GameExposure(cmd, frame));
     }
@@ -1245,17 +1236,7 @@ ID3D12Resource* MochizukiBackend::Record(ID3D12GraphicsCommandList* cmd, const A
                       frame.motionHeight ? frame.motionHeight : fi.color_height,
                       frame.continuityCrop,
                       pair };
-    // Frame Reuse can show a previous answer between model calls. On a change of guard, request a fresh
-    // anchor so the old two-sided correction cannot be followed by the new bright-edge pass on that answer.
-    const bool guardChanged = api->lastDualHalo != api->dualHaloAccepted && api->controlsSentValid && temporal &&
-                              (fi.flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) && accepted.reno_nr_enabled &&
-                              accepted.apply_model && accepted.reno_frame_reuse &&
-                              ::nr::frame_reuse::bridge_allows(accepted.reno_frame_reuse_mode, frame.terminalImage,
-                                                               fast ? 1u : accepted.reno_passes,
-                                                               fast && accepted.reno_fast_method == 4,
-                                                               settings.firstPass && fi.passes > 1);
-    api->lastDualHalo = api->dualHaloAccepted;
-    const bool reset = frame.reset || reuseGrid != lastReuseGrid || guardChanged;
+    const bool reset = frame.reset || reuseGrid != lastReuseGrid;
     lastReuseGrid = {}; // PrepareFrame, input, split or output failure breaks the chain.
     if (reset || !temporal)
         haveJitter = false;

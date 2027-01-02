@@ -37,168 +37,168 @@ dlssnr/DlssNr_Menu.cpp#807	BeginCombo	MochizukiNetworkControls "Network", choice
 dlssnr/DlssNr_Menu.cpp#811	Selectable	MochizukiNetworkControls choices[i].name, i == current, choices[i].why ? ImGuiSelectableFlags_Disabled : ImGuiSelectableFlags_None	Config.MochizukiExperimental,Config.MochizukiInt4,Config.MochizukiOriginalModel	Inventory222 preference / session
 dlssnr/DlssNr_Menu.cpp#829	Combo	MochizukiNetworkControls "NR image profile", &profile, profiles, IM_ARRAYSIZE(profiles)	Config.LemmyLookProfile	Inventory222 preference / session
 dlssnr/DlssNr_Menu.cpp#836	SliderFloat	MochizukiNetworkControls "Profile strength", &strength, 0.f, 100.f, "%.0f%%"	Config.LemmyLookStrength	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#840	Combo	MochizukiNetworkControls "Halo protection", &halo, "Off\0Bright\0Both sides\0Both sides + bright fallback\0"	Config.LemmyDualHalo,Config.LemmyGuardHalo	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#848	Checkbox	MochizukiNetworkControls "Protect skin and highlights", &skinGuard	Config.LemmySkinGuard	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#856	Checkbox	TemporalDetail "Auto detail after upscaling", &autoDetail	Config.LemmyAutoPostDetail	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#895	SmallButton	ResetAllButton "Reset all"	-	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#901	Button	ResetAllButton "Reset"	-	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#907	Button	ResetAllButton "Cancel"	-	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#973	Combo	MotionEngineControls "Motion engine", &engine, engines, IM_ARRAYSIZE(engines)	Config.LegacyFlowEngine	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#987	SmallButton	MotionEngineControls "Motion repair in FG"	-	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#989	TreeNode	MotionEngineControls "F5 (janblade)##details"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#992	Checkbox	MotionEngineControls "F5 camera model", &camera	Config.LegacyFlowCamera	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#995	Checkbox	MotionEngineControls "F5 edge-aware matching", &edges	Config.LegacyFlowEdges	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#998	Checkbox	MotionEngineControls "F5 uncovered background", &background	Config.LegacyFlowBackground	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1009	SliderFloat	HudControls "HUD guard", &guard, 0.f, 1.f, "%.2f"	Config.LemmyHudGuard	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1013	Checkbox	HudControls "F5 still HUD", &stillHud	Config.LegacyFlowStillHud	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1021	Checkbox	HudControls "Restore opaque HUD on generated frames (experimental)", &restoreHud	-	LemmyHud213::session
-dlssnr/DlssNr_Menu.cpp#1030	Combo	HudControls "OpenFG HUD recompose", &value, "Auto\0Off\0On\0"	Config.OpenFGUiRecompose	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1048	Checkbox	ExposureControls "Preprocessing", &prep	Config.MochizukiPreprocess	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1054	Combo	ExposureControls "Exposure", &exposure, "Game\0Auto\0Fixed (bias only)\0"	Config.MochizukiPreprocessExposure	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1080	MochizukiRenoGroup	BasicPasses config, 2, primary[mode - 1]	-	RenoDX key / group expansion
-dlssnr/DlssNr_Menu.cpp#1088	Checkbox	RenderBasicMenu "Enable NR", &enabled	Config.DlssNrEnabled	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1097	Checkbox	RenderBasicMenu "NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", &present	Config.DlssNrPresent	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1123	MochizukiRenoGroup	RenderBasicMenu config, 1, "MochizukiRenoIntensity"	-	RenoDX key / group expansion
-dlssnr/DlssNr_Menu.cpp#1124	MochizukiRenoGroup	RenderBasicMenu config, 1, "MochizukiRenoStyle"	-	RenoDX key / group expansion
-dlssnr/DlssNr_Menu.cpp#1128	TreeNode	RenderBasicMenu "Image##nrBasic"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1133	DeferredSlider	RenderBasicMenu "Model resolution", &config->MochizukiRenoResolutionScale, 0.33f, 1.0f, 1.0f	Config.MochizukiRenoResolutionScale	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1148	ScopedCollapsingHeader	RenderMenu "DLSS Neural Rendering", ImGuiTreeNodeFlags_DefaultOpen	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1154	Checkbox	RenderMenu "Enable NR", &enabled	Config.DlssNrEnabled	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1170	Checkbox	RenderMenu "NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", &present	Config.DlssNrPresent	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1185	TreeNode	RenderMenu "HUD controls"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1205	Checkbox	RenderMenu "NR ON badge", &badge	Config.DlssNrBadge	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1216	Combo	RenderMenu "Badge corner", &corner, cornerNames, IM_ARRAYSIZE(cornerNames)	Config.DlssNrBadgeCorner	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1220	SliderFloat	RenderMenu "Badge size", &badgeScale, 0.5f, 3.0f, "%.1fx"	Config.DlssNrBadgeScale	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1302	Combo	RenderMenu "Processing point", &placement, "Before the upscaler\0After the upscaler\0At Present (finished picture)\0"	Config.MochizukiPlacement	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1328	SliderFloat	RenderMenu label, &value, lo, hi, "%.2f"	-	Caller binding via liveSlider / slider
-dlssnr/DlssNr_Menu.cpp#1338	ScopedCollapsingHeader	RenderMenu "Model##mzsection"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1341	MochizukiRenoGroup	RenderMenu config, 1	-	RenoDX key / group expansion
-dlssnr/DlssNr_Menu.cpp#1343	Checkbox	RenderMenu "Frame Reuse (experimental)", &reuse	Config.MochizukiFrameReuse	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1350	Combo	RenderMenu "Frame Reuse mode", &mode, "Bidirectional (split)\0Unidirectional (split)\0Unidirectional (single " "frame)\0Bid	Config.MochizukiFrameReuseMode	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1357	SliderInt	RenderMenu "Reused frames", &frames, 1, 7	Config.MochizukiFrameReuseFrames	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1364	Checkbox	RenderMenu "Style grade", &styleGrade	Config.MochizukiStyleGrade	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1372	Checkbox	RenderMenu "Faster grade", &accel	Config.MochizukiStyleGradeAcceleration	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1382	ScopedCollapsingHeader	RenderMenu "Passes##mzsection"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1385	MochizukiRenoGroup	RenderMenu config, 2	-	RenoDX key / group expansion
-dlssnr/DlssNr_Menu.cpp#1389	SmallButton	RenderMenu "Use shared strength again"	Config.MochizukiRenoExtrapolationStrength,Config.MochizukiRenoSadeStrength	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#1401	ScopedCollapsingHeader	RenderMenu "Composition##mzsection"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1404	MochizukiRenoGroup	RenderMenu config, 6, {}, "MochizukiRenoDetailStability"	-	RenoDX key / group expansion
-dlssnr/DlssNr_Menu.cpp#1405	MochizukiRenoGroup	RenderMenu config, 8, "MochizukiRenoLookMode"	-	RenoDX key / group expansion
-dlssnr/DlssNr_Menu.cpp#1406	TreeNode	RenderMenu "Look details"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1409	MochizukiRenoGroup	RenderMenu config, 8, {}, "MochizukiRenoLookMode"	-	RenoDX key / group expansion
-dlssnr/DlssNr_Menu.cpp#1414	ScopedCollapsingHeader	RenderMenu "Person protection##mzsection"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1420	ScopedCollapsingHeader	RenderMenu "Encoding and exposure##mzsection"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1424	TreeNode	RenderMenu "Preprocess"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1430	DeferredSlider	RenderMenu "Exposure bias (EV)##prep", &config->MochizukiPreprocessBias, -3.0f, 3.0f, 0.0f	Config.MochizukiPreprocessBias	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1432	Combo	RenderMenu "Curve##prep", &curve, "None\0Neutral\0Reinhard\0Filmic\0GT\0ACES\0AgX\0"	Config.MochizukiPreprocessCurve	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1434	DeferredSlider	RenderMenu "Contrast##prep", &config->MochizukiPreprocessContrast, 0.5f, 2.0f, 1.0f	Config.MochizukiPreprocessContrast	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1435	DeferredSlider	RenderMenu "Saturation##prep", &config->MochizukiPreprocessSaturation, 0.05f, 2.0f, 1.0f	Config.MochizukiPreprocessSaturation	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1437	Checkbox	RenderMenu "Inverse##prep", &inverse	Config.MochizukiPreprocessInverse	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1442	SmallButton	RenderMenu "Reset##prep"	Config.MochizukiPreprocessBias,Config.MochizukiPreprocessContrast,Config.MochizukiPreprocessCurve,Config.MochizukiPreprocessExposure,Config.MochizukiPreprocessInverse,Config.MochizukiPreprocessSaturation	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#1454	ScopedCollapsingHeader	RenderMenu "Temporal##mzsection"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1458	Checkbox	RenderMenu "Temporal history", &temporal	Config.MochizukiTemporal	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1464	liveSlider	RenderMenu "History strength", config->MochizukiHistoryStrength, 0.0f, 1.0f	Config.MochizukiHistoryStrength	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1469	Checkbox	RenderMenu "Jitter-aligned history (experimental)", &jitterHistory	Config.MochizukiJitterHistory	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1478	MochizukiRenoGroup	RenderMenu config, 6, "MochizukiRenoDetailStability"	-	RenoDX key / group expansion
-dlssnr/DlssNr_Menu.cpp#1484	Checkbox	RenderMenu "16-bit history", &hist16	Config.MochizukiHistoryPrecision	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1490	Checkbox	RenderMenu "Vary noise without motion vectors", &noise	Config.MochizukiNoiseEveryFrame	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1497	SliderFloat	RenderMenu "Boiling Filter", &boil, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp	Config.MochizukiBoilFilter	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1505	SmallButton	RenderMenu "Reset##boil"	Config.MochizukiBoilFilter	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#1508	Checkbox	RenderMenu "Reduce motion trails (#503)", &ghost503	Config.MochizukiGhost503	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1515	liveSlider	RenderMenu "Stabilizer", config->MochizukiStabilizerStrength, 0.0f, 1.0f	Config.MochizukiStabilizerStrength	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1521	SliderFloat	RenderMenu "Stabilizer threshold", &stabilizerThreshold, 0.5f, 8.0f, "%.1f / 255"	Config.MochizukiStabilizerThreshold	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1526	ScopedCollapsingHeader	RenderMenu "Performance and advanced##mzsection"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1529	MochizukiRenoGroup	RenderMenu config, 7	-	RenoDX key / group expansion
-dlssnr/DlssNr_Menu.cpp#1540	Checkbox	RenderMenu "ACO machine code (restart)", &aco	Config.MochizukiAco	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1564	Checkbox	RenderMenu "INT8 network (restart)", &int8	Config.MochizukiRdna2Int8	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1572	Checkbox	RenderMenu "Automatic NR continuity protection", &continuity	Config.MochizukiContinuity	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1580	Combo	RenderMenu "Dynamic resolution", &drs, "Auto\0Exact\0Always\0"	Config.MochizukiDynamicResolution	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1603	Checkbox	RenderMenu "Network only (no effect)", &networkOnly	Config.MochizukiApplyModel	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1608	ScopedCollapsingHeader	RenderMenu "Info##mzsection"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1673	Checkbox	RenderMenu "Apply before Super Resolution", &beforeSr	Config.DlssNrRunBeforeSr	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1689	Checkbox	RenderMenu "Apply after Ray Reconstruction (DX12)", &afterRR	Config.DlssNrApplyAfterRR	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1709	SliderInt	RenderMenu "NR passes after RR", &rrPasses, 1, (int) MaxPassCount	Config.DlssNrRRPasses	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1716	SliderFloat	RenderMenu "NR model scale after RR", &rrScale, 0.25f, rrScaleMax, "%.2fx"	Config.DlssNrRRWorkingScale	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1732	Checkbox	RenderMenu "Apply the model", &applyModel	Config.DlssNrApplyModel	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1762	SmallButton	RenderMenu "Retry"	-	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#1855	SliderInt	RenderMenu "Passes", &passes, 1, passLimit, passes == 1 ? "%d (native)" : "%dx model cost"	Config.DlssNrPasses	Staged edit / engine setter
-dlssnr/DlssNr_Menu.cpp#1874	Checkbox	RenderMenu "Lift the pass limit", &lift	Config.DlssNrPasses,Config.DlssNrUnlockPasses	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1923	TreeNode	RenderMenu "Per pass"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1933	TreeNode	RenderMenu label.c_str()	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#1938	PassOverrideSlider	RenderMenu "Intensity", &own.Intensity, config->DlssNrIntensity.value_or_default(), 0.0f, 4.0f, pass	Config.DlssNrIntensity	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1940	PassOverrideSlider	RenderMenu "Detail strength", &own.LocalStructure, config->DlssNrLocalStructure.value_or_default(), 0.0f, 4.0f, pass	Config.DlssNrLocalStructure	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1942	PassOverrideSlider	RenderMenu "Local tone", &own.LocalTone, config->DlssNrLocalTone.value_or_default(), 0.0f, 4.0f, pass	Config.DlssNrLocalTone	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1944	PassOverrideSlider	RenderMenu "Skin structure", &own.SkinStructure, config->DlssNrSkinStructure.value_or_default(), -1.0f, 4.0f, pass	Config.DlssNrSkinStructure	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#1996	SliderInt	RenderMenu "Model resolution", &scalePercent, 25, 200, "%d%%"	Config.DlssNrWorkingScale	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2018	Combo	RenderMenu "Downscaler (NR)", &ds, dsNames, IM_ARRAYSIZE(dsNames)	Config.DlssNrScalingDownscaler	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2041	Checkbox	RenderMenu "Run inside the upscaler", &dual	Config.DlssNrDualFeature	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2082	Combo	RenderMenu "Enlarged by", &index, enlargerNames, IM_ARRAYSIZE(enlargerNames)	Config.DlssNrDualEnlarger	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2105	Checkbox	RenderMenu "Run before the upscaler", &preUpscale	Config.DlssNrPreUpscale	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2139	Combo	RenderMenu "Enlargement", &enlarge, enlargeNames, IM_ARRAYSIZE(enlargeNames)	Config.DlssNrTransfer	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2162	SliderFloat	RenderMenu "Detail strength", &transfer, 0.0f, 2.0f, "%.2f"	Config.DlssNrTransferStrength	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2166	SmallButton	RenderMenu "Reset##detail"	Config.DlssNrTransferStrength	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#2181	SliderFloat	RenderMenu "Colour strength", &colour, 0.0f, 4.0f, "%.2f"	Config.DlssNrColourStrength	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2185	SmallButton	RenderMenu "Reset##colour"	Config.DlssNrColourStrength	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#2207	Combo	RenderMenu "Reversible proxy (experimental)", &reversible, reversibleNames, IM_ARRAYSIZE(reversibleNames)	Config.DlssNrReversibleMode	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2236	TreeNodeEx	RenderMenu "Pass 1", ImGuiTreeNodeFlags_DefaultOpen	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#2239	Combo	RenderMenu "Style", &style, styles, IM_ARRAYSIZE(styles)	Config.DlssNrStyle	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2241	DeferredSlider	RenderMenu "Intensity", &config->DlssNrIntensity, 0.0f, 2.0f, 1.0f	Config.DlssNrIntensity	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2242	DeferredSlider	RenderMenu "Local structure", &config->DlssNrLocalStructure, 0.0f, 2.0f, 1.0f	Config.DlssNrLocalStructure	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2243	DeferredSlider	RenderMenu "Local tone", &config->DlssNrLocalTone, 0.0f, 2.0f, 1.0f	Config.DlssNrLocalTone	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2244	DeferredSlider	RenderMenu "Skin structure", &config->DlssNrSkinStructure, -1.0f, 2.0f, -1.0f	Config.DlssNrSkinStructure	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2249	Checkbox	RenderMenu "Auto skin mask", &mask	Config.DlssNrAutoMask	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2257	TreeNodeEx	RenderMenu "Pass 2", ImGuiTreeNodeFlags_DefaultOpen	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#2261	InheritedProfileCombo	RenderMenu "Style", &config->DlssNrPass2Style, inheritedStyles, IM_ARRAYSIZE(inheritedStyles)	Config.DlssNrPass2Style	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2262	DeferredSlider	RenderMenu "Intensity", &config->DlssNrPass2Intensity, 0.0f, 2.0f, config->DlssNrIntensity.value_or_default(), "%.2f", true	Config.DlssNrIntensity,Config.DlssNrPass2Intensity	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2264	DeferredSlider	RenderMenu "Local structure", &config->DlssNrPass2LocalStructure, 0.0f, 2.0f, config->DlssNrLocalStructure.value_or_default	Config.DlssNrLocalStructure,Config.DlssNrPass2LocalStructure	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2266	DeferredSlider	RenderMenu "Local tone", &config->DlssNrPass2LocalTone, 0.0f, 2.0f, 0.0f, "%.2f", true	Config.DlssNrPass2LocalTone	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2267	DeferredSlider	RenderMenu "Skin structure", &config->DlssNrPass2SkinStructure, -1.0f, 2.0f, config->DlssNrSkinStructure.value_or_default()	Config.DlssNrPass2SkinStructure,Config.DlssNrSkinStructure	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2271	Checkbox	RenderMenu "Auto skin mask", &mask	Config.DlssNrAutoMask,Config.DlssNrPass2AutoMask	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2274	SmallButton	RenderMenu "Reset##mask"	Config.DlssNrPass2AutoMask	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#2279	TreeNodeEx	RenderMenu "Pass 3", ImGuiTreeNodeFlags_DefaultOpen	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#2283	InheritedProfileCombo	RenderMenu "Style", &config->DlssNrPass3Style, inheritedStyles, IM_ARRAYSIZE(inheritedStyles)	Config.DlssNrPass3Style	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2284	DeferredSlider	RenderMenu "Intensity", &config->DlssNrPass3Intensity, 0.0f, 2.0f, config->DlssNrIntensity.value_or_default(), "%.2f", true	Config.DlssNrIntensity,Config.DlssNrPass3Intensity	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2286	DeferredSlider	RenderMenu "Local structure", &config->DlssNrPass3LocalStructure, 0.0f, 2.0f, config->DlssNrLocalStructure.value_or_default	Config.DlssNrLocalStructure,Config.DlssNrPass3LocalStructure	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2288	DeferredSlider	RenderMenu "Local tone", &config->DlssNrPass3LocalTone, 0.0f, 2.0f, 0.0f, "%.2f", true	Config.DlssNrPass3LocalTone	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2289	DeferredSlider	RenderMenu "Skin structure", &config->DlssNrPass3SkinStructure, -1.0f, 2.0f, config->DlssNrSkinStructure.value_or_default()	Config.DlssNrPass3SkinStructure,Config.DlssNrSkinStructure	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2293	Checkbox	RenderMenu "Auto skin mask", &mask	Config.DlssNrAutoMask,Config.DlssNrPass3AutoMask	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2296	SmallButton	RenderMenu "Reset##mask"	Config.DlssNrPass3AutoMask	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#2301	TreeNode	RenderMenu "Advanced preset hints (effect unverified)"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#2309	Combo	RenderMenu "Pass 1 preset hint", &preset, presets, IM_ARRAYSIZE(presets)	Config.DlssNrPreset	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2311	InheritedProfileCombo	RenderMenu "Pass 2 preset hint", &config->DlssNrPass2Preset, inheritedPresets, IM_ARRAYSIZE(inheritedPresets)	Config.DlssNrPass2Preset	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2313	InheritedProfileCombo	RenderMenu "Pass 3 preset hint", &config->DlssNrPass3Preset, inheritedPresets, IM_ARRAYSIZE(inheritedPresets)	Config.DlssNrPass3Preset	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2322	TreeNode	RenderMenu "Skin and environment (final edit)"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#2328	Checkbox	RenderMenu "Separate skin / environment controls", &filter	Config.DlssNrSkinProtection	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2332	Checkbox	RenderMenu "Allow skin tone / colour changes", &tone	Config.DlssNrSkinToneEnabled	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2339	SliderFloat	RenderMenu label, &v, 0.0f, 1.0f, "%.2f"	-	Caller binding via liveSlider / slider
-dlssnr/DlssNr_Menu.cpp#2342	slider	RenderMenu "Skin detail / lighting", config->DlssNrSkinDetail	Config.DlssNrSkinDetail	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2344	slider	RenderMenu "Skin colour", config->DlssNrSkinColour	Config.DlssNrSkinColour	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2346	slider	RenderMenu "Environment detail / lighting", config->DlssNrEnvironmentDetail	Config.DlssNrEnvironmentDetail	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2347	slider	RenderMenu "Environment colour", config->DlssNrEnvironmentColour	Config.DlssNrEnvironmentColour	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2349	Checkbox	RenderMenu "Preview colour-based mask", &preview	Config.DlssNrShowSkinMask	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2394	Combo	RenderMenu "White point from", &source, sourceNames, IM_ARRAYSIZE(sourceNames)	Config.DlssNrWhitePointSource	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2559	SliderFloat	RenderMenu lbl, &pw, 0.25f, 2000.0f, "%.2fx", ImGuiSliderFlags_Logarithmic	Config.DlssNrWhitePointScale	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2585	SliderFloat	RenderMenu "Trim (x the scan)", &trim, 0.25f, 4.0f, "%.2fx", ImGuiSliderFlags_Logarithmic	Config.DlssNrScanTrim	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2591	SmallButton	RenderMenu "Reset##scantrim"	Config.DlssNrScanTrim	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#2607	SliderFloat	RenderMenu ofScan ? "Trim (x the scan)" : "Trim (x the game's exposure)", &trim, 0.25f, 4.0f, "%.2fx", ImGuiSliderFlags_Log	Config.DlssNrScanTrim,Config.DlssNrWhitePointTrim	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2620	SmallButton	RenderMenu "Reset##wptrim"	Config.DlssNrScanTrim,Config.DlssNrWhitePointTrim	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#2647	SliderFloat	RenderMenu "Paper white", &wpScale, 0.25f, 2000.0f, "%.2fx", ImGuiSliderFlags_Logarithmic	Config.DlssNrWhitePointScale	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2675	SliderFloat	RenderMenu "Highlight guard", &maxRatio, 1.0f, (float) DlssNr::kMaxPasses, "%.1fx"	Config.DlssNrMaxRatio	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2679	SmallButton	RenderMenu "Reset##guard"	Config.DlssNrMaxRatio	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#2718	Checkbox	RenderMenu "Show the light meter on screen", &meter	Config.DlssNrScanMeter	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2752	Button	RenderMenu "Anchor here"	Config.DlssNrScanAnchors,Config.DlssNrScanTrim	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#2816	SmallButton	RenderMenu "x"	Config.DlssNrScanAnchors	One-shot command or navigation
-dlssnr/DlssNr_Menu.cpp#2838	Selectable	RenderMenu row, sel	-	White point editor row selection
-dlssnr/DlssNr_Menu.cpp#2853	Checkbox	RenderMenu "The number runs the other way", &inverted	Config.DlssNrScanInverted	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2868	TreeNode	RenderMenu "Advanced"	-	Navigation only
-dlssnr/DlssNr_Menu.cpp#2913	Checkbox	RenderMenu "Hold frame", &held	Config.DlssNrHoldFrame	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2928	Combo	RenderMenu "Compare", &compare, compareNames, IM_ARRAYSIZE(compareNames)	Config.DlssNrCompare	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2944	Checkbox	RenderMenu "Swap sides", &swap	Config.DlssNrCompareSwap	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2948	Checkbox	RenderMenu "Label the sides", &tags	Config.DlssNrCompareTags	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2960	SliderFloat	RenderMenu "Label size", &tagScale, 0.5f, 5.0f, "%.1fx"	Config.DlssNrTagScale	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2974	SliderFloat	RenderMenu "Zoom", &zoom, 1.0f, 2.0f, "%.2f"	Config.DlssNrCompareZoom	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2988	SliderFloat	RenderMenu "Split", &split, 0.0f, 1.0f, "%.2f"	Config.DlssNrCompareSplit	Inventory222 preference / session
-dlssnr/DlssNr_Menu.cpp#2998	Combo	RenderMenu "Debug view", &debugView, debugNames, IM_ARRAYSIZE(debugNames)	Config.DlssNrDebugView	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#840	Checkbox	MochizukiNetworkControls "Halo protection", &halo	Config.LemmyGuardHalo	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#845	Checkbox	MochizukiNetworkControls "Protect skin and highlights", &skinGuard	Config.LemmySkinGuard	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#853	Checkbox	TemporalDetail "Auto detail after upscaling", &autoDetail	Config.LemmyAutoPostDetail	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#892	SmallButton	ResetAllButton "Reset all"	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#898	Button	ResetAllButton "Reset"	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#904	Button	ResetAllButton "Cancel"	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#970	Combo	MotionEngineControls "Motion engine", &engine, engines, IM_ARRAYSIZE(engines)	Config.LegacyFlowEngine	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#984	SmallButton	MotionEngineControls "Motion repair in FG"	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#986	TreeNode	MotionEngineControls "F5 (janblade)##details"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#989	Checkbox	MotionEngineControls "F5 camera model", &camera	Config.LegacyFlowCamera	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#992	Checkbox	MotionEngineControls "F5 edge-aware matching", &edges	Config.LegacyFlowEdges	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#995	Checkbox	MotionEngineControls "F5 uncovered background", &background	Config.LegacyFlowBackground	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1006	SliderFloat	HudControls "HUD guard", &guard, 0.f, 1.f, "%.2f"	Config.LemmyHudGuard	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1010	Checkbox	HudControls "F5 still HUD", &stillHud	Config.LegacyFlowStillHud	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1018	Checkbox	HudControls "Restore opaque HUD on generated frames (experimental)", &restoreHud	-	LemmyHud213::session
+dlssnr/DlssNr_Menu.cpp#1027	Combo	HudControls "OpenFG HUD recompose", &value, "Auto\0Off\0On\0"	Config.OpenFGUiRecompose	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1045	Checkbox	ExposureControls "Preprocessing", &prep	Config.MochizukiPreprocess	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1051	Combo	ExposureControls "Exposure", &exposure, "Game\0Auto\0Fixed (bias only)\0"	Config.MochizukiPreprocessExposure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1077	MochizukiRenoGroup	BasicPasses config, 2, primary[mode - 1]	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1085	Checkbox	RenderBasicMenu "Enable NR", &enabled	Config.DlssNrEnabled	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1094	Checkbox	RenderBasicMenu "NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", &present	Config.DlssNrPresent	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1120	MochizukiRenoGroup	RenderBasicMenu config, 1, "MochizukiRenoIntensity"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1121	MochizukiRenoGroup	RenderBasicMenu config, 1, "MochizukiRenoStyle"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1125	TreeNode	RenderBasicMenu "Image##nrBasic"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1130	DeferredSlider	RenderBasicMenu "Model resolution", &config->MochizukiRenoResolutionScale, 0.33f, 1.0f, 1.0f	Config.MochizukiRenoResolutionScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1145	ScopedCollapsingHeader	RenderMenu "DLSS Neural Rendering", ImGuiTreeNodeFlags_DefaultOpen	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1151	Checkbox	RenderMenu "Enable NR", &enabled	Config.DlssNrEnabled	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1167	Checkbox	RenderMenu "NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", &present	Config.DlssNrPresent	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1182	TreeNode	RenderMenu "HUD controls"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1202	Checkbox	RenderMenu "NR ON badge", &badge	Config.DlssNrBadge	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1213	Combo	RenderMenu "Badge corner", &corner, cornerNames, IM_ARRAYSIZE(cornerNames)	Config.DlssNrBadgeCorner	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1217	SliderFloat	RenderMenu "Badge size", &badgeScale, 0.5f, 3.0f, "%.1fx"	Config.DlssNrBadgeScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1299	Combo	RenderMenu "Processing point", &placement, "Before the upscaler\0After the upscaler\0At Present (finished picture)\0"	Config.MochizukiPlacement	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1325	SliderFloat	RenderMenu label, &value, lo, hi, "%.2f"	-	Caller binding via liveSlider / slider
+dlssnr/DlssNr_Menu.cpp#1335	ScopedCollapsingHeader	RenderMenu "Model##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1338	MochizukiRenoGroup	RenderMenu config, 1	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1340	Checkbox	RenderMenu "Frame Reuse (experimental)", &reuse	Config.MochizukiFrameReuse	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1347	Combo	RenderMenu "Frame Reuse mode", &mode, "Bidirectional (split)\0Unidirectional (split)\0Unidirectional (single " "frame)\0Bid	Config.MochizukiFrameReuseMode	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1354	SliderInt	RenderMenu "Reused frames", &frames, 1, 7	Config.MochizukiFrameReuseFrames	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1361	Checkbox	RenderMenu "Style grade", &styleGrade	Config.MochizukiStyleGrade	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1369	Checkbox	RenderMenu "Faster grade", &accel	Config.MochizukiStyleGradeAcceleration	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1379	ScopedCollapsingHeader	RenderMenu "Passes##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1382	MochizukiRenoGroup	RenderMenu config, 2	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1386	SmallButton	RenderMenu "Use shared strength again"	Config.MochizukiRenoExtrapolationStrength,Config.MochizukiRenoSadeStrength	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#1398	ScopedCollapsingHeader	RenderMenu "Composition##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1401	MochizukiRenoGroup	RenderMenu config, 6, {}, "MochizukiRenoDetailStability"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1402	MochizukiRenoGroup	RenderMenu config, 8, "MochizukiRenoLookMode"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1403	TreeNode	RenderMenu "Look details"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1406	MochizukiRenoGroup	RenderMenu config, 8, {}, "MochizukiRenoLookMode"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1411	ScopedCollapsingHeader	RenderMenu "Person protection##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1417	ScopedCollapsingHeader	RenderMenu "Encoding and exposure##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1421	TreeNode	RenderMenu "Preprocess"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1427	DeferredSlider	RenderMenu "Exposure bias (EV)##prep", &config->MochizukiPreprocessBias, -3.0f, 3.0f, 0.0f	Config.MochizukiPreprocessBias	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1429	Combo	RenderMenu "Curve##prep", &curve, "None\0Neutral\0Reinhard\0Filmic\0GT\0ACES\0AgX\0"	Config.MochizukiPreprocessCurve	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1431	DeferredSlider	RenderMenu "Contrast##prep", &config->MochizukiPreprocessContrast, 0.5f, 2.0f, 1.0f	Config.MochizukiPreprocessContrast	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1432	DeferredSlider	RenderMenu "Saturation##prep", &config->MochizukiPreprocessSaturation, 0.05f, 2.0f, 1.0f	Config.MochizukiPreprocessSaturation	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1434	Checkbox	RenderMenu "Inverse##prep", &inverse	Config.MochizukiPreprocessInverse	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1439	SmallButton	RenderMenu "Reset##prep"	Config.MochizukiPreprocessBias,Config.MochizukiPreprocessContrast,Config.MochizukiPreprocessCurve,Config.MochizukiPreprocessExposure,Config.MochizukiPreprocessInverse,Config.MochizukiPreprocessSaturation	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#1451	ScopedCollapsingHeader	RenderMenu "Temporal##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1455	Checkbox	RenderMenu "Temporal history", &temporal	Config.MochizukiTemporal	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1461	liveSlider	RenderMenu "History strength", config->MochizukiHistoryStrength, 0.0f, 1.0f	Config.MochizukiHistoryStrength	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1466	Checkbox	RenderMenu "Jitter-aligned history (experimental)", &jitterHistory	Config.MochizukiJitterHistory	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1475	MochizukiRenoGroup	RenderMenu config, 6, "MochizukiRenoDetailStability"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1481	Checkbox	RenderMenu "16-bit history", &hist16	Config.MochizukiHistoryPrecision	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1487	Checkbox	RenderMenu "Vary noise without motion vectors", &noise	Config.MochizukiNoiseEveryFrame	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1494	SliderFloat	RenderMenu "Boiling Filter", &boil, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp	Config.MochizukiBoilFilter	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1502	SmallButton	RenderMenu "Reset##boil"	Config.MochizukiBoilFilter	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#1505	Checkbox	RenderMenu "Reduce motion trails (#503)", &ghost503	Config.MochizukiGhost503	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1512	liveSlider	RenderMenu "Stabilizer", config->MochizukiStabilizerStrength, 0.0f, 1.0f	Config.MochizukiStabilizerStrength	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1518	SliderFloat	RenderMenu "Stabilizer threshold", &stabilizerThreshold, 0.5f, 8.0f, "%.1f / 255"	Config.MochizukiStabilizerThreshold	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1523	ScopedCollapsingHeader	RenderMenu "Performance and advanced##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1526	MochizukiRenoGroup	RenderMenu config, 7	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1537	Checkbox	RenderMenu "ACO machine code (restart)", &aco	Config.MochizukiAco	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1561	Checkbox	RenderMenu "INT8 network (restart)", &int8	Config.MochizukiRdna2Int8	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1569	Checkbox	RenderMenu "Automatic NR continuity protection", &continuity	Config.MochizukiContinuity	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1577	Combo	RenderMenu "Dynamic resolution", &drs, "Auto\0Exact\0Always\0"	Config.MochizukiDynamicResolution	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1600	Checkbox	RenderMenu "Network only (no effect)", &networkOnly	Config.MochizukiApplyModel	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1605	ScopedCollapsingHeader	RenderMenu "Info##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1670	Checkbox	RenderMenu "Apply before Super Resolution", &beforeSr	Config.DlssNrRunBeforeSr	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1686	Checkbox	RenderMenu "Apply after Ray Reconstruction (DX12)", &afterRR	Config.DlssNrApplyAfterRR	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1706	SliderInt	RenderMenu "NR passes after RR", &rrPasses, 1, (int) MaxPassCount	Config.DlssNrRRPasses	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1713	SliderFloat	RenderMenu "NR model scale after RR", &rrScale, 0.25f, rrScaleMax, "%.2fx"	Config.DlssNrRRWorkingScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1729	Checkbox	RenderMenu "Apply the model", &applyModel	Config.DlssNrApplyModel	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1759	SmallButton	RenderMenu "Retry"	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#1852	SliderInt	RenderMenu "Passes", &passes, 1, passLimit, passes == 1 ? "%d (native)" : "%dx model cost"	Config.DlssNrPasses	Staged edit / engine setter
+dlssnr/DlssNr_Menu.cpp#1871	Checkbox	RenderMenu "Lift the pass limit", &lift	Config.DlssNrPasses,Config.DlssNrUnlockPasses	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1920	TreeNode	RenderMenu "Per pass"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1930	TreeNode	RenderMenu label.c_str()	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1935	PassOverrideSlider	RenderMenu "Intensity", &own.Intensity, config->DlssNrIntensity.value_or_default(), 0.0f, 4.0f, pass	Config.DlssNrIntensity	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1937	PassOverrideSlider	RenderMenu "Detail strength", &own.LocalStructure, config->DlssNrLocalStructure.value_or_default(), 0.0f, 4.0f, pass	Config.DlssNrLocalStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1939	PassOverrideSlider	RenderMenu "Local tone", &own.LocalTone, config->DlssNrLocalTone.value_or_default(), 0.0f, 4.0f, pass	Config.DlssNrLocalTone	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1941	PassOverrideSlider	RenderMenu "Skin structure", &own.SkinStructure, config->DlssNrSkinStructure.value_or_default(), -1.0f, 4.0f, pass	Config.DlssNrSkinStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1993	SliderInt	RenderMenu "Model resolution", &scalePercent, 25, 200, "%d%%"	Config.DlssNrWorkingScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2015	Combo	RenderMenu "Downscaler (NR)", &ds, dsNames, IM_ARRAYSIZE(dsNames)	Config.DlssNrScalingDownscaler	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2038	Checkbox	RenderMenu "Run inside the upscaler", &dual	Config.DlssNrDualFeature	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2079	Combo	RenderMenu "Enlarged by", &index, enlargerNames, IM_ARRAYSIZE(enlargerNames)	Config.DlssNrDualEnlarger	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2102	Checkbox	RenderMenu "Run before the upscaler", &preUpscale	Config.DlssNrPreUpscale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2136	Combo	RenderMenu "Enlargement", &enlarge, enlargeNames, IM_ARRAYSIZE(enlargeNames)	Config.DlssNrTransfer	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2159	SliderFloat	RenderMenu "Detail strength", &transfer, 0.0f, 2.0f, "%.2f"	Config.DlssNrTransferStrength	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2163	SmallButton	RenderMenu "Reset##detail"	Config.DlssNrTransferStrength	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2178	SliderFloat	RenderMenu "Colour strength", &colour, 0.0f, 4.0f, "%.2f"	Config.DlssNrColourStrength	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2182	SmallButton	RenderMenu "Reset##colour"	Config.DlssNrColourStrength	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2204	Combo	RenderMenu "Reversible proxy (experimental)", &reversible, reversibleNames, IM_ARRAYSIZE(reversibleNames)	Config.DlssNrReversibleMode	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2233	TreeNodeEx	RenderMenu "Pass 1", ImGuiTreeNodeFlags_DefaultOpen	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#2236	Combo	RenderMenu "Style", &style, styles, IM_ARRAYSIZE(styles)	Config.DlssNrStyle	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2238	DeferredSlider	RenderMenu "Intensity", &config->DlssNrIntensity, 0.0f, 2.0f, 1.0f	Config.DlssNrIntensity	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2239	DeferredSlider	RenderMenu "Local structure", &config->DlssNrLocalStructure, 0.0f, 2.0f, 1.0f	Config.DlssNrLocalStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2240	DeferredSlider	RenderMenu "Local tone", &config->DlssNrLocalTone, 0.0f, 2.0f, 1.0f	Config.DlssNrLocalTone	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2241	DeferredSlider	RenderMenu "Skin structure", &config->DlssNrSkinStructure, -1.0f, 2.0f, -1.0f	Config.DlssNrSkinStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2246	Checkbox	RenderMenu "Auto skin mask", &mask	Config.DlssNrAutoMask	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2254	TreeNodeEx	RenderMenu "Pass 2", ImGuiTreeNodeFlags_DefaultOpen	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#2258	InheritedProfileCombo	RenderMenu "Style", &config->DlssNrPass2Style, inheritedStyles, IM_ARRAYSIZE(inheritedStyles)	Config.DlssNrPass2Style	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2259	DeferredSlider	RenderMenu "Intensity", &config->DlssNrPass2Intensity, 0.0f, 2.0f, config->DlssNrIntensity.value_or_default(), "%.2f", true	Config.DlssNrIntensity,Config.DlssNrPass2Intensity	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2261	DeferredSlider	RenderMenu "Local structure", &config->DlssNrPass2LocalStructure, 0.0f, 2.0f, config->DlssNrLocalStructure.value_or_default	Config.DlssNrLocalStructure,Config.DlssNrPass2LocalStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2263	DeferredSlider	RenderMenu "Local tone", &config->DlssNrPass2LocalTone, 0.0f, 2.0f, 0.0f, "%.2f", true	Config.DlssNrPass2LocalTone	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2264	DeferredSlider	RenderMenu "Skin structure", &config->DlssNrPass2SkinStructure, -1.0f, 2.0f, config->DlssNrSkinStructure.value_or_default()	Config.DlssNrPass2SkinStructure,Config.DlssNrSkinStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2268	Checkbox	RenderMenu "Auto skin mask", &mask	Config.DlssNrAutoMask,Config.DlssNrPass2AutoMask	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2271	SmallButton	RenderMenu "Reset##mask"	Config.DlssNrPass2AutoMask	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2276	TreeNodeEx	RenderMenu "Pass 3", ImGuiTreeNodeFlags_DefaultOpen	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#2280	InheritedProfileCombo	RenderMenu "Style", &config->DlssNrPass3Style, inheritedStyles, IM_ARRAYSIZE(inheritedStyles)	Config.DlssNrPass3Style	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2281	DeferredSlider	RenderMenu "Intensity", &config->DlssNrPass3Intensity, 0.0f, 2.0f, config->DlssNrIntensity.value_or_default(), "%.2f", true	Config.DlssNrIntensity,Config.DlssNrPass3Intensity	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2283	DeferredSlider	RenderMenu "Local structure", &config->DlssNrPass3LocalStructure, 0.0f, 2.0f, config->DlssNrLocalStructure.value_or_default	Config.DlssNrLocalStructure,Config.DlssNrPass3LocalStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2285	DeferredSlider	RenderMenu "Local tone", &config->DlssNrPass3LocalTone, 0.0f, 2.0f, 0.0f, "%.2f", true	Config.DlssNrPass3LocalTone	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2286	DeferredSlider	RenderMenu "Skin structure", &config->DlssNrPass3SkinStructure, -1.0f, 2.0f, config->DlssNrSkinStructure.value_or_default()	Config.DlssNrPass3SkinStructure,Config.DlssNrSkinStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2290	Checkbox	RenderMenu "Auto skin mask", &mask	Config.DlssNrAutoMask,Config.DlssNrPass3AutoMask	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2293	SmallButton	RenderMenu "Reset##mask"	Config.DlssNrPass3AutoMask	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2298	TreeNode	RenderMenu "Advanced preset hints (effect unverified)"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#2306	Combo	RenderMenu "Pass 1 preset hint", &preset, presets, IM_ARRAYSIZE(presets)	Config.DlssNrPreset	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2308	InheritedProfileCombo	RenderMenu "Pass 2 preset hint", &config->DlssNrPass2Preset, inheritedPresets, IM_ARRAYSIZE(inheritedPresets)	Config.DlssNrPass2Preset	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2310	InheritedProfileCombo	RenderMenu "Pass 3 preset hint", &config->DlssNrPass3Preset, inheritedPresets, IM_ARRAYSIZE(inheritedPresets)	Config.DlssNrPass3Preset	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2319	TreeNode	RenderMenu "Skin and environment (final edit)"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#2325	Checkbox	RenderMenu "Separate skin / environment controls", &filter	Config.DlssNrSkinProtection	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2329	Checkbox	RenderMenu "Allow skin tone / colour changes", &tone	Config.DlssNrSkinToneEnabled	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2336	SliderFloat	RenderMenu label, &v, 0.0f, 1.0f, "%.2f"	-	Caller binding via liveSlider / slider
+dlssnr/DlssNr_Menu.cpp#2339	slider	RenderMenu "Skin detail / lighting", config->DlssNrSkinDetail	Config.DlssNrSkinDetail	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2341	slider	RenderMenu "Skin colour", config->DlssNrSkinColour	Config.DlssNrSkinColour	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2343	slider	RenderMenu "Environment detail / lighting", config->DlssNrEnvironmentDetail	Config.DlssNrEnvironmentDetail	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2344	slider	RenderMenu "Environment colour", config->DlssNrEnvironmentColour	Config.DlssNrEnvironmentColour	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2346	Checkbox	RenderMenu "Preview colour-based mask", &preview	Config.DlssNrShowSkinMask	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2391	Combo	RenderMenu "White point from", &source, sourceNames, IM_ARRAYSIZE(sourceNames)	Config.DlssNrWhitePointSource	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2556	SliderFloat	RenderMenu lbl, &pw, 0.25f, 2000.0f, "%.2fx", ImGuiSliderFlags_Logarithmic	Config.DlssNrWhitePointScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2582	SliderFloat	RenderMenu "Trim (x the scan)", &trim, 0.25f, 4.0f, "%.2fx", ImGuiSliderFlags_Logarithmic	Config.DlssNrScanTrim	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2588	SmallButton	RenderMenu "Reset##scantrim"	Config.DlssNrScanTrim	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2604	SliderFloat	RenderMenu ofScan ? "Trim (x the scan)" : "Trim (x the game's exposure)", &trim, 0.25f, 4.0f, "%.2fx", ImGuiSliderFlags_Log	Config.DlssNrScanTrim,Config.DlssNrWhitePointTrim	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2617	SmallButton	RenderMenu "Reset##wptrim"	Config.DlssNrScanTrim,Config.DlssNrWhitePointTrim	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2644	SliderFloat	RenderMenu "Paper white", &wpScale, 0.25f, 2000.0f, "%.2fx", ImGuiSliderFlags_Logarithmic	Config.DlssNrWhitePointScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2672	SliderFloat	RenderMenu "Highlight guard", &maxRatio, 1.0f, (float) DlssNr::kMaxPasses, "%.1fx"	Config.DlssNrMaxRatio	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2676	SmallButton	RenderMenu "Reset##guard"	Config.DlssNrMaxRatio	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2715	Checkbox	RenderMenu "Show the light meter on screen", &meter	Config.DlssNrScanMeter	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2749	Button	RenderMenu "Anchor here"	Config.DlssNrScanAnchors,Config.DlssNrScanTrim	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2813	SmallButton	RenderMenu "x"	Config.DlssNrScanAnchors	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2835	Selectable	RenderMenu row, sel	-	White point editor row selection
+dlssnr/DlssNr_Menu.cpp#2850	Checkbox	RenderMenu "The number runs the other way", &inverted	Config.DlssNrScanInverted	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2865	TreeNode	RenderMenu "Advanced"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#2910	Checkbox	RenderMenu "Hold frame", &held	Config.DlssNrHoldFrame	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2925	Combo	RenderMenu "Compare", &compare, compareNames, IM_ARRAYSIZE(compareNames)	Config.DlssNrCompare	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2941	Checkbox	RenderMenu "Swap sides", &swap	Config.DlssNrCompareSwap	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2945	Checkbox	RenderMenu "Label the sides", &tags	Config.DlssNrCompareTags	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2957	SliderFloat	RenderMenu "Label size", &tagScale, 0.5f, 5.0f, "%.1fx"	Config.DlssNrTagScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2971	SliderFloat	RenderMenu "Zoom", &zoom, 1.0f, 2.0f, "%.2f"	Config.DlssNrCompareZoom	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2985	SliderFloat	RenderMenu "Split", &split, 0.0f, 1.0f, "%.2f"	Config.DlssNrCompareSplit	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2995	Combo	RenderMenu "Debug view", &debugView, debugNames, IM_ARRAYSIZE(debugNames)	Config.DlssNrDebugView	Inventory222 preference / session
 dlssnr/amd/DividerMenu222.h#27	Checkbox	Controls Tr(u8"Önce / sonra çizgisi"), &enabled	-	Session only (Divider222::control)
 dlssnr/amd/DividerMenu222.h#32	SliderInt	Controls Tr(u8"Önce (sol)"), &percent, 0, 100, "%d%%"	-	Session only (Divider222::control)
 menu/BenchmarkPanel222.h#154	SmallButton	 ButtonLabel	-	Measurement command (Benchmark222)

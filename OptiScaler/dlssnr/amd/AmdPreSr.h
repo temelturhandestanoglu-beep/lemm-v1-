@@ -41,8 +41,6 @@ struct Frame
     bool fastMotionAvailable = true;
     // Auto detail needs an explicitly reported active grid and scales, not the legacy allocation fallback.
     bool postMotionConfirmed = false;
-    // Optional synchronous Record output. Only meaningful with a returned image.
-    bool* dualHaloApplied = nullptr;
     // Optional opt-in for #503. The pointer is local to this synchronous Record, never a queued job.
     bool* ghost503Ready = nullptr;
     // A duplicate Evaluate shares the pending job. It is not a second failed measurement.

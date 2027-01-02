@@ -1364,8 +1364,6 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     in.continuityCrop = continuity.keep && (!foveated || in.colour != f.colour);
     // If Warp failed after preflight, the unwarped input does not fit the approved network.
     ID3D12Resource* replacement = nullptr;
-    bool dualHaloApplied = false;
-    in.dualHaloApplied = &dualHaloApplied;
     bool duplicate = false;
     in.duplicateEvaluation = &duplicate;
     if (in.colour != f.colour)
@@ -1524,7 +1522,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     else
         stabilizer->Idle();
     // Compare the restored render grid, never the foveated network input, with the actual NR output.
-    if (replacement && mochizuki && cfg.LemmyGuardHalo.value_or_default() && !dualHaloApplied && !edgeGuardFailed)
+    if (replacement && mochizuki && cfg.LemmyGuardHalo.value_or_default() && !edgeGuardFailed)
     {
         try
         {

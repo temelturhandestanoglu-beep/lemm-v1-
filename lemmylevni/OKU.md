@@ -27,11 +27,11 @@ Mevcut Sade 2,00 görünümünü korumak için kendi ağ ve geçiş seçiminizi 
 | Ayar | Etkisi |
 |---|---|
 | Dengeli Sinema ve Full N | Dengeli Sinema kontrast değişimini yumuşatır. Full N renk ve doku katkısını artırır. Profil gücü yalnız seçili profile uygulanır. |
-| Hale koruması | **Kapalı**, **Parlak**, **Çift taraflı** veya **Çift taraflı + gerektiğinde Parlak**. Parlak, ince açık renkli kenarları hedefler. Çift taraflı, modelin içinde açık ve koyu kenarları sınırlar. Son seçenek dış filtreyi yalnız model çift taraflı korumayı uygulamadığında çalıştırır. |
+| Hale koruması | Açık veya kapalı. NR’nin koyu dış hatlar boyunca eklediği ince ışık çizgisini geri alır. 2.1.22’nin **Çift taraflı** seçeneği kaldırıldı: haleyi azaltmıyor, açık renkli duvarlara ışık ekliyordu. Onu kullanan profillerde Hale koruması açık gelir. |
 | Ten ve parlaklık koruması | Modelin ten maskesini kullanır. Sonraki kareleri de etkileyebilir. |
 | Yükseltme sonrası otomatik ayrıntı | İşlem noktasını yükseltme sonrası seçip kaydedin ve oyunu yeniden başlatın. Ayrıntı kararlılığı Otomatik olmalı. Geçerli hareket verisi gerekir. Yükseltmesiz 32 bit son görüntü yolunda çalışmaz. |
 
-Ayrı elle görünüm ayarlarında hale sürgülerini değiştirdiyseniz Orijinal bu değerleri korur. Hale koruması seçeneklerini kıyaslarken sürgüleri sabit tutun. Profil gücünü sıfırlamak bağımsız korumaları kapatmaz.
+Ayrı elle görünüm ayarlarında hale sürgülerini değiştirdiyseniz Orijinal bu değerleri korur. Hale korumasını açık ve kapalı kıyaslarken sürgüleri sabit tutun. Profil gücünü sıfırlamak bağımsız korumaları kapatmaz.
 
 ### Titreşim filtresi (Boiling Filter)
 
@@ -77,7 +77,7 @@ Yardımcı GPL-3.0, ONNX Runtime MIT kapsamındadır. Microsoft çalışma zaman
 | Seçenek | Nasıl çalışır? | Ayar |
 |---|---|---|
 | **Gerçek geçişler** | Temiz kurulumun varsayılanıdır. Model her karede seçtiğiniz sayıda art arda çalışır. | Başlangıçta 1, karşılaştırma için 2 |
-| **Sade** | İki aşamayı sırayla yeniler. Parlak kenar koruması açıksa Sade’ye özel kuralı kullanır. | 1,00–3,00. 2,00 önceki görünümü korur. |
+| **Sade** | İki aşamayı sırayla yeniler. | 1,00–3,00. 2,00 önceki görünümü korur. |
 | **Ekstrapolasyon** | Tek geçişte oluşan değişikliği güçlendirir. Hareket sırasında Sade’de iz görürseniz karşılaştırın. | 1,00–3,00. İlk düzenlemeden sonra Sade ve Ekstrapolasyon ayrı hatırlanır. |
 | **Geri besleme** | Hareketle hizalanan önceki değişimi kullanır. | 1,00–8,00. Gelişmiş menüde hale sınırı ve ince ayrıntı bulunur. |
 | **Karma** | Güncel karedeki değişimle hareket geçmişini birlikte kullanır. | 1,00–8,00. Hale sınırı ve ince ayrıntı Geri beslemeden bağımsızdır. |

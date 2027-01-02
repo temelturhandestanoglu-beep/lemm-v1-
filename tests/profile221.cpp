@@ -31,35 +31,34 @@ int main()
     using DlssNr::Profile221::Apply;
     const auto ref = original();
     auto c = ref;
-    Apply(c, 0, 1.f, false, false);
-    Apply(c, 3, 1.f, false, false);
-    Apply(c, 1, 0.f, false, false);
-    Apply(c, 2, NAN, false, false);
-    Apply(c, 2, -1.f, false, false);
+    Apply(c, 0, 1.f, false);
+    Apply(c, 3, 1.f, false);
+    Apply(c, 1, 0.f, false);
+    Apply(c, 2, NAN, false);
+    Apply(c, 2, -1.f, false);
     assert(std::memcmp(&c, &ref, sizeof c) == 0);
     // A zero-weight profile must be identical to Original even when independent guards or a manual look are active.
     for (bool manual : { false, true })
-        for (bool halo : { false, true })
-            for (bool skin : { false, true })
+        for (bool skin : { false, true })
+        {
+            auto base = ref;
+            base.reno_look_mode = manual;
+            auto expected = base;
+            Apply(expected, 0, 1.f, skin);
+            for (unsigned profile : { 1u, 2u })
             {
-                auto base = ref;
-                base.reno_look_mode = manual;
-                auto expected = base;
-                Apply(expected, 0, 1.f, halo, skin);
-                for (unsigned profile : { 1u, 2u })
-                {
-                    auto actual = base;
-                    Apply(actual, profile, 0.f, halo, skin);
-                    assert(std::memcmp(&actual, &expected, sizeof actual) == 0);
-                }
+                auto actual = base;
+                Apply(actual, profile, 0.f, skin);
+                assert(std::memcmp(&actual, &expected, sizeof actual) == 0);
             }
+        }
     for (unsigned profile : {1u, 2u})
     {
         float highlights = 1.f;
         for (int step = 1; step <= 100; ++step)
         {
             c = ref;
-            Apply(c, profile, step / 100.f, false, false);
+            Apply(c, profile, step / 100.f, false);
             assert(c.reno_look_mode && c.reno_look_highlights < highlights);
             highlights = c.reno_look_highlights;
             assert(c.reno_look_max_colour > 0 && c.reno_look_max_colour <= 2.f);
@@ -69,7 +68,7 @@ int main()
             assert(c.reno_detail_stability == ref.reno_detail_stability);
         }
         auto over = ref;
-        Apply(over, profile, 2.f, false, false);
+        Apply(over, profile, 2.f, false);
         assert(std::memcmp(&c, &over, sizeof c) == 0);
         if (profile == 1)
             assert(c.reno_look_brighten < 1.f && c.reno_look_darken < 1.f);
@@ -77,14 +76,9 @@ int main()
             assert(c.reno_look_detail > 1.f && c.reno_look_colour > 1.f && c.reno_look_hue < 1.f);
     }
     c = ref;
-    Apply(c, 0, 0.f, true, false);
-    assert(c.reno_look_mode && c.reno_look_halo > 0.f && c.reno_look_halo_bright > 0.f);
-    assert(c.reno_look_halo_bright < 1.f && c.reno_look_detail == 1.f && !c.reno_look_stabilize);
-    assert(c.reno_look_highlights == 1 && !c.reno_auto_mask);
-    c = ref;
     c.reno_pass_follow_0 = c.reno_pass_follow_1 = c.reno_pass_follow_2 = 0;
     c.reno_pass_skin_structure_1 = .1f;
-    Apply(c, 0, 1.f, false, true);
+    Apply(c, 0, 1.f, true);
     assert(c.reno_auto_mask && c.reno_skin_structure < 1.f && c.reno_style_highlight_guard > 0.f);
     assert(c.reno_pass_auto_mask_0 && c.reno_pass_auto_mask_1 && c.reno_pass_auto_mask_2);
     assert(c.reno_pass_skin_structure_1 == .1f);
@@ -94,9 +88,9 @@ int main()
     c.reno_look_stabilize = 2;
     c.reno_look_halo = .99f;
     c.reno_fast_strength = 3.f;
-    Apply(c, 2, .5f, true, true);
+    Apply(c, 2, .5f, true);
     assert(c.reno_look_stabilize == 2 && c.reno_fast_strength == 3.f);
-    assert(c.reno_look_halo == .99f && c.reno_look_halo_bright == 1.f);
+    assert(c.reno_look_halo == .99f && c.reno_look_halo_bright == 1.f); // the manual sliders stay the player's
     assert(c.reno_style_highlight_guard == .05f && c.reno_look_max_colour == .05f &&
            c.reno_look_max_brighten == .05f && c.reno_look_detail > 1.35f && c.reno_look_detail < 1.8f);
 }

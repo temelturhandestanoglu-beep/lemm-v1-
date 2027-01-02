@@ -8,7 +8,7 @@ root = Path(__file__).resolve().parents[2]
 opti = root / 'OptiScaler'
 header = (opti / 'Config.h').read_text()
 cfg = (opti / 'Config.cpp').read_text()
-for key in ('LemmyLookProfile','LemmyLookStrength','LemmySkinGuard','LemmyDualHalo','LemmyAutoPostDetail'):
+for key in ('LemmyLookProfile','LemmyLookStrength','LemmySkinGuard','LemmyAutoPostDetail'):
     saved = [w for w in ('ini.SetValue("DlssNr", "'+key+'", ', 'PassStrengthIni::SetValue("DlssNr", "'+key+'", ini, ') if w in cfg]
     assert key in header and key+'.set_from_config(' in cfg and len(saved) == 1, key   # the second keeps decimals in any locale
 xe = (opti/'framegen/xefg/XeFG_Dx12.cpp').read_text()

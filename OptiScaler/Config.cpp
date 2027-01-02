@@ -693,12 +693,16 @@ bool Config::Reload(std::filesystem::path iniPath)
             }
             LemmyHudGuard.set_from_config(readFloat("DlssNr", "LemmyHudGuard"));
             LemmyGuardTemporal.set_from_config(readBool("DlssNr", "LemmyGuardTemporal"));
-            LemmyGuardHalo.set_from_config(readBool("DlssNr", "LemmyGuardHalo"));
+            // 2.1.21 and 2.1.22 had a second guard inside the model. It lit the wall beside dark figures and is gone. A profile
+            // that chose it keeps halo protection on; saving drops the old key, so switching the guard off stays off.
+            auto guardHalo = readBool("DlssNr", "LemmyGuardHalo");
+            if (!guardHalo.value_or(false) && readBool("DlssNr", "LemmyDualHalo").value_or(false))
+                guardHalo = true;
+            LemmyGuardHalo.set_from_config(guardHalo);
             LemmyDither.set_from_config(readBool("DlssNr", "LemmyDither"));
             LemmyLookProfile.set_from_config(readUInt("DlssNr", "LemmyLookProfile"));
             LemmyLookStrength.set_from_config(readFloat("DlssNr", "LemmyLookStrength"));
             LemmyAutoPostDetail.set_from_config(readBool("DlssNr", "LemmyAutoPostDetail"));
-            LemmyDualHalo.set_from_config(readBool("DlssNr", "LemmyDualHalo"));
             LemmySkinGuard.set_from_config(readBool("DlssNr", "LemmySkinGuard"));
             LegacyFlowEngine.set_from_config(readUInt("DlssNr", "LegacyFlowEngine"));
             LegacyFlowCamera.set_from_config(readBool("DlssNr", "LegacyFlowCamera"));
@@ -2064,7 +2068,7 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "LemmyLookProfile", GetIntValue(Instance()->LemmyLookProfile.value_as_chosen()).c_str());
         PassStrengthIni::SetValue("DlssNr", "LemmyLookStrength", ini, Instance()->LemmyLookStrength.value_as_chosen());
         ini.SetValue("DlssNr", "LemmyAutoPostDetail", GetBoolValue(Instance()->LemmyAutoPostDetail.value_as_chosen()).c_str());
-        ini.SetValue("DlssNr", "LemmyDualHalo", GetBoolValue(Instance()->LemmyDualHalo.value_as_chosen()).c_str());
+        ini.Delete("DlssNr", "LemmyDualHalo");
         ini.SetValue("DlssNr", "LemmySkinGuard", GetBoolValue(Instance()->LemmySkinGuard.value_as_chosen()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowEngine",
                      GetIntValue(Instance()->LegacyFlowEngine.value_for_config()).c_str());

@@ -6,7 +6,7 @@
  "changed": {
   "OptiScaler/Config.cpp": [
    "caf948b54f5489e140ce1392a1bfa2a0066168f3",
-   "99ff966a90cd8d4573a5be728ec506af519d6859",
+   "904a9a563d197c6a03d672cffd91896a4139fa04",
    [
     [
      45,
@@ -14,55 +14,70 @@
      "    std::istringstream iss(str);\n    return (iss >> value) && iss.eof();\n"
     ],
     [
-     766,
-     767,
+     695,
+     701,
+     "            LemmyGuardHalo.set_from_config(readBool(\"DlssNr\", \"LemmyGuardHalo\"));\n"
+    ],
+    [
+     705,
+     705,
+     "            LemmyDualHalo.set_from_config(readBool(\"DlssNr\", \"LemmyDualHalo\"));\n"
+    ],
+    [
+     770,
+     771,
      "            if (sade || extrapolation)\n            {\n"
     ],
     [
-     772,
-     773,
+     776,
+     777,
      ""
     ],
     [
-     1430,
-     1431,
+     1434,
+     1435,
      "    return std::to_string(value.value());\n"
     ],
     [
-     1742,
-     1744,
+     1746,
+     1748,
      "        ini.SetValue(\"Framerate\", \"FramerateLimit\",\n                     GetFloatValue(Instance()->FramerateLimit.value_for_config()).c_str());\n"
     ],
     [
-     2064,
-     2065,
+     2068,
+     2069,
      "        ini.SetValue(\"DlssNr\", \"LemmyLookStrength\", GetFloatValue(Instance()->LemmyLookStrength.value_as_chosen()).c_str());\n"
     ],
     [
-     2144,
-     2146,
+     2070,
+     2071,
+     "        ini.SetValue(\"DlssNr\", \"LemmyDualHalo\", GetBoolValue(Instance()->LemmyDualHalo.value_as_chosen()).c_str());\n"
+    ],
+    [
+     2148,
+     2150,
      "#define MZR_F(name, def, lo, hi, group, label, member, help)                                                           \\\n    ini.SetValue(\"DlssNr\", #name, GetFloatValue(Instance()->name.value_for_config()).c_str());\n"
     ],
     [
-     2154,
-     2156,
+     2158,
+     2160,
      "        // Pass memory: older versions can read the currently selected strength, including an explicit 2.00.\n        if (MochizukiRenoSadeStrength.has_value() && MochizukiRenoExtrapolationStrength.has_value())\n"
     ],
     [
-     2157,
-     2170,
+     2161,
+     2174,
      "            ini.SetValue(\"DlssNr\", \"MochizukiRenoSadeStrength\",\n                         GetFloatValue(MochizukiRenoSadeStrength.value_as_chosen()).c_str());\n            ini.SetValue(\"DlssNr\", \"MochizukiRenoExtrapolationStrength\",\n                         GetFloatValue(MochizukiRenoExtrapolationStrength.value_as_chosen()).c_str());\n            ini.SetValue(\"DlssNr\", \"MochizukiRenoFastStrength\",\n                         GetFloatValue(MochizukiRenoFastStrength.value_as_chosen()).c_str());\n        }\n        else\n        {\n            ini.Delete(\"DlssNr\", \"MochizukiRenoSadeStrength\", false);\n            ini.Delete(\"DlssNr\", \"MochizukiRenoExtrapolationStrength\", false);\n        }\n        // End pass memory\n"
     ],
     [
-     2953,
-     2956,
+     2957,
+     2960,
      ""
     ]
    ]
   ],
   "OptiScaler/Config.h": [
    "3ede5cd7cc53d98042e385a83321b24e0ab1f314",
-   "a7f46b3f64ec2c9fdaf9178b3160c40280999089",
+   "b925c383b78804beb21df123760158709e9534ac",
    [
     [
      4,
@@ -70,9 +85,170 @@
      "\n"
     ],
     [
+     396,
+     396,
+     "    CustomOptional<bool> LemmyDualHalo { false };\n"
+    ],
+    [
+     503,
      504,
-     505,
      "\n"
+    ]
+   ]
+  ],
+  "OptiScaler/dlssnr/DlssNr_Menu.cpp": [
+   "b151e566944753310a80f3e16b7557ad842ec5d0",
+   "d09f21fdc339b97ff61a84c85cbdf7de4486ef83",
+   [
+    [
+     838,
+     843,
+     "    int halo = int(config->LemmyGuardHalo.value_or_default()) | (int(config->LemmyDualHalo.value_or_default()) << 1);\n    if (ImGui::Combo(\"Halo protection\", &halo, \"Off\\0Bright\\0Both sides\\0Both sides + bright fallback\\0\"))\n    {\n        config->LemmyGuardHalo = (halo & 1) != 0;\n        config->LemmyDualHalo = (halo & 2) != 0;\n    }\n    HelpMarker(\"Both sides limits bright and dark edges inside the model. With fallback, the outer bright filter\"\n               \"\\nonly runs if the model did not take over this frame. Sade keeps its own white-edge rule.\");\n"
+    ],
+    [
+     878,
+     879,
+     "    Unset(c->LemmyLookProfile, c->LemmyLookStrength, c->LemmyDualHalo, c->LemmySkinGuard, c->LemmyAutoPostDetail);\n"
+    ]
+   ]
+  ],
+  "OptiScaler/dlssnr/amd/AmdBridge.cpp": [
+   "57bbb1cbbcdfe7fcf8ddbd8ac8104aa5e3937e9b",
+   "fa581acba87633a01dd469046f73f655ece97ad1",
+   [
+    [
+     1366,
+     1366,
+     "    bool dualHaloApplied = false;\n    in.dualHaloApplied = &dualHaloApplied;\n"
+    ],
+    [
+     1524,
+     1525,
+     "    if (replacement && mochizuki && cfg.LemmyGuardHalo.value_or_default() && !dualHaloApplied && !edgeGuardFailed)\n"
+    ]
+   ]
+  ],
+  "OptiScaler/dlssnr/amd/AmdPreSr.h": [
+   "a6540cc1dda7c2ac0f740ffa08726078d9d8d3d1",
+   "e317abd58adf2b5f7ef2a2e09ea13e197271e79e",
+   [
+    [
+     43,
+     43,
+     "    // Optional synchronous Record output. Only meaningful with a returned image.\n    bool* dualHaloApplied = nullptr;\n"
+    ]
+   ]
+  ],
+  "OptiScaler/dlssnr/amd/PresentExperimental.h": [
+   "fd9f8ad97760a55e5962fcc32831d0695cb59b1f",
+   "bc3d91af24cda79479d504692f3346e5725de707",
+   [
+    [
+     1451,
+     1451,
+     "        bool dualHaloApplied = false;\n"
+    ],
+    [
+     1453,
+     1453,
+     "            in.dualHaloApplied = &dualHaloApplied;\n"
+    ],
+    [
+     1609,
+     1610,
+     "            guard.halo = sdr && cfg.LemmyGuardHalo.value_or_default() && !(mochizuki && dualHaloApplied);\n"
+    ]
+   ]
+  ],
+  "OptiScaler/dlssnr/backend/MochizukiBackend.cpp": [
+   "e767ad30faa6223fa304e292dd68edeaace9a296",
+   "f283099949981ef4d680773d8064b919b1640fd0",
+   [
+    [
+     59,
+     59,
+     "    bool dualHaloAccepted = false;\n"
+    ],
+    [
+     63,
+     63,
+     "    bool lastDualHalo = false; // Last frame sent to PrepareFrame, excluding Reserve.\n"
+    ],
+    [
+     387,
+     388,
+     "    const bool dualHalo = Profile221::Apply(c, *Config::Instance());\n"
+    ],
+    [
+     389,
+     389,
+     "    {\n        // A manual look can already have both gains set. The switch can change without changing the ABI bytes.\n        api->dualHaloAccepted = dualHalo;\n"
+    ],
+    [
+     390,
+     390,
+     "    }\n"
+    ],
+    [
+     405,
+     405,
+     "    api->dualHaloAccepted = dualHalo;\n"
+    ],
+    [
+     1161,
+     1161,
+     "        if (frame.dualHaloApplied)\n            *frame.dualHaloApplied = api->controlsSentValid && api->dualHaloAccepted;\n"
+    ],
+    [
+     1238,
+     1239,
+     "    // Frame Reuse can show a previous answer between model calls. On a change of guard, request a fresh\n    // anchor so the old two-sided correction cannot be followed by the new bright-edge pass on that answer.\n    const bool guardChanged = api->lastDualHalo != api->dualHaloAccepted && api->controlsSentValid && temporal &&\n                              (fi.flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID) && accepted.reno_nr_enabled &&\n                              accepted.apply_model && accepted.reno_frame_reuse &&\n                              ::nr::frame_reuse::bridge_allows(accepted.reno_frame_reuse_mode, frame.terminalImage,\n                                                               fast ? 1u : accepted.reno_passes,\n                                                               fast && accepted.reno_fast_method == 4,\n                                                               settings.firstPass && fi.passes > 1);\n    api->lastDualHalo = api->dualHaloAccepted;\n    const bool reset = frame.reset || reuseGrid != lastReuseGrid || guardChanged;\n"
+    ]
+   ]
+  ],
+  "OptiScaler/dlssnr/backend/Profile221.h": [
+   "a021ee3feffa62d430d7b2a2dc3cc59a7ec2dd7c",
+   "338f491b4d6779460df5be7766bd78649e705bab",
+   [
+    [
+     5,
+     5,
+     "#include <cstddef>\n"
+    ],
+    [
+     8,
+     8,
+     "// ShapeEdit in look_common.hlsli multiplies both halo corrections by Detail, then applies the\n// direction, zone and overall gains. A manual zero can mute both corrections even with the two sliders on.\ninline bool HaloHasGain(const MochizukiNrControls& c)\n{\n    return c.reno_look_strength > 0.f && c.reno_look_detail > 0.f &&\n           (c.reno_look_brighten > 0.f || c.reno_look_darken > 0.f) &&\n           (c.reno_look_shadows > 0.f || c.reno_look_midtones > 0.f || c.reno_look_highlights > 0.f);\n}\n\n"
+    ],
+    [
+     9,
+     10,
+     "inline void Apply(MochizukiNrControls& c, uint32_t profile, float strength, bool dualHalo, bool skinGuard)\n"
+    ],
+    [
+     14,
+     15,
+     "    if (weight == 0.f && !dualHalo && !skinGuard)\n"
+    ],
+    [
+     68,
+     68,
+     "    if (dualHalo && HaloHasGain(c))\n    {\n        c.reno_look_halo = std::max(c.reno_look_halo, .55f);\n        c.reno_look_halo_bright = std::max(c.reno_look_halo_bright, .45f);\n    }\n"
+    ],
+    [
+     70,
+     71,
+     "// Return whether this controls snapshot can take over the old bright-edge pass. A short ABI, a hidden\n// model edit or a dormant manual halo setting must not suppress the old guard.\ntemplate <class Config> inline bool Apply(MochizukiNrControls& c, const Config& cfg)\n"
+    ],
+    [
+     72,
+     73,
+     "    const bool dualHalo = cfg.LemmyDualHalo.value_or_default();\n    Apply(c, cfg.LemmyLookProfile.value_or_default(), cfg.LemmyLookStrength.value_or_default(), dualHalo,\n"
+    ],
+    [
+     74,
+     74,
+     "    return dualHalo && c.apply_model && c.renodx && c.reno_nr_enabled && HaloHasGain(c) &&\n           c.struct_size >= offsetof(MochizukiNrControls, reno_look_halo_bright) + sizeof(c.reno_look_halo_bright);\n"
     ]
    ]
   ],
@@ -156,6 +332,59 @@
      194,
      195,
      "        if (!reasons) warn(f.combined ? \"#503 + Boiling\" : \"#503\");\n"
+    ]
+   ]
+  ],
+  "OptiScaler/menu/Inventory222.inc": [
+   "66cac5c7fad2cbac9ee66901b3aeabc06a108148",
+   "ddb0c301c965d0cb8d7b7f3ba20fc097e918361d",
+   [
+    [
+     385,
+     385,
+     "OPTION222(LemmyDualHalo, \"Setting\")\n"
+    ]
+   ]
+  ],
+  "OptiScaler/menu/i18n/keys.inl": [
+   "8ff11a36211a0f72bd501900d5657cbdd1d5299a",
+   "68a53de20d6d2c88d637e28df782125945f5b13b",
+   [
+    [
+     219,
+     219,
+     "\"Both sides\",\n\"Both sides + bright fallback\",\n\"Both sides limits bright and dark edges inside the model. With fallback, the outer bright filter\\nonly runs if the model did not take over this frame. Sade keeps its own white-edge rule.\",\n"
+    ],
+    [
+     225,
+     225,
+     "\"Bright\",\n"
+    ],
+    [
+     1500,
+     1501,
+     ""
+    ]
+   ]
+  ],
+  "OptiScaler/menu/i18n/tr.inl": [
+   "b961ad5f84707dfa2538d3372cfeb2bbf7fd5474",
+   "089bd52fdf5eec26eb545d1c923f8c51b410cc02",
+   [
+    [
+     218,
+     218,
+     "{ \"Both sides\", \"\u00c7ift tarafl\u0131\" },\n{ \"Both sides + bright fallback\", \"\u00c7ift tarafl\u0131 + gerekti\u011finde Parlak\" },\n{ \"Both sides limits bright and dark edges inside the model. With fallback, the outer bright filter\\nonly runs if the model did not take over this frame. Sade keeps its own white-edge rule.\", \"\u00c7ift tarafl\u0131 koruma modeldeki parlak ve koyu kenarlar\u0131 s\u0131n\u0131rlar. Yedek Parlak filtresi\\nyaln\u0131z model o kareyi devralmad\u0131\u011f\u0131nda \u00e7al\u0131\u015f\u0131r. Sade kendi beyaz kenar kural\u0131n\u0131 korur.\" },\n"
+    ],
+    [
+     224,
+     224,
+     "{ \"Bright\", \"Parlak\" },\n"
+    ],
+    [
+     1499,
+     1500,
+     ""
     ]
    ]
   ],
@@ -261,7 +490,7 @@
   ],
   "lemmylevni/OKU.md": [
    "bc8f966c75654393d82350a263db339b360731ac",
-   "68cf2b24b90f8b98b0b03fc48955194ddde857bb",
+   "f6b5436927af4f7dfc70b0ef369eba60bf432895",
    [
     [
      0,
@@ -274,6 +503,16 @@
      "2. **KUR.bat \u2192 1 \u00b7 Kur / g\u00fcncelle** ile oyunun as\u0131l EXE dosyas\u0131n\u0131n bulundu\u011fu klas\u00f6r\u00fc se\u00e7in. 2.1.19, 2.1.20, 2.1.21 ve test s\u00fcr\u00fcmlerinden ge\u00e7erken de bu ad\u0131mlar\u0131 kullan\u0131n.\n"
     ],
     [
+     29,
+     30,
+     "| Hale korumas\u0131 | **Kapal\u0131**, **Parlak**, **\u00c7ift tarafl\u0131** veya **\u00c7ift tarafl\u0131 + gerekti\u011finde Parlak**. Parlak, ince a\u00e7\u0131k renkli kenarlar\u0131 hedefler. \u00c7ift tarafl\u0131, modelin i\u00e7inde a\u00e7\u0131k ve koyu kenarlar\u0131 s\u0131n\u0131rlar. Son se\u00e7enek d\u0131\u015f filtreyi yaln\u0131z model \u00e7ift tarafl\u0131 korumay\u0131 uygulamad\u0131\u011f\u0131nda \u00e7al\u0131\u015ft\u0131r\u0131r. |\n"
+    ],
+    [
+     33,
+     34,
+     "Ayr\u0131 elle g\u00f6r\u00fcn\u00fcm ayarlar\u0131nda hale s\u00fcrg\u00fclerini de\u011fi\u015ftirdiyseniz Orijinal bu de\u011ferleri korur. Hale korumas\u0131 se\u00e7eneklerini k\u0131yaslarken s\u00fcrg\u00fcleri sabit tutun. Profil g\u00fcc\u00fcn\u00fc s\u0131f\u0131rlamak ba\u011f\u0131ms\u0131z korumalar\u0131 kapatmaz.\n"
+    ],
+    [
      51,
      52,
      "**Standart 2.1.22 kurulumunda bu se\u00e7enek kapal\u0131d\u0131r.** KUR.bat, ki\u015fi alg\u0131lama yard\u0131mc\u0131s\u0131n\u0131, ONNX Runtime\u2019\u0131 ve ki\u015fi modellerini kurmaz. Mochizuki model onar\u0131m\u0131 da bu dosyalar\u0131 y\u00fcklemez. Program bunlar\u0131 internetten indirmez. Ki\u015fi korumas\u0131 olmadan Sade 2,00, ten ve pozlama ayarlar\u0131n\u0131z\u0131 kullanabilirsiniz.\n"
@@ -282,6 +521,11 @@
      55,
      56,
      "1. Oyunu kapat\u0131n. E\u015fle\u015fen 2.1.22 kaynak a\u011fac\u0131nda, Visual Studio\u2019nun x64 geli\u015ftirici komut isteminde `tools\\build-person-worker.cmd` \u00e7al\u0131\u015ft\u0131r\u0131n. Windows SDK ve C++20 destekli MSVC gerekir. Komut yaln\u0131zca `exports\\release-local\\person-model\\person-worker.exe` \u00fcretir.\n"
+    ],
+    [
+     79,
+     80,
+     "| **Sade** | \u0130ki a\u015famay\u0131 s\u0131rayla yeniler. Parlak kenar korumas\u0131 a\u00e7\u0131ksa Sade\u2019ye \u00f6zel kural\u0131 kullan\u0131r. | 1,00\u20133,00. 2,00 \u00f6nceki g\u00f6r\u00fcn\u00fcm\u00fc korur. |\n"
     ]
    ]
   ],

@@ -1449,10 +1449,8 @@ struct Context
                                        Config::Instance()->MochizukiApplyModel.value_or_default() &&
                                        Config::Instance()->MochizukiTemporal.value_or_default();
         bool refusedConsumer = false;
-        bool dualHaloApplied = false;
         if (record && mochizuki)
         {
-            in.dualHaloApplied = &dualHaloApplied;
             // A delayed picture is not a handoff. Even a long admission
             // refusal must keep taking the current game input on the old grid.
             in.frameReuseEligible = flowValid && !foveated && !gridTransition;
@@ -1609,7 +1607,7 @@ struct Context
             const bool legacy = cfg.LemmyMatchMigrated;
             const bool match10 = rgb10 && PresentOutput::current.space.valid && SdrBackBuffer(format) && !legacy;
             guard.temporal = sdr8 && cfg.LemmyGuardTemporal.value_or_default();
-            guard.halo = sdr && cfg.LemmyGuardHalo.value_or_default() && !(mochizuki && dualHaloApplied);
+            guard.halo = sdr && cfg.LemmyGuardHalo.value_or_default();
             guard.sade = guard.halo && mochizuki && AmdPreSr::GoruntuKoruma::SadeRuns(cfg);
             // Profiles without an explicit level match keep all four independent 2.1.15 settings.
             const float match = legacy ? 0.f : std::clamp(cfg.LemmyLevelMatch.value_or_default(), 0.f, 1.f);

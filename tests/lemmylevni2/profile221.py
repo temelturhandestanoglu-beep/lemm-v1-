@@ -29,9 +29,10 @@ assert host.count('Profile221::Apply(') == 2
 assert 'MOCHIZUKI_NR_FRAME_FLAG_POST_DETAIL' in host and 'MOCHIZUKI_NR_FRAME_FLAG_POST_DETAIL' in rt
 bridge = (nr / 'amd/AmdBridge.cpp').read_text(encoding='utf-8-sig')
 present = (nr / 'amd/PresentExperimental.h').read_text(encoding='utf-8-sig')
-for route in (bridge, present):
-    assert 'in.dualHaloApplied = &dualHaloApplied;' in route
-assert '*frame.dualHaloApplied = api->controlsSentValid && api->dualHaloAccepted;' in host
+# 2.1.23: the two-sided guard is gone from every route. Only Config still reads its key, to move old profiles.
+for text in (host, bridge, present, (nr / 'DlssNr_Menu.cpp').read_text(encoding='utf-8-sig'),
+             (nr / 'amd/AmdPreSr.h').read_text(encoding='utf-8-sig'), (backend / 'Profile221.h').read_text(encoding='utf-8-sig')):
+    assert 'ualHalo' not in text
 assert 'in.fastMotionAvailable = flowValid;' in present
 assert 'frame.afterUpscale && frame.fastMotionAvailable && !frame.terminalImage' in host
 assert 'sf.fast_motion_available = false;' in rt
@@ -184,7 +185,7 @@ struct Config {
     static Config* Instance() { static Config cfg; return &cfg; }
     Option<unsigned> LemmyLookProfile{0};
     Option<float> LemmyLookStrength{1.f};
-    Option<bool> LemmyGuardHalo{}, LemmyDualHalo{}, LemmySkinGuard{}, LemmyAutoPostDetail{};
+    Option<bool> LemmyGuardHalo{}, LemmySkinGuard{}, LemmyAutoPostDetail{};
 };
 using namespace DlssNr;
 constexpr int MZ_NR_OK = 0;
@@ -192,7 +193,7 @@ constexpr int MZ_NR_OK = 0;
 int session=1, attempts=0, rc=0;
 struct Api {
     struct { void (*GetLastError)(char*,unsigned)=nullptr; } table;
-    bool controlsSentValid=false, dualHaloAccepted=false;
+    bool controlsSentValid=false;
     MochizukiNrControls controlDefaults{}, controlsSent{};
     int (*setControls)(int, const MochizukiNrControls*)=[](int, const MochizukiNrControls*){++attempts;return rc;};
 } storage, *api=&storage;
@@ -206,14 +207,6 @@ bool send() """ + send + r"""
 void HelpMarker(const char*) {}
 namespace ImGui {
 int selection=-1, shown=-1, sliders=0, halo=-1,preview=-1;
-bool Combo(const char* name,int* v,const char* choices) {
-    constexpr char labels[]="Off\0Bright\0Both sides\0Both sides + bright fallback\0";
-    assert(!strcmp(name,"Halo protection") && !memcmp(choices,labels,sizeof(labels)));
-    preview=*v;
-    if(halo<0) return false;
-    *v=halo;
-    return true;
-}
 bool Combo(const char*, int* v, const char* const choices[], int n) {
     assert(n==3 && !std::strcmp(choices[2],"Full N"));
     shown=*v;
@@ -228,74 +221,49 @@ bool SliderFloat(const char*, float* v, float, float, const char*) {
     *v=40.f;
     return true;
 }
-bool Checkbox(const char*, bool* value) {
+bool Checkbox(const char* name, bool* value) {
+    if (!std::strcmp(name,"Halo protection")) {
+        preview=*value;
+        if (halo<0) return false;
+        *value=halo!=0;
+        return true;
+    }
     if (selection < 0) return false;
     *value=true;
     return true;
 }
 }
-bool legacySurface(bool mochizuki, bool enabled, bool dualHaloApplied, bool replacement, bool edgeGuardFailed) {
+bool guardSurface(bool mochizuki, bool enabled, bool replacement, bool edgeGuardFailed) {
     struct { Option<bool> LemmyGuardHalo; } cfg{{enabled}};
     return """ + surface_test + r""";
 }
-bool legacyPresent(bool mochizuki, bool enabled, bool dualHaloApplied, bool sdr) {
+bool guardPresent(bool enabled, bool sdr) {
     struct { Option<bool> LemmyGuardHalo; } cfg{{enabled}};
     return """ + present.split('guard.halo = ',1)[1].split(';',1)[0] + r""";
 }
 void show(Config* config) {
 """ + widgets + r"""
 int main() {
-    for (unsigned flags=0; flags<32; ++flags) {
-        bool enabled=flags&1, dual=flags&2, mz=flags&4, result=flags&8, failed=flags&16;
-        assert(legacySurface(mz, enabled, dual, result, failed)==(result && mz && enabled && !dual && !failed));
-        assert(legacyPresent(mz, enabled, dual, result)==(result && enabled && !(mz && dual)));
+    for (unsigned flags=0; flags<16; ++flags) {
+        bool enabled=flags&1, mz=flags&2, result=flags&4, failed=flags&8;
+        assert(guardSurface(mz, enabled, result, failed)==(result && mz && enabled && !failed));
+        assert(guardPresent(enabled, result)==(result && enabled));
     }
-    assert(send());
-    assert(api->controlsSentValid && !api->dualHaloAccepted);
-    Config::Instance()->LemmyDualHalo.value=true;
+    assert(send() && api->controlsSentValid && attempts==1);
+    assert(send() && attempts==1); // the same controls are not sent twice
+    Config::Instance()->LemmySkinGuard.value=true;
     rc=1;
-    assert(!send());
-    assert(!api->dualHaloAccepted);
+    assert(!send() && attempts==2);
     rc=0;
-    send();
-    assert(api->dualHaloAccepted);
-    Config::Instance()->LemmyDualHalo.value=false;
-    rc=1;
-    send();
-    assert(api->dualHaloAccepted && attempts==4);
-    // Identical manual gains: changing ownership does not require another runtime call.
-    api->controlDefaults=api->controlsSent;
-    send();
-    assert(!api->dualHaloAccepted && attempts==4);
-    // In look_common.hlsli both halo terms are scaled by Detail, then by the direction and zone gains.
-    // A mathematically disabled effect cannot claim the legacy bright-edge pass.
-    Config::Instance()->LemmyDualHalo.value=true;
-    rc=0;
-    const auto manual=api->controlDefaults;
-    for (int muted=0; muted<4; ++muted) {
-        auto& defaults=api->controlDefaults;
-        defaults=manual;
-        defaults.reno_look_halo=defaults.reno_look_halo_bright=0;
-        if (muted==0) defaults.reno_look_detail=0;
-        if (muted==1) defaults.reno_look_strength=0;
-        if (muted==2) defaults.reno_look_brighten=defaults.reno_look_darken=0;
-        if (muted==3) defaults.reno_look_shadows=defaults.reno_look_midtones=defaults.reno_look_highlights=0;
-        send();
-        assert(!api->dualHaloAccepted && legacySurface(true,true,api->dualHaloAccepted,true,false));
-        assert(!api->controlsSent.reno_look_halo && !api->controlsSent.reno_look_halo_bright);
-    }
-    api->controlDefaults=manual;
-    send();
-    assert(api->dualHaloAccepted);
+    assert(send() && attempts==3 && api->controlsSent.reno_auto_mask);
     Config cfg;
-    for(int old=0;old<4;++old) for(int edit=-1;edit<4;++edit) {
+    for(int old=0;old<2;++old) for(int edit=-1;edit<2;++edit) {
         Config c;
-        c.LemmyGuardHalo.value=old&1;
-        c.LemmyDualHalo.value=old&2;
+        c.LemmyGuardHalo.value=old;
         ImGui::halo=edit;
         show(&c);
-        assert(ImGui::preview==old && c.LemmyGuardHalo.writes==int(edit>=0) && c.LemmyDualHalo.writes==int(edit>=0));
-        assert(int(c.LemmyGuardHalo.value)+2*int(c.LemmyDualHalo.value)==(edit<0?old:edit));
+        assert(ImGui::preview==old && c.LemmyGuardHalo.writes==int(edit>=0));
+        assert(c.LemmyGuardHalo.value==(edit<0?old!=0:edit!=0));
     }
     ImGui::halo=-1;
     cfg.LemmyLookProfile.value=99;
@@ -304,22 +272,19 @@ int main() {
     cfg.LemmyLookProfile.value=1;
     cfg.LemmyLookStrength.value=NAN;
     show(&cfg);
-    assert(ImGui::sliders==1 && !cfg.LemmyLookStrength.writes && !cfg.LemmyDualHalo.writes);
+    assert(ImGui::sliders==1 && !cfg.LemmyLookStrength.writes && !cfg.LemmyGuardHalo.writes);
     ImGui::selection=2;
-    ImGui::halo=2;
+    ImGui::halo=1;
     show(&cfg);
     assert(!cfg.LemmyAutoPostDetail.writes);
     TemporalDetail(&cfg);
     assert(cfg.LemmyLookStrength.value==.4f && cfg.LemmyLookProfile.value==2 && cfg.LemmyAutoPostDetail.value);
     MochizukiNrControls c{};
     c.struct_size=sizeof(c);
-    assert(!DlssNr::Profile221::Apply(c,cfg));
     c.apply_model=c.renodx=c.reno_nr_enabled=1;
-    c.struct_size=offsetof(MochizukiNrControls,reno_look_halo_bright);
-    assert(!DlssNr::Profile221::Apply(c,cfg));
-    c.struct_size=sizeof(c);
-    assert(DlssNr::Profile221::Apply(c,cfg));
-    assert(c.reno_look_detail>1 && c.reno_look_halo>0 && c.reno_look_halo_bright>0 && c.reno_auto_mask);
+    DlssNr::Profile221::Apply(c,cfg);
+    // The halo guard runs on NR's answer. It never edits the model's own look.
+    assert(c.reno_look_detail>1 && !c.reno_look_halo && !c.reno_look_halo_bright && c.reno_auto_mask);
 }
 """)
 # Follow the runtime's actual control mapping into the RenoDX shader constants and
@@ -375,7 +340,7 @@ int main() {
         c.reno_look_mode=1;
         c.reno_look_stabilize=custom;
         c.reno_detail_stability=stability;
-        DlssNr::Profile221::Apply(c,profile,1.f,true,true);
+        DlssNr::Profile221::Apply(c,profile,1.f,true);
         const auto rs=read(c);
         assert(rs.fast_method==0 && rs.fast_strength==strength && rs.fast_sade==3);
         assert(rs.style_highlight_guard==.4f);
@@ -387,12 +352,13 @@ int main() {
         frame.nr_height=1080;
         frame.motion=true;
         const auto push=look::make_constants(actual,frame);
-        assert(push.flags & look::kFlagBands);
+        // Only Full N splits the edit into bands. The guard no longer asks for those five extra half-size passes.
+        if (!automatic && !custom) assert(bool(push.flags & look::kFlagBands)==(profile==2));
         assert(bool(push.flags & look::kFlagMotion)==(actual.stabilize==2));
         assert(bool(push.flags & look::kFlagTemporalDetail)==automatic);
-        assert(push.halo==.55f && push.halo_bright==.45f && push.highlights==.70f);
+        assert(!push.halo && !push.halo_bright && push.highlights==.70f);
         assert(push.colour==c.reno_look_colour && push.detail==c.reno_look_detail);
     }
 }
 """)
-print('PASS profile221: controls through RenoDX constants, skin mask, single halo owner, post-SR guides and RGB9E5')
+print('PASS profile221: controls through RenoDX constants, skin mask, halo guard outside the model, post-SR guides and RGB9E5')

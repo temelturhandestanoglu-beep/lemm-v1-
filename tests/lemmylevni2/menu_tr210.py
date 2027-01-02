@@ -241,7 +241,7 @@ int main() {
     assert(std::string(Text("Sade strength")) == "Sade gücü");
     assert(std::string(Text("Extrapolation strength")) == "Ekstrapolasyon gücü");
     assert(std::string(Text("Network intensity")) == "Ağ yoğunluğu");
-    assert(std::string(Text("Both sides + bright fallback")) == "Çift taraflı + gerektiğinde Parlak");
+    assert(std::string(Text("Halo protection")) == "Hale koruması");
     assert(std::string(Text("Edit strength")) == "Düzenleme gücü");
     assert(std::string(Text("Interleaved")) == "Dönüşümlü");
     assert(std::string(Text("Fast extrapolation")) == "Ekstrapolasyon");

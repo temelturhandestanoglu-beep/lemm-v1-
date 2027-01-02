@@ -92,7 +92,6 @@ struct Backend {
         int32_t (*retireOnQueue)(void*,void*,ID3D12CommandQueue*)=nullptr;
         MochizukiNrControls controlsSent{};
         bool controlsSentValid=true,setExposure=false;
-        bool dualHaloAccepted=false, lastDualHalo=false;
         uint32_t (*getFeatures)()=[](){return MOCHIZUKI_NR_FEATURE_FRAME_REUSE;};
         void CaptureExposure(void*,const AmdPreSr::Frame&){}
     } store,*api=&store;
@@ -150,7 +149,7 @@ AmdPreSr::Frame input(){
     f.width=2560; f.height=1440; f.motionWidth=3840; f.motionHeight=2160;
     return f;
 }
-void transitions(const nr::HostDevice& host,const std::string& shaders,UINT mode,UINT period,bool switchGuard=false){
+void transitions(const nr::HostDevice& host,const std::string& shaders,UINT mode,UINT period){
     using namespace nr::frame_reuse;
     Backend b(mode,period-1);
     auto f=input();
@@ -176,9 +175,8 @@ void transitions(const nr::HostDevice& host,const std::string& shaders,UINT mode
         f.motionWidth=f.width*3/2;
         f.reset=k==7;
         f.jitterX=i%2?.25f:-.25f;
-        b.api->dualHaloAccepted=switchGuard && k>=14 && k<19;
         assert(b.record(f));
-        const bool restart=i==0 || k==7 || k==9 || k==23 || k==31 || k==42 || (switchGuard && (k==14 || k==19));
+        const bool restart=i==0 || k==7 || k==9 || k==23 || k==31 || k==42;
         assert(bool(b.info.reset)==restart);
         assert(b.attempts==1 && b.info.frame_id==i+1);
         assert(b.info.flags & MOCHIZUKI_NR_FRAME_FLAG_REUSE_GUIDES_VALID);
@@ -210,8 +208,6 @@ void transitions(const nr::HostDevice& host,const std::string& shaders,UINT mode
 int main(){
     @host@
     for(UINT mode:{1,2}) for(UINT period=2;period<=8;++period) transitions(host,shaders.string(),mode,period);
-    // Change the accepted guard mid-period. Even a split with work pending must show the new anchor.
-    for(UINT mode:{1,2}) for(UINT period=2;period<=8;++period) transitions(host,shaders.string(),mode,period,true);
     // No extra resets when a configured schedule cannot run here.
     for(UINT mode:{0,1,2,3}){
         Backend off(mode);
@@ -222,7 +218,6 @@ int main(){
             off.api->controlsSent.reno_fast_method=4;
         }
         assert(off.record(in) && !off.info.reset);
-        off.api->dualHaloAccepted=true;
         in.motionWidth=0;in.motionHeight=0;
         assert(off.record(in) && !off.info.reset);
     }
@@ -244,10 +239,6 @@ int main(){
         a.reno_fast_strength=2.f;
         verify(true);verify(false);
         assert(!pair.info.depth);
-        pair.api->dualHaloAccepted=true;
-        verify(false);
-        pair.api->dualHaloAccepted=false;
-        verify(false);
         a.reno_fast_strength=3.f;
         verify(false);
         assert(pair.info.depth==&depth);

@@ -17,7 +17,6 @@ menu = (opti / 'dlssnr/DlssNr_Menu.cpp').read_text(encoding='utf-8-sig')
 guide = (root / 'lemmylevni/OKU.md').read_text(encoding='utf-8-sig')
 catalog = (opti / 'menu/i18n/tr.inl').read_text(encoding='utf-8-sig')
 for label, translated in (('Halo protection','Hale koruması'), ('Use shared strength again','Ortak güce dön'),
-                          ('Both sides + bright fallback','Çift taraflı + gerektiğinde Parlak'),
                           ('Boiling Filter','Titreşim filtresi (Boiling Filter)')):
     assert label in menu and f'"{label}", "{translated}"' in catalog and translated in guide, label
 assert 'Sade ile ortak güç ayarı' not in guide and 'İki ana kutuyu' not in guide
@@ -41,6 +40,12 @@ for key in ('OpenFGUiRecompose', 'OpenFGFinalImage','OpenFGVulkan','OpenFGVulkan
     if key == "DlssNrPresent":
         key = "PresentWithoutUpscaler"
     save.append(re.search(r'ini.SetValue\("(?:FrameGen|DlssNr)", "'+key+r'",[^;]+;', config)[0])
+# 2.1.23 removed the two-sided halo guard: its old key moves into the one guard that is left.
+fields.append(re.search(r'CustomOptional<bool> LemmyGuardHalo [^;]+;', header)[0])
+load.append(section(config, '            auto guardHalo = ', '            LemmyDither.set_from_config('))
+save += [re.search(r'ini.SetValue\("DlssNr", "LemmyGuardHalo",[^;]+;', config)[0],
+         re.search(r'ini.Delete\("DlssNr", "LemmyDualHalo"\);', config)[0]]
+assert config.count('LemmyDualHalo') == 2 and 'ualHalo' not in header + menu
 
 src = '\n'.join((
     '#define NOMINMAX\n#include <bit>\n#include <cstring>\n#include <fstream>',
@@ -142,6 +147,30 @@ int main() {
         reload(cfg);
         check(!strcmp(ini.GetValue(group,key,""),mode ? values[mode] : "auto"),key);
     }
+    int moved=0;
+    for (int two=0;two<4;++two) for (int one=0;one<4;++one) {
+        ini.Reset();
+        assert(ini.LoadData("[XeFG]\nInterpolationCount=3\n[DlssNr]\n")>=0);
+        if (two) ini.SetValue("DlssNr","LemmyDualHalo",values[two]);
+        if (one) ini.SetValue("DlssNr","LemmyGuardHalo",values[one]);
+        const bool want=two==3 || one==3;
+        Config old;
+        old.Load();
+        check(old.LemmyGuardHalo.value_or_default()==want,"old halo choice");
+        reload(old);
+        check(!ini.GetValue("DlssNr","LemmyDualHalo",nullptr),"the old halo key is gone after a save");
+        check(!strcmp(ini.GetValue("DlssNr","LemmyGuardHalo",""),want?"true":one==2?"false":"auto"),"saved halo choice");
+        Config next;
+        next.Load();
+        check(next.LemmyGuardHalo.value_or_default()==want,"halo choice after a restart");
+        next.LemmyGuardHalo=false;
+        reload(next);
+        Config off;
+        off.Load();
+        check(!off.LemmyGuardHalo.value_or_default(),"switched off stays off");
+        moved+=int(two==3);
+    }
+    std::cout<<moved<<" of 4 old two-sided choices kept halo protection, 16 profiles\n";
     int reopens=0;
     for(auto api:{API::DX9,API::DX11,API::DX12,API::Vulkan,API::OpenGL})
     for(auto in:{FGInput::Upscaler,FGInput::DLSSG,FGInput::NvngxFG,FGInput::NoFG})

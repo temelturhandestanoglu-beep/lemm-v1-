@@ -836,14 +836,11 @@ static void MochizukiNetworkControls(Config* config)
         if (ImGui::SliderFloat("Profile strength", &strength, 0.f, 100.f, "%.0f%%"))
             config->LemmyLookStrength = std::clamp(strength, 0.f, 100.f) / 100.f;
     }
-    int halo = int(config->LemmyGuardHalo.value_or_default()) | (int(config->LemmyDualHalo.value_or_default()) << 1);
-    if (ImGui::Combo("Halo protection", &halo, "Off\0Bright\0Both sides\0Both sides + bright fallback\0"))
-    {
-        config->LemmyGuardHalo = (halo & 1) != 0;
-        config->LemmyDualHalo = (halo & 2) != 0;
-    }
-    HelpMarker("Both sides limits bright and dark edges inside the model. With fallback, the outer bright filter"
-               "\nonly runs if the model did not take over this frame. Sade keeps its own white-edge rule.");
+    bool halo = config->LemmyGuardHalo.value_or_default();
+    if (ImGui::Checkbox("Halo protection", &halo))
+        config->LemmyGuardHalo = halo;
+    HelpMarker("Takes back the thin light line NR adds along outlines. The game's own light and NR's light inside"
+               "\nsurfaces stay. Very thin objects are left as NR makes them.");
     bool skinGuard = config->LemmySkinGuard.value_or_default();
     if (ImGui::Checkbox("Protect skin and highlights", &skinGuard))
         config->LemmySkinGuard = skinGuard;
@@ -879,7 +876,7 @@ static void ResetMochizuki(Config* c)
 #undef MZR_U
 #undef MZR_B
     Unset(c->MochizukiContinuity, c->MochizukiBoilFilter, c->MochizukiGhost503);
-    Unset(c->LemmyLookProfile, c->LemmyLookStrength, c->LemmyDualHalo, c->LemmySkinGuard, c->LemmyAutoPostDetail);
+    Unset(c->LemmyLookProfile, c->LemmyLookStrength, c->LemmySkinGuard, c->LemmyAutoPostDetail);
     Unset(c->MochizukiAco, c->MochizukiRdna2Int8, c->MochizukiPlacement, c->NrFoveation, c->LemmyGuardHalo,
           c->LemmyLevelMatch, c->LemmyHudGuard, c->LemmyDither, c->LemmyGuardTemporal);
     c->LemmyMatchMigrated = false;
