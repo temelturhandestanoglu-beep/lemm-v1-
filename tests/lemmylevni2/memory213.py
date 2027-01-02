@@ -383,7 +383,7 @@ if len(sys.argv) == 1:
     import runpy
     review = runpy.run_path(str(Path(__file__).with_name("timing_review217.py")))
     name = runtime.relative_to(root).as_posix()
-    prior = review["undo"](name, src.encode(), review["REVIEW_DRAIN223"][name])
+    prior = review["undo"](name, src.encode(), review["REVIEW_223"][name])
     checked = review["undo"](name, prior, review["REVIEW_AUDIT222"][name])
     current = review["undo"](name, checked, review["REVIEW_FIXES222"][name])
     legacy = review["undo"](name, current, review["REVIEW_222"][name]).decode()

@@ -1,0 +1,64 @@
+{
+ "added": {},
+ "base": "63312fbb6eed0e4ce8f803119dc171c88f5ac9be",
+ "changed": {
+  "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": [
+   "9c981b58cdada324b070ba94aa99feeeff47ad66",
+   "d09b5a0375d89ecc8077d8aac8b1bdf88e8c7a1c",
+   [
+    [
+     2802,
+     2803,
+     "    HRESULT DrainD3D12(ID3D12CommandQueue* q)\n"
+    ],
+    [
+     2817,
+     2829,
+     "        if (SUCCEEDED(hr) && WaitForSingleObject(ev, atExit ? kDrainWaitMs : 30000) != WAIT_OBJECT_0)\n            hr = HRESULT_FROM_WIN32(ERROR_TIMEOUT);\n"
+    ],
+    [
+     2838,
+     2839,
+     ""
+    ],
+    [
+     2873,
+     2874,
+     "            if (const HRESULT hr = DrainD3D12(q); FAILED(hr))\n"
+    ],
+    [
+     2933,
+     2935,
+     "            throw NrError(hr == HRESULT_FROM_WIN32(ERROR_TIMEOUT) ? NrError::DeviceLost : KindOf(hr), text, VK_SUCCESS,\n                          hr);\n"
+    ]
+   ]
+  ],
+  "OptiScaler/menu/Effective222.h": [
+   "c4757d6c9678be15ccf8559f612f742c9e2e4c74",
+   "5f37d72b4df825dd004a4d7a749d0244c10df9ec",
+   [
+    [
+     174,
+     175,
+     "        if (!silver) reasons |= NoSilver;\n"
+    ],
+    [
+     183,
+     184,
+     "        if ((reasons & NoSilver) || (confirmed && !n.optimized)) warn(T(\"#503 requires Silver Optimized.\",u8\"#503 i\u00e7in Silver Optimized gerekir.\"));\n"
+    ],
+    [
+     192,
+     193,
+     "        if (reasons == Pending) warn(T(\"#503 waiting for a verified frame.\",u8\"#503 do\u011frulanm\u0131\u015f kare bekliyor.\"));\n"
+    ],
+    [
+     194,
+     195,
+     "        if (!reasons) warn(f.combined ? \"#503 + Boiling\" : \"#503\");\n"
+    ]
+   ]
+  ]
+ },
+ "removed": {}
+}
