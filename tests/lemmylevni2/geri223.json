@@ -33,6 +33,32 @@
     ]
    ]
   ],
+  "OptiScaler/low_latency/low_latency_tech/ll_antilag2.cpp": [
+   "b9c142f9f5f29f89376aa95ecc64926adc5758c4",
+   "d77015a63963a78fad0392b288d23fc4bdd33317",
+   [
+    [
+     46,
+     48,
+     "    static std::chrono::steady_clock::time_point holds[5] {};\n"
+    ],
+    [
+     49,
+     50,
+     ""
+    ],
+    [
+     96,
+     100,
+     "        const auto oldest = holds[holdNext % 5];\n        holds[holdNext++ % 5] = start;\n"
+    ],
+    [
+     101,
+     102,
+     "        if (oldest.time_since_epoch().count() != 0 && start - oldest < std::chrono::seconds(10))\n"
+    ]
+   ]
+  ],
   "OptiScaler/menu/Effective222.h": [
    "c4757d6c9678be15ccf8559f612f742c9e2e4c74",
    "5f37d72b4df825dd004a4d7a749d0244c10df9ec",
