@@ -1,9 +1,11 @@
 # Windows PowerShell 5.1. Both inputs are assembled installers, only temporary game directories change.
-# decfce1: Actions run 52371071230, artifact 18085653776. ReinstallOnly cannot claim a previous-build test.
+# -From names the published installer underneath: 2.1.20 (permanent release) or 2.1.22 (preserved copy).
+# ReinstallOnly cannot claim a previous-build test.
 [CmdletBinding(DefaultParameterSetName='Upgrade')]
 param(
     [Parameter(Mandatory=$true)][string]$NewRoot,
     [Parameter(Mandatory=$true,ParameterSetName='Upgrade')][string]$PreviousZip,
+    [Parameter(ParameterSetName='Upgrade')][ValidateSet('2.1.20','2.1.22')][string]$From = '2.1.20',
     [Parameter(Mandatory=$true,ParameterSetName='Reinstall')][switch]$ReinstallOnly
 )
 Set-StrictMode -Version Latest
@@ -12,9 +14,9 @@ $NewRoot = (Resolve-Path -LiteralPath $NewRoot).ProviderPath
 $base = Join-Path ([IO.Path]::GetTempPath()) ('lm222-' + [guid]::NewGuid().ToString('N'))
 
 function Digest([string]$file) { (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash }
-function Assert-Package([string]$root) {
-    if ([IO.File]::ReadAllLines((Join-Path $root 'OKU.md'))[0] -cne '# Lemmylevni 2.1.22' -or
-        [IO.File]::ReadAllLines((Join-Path $root 'KUR.bat')) -notcontains 'title Lemmylevni 2.1.22') {
+function Assert-Package([string]$root, [string]$version) {
+    if ([IO.File]::ReadAllLines((Join-Path $root 'OKU.md'))[0] -cne "# Lemmylevni $version" -or
+        [IO.File]::ReadAllLines((Join-Path $root 'KUR.bat')) -notcontains "title Lemmylevni $version") {
         throw "Wrong installer $root"
     }
 }
@@ -58,7 +60,7 @@ function Set-PlayerProfile([string]$file) {
         'OpenFGUiRecompose=false', 'OpenFGFinalImage=false',
         '[XeFG]', 'InterpolationCount=1', 'SceneChangeThreshold=0.62',
         '[Dx9X86]', 'Pipelined=false', 'SharedMemory=true',
-        '[Player]', 'KeepProfile=2.1.22', ''
+        '[Player]', 'KeepProfile=previous', ''
     )
     [IO.File]::WriteAllText($file, ($settings -join ([char]13 + [string][char]10)), [Text.UTF8Encoding]::new($true))
 }
@@ -75,24 +77,26 @@ exit 73
 '@
 
 try {
-    Assert-Package $NewRoot
+    Assert-Package $NewRoot '2.1.23'
     [void][IO.Directory]::CreateDirectory($base)
     if ($ReinstallOnly) {
         $old = $NewRoot
         $source = 'same candidate reinstall only'
     } else {
         $PreviousZip = (Resolve-Path -LiteralPath $PreviousZip).ProviderPath
-        if ((Digest $PreviousZip) -ne '0fa8c76d75c106e4ec5217422badace5d9eeee837407ce5949c3724518c7059a') {
-            throw 'Expected the verified decfce1 full ZIP'
+        $published = @{
+            '2.1.20' = '1ca186d8aa2aed118312197b65b6da8bc6e0b7cde96f9a0e506f4729ddf3f90c'
+            '2.1.22' = '5896b270fc4c8571e93f5c98249c9cf6274447eb6840eb3e814bd8f26a790759'
         }
+        if ((Digest $PreviousZip) -ne $published[$From]) { throw "Expected the published $From full ZIP" }
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $old = Join-Path $base 'previous'
         [IO.Compression.ZipFile]::ExtractToDirectory($PreviousZip, $old)
-        Assert-Package $old
+        Assert-Package $old $From
         if ((Digest (Join-Path $old 'OptiScaler.dll')) -eq (Digest (Join-Path $NewRoot 'OptiScaler.dll'))) {
-            throw 'Two distinct 2.1.22 builds required'
+            throw 'Two distinct builds required'
         }
-        $source = 'decfce1 to 2.1.22'
+        $source = "$From to 2.1.23"
     }
     $worker = Join-Path $base 'interrupt.ps1'
     [IO.File]::WriteAllText($worker, $interrupt)

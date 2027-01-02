@@ -12,8 +12,8 @@ from zipfile import ZipFile
 from denetim import ROOT, SCOPE, SEEDS, check, digest, git, validate
 
 REPO = 'temelturhandestanoglu-beep/lemm-v1-'
-BRANCH = 'work/lemmylevni-2.1.22'
-PACKAGE = 'Lemmylevni-2.1.22-Tam-Kurulum'
+BRANCH = 'work/lemmylevni-2.1.23'
+PACKAGE = 'Lemmylevni-2.1.23-Tam-Kurulum'
 MAIN, LAB = ('.github/workflows/'+f+'.yml' for f in ('lemmylevni-2','deney222'))
 INVENTORY = ROOT/'tests/denetim.jsonl'
 
@@ -88,8 +88,8 @@ def package_info(package):
         paths=sorted(n for n in files if n!='SHA256SUMS.txt')
         check(len(paths)==1336 and digest('\n'.join(paths).encode())==
               'd68d7971059346bb1c280c311a6a7ef7092786e9b884007a9cc89ff1a586bfba','unapproved installer tree')
-        check(archive.read('OKU.md').decode('utf-8-sig').splitlines()[0]=='# Lemmylevni 2.1.22'
-              and b'title Lemmylevni 2.1.22' in archive.read('KUR.bat').splitlines(),'installer version')
+        check(archive.read('OKU.md').decode('utf-8-sig').splitlines()[0]=='# Lemmylevni 2.1.23'
+              and b'title Lemmylevni 2.1.23' in archive.read('KUR.bat').splitlines(),'installer version')
         contents=archive.read('SHA256SUMS.txt')
         sums={'SHA256SUMS.txt':digest(contents)}
         for line in contents.decode('utf-8-sig').splitlines():

@@ -210,6 +210,107 @@
      "    _backend = ImGui_ImplOpenGL3_Init(GlslVersion());\n"
     ]
    ]
+  ],
+  "OptiScaler/resource.h": [
+   "f876c4379a12e09393fae7ee853c4b88f3454140",
+   "71f8bd99376731cfd360694fe03dcada3af03b52",
+   [
+    [
+     32,
+     33,
+     "#define VER_LEMMYLEVNI_VERSION \"2.1.22\"\n"
+    ],
+    [
+     34,
+     35,
+     "#define VER_FORK_TAG \"-opennr+lemmylevni-2.1.22\"\n"
+    ]
+   ]
+  ],
+  "lemmylevni/KUR.bat": [
+   "ffa3ad02592b069742c51e53a2919fbe8837f20c",
+   "58f8db7f36fa99fe7accbaf519744827b635ea32",
+   [
+    [
+     2,
+     3,
+     "title Lemmylevni 2.1.22\n"
+    ]
+   ]
+  ],
+  "lemmylevni/Kur.ps1": [
+   "655fc4b6a6c8fb143a6b7e7b055a95e19de07272",
+   "0ae3229932446de2b3bcf1a351f20d7316b51271",
+   [
+    [
+     2,
+     3,
+     "  Lemmylevni 2.1.22 \u2014 tek kurulum ve bak\u0131m men\u00fcs\u00fc.\n"
+    ],
+    [
+     173,
+     174,
+     "Yaz 'Lemmylevni 2.1.22' 'Cyan'\n"
+    ],
+    [
+     562,
+     563,
+     "$icerik = @(\"# Lemmylevni 2.1.22 kurulumu, son: $tarih\", \"ini=$(if ($iniBizim) { 'yeni' } else { 'korundu' })\") +\n"
+    ]
+   ]
+  ],
+  "lemmylevni/OKU.md": [
+   "bc8f966c75654393d82350a263db339b360731ac",
+   "68cf2b24b90f8b98b0b03fc48955194ddde857bb",
+   [
+    [
+     0,
+     1,
+     "# Lemmylevni 2.1.22\n"
+    ],
+    [
+     5,
+     6,
+     "2. **KUR.bat \u2192 1 \u00b7 Kur / g\u00fcncelle** ile oyunun as\u0131l EXE dosyas\u0131n\u0131n bulundu\u011fu klas\u00f6r\u00fc se\u00e7in. 2.1.19, 2.1.20, 2.1.21 ve test s\u00fcr\u00fcmlerinden ge\u00e7erken de bu ad\u0131mlar\u0131 kullan\u0131n.\n"
+    ],
+    [
+     51,
+     52,
+     "**Standart 2.1.22 kurulumunda bu se\u00e7enek kapal\u0131d\u0131r.** KUR.bat, ki\u015fi alg\u0131lama yard\u0131mc\u0131s\u0131n\u0131, ONNX Runtime\u2019\u0131 ve ki\u015fi modellerini kurmaz. Mochizuki model onar\u0131m\u0131 da bu dosyalar\u0131 y\u00fcklemez. Program bunlar\u0131 internetten indirmez. Ki\u015fi korumas\u0131 olmadan Sade 2,00, ten ve pozlama ayarlar\u0131n\u0131z\u0131 kullanabilirsiniz.\n"
+    ],
+    [
+     55,
+     56,
+     "1. Oyunu kapat\u0131n. E\u015fle\u015fen 2.1.22 kaynak a\u011fac\u0131nda, Visual Studio\u2019nun x64 geli\u015ftirici komut isteminde `tools\\build-person-worker.cmd` \u00e7al\u0131\u015ft\u0131r\u0131n. Windows SDK ve C++20 destekli MSVC gerekir. Komut yaln\u0131zca `exports\\release-local\\person-model\\person-worker.exe` \u00fcretir.\n"
+    ]
+   ]
+  ],
+  "lemmylevni/ONAR.ps1": [
+   "41fa4ab1044c11a06f037480ecb07d8a030e6d2e",
+   "7a87d7878a4f6ddeb01a13fa2026fc107b5a8ca4",
+   [
+    [
+     99,
+     100,
+     "    if (($x86 -and $rows[0] -notlike '# Lemmylevni 2.1.22 kurulumu,*') -or\n"
+    ]
+   ]
+  ],
+  "lemmylevni/Recovery.ps1": [
+   "532026b505cf5f3515eecf3450137b21a4dc69ee",
+   "3c20d0cf19902bbbac33ff179a8f37acbff29859",
+   [
+    [
+     44,
+     45,
+     "    # Exact path set of the full 2.1.22 ZIP, excluding SHA256SUMS.txt itself.\n"
+    ],
+    [
+     49,
+     50,
+     "    if ((Get-LmDigest ($names -join [char]10)) -ne $layout) { throw 'Paket dosya listesi 2.1.22 ile e\u015fle\u015fmiyor.' }\n"
+    ]
+   ]
   ]
  },
  "removed": {}

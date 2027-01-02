@@ -1,11 +1,11 @@
 # Exercise the single Turkish entry point on Windows PowerShell, on the actual full package.
-#   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.1.22>
+#   powershell -NoProfile -ExecutionPolicy Bypass -File installer_test.ps1 -Package <unzipped Lemmylevni-2.1.23>
 # Fresh install, a second run, a foreign proxy that must stop the install, an update over an older layout with the
 # user's own files, and KALDIR for both. Exit code 0 only when every check holds.
-# -Aday: the 2.1.22 candidate over the published 2.1.19 installer, and the way back.
+# -Aday: the 2.1.23 candidate over the published 2.1.20 installer, and the way back.
 param([Parameter(Mandatory = $true)][string]$Package, [string]$PreviousZip, [switch]$Aday)
 $ErrorActionPreference = 'Stop'
-if ($Aday -and -not $PreviousZip) { throw 'The 2.1.22 candidate requires the published 2.1.19 ZIP' }
+if ($Aday -and -not $PreviousZip) { throw 'The 2.1.23 candidate requires the published 2.1.20 ZIP' }
 $failures = 0
 function Check([bool]$cond, [string]$what) {
     if ($cond) { Write-Host "  ok   $what" } else { Write-Host "  FAIL $what" -ForegroundColor Red; $script:failures++ }
@@ -363,17 +363,17 @@ Check ($rc -eq 0 -and -not (Test-Path (Join-Path $game7 'd3d9.dll')) -and -not (
 
 if ($PreviousZip) {
     Write-Host 'J. Upgrade from the SHA-256 verified published full installer'
-    if ($Aday -and (Hash $PreviousZip) -ne '1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda') {
-        throw 'Expected the published 2.1.19 installer'
+    if ($Aday -and (Hash $PreviousZip) -ne '1ca186d8aa2aed118312197b65b6da8bc6e0b7cde96f9a0e506f4729ddf3f90c') {
+        throw 'Expected the published 2.1.20 installer'
     }
     if ($Aday) {
-        Check ([IO.File]::ReadAllLines((Join-Path $Package 'OKU.md'))[0] -eq '# Lemmylevni 2.1.22') '2.1.22 candidate'
+        Check ([IO.File]::ReadAllLines((Join-Path $Package 'OKU.md'))[0] -eq '# Lemmylevni 2.1.23') '2.1.23 candidate'
     }
     $previous = Join-Path $root 'previous'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($PreviousZip, $previous)
     if ($Aday) {
-        Check ([IO.File]::ReadAllLines((Join-Path $previous 'OKU.md'))[0] -eq '# Lemmylevni 2.1.19') '2.1.19 published source'
+        Check ([IO.File]::ReadAllLines((Join-Path $previous 'OKU.md'))[0] -eq '# Lemmylevni 2.1.20') '2.1.20 published source'
     }
     $oldCoreHash = Hash (Join-Path $previous 'OptiScaler.dll')
     $newCoreHash = Hash (Join-Path $Package 'OptiScaler.dll')
@@ -460,7 +460,7 @@ if ($PreviousZip) {
         $rc = RunInstaller @('-Islem', 'Kaldir', '-OyunKlasoru', $dir, '-Sessiz')
         Check ($rc -eq 0 -and -not (Test-Path $core) -and -not (Test-Path (Join-Path $dir 'dxgi.dll'))) "$arch uninstalled after upgrade"
         if ($Aday) {
-            Check ((Hash $settings) -eq $settingsHash) "$arch edited 2.1.19 profile survives removal byte for byte"
+            Check ((Hash $settings) -eq $settingsHash) "$arch edited 2.1.20 profile survives removal byte for byte"
             $left = @($verifiedShaders | Where-Object { Test-Path -LiteralPath (Join-Path $live "dlssnr-amd\$_") })
             Check ($left.Count -eq 0) "$arch no shader of its own left after removal"
             $left = @('openfg', 'opensr' | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $live $_) -Recurse -File -ErrorAction SilentlyContinue })

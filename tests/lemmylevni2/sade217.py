@@ -1,4 +1,4 @@
-"""Audit the standard full 2.1.22 installer and the Actions download, independently of the assembler.
+"""Audit the standard full 2.1.23 installer and the Actions download, independently of the assembler.
 
   python sade217.py PUBLISHED_ZIP CI_ZIP RUNTIMES_FOLDER FULL_ZIP
   python sade217.py --download ACTIONS_ZIP FULL_ZIP
@@ -19,28 +19,28 @@ _spec = spec_from_file_location('lemmylevni_tam_paket', TOOLS / 'lemmylevni-tam-
 full = module_from_spec(_spec)
 _spec.loader.exec_module(full)
 
-BASE_SHA = '1cece6cf5deb8fc5e1234eb1130c853fb0b003cee8d1304c8c76f364191cffda'
-LIST_SHA = '6ee705530ad4b6992cabfdba641b27af82dd43bdd662f6f95c835cff3c94290d'
+BASE_SHA = '1ca186d8aa2aed118312197b65b6da8bc6e0b7cde96f9a0e506f4729ddf3f90c'
+LIST_SHA = '7390d09913cd8f9d455598836334d5db403417d4ad6e66fe89844dfd6339ba0f'
 BASE = {
-    'OptiScaler.dll': '04402a14ba2803da84f380fc7a66d1cf6f623caa98a5d630a5813acc8ca78f43',
-    'MochizukiNrRuntime.dll': '492d41de560686b393e913f08bea13d2af069f01f66ec3044aac5157e63b168f',
+    'OptiScaler.dll': 'a1dead345833cf88cc65ba1d5e780b1956ed46865e78f105be1dcfc1de8a6bd4',
+    'MochizukiNrRuntime.dll': '88746674528b672b7cf14ee37dc7ccbdc042f186c2a58bcbfe34e58d6c8b2b5b',
 }
 SUMS = 'SHA256SUMS.txt'
 # The new optional export is queried by the loader and provided by the paired runtime.
-NEW = {name: (b'MochizukiNrHoldGridTyped', b'MochizukiNrHoldGridFrame') for name in BASE}
-NEW["MochizukiNrRuntime.dll"] += (b"Mochizuki v0.1.2-alpha-hotfix abefa733",)
-NEW["OptiScaler.dll"] += (b'LemmyLookProfile', b'LemmyDualHalo', b'LemmyCompare221', b'MochizukiRenoFastVariant', b'Real passes\0Sade\0Fast extrapolation\0Feedback\0Hybrid\0Edit strength\0Interleaved\0')
+NEW = {name: (b'MochizukiNrHoldGridFrame',) for name in BASE}
+NEW["OptiScaler.dll"] += (b'LemmyLookProfile', b'LemmyDualHalo', b'LemmyCompare221')
 GONE = (b'Corrects only a constant RGB shift that is safe across the whole frame.', b'MochizukiRenoFastSade',
         b'Shared Fast 2 Pass', b'Plain V1', b'Plain V2', b'Plain V3', b'Sade V1', b'Sade V2', b'Sade V3',
         b'il_sade1', b'il_sade2',
         b'MochizukiRenoFastLessGhost', b'il_sade_ghost')   # tried for 2.1.19, failed its exam: arastirma/2.1.19/hayalet
 KEPT = {
-    'OptiScaler.dll': (b'Game32LateStart', b'Lower latency in old games', 'Eski oyunlarda gecikmeyi azalt'.encode(),
+    'OptiScaler.dll': (b'MochizukiNrHoldGridTyped', b'MochizukiRenoFastVariant',
+                       b'Real passes\0Sade\0Fast extrapolation\0Feedback\0Hybrid\0Edit strength\0Interleaved\0', b'Game32LateStart', b'Lower latency in old games', 'Eski oyunlarda gecikmeyi azalt'.encode(),
                        b'MochizukiRenoFastUseExtrapolation', b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin',
                        b'MochizukiNrCanKeep', b'MochizukiNrHoldPresentGrid', b'MochizukiNrRetireOnQueue',
                        b'MochizukiNrDestroyAtExit', b'LemmyLevelMatch', 'LEMMY_GUARD_WARMUP'.encode('utf-16le'),
                        b'Real passes\0Sade\0Fast extrapolation\0', b'Last NR path: Sade', b'OpenFGPacerWithReShade', b'OSR_RRL_TEX'),
-    'MochizukiNrRuntime.dll': (b'legacy_dark_decode', b'legacy_dark_reduce',
+    'MochizukiNrRuntime.dll': (b'MochizukiNrHoldGridTyped', b'Mochizuki v0.1.2-alpha-hotfix abefa733', b'legacy_dark_decode', b'legacy_dark_reduce',
                                b'il_sade_ga', b'Fast 2 display rule: %s', b'MochizukiNrGetApi', b'MochizukiNrGetFrameOrigin', b'MochizukiNrCanKeep',
                                b'MochizukiNrHoldPresentGrid', b'MochizukiNrRetireOnQueue', b'MochizukiNrDestroyAtExit',
                                b'LEMMY_217_ADAPTIVE_VRAM'),
@@ -117,10 +117,10 @@ def new_ini(old, new):
     # the original published template, including comments and line order.
     original = old.replace(b'\r\n', b'\n')
     candidate = new.replace(b'\r\n', b'\n')
-    require(original.count(b'; Product 2.1.19-lemmylevni') == 1, 'old product version')
-    require(candidate.count(b'; Product 2.1.22-lemmylevni') == 1, 'new product version')
+    require(original.count(b'; Product 2.1.20-lemmylevni') == 1, 'old product version')
+    require(candidate.count(b'; Product 2.1.23-lemmylevni') == 1, 'new product version')
     require(candidate.count(b'ManualInputPolling=') == 0, 'obsolete Hotfix key in template')
-    restored = candidate.replace(b'; Product 2.1.22-lemmylevni', b'; Product 2.1.19-lemmylevni')
+    restored = candidate.replace(b'; Product 2.1.23-lemmylevni', b'; Product 2.1.20-lemmylevni')
     anchor = b'; Simulate waitable object event signals for FG swapchain\n'
     legacy = (b'; Use manual input polling instead of hooking WndProc\n'
               b'; Might help games which does not capture inputs properly\n'
@@ -141,7 +141,7 @@ def from_ci(path, base):
     with zipfile.ZipFile(path) as ci:
         names = ci.namelist()
         require(len(names) == len({n.casefold() for n in names}), 'Ambiguous CI build')
-        shaders = renodx217.ci_pair(ci, version="2.1.22")
+        shaders = renodx217.ci_pair(ci, version="2.1.23")
         for name, published in (renodx217.PUBLISHED | renodx217.GIVEN).items():
             require(digest(shaders[name]) == published and shaders[name] == base.read(name), f'CI changed a published shader: {name}')
         files = {name: ci.read(name) for name in BASE}
@@ -150,7 +150,7 @@ def from_ci(path, base):
             pe = int.from_bytes(data[60:64], 'little')
             require(data[:2] == b'MZ' and data[pe:pe+6] == b'PE\0\0\x64\x86', f'Invalid x64 build: {name}')
             for marker in NEW[name]:
-                require(marker in data and marker not in old_dll, f'{name}: missing 2.1.22 marker, {marker!r}')
+                require(marker in data and marker not in old_dll, f'{name}: missing 2.1.23 marker, {marker!r}')
             for marker in KEPT[name]:
                 require(marker in data and marker in old_dll, f'{name}: missing {marker!r}')
         for marker in GONE:
@@ -197,7 +197,7 @@ def from_ci(path, base):
 
 
 def verify(base_path, ci_path, runtimes, out):
-    require(digest(base_path.read_bytes()) == BASE_SHA, 'Wrong published 2.1.19 ZIP')
+    require(digest(base_path.read_bytes()) == BASE_SHA, 'Wrong published 2.1.20 ZIP')
     with zipfile.ZipFile(base_path) as base, zipfile.ZipFile(out) as final:
         names = set(base.namelist())
         require(digest(base.read(SUMS)) == LIST_SHA, 'Published manifest')
@@ -209,7 +209,7 @@ def verify(base_path, ci_path, runtimes, out):
         check(final.namelist(), final.read)
         # The exact reviewed runtime inventory must match this build, including every shader.
         expected = {}
-        for row in Path(__file__).with_name('delta222.tsv').read_text(encoding='utf8').splitlines():
+        for row in Path(__file__).with_name('delta223.tsv').read_text(encoding='utf8').splitlines():
             kind, value, name = row.split('\t')
             require(name not in expected and value == 'build' and kind in ('?', '~', '-', '+'), row)
             expected[name] = kind
@@ -224,7 +224,7 @@ def verify(base_path, ci_path, runtimes, out):
             files[target] = base.read(aliases[target])
         removed = full.RETIRED & names
         require(expected == ({n: '~' for n in required} | {n: '?' for n in optional} |
-                             {n: '+' for n in added} | {n: '-' for n in removed}), 'Invalid 2.1.22 delta list')
+                             {n: '+' for n in added} | {n: '-' for n in removed}), 'Invalid 2.1.23 delta list')
         actual = set(final.namelist())
         require(actual - names == added and names - actual == removed, f'Unexpected file list change: {sorted(names ^ actual)}')
         full.verify_layout(actual - {SUMS})
@@ -260,7 +260,7 @@ def check(names, read):
     wrong = [n for n in listed if digest(read(n)) != listed[n]]
     require(not wrong, f'{len(wrong)} damaged file(s), first {wrong[:1]}')
     require(all(listed.get(n) == v for n, v in (renodx217.PUBLISHED | renodx217.GIVEN).items()) and
-            all(listed[n] != v for n, v in BASE.items()), 'Not the 2.1.22 package')
+            all(listed[n] != v for n, v in BASE.items()), 'Not the 2.1.23 package')
     print('VERIFIED_FILES', len(listed))
 
 

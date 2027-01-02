@@ -37,7 +37,7 @@ def main(argv):
         if len(names) != len({n.casefold() for n in names}):
             problems.append('entry names repeat (ignoring case)')
         title = z.read('OKU.md').decode('utf-8-sig').splitlines()[:1] if 'OKU.md' in names else []
-        candidate = title == ['# Lemmylevni 2.1.22']
+        candidate = title == ['# Lemmylevni 2.1.23']
         if not candidate:
             problems.append('missing or unrecognized installer version')
         if candidate:
@@ -57,7 +57,7 @@ def main(argv):
             listed[name] = digest.upper()
         files = [n for n in names if not n.endswith('/') and n != 'SHA256SUMS.txt']
         if sha('\n'.join(sorted(files)).encode('utf-8')).lower() != 'd68d7971059346bb1c280c311a6a7ef7092786e9b884007a9cc89ff1a586bfba':
-            problems.append('unreviewed 2.1.22 path list')
+            problems.append('unreviewed 2.1.23 path list')
         if set(listed) != set(files):
             problems.append('SHA256SUMS.txt and the ZIP list different files')
         wrong = [n for n in files if listed.get(n) != sha(z.read(n))]

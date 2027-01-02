@@ -1,9 +1,9 @@
-# Lemmylevni 2.1.22
+# Lemmylevni 2.1.23
 
 ## Kurulum ve güncelleme
 
 1. Oyunu kapatın. Kişisel ayarlarınızı yedekleyin. ZIP’in tamamını oyunun dışında boş bir klasöre açın.
-2. **KUR.bat → 1 · Kur / güncelle** ile oyunun asıl EXE dosyasının bulunduğu klasörü seçin. 2.1.19, 2.1.20, 2.1.21 ve test sürümlerinden geçerken de bu adımları kullanın.
+2. **KUR.bat → 1 · Kur / güncelle** ile oyunun asıl EXE dosyasının bulunduğu klasörü seçin. 2.1.19–2.1.22 ve test sürümlerinden geçerken de bu adımları kullanın.
 3. 32 bit oyunda istenirse grafik API’sini seçin. 64 bit oyunda önerilen bağlantı dosyasını Enter ile kabul edin. Başka bir mod kullanıyorsa farklı bir ad seçin.
 4. Mochizuki ve XeFG için NVIDIA dosyası gerekmez. OpenFG veya OpenSR kullanmayacaksanız ilgili soruları Enter ile geçin.
 5. Oyunda **Insert** ile menüyü açın. Seçimlerin kalıcı olması için **Ayarları kaydet** düğmesine basın.
@@ -49,11 +49,11 @@ Bir ek GPU işlemi ve üç doku kullanır. Güncel kare gerektiği için gecikme
 
 ### Kişi koruması
 
-**Standart 2.1.22 kurulumunda bu seçenek kapalıdır.** KUR.bat, kişi algılama yardımcısını, ONNX Runtime’ı ve kişi modellerini kurmaz. Mochizuki model onarımı da bu dosyaları yüklemez. Program bunları internetten indirmez. Kişi koruması olmadan Sade 2,00, ten ve pozlama ayarlarınızı kullanabilirsiniz.
+**Standart kurulumda bu seçenek kapalıdır.** KUR.bat, kişi algılama yardımcısını, ONNX Runtime’ı ve kişi modellerini kurmaz. Mochizuki model onarımı da bu dosyaları yüklemez. Program bunları internetten indirmez. Kişi koruması olmadan Sade 2,00, ten ve pozlama ayarlarınızı kullanabilirsiniz.
 
 **İsteğe bağlı yerel kurulum**
 
-1. Oyunu kapatın. Eşleşen 2.1.22 kaynak ağacında, Visual Studio’nun x64 geliştirici komut isteminde `tools\build-person-worker.cmd` çalıştırın. Windows SDK ve C++20 destekli MSVC gerekir. Komut yalnızca `exports\release-local\person-model\person-worker.exe` üretir.
+1. Oyunu kapatın. Eşleşen 2.1.23 kaynak ağacında, Visual Studio’nun x64 geliştirici komut isteminde `tools\build-person-worker.cmd` çalıştırın. Windows SDK ve C++20 destekli MSVC gerekir. Komut yalnızca `exports\release-local\person-model\person-worker.exe` üretir.
 2. Oyunun kullandığı 64 bit OptiScaler DLL’sinin yanında `person-model` klasörünü oluşturun. Standart 64 bit kurulumda bu klasör oyunun EXE dosyasıyla aynı dizinde, 32 bit köprü kurulumunda `OptiScaler64\person-model` altında bulunur. Yardımcıyı buraya kopyalayın.
 3. Kullanım hakkınız olan CPU x64 `onnxruntime.dll` dosyasını (C API 23 veya üstü, referans 1.23.2) ve seçtiğiniz modeli aynı klasöre yerleştirin. ONNX Runtime için uyumlu Microsoft Visual C++ x64 çalışma zamanı da gerekir. Sistemde yoksa Microsoft’un uygun yeniden dağıtılabilir paketini kullanın. Yerel CRT kurulumu için kaynak ağacındaki `third_party/onnxruntime/README.md` listesine ve lisansına uyun. Oyunun DLL dosyalarını değiştirmeyin.
 4. Oyunu başlatıp **Insert → NR → Gelişmiş → Mochizuki → Kişi koruması** altında modeli seçin. **Kişi dosyalarını tekrar kontrol et** ile dosya durumlarını okuyun. Korumayı açıp **Ayarları kaydet** düğmesine basın. Dosyayı onardıktan sonra yeniden kontrol edin. Yeniden kontrol ve model değişimi önceki maskeyi bırakır, yeni sonuç gelene kadar görüntüye eski maske taşınmaz.

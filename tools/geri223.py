@@ -19,7 +19,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 RECORD = ROOT / 'tests/lemmylevni2/geri223.json'
 BASE = '63312fbb6eed0e4ce8f803119dc171c88f5ac9be'   # kaynak/2.1.22
-PRODUCT = ['OptiScaler', 'OptiScaler.ini', 'third_party/mochizuki', 'tools/dx9-x86']
+PRODUCT = ['OptiScaler', 'OptiScaler.ini', 'third_party/mochizuki', 'tools/dx9-x86', 'lemmylevni',
+           'tools/install-amd-presr.ps1', 'tools/uninstall-amd-presr.ps1']
 
 
 def git(*args, data=None):

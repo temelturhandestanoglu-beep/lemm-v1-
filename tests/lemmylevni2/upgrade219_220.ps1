@@ -34,7 +34,7 @@ function Remove-GameMod {
     $iniHash = Digest $ini
     # KUR.bat is the public x64 maintenance entry point in both versions.
     & (Join-Path $NewRoot 'KUR.bat') -Islem Kaldir -OyunKlasoru $game -Sessiz | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "2.1.22 uninstall failed with $LASTEXITCODE" }
+    if ($LASTEXITCODE -ne 0) { throw "2.1.23 uninstall failed with $LASTEXITCODE" }
     foreach ($file in @($proxy, $record, (Join-Path $game 'Mochizuki-install.sha256'), (Join-Path $game 'MochizukiNrRuntime.dll'))) {
         if (Test-Path -LiteralPath $file) { throw "Uninstall left $file" }
     }
@@ -47,7 +47,7 @@ function Remove-GameMod {
 $OldRoot = (Resolve-Path -LiteralPath $OldRoot).ProviderPath
 $NewRoot = (Resolve-Path -LiteralPath $NewRoot).ProviderPath
 $oldHash = Get-CoreDigest $OldRoot '2.1.19'
-$newHash = Get-CoreDigest $NewRoot '2.1.22'
+$newHash = Get-CoreDigest $NewRoot '2.1.23'
 if ($oldHash -eq $newHash) { throw 'Expected distinct OptiScaler binaries' }
 $game = Join-Path ([IO.Path]::GetTempPath()) ('l220-' + [guid]::NewGuid().ToString('N'))
 $record = Join-Path $game 'amd-presr-install.txt'
@@ -73,15 +73,15 @@ try {
     [IO.File]::AppendAllLines($ini, [string[]]@('', '[Player]', $marker))
     Write-Host 'PASS full 2.1.19 x64 install, recorded proxy without architecture or digest'
     Remove-GameMod
-    Write-Host 'PASS 2.1.22 removed the legacy proxy and kept the edited profile and player data'
+    Write-Host 'PASS 2.1.23 removed the legacy proxy and kept the edited profile and player data'
 
     Install-Game $NewRoot $newHash
     $current = [IO.File]::ReadAllLines($record)
     if ($current -notcontains 'architecture=x64' -or $current -notcontains "proxy_sha256=$newHash") {
-        throw '2.1.22 did not record the reinstalled proxy'
+        throw '2.1.23 did not record the reinstalled proxy'
     }
     Remove-GameMod
-    Write-Host 'PASS 2.1.22 reinstalled, verified the new proxy digest and removed it cleanly'
+    Write-Host 'PASS 2.1.23 reinstalled, verified the new proxy digest and removed it cleanly'
 } finally {
     Remove-Item -LiteralPath $game -Recurse -Force
 }

@@ -60,18 +60,18 @@ def archive(path, output, label):
 
 
 def compare(old_zip, new_zip, output):
-    old = archive(old_zip, output, '221')
-    new = archive(new_zip, output, '222')
+    old = archive(old_zip, output, '220')
+    new = archive(new_zip, output, '223')
     with ZipFile(old_zip) as z:
         lines = z.read('SHA256SUMS.txt').decode('utf-8-sig').splitlines()
-        assert (len(old), len(lines), sum('I' in line.split('*', 1)[-1] for line in lines)) == (2004, 2003, 37)
+        assert (len(old), len(lines), sum('I' in line.split('*', 1)[-1] for line in lines)) == (2003, 2002, 37)
         pairs = [line.split('\t') for line in z.read('kurulum/nr-copies.txt').decode().splitlines()]
     aliases = {}
     for expected, src, dst in pairs:
         name, source = 'dlssnr-amd/' + dst, 'dlssnr-amd/' + src
         assert old[source][1] == expected.lower() and name not in old and name not in aliases
         aliases[name] = (*old[source][:2], source, '')
-    report(output / '221-copies.tsv', aliases)
+    report(output / '220-copies.tsv', aliases)
     active = {k: v for k, v in new.items() if k.startswith('dlssnr-amd/')}
     logical = {k: v for k, v in {**old, **aliases}.items() if k.startswith('dlssnr-amd/')}
     assert (len(aliases), len(new), len(active), len(active.keys() & aliases.keys())) == (863, 1337, 793, 27)
@@ -87,11 +87,11 @@ def compare(old_zip, new_zip, output):
           sum(new[k][3] for k in active.keys() & aliases.keys()) - new[layout222.RECEIPT][3])
     pkg = output.parent / 'pkg'
     if pkg.is_dir():
-        unpacked = tree(pkg, '222')
-        report(output / '222-unpacked.tsv', unpacked)
+        unpacked = tree(pkg, '223')
+        report(output / '223-unpacked.tsv', unpacked)
         assert {k: v[:2] for k, v in new.items()} == {k: v[:2] for k, v in unpacked.items()}
         report(output / 'open-runtimes.tsv', tree(output.parent / 'open-runtimes', 'open-runtimes'))
-        archive(output.parent / 'build/dist/Lemmylevni-2.1.22.zip', output, 'model-free')
+        archive(output.parent / 'build/dist/Lemmylevni-2.1.23.zip', output, 'model-free')
 
 
 if __name__ == '__main__':

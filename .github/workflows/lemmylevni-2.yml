@@ -1,7 +1,7 @@
-name: Lemmylevni 2.1.22 - tam test paketi
+name: Lemmylevni 2.1.23 - tam test paketi
 on:
   push:
-    branches: ['work/lemmylevni-2.1.22']
+    branches: ['work/lemmylevni-2.1.23']
   workflow_dispatch:
     inputs:
       extra_seeds:
@@ -13,7 +13,7 @@ permissions:
   contents: read
 concurrency:
   # Each revision has its own verification chain and run-scoped artifacts.
-  group: ${{ github.workflow }}-${{ github.ref }}-2.1.22-${{ github.sha }}
+  group: ${{ github.workflow }}-${{ github.ref }}-2.1.23-${{ github.sha }}
   # Keep an in-flight build as evidence when the next integration commit arrives.
   cancel-in-progress: false
 jobs:
@@ -243,6 +243,26 @@ jobs:
           python3 -B tests/lemmylevni2/cleanup222.py
           python3 -B tests/lemmylevni2/inventory_status222.py
           python3 -B tests/lemmylevni2/status222.py
+      - name: 2.1.23 reversal record, decimals in every locale, FPS cap, Anti-Lag 2 holds, OpenGL 1.x menu, failed waits
+        run: |
+          set -euo pipefail
+          python3 -B tools/geri223.py check
+          python3 -IB tests/lemmylevni2/drain_wait223.py
+          sudo locale-gen tr_TR.UTF-8 en_US.UTF-8 de_DE.UTF-8 fr_FR.UTF-8
+          python3 -IB tests/lemmylevni2/locale_round222.py
+          python3 -IB tests/lab222/locale223.py --all
+          for test in decimal223 save223 save_sequence223 fg_sequence223 gl_context223; do
+            python3 -IB "tests/lab222/$test.py"
+          done
+          for cxx in g++ clang++; do
+            "$cxx" -std=c++20 -O2 -Wall -Wextra -Werror -ffast-math tests/lab222/fps_input223.cpp -o "$RUNNER_TEMP/cap"
+            "$RUNNER_TEMP/cap"
+          done
+          head="$(git rev-parse HEAD)"
+          python3 -B tests/lab222/cap_menu223.py "$head" "$RUNNER_TEMP/cap-menu"
+          python3 -B tests/lab222/fg_capbounds223.py "$head" "$RUNNER_TEMP/cap-bounds"
+          python3 -B tests/lab222/fg_caproutes223.py "$head" "$RUNNER_TEMP/cap-routes"
+          python3 -IB tests/lab222/fg_window223.py --out "$RUNNER_TEMP/fg-window"
       - name: 2.1.22 Ghost 503 command counts and synthetic FPS measurement tests
         run: |
           set -euo pipefail
@@ -356,7 +376,7 @@ jobs:
   open-runtimes:
     if: >-
       !contains(github.event.head_commit.message, '[tests only]') &&
-      github.ref == 'refs/heads/work/lemmylevni-2.1.22'
+      github.ref == 'refs/heads/work/lemmylevni-2.1.23'
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -458,7 +478,7 @@ jobs:
   # Development build of the COMPLETE upstream provider, NOT a Lemmylevni release.
   # Its own OptiScaler/DXVK host must never overwrite Lemmylevni's host automatically.
   mochizuki-kaynak:
-    if: github.ref == 'refs/heads/work/lemmylevni-2.1.22' && !contains(github.event.head_commit.message, '[tests only]')
+    if: github.ref == 'refs/heads/work/lemmylevni-2.1.23' && !contains(github.event.head_commit.message, '[tests only]')
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
@@ -581,6 +601,13 @@ jobs:
       - name: Real SimpleIni disk round trips on Windows (MSVC x64)
         shell: cmd
         run: python -X utf8 -B tests\lemmylevni2\menu_round222.py || exit /b 1
+      - name: 2.1.23 decimals in Windows locales and the FPS cap under /fp:fast (MSVC x64)
+        shell: cmd
+        run: |
+          python -X utf8 -IB tests/lemmylevni2/locale_round222.py || exit /b 1
+          python -X utf8 -IB tests/lab222/locale223.py || exit /b 1
+          cl /nologo /std:c++latest /O2 /fp:fast /W4 /EHsc /utf-8 tests\lab222\fps_input223.cpp /Fe:"%RUNNER_TEMP%\fps_input223.exe" /Fo:"%RUNNER_TEMP%\\" || exit /b 1
+          "%RUNNER_TEMP%\fps_input223.exe" || exit /b 1
       - name: Optional person worker lifecycle and IPC with a controlled child (MSVC x64)
         shell: cmd
         run: python -X utf8 -B tests\lemmylevni2\person222.py || exit /b 1
@@ -941,45 +968,46 @@ jobs:
             Write-Host "PASS $name"
           }
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/work/lemmylevni-2.1.22' && !contains(github.event.head_commit.message, '[tests only]')
+        if: github.ref == 'refs/heads/work/lemmylevni-2.1.23' && !contains(github.event.head_commit.message, '[tests only]')
         with:
           name: lemmylevni-frame-reuse-runtime-development
           path: |
             exports/mochizuki-runtime/MochizukiNrRuntime.dll
             exports/mochizuki-runtime/dlssnr-amd/shaders/frame-reuse/*.spv
           if-no-files-found: error
-      - name: A broken Sade shader must stop the 2.1.22 package
+      - name: A broken Sade shader must stop the 2.1.23 package
         shell: powershell
         run: tests\lemmylevni2\paket218_bozuk.ps1
       - name: Paket (OpenNR PACKAGE_RELEASE)
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          github.ref == 'refs/heads/work/lemmylevni-2.1.22'
+          github.ref == 'refs/heads/work/lemmylevni-2.1.23'
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.22-lemmylevni -Name Lemmylevni-2.1.22
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\PACKAGE_RELEASE.ps1 -Version 2.1.23-lemmylevni -Name Lemmylevni-2.1.23
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Get-ChildItem dist | Format-Table Name, Length
       - name: Kimlik
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          github.ref == 'refs/heads/work/lemmylevni-2.1.22'
+          github.ref == 'refs/heads/work/lemmylevni-2.1.23'
         shell: pwsh
         run: |
-          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.22.zip -Algorithm SHA256 | Format-List
+          Get-FileHash x64\Release\a\OptiScaler.dll, dist\Lemmylevni-2.1.23.zip -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: >-
           !contains(github.event.head_commit.message, '[tests only]') &&
-          github.ref == 'refs/heads/work/lemmylevni-2.1.22'
+          github.ref == 'refs/heads/work/lemmylevni-2.1.23'
         with:
           name: lemmylevni-2-build
           path: |
-            dist/Lemmylevni-2.1.22.zip
+            dist/Lemmylevni-2.1.23.zip
             x64/Release/a/OptiScaler.dll
           if-no-files-found: error
           retention-days: 30
 
-  # The two models come exclusively from the hash-pinned published installer, never from git.
+  # The two models come exclusively from the permanent 2.1.20 release, verified by SHA-256, never from git and never from a
+  # temporary Actions file. The withdrawn releases feed only the historical upgrade tests (gecmis223.ps1).
   # The separate release workflow remains responsible for public releases.
   tam-paket:
     permissions:
@@ -994,17 +1022,17 @@ jobs:
       needs.test217.result == 'success' && needs.check217.result == 'success' &&
       needs.testler.result == 'success' && needs.karsilastirma.result == 'success' && needs.siyah219.result == 'success' && needs.build.result == 'success' &&
       needs['open-runtimes'].result == 'success' && needs.hareket.result == 'success' && needs['renk-sahne'].result == 'success' &&
-      github.ref == 'refs/heads/work/lemmylevni-2.1.22' && needs['mochizuki-kaynak'].result == 'success'
+      github.ref == 'refs/heads/work/lemmylevni-2.1.23' && needs['mochizuki-kaynak'].result == 'success'
     needs: [test217, check217, testler, karsilastirma, siyah219, build, mochizuki-kaynak, open-runtimes, hareket, renk-sahne]
     runs-on: windows-2022
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: '1'
-      ONCEKI_SURUM: 2.1.19-lemmylevni
-      TEST: Lemmylevni-2.1.22-Tam-Kurulum
-      YENI_SURUM: 2.1.22-lemmylevni
-      AD: Lemmylevni-2.1.22
+      ONCEKI_SURUM: 2.1.20-lemmylevni
+      TEST: Lemmylevni-2.1.23-Tam-Kurulum
+      YENI_SURUM: 2.1.23-lemmylevni
+      AD: Lemmylevni-2.1.23
       LEMMYLEVNI_RUNTIMES: '1'
     steps:
       - uses: actions/checkout@v4
@@ -1020,10 +1048,10 @@ jobs:
         with:
           name: open-runtimes
           path: ${{ runner.temp }}/open-runtimes
-      - name: Verify pinned 2.1.19 installer for models and upgrade tests
+      - name: Verify the permanent 2.1.20 release for models, comparison and upgrade tests
         shell: bash
-        run: python -IB tools/installer_artifact.py 2.1.19 "$RUNNER_TEMP/onceki.zip"
-      - name: Tam paketi olustur ve 2.1.19 ile karsilastir
+        run: python -IB tools/installer_artifact.py 2.1.20 "$RUNNER_TEMP/onceki.zip"
+      - name: Tam paketi olustur ve 2.1.20 ile karsilastir
         shell: bash
         run: |
           set -euo pipefail
@@ -1031,18 +1059,14 @@ jobs:
           python -B tools/lemmylevni-tam-paket.py assemble "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$RUNNER_TEMP/open-runtimes"
           python -B tools/lemmylevni-tam-paket.py compare "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM" "$RUNNER_TEMP/karsilastirma.md"
           python -B tests/lemmylevni2/sade217.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/build/dist/$AD.zip" "$RUNNER_TEMP/open-runtimes" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip"
-          { printf '## Tam paket: 2.1.19 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
-          # 2.1.22: each version-specific check rejects a deliberately broken copy of this package.
+          { printf '## Tam paket: 2.1.20 ile karşılaştırma\n\n'; cat "$RUNNER_TEMP/karsilastirma.md"; } >> "$GITHUB_STEP_SUMMARY"
+          # 2.1.23: each version-specific check rejects a deliberately broken copy of this package.
           python -X utf8 -B tests/lemmylevni2/paket215_bozuk.py "$RUNNER_TEMP/onceki.zip" "$RUNNER_TEMP/out/$AD-Tam-Kurulum.zip" "$ONCEKI_SURUM" "$YENI_SURUM"
-      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, 2.1.19'dan yukseltme dahil
+      - name: Turkce kurulum (Windows PowerShell 5.1, x86 ve x64) tam paket uzerinde, 2.1.20'den yukseltme dahil
         shell: pwsh
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
           Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "out\$env:AD-Tam-Kurulum.zip") -DestinationPath $pkg
-          $old = Join-Path $env:RUNNER_TEMP 'previous219'
-          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP 'onceki.zip') -DestinationPath $old
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade219_220.ps1 -OldRoot $old -NewRoot $pkg
-          if ($LASTEXITCODE -ne 0) { exit 1 }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\installer_test.ps1 -Package $pkg -PreviousZip (Join-Path $env:RUNNER_TEMP 'onceki.zip') -Aday
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Turkish World at War x86 DX9 setup and model repair on the verified full package
@@ -1051,43 +1075,30 @@ jobs:
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
           .\tests\lemmylevni2\culture222.ps1 -Package $pkg
           .\tests\lemmylevni2\waw222.ps1 -Package $pkg
-      - name: 2.1.20 and 2.1.21 to 2.1.22 direct upgrade and uninstall (PowerShell 5.1, x86 and x64)
-        shell: pwsh
-        run: |
-          foreach ($version in '2.1.20','2.1.21') {
-            $zip = Join-Path $env:RUNNER_TEMP "released$version.zip"
-            python -IB tools/installer_artifact.py $version "$zip"
-            if ($LASTEXITCODE -ne 0) { exit 1 }
-            powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade220_221.ps1 -PreviousZip $zip -From $version -Package (Join-Path $env:RUNNER_TEMP 'pkg')
-            if ($LASTEXITCODE -ne 0) { exit 1 }
-          }
-          python -X utf8 -B tests/lemmylevni2/inventory222.py "$env:RUNNER_TEMP/released2.1.21.zip" "$env:RUNNER_TEMP/out/$env:TEST.zip" "$env:RUNNER_TEMP/inventory"
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: inventory-222
-          path: ${{ runner.temp }}/inventory
-          if-no-files-found: error
-          retention-days: 14
-      - name: Previous 2.1.22 test package upgrade, interrupted repair and uninstall (x86 and x64)
+      - name: 2.1.20 to 2.1.23 direct upgrade, interrupted repair and uninstall (PowerShell 5.1, x86 and x64)
         shell: pwsh
         run: |
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
-          $zip = Join-Path $env:RUNNER_TEMP 'previous222.zip'
-          # Run 52371071230, decfce1. The upgrade script pins the digest before extracting anything.
-          if ([DateTimeOffset]::UtcNow -lt [DateTimeOffset]::Parse('2027-01-11T20:55:10Z')) {
-            $uri = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/artifacts/18085653776/zip"
-            $ProgressPreference = 'SilentlyContinue'
-            Invoke-WebRequest -Uri $uri -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -OutFile $zip -ErrorAction Stop
-            powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade222.ps1 -PreviousZip $zip -NewRoot $pkg
-            if ($LASTEXITCODE -ne 0) { exit 1 }
-            'Önceki 2.1.22 test paketinden (18085653776) yükseltme, onarım ve kaldırma geçti.' >> $env:GITHUB_STEP_SUMMARY
-          } else {
-            throw 'The pinned 2.1.22 artifact expired. A verified cross-build upgrade is required.'
-          }
+          $zip = Join-Path $env:RUNNER_TEMP 'onceki.zip'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade220_221.ps1 -PreviousZip $zip -From 2.1.20 -Package $pkg
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade222.ps1 -PreviousZip $zip -From 2.1.20 -NewRoot $pkg
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\lemmylevni2\upgrade222.ps1 -ReinstallOnly -NewRoot $pkg
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          'Aynı adayın yeniden kurulumu, yarıda kalan onarım, geri alma ve kaldırma geçti.' >> $env:GITHUB_STEP_SUMMARY
+          "- GEÇTİ: 2.1.20'den yükseltme, yarıda kalan onarım, aynı adayın yeniden kurulumu ve kaldırma." >> $env:GITHUB_STEP_SUMMARY
+          python -X utf8 -B tests/lemmylevni2/inventory222.py "$zip" "$env:RUNNER_TEMP/out/$env:TEST.zip" "$env:RUNNER_TEMP/inventory"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inventory-223
+          path: ${{ runner.temp }}/inventory
+          if-no-files-found: error
+          retention-days: 14
+      - name: Withdrawn 2.1.19, 2.1.21 and 2.1.22 to 2.1.23 (said as not run once their copies are gone)
+        shell: pwsh
+        run: |
+          .\tests\lemmylevni2\gecmis223.ps1 -Package (Join-Path $env:RUNNER_TEMP 'pkg') -Work $env:RUNNER_TEMP
       - name: Verify installed archive manifest for independent packaging
         shell: bash
         run: |
@@ -1140,7 +1151,7 @@ jobs:
           run = package["workflow_run"]
           if str(run["id"]) != os.environ["GITHUB_RUN_ID"] or run["head_sha"] != os.environ["GITHUB_SHA"]:
               raise SystemExit("Artifact is from another run or commit")
-          if run["head_branch"] != os.environ["GITHUB_REF_NAME"] or run["head_branch"] != "work/lemmylevni-2.1.22":
+          if run["head_branch"] != os.environ["GITHUB_REF_NAME"] or run["head_branch"] != "work/lemmylevni-2.1.23":
               raise SystemExit("Artifact is from another branch")
           if str(package["id"]) != os.environ["PACKAGE_ID"] or package["name"] != os.environ["TEST"]:
               raise SystemExit("Wrong artifact id or name")
@@ -1162,7 +1173,7 @@ jobs:
             printf '\n- [Tam kurulum ZIP #%s](%s)\n' "$PACKAGE_ID" "$PACKAGE_URL"
             printf -- '- [Actions koşusu #%s](%s/actions/runs/%s)\n' "$GITHUB_RUN_ID" "$repo" "$GITHUB_RUN_ID"
             printf -- '- [HEAD %s](%s/commit/%s)\n' "$GITHUB_SHA" "$repo" "$GITHUB_SHA"
-            printf -- '- [Test kanıtları](%s/tree/%s/evidence/2.1.22)\n' "$repo" "$GITHUB_SHA"
+            printf -- '- [Test kanıtları](%s/tree/%s/evidence/2.1.23)\n' "$repo" "$GITHUB_SHA"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # The package in a real process on WARP: installed as a player does, started, played and left. No graphics card: neither NR nor an
@@ -1176,7 +1187,7 @@ jobs:
       contents: read
       actions: read
     if: >-
-      always() && !cancelled() && needs['tam-paket'].result == 'success' && github.ref == 'refs/heads/work/lemmylevni-2.1.22' &&
+      always() && !cancelled() && needs['tam-paket'].result == 'success' && github.ref == 'refs/heads/work/lemmylevni-2.1.23' &&
       !contains(github.event.head_commit.message, '[tests only]')
     needs: [tam-paket]
     runs-on: windows-2022
@@ -1190,7 +1201,7 @@ jobs:
       PACKAGE_ID: ${{ needs['tam-paket'].outputs.artifact-id }}
       PACKAGE_URL: ${{ needs['tam-paket'].outputs.artifact-url }}
       ZIP_SHA: ${{ needs['tam-paket'].outputs.artifact-digest }}
-      TEST: Lemmylevni-2.1.22-Tam-Kurulum
+      TEST: Lemmylevni-2.1.23-Tam-Kurulum
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1335,6 +1346,6 @@ jobs:
             printf -- '- [Tam kurulum ZIP #%s](%s)\n' "$PACKAGE_ID" "$PACKAGE_URL"
             printf -- '- [Actions koşusu #%s](%s/actions/runs/%s)\n' "$GITHUB_RUN_ID" "$repo" "$GITHUB_RUN_ID"
             printf -- '- [HEAD %s](%s/commit/%s)\n' "$GITHUB_SHA" "$repo" "$GITHUB_SHA"
-            printf -- '- [Test kanıtları](%s/tree/%s/evidence/2.1.22)\n' "$repo" "$GITHUB_SHA"
+            printf -- '- [Test kanıtları](%s/tree/%s/evidence/2.1.23)\n' "$repo" "$GITHUB_SHA"
             printf -- '- ZIP SHA-256 %s\n' "${ZIP_SHA#sha256:}"
           } >> "$GITHUB_STEP_SUMMARY"

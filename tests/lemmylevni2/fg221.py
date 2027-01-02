@@ -9,7 +9,8 @@ opti = root / 'OptiScaler'
 header = (opti / 'Config.h').read_text()
 cfg = (opti / 'Config.cpp').read_text()
 for key in ('LemmyLookProfile','LemmyLookStrength','LemmySkinGuard','LemmyDualHalo','LemmyAutoPostDetail'):
-    assert key in header and key+'.set_from_config(' in cfg and ('ini.SetValue("DlssNr", "'+key+'"') in cfg, key
+    saved = [w for w in ('ini.SetValue("DlssNr", "'+key+'", ', 'PassStrengthIni::SetValue("DlssNr", "'+key+'", ini, ') if w in cfg]
+    assert key in header and key+'.set_from_config(' in cfg and len(saved) == 1, key   # the second keeps decimals in any locale
 xe = (opti/'framegen/xefg/XeFG_Dx12.cpp').read_text()
 op = (opti/'framegen/openfg/OpenFG_Pacer.cpp').read_text()
 fg = (opti/'hooks/FG_Hooks.cpp').read_text()

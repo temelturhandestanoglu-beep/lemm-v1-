@@ -1,0 +1,831 @@
+source	control	function_and_arguments	status_source	role
+dlssnr/DlssNr_Menu.cpp#98	SliderFloat	DeferredSlider label, &value, mn, mx, fmt	-	Caller binding via DeferredSlider
+dlssnr/DlssNr_Menu.cpp#116	SmallButton	DeferredSlider resetId.c_str()	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#139	Combo	InheritedProfileCombo label, &selected, names, nameCount	-	Caller binding via InheritedProfileCombo
+dlssnr/DlssNr_Menu.cpp#159	Checkbox	PassOverrideSlider useId.c_str(), &has	-	Caller binding via PassOverrideSlider
+dlssnr/DlssNr_Menu.cpp#175	SliderFloat	PassOverrideSlider sliderId.c_str(), &value, mn, mx, "%.2f"	-	Caller binding via PassOverrideSlider
+dlssnr/DlssNr_Menu.cpp#234	Combo	FoveationControls "Foveated NR (experimental)", &mode, "Off\0Light\0Medium\0Strong\0Custom (INI)\0"	Config.NrFoveation	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#249	TreeNode	GoruntuKorumaControls "Lemmylevni image guard (old games)"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#258	SliderFloat	GoruntuKorumaControls "Tone and colour match", &match, 0.f, 100.f, "%.0f%%"	Config.LemmyLevelMatch	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#282	SmallButton	GoruntuKorumaControls "Turn off previous colour corrections"	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#290	SmallButton	GoruntuKorumaControls "Save one frame for comparison"	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#305	Checkbox	GoruntuKorumaControls "Dither (no banding)", &dither	Config.LemmyDither	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#310	Checkbox	GoruntuKorumaControls "Stable still areas (experimental)", &temporalGuard	Config.LemmyGuardTemporal	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#332	Checkbox	PersonProtectionControls "Person protection", &on	Config.NrPersonPartition	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#343	Combo	PersonProtectionControls "Person model", &model, "PP-HumanSeg\0YOLO11n-seg\0YuNet (faces only)\0"	Config.NrPersonModel	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#354	Button	PersonProtectionControls "Check person files again"	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#382	Combo	PersonProtectionControls "Face input size", &choice, sizes, 4	Config.NrFaceInputSize	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#395	SliderFloat	PersonProtectionControls "Person strength", &strength, 0.0f, 1.0f, "%.2f"	Config.NrPersonStrength	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#399	SliderFloat	PersonProtectionControls "Person detail", &detail, 0.0f, 1.0f, "%.2f"	Config.NrPersonDetailGain	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#404	Checkbox	PersonProtectionControls "Show person mask", &overlay	Config.NrPersonDebugMask	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#476	Combo	RenoChoice label, v, "Standard\0Natural\0Cinematic\0"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#491	Combo	RenoChoice label, v, items	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#496	SliderInt	RenoChoice label, &shown, lo, hi	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#511	SliderFloat	FastStrengthSlider label, &value, lo, hi, "%.2f"	-	Caller binding via FastStrengthSlider
+dlssnr/DlssNr_Menu.cpp#537	Combo	PassMode217 "Passes mode", &index, options	Config.MochizukiRenoFastUseExtrapolation,Config.MochizukiRenoFastVariant,Config.MochizukiRenoPassesMode	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#634	SliderFloat	MochizukiRenoGroup label, &v, -1.f, 1.f, v < 0.f ? "Auto" : "%.2f"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#642	DeferredSlider	MochizukiRenoGroup label, &config->name, lo, hi, def	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#646	SliderFloat	MochizukiRenoGroup caption(#name, label), &strength, lo, hi, "%.2f"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#650	FastStrengthSlider	MochizukiRenoGroup caption(#name, label), config->name, lo, hi, def	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#652	SliderFloat	MochizukiRenoGroup caption(#name, label), &v, lo, hi, "%.2f"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#672	Checkbox	MochizukiRenoGroup label, &v	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#690	Combo	PassEditor "Edit pass", &editPass, "Pass 2\0Pass 3\0Pass 4 and later\0"	-	Pass editor selector
+dlssnr/DlssNr_Menu.cpp#696	MochizukiRenoGroup	PassEditor config, 3 + editPass	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#703	TreeNode	MochizukiRenoTree title	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#705	MochizukiRenoGroup	MochizukiRenoTree config, group	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#807	BeginCombo	MochizukiNetworkControls "Network", choices[current].name	Config.MochizukiExperimental,Config.MochizukiInt4,Config.MochizukiOriginalModel	Staged edit / engine setter
+dlssnr/DlssNr_Menu.cpp#811	Selectable	MochizukiNetworkControls choices[i].name, i == current, choices[i].why ? ImGuiSelectableFlags_Disabled : ImGuiSelectableFlags_None	Config.MochizukiExperimental,Config.MochizukiInt4,Config.MochizukiOriginalModel	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#829	Combo	MochizukiNetworkControls "NR image profile", &profile, profiles, IM_ARRAYSIZE(profiles)	Config.LemmyLookProfile	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#836	SliderFloat	MochizukiNetworkControls "Profile strength", &strength, 0.f, 100.f, "%.0f%%"	Config.LemmyLookStrength	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#840	Combo	MochizukiNetworkControls "Halo protection", &halo, "Off\0Bright\0Both sides\0Both sides + bright fallback\0"	Config.LemmyDualHalo,Config.LemmyGuardHalo	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#848	Checkbox	MochizukiNetworkControls "Protect skin and highlights", &skinGuard	Config.LemmySkinGuard	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#856	Checkbox	TemporalDetail "Auto detail after upscaling", &autoDetail	Config.LemmyAutoPostDetail	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#895	SmallButton	ResetAllButton "Reset all"	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#901	Button	ResetAllButton "Reset"	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#907	Button	ResetAllButton "Cancel"	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#973	Combo	MotionEngineControls "Motion engine", &engine, engines, IM_ARRAYSIZE(engines)	Config.LegacyFlowEngine	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#987	SmallButton	MotionEngineControls "Motion repair in FG"	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#989	TreeNode	MotionEngineControls "F5 (janblade)##details"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#992	Checkbox	MotionEngineControls "F5 camera model", &camera	Config.LegacyFlowCamera	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#995	Checkbox	MotionEngineControls "F5 edge-aware matching", &edges	Config.LegacyFlowEdges	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#998	Checkbox	MotionEngineControls "F5 uncovered background", &background	Config.LegacyFlowBackground	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1009	SliderFloat	HudControls "HUD guard", &guard, 0.f, 1.f, "%.2f"	Config.LemmyHudGuard	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1013	Checkbox	HudControls "F5 still HUD", &stillHud	Config.LegacyFlowStillHud	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1021	Checkbox	HudControls "Restore opaque HUD on generated frames (experimental)", &restoreHud	-	LemmyHud213::session
+dlssnr/DlssNr_Menu.cpp#1030	Combo	HudControls "OpenFG HUD recompose", &value, "Auto\0Off\0On\0"	Config.OpenFGUiRecompose	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1048	Checkbox	ExposureControls "Preprocessing", &prep	Config.MochizukiPreprocess	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1054	Combo	ExposureControls "Exposure", &exposure, "Game\0Auto\0Fixed (bias only)\0"	Config.MochizukiPreprocessExposure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1080	MochizukiRenoGroup	BasicPasses config, 2, primary[mode - 1]	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1088	Checkbox	RenderBasicMenu "Enable NR", &enabled	Config.DlssNrEnabled	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1097	Checkbox	RenderBasicMenu "NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", &present	Config.DlssNrPresent	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1123	MochizukiRenoGroup	RenderBasicMenu config, 1, "MochizukiRenoIntensity"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1124	MochizukiRenoGroup	RenderBasicMenu config, 1, "MochizukiRenoStyle"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1128	TreeNode	RenderBasicMenu "Image##nrBasic"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1133	DeferredSlider	RenderBasicMenu "Model resolution", &config->MochizukiRenoResolutionScale, 0.33f, 1.0f, 1.0f	Config.MochizukiRenoResolutionScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1148	ScopedCollapsingHeader	RenderMenu "DLSS Neural Rendering", ImGuiTreeNodeFlags_DefaultOpen	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1154	Checkbox	RenderMenu "Enable NR", &enabled	Config.DlssNrEnabled	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1170	Checkbox	RenderMenu "NR without upscaling (D3D9/D3D11/D3D12/Vulkan/OpenGL)", &present	Config.DlssNrPresent	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1185	TreeNode	RenderMenu "HUD controls"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1205	Checkbox	RenderMenu "NR ON badge", &badge	Config.DlssNrBadge	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1216	Combo	RenderMenu "Badge corner", &corner, cornerNames, IM_ARRAYSIZE(cornerNames)	Config.DlssNrBadgeCorner	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1220	SliderFloat	RenderMenu "Badge size", &badgeScale, 0.5f, 3.0f, "%.1fx"	Config.DlssNrBadgeScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1302	Combo	RenderMenu "Processing point", &placement, "Before the upscaler\0After the upscaler\0At Present (finished picture)\0"	Config.MochizukiPlacement	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1328	SliderFloat	RenderMenu label, &value, lo, hi, "%.2f"	-	Caller binding via liveSlider / slider
+dlssnr/DlssNr_Menu.cpp#1338	ScopedCollapsingHeader	RenderMenu "Model##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1341	MochizukiRenoGroup	RenderMenu config, 1	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1343	Checkbox	RenderMenu "Frame Reuse (experimental)", &reuse	Config.MochizukiFrameReuse	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1350	Combo	RenderMenu "Frame Reuse mode", &mode, "Bidirectional (split)\0Unidirectional (split)\0Unidirectional (single " "frame)\0Bid	Config.MochizukiFrameReuseMode	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1357	SliderInt	RenderMenu "Reused frames", &frames, 1, 7	Config.MochizukiFrameReuseFrames	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1364	Checkbox	RenderMenu "Style grade", &styleGrade	Config.MochizukiStyleGrade	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1372	Checkbox	RenderMenu "Faster grade", &accel	Config.MochizukiStyleGradeAcceleration	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1382	ScopedCollapsingHeader	RenderMenu "Passes##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1385	MochizukiRenoGroup	RenderMenu config, 2	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1389	SmallButton	RenderMenu "Use shared strength again"	Config.MochizukiRenoExtrapolationStrength,Config.MochizukiRenoSadeStrength	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#1401	ScopedCollapsingHeader	RenderMenu "Composition##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1404	MochizukiRenoGroup	RenderMenu config, 6, {}, "MochizukiRenoDetailStability"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1405	MochizukiRenoGroup	RenderMenu config, 8, "MochizukiRenoLookMode"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1406	TreeNode	RenderMenu "Look details"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1409	MochizukiRenoGroup	RenderMenu config, 8, {}, "MochizukiRenoLookMode"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1414	ScopedCollapsingHeader	RenderMenu "Person protection##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1420	ScopedCollapsingHeader	RenderMenu "Encoding and exposure##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1424	TreeNode	RenderMenu "Preprocess"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1430	DeferredSlider	RenderMenu "Exposure bias (EV)##prep", &config->MochizukiPreprocessBias, -3.0f, 3.0f, 0.0f	Config.MochizukiPreprocessBias	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1432	Combo	RenderMenu "Curve##prep", &curve, "None\0Neutral\0Reinhard\0Filmic\0GT\0ACES\0AgX\0"	Config.MochizukiPreprocessCurve	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1434	DeferredSlider	RenderMenu "Contrast##prep", &config->MochizukiPreprocessContrast, 0.5f, 2.0f, 1.0f	Config.MochizukiPreprocessContrast	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1435	DeferredSlider	RenderMenu "Saturation##prep", &config->MochizukiPreprocessSaturation, 0.05f, 2.0f, 1.0f	Config.MochizukiPreprocessSaturation	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1437	Checkbox	RenderMenu "Inverse##prep", &inverse	Config.MochizukiPreprocessInverse	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1442	SmallButton	RenderMenu "Reset##prep"	Config.MochizukiPreprocessBias,Config.MochizukiPreprocessContrast,Config.MochizukiPreprocessCurve,Config.MochizukiPreprocessExposure,Config.MochizukiPreprocessInverse,Config.MochizukiPreprocessSaturation	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#1454	ScopedCollapsingHeader	RenderMenu "Temporal##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1458	Checkbox	RenderMenu "Temporal history", &temporal	Config.MochizukiTemporal	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1464	liveSlider	RenderMenu "History strength", config->MochizukiHistoryStrength, 0.0f, 1.0f	Config.MochizukiHistoryStrength	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1469	Checkbox	RenderMenu "Jitter-aligned history (experimental)", &jitterHistory	Config.MochizukiJitterHistory	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1478	MochizukiRenoGroup	RenderMenu config, 6, "MochizukiRenoDetailStability"	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1484	Checkbox	RenderMenu "16-bit history", &hist16	Config.MochizukiHistoryPrecision	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1490	Checkbox	RenderMenu "Vary noise without motion vectors", &noise	Config.MochizukiNoiseEveryFrame	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1497	SliderFloat	RenderMenu "Boiling Filter", &boil, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp	Config.MochizukiBoilFilter	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1505	SmallButton	RenderMenu "Reset##boil"	Config.MochizukiBoilFilter	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#1508	Checkbox	RenderMenu "Reduce motion trails (#503)", &ghost503	Config.MochizukiGhost503	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1515	liveSlider	RenderMenu "Stabilizer", config->MochizukiStabilizerStrength, 0.0f, 1.0f	Config.MochizukiStabilizerStrength	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1521	SliderFloat	RenderMenu "Stabilizer threshold", &stabilizerThreshold, 0.5f, 8.0f, "%.1f / 255"	Config.MochizukiStabilizerThreshold	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1526	ScopedCollapsingHeader	RenderMenu "Performance and advanced##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1529	MochizukiRenoGroup	RenderMenu config, 7	-	RenoDX key / group expansion
+dlssnr/DlssNr_Menu.cpp#1540	Checkbox	RenderMenu "ACO machine code (restart)", &aco	Config.MochizukiAco	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1564	Checkbox	RenderMenu "INT8 network (restart)", &int8	Config.MochizukiRdna2Int8	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1572	Checkbox	RenderMenu "Automatic NR continuity protection", &continuity	Config.MochizukiContinuity	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1580	Combo	RenderMenu "Dynamic resolution", &drs, "Auto\0Exact\0Always\0"	Config.MochizukiDynamicResolution	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1603	Checkbox	RenderMenu "Network only (no effect)", &networkOnly	Config.MochizukiApplyModel	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1608	ScopedCollapsingHeader	RenderMenu "Info##mzsection"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1673	Checkbox	RenderMenu "Apply before Super Resolution", &beforeSr	Config.DlssNrRunBeforeSr	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1689	Checkbox	RenderMenu "Apply after Ray Reconstruction (DX12)", &afterRR	Config.DlssNrApplyAfterRR	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1709	SliderInt	RenderMenu "NR passes after RR", &rrPasses, 1, (int) MaxPassCount	Config.DlssNrRRPasses	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1716	SliderFloat	RenderMenu "NR model scale after RR", &rrScale, 0.25f, rrScaleMax, "%.2fx"	Config.DlssNrRRWorkingScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1732	Checkbox	RenderMenu "Apply the model", &applyModel	Config.DlssNrApplyModel	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1762	SmallButton	RenderMenu "Retry"	-	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#1855	SliderInt	RenderMenu "Passes", &passes, 1, passLimit, passes == 1 ? "%d (native)" : "%dx model cost"	Config.DlssNrPasses	Staged edit / engine setter
+dlssnr/DlssNr_Menu.cpp#1874	Checkbox	RenderMenu "Lift the pass limit", &lift	Config.DlssNrPasses,Config.DlssNrUnlockPasses	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1923	TreeNode	RenderMenu "Per pass"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1933	TreeNode	RenderMenu label.c_str()	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#1938	PassOverrideSlider	RenderMenu "Intensity", &own.Intensity, config->DlssNrIntensity.value_or_default(), 0.0f, 4.0f, pass	Config.DlssNrIntensity	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1940	PassOverrideSlider	RenderMenu "Detail strength", &own.LocalStructure, config->DlssNrLocalStructure.value_or_default(), 0.0f, 4.0f, pass	Config.DlssNrLocalStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1942	PassOverrideSlider	RenderMenu "Local tone", &own.LocalTone, config->DlssNrLocalTone.value_or_default(), 0.0f, 4.0f, pass	Config.DlssNrLocalTone	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1944	PassOverrideSlider	RenderMenu "Skin structure", &own.SkinStructure, config->DlssNrSkinStructure.value_or_default(), -1.0f, 4.0f, pass	Config.DlssNrSkinStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#1996	SliderInt	RenderMenu "Model resolution", &scalePercent, 25, 200, "%d%%"	Config.DlssNrWorkingScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2018	Combo	RenderMenu "Downscaler (NR)", &ds, dsNames, IM_ARRAYSIZE(dsNames)	Config.DlssNrScalingDownscaler	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2041	Checkbox	RenderMenu "Run inside the upscaler", &dual	Config.DlssNrDualFeature	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2082	Combo	RenderMenu "Enlarged by", &index, enlargerNames, IM_ARRAYSIZE(enlargerNames)	Config.DlssNrDualEnlarger	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2105	Checkbox	RenderMenu "Run before the upscaler", &preUpscale	Config.DlssNrPreUpscale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2139	Combo	RenderMenu "Enlargement", &enlarge, enlargeNames, IM_ARRAYSIZE(enlargeNames)	Config.DlssNrTransfer	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2162	SliderFloat	RenderMenu "Detail strength", &transfer, 0.0f, 2.0f, "%.2f"	Config.DlssNrTransferStrength	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2166	SmallButton	RenderMenu "Reset##detail"	Config.DlssNrTransferStrength	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2181	SliderFloat	RenderMenu "Colour strength", &colour, 0.0f, 4.0f, "%.2f"	Config.DlssNrColourStrength	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2185	SmallButton	RenderMenu "Reset##colour"	Config.DlssNrColourStrength	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2207	Combo	RenderMenu "Reversible proxy (experimental)", &reversible, reversibleNames, IM_ARRAYSIZE(reversibleNames)	Config.DlssNrReversibleMode	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2236	TreeNodeEx	RenderMenu "Pass 1", ImGuiTreeNodeFlags_DefaultOpen	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#2239	Combo	RenderMenu "Style", &style, styles, IM_ARRAYSIZE(styles)	Config.DlssNrStyle	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2241	DeferredSlider	RenderMenu "Intensity", &config->DlssNrIntensity, 0.0f, 2.0f, 1.0f	Config.DlssNrIntensity	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2242	DeferredSlider	RenderMenu "Local structure", &config->DlssNrLocalStructure, 0.0f, 2.0f, 1.0f	Config.DlssNrLocalStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2243	DeferredSlider	RenderMenu "Local tone", &config->DlssNrLocalTone, 0.0f, 2.0f, 1.0f	Config.DlssNrLocalTone	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2244	DeferredSlider	RenderMenu "Skin structure", &config->DlssNrSkinStructure, -1.0f, 2.0f, -1.0f	Config.DlssNrSkinStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2249	Checkbox	RenderMenu "Auto skin mask", &mask	Config.DlssNrAutoMask	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2257	TreeNodeEx	RenderMenu "Pass 2", ImGuiTreeNodeFlags_DefaultOpen	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#2261	InheritedProfileCombo	RenderMenu "Style", &config->DlssNrPass2Style, inheritedStyles, IM_ARRAYSIZE(inheritedStyles)	Config.DlssNrPass2Style	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2262	DeferredSlider	RenderMenu "Intensity", &config->DlssNrPass2Intensity, 0.0f, 2.0f, config->DlssNrIntensity.value_or_default(), "%.2f", true	Config.DlssNrIntensity,Config.DlssNrPass2Intensity	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2264	DeferredSlider	RenderMenu "Local structure", &config->DlssNrPass2LocalStructure, 0.0f, 2.0f, config->DlssNrLocalStructure.value_or_default	Config.DlssNrLocalStructure,Config.DlssNrPass2LocalStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2266	DeferredSlider	RenderMenu "Local tone", &config->DlssNrPass2LocalTone, 0.0f, 2.0f, 0.0f, "%.2f", true	Config.DlssNrPass2LocalTone	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2267	DeferredSlider	RenderMenu "Skin structure", &config->DlssNrPass2SkinStructure, -1.0f, 2.0f, config->DlssNrSkinStructure.value_or_default()	Config.DlssNrPass2SkinStructure,Config.DlssNrSkinStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2271	Checkbox	RenderMenu "Auto skin mask", &mask	Config.DlssNrAutoMask,Config.DlssNrPass2AutoMask	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2274	SmallButton	RenderMenu "Reset##mask"	Config.DlssNrPass2AutoMask	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2279	TreeNodeEx	RenderMenu "Pass 3", ImGuiTreeNodeFlags_DefaultOpen	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#2283	InheritedProfileCombo	RenderMenu "Style", &config->DlssNrPass3Style, inheritedStyles, IM_ARRAYSIZE(inheritedStyles)	Config.DlssNrPass3Style	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2284	DeferredSlider	RenderMenu "Intensity", &config->DlssNrPass3Intensity, 0.0f, 2.0f, config->DlssNrIntensity.value_or_default(), "%.2f", true	Config.DlssNrIntensity,Config.DlssNrPass3Intensity	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2286	DeferredSlider	RenderMenu "Local structure", &config->DlssNrPass3LocalStructure, 0.0f, 2.0f, config->DlssNrLocalStructure.value_or_default	Config.DlssNrLocalStructure,Config.DlssNrPass3LocalStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2288	DeferredSlider	RenderMenu "Local tone", &config->DlssNrPass3LocalTone, 0.0f, 2.0f, 0.0f, "%.2f", true	Config.DlssNrPass3LocalTone	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2289	DeferredSlider	RenderMenu "Skin structure", &config->DlssNrPass3SkinStructure, -1.0f, 2.0f, config->DlssNrSkinStructure.value_or_default()	Config.DlssNrPass3SkinStructure,Config.DlssNrSkinStructure	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2293	Checkbox	RenderMenu "Auto skin mask", &mask	Config.DlssNrAutoMask,Config.DlssNrPass3AutoMask	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2296	SmallButton	RenderMenu "Reset##mask"	Config.DlssNrPass3AutoMask	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2301	TreeNode	RenderMenu "Advanced preset hints (effect unverified)"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#2309	Combo	RenderMenu "Pass 1 preset hint", &preset, presets, IM_ARRAYSIZE(presets)	Config.DlssNrPreset	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2311	InheritedProfileCombo	RenderMenu "Pass 2 preset hint", &config->DlssNrPass2Preset, inheritedPresets, IM_ARRAYSIZE(inheritedPresets)	Config.DlssNrPass2Preset	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2313	InheritedProfileCombo	RenderMenu "Pass 3 preset hint", &config->DlssNrPass3Preset, inheritedPresets, IM_ARRAYSIZE(inheritedPresets)	Config.DlssNrPass3Preset	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2322	TreeNode	RenderMenu "Skin and environment (final edit)"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#2328	Checkbox	RenderMenu "Separate skin / environment controls", &filter	Config.DlssNrSkinProtection	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2332	Checkbox	RenderMenu "Allow skin tone / colour changes", &tone	Config.DlssNrSkinToneEnabled	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2339	SliderFloat	RenderMenu label, &v, 0.0f, 1.0f, "%.2f"	-	Caller binding via liveSlider / slider
+dlssnr/DlssNr_Menu.cpp#2342	slider	RenderMenu "Skin detail / lighting", config->DlssNrSkinDetail	Config.DlssNrSkinDetail	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2344	slider	RenderMenu "Skin colour", config->DlssNrSkinColour	Config.DlssNrSkinColour	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2346	slider	RenderMenu "Environment detail / lighting", config->DlssNrEnvironmentDetail	Config.DlssNrEnvironmentDetail	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2347	slider	RenderMenu "Environment colour", config->DlssNrEnvironmentColour	Config.DlssNrEnvironmentColour	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2349	Checkbox	RenderMenu "Preview colour-based mask", &preview	Config.DlssNrShowSkinMask	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2394	Combo	RenderMenu "White point from", &source, sourceNames, IM_ARRAYSIZE(sourceNames)	Config.DlssNrWhitePointSource	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2559	SliderFloat	RenderMenu lbl, &pw, 0.25f, 2000.0f, "%.2fx", ImGuiSliderFlags_Logarithmic	Config.DlssNrWhitePointScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2585	SliderFloat	RenderMenu "Trim (x the scan)", &trim, 0.25f, 4.0f, "%.2fx", ImGuiSliderFlags_Logarithmic	Config.DlssNrScanTrim	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2591	SmallButton	RenderMenu "Reset##scantrim"	Config.DlssNrScanTrim	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2607	SliderFloat	RenderMenu ofScan ? "Trim (x the scan)" : "Trim (x the game's exposure)", &trim, 0.25f, 4.0f, "%.2fx", ImGuiSliderFlags_Log	Config.DlssNrScanTrim,Config.DlssNrWhitePointTrim	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2620	SmallButton	RenderMenu "Reset##wptrim"	Config.DlssNrScanTrim,Config.DlssNrWhitePointTrim	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2647	SliderFloat	RenderMenu "Paper white", &wpScale, 0.25f, 2000.0f, "%.2fx", ImGuiSliderFlags_Logarithmic	Config.DlssNrWhitePointScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2675	SliderFloat	RenderMenu "Highlight guard", &maxRatio, 1.0f, (float) DlssNr::kMaxPasses, "%.1fx"	Config.DlssNrMaxRatio	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2679	SmallButton	RenderMenu "Reset##guard"	Config.DlssNrMaxRatio	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2718	Checkbox	RenderMenu "Show the light meter on screen", &meter	Config.DlssNrScanMeter	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2752	Button	RenderMenu "Anchor here"	Config.DlssNrScanAnchors,Config.DlssNrScanTrim	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2816	SmallButton	RenderMenu "x"	Config.DlssNrScanAnchors	One-shot command or navigation
+dlssnr/DlssNr_Menu.cpp#2838	Selectable	RenderMenu row, sel	-	White point editor row selection
+dlssnr/DlssNr_Menu.cpp#2853	Checkbox	RenderMenu "The number runs the other way", &inverted	Config.DlssNrScanInverted	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2868	TreeNode	RenderMenu "Advanced"	-	Navigation only
+dlssnr/DlssNr_Menu.cpp#2913	Checkbox	RenderMenu "Hold frame", &held	Config.DlssNrHoldFrame	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2928	Combo	RenderMenu "Compare", &compare, compareNames, IM_ARRAYSIZE(compareNames)	Config.DlssNrCompare	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2944	Checkbox	RenderMenu "Swap sides", &swap	Config.DlssNrCompareSwap	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2948	Checkbox	RenderMenu "Label the sides", &tags	Config.DlssNrCompareTags	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2960	SliderFloat	RenderMenu "Label size", &tagScale, 0.5f, 5.0f, "%.1fx"	Config.DlssNrTagScale	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2974	SliderFloat	RenderMenu "Zoom", &zoom, 1.0f, 2.0f, "%.2f"	Config.DlssNrCompareZoom	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2988	SliderFloat	RenderMenu "Split", &split, 0.0f, 1.0f, "%.2f"	Config.DlssNrCompareSplit	Inventory222 preference / session
+dlssnr/DlssNr_Menu.cpp#2998	Combo	RenderMenu "Debug view", &debugView, debugNames, IM_ARRAYSIZE(debugNames)	Config.DlssNrDebugView	Inventory222 preference / session
+dlssnr/amd/DividerMenu222.h#27	Checkbox	Controls Tr(u8"Önce / sonra çizgisi"), &enabled	-	Session only (Divider222::control)
+dlssnr/amd/DividerMenu222.h#32	SliderInt	Controls Tr(u8"Önce (sol)"), &percent, 0, 100, "%d%%"	-	Session only (Divider222::control)
+menu/BenchmarkPanel222.h#154	SmallButton	 ButtonLabel	-	Measurement command (Benchmark222)
+menu/BenchmarkPanel222.h#173	Button	 Tr(u8"Ölçümü iptal et")	-	Measurement command (Benchmark222)
+menu/BenchmarkPanel222.h#187	Button	 Tr(u8"Sonucu kopyala")	-	Measurement command (Benchmark222)
+menu/BenchmarkPanel222.h#193	Button	 phase == Phase::Idle ? Tr(u8"Ölçümü başlat") : Tr(u8"Tekrar başlat")	-	Measurement command (Benchmark222)
+menu/Effective222.h#68	search.Draw	Inventory T("Find###find222", u8"Ara###find222"), -ImGui::GetFontSize() * 4	-	Read-only status search / pagination
+menu/Effective222.h#81	SmallButton	Inventory "<##prev222"	-	Read-only status search / pagination
+menu/Effective222.h#85	SmallButton	Inventory ">##next222"	-	Read-only status search / pagination
+menu/Effective222.h#137	CollapsingHeader	Draw T("Effective settings###status222",u8"Etkin ayarlar###status222")	-	Navigation only
+menu/menu_common.cpp#638	Checkbox	ConfigCheckbox label, &value	-	Caller binding via ConfigCheckbox
+menu/menu_common.cpp#663	Button	ShowResetButton buttonName.c_str()	-	One-shot command or navigation
+menu/menu_common.cpp#693	SliderScalar	SliderUInt label, ImGuiDataType_U32, v, &v_min, &v_max, format, flags	-	Caller binding via SliderUInt
+menu/menu_common.cpp#749	Button	SliderUInt name.c_str()	-	One-shot command or navigation
+menu/menu_common.cpp#807	Button	SliderUInt "R"	-	One-shot command or navigation
+menu/menu_common.cpp#980	BeginCombo	RenderUpscalerCombo "##UpscalerCombo", selectedName.c_str(), ImGuiComboFlags_HeightLargest	Config.Dx11Upscaler,Config.Dx12Upscaler,Config.VulkanUpscaler	RenderUpscalerCombo API
+menu/menu_common.cpp#1071	Selectable	RenderUpscalerCombo label.c_str(), selected	Config.FfxUpscalerIndex,Config.VulkanUpscaler	Inventory222 preference / session
+menu/menu_common.cpp#1126	RenderUpscalerCombo	AddDx11Backends API::DX11, upscaler, { Upscaler::XeSS, Upscaler::FSR22, Upscaler::FSR31, Upscaler::XeSS_on12, Upscaler::FSR21_on	Config.Dx11Upscaler	API-specific picker
+menu/menu_common.cpp#1179	RenderUpscalerCombo	AddDx12Backends API::DX12, upscaler, options	Config.Dx12Upscaler	API-specific picker
+menu/menu_common.cpp#1197	RenderUpscalerCombo	AddVulkanBackends API::Vulkan, upscaler, options, rr	Config.VulkanUpscaler	API-specific picker
+menu/menu_common.cpp#1247	BeginCombo	AddResourceBarrier name.c_str(), selectedName	-	Caller binding via AddResourceBarrier
+menu/menu_common.cpp#1249	Selectable	AddResourceBarrier states[0], !value->has_value()	-	Caller binding via AddResourceBarrier
+menu/menu_common.cpp#1254	Selectable	AddResourceBarrier states[n], selected == values[n]	-	Caller binding via AddResourceBarrier
+menu/menu_common.cpp#1451	PopulateCombo	AddDLSSRenderPreset name, *value, presets	-	Caller binding via AddDLSSRenderPreset
+menu/menu_common.cpp#1468	PopulateCombo	AddDLSSDRenderPreset name, *value, presets	-	Caller binding via AddDLSSDRenderPreset
+menu/menu_common.cpp#1496	BeginCombo	PopulateCombo name.c_str(), preview.c_str()	-	Caller binding via PopulateCombo
+menu/menu_common.cpp#1507	Selectable	PopulateCombo opt.label.c_str(), isSelected	-	Caller binding via PopulateCombo
+menu/menu_common.cpp#3397	TextLinkOpenURL	RenderMainMenuHeaderMessages "Open release page", versionStatus.latestUrl.c_str()	-	Navigation only
+menu/menu_common.cpp#3654	Button	RenderUpscalerPicker "Use native Vulkan for OpenSR on next launch"	Config.VulkanUpscaler	One-shot command or navigation
+menu/menu_common.cpp#3657	Button	RenderUpscalerPicker "Check OpenSR files again"	-	One-shot command or navigation
+menu/menu_common.cpp#3679	Combo	RenderOpenRrModeCombo "Mode", &mode, modes, 3	Config.OpenNrRrMode	Staged edit / engine setter
+menu/menu_common.cpp#3707	ConfigCheckbox	RenderOpenRrModeCombo "FP8 (experimental)", config->OpenNrRrFp8	Config.OpenNrRrFp8	Inventory222 preference / session
+menu/menu_common.cpp#3734	Combo	RenderOpenRrModeCombo "Compiler", &compiler, compilers, 2	Config.OpenNrRrCompiler	Staged edit / engine setter
+menu/menu_common.cpp#3758	Combo	RenderOpenSrPresetCombo "Preset", &preset, presets, 3	Config.OpenSrPreset	Inventory222 preference / session
+menu/menu_common.cpp#3786	ScopedCollapsingHeader	RenderActiveUpscalerSettings "Dx11 with Dx12 Settings"	-	Navigation only
+menu/menu_common.cpp#3792	Checkbox	RenderActiveUpscalerSettings "Don't Use NTShared", &dontUseNTShared	Config.DontUseNTShared	Inventory222 preference / session
+menu/menu_common.cpp#3803	ScopedCollapsingHeader	RenderActiveUpscalerSettings "Vulkan with Dx12 Settings"	-	Navigation only
+menu/menu_common.cpp#3809	Checkbox	RenderActiveUpscalerSettings "Use CopyResource for Inputs", &inputsUseCopy	Config.VulkanUseCopyForInputs	Inventory222 preference / session
+menu/menu_common.cpp#3813	Checkbox	RenderActiveUpscalerSettings "Use CopyResource for Output", &outputUseCopy	Config.VulkanUseCopyForOutput	Inventory222 preference / session
+menu/menu_common.cpp#3827	ScopedCollapsingHeader	RenderActiveUpscalerSettings "XeSS Settings"	-	Navigation only
+menu/menu_common.cpp#3840	BeginCombo	RenderActiveUpscalerSettings "Network Models", selectedModel	Config.NetworkModel	Staged edit / engine setter
+menu/menu_common.cpp#3844	Selectable	RenderActiveUpscalerSettings models[n], (config->NetworkModel.value_or_default() == n)	Config.NetworkModel	Inventory222 preference / session
+menu/menu_common.cpp#3856	Checkbox	RenderActiveUpscalerSettings "Dump (Shift+Del)", &dbg	-	State.xessDebug
+menu/menu_common.cpp#3863	InputInt	RenderActiveUpscalerSettings "frames", &dbgCount	-	State.xessDebugFrames
+menu/menu_common.cpp#3884	ScopedCollapsingHeader	RenderActiveUpscalerSettings "OpenSR"	-	Navigation only
+menu/menu_common.cpp#3895	Checkbox	RenderActiveUpscalerSettings "History filter", &hist	Config.OpenSrHistoryFilter	Inventory222 preference / session
+menu/menu_common.cpp#3905	Checkbox	RenderActiveUpscalerSettings "Fast mode", &fast	Config.OpenSrFast	Inventory222 preference / session
+menu/menu_common.cpp#3944	ScopedCollapsingHeader	RenderActiveUpscalerSettings "OpenRR"	-	Navigation only
+menu/menu_common.cpp#3955	Checkbox	RenderActiveUpscalerSettings "NR on denoised image", &nrOn	Config.OpenNrRrNrOnDenoised	Inventory222 preference / session
+menu/menu_common.cpp#3965	Combo	RenderActiveUpscalerSettings "NR image", &nrImage, nrImages, 2	Config.OpenNrRrNrImage	Inventory222 preference / session
+menu/menu_common.cpp#3977	SliderFloat	RenderActiveUpscalerSettings "NR delta rate", &deltaRate, .01f, 1.f, "%.2f"	Config.OpenNrRrNrDeltaRate	Inventory222 preference / session
+menu/menu_common.cpp#3988	Combo	RenderActiveUpscalerSettings "Backend", &backend, backends, 3	Config.OpenNrRrBackend	Inventory222 preference / session
+menu/menu_common.cpp#4003	TreeNode	RenderActiveUpscalerSettings "Guides"	-	Navigation only
+menu/menu_common.cpp#4006	Checkbox	RenderActiveUpscalerSettings "Use disocclusion mask", &useMask	Config.OpenNrRrUseDisocclusionMask	Inventory222 preference / session
+menu/menu_common.cpp#4012	Checkbox	RenderActiveUpscalerSettings "Invert disocclusion mask", &invertMask	Config.OpenNrRrInvertDisocclusionMask	Inventory222 preference / session
+menu/menu_common.cpp#4018	Checkbox	RenderActiveUpscalerSettings "Clamp disocclusion mask to 0..1", &clampMask	Config.OpenNrRrClampDisocclusionMask	Inventory222 preference / session
+menu/menu_common.cpp#4026	SliderFloat	RenderActiveUpscalerSettings "Mask scale", &maskScale, 1e-4f, 1.0f, "%.6f", ImGuiSliderFlags_Logarithmic	Config.OpenNrRrDisocclusionMaskScale	Inventory222 preference / session
+menu/menu_common.cpp#4039	SmallButton	RenderActiveUpscalerSettings scalePresets[i].first	Config.OpenNrRrDisocclusionMaskScale	One-shot command or navigation
+menu/menu_common.cpp#4044	Checkbox	RenderActiveUpscalerSettings "Use SSS guide", &useSss	Config.OpenNrRrUseSssGuide	Inventory222 preference / session
+menu/menu_common.cpp#4078	Checkbox	RenderActiveUpscalerSettings e.label, &on	Config.OpenNrRrUseColorBeforeTransparency,Config.OpenNrRrUseDepthOfFieldGuide,Config.OpenNrRrUseLayerOpacityAndMotion,Config.OpenNrRrUseReflectionMotionVectors,Config.OpenNrRrUseResponsivityMask	OpenNR-RR extras table
+menu/menu_common.cpp#4149	ScopedCollapsingHeader	RenderActiveUpscalerSettings "FSR-RR"	-	Navigation only
+menu/menu_common.cpp#4154	Checkbox	RenderActiveUpscalerSettings "Use AMD Default Tuning", &useAmdDefaults	Config.FfxDenoiserUseAmdDefaults	Inventory222 preference / session
+menu/menu_common.cpp#4178	SliderFloat	RenderActiveUpscalerSettings "Disocclusion Threshold", &v, 1e-2f, 1.0f	Config.FfxDenoiserDisocThreshold	Inventory222 preference / session
+menu/menu_common.cpp#4198	SliderFloat	RenderActiveUpscalerSettings "Cross Bilateral Normal Strength", &v, 0, 1	Config.FfxDenoiserCrossBlNormStr	Inventory222 preference / session
+menu/menu_common.cpp#4214	SliderFloat	RenderActiveUpscalerSettings "Temporal Stability Bias", &v, 0.1f, 0.9f	Config.FfxDenoiserStabilityBias	Inventory222 preference / session
+menu/menu_common.cpp#4232	SliderFloat	RenderActiveUpscalerSettings "Max Radiance", &v, 10, 65500.0f	Config.FfxDenoiserMaxRadiance	Inventory222 preference / session
+menu/menu_common.cpp#4248	SliderFloat	RenderActiveUpscalerSettings "Radiance Clip Deviation", &v, 1, 500	Config.FfxDenoiserRadianceClip	Inventory222 preference / session
+menu/menu_common.cpp#4268	SliderFloat	RenderActiveUpscalerSettings "Gaussian Kernel Relaxation", &v, 0, 1	Config.FfxDenoiserGaussKernRelax	Inventory222 preference / session
+menu/menu_common.cpp#4297	SliderFloat	RenderActiveUpscalerSettings "Debug Linear Depth Max", &v, 0.001f, 1024.0f, "%.3f", ImGuiSliderFlags_Logarithmic	Config.FfxDenoiserDebugDepthMax	Inventory222 preference / session
+menu/menu_common.cpp#4313	Button	RenderActiveUpscalerSettings "Reset"	-	One-shot command or navigation
+menu/menu_common.cpp#4330	Button	RenderActiveUpscalerSettings "Advanced Settings...", ImVec2(-FLT_MIN, 0.0f)	-	One-shot command or navigation
+menu/menu_common.cpp#4344	Checkbox	RenderActiveUpscalerSettings "Use Title Linear Depth", &useTitleDepth	Config.FfxDenoiserUseTitleLinearDepth	Inventory222 preference / session
+menu/menu_common.cpp#4355	SliderFloat	RenderActiveUpscalerSettings "Responsivity Threshold", &v, 0.0f, 1.0f, "%.3f"	Config.FfxDenoiserResponsivityThreshold	Inventory222 preference / session
+menu/menu_common.cpp#4368	Checkbox	RenderActiveUpscalerSettings "Responsivity Invert", &responsivityInvert	Config.FfxDenoiserResponsivityInvert	Inventory222 preference / session
+menu/menu_common.cpp#4380	Checkbox	RenderActiveUpscalerSettings "Diagnostics (probe readbacks)", &diagnostics	Config.FfxDenoiserDiagnostics	Inventory222 preference / session
+menu/menu_common.cpp#4400	Combo	RenderActiveUpscalerSettings "Diffuse Signal", &signalType, signalTypes, IM_ARRAYSIZE(signalTypes)	Config.FfxDenoiserDiffuseSignalType	Inventory222 preference / session
+menu/menu_common.cpp#4449	Combo	RenderActiveUpscalerSettings "Specular Signal", &signalType, specularSignalTypes, IM_ARRAYSIZE(specularSignalTypes)	Config.FfxDenoiserSpecularSignalType	Inventory222 preference / session
+menu/menu_common.cpp#4497	Combo	RenderActiveUpscalerSettings "Depth Input", &depthInput, depthInputTypes, IM_ARRAYSIZE(depthInputTypes)	Config.FfxDenoiserHardwareDepth	Inventory222 preference / session
+menu/menu_common.cpp#4536	Checkbox	RenderActiveUpscalerSettings "Input Normals Are View Space", &viewSpaceNormals	Config.FfxDenoiserNormalsInViewSpace	Inventory222 preference / session
+menu/menu_common.cpp#4575	Checkbox	RenderActiveUpscalerSettings "Enable AMD Internal Debug Views", &internalDebugViews	Config.FfxDenoiserInternalDebugViews	Inventory222 preference / session
+menu/menu_common.cpp#4610	BeginCombo	RenderActiveUpscalerSettings "Debug View", currentEnum	Config.FfxDenoiserDebugMode	Staged edit / engine setter
+menu/menu_common.cpp#4622	InputTextWithHint	RenderActiveUpscalerSettings "##Filter", "Search...", filter, IM_ARRAYSIZE(filter)	-	Diagnostic text filter
+menu/menu_common.cpp#4681	Selectable	RenderActiveUpscalerSettings name, isSelected	Config.FfxDenoiserDebugMode	Inventory222 preference / session
+menu/menu_common.cpp#4735	Combo	RenderActiveUpscalerSettings "AMD Debug Layout", &selection, rrDebugViewports, IM_ARRAYSIZE(rrDebugViewports)	Config.FfxDenoiserDebugViewport	Inventory222 preference / session
+menu/menu_common.cpp#4783	TreeNode	RenderActiveUpscalerSettings "Streamline RR Signal Probe"	-	Navigation only
+menu/menu_common.cpp#4913	TreeNode	RenderActiveUpscalerSettings "Complete Streamline Tag Inventory"	-	Navigation only
+menu/menu_common.cpp#5027	TreeNode	RenderActiveUpscalerSettings "NGX Pointer Inventory"	-	Navigation only
+menu/menu_common.cpp#5160	TreeNode	RenderActiveUpscalerSettings "RR Resource Inspector"	-	Navigation only
+menu/menu_common.cpp#5182	Checkbox	RenderActiveUpscalerSettings "Enable Resource Inspector", &inspectorEnabled	-	Resource inspector diagnostic session
+menu/menu_common.cpp#5229	Button	RenderActiveUpscalerSettings "Open Large Live Inspector"	-	One-shot command or navigation
+menu/menu_common.cpp#5233	Checkbox	RenderActiveUpscalerSettings "Active only", &_rrInspectorActiveOnly	-	Resource inspector diagnostic session
+menu/menu_common.cpp#5239	Checkbox	RenderActiveUpscalerSettings "Emissive pass only", &_rrInspectorEmissivePassOnly	-	Resource inspector diagnostic session
+menu/menu_common.cpp#5247	SliderInt	RenderActiveUpscalerSettings "Max write age", &_rrInspectorMaxWriteAge, 1, 30, "%d frames"	-	Resource inspector diagnostic session
+menu/menu_common.cpp#5267	SmallButton	RenderActiveUpscalerSettings "Clear PSO Filter"	-	One-shot command or navigation
+menu/menu_common.cpp#5311	BeginCombo	RenderActiveUpscalerSettings "Candidate Texture", previewLabel	-	Resource inspector diagnostic session
+menu/menu_common.cpp#5391	Selectable	RenderActiveUpscalerSettings label.c_str(), selected	-	Resource inspector diagnostic session
+menu/menu_common.cpp#5432	Combo	RenderActiveUpscalerSettings "Preview Channel", &channel, kChannels, availableChannels	-	Resource inspector diagnostic session
+menu/menu_common.cpp#5438	SliderFloat	RenderActiveUpscalerSettings "Preview Scale", &viewScale, 0.01f, 16.0f, "%.2fx", ImGuiSliderFlags_Logarithmic	-	Resource inspector diagnostic session
+menu/menu_common.cpp#5645	SmallButton	RenderActiveUpscalerSettings "Filter Selected PSO"	-	One-shot command or navigation
+menu/menu_common.cpp#5653	Button	RenderActiveUpscalerSettings "Refresh Candidates"	-	One-shot command or navigation
+menu/menu_common.cpp#5666	Button	RenderActiveUpscalerSettings "Preview Selected"	Config.FfxDenoiserDebugMode	One-shot command or navigation
+menu/menu_common.cpp#5689	Button	RenderActiveUpscalerSettings "Log Resource Snapshot"	-	One-shot command or navigation
+menu/menu_common.cpp#5700	Button	RenderActiveUpscalerSettings "Log Emissive Pass Snapshot"	-	One-shot command or navigation
+menu/menu_common.cpp#5711	Button	RenderActiveUpscalerSettings "Log PSO Snapshot"	-	One-shot command or navigation
+menu/menu_common.cpp#5724	Button	RenderActiveUpscalerSettings "Log Probe Snapshot"	-	One-shot command or navigation
+menu/menu_common.cpp#5737	Button	RenderActiveUpscalerSettings "Reset Probe"	-	One-shot command or navigation
+menu/menu_common.cpp#5752	SliderFloat	RenderActiveUpscalerSettings "Floor Ceiling Clamp", &v, 0, 1	Config.FfxDenoiserFloorClampSmoothing	Inventory222 preference / session
+menu/menu_common.cpp#5767	SliderFloat	RenderActiveUpscalerSettings "Floor Normal Sharpness", &v, 0, 64	Config.FfxDenoiserFloorNormalSharpness	Inventory222 preference / session
+menu/menu_common.cpp#5774	SliderFloat	RenderActiveUpscalerSettings "Floor Albedo Guide", &v, 0, 1	Config.FfxDenoiserFloorAlbedoGuide	Inventory222 preference / session
+menu/menu_common.cpp#5783	SliderFloat	RenderActiveUpscalerSettings "Floor Luma Symmetry", &v, 0, 1	Config.FfxDenoiserFloorLumSymmetry	Inventory222 preference / session
+menu/menu_common.cpp#5792	SliderFloat	RenderActiveUpscalerSettings "Floor Grazing Sharpness", &v, 0, 32	Config.FfxDenoiserFloorGrazingSharpness	Inventory222 preference / session
+menu/menu_common.cpp#5800	SliderFloat	RenderActiveUpscalerSettings "Floor Envelope Bias", &v, 0, 1	Config.FfxDenoiserFloorEnvelopeBias	Inventory222 preference / session
+menu/menu_common.cpp#5814	SliderFloat	RenderActiveUpscalerSettings "Correlation Bias", &v, 0, 1	Config.FfxDenoiserCorrelationBias	Inventory222 preference / session
+menu/menu_common.cpp#5832	SliderFloat	RenderActiveUpscalerSettings "Floor Isolation", &v, 0, 1	Config.FfxDenoiserFloorIsolation	Inventory222 preference / session
+menu/menu_common.cpp#5837	SliderFloat	RenderActiveUpscalerSettings "Bias Mask Strength", &v, 0, 1	Config.FfxDenoiserBiasMaskStrength	Inventory222 preference / session
+menu/menu_common.cpp#5846	SliderFloat	RenderActiveUpscalerSettings "Floor Detail Boost", &v, 0, 1	Config.FfxDenoiserFloorDetailBoost	Inventory222 preference / session
+menu/menu_common.cpp#5858	SliderFloat	RenderActiveUpscalerSettings "Roughness Addition", &v, 0.0f, 1.0f, "%.4f"	Config.FfxDenoiserRoughnessFloor	Inventory222 preference / session
+menu/menu_common.cpp#5882	Combo	RenderActiveUpscalerSettings "Floor Handover", &floorHandover, floorHandoverModes, 3	Config.FfxDenoiserFloorHandover	Inventory222 preference / session
+menu/menu_common.cpp#5914	SliderFloat	RenderActiveUpscalerSettings "Handover Strength", &v, 0.0f, 1.0f, "%.3f"	Config.FfxDenoiserFloorHandoverStrength	Inventory222 preference / session
+menu/menu_common.cpp#5932	SliderFloat	RenderActiveUpscalerSettings "Handover Detail", &v, 0.0f, 1.0f, "%.3f"	Config.FfxDenoiserFloorHandoverDetail	Inventory222 preference / session
+menu/menu_common.cpp#5954	SliderFloat	RenderActiveUpscalerSettings "Handover Anchor", &v, 0.0f, 4.0f, "%.2f"	Config.FfxDenoiserFloorHandoverAnchorClamp	Inventory222 preference / session
+menu/menu_common.cpp#5982	SliderFloat	RenderActiveUpscalerSettings "Handover Agreement", &v, 0.0f, 1.0f, "%.2f"	Config.FfxDenoiserFloorHandoverCorrelationMix	Inventory222 preference / session
+menu/menu_common.cpp#6025	BeginCombo	RenderActiveUpscalerSettings "FFX Upscaler", currentName.c_str()	Config.FfxUpscalerIndex	Staged edit / engine setter
+menu/menu_common.cpp#6029	Selectable	RenderActiveUpscalerSettings "Auto", automatic	Config.FfxUpscalerIndex	Inventory222 preference / session
+menu/menu_common.cpp#6037	Selectable	RenderActiveUpscalerSettings StrFmt("FSR %s##%d", versions->names[n], n).c_str(), !automatic && ffxIndex == n	Config.FfxUpscalerIndex	Inventory222 preference / session
+menu/menu_common.cpp#6072	Combo	RenderActiveUpscalerSettings "Input Color Space", &currentColorSpace, colorSpaces, IM_ARRAYSIZE(colorSpaces)	Config.FsrNonLinearColorSpace,Config.FsrNonLinearPQ,Config.FsrNonLinearSRGB	Inventory222 preference / session
+menu/menu_common.cpp#6110	Combo	RenderActiveUpscalerSettings "FSR4 Preset", &currentPresetIdx, presets, IM_ARRAYSIZE(presets)	Config.Fsr4Preset	Inventory222 preference / session
+menu/menu_common.cpp#6159	BeginCombo	RenderActiveUpscalerSettings "FSR4 Model", selectedName	Config.Fsr4Model	Staged edit / engine setter
+menu/menu_common.cpp#6161	Selectable	RenderActiveUpscalerSettings "Auto", !selectedModel.has_value()	Config.Fsr4Model	FSR4Models::Name
+menu/menu_common.cpp#6169	Selectable	RenderActiveUpscalerSettings FSR4Models::Name(model), selectedModel == model	Config.Fsr4Model	FSR4Models::Name
+menu/menu_common.cpp#6202	Checkbox	RenderActiveUpscalerSettings "Upscaler Debug View", &debugView	Config.FsrDebugView	Inventory222 preference / session
+menu/menu_common.cpp#6234	Checkbox	RenderActiveUpscalerSettings "Watermark", &fsr4wm	Config.Fsr4EnableWatermark	Inventory222 preference / session
+menu/menu_common.cpp#6259	Button	RenderActiveUpscalerSettings "Stability"	Config.FsrAccAddPerFrame,Config.FsrMinDisOccAcc,Config.FsrReactiveScale,Config.FsrShadingScale,Config.FsrVelocity	One-shot command or navigation
+menu/menu_common.cpp#6280	Button	RenderActiveUpscalerSettings "Motion"	Config.FsrAccAddPerFrame,Config.FsrMinDisOccAcc,Config.FsrReactiveScale,Config.FsrShadingScale,Config.FsrVelocity	One-shot command or navigation
+menu/menu_common.cpp#6301	Button	RenderActiveUpscalerSettings "Default"	Config.FsrAccAddPerFrame,Config.FsrMinDisOccAcc,Config.FsrReactiveScale,Config.FsrShadingScale,Config.FsrVelocity	One-shot command or navigation
+menu/menu_common.cpp#6313	ScopedCollapsingHeader	RenderActiveUpscalerSettings "FSR 3 Upscaler Manual Tuning"	-	Navigation only
+menu/menu_common.cpp#6322	SliderFloat	RenderActiveUpscalerSettings "Velocity Factor", &velocity, 0.00f, 1.0f, "%.2f"	Config.FsrVelocity	Inventory222 preference / session
+menu/menu_common.cpp#6333	SliderFloat	RenderActiveUpscalerSettings "Reactive Scale", &reactiveScale, 0.0f, 1.0f, "%.3f"	Config.FsrReactiveScale	Inventory222 preference / session
+menu/menu_common.cpp#6341	SliderFloat	RenderActiveUpscalerSettings "Shading Scale", &shadingScale, 0.0f, 1.0f, "%.3f"	Config.FsrShadingScale	Inventory222 preference / session
+menu/menu_common.cpp#6349	SliderFloat	RenderActiveUpscalerSettings "Acc. Added Per Frame", &accAddPerFrame, 0.0f, 1.0f, "%.3f"	Config.FsrAccAddPerFrame	Inventory222 preference / session
+menu/menu_common.cpp#6361	SliderFloat	RenderActiveUpscalerSettings "Min. Disocclusion Acc.", &minDisOccAcc, -1.0f, 1.0f, "%.3f"	Config.FsrMinDisOccAcc	Inventory222 preference / session
+menu/menu_common.cpp#6401	Checkbox	RenderActiveUpscalerSettings "Render Presets Override", &pOverride	Config.DLSSDRenderPresetOverride	Inventory222 preference / session
+menu/menu_common.cpp#6420	AddDLSSDRenderPreset	RenderActiveUpscalerSettings "Override Preset", &comboPreset	Config.DLSSDRenderPresetForAll	Apply changes
+menu/menu_common.cpp#6428	Checkbox	RenderActiveUpscalerSettings "Render Presets Override", &pOverride	Config.RenderPresetOverride	Inventory222 preference / session
+menu/menu_common.cpp#6448	AddDLSSRenderPreset	RenderActiveUpscalerSettings "Override Preset", &comboPreset	Config.RenderPresetForAll	Apply changes
+menu/menu_common.cpp#6456	Button	RenderActiveUpscalerSettings "Apply Changes"	Config.DLSSDRenderPresetForAll,Config.RenderPresetForAll	One-shot command or navigation
+menu/menu_common.cpp#6476	ScopedCollapsingHeader	RenderActiveUpscalerSettings usesDlssd ? "Advanced DLSSD Settings" : "Advanced DLSS Settings"	-	Navigation only
+menu/menu_common.cpp#6483	Checkbox	RenderActiveUpscalerSettings "Use Generic App Id with DLSS", &appIdOverride	Config.UseGenericAppIdWithDlss	Inventory222 preference / session
+menu/menu_common.cpp#6496	AddDLSSDRenderPreset	RenderActiveUpscalerSettings "DLAA Preset", &config->DLSSDRenderPresetDLAA	Config.DLSSDRenderPresetDLAA	Inventory222 preference / session
+menu/menu_common.cpp#6497	AddDLSSDRenderPreset	RenderActiveUpscalerSettings "UltraQ Preset", &config->DLSSDRenderPresetUltraQuality	Config.DLSSDRenderPresetUltraQuality	Inventory222 preference / session
+menu/menu_common.cpp#6498	AddDLSSDRenderPreset	RenderActiveUpscalerSettings "Quality Preset", &config->DLSSDRenderPresetQuality	Config.DLSSDRenderPresetQuality	Inventory222 preference / session
+menu/menu_common.cpp#6499	AddDLSSDRenderPreset	RenderActiveUpscalerSettings "Balanced Preset", &config->DLSSDRenderPresetBalanced	Config.DLSSDRenderPresetBalanced	Inventory222 preference / session
+menu/menu_common.cpp#6500	AddDLSSDRenderPreset	RenderActiveUpscalerSettings "Perf Preset", &config->DLSSDRenderPresetPerformance	Config.DLSSDRenderPresetPerformance	Inventory222 preference / session
+menu/menu_common.cpp#6501	AddDLSSDRenderPreset	RenderActiveUpscalerSettings "UltraP Preset", &config->DLSSDRenderPresetUltraPerformance	Config.DLSSDRenderPresetUltraPerformance	Inventory222 preference / session
+menu/menu_common.cpp#6505	AddDLSSRenderPreset	RenderActiveUpscalerSettings "DLAA Preset", &config->RenderPresetDLAA	Config.RenderPresetDLAA	Inventory222 preference / session
+menu/menu_common.cpp#6506	AddDLSSRenderPreset	RenderActiveUpscalerSettings "UltraQ Preset", &config->RenderPresetUltraQuality	Config.RenderPresetUltraQuality	Inventory222 preference / session
+menu/menu_common.cpp#6507	AddDLSSRenderPreset	RenderActiveUpscalerSettings "Quality Preset", &config->RenderPresetQuality	Config.RenderPresetQuality	Inventory222 preference / session
+menu/menu_common.cpp#6508	AddDLSSRenderPreset	RenderActiveUpscalerSettings "Balanced Preset", &config->RenderPresetBalanced	Config.RenderPresetBalanced	Inventory222 preference / session
+menu/menu_common.cpp#6509	AddDLSSRenderPreset	RenderActiveUpscalerSettings "Perf Preset", &config->RenderPresetPerformance	Config.RenderPresetPerformance	Inventory222 preference / session
+menu/menu_common.cpp#6510	AddDLSSRenderPreset	RenderActiveUpscalerSettings "UltraP Preset", &config->RenderPresetUltraPerformance	Config.RenderPresetUltraPerformance	Inventory222 preference / session
+menu/menu_common.cpp#6561	SliderInt	RenderStepSlider label, &shownStep, 0, stepCount - 1, stepName(shownStep).c_str(), ImGuiSliderFlags_NoInput	-	Caller binding via RenderStepSlider
+menu/menu_common.cpp#6593	RenderStepSlider	RenderRatioOverrideSlider label, index, maxInterpolationCount + 2, stepName	-	Caller binding via RenderRatioOverrideSlider
+menu/menu_common.cpp#6805	PopulateCombo	RenderFrameGenerationSelection "FG Input", input, inputOptions	Config.FGInput	Staged edit / engine setter
+menu/menu_common.cpp#6814	PopulateCombo	RenderFrameGenerationSelection "FG Nvngx", provider, nvngxOptions	Config.FGNvngxReplacement	Staged edit / engine setter
+menu/menu_common.cpp#6819	PopulateCombo	RenderFrameGenerationSelection "FG Output", output, outputOptions	Config.FGOutput	Staged edit / engine setter
+menu/menu_common.cpp#6827	PopulateCombo	RenderFrameGenerationSelection "FG Nvngx Replacement", provider, nvngxOptions	Config.FGNvngxReplacement	Staged edit / engine setter
+menu/menu_common.cpp#6863	Combo	RenderFrameGenerationSelection "OpenFG final image", &value, "Auto\0Off\0On\0"	Config.OpenFGFinalImage	Inventory222 preference / session
+menu/menu_common.cpp#6884	Checkbox	RenderFrameGenerationSelection "OpenFG", &openFgOn	Config.OpenFGEnabled	Inventory222 preference / session
+menu/menu_common.cpp#6903	PopulateCombo	RenderFrameGenerationSelection "Multiplier", config->OpenFGMultiplier, multiplierOptions	Config.OpenFGMultiplier	Inventory222 preference / session
+menu/menu_common.cpp#6922	PopulateCombo	RenderFrameGenerationSelection "Quality", config->OpenFGPreset, presetOptions	Config.OpenFGPreset	Inventory222 preference / session
+menu/menu_common.cpp#6926	ConfigCheckbox	RenderFrameGenerationSelection "Sharper warp (experimental)", config->OpenFGSharpWarp, "Sharper with a high base frame rate\n" "Can leave trail	Config.OpenFGSharpWarp	Inventory222 preference / session
+menu/menu_common.cpp#6929	ConfigCheckbox	RenderFrameGenerationSelection "Even spacing", config->OpenFGEvenSpacing, "4X and up: keeps the frames evenly spaced\n" "With the GPU at its li	Config.OpenFGEvenSpacing	Inventory222 preference / session
+menu/menu_common.cpp#6935	ConfigCheckbox	RenderFrameGenerationSelection "Reflection guard", config->OpenFGReflectionGuard, "With Sharper warp: reflections show once instead of twice (w	Config.OpenFGReflectionGuard	Inventory222 preference / session
+menu/menu_common.cpp#6946	ConfigCheckbox	RenderFrameGenerationSelection "Early start", config->OpenFGEarlyStart, "4X and up: the first generated frame shows as soon as it is ready\n" "	Config.OpenFGEarlyStart	Inventory222 preference / session
+menu/menu_common.cpp#6954	SliderFloat	RenderFrameGenerationSelection "Longest gap", &spacingRatio, 1.0f, 2.0f, "%.1f"	Config.OpenFGSpacingRatio	Inventory222 preference / session
+menu/menu_common.cpp#6979	RenderRatioOverrideSlider	RenderFrameGenerationSelection "Override XeFG Ratio", config->FGXeFGOverrideInterpolationCount, (int) XeFGInputs::MaxInterpolations()	Config.FGXeFGOverrideInterpolationCount	Inventory222 preference / session
+menu/menu_common.cpp#6993	RenderRatioOverrideSlider	RenderFrameGenerationSelection "Override DLSSG Ratio", config->FGDLSSGOverrideInterpolationCount, state.dlssgMfgMax.value()	Config.FGDLSSGOverrideInterpolationCount	Inventory222 preference / session
+menu/menu_common.cpp#7014	Checkbox	RenderFrameGenerationSelection "Force Dynamic MFG", &dynamicMFG	Config.FGDLSSGOverrideForceDMFG	Inventory222 preference / session
+menu/menu_common.cpp#7022	Checkbox	RenderFrameGenerationSelection "Unlock MFG on RTX 40", &adaUnlock	Config.FGDLSSGAdaMfgUnlock	Inventory222 preference / session
+menu/menu_common.cpp#7080	SliderFloat	RenderFrameGenerationSelection "DMFG FPS Target", &fpsTarget, 0, fpsSliderMax, "%.0f"	Config.FGDLSSGFramerateTargetDMFG	Inventory222 preference / session
+menu/menu_common.cpp#7084	Button	RenderFrameGenerationSelection "Apply Target"	Config.FGDLSSGFramerateTargetDMFG	One-shot command or navigation
+menu/menu_common.cpp#7092	Button	RenderFrameGenerationSelection "Reset Target"	Config.FGDLSSGFramerateTargetDMFG	One-shot command or navigation
+menu/menu_common.cpp#7106	Checkbox	RenderFrameGenerationSelection "Show Detected UI", &state.fgHudlessCompare	-	Session only state.fgHudlessCompare
+menu/menu_common.cpp#7115	Checkbox	RenderFrameGenerationSelection "Draw UI over", &drawUIOverFG	Config.FGDrawUIOverFG	Inventory222 preference / session
+menu/menu_common.cpp#7129	Checkbox	RenderFrameGenerationSelection "UI Premult. alpha", &uiPremultipliedAlpha	Config.FGUIPremultipliedAlpha	Inventory222 preference / session
+menu/menu_common.cpp#7146	ScopedCollapsingHeader	RenderFrameGenerationSelection "Advanced FG Settings"	-	Navigation only
+menu/menu_common.cpp#7164	Checkbox	RenderFrameGenerationSelection "Disable UI texture", &disableUI	Config.FGDisableUI	Inventory222 preference / session
+menu/menu_common.cpp#7179	Checkbox	RenderFrameGenerationSelection "Disable HUDless", &disableHudless	Config.FGDisableHudless	Inventory222 preference / session
+menu/menu_common.cpp#7189	Checkbox	RenderFrameGenerationSelection "Depth as ValidNow", &depthValidNow	Config.FGDepthValidNow	Inventory222 preference / session
+menu/menu_common.cpp#7198	Checkbox	RenderFrameGenerationSelection "Velocity as ValidNow", &velocityValidNow	Config.FGVelocityValidNow	Inventory222 preference / session
+menu/menu_common.cpp#7205	Checkbox	RenderFrameGenerationSelection "HUDless as ValidNow", &hudlessValidNow	Config.FGHudlessValidNow	Inventory222 preference / session
+menu/menu_common.cpp#7213	Checkbox	RenderFrameGenerationSelection "Accept First HUDless", &firstHudless	Config.FGOnlyAcceptFirstHudless	Inventory222 preference / session
+menu/menu_common.cpp#7219	Checkbox	RenderFrameGenerationSelection "Skip Reset", &skipReset	Config.FGSkipReset	Inventory222 preference / session
+menu/menu_common.cpp#7231	InputInt	RenderFrameGenerationSelection "Frame Ahead", &frameAhead, 1, 1	Config.FGAllowedFrameAhead	Inventory222 preference / session
+menu/menu_common.cpp#7253	BeginCombo	RenderFrameGenerationSelection "FT Input", ftSources[currentSet]	Config.FTInput	Staged edit / engine setter
+menu/menu_common.cpp#7258	Selectable	RenderFrameGenerationSelection ftSources[i], currentSet == i	Config.FTInput	Inventory222 preference / session
+menu/menu_common.cpp#7281	SliderFloat	RenderFrameGenerationSelection "Hud Cutoff", &fgHudCutoff, 0.00f, 1.0f, "%.2f"	Config.FGHudCutoff	Inventory222 preference / session
+menu/menu_common.cpp#7362	RenderStepSlider	RenderFGModeSlider label, index, (int) modes.size(), stepName	Config.FGEnabled	Inventory222 preference / session
+menu/menu_common.cpp#7422	Checkbox	RenderFrameGenerationRuntimeSettings "Repair motion at edges (test)", &repair	Config.LegacyFlowRepair	Inventory222 preference / session
+menu/menu_common.cpp#7444	BeginCombo	RenderFrameGenerationRuntimeSettings "FFX FG Version", currentName.c_str()	Config.FfxFGIndex	Staged edit / engine setter
+menu/menu_common.cpp#7449	Selectable	RenderFrameGenerationRuntimeSettings name.c_str(), config->FfxFGIndex.value_or_default() == n	Config.FfxFGIndex	Inventory222 preference / session
+menu/menu_common.cpp#7467	RenderFGModeSlider	RenderFrameGenerationRuntimeSettings ctx, "Frame Gen##fsrfg", 1, nullptr	Config.FGEnabled	Staged edit / engine setter
+menu/menu_common.cpp#7470	Checkbox	RenderFrameGenerationRuntimeSettings "Allow Async", &fgAsync	Config.FGAsync	Inventory222 preference / session
+menu/menu_common.cpp#7488	Checkbox	RenderFrameGenerationRuntimeSettings "Disable HW Flip Metering", &disableFlipMetering	Config.FSRFGDisableFlipMetering	Inventory222 preference / session
+menu/menu_common.cpp#7508	ScopedCollapsingHeader	RenderFrameGenerationRuntimeSettings "Advanced FSR FG Settings"	-	Navigation only
+menu/menu_common.cpp#7516	ConfigCheckbox	RenderFrameGenerationRuntimeSettings "Debug View##2", config->FGDebugView, "Enable FSR3.1-FG Debug view\n\n" "Top left: Game Motion Vectors\n" "Top m	Config.FGDebugView	Inventory222 preference / session
+menu/menu_common.cpp#7534	ConfigCheckbox	RenderFrameGenerationRuntimeSettings "Enable Watermark", config->FSRFGEnableWatermark, "Enables the FSR FG watermark"	Config.FSRFGEnableWatermark	Inventory222 preference / session
+menu/menu_common.cpp#7546	Checkbox	RenderFrameGenerationRuntimeSettings "FG Only Generated", &state.fgOnlyGenerated	-	Session only state.fgOnlyGenerated
+menu/menu_common.cpp#7550	ConfigCheckbox	RenderFrameGenerationRuntimeSettings "Debug Reset Lines", config->FGDebugResetLines, "Enables drawing of Interpolation skip lines"	Config.FGDebugResetLines	Inventory222 preference / session
+menu/menu_common.cpp#7554	ConfigCheckbox	RenderFrameGenerationRuntimeSettings "Debug Tear Lines", config->FGDebugTearLines, "Enables drawing of Tear and Interpolation skip lines"	Config.FGDebugTearLines	Inventory222 preference / session
+menu/menu_common.cpp#7558	ConfigCheckbox	RenderFrameGenerationRuntimeSettings "Debug Pacing Lines", config->FGDebugPacingLines, "Enables drawing of Pacing lines"	Config.FGDebugPacingLines	Inventory222 preference / session
+menu/menu_common.cpp#7564	TreeNode	RenderFrameGenerationRuntimeSettings "FG Rectangle Settings"	-	Navigation only
+menu/menu_common.cpp#7568	InputInt	RenderFrameGenerationRuntimeSettings "Rect Left", &rectLeft	Config.FGRectLeft	Inventory222 preference / session
+menu/menu_common.cpp#7573	InputInt	RenderFrameGenerationRuntimeSettings "Rect Top", &rectTop	Config.FGRectTop	Inventory222 preference / session
+menu/menu_common.cpp#7577	InputInt	RenderFrameGenerationRuntimeSettings "Rect Width", &rectWidth	Config.FGRectWidth	Inventory222 preference / session
+menu/menu_common.cpp#7582	InputInt	RenderFrameGenerationRuntimeSettings "Rect Height", &rectHeight	Config.FGRectHeight	Inventory222 preference / session
+menu/menu_common.cpp#7591	Button	RenderFrameGenerationRuntimeSettings "Reset FG Rect"	Config.FGRectHeight,Config.FGRectLeft,Config.FGRectTop,Config.FGRectWidth	One-shot command or navigation
+menu/menu_common.cpp#7614	TreeNode	RenderFrameGenerationRuntimeSettings "Frame Pacing Tuning"	-	Navigation only
+menu/menu_common.cpp#7617	Checkbox	RenderFrameGenerationRuntimeSettings "Enable Tuning", &fptEnabled	Config.FGFramePacingTuning	Inventory222 preference / session
+menu/menu_common.cpp#7627	InputFloat	RenderFrameGenerationRuntimeSettings "Safety Margins in ms", &fptSafetyMargin, 0.01f, 0.1f, "%.2f"	Config.FGFPTSafetyMarginInMs	Inventory222 preference / session
+menu/menu_common.cpp#7634	SliderFloat	RenderFrameGenerationRuntimeSettings "Variance Factor", &fptVarianceFactor, 0.0f, 1.0f, "%.2f"	Config.FGFPTVarianceFactor	Inventory222 preference / session
+menu/menu_common.cpp#7645	Checkbox	RenderFrameGenerationRuntimeSettings "Enable Hybrid Spin", &fpHybridSpin	Config.FGFPTAllowHybridSpin	Inventory222 preference / session
+menu/menu_common.cpp#7652	SliderInt	RenderFrameGenerationRuntimeSettings "Hybrid Spin Time", &fptHybridSpinTime, 0, 100	Config.FGFPTHybridSpinTime	Inventory222 preference / session
+menu/menu_common.cpp#7661	Checkbox	RenderFrameGenerationRuntimeSettings "Enable WaitForSingleObjectOnFence", &fpWaitForSingleObjectOnFence	Config.FGFPTAllowWaitForSingleObjectOnFence	Inventory222 preference / session
+menu/menu_common.cpp#7669	Button	RenderFrameGenerationRuntimeSettings "Apply Timing Changes"	-	One-shot command or navigation
+menu/menu_common.cpp#7688	Checkbox	RenderFrameGenerationRuntimeSettings "Active##VulkanXeFG", &enabled	Config.FGEnabled	Inventory222 preference / session
+menu/menu_common.cpp#7703	BeginCombo	RenderFrameGenerationRuntimeSettings "MFG##VulkanXeFG", label	Config.FGXeFGInterpolationCount	Staged edit / engine setter
+menu/menu_common.cpp#7705	Selectable	RenderFrameGenerationRuntimeSettings "Auto", autoMode	Config.FGXeFGInterpolationCount	Inventory222 preference / session
+menu/menu_common.cpp#7711	Selectable	RenderFrameGenerationRuntimeSettings item, !autoMode && chosen == count	Config.FGXeFGInterpolationCount	Inventory222 preference / session
+menu/menu_common.cpp#7725	Checkbox	RenderFrameGenerationRuntimeSettings "Debug View##VulkanXeFG", &debugView	Config.FGXeFGDebugView	Inventory222 preference / session
+menu/menu_common.cpp#7729	Checkbox	RenderFrameGenerationRuntimeSettings "Only FG##VulkanXeFG", &state.fgOnlyGenerated	-	Session only state.fgOnlyGenerated
+menu/menu_common.cpp#7790	Checkbox	RenderFrameGenerationRuntimeSettings "Ignore Init Checks", &ignoreChecks	Config.FGXeFGIgnoreInitChecks	Inventory222 preference / session
+menu/menu_common.cpp#7829	RenderFGModeSlider	RenderFrameGenerationRuntimeSettings ctx, "Max Frame Gen###xefgMode", maxCount, &config->FGXeFGInterpolationCount, "The highest multiplier Dynamic MF	Config.FGXeFGInterpolationCount	Inventory222 preference / session
+menu/menu_common.cpp#7832	RenderFGModeSlider	RenderFrameGenerationRuntimeSettings ctx, "Frame Gen###xefgMode", maxCount, &config->FGXeFGInterpolationCount, nullptr, fgOutput->IsActive() ? (int) 	Config.FGXeFGInterpolationCount	Inventory222 preference / session
+menu/menu_common.cpp#7839	Checkbox	RenderFrameGenerationRuntimeSettings "Dynamic MFG##xefg", &dynamic	Config.FGXeFGDynamicMFG	Inventory222 preference / session
+menu/menu_common.cpp#7855	SliderFloat	RenderFrameGenerationRuntimeSettings "Target FPS##xefg", &xefgFpsTarget, autoStep, fpsSliderMax, xefgFpsTarget < autoStep + 0.5f ? "Auto" : "%.0f", I	Config.FGXeFGFramerateTargetDMFG	Inventory222 preference / session
+menu/menu_common.cpp#7876	Checkbox	RenderFrameGenerationRuntimeSettings "Use as FPS limit##xefg", &cap	Config.FGXeFGTargetAsCapDMFG	Inventory222 preference / session
+menu/menu_common.cpp#7890	Combo	RenderFrameGenerationRuntimeSettings "##xefgRounding", &rounding, roundings, IM_ARRAYSIZE(roundings)	Config.FGXeFGRoundingDMFG	Inventory222 preference / session
+menu/menu_common.cpp#7902	Checkbox	RenderFrameGenerationRuntimeSettings "Allow 1X##xefg", &allow1X	Config.FGXeFGDynamicAllow1X	Inventory222 preference / session
+menu/menu_common.cpp#7917	Checkbox	RenderFrameGenerationRuntimeSettings "Debug View##2", &fgDV	Config.FGXeFGDebugView	Inventory222 preference / session
+menu/menu_common.cpp#7930	Checkbox	RenderFrameGenerationRuntimeSettings "Only FG", &state.fgOnlyGenerated	-	Session only state.fgOnlyGenerated
+menu/menu_common.cpp#7939	Checkbox	RenderFrameGenerationRuntimeSettings "Force Borderless", &fgBorderless	Config.FGXeFGForceBorderless	Inventory222 preference / session
+menu/menu_common.cpp#7951	Checkbox	RenderFrameGenerationRuntimeSettings "UI Composition", &fgCompositeUI	Config.FGXeFGUIComposition	Inventory222 preference / session
+menu/menu_common.cpp#7963	Checkbox	RenderFrameGenerationRuntimeSettings "Extra Pacing", &fgExtraPacing	Config.FGXeFGExtraPacing	Inventory222 preference / session
+menu/menu_common.cpp#7980	Combo	RenderFrameGenerationRuntimeSettings "Scene change detection##xefg", &mode, modes, IM_ARRAYSIZE(modes)	Config.XeFGSceneChangeThreshold	Staged edit / engine setter
+menu/menu_common.cpp#7996	SliderFloat	RenderFrameGenerationRuntimeSettings "Sensitivity##xefgScene", &value, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp	Config.XeFGSceneChangeThreshold	Staged edit / engine setter
+menu/menu_common.cpp#8037	ScopedCollapsingHeader	RenderFrameGenerationRuntimeSettings "Extended XeFG Settings"	-	Navigation only
+menu/menu_common.cpp#8040	TreeNode	RenderFrameGenerationRuntimeSettings "Rectangle Settings"	-	Navigation only
+menu/menu_common.cpp#8044	InputInt	RenderFrameGenerationRuntimeSettings "Rect Left##2", &rectLeft	Config.FGRectLeft	Inventory222 preference / session
+menu/menu_common.cpp#8049	InputInt	RenderFrameGenerationRuntimeSettings "Rect Top##2", &rectTop	Config.FGRectTop	Inventory222 preference / session
+menu/menu_common.cpp#8053	InputInt	RenderFrameGenerationRuntimeSettings "Rect Width##2", &rectWidth	Config.FGRectWidth	Inventory222 preference / session
+menu/menu_common.cpp#8058	InputInt	RenderFrameGenerationRuntimeSettings "Rect Height##2", &rectHeight	Config.FGRectHeight	Inventory222 preference / session
+menu/menu_common.cpp#8067	Button	RenderFrameGenerationRuntimeSettings "Reset FG Rect##2"	Config.FGRectHeight,Config.FGRectLeft,Config.FGRectTop,Config.FGRectWidth	One-shot command or navigation
+menu/menu_common.cpp#8125	RenderFGModeSlider	RenderFrameGenerationRuntimeSettings ctx, "Frame Gen##dlssg", dlssg->GetMaxInterpolationCount(), &config->FGDLSSGInterpolationCount	Config.FGDLSSGInterpolationCount	Inventory222 preference / session
+menu/menu_common.cpp#8135	Checkbox	RenderFrameGenerationRuntimeSettings "Force Dynamic MFG", &dynamicMFG	Config.FGDLSSGForceDMFG	Inventory222 preference / session
+menu/menu_common.cpp#8144	SliderFloat	RenderFrameGenerationRuntimeSettings "DMFG FPS Target", &fpsTarget, 0, fpsSliderMax, "%.0f"	Config.FGDLSSGFramerateTargetDMFG	Inventory222 preference / session
+menu/menu_common.cpp#8148	Button	RenderFrameGenerationRuntimeSettings "Apply Target"	Config.FGDLSSGFramerateTargetDMFG	One-shot command or navigation
+menu/menu_common.cpp#8155	Button	RenderFrameGenerationRuntimeSettings "Reset Target"	Config.FGDLSSGFramerateTargetDMFG	One-shot command or navigation
+menu/menu_common.cpp#8168	Checkbox	RenderFrameGenerationRuntimeSettings "Use Game's Reflex Markers", &useGamesMarkers	Config.FGDLSSGUseGamesReflexMarkers	Inventory222 preference / session
+menu/menu_common.cpp#8199	RenderFGModeSlider	RenderFrameGenerationRuntimeSettings ctx, "Reprojection##mode", 0, nullptr	Config.FGReprojectionEnabled	Staged edit / engine setter
+menu/menu_common.cpp#8204	Checkbox	RenderFrameGenerationRuntimeSettings "Active##5", &reprojectionActive	Config.FGReprojectionEnabled	Inventory222 preference / session
+menu/menu_common.cpp#8214	Checkbox	RenderFrameGenerationRuntimeSettings "Show static elements", &state.fgHudlessCompare	-	Session only state.fgHudlessCompare
+menu/menu_common.cpp#8232	PopulateCombo	RenderFrameGenerationRuntimeSettings "Edge fill mode", fill, fillModes	Config.ReprojectionFillMode	Staged edit / engine setter
+menu/menu_common.cpp#8241	SliderFloat	RenderFrameGenerationRuntimeSettings "Depth cutoff", &cutoff, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_Logarithmic	Config.ReprojectionDepthCutoff	Inventory222 preference / session
+menu/menu_common.cpp#8251	SliderUInt	RenderFrameGenerationRuntimeSettings "Cutoff expand", &cutoffExpandPx, 0, 8	Config.ReprojectionCutoffExpand	Inventory222 preference / session
+menu/menu_common.cpp#8257	Checkbox	RenderFrameGenerationRuntimeSettings "Late latch mouse", &lateLatch	Config.ReprojectionLateLatch	Inventory222 preference / session
+menu/menu_common.cpp#8266	Checkbox	RenderFrameGenerationRuntimeSettings "Direction cache", &directionCache	Config.ReprojectionDirectionCache	Inventory222 preference / session
+menu/menu_common.cpp#8281	Checkbox	RenderFrameGenerationRuntimeSettings "Auto##parallax", &parallaxAuto	Config.ReprojectionParallaxAuto	Inventory222 preference / session
+menu/menu_common.cpp#8297	SliderFloat	RenderFrameGenerationRuntimeSettings "Cache parallax scale", &estimate, 0.0f, 10000.0f, estimate > 0.0f ? "%.1f" : (hasMotionStats ? "Estimating..." 	Config.ReprojectionParallaxScale	Staged edit / engine setter
+menu/menu_common.cpp#8307	SliderFloat	RenderFrameGenerationRuntimeSettings "Cache parallax scale", &parallaxScale, 0.0f, 10000.0f, "%.1f", ImGuiSliderFlags_Logarithmic	Config.ReprojectionParallaxScale	Inventory222 preference / session
+menu/menu_common.cpp#8321	Checkbox	RenderFrameGenerationRuntimeSettings "Pause in 3rd person", &thirdPersonDetection	Config.ReprojectionThirdPersonDetection	Inventory222 preference / session
+menu/menu_common.cpp#8374	Checkbox	RenderFrameGenerationRuntimeSettings "HUDFix", &fgHudfix	Config.FGHUDFix	Inventory222 preference / session
+menu/menu_common.cpp#8389	InputInt	RenderFrameGenerationRuntimeSettings "Limit", &hudFixLimit	Config.FGHUDLimit	Inventory222 preference / session
+menu/menu_common.cpp#8402	Button	RenderFrameGenerationRuntimeSettings "Res##2"	-	One-shot command or navigation
+menu/menu_common.cpp#8408	Checkbox	RenderFrameGenerationRuntimeSettings "Extended", &hudExtended	Config.FGHUDFixExtended	Inventory222 preference / session
+menu/menu_common.cpp#8419	Checkbox	RenderFrameGenerationRuntimeSettings "Immediate Capture", &immediate	Config.FGImmediateCapture	Inventory222 preference / session
+menu/menu_common.cpp#8433	Checkbox	RenderFrameGenerationRuntimeSettings "Scale Depth to fix DLSS RR", &depthScale	Config.FGEnableDepthScale	Inventory222 preference / session
+menu/menu_common.cpp#8438	Checkbox	RenderFrameGenerationRuntimeSettings "Flip (Unity)", &resourceFlip	Config.FGResourceFlip	Inventory222 preference / session
+menu/menu_common.cpp#8445	Checkbox	RenderFrameGenerationRuntimeSettings "Flip Use Offset", &resourceFlipOffset	Config.FGResourceFlipOffset	Inventory222 preference / session
+menu/menu_common.cpp#8449	ScopedCollapsingHeader	RenderFrameGenerationRuntimeSettings "Advanced OptiFG Settings"	-	Navigation only
+menu/menu_common.cpp#8457	Checkbox	RenderFrameGenerationRuntimeSettings "Disable HUDFix Resource Tracking", &disablehudfix	Config.FGDisableHUDFix	Inventory222 preference / session
+menu/menu_common.cpp#8473	Checkbox	RenderFrameGenerationRuntimeSettings "Resource Blocking", &rb	Config.FGResourceBlocking	Inventory222 preference / session
+menu/menu_common.cpp#8485	Checkbox	RenderFrameGenerationRuntimeSettings "Relaxed Resource Check", &rrc	Config.FGRelaxedResolutionCheck	Inventory222 preference / session
+menu/menu_common.cpp#8496	Checkbox	RenderFrameGenerationRuntimeSettings "FG Create List", &state.fgCaptureResources	Config.FGHUDLimit	Inventory222 preference / session
+menu/menu_common.cpp#8505	Checkbox	RenderFrameGenerationRuntimeSettings "FG Use List", &state.fgOnlyUseCapturedResources	Config.FGHUDLimit	Inventory222 preference / session
+menu/menu_common.cpp#8521	Button	RenderFrameGenerationRuntimeSettings "Reset List"	-	One-shot command or navigation
+menu/menu_common.cpp#8533	TreeNode	RenderFrameGenerationRuntimeSettings "Tracking Settings"	-	Navigation only
+menu/menu_common.cpp#8538	Checkbox	RenderFrameGenerationRuntimeSettings "Always Track Heaps", &ath	Config.FGAlwaysTrackHeaps	Inventory222 preference / session
+menu/menu_common.cpp#8551	Checkbox	RenderFrameGenerationRuntimeSettings "Disable RTV Tracking", &disableRTV	Config.FGHudfixDisableRTV	Inventory222 preference / session
+menu/menu_common.cpp#8559	Checkbox	RenderFrameGenerationRuntimeSettings "Disable SRV Tracking", &disableSRV	Config.FGHudfixDisableSRV	Inventory222 preference / session
+menu/menu_common.cpp#8565	Checkbox	RenderFrameGenerationRuntimeSettings "Disable UAV Tracking", &disableUAV	Config.FGHudfixDisableUAV	Inventory222 preference / session
+menu/menu_common.cpp#8573	Checkbox	RenderFrameGenerationRuntimeSettings "Disable OM Tracking", &disableOM	Config.FGHudfixDisableOM	Inventory222 preference / session
+menu/menu_common.cpp#8579	Checkbox	RenderFrameGenerationRuntimeSettings "Disable SCR Tracking", &disableSCR	Config.FGHudfixDisableSCR	Inventory222 preference / session
+menu/menu_common.cpp#8587	Checkbox	RenderFrameGenerationRuntimeSettings "Disable SGR Tracking", &disableSGR	Config.FGHudfixDisableSGR	Inventory222 preference / session
+menu/menu_common.cpp#8595	Checkbox	RenderFrameGenerationRuntimeSettings "Disable DI Tracking", &disableDI	Config.FGHudfixDisableDI	Inventory222 preference / session
+menu/menu_common.cpp#8603	Checkbox	RenderFrameGenerationRuntimeSettings "Disable DII Tracking", &disableDII	Config.FGHudfixDisableDII	Inventory222 preference / session
+menu/menu_common.cpp#8609	Checkbox	RenderFrameGenerationRuntimeSettings "Disable Dispatch Tracking", &disableDispatch	Config.FGHudfixDisableDispatch	Inventory222 preference / session
+menu/menu_common.cpp#8619	TreeNode	RenderFrameGenerationRuntimeSettings "Resource Settings"	-	Navigation only
+menu/menu_common.cpp#8622	Checkbox	RenderFrameGenerationRuntimeSettings "FG Make MV Copies", &makeMVCopies	Config.FGMakeMVCopy	Inventory222 preference / session
+menu/menu_common.cpp#8628	Checkbox	RenderFrameGenerationRuntimeSettings "FG Make Depth Copies", &makeDepthCopies	Config.FGMakeDepthCopy	Inventory222 preference / session
+menu/menu_common.cpp#8635	InputFloat	RenderFrameGenerationRuntimeSettings "FG Scale Depth Max", &depthScaleMax, 10.0f, 100.0f, "%.1f"	Config.FGDepthScaleMax	Inventory222 preference / session
+menu/menu_common.cpp#8644	TreeNode	RenderFrameGenerationRuntimeSettings "Syncing Settings"	-	Navigation only
+menu/menu_common.cpp#8647	Checkbox	RenderFrameGenerationRuntimeSettings "FG Use Mutex for Present", &useMutexForPresent	Config.FGUseMutexForSwapchain	Inventory222 preference / session
+menu/menu_common.cpp#8683	Checkbox	RenderFrameGenerationRuntimeSettings "HUDFix", &fgHudfix	Config.FGHUDFix	Inventory222 preference / session
+menu/menu_common.cpp#8692	InputInt	RenderFrameGenerationRuntimeSettings "Limit", &hudFixLimit	Config.FGHUDLimit	Inventory222 preference / session
+menu/menu_common.cpp#8699	Checkbox	RenderFrameGenerationRuntimeSettings "Extended", &hudExtended	Config.FGHUDFixExtended	Inventory222 preference / session
+menu/menu_common.cpp#8704	Checkbox	RenderFrameGenerationRuntimeSettings "UI Texture", &uiTexture	Config.FGHUDFixUITexture	Inventory222 preference / session
+menu/menu_common.cpp#8712	Checkbox	RenderFrameGenerationRuntimeSettings "Unblend UI", &uiUnblend	Config.FGHUDFixUIUnblend	Inventory222 preference / session
+menu/menu_common.cpp#8723	Checkbox	RenderFrameGenerationRuntimeSettings "Flip (Unity)", &resourceFlip	Config.FGResourceFlip	Inventory222 preference / session
+menu/menu_common.cpp#8730	Checkbox	RenderFrameGenerationRuntimeSettings "Flip Use Offset", &resourceFlipOffset	Config.FGResourceFlipOffset	Inventory222 preference / session
+menu/menu_common.cpp#8813	Checkbox	RenderFrameGenerationRuntimeSettings "Fix broken visuals", &makeDepthCopy	Config.NvngxFGMakeDepthCopy	Inventory222 preference / session
+menu/menu_common.cpp#8866	InputScalar	RenderFrameGenerationRuntimeSettings "##RawFlags", ImGuiDataType_U32, &temp_flags, NULL, NULL, "%08X", ImGuiInputTextFlags_CharsHexadecimal	Config.NvngxFGDispatchFlags	Inventory222 preference / session
+menu/menu_common.cpp#8871	Checkbox	RenderFrameGenerationRuntimeSettings "Show Debug", &showDebug	Config.NvngxFGShowDebug	Inventory222 preference / session
+menu/menu_common.cpp#8879	ScopedCollapsingHeader	RenderFrameGenerationRuntimeSettings "Active DispatchFlags"	-	Navigation only
+menu/menu_common.cpp#8887	CheckboxFlags	RenderFrameGenerationRuntimeSettings flag.name.c_str(), &temp_flags, flag.mask	Config.NvngxFGDispatchFlags	Inventory222 preference / session
+menu/menu_common.cpp#8919	Checkbox	RenderFrameGenerationRuntimeSettings "Enable Debug View", &state.dlssgDebugView	-	Session only state.dlssgDebugView
+menu/menu_common.cpp#8923	Checkbox	RenderFrameGenerationRuntimeSettings "Interpolated frames only", &state.dlssgInterpolatedOnly	-	Session only state.dlssgInterpolatedOnly
+menu/menu_common.cpp#8938	BeginCombo	RenderFrameGenerationRuntimeSettings "FFX FG", currentName.c_str()	Config.FfxFGIndex	Staged edit / engine setter
+menu/menu_common.cpp#8943	Selectable	RenderFrameGenerationRuntimeSettings name.c_str(), config->FfxFGIndex.value_or_default() == n	Config.FfxFGIndex	Inventory222 preference / session
+menu/menu_common.cpp#8955	Button	RenderFrameGenerationRuntimeSettings "Change FG"	Config.FfxFGIndex	One-shot command or navigation
+menu/menu_common.cpp#8963	Checkbox	RenderFrameGenerationRuntimeSettings "Allow Async##2", &fgAsync	Config.FGAsync	Inventory222 preference / session
+menu/menu_common.cpp#8977	Checkbox	RenderFrameGenerationRuntimeSettings "Debug View##3", &fgDV	Config.FGDebugView	Inventory222 preference / session
+menu/menu_common.cpp#9000	Checkbox	RenderFrameGenerationRuntimeSettings "Enable Watermark", &fgwm	Config.FSRFGEnableWatermark	Inventory222 preference / session
+menu/menu_common.cpp#9014	Checkbox	RenderFrameGenerationRuntimeSettings "Disable HUDless", &disableHudless	Config.NvngxFGDisableHudless	Inventory222 preference / session
+menu/menu_common.cpp#9051	Checkbox	RenderFrameGenerationRuntimeSettings "Skip Config for HUDless", &skipConfig	Config.FSRFGSkipConfigForHudless	Inventory222 preference / session
+menu/menu_common.cpp#9059	Checkbox	RenderFrameGenerationRuntimeSettings "Skip Dispatch for HUDless", &skipDispatch	Config.FSRFGSkipDispatchForHudless	Inventory222 preference / session
+menu/menu_common.cpp#9116	Checkbox	RenderFsrCommonSettings "Use FSR Input Values", &useFsrVales	Config.FsrUseFsrInputValues	Inventory222 preference / session
+menu/menu_common.cpp#9120	ScopedCollapsingHeader	RenderFsrCommonSettings "FoV & Camera Values"	-	Navigation only
+menu/menu_common.cpp#9130	RadioButton	RenderFsrCommonSettings "Use Vert. Fov", useVFov	Config.FsrHorizontalFov,Config.FsrVerticalFov	Inventory222 preference / session
+menu/menu_common.cpp#9139	RadioButton	RenderFsrCommonSettings "Use Horz. Fov", !useVFov	Config.FsrHorizontalFov,Config.FsrVerticalFov	Inventory222 preference / session
+menu/menu_common.cpp#9148	SliderFloat	RenderFsrCommonSettings "Vert. FOV", &vfov, 0.0f, 180.0f, "%.1f"	Config.FsrVerticalFov	Inventory222 preference / session
+menu/menu_common.cpp#9155	SliderFloat	RenderFsrCommonSettings "Horz. FOV", &hfov, 0.0f, 180.0f, "%.1f"	Config.FsrHorizontalFov	Inventory222 preference / session
+menu/menu_common.cpp#9167	SliderFloat	RenderFsrCommonSettings "Camera Near", &cameraNear, 0.1f, 500000.0f, "%.1f"	Config.FsrCameraNear	Inventory222 preference / session
+menu/menu_common.cpp#9172	SliderFloat	RenderFsrCommonSettings "Camera Far", &cameraFar, 0.1f, 500000.0f, "%.1f"	Config.FsrCameraFar	Inventory222 preference / session
+menu/menu_common.cpp#9177	Button	RenderFsrCommonSettings "Reset Camera Values"	Config.FsrCameraFar,Config.FsrCameraNear,Config.FsrHorizontalFov,Config.FsrVerticalFov	One-shot command or navigation
+menu/menu_common.cpp#9260	SliderFloat	RenderFramerateSettings "FPS Limit", &_limitFps, 0, fpsSliderMax, "%.0f"	Config.FramerateLimit	Inventory222 preference / session
+menu/menu_common.cpp#9262	Button	RenderFramerateSettings "Apply Limit"	Config.FramerateLimit	One-shot command or navigation
+menu/menu_common.cpp#9269	Button	RenderFramerateSettings "Reset Limit"	Config.FramerateLimit	One-shot command or navigation
+menu/menu_common.cpp#9276	ScopedCollapsingHeader	RenderFramerateSettings "VRR Frame Cap Calculator"	-	Navigation only
+menu/menu_common.cpp#9282	InputInt	RenderFramerateSettings "Refresh Rate", &refreshRate, 1, 1, ImGuiInputTextFlags_None	-	VRR cap calculator input
+menu/menu_common.cpp#9298	Button	RenderFramerateSettings "Set as FPS Limit"	Config.FramerateLimit	One-shot command or navigation
+menu/menu_common.cpp#9333	Checkbox	RenderLowLatencySettings "Lower latency in old games", &late	Config.Game32LateStart	Inventory222 preference / session
+menu/menu_common.cpp#9442	PopulateCombo	RenderLowLatencySettings "Input", selectedInput, lowLatencyInput	Config.LowLatencyInput	Staged edit / engine setter
+menu/menu_common.cpp#9521	PopulateCombo	RenderLowLatencySettings "Output", selectedOutput, lowLatencyOutput	Config.LowLatencyOutput	Staged edit / engine setter
+menu/menu_common.cpp#9557	PopulateCombo	RenderLowLatencySettings "LatencyFlex mode", config->FN_LatencyFlexMode, lfx_modes	Config.FN_LatencyFlexMode	Inventory222 preference / session
+menu/menu_common.cpp#9565	PopulateCombo	RenderLowLatencySettings "Force State", config->FN_ForceReflex, lowlatency_states	Config.FN_ForceReflex	Inventory222 preference / session
+menu/menu_common.cpp#9581	Checkbox	RenderActiveImageSettings "Override", &overrideSharpness	Config.OverrideSharpness	Inventory222 preference / session
+menu/menu_common.cpp#9607	SliderFloat	RenderActiveImageSettings "Strength", &sharpness, 0.0f, 1.0f	Config.Sharpness	Inventory222 preference / session
+menu/menu_common.cpp#9636	Combo	RenderActiveImageSettings "Method", &selectedMode, sharpenModes, IM_ARRAYSIZE(sharpenModes)	Config.RcasEnabled,Config.SharpnessShader	Inventory222 preference / session
+menu/menu_common.cpp#9667	Checkbox	RenderActiveImageSettings "Enable Motion Adaptive Sharpness", &overrideMotionSharpness	Config.MotionSharpnessEnabled	Inventory222 preference / session
+menu/menu_common.cpp#9674	Checkbox	RenderActiveImageSettings "DA + MAS Debug", &overrideMSDebug	Config.MotionSharpnessDebug	Inventory222 preference / session
+menu/menu_common.cpp#9682	ScopedCollapsingHeader	RenderActiveImageSettings "Advanced DA Parameters"	-	Navigation only
+menu/menu_common.cpp#9687	Checkbox	RenderActiveImageSettings "Clamp Output", &clamp	Config.DAClampOutput	Inventory222 preference / session
+menu/menu_common.cpp#9703	SliderFloat	RenderActiveImageSettings "Depth Bias", &depthBias, 0.005f, 0.03f, "%.4f"	Config.DADepthBias	Inventory222 preference / session
+menu/menu_common.cpp#9713	SliderFloat	RenderActiveImageSettings "Depth Scale", &depthScale, 100.0f, 600.0f, "%.1f"	Config.DADepthScale	Inventory222 preference / session
+menu/menu_common.cpp#9725	SliderFloat	RenderActiveImageSettings "Depth Bias", &depthBias, 0.0001f, 0.003f, "%.4f"	Config.DADepthBias	Inventory222 preference / session
+menu/menu_common.cpp#9735	SliderFloat	RenderActiveImageSettings "Depth Scale", &depthScale, 25.0f, 400.0f, "%.1f"	Config.DADepthScale	Inventory222 preference / session
+menu/menu_common.cpp#9745	Button	RenderActiveImageSettings "Reset Depth Values"	Config.DADepthBias,Config.DADepthScale	One-shot command or navigation
+menu/menu_common.cpp#9755	Checkbox	RenderActiveImageSettings "Contrast Enabled", &contrastEnabled	Config.ContrastEnabled	Inventory222 preference / session
+menu/menu_common.cpp#9763	SliderFloat	RenderActiveImageSettings "Contrast", &contrast, -2.0f, 2.0f, "%.2f"	Config.Contrast	Inventory222 preference / session
+menu/menu_common.cpp#9774	ScopedCollapsingHeader	RenderActiveImageSettings "Motion Adaptive Sharpness##2"	-	Navigation only
+menu/menu_common.cpp#9784	Checkbox	RenderActiveImageSettings "MAS Debug", &overrideMSDebug	Config.MotionSharpnessDebug	Inventory222 preference / session
+menu/menu_common.cpp#9791	SliderFloat	RenderActiveImageSettings "MotionSharpness", &motionSharpness, -1.0f, 1.0f, "%.3f"	Config.MotionSharpness	Inventory222 preference / session
+menu/menu_common.cpp#9800	SliderFloat	RenderActiveImageSettings "MotionThreshod", &motionThreshod, 0.0f, 100.0f, "%.2f"	Config.MotionThreshold	Inventory222 preference / session
+menu/menu_common.cpp#9808	SliderFloat	RenderActiveImageSettings "MotionRange", &motionScale, 0.01f, 100.0f, "%.2f"	Config.MotionScaleLimit	Inventory222 preference / session
+menu/menu_common.cpp#9843	Combo	RenderUpscaleRatioSettings "Ratio source", &mode, "Game\0Single ratio\0Per quality\0"	Config.QualityRatioOverrideEnabled	Inventory222 preference / session
+menu/menu_common.cpp#9854	SliderFloat	RenderUpscaleRatioSettings "All Ratios", &ratio, minSliderLimit, maxSliderLimit, "%.3f"	Config.UpscaleRatioOverrideValue	Inventory222 preference / session
+menu/menu_common.cpp#9860	SliderFloat	RenderUpscaleRatioSettings "DLAA", &qDlaa, minSliderLimit, maxSliderLimit, "%.3f"	Config.QualityRatio_DLAA	Inventory222 preference / session
+menu/menu_common.cpp#9864	SliderFloat	RenderUpscaleRatioSettings "Ultra Quality", &qUq, minSliderLimit, maxSliderLimit, "%.3f"	Config.QualityRatio_UltraQuality	Inventory222 preference / session
+menu/menu_common.cpp#9868	SliderFloat	RenderUpscaleRatioSettings "Quality", &qQ, minSliderLimit, maxSliderLimit, "%.3f"	Config.QualityRatio_Quality	Inventory222 preference / session
+menu/menu_common.cpp#9872	SliderFloat	RenderUpscaleRatioSettings "Balanced", &qB, minSliderLimit, maxSliderLimit, "%.3f"	Config.QualityRatio_Balanced	Inventory222 preference / session
+menu/menu_common.cpp#9876	SliderFloat	RenderUpscaleRatioSettings "Performance", &qP, minSliderLimit, maxSliderLimit, "%.3f"	Config.QualityRatio_Performance	Inventory222 preference / session
+menu/menu_common.cpp#9880	SliderFloat	RenderUpscaleRatioSettings "Ultra Performance", &qUp, minSliderLimit, maxSliderLimit, "%.3f"	Config.QualityRatio_UltraPerformance	Inventory222 preference / session
+menu/menu_common.cpp#9929	Checkbox	RenderOutputScalingSettings "Enable", &_ssEnabled	Config.OutputScalingEnabled	Inventory222 preference / session
+menu/menu_common.cpp#9979	PopulateCombo	RenderOutputScalingSettings "Downscaler", _ssDownsampler, ds_options	Config.OutputScalingDownscaler	Staged edit / engine setter
+menu/menu_common.cpp#9990	Button	RenderOutputScalingSettings "Apply Change"	Config.OutputScalingDownscaler,Config.OutputScalingEnabled,Config.OutputScalingMultiplier	One-shot command or navigation
+menu/menu_common.cpp#10011	SliderFloat	RenderOutputScalingSettings "Ratio", &_ssRatio, 0.5f, 3.0f, "%.2f"	Config.OutputScalingMultiplier	Inventory222 preference / session
+menu/menu_common.cpp#10048	Checkbox	RenderInitFlagsSettings "Auto Exposure", &autoExposure	Config.AutoExposure	Inventory222 preference / session
+menu/menu_common.cpp#10056	ShowResetButton	RenderInitFlagsSettings &config->AutoExposure, "R"	Config.AutoExposure	Inventory222 preference / session
+menu/menu_common.cpp#10061	Checkbox	RenderInitFlagsSettings "Depth Inverted", &depth	Config.DepthInverted	Inventory222 preference / session
+menu/menu_common.cpp#10067	ShowResetButton	RenderInitFlagsSettings &config->DepthInverted, "R##2"	Config.DepthInverted	Inventory222 preference / session
+menu/menu_common.cpp#10070	Checkbox	RenderInitFlagsSettings "HDR", &hdr	Config.HDR	Inventory222 preference / session
+menu/menu_common.cpp#10076	ShowResetButton	RenderInitFlagsSettings &config->HDR, "R##1"	Config.HDR	Inventory222 preference / session
+menu/menu_common.cpp#10079	Checkbox	RenderInitFlagsSettings "Jitter Cancellation", &jitter	Config.JitterCancellation	Inventory222 preference / session
+menu/menu_common.cpp#10085	ShowResetButton	RenderInitFlagsSettings &config->JitterCancellation, "R##3"	Config.JitterCancellation	Inventory222 preference / session
+menu/menu_common.cpp#10088	Checkbox	RenderInitFlagsSettings "Display Res. MV", &mv	Config.DisplayResolution,Config.OutputScalingEnabled	Inventory222 preference / session
+menu/menu_common.cpp#10104	ShowResetButton	RenderInitFlagsSettings &config->DisplayResolution, "R##4"	Config.DisplayResolution	Inventory222 preference / session
+menu/menu_common.cpp#10109	Checkbox	RenderInitFlagsSettings "Dynamic Res. (DRS)", &drs	Config.DynamicResolution	Inventory222 preference / session
+menu/menu_common.cpp#10116	ShowResetButton	RenderInitFlagsSettings &config->DynamicResolution, "R##5"	Config.DynamicResolution	Inventory222 preference / session
+menu/menu_common.cpp#10130	Checkbox	RenderInitFlagsSettings "Disable Reactive Mask", &disableReactiveMask	Config.DisableReactiveMask	Inventory222 preference / session
+menu/menu_common.cpp#10158	Checkbox	RenderInitFlagsSettings "Use Reactive Mask as Transparency Mask", &useAsTransparency	Config.FsrUseMaskForTransparency	Inventory222 preference / session
+menu/menu_common.cpp#10175	SliderFloat	RenderInitFlagsSettings "React. Mask Bias", &maskBias, 0.0f, 0.9f, "%.2f"	Config.DlssReactiveMaskBias	Inventory222 preference / session
+menu/menu_common.cpp#10183	Checkbox	RenderInitFlagsSettings "Use Binary Reactive Mask", &useRM	Config.DlssReactiveMaskBias	Inventory222 preference / session
+menu/menu_common.cpp#10203	ScopedCollapsingHeader	RenderMagnifierSettings "Magnifier"	-	Navigation only
+menu/menu_common.cpp#10209	Checkbox	RenderMagnifierSettings "Enable Magnifier", &magnifierEnabled	Config.MagnifierEnabled	Inventory222 preference / session
+menu/menu_common.cpp#10215	SliderFloat	RenderMagnifierSettings "Size", &magnifierSize, 5.0f, 50.0f, "%.1f%% of screen"	Config.MagnifierSize	Inventory222 preference / session
+menu/menu_common.cpp#10219	SliderInt	RenderMagnifierSettings "Zoom Factor", &zoomFactor, 2, 20, "%dx"	Config.MagnifierZoomFactor	Inventory222 preference / session
+menu/menu_common.cpp#10223	SliderFloat	RenderMagnifierSettings "Border Size", &borderSize, 0.0f, 2.0f, "%.2f%% of screen"	Config.MagnifierBorderSize	Inventory222 preference / session
+menu/menu_common.cpp#10233	SliderFloat	RenderMagnifierSettings "Static Pos X", &staticX, 0.0f, 100.0f, "%.1f%%"	Config.MagnifierStaticPosX	Inventory222 preference / session
+menu/menu_common.cpp#10237	SliderFloat	RenderMagnifierSettings "Static Pos Y", &staticY, 0.0f, 100.0f, "%.1f%%"	Config.MagnifierStaticPosY	Inventory222 preference / session
+menu/menu_common.cpp#10240	Button	RenderMagnifierSettings "Reset Static Position (Follow Cursor)"	Config.MagnifierStaticPosX,Config.MagnifierStaticPosY	One-shot command or navigation
+menu/menu_common.cpp#10249	Button	RenderMagnifierSettings "Set Static Position"	Config.MagnifierStaticPosX,Config.MagnifierStaticPosY	One-shot command or navigation
+menu/menu_common.cpp#10258	SliderFloat	RenderMagnifierSettings "Cursor Offset X", &offsetX, -300.0f, 300.0f, "%.0f px"	Config.MagnifierCursorOffsetX	Inventory222 preference / session
+menu/menu_common.cpp#10262	SliderFloat	RenderMagnifierSettings "Cursor Offset Y", &offsetY, -300.0f, 300.0f, "%.0f px"	Config.MagnifierCursorOffsetY	Inventory222 preference / session
+menu/menu_common.cpp#10343	ConfigCheckbox	RenderAdvancedSettings "DXGI Spoofing", config->DxgiSpoofing, "Enable Nvidia GPU spoofing for DXGI adapter\n" "Detailed modifications a	Config.DxgiSpoofing	Inventory222 preference / session
+menu/menu_common.cpp#10349	ConfigCheckbox	RenderAdvancedSettings "Ntdll Hooks", config->UseNtdllHooks, "Only hook ntdll.dll methods\n" "Disable for switching back to kernel hook	Config.UseNtdllHooks	Inventory222 preference / session
+menu/menu_common.cpp#10357	ConfigCheckbox	RenderAdvancedSettings "VLK Spoofing", config->VulkanSpoofing, "Enable Nvidia GPU spoofing for Vulkan\n" "Detailed modifications availa	Config.VulkanSpoofing	Inventory222 preference / session
+menu/menu_common.cpp#10363	ConfigCheckbox	RenderAdvancedSettings "VLK Extension Spoofing", config->VulkanExtensionSpoofing, "Enable Nvidia Extension spoofing for Vulkan\n" "Deta	Config.VulkanExtensionSpoofing	Inventory222 preference / session
+menu/menu_common.cpp#10370	ConfigCheckbox	RenderAdvancedSettings "Disable Overlays", config->DisableOverlays, "Disable supported overlays (autoenabled with OptiFG)\n" "Including	Config.DisableOverlays	Inventory222 preference / session
+menu/menu_common.cpp#10387	ConfigCheckbox	RenderAdvancedSettings "Load ASI plugins", config->LoadAsiPlugins, "Let OptiScaler load *.asi files from plugins folder", true	Config.LoadAsiPlugins	Inventory222 preference / session
+menu/menu_common.cpp#10391	ConfigCheckbox	RenderAdvancedSettings "Disable Splash message", config->DisableSplash, "Disables Startup Splash message (bottom left corner)", true	Config.DisableSplash	Inventory222 preference / session
+menu/menu_common.cpp#10395	ConfigCheckbox	RenderAdvancedSettings "Check for Update", config->CheckForUpdate, "Enable checking Github for latest version\n" "Only works on stable/	Config.CheckForUpdate	Inventory222 preference / session
+menu/menu_common.cpp#10412	ConfigCheckbox	RenderAdvancedSettings "Use Precompiled Shaders", config->UsePrecompiledShaders	Config.UsePrecompiledShaders	Inventory222 preference / session
+menu/menu_common.cpp#10420	ConfigCheckbox	RenderAdvancedSettings "DRS Override Minimum", config->DrsMinOverrideEnabled, "Dynamic Resolution Scaling\nFix for games ignoring offic	Config.DrsMinOverrideEnabled	Inventory222 preference / session
+menu/menu_common.cpp#10425	ConfigCheckbox	RenderAdvancedSettings "Enable Extended Limits", config->ExtendedLimits, "Extended sliders limit for quality presets\n\n" "Using this o	Config.ExtendedLimits	Inventory222 preference / session
+menu/menu_common.cpp#10431	ConfigCheckbox	RenderAdvancedSettings "DRS Override Maximum", config->DrsMaxOverrideEnabled, "Dynamic Resolution Scaling\nFix for games ignoring offic	Config.DrsMaxOverrideEnabled	Inventory222 preference / session
+menu/menu_common.cpp#10449	AddResourceBarrier	RenderAdvancedSettings "Color", &config->ColorResourceBarrier	Config.ColorResourceBarrier	Inventory222 preference / session
+menu/menu_common.cpp#10452	AddResourceBarrier	RenderAdvancedSettings "Depth", &config->DepthResourceBarrier	Config.DepthResourceBarrier	Inventory222 preference / session
+menu/menu_common.cpp#10455	AddResourceBarrier	RenderAdvancedSettings "Motion", &config->MVResourceBarrier	Config.MVResourceBarrier	Inventory222 preference / session
+menu/menu_common.cpp#10458	AddResourceBarrier	RenderAdvancedSettings "Exposure", &config->ExposureResourceBarrier	Config.ExposureResourceBarrier	Inventory222 preference / session
+menu/menu_common.cpp#10461	AddResourceBarrier	RenderAdvancedSettings "Mask", &config->MaskResourceBarrier	Config.MaskResourceBarrier	Inventory222 preference / session
+menu/menu_common.cpp#10464	AddResourceBarrier	RenderAdvancedSettings "Output", &config->OutputResourceBarrier	Config.OutputResourceBarrier	Inventory222 preference / session
+menu/menu_common.cpp#10478	ConfigCheckbox	RenderAdvancedSettings "Restore Compute Root Signature", config->RestoreComputeSignature	Config.RestoreComputeSignature	Inventory222 preference / session
+menu/menu_common.cpp#10481	ConfigCheckbox	RenderAdvancedSettings "Restore Graphic Root Signature", config->RestoreGraphicSignature	Config.RestoreGraphicSignature	Inventory222 preference / session
+menu/menu_common.cpp#10501	Checkbox	RenderLoggingSettings "To File", &toFile	Config.LogToFile	Inventory222 preference / session
+menu/menu_common.cpp#10508	Checkbox	RenderLoggingSettings "To Console", &toConsole	Config.LogToConsole	Inventory222 preference / session
+menu/menu_common.cpp#10515	Checkbox	RenderLoggingSettings "Single File", &SingleFile	Config.LogSingleFile	Inventory222 preference / session
+menu/menu_common.cpp#10524	BeginCombo	RenderLoggingSettings "Log Level", selectedLevel	Config.LogLevel	Staged edit / engine setter
+menu/menu_common.cpp#10528	Selectable	RenderLoggingSettings logLevels[n], (config->LogLevel.value_or_default() == n)	Config.LogLevel	Inventory222 preference / session
+menu/menu_common.cpp#10545	ScopedCollapsingHeader	RenderThemeSettings "Menu Theme and Color"	-	Navigation only
+menu/menu_common.cpp#10570	ColorButton	RenderThemeSettings name, toneMapColor(color), ImGuiColorEditFlags_NoTooltip, ImVec2(size, size)	-	Caller binding via presetSwatches RGB
+menu/menu_common.cpp#10583	Checkbox	RenderThemeSettings "Light Theme", &lightTheme	Config.LightTheme	Inventory222 preference / session
+menu/menu_common.cpp#10595	Combo	RenderThemeSettings "Menu docking", &dock, docks, IM_ARRAYSIZE(docks)	Config.MenuAnchor	Inventory222 preference / session
+menu/menu_common.cpp#10608	presetSwatches	RenderThemeSettings "accent", config->MenuAccentColorR, config->MenuAccentColorG, config->MenuAccentColorB	Config.MenuAccentColorB,Config.MenuAccentColorG,Config.MenuAccentColorR	Inventory222 preference / session
+menu/menu_common.cpp#10614	ColorEdit3	RenderThemeSettings "Custom Accent Color", accentColor	Config.MenuAccentColorB,Config.MenuAccentColorG,Config.MenuAccentColorR	Inventory222 preference / session
+menu/menu_common.cpp#10624	Button	RenderThemeSettings "Reset Accent Color"	Config.MenuAccentColorB,Config.MenuAccentColorG,Config.MenuAccentColorR	One-shot command or navigation
+menu/menu_common.cpp#10636	presetSwatches	RenderThemeSettings "bg", config->MenuBGColorR, config->MenuBGColorG, config->MenuBGColorB	Config.MenuBGColorB,Config.MenuBGColorG,Config.MenuBGColorR	Inventory222 preference / session
+menu/menu_common.cpp#10641	ColorEdit3	RenderThemeSettings "Custom BG Colour", bgColor	Config.MenuBGColorB,Config.MenuBGColorG,Config.MenuBGColorR	Inventory222 preference / session
+menu/menu_common.cpp#10652	SliderFloat	RenderThemeSettings "Background Alpha", &alpha, 0.0f, 1.0f	Config.MenuBGColorA	Inventory222 preference / session
+menu/menu_common.cpp#10660	ConfigCheckbox	RenderThemeSettings "Background Blur", config->MenuBlur, "Blur the game behind the menu\nOnly visible when Background Alpha is below	Config.MenuBlur	Inventory222 preference / session
+menu/menu_common.cpp#10666	SliderFloat	RenderThemeSettings "Blur Strength", &blurStrength, 0.0f, 4.0f, "%.2f"	Config.MenuBlurStrength	Inventory222 preference / session
+menu/menu_common.cpp#10674	Button	RenderThemeSettings "Reset BG Colour"	Config.MenuBGColorA,Config.MenuBGColorB,Config.MenuBGColorG,Config.MenuBGColorR	One-shot command or navigation
+menu/menu_common.cpp#10697	Checkbox	RenderFpsOverlaySettings "FPS Overlay Enabled", &fpsEnabled	Config.ShowFps	Inventory222 preference / session
+menu/menu_common.cpp#10703	Checkbox	RenderFpsOverlaySettings "Horizontal", &fpsHorizontal	Config.FpsOverlayHorizontal	Inventory222 preference / session
+menu/menu_common.cpp#10709	Checkbox	RenderFpsOverlaySettings "Upscale Ratio", &fpsShowRatio	Config.FpsOverlayShowRatio	Inventory222 preference / session
+menu/menu_common.cpp#10715	ConfigCheckbox	RenderFpsOverlaySettings "GPU", config->FpsOverlayGpu, "GPU load, clocks, temperatures (edge, hotspot, memory), power, fan and VRAM\n" "R	Config.FpsOverlayGpu	Inventory222 preference / session
+menu/menu_common.cpp#10719	ConfigCheckbox	RenderFpsOverlaySettings "CPU", config->FpsOverlayCpu, "Total CPU load and clock"	Config.FpsOverlayCpu	Inventory222 preference / session
+menu/menu_common.cpp#10721	ConfigCheckbox	RenderFpsOverlaySettings "RAM", config->FpsOverlayRam, "System memory in use and the game's own"	Config.FpsOverlayRam	Inventory222 preference / session
+menu/menu_common.cpp#10726	BeginCombo	RenderFpsOverlaySettings "Overlay Position", selectedPosition	Config.FpsOverlayPosition	Staged edit / engine setter
+menu/menu_common.cpp#10730	Selectable	RenderFpsOverlaySettings fpsPosition[n], (config->FpsOverlayPosition.value_or_default() == n)	Config.FpsOverlayPosition	Inventory222 preference / session
+menu/menu_common.cpp#10741	BeginCombo	RenderFpsOverlaySettings "Overlay Type", selectedType	Config.FpsOverlayType	Staged edit / engine setter
+menu/menu_common.cpp#10745	Selectable	RenderFpsOverlaySettings fpsType[n], (config->FpsOverlayType.value_or_default() == n)	Config.FpsOverlayType	Inventory222 preference / session
+menu/menu_common.cpp#10753	SliderFloat	RenderFpsOverlaySettings "Background Alpha", &fpsAlpha, 0.0f, 1.0f, "%.2f"	Config.FpsOverlayAlpha	Inventory222 preference / session
+menu/menu_common.cpp#10762	SliderInt	RenderFpsOverlaySettings "Scale", &currentIndex, 0, IM_ARRAYSIZE(options) - 1, options[currentIndex], ImGuiSliderFlags_ClampOnInput	Config.FpsScale	Inventory222 preference / session
+menu/menu_common.cpp#10772	Checkbox	RenderFpsOverlaySettings "Use Theme Colors", &useTheme	Config.OverlaysUseTheme	Inventory222 preference / session
+menu/menu_common.cpp#10824	ConfigCheckbox	RenderUpscalerInputsSettings "##enable", enable, "Hook the inputs of this API", true	Config.EnableFfxInputs,Config.EnableFsr2Inputs,Config.EnableFsr3Inputs	Staged edit / engine setter
+menu/menu_common.cpp#10829	ConfigCheckbox	RenderUpscalerInputsSettings "##use", use, "Take the upscaler inputs from this API"	Config.UseFfxInputs,Config.UseFsr2Inputs,Config.UseFsr3Inputs	Staged edit / engine setter
+menu/menu_common.cpp#10833	ConfigCheckbox	RenderUpscalerInputsSettings "##pattern", *pattern, "Find the inputs by pattern matching", true	Config.Fsr2Pattern,Config.Fsr3Pattern	Staged edit / engine setter
+menu/menu_common.cpp#10877	Checkbox	RenderVsyncSettings "Override Vsync", &OverrideVsync	Config.OverrideVsync	Inventory222 preference / session
+menu/menu_common.cpp#10892	Checkbox	RenderVsyncSettings "V-Sync On", &forceVsyncOn	Config.ForceVsync	Inventory222 preference / session
+menu/menu_common.cpp#10907	Checkbox	RenderVsyncSettings "V-Sync Off", &forceVsyncOff	Config.ForceVsync	Inventory222 preference / session
+menu/menu_common.cpp#10927	BeginCombo	RenderVsyncSettings "Sync Int.", vsyncBuf.c_str()	Config.VsyncInterval	Staged edit / engine setter
+menu/menu_common.cpp#10929	Selectable	RenderVsyncSettings "0", config->VsyncInterval.value_or_default() == 0	Config.VsyncInterval	Inventory222 preference / session
+menu/menu_common.cpp#10935	Selectable	RenderVsyncSettings "1", config->VsyncInterval.value_or_default() == 1	Config.VsyncInterval	Inventory222 preference / session
+menu/menu_common.cpp#10941	Selectable	RenderVsyncSettings "2", config->VsyncInterval.value_or_default() == 2	Config.VsyncInterval	Inventory222 preference / session
+menu/menu_common.cpp#10947	Selectable	RenderVsyncSettings "3", config->VsyncInterval.value_or_default() == 3	Config.VsyncInterval	Inventory222 preference / session
+menu/menu_common.cpp#10969	Button	RenderVsyncSettings "Reset##10"	Config.ForceVsync	One-shot command or navigation
+menu/menu_common.cpp#11012	SliderFloat	RenderApiAndTextureSettings "Mipmap Bias##2", &_mipBias, -15.0f, 15.0f, "%.6f"	Config.MipmapBiasOverride	Staged edit / engine setter
+menu/menu_common.cpp#11024	Checkbox	RenderApiAndTextureSettings "MB Fixed Override", &mbFixed	Config.MipmapBiasFixedOverride	Inventory222 preference / session
+menu/menu_common.cpp#11040	Checkbox	RenderApiAndTextureSettings "MB Scale Override", &mbScale	Config.MipmapBiasScaleOverride	Inventory222 preference / session
+menu/menu_common.cpp#11053	Checkbox	RenderApiAndTextureSettings "MB Override All Textures", &mbAll	Config.MipmapBiasOverrideAll	Inventory222 preference / session
+menu/menu_common.cpp#11065	Button	RenderApiAndTextureSettings "Set"	Config.MipmapBiasOverride	One-shot command or navigation
+menu/menu_common.cpp#11078	Button	RenderApiAndTextureSettings "Reset"	Config.MipmapBiasOverride	One-shot command or navigation
+menu/menu_common.cpp#11092	Button	RenderApiAndTextureSettings "Calculate Mipmap Bias"	-	One-shot command or navigation
+menu/menu_common.cpp#11130	BeginCombo	RenderApiAndTextureSettings "Force Anisotropic Filtering", selectedAF.c_str()	Config.AnisotropyOverride	Staged edit / engine setter
+menu/menu_common.cpp#11132	Selectable	RenderApiAndTextureSettings "Auto", !config->AnisotropyOverride.has_value()	Config.AnisotropyOverride	Inventory222 preference / session
+menu/menu_common.cpp#11135	Selectable	RenderApiAndTextureSettings "1", config->AnisotropyOverride.value_or(0) == 1	Config.AnisotropyOverride	Inventory222 preference / session
+menu/menu_common.cpp#11138	Selectable	RenderApiAndTextureSettings "2", config->AnisotropyOverride.value_or(0) == 2	Config.AnisotropyOverride	Inventory222 preference / session
+menu/menu_common.cpp#11141	Selectable	RenderApiAndTextureSettings "4", config->AnisotropyOverride.value_or(0) == 4	Config.AnisotropyOverride	Inventory222 preference / session
+menu/menu_common.cpp#11144	Selectable	RenderApiAndTextureSettings "8", config->AnisotropyOverride.value_or(0) == 8	Config.AnisotropyOverride	Inventory222 preference / session
+menu/menu_common.cpp#11147	Selectable	RenderApiAndTextureSettings "16", config->AnisotropyOverride.value_or(0) == 16	Config.AnisotropyOverride	Inventory222 preference / session
+menu/menu_common.cpp#11156	Checkbox	RenderApiAndTextureSettings "Modify Compare", &afComp	Config.AnisotropyModifyComp	Inventory222 preference / session
+menu/menu_common.cpp#11164	Checkbox	RenderApiAndTextureSettings "Modify Min/Max", &afMinMax	Config.AnisotropyModifyMinMax	Inventory222 preference / session
+menu/menu_common.cpp#11170	Checkbox	RenderApiAndTextureSettings "Skip Point Filters", &afSkipPoint	Config.AnisotropySkipPointFilter	Inventory222 preference / session
+menu/menu_common.cpp#11207	Checkbox	RenderKeybindSettings "Show a notice when the Neural Rendering key turns NR on or off", &nrNotice	Config.NrToggleNotice	Inventory222 preference / session
+menu/menu_common.cpp#11211	Checkbox	RenderKeybindSettings "Also save a copy with the menu or the FPS overlay when shown", &withMenu	Config.ScreenshotWithMenu	Inventory222 preference / session
+menu/menu_common.cpp#11220	SmallButton	RenderKeybindSettings "Open"	-	One-shot command or navigation
+menu/menu_common.cpp#11228	SmallButton	RenderKeybindSettings "Change folder..."	-	One-shot command or navigation
+menu/menu_common.cpp#11234	SmallButton	RenderKeybindSettings "Default"	Config.ScreenshotPath	One-shot command or navigation
+menu/menu_common.cpp#11275	BeginCombo	RenderLanguageCombo showLabel ? "Language###language" : "###language", preview.c_str()	Config.MenuLanguage	MenuLocale::Request
+menu/menu_common.cpp#11277	Selectable	RenderLanguageCombo "Auto##language", setting == "auto"	Config.MenuLanguage	MenuLocale::Request
+menu/menu_common.cpp#11284	Selectable	RenderLanguageCombo id.c_str(), setting == language.code	Config.MenuLanguage	MenuLocale::Request
+menu/menu_common.cpp#11809	Button	RenderMainMenuSideBar label, ImVec2(-FLT_MIN, height)	-	One-shot command or navigation
+menu/menu_common.cpp#11843	Button	RenderMainMenuModeSwitch label	-	One-shot command or navigation
+menu/menu_common.cpp#12415	BeginCombo	RenderMainMenuBottomBar showLabel ? "Menu Scale###menuscale" : "###menuscale", selectedScaleName	Config.MenuScale	Staged edit / engine setter
+menu/menu_common.cpp#12419	Selectable	RenderMainMenuBottomBar uiScales[n], (_selectedScale == n)	Config.MenuScale	Inventory222 preference / session
+menu/menu_common.cpp#12439	RenderLanguageCombo	RenderMainMenuBottomBar config, showLabel	Config.MenuLanguage	MenuLocale::Request
+menu/menu_common.cpp#12447	Button	RenderMainMenuBottomBar "Save Settings"	-	One-shot command or navigation
+menu/menu_common.cpp#12458	Button	RenderMainMenuBottomBar "Close"	-	One-shot command or navigation
+menu/menu_common.cpp#12564	InputScalar	RenderMipmapBiasWindow "Display Width", ImGuiDataType_U32, &_displayWidth, NULL, NULL, "%u"	-	Local mipmap calculator input
+menu/menu_common.cpp#12590	BeginCombo	RenderMipmapBiasWindow "Upscaler Quality", selectedQ	-	Local mipmap calculator input
+menu/menu_common.cpp#12594	Selectable	RenderMipmapBiasWindow q[n], (_mipmapUpscalerQuality == n)	-	Local mipmap calculator input
+menu/menu_common.cpp#12642	SliderFloat	RenderMipmapBiasWindow "Upscaler Ratio", &_mipmapUpscalerRatio, minLimit, maxLimit, "%.2f"	-	Local mipmap calculator input
+menu/menu_common.cpp#12647	InputScalar	RenderMipmapBiasWindow "Render Width", ImGuiDataType_U32, &_renderWidth, NULL, NULL, "%u"	-	Local mipmap calculator input
+menu/menu_common.cpp#12671	Button	RenderMipmapBiasWindow "Use Value"	-	One-shot command or navigation
+menu/menu_common.cpp#12680	Button	RenderMipmapBiasWindow "Close"	-	One-shot command or navigation
+menu/menu_common.cpp#12799	Button	RenderRRResourceInspectorWindow "Close"	-	One-shot command or navigation
+menu/menu_common.cpp#12856	Button	RenderHudlessResourcesWindow text.c_str()	-	One-shot command or navigation
+menu/menu_common.cpp#12867	Button	RenderHudlessResourcesWindow "Clear##4"	-	One-shot command or navigation
+menu/menu_common.cpp#12875	Button	RenderHudlessResourcesWindow "Close##4"	-	One-shot command or navigation
+menu/menu_common.cpp#12888	Button	MainMenuLinks label	-	One-shot command or navigation
+menu/menu_common.cpp#12927	InvisibleButton	MainMenuTitleBar "##menu_title", ImVec2(window->Size.x, height)	-	One-shot command or navigation
+menu/menu_common.h#78	CollapsingHeader	 MenuLocale::Label(label), flags	-	Navigation only
+plugins/PluginApi.cpp#554	Button	Api_TextColored label	-	Plugin owns its value (PluginApi)
+plugins/PluginApi.cpp#558	Checkbox	Api_Checkbox label, value	-	Plugin owns its value (PluginApi)
+plugins/PluginApi.cpp#566	SliderFloat	Api_SliderFloat label, value, min, max, format != nullptr ? format : "%.3f", ImGuiSliderFlags_AlwaysClamp	-	Plugin owns its value (PluginApi)
+plugins/PluginApi.cpp#575	SliderInt	Api_SliderInt label, value, min, max, format != nullptr ? format : "%d", ImGuiSliderFlags_AlwaysClamp	-	Plugin owns its value (PluginApi)
+plugins/PluginApi.cpp#587	BeginCombo	Api_Combo label, preview	-	Plugin owns its value (PluginApi)
+plugins/PluginApi.cpp#594	Selectable	Api_Combo items[i] != nullptr ? items[i] : "", selected	-	Plugin owns its value (PluginApi)
+plugins/PluginApi.cpp#617	InputText	Api_InputText label, buffer, bufferSize	-	Plugin owns its value (PluginApi)
+plugins/PluginApi.cpp#625	ColorEdit4	Api_ColorEdit label, rgba	-	Plugin owns its value (PluginApi)
+plugins/PluginApi.cpp#625	ColorEdit3	Api_ColorEdit label, rgba	-	Plugin owns its value (PluginApi)
+dlssnr/backend/MochizukiRenoKeys.inc#6	MZR_F	group 1 Intensity	Config.MochizukiRenoIntensity	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#8	MZR_U	group 1 Style	Config.MochizukiRenoStyle	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#9	MZR_F	group 1 Local tone	Config.MochizukiRenoLocalTone	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#10	MZR_F	group 1 Local structure	Config.MochizukiRenoLocalStructure	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#12	MZR_F	group 1 Skin structure	Config.MochizukiRenoSkinStructure	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#14	MZR_B	group 1 Auto mask	Config.MochizukiRenoAutoMask	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#16	MZR_B	group 1 Independent skin	Config.MochizukiRenoSkinIndependent	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#18	MZR_U	group 2 Passes	Config.MochizukiRenoPasses	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#21	MZR_B	group 2 Unlock passes	Config.MochizukiRenoUnlockPasses	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#23	MZR_B	group 2 Chained history	Config.MochizukiRenoChainedHistory	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#25	MZR_F	group 3 Transfer strength	Config.MochizukiRenoPass2Transfer	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#27	MZR_F	group 3 Colour strength	Config.MochizukiRenoPass2Color	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#29	MZR_F	group 3 Intensity	Config.MochizukiRenoPass2Intensity	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#31	MZR_B	group 3 Same as pass 1	Config.MochizukiRenoPass2FollowPass1	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#33	MZR_U	group 3 Style	Config.MochizukiRenoPass2Style	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#34	MZR_F	group 3 Local tone	Config.MochizukiRenoPass2LocalTone	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#36	MZR_F	group 3 Local structure	Config.MochizukiRenoPass2Structure	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#38	MZR_F	group 3 Skin structure	Config.MochizukiRenoPass2Skin	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#40	MZR_B	group 3 Auto mask	Config.MochizukiRenoPass2AutoMask	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#41	MZR_F	group 4 Transfer strength	Config.MochizukiRenoPass3Transfer	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#43	MZR_F	group 4 Colour strength	Config.MochizukiRenoPass3Color	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#45	MZR_F	group 4 Intensity	Config.MochizukiRenoPass3Intensity	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#47	MZR_B	group 4 Same as pass 1	Config.MochizukiRenoPass3FollowPass1	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#49	MZR_U	group 4 Style	Config.MochizukiRenoPass3Style	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#50	MZR_F	group 4 Local tone	Config.MochizukiRenoPass3LocalTone	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#52	MZR_F	group 4 Local structure	Config.MochizukiRenoPass3Structure	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#54	MZR_F	group 4 Skin structure	Config.MochizukiRenoPass3Skin	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#56	MZR_B	group 4 Auto mask	Config.MochizukiRenoPass3AutoMask	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#57	MZR_F	group 5 Transfer strength	Config.MochizukiRenoPass4Transfer	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#59	MZR_F	group 5 Colour strength	Config.MochizukiRenoPass4Color	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#61	MZR_F	group 5 Intensity	Config.MochizukiRenoPass4Intensity	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#63	MZR_B	group 5 Same as pass 1	Config.MochizukiRenoPass4FollowPass1	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#65	MZR_U	group 5 Style	Config.MochizukiRenoPass4Style	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#66	MZR_F	group 5 Local tone	Config.MochizukiRenoPass4LocalTone	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#68	MZR_F	group 5 Local structure	Config.MochizukiRenoPass4Structure	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#70	MZR_F	group 5 Skin structure	Config.MochizukiRenoPass4Skin	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#72	MZR_B	group 5 Auto mask	Config.MochizukiRenoPass4AutoMask	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#74	MZR_F	group 6 Colour strength	Config.MochizukiRenoColorStrength	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#76	MZR_F	group 6 Transfer strength	Config.MochizukiRenoTransferStrength	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#78	MZR_F	group 6 Chroma clamp (stops)	Config.MochizukiRenoChromaClamp	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#80	MZR_U	group 6 Transfer mode	Config.MochizukiRenoTransferMode	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#82	MZR_F	group 6 Highlight guard (stops)	Config.MochizukiRenoStyleHighlightGuard	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#86	MZR_U	group 6 Detail stability	Config.MochizukiRenoDetailStability	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#88	MZR_U	group 6 SDR black restore	Config.MochizukiRenoSdrBlackRestore	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#90	MZR_U	group 6 HDR dark pedestal	Config.MochizukiRenoDisplayPedestal	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#92	MZR_U	group 6 Codec	Config.MochizukiRenoCodecMode	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#94	MZR_B	group 6 Neural floor guard	Config.MochizukiRenoNeuralFloorGuard	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#96	MZR_F	group 7 Resolution scale	Config.MochizukiRenoResolutionScale	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#99	MZR_B	group 7 Follow render resolution	Config.MochizukiRenoFollowInputRes	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#101	MZR_U	group 7 Upsampling	Config.MochizukiRenoLookUpsample	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#103	MZR_B	group 8 Adjust NR's look	Config.MochizukiRenoLookMode	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#105	MZR_F	group 8 Edit strength	Config.MochizukiRenoLookStrength	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#107	MZR_F	group 8 Brightening	Config.MochizukiRenoLookBrighten	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#109	MZR_F	group 8 Darkening	Config.MochizukiRenoLookDarken	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#110	MZR_F	group 8 Colour	Config.MochizukiRenoLookColour	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#111	MZR_F	group 8 Hue shift	Config.MochizukiRenoLookHue	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#112	MZR_F	group 8 Shadows	Config.MochizukiRenoLookShadows	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#113	MZR_F	group 8 Midtones	Config.MochizukiRenoLookMidtones	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#114	MZR_F	group 8 Highlights	Config.MochizukiRenoLookHighlights	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#116	MZR_F	group 8 Max brightening (stops)	Config.MochizukiRenoLookMaxBrighten	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#118	MZR_F	group 8 Max darkening (stops)	Config.MochizukiRenoLookMaxDarken	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#120	MZR_F	group 8 Max colour change	Config.MochizukiRenoLookMaxColour	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#122	MZR_F	group 8 Large-scale tone	Config.MochizukiRenoLookTone	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#124	MZR_F	group 8 Fine detail	Config.MochizukiRenoLookDetail	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#126	MZR_F	group 8 Detail radius (%)	Config.MochizukiRenoLookDetailRadius	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#128	MZR_F	group 8 Halo suppression	Config.MochizukiRenoLookHalo	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#130	MZR_F	group 8 Halo next to dark objects	Config.MochizukiRenoLookHaloBrightSide	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#132	MZR_U	group 8 Stabilize	Config.MochizukiRenoLookStabilize	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#134	MZR_F	group 8 Stabilize time (ms)	Config.MochizukiRenoLookStabilizeMs	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#136	MZR_B	group 8 Stabilize detail	Config.MochizukiRenoLookStabilizeDetail	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#138	MZR_U	group 9 Source encoding	Config.MochizukiRenoSourceEncoding	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#140	MZR_F	group 9 Linear unit (nits)	Config.MochizukiRenoLinearUnitNits	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#142	MZR_F	group 9 Proxy anchor (nits)	Config.MochizukiRenoProxyAnchor	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#144	MZR_F	group 9 Paper white scale	Config.MochizukiRenoPaperWhiteScale	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#146	MZR_F	group 9 Diffuse white (nits)	Config.MochizukiRenoDiffuseWhiteNits	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#148	MZR_F	group 9 PQ calibration	Config.MochizukiRenoPQCalibration	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#150	MZR_U	group 9 Feed	Config.MochizukiRenoFeedMode	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#152	MZR_U	group 9 Divisor governor	Config.MochizukiRenoNormGovernor	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#154	MZR_B	group 9 Cut aware	Config.MochizukiRenoNormCutAware	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#156	MZR_F	group 9 Attack (stops/s)	Config.MochizukiRenoNormAttackStops	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#158	MZR_F	group 9 Release (stops/s)	Config.MochizukiRenoNormReleaseStops	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#160	MZR_F	group 9 Slew (stops/frame)	Config.MochizukiRenoNormSlewStops	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#162	MZR_F	group 10 Motion vector scale X	Config.MochizukiRenoMVecScaleX	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#164	MZR_F	group 10 Motion vector scale Y	Config.MochizukiRenoMVecScaleY	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#166	MZR_U	group 2 Passes mode	Config.MochizukiRenoPassesMode	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#170	MZR_B	group 1 Engine skin structure	Config.MochizukiRenoSkinStructureEngineAuto	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#172	MZR_B	group 3 Engine skin structure	Config.MochizukiRenoPass2SkinEngineAuto	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#174	MZR_B	group 4 Engine skin structure	Config.MochizukiRenoPass3SkinEngineAuto	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#176	MZR_B	group 5 Engine skin structure	Config.MochizukiRenoPass4SkinEngineAuto	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#179	MZR_B	group 2 Fast extrapolation	Config.MochizukiRenoFastUseExtrapolation	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#182	MZR_U	group 2 Fast method	Config.MochizukiRenoFastVariant	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#186	MZR_F	group 2 Pass strength	Config.MochizukiRenoFastStrength	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#191	MZR_U	group 2 Interleaved passes	Config.MochizukiRenoFastInterleavedPasses	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#194	MZR_U	group 2 Interleaved preset	Config.MochizukiRenoFastInterleavedPreset	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#196	MZR_B	group 2 Interleaved depth check	Config.MochizukiRenoFastInterleavedDepth	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#199	MZR_F	group 2 Extrapolation passes	Config.MochizukiRenoFastExtrapolationPasses	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#201	MZR_F	group 2 Feedback passes	Config.MochizukiRenoFastFeedbackPasses	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#203	MZR_F	group 2 Hybrid passes	Config.MochizukiRenoFastHybridPasses	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#205	MZR_B	group 2 Extrapolation halo limit	Config.MochizukiRenoFastExtrapolationHaloLimit	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#207	MZR_B	group 2 Feedback halo limit	Config.MochizukiRenoFastFeedbackHaloLimit	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#209	MZR_B	group 2 Hybrid halo limit	Config.MochizukiRenoFastHybridHaloLimit	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#211	MZR_F	group 2 Extrapolation fine detail	Config.MochizukiRenoFastExtrapolationFine	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#213	MZR_F	group 2 Feedback fine detail	Config.MochizukiRenoFastFeedbackFine	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#215	MZR_F	group 2 Hybrid fine detail	Config.MochizukiRenoFastHybridFine	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#217	MZR_F	group 2 Edit strength	Config.MochizukiRenoFastEditStrength	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#220	MZR_B	group 9 Frame Reuse (experimental)	Config.MochizukiFrameReuse	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#221	MZR_U	group 9 Frame Reuse mode	Config.MochizukiFrameReuseMode	RenoDX dispatch
+dlssnr/backend/MochizukiRenoKeys.inc#222	MZR_U	group 9 Reused frames	Config.MochizukiFrameReuseFrames	RenoDX dispatch

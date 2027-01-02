@@ -436,8 +436,8 @@ def inventory():
         tab.append('\t'.join((field, types[field], definitions[field], joined(by_field[field]),
                               joined(sorted(ui[field])[:4]), joined(sorted(consumers[field])[:4]), joined(panel[field]))))
     tab = ['\t'.join(col or '-' for col in row.split('\t')) if row else '' for row in tab]
-    files = {opti/'menu/Inventory222.inc': inc, root/'evidence/2.1.22/AYARLAR.tsv': tab,
-             root/'evidence/2.1.22/KONTROLLER.tsv': ctrl}
+    files = {opti/'menu/Inventory222.inc': inc, root/'evidence/2.1.23/AYARLAR.tsv': tab,
+             root/'evidence/2.1.23/KONTROLLER.tsv': ctrl}
     return ({path: '\n'.join(lines)+'\n' for path, lines in files.items()},
             dict(template=len(raw), packaged=len(packaged), keys=len(refs), options=len(fields),
                  reno=len(macros), controls=physical_calls, macro_bindings=len(calls)-physical_calls))

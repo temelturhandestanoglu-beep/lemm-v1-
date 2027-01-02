@@ -97,7 +97,7 @@ function Repair-Optimized {
     $record = if ($x86) { Join-Path $target 'Lemmylevni-kurulum.txt' } else { Join-Path $target 'Mochizuki-install.sha256' }
     Check-RepairPath $record
     $rows = [IO.File]::ReadAllLines($record)
-    if (($x86 -and $rows[0] -notlike '# Lemmylevni 2.1.22 kurulumu,*') -or
+    if (($x86 -and $rows[0] -notlike '# Lemmylevni 2.1.23 kurulumu,*') -or
         (!$x86 -and $rows -notcontains '# Lemmylevni-owned-v1')) { throw 'Uyumsuz kurulum kaydi.' }
     $owned = @{}
     $installed = @{}
