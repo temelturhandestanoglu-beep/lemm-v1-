@@ -2,7 +2,7 @@
 
 #include "SysUtils.h"
 #include "State.h"
-
+#include "PassStrengthIni.h"
 #include <optional>
 #include <bit>
 #include <filesystem>
@@ -502,7 +502,7 @@ class Config
     // Pass memory: only an explicit strength edit splits the old shared preference.
     CustomOptional<float, NoDefault> MochizukiRenoSadeStrength;
     CustomOptional<float, NoDefault> MochizukiRenoExtrapolationStrength;
-
+    PassStrengthIni::Snapshot savedPassStrength;
     static float PassStrength(float value)
     {
         // /fp:fast may assume all values are finite. Test the exponent before clamping typed input.

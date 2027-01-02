@@ -79,6 +79,7 @@ HEAD = r"""
 #include <sstream>
 #include <vector>
 #include "dlssnr/backend/Continuity.h"
+#include "PassStrengthIni.h"
 using UINT = unsigned;
 struct Ini {
     std::map<std::string, std::string> values;

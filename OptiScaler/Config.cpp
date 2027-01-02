@@ -764,13 +764,13 @@ bool Config::Reload(std::filesystem::path iniPath)
             // Pass memory: a missing pair means an unedited legacy profile. Keep both methods linked.
             const auto sade = readFloat("DlssNr", "MochizukiRenoSadeStrength");
             const auto extrapolation = readFloat("DlssNr", "MochizukiRenoExtrapolationStrength");
-            if (sade || extrapolation)
-            {
+            if (sade || extrapolation) {
                 const float oldStrength = MochizukiRenoFastStrength.value_or_default();
                 MochizukiRenoSadeStrength.set_from_config(PassStrength(sade.value_or(oldStrength)));
                 MochizukiRenoExtrapolationStrength.set_from_config(PassStrength(extrapolation.value_or(oldStrength)));
                 RestorePassStrength();
             }
+            savedPassStrength = PassStrengthIni::Capture(MochizukiRenoFastStrength, MochizukiRenoSadeStrength, MochizukiRenoExtrapolationStrength);
             // End pass memory
             AmdGraphicsUnsafe.set_from_config(readInt("DlssNr", "AmdGraphicsUnsafe"));
             AmdRtgiEnabled.set_from_config(readBool("AmdRtgi", "Enabled"));
@@ -2142,8 +2142,8 @@ bool Config::SaveIni()
                      GetIntValue(Instance()->MochizukiHistoryPrecision.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiPreprocessInverse",
                      GetBoolValue(Instance()->MochizukiPreprocessInverse.value_for_config()).c_str());
-#define MZR_F(name, def, lo, hi, group, label, member, help)                                                           \
-    ini.SetValue("DlssNr", #name, GetFloatValue(Instance()->name.value_for_config()).c_str());
+#define MZR_F(name, ...) if constexpr (!PassStrengthIni::Applies(#name))                                               \
+        ini.SetValue("DlssNr", #name, GetFloatValue(Instance()->name.value_for_config()).c_str());
 #define MZR_U(name, def, lo, hi, group, label, member, help)                                                           \
     ini.SetValue("DlssNr", #name, GetIntValue(Instance()->name.value_for_config()).c_str());
 #define MZR_B(name, def, lo, hi, group, label, member, help)                                                           \
@@ -2152,22 +2152,22 @@ bool Config::SaveIni()
 #undef MZR_F
 #undef MZR_U
 #undef MZR_B
-        // Pass memory: older versions can read the currently selected strength, including an explicit 2.00.
-        if (MochizukiRenoSadeStrength.has_value() && MochizukiRenoExtrapolationStrength.has_value())
+        const auto chosen = PassStrengthIni::Capture(MochizukiRenoFastStrength, MochizukiRenoSadeStrength, MochizukiRenoExtrapolationStrength);
+        if (chosen != savedPassStrength)
         {
-            ini.SetValue("DlssNr", "MochizukiRenoSadeStrength",
-                         GetFloatValue(MochizukiRenoSadeStrength.value_as_chosen()).c_str());
-            ini.SetValue("DlssNr", "MochizukiRenoExtrapolationStrength",
-                         GetFloatValue(MochizukiRenoExtrapolationStrength.value_as_chosen()).c_str());
-            ini.SetValue("DlssNr", "MochizukiRenoFastStrength",
-                         GetFloatValue(MochizukiRenoFastStrength.value_as_chosen()).c_str());
-        }
-        else
-        {
-            ini.Delete("DlssNr", "MochizukiRenoSadeStrength", false);
-            ini.Delete("DlssNr", "MochizukiRenoExtrapolationStrength", false);
-        }
-        // End pass memory
+            PassStrengthIni::SetValue("DlssNr", "MochizukiRenoSadeStrength", ini, chosen.sade);
+
+            PassStrengthIni::SetValue("DlssNr", "MochizukiRenoExtrapolationStrength", ini, chosen.extrapolation);
+            // Older versions read the selected strength, including an explicit 2.00.
+            PassStrengthIni::SetValue("DlssNr", "MochizukiRenoFastStrength", ini, chosen.shared);
+            savedPassStrength = chosen;
+
+            if (!chosen.sade || !chosen.extrapolation)
+            {
+                ini.Delete("DlssNr", "MochizukiRenoSadeStrength", false);
+                ini.Delete("DlssNr", "MochizukiRenoExtrapolationStrength", false);
+            }
+        } // End pass memory
         // RE9's quirk acts on auto (GameQuirk::MochizukiGameExposureFeed): the player's Auto stays 0
         ini.SetValue("DlssNr", "MochizukiRenoFeedMode",
                      GetIntValue(Instance()->MochizukiRenoFeedMode.value_as_chosen()).c_str());
@@ -2950,6 +2950,9 @@ std::optional<std::wstring> Config::readWString(std::string section, std::string
 std::optional<float> Config::readFloat(std::string section, std::string key)
 {
     auto value = readString(section, key);
+
+    if (value && section == "DlssNr" && PassStrengthIni::Applies(key))
+        return PassStrengthIni::Parse(*value);
 
     try
     {
