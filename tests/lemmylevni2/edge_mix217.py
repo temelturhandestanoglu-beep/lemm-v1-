@@ -111,13 +111,19 @@ def main(prior):
                 # The sign is HUD text: its strokes have steps of their own. Judged apart, with the letters' own small limit.
                 y, x = np.mgrid[:H, :W]
                 sign = (y > 4) & (y < 38) & (x > 4) & (x < 78)
+                # Temporal smoothing keeps a share of the last output where the game's picture stands still, and the figure's flat
+                # inside does while the figure walks. There the outline of every earlier frame counts as well: what the rule took
+                # off then is not handed on. (The old rule hardly touched the inside, so this never showed.)
+                reach = np.minimum.accumulate([np.abs(d) for *_, d in seq]) if mix[4] else [np.abs(d) for *_, d in seq]
                 for i, (_, _, d) in enumerate(seq):
                     p, q = light(off[i]), light(on[i])
-                    away = (np.abs(d) > 7) & ~sign
+                    away = (reach[i] > 7) & ~sign
                     letters = np.abs(q - p)[(np.abs(d) > 7) & sign].max()
                     assert letters <= 2.5, (name, i, 'letters', letters)
                     if any(mix[:5]):
                         np.testing.assert_array_equal(on[i][away], off[i][away], err_msg=f'{name} {i}: changed away from the outline')
+                        passed = (np.abs(d) > 7) & (reach[i] <= 7) & ~sign
+                        assert (q <= p + .1)[passed].all(), (name, i, 'light handed on', (q - p)[passed].max())
                     elif any(mix):
                         # The match alone writes the picture itself. With any other option the last pass follows and takes it to
                         # linear light and back: one step of a half float, 0.03 of an 8-bit code.
