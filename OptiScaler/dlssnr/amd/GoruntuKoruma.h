@@ -75,7 +75,7 @@ float Neural(int2 q){return dot(NeuralRgb(q),float3(.2126,.7152,.0722));}
 float Above(float y,float z,float gameB,float gameD,float nrB,float nrD){
  const float c=8./255.;
  float allow=nrD+saturate((y-gameD)/(gameB-gameD))*(nrB-nrD);
- if(y<gameD)allow=max((y+c)*(nrD+c)/(gameD+c)-c,min(y,nrD));
+ if(y<gameD)allow=max(nrD-(gameD-y)*min(1,(nrD+c)/(gameD+c)),min(y,nrD));
  else if(y>gameB)allow=(y+c)*(nrB+c)/(gameB+c)-c;
  return max(0.,z-allow);
 }

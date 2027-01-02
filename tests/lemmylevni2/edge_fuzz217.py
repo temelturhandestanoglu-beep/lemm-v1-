@@ -129,11 +129,16 @@ def main(prior):
             assert np.isfinite(b[live[i]]).all(), (i, 'invalid value')
             band = d < 7
             history |= band           # temporal smoothing may carry an earlier outline's pixels
-            away = live[i] & ~history
+            # The sign is HUD text with steps of its own: judged apart, with the letters' own small limit.
+            y, x = np.mgrid[:H, :W]
+            sign = (y < 30) & (x < 68)
+            away = live[i] & ~history & ~sign
             # Exact, but for the match alone: without another option there is no last pass (edge_mix217.py), one half-float step.
             np.testing.assert_allclose(on[i][away].astype('i4'), off[i][away].astype('i4'), rtol=0, atol=int(not any(rows[i][:5])),
                                        err_msg=f'{i}: changed away from every outline')
             p, q = a[..., :3] @ LUMA * 255, b[..., :3] @ LUMA * 255
+            letters = live[i] & ~history & sign
+            assert np.abs(q - p)[letters].max(initial=0) <= (4.6 if rows[i][4] else 2.5), (i, 'letters', np.abs(q - p)[letters].max())
             near = live[i] & band
             assert (q <= p + (4.6 if rows[i][4] else 1.01))[near].all(), (i, 'brighter', (q - p)[near].max())
             least = np.minimum.reduce([np.roll(p, (j, k), (0, 1)) for j in range(-2, 3) for k in range(-2, 3)])

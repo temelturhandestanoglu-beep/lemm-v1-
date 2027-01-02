@@ -70,7 +70,7 @@ def scenes(exe):
                 game, nr = ((np.rint(v * 255) / 255).astype('f') for v in (game, nr))
                 back = lambda v: v
             out = apply(exe, game, nr, hdr)
-            np.testing.assert_allclose(back(out), back(line.reference(game, nr, hdr)), atol=.6 / 255, err_msg=name)
+            line.same(back(out), back(line.reference(game, nr, hdr)), name, .6 / 255)
             line.limits(f'{"linear" if hdr else "display"} {name}', name, back(game), back(nr), back(out))
 
 

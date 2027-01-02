@@ -39,15 +39,19 @@ def with_rule(prior):
         text = text.replace(old, CALL)
         a, b = cut(text, ' // SDR edge halos only. Shadow correction uses the scene-aware path below.\n if(flags&128){\n', AFTER)
         text = text[:a] + call + text[b:]
-    else:  # 2.1.8: only the half-level correction, inside the block of the retired shadow step
-        old = '''  if(flags&128){
+    else:  # up to 2.1.8: only the half-level correction, inside the block of the retired shadow step
+        half = '''  if(flags&128){
    float excess=z-clamp(z,lo-3./255,hi+3./255);
    correction-=smoothstep(.08,.20,hi-lo)*clamp(excess*.5,-.5/255,.5/255);
   }
 '''
         buffer = 'uint flags,frameIndex,blockSize,pad1;}\n'
-        assert text.count(old) == 1 and text.count(AFTER) == 1 and text.count(buffer) == 1
-        assert call.count('hudMix') == 1  # that version keeps its HUD share under no name; its tests leave the HUD guard off
-        text = text.replace(old, '').replace(AFTER, call.replace('hudMix', '0.') + AFTER).replace(buffer, buffer + text_of_rule)
+        # The next step of that version, and its share of the HUD, which had no name yet.
+        later = AFTER if AFTER in text else ' // Filter only unchanged neighborhoods. Never feed dither into the next frame.\n'
+        hud, start = 'res=lerp(res,lf,hud*smoothstep(.5,1,wide));', ',la=S2L(a.rgb),res=la;\n'
+        for old, new in ((half, ''), (later, call + later), (buffer, buffer + text_of_rule), (start, start + ' float hudMix=0;\n'),
+                         (hud, 'hudMix=hud*smoothstep(.5,1,wide);' + 'res=lerp(res,lf,hudMix);')):
+            assert text.count(old) == 1, (old, text.count(old))
+            text = text.replace(old, new)
     assert text.count('ReduceHalo') == 0 and text.count('if(flags&128)') == 1
     return text

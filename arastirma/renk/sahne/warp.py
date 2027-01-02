@@ -157,5 +157,8 @@ def compare(root, prior, current, h):
 if __name__ == '__main__':
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
-        (tmp / 'prior.h').write_bytes(Path(sys.argv[1]).read_bytes())
+        # Read with today's halo rule in the place of its own: everything else has to be the same bits.
+        sys.path.insert(0, str(ROOT / 'tests/lemmylevni2'))
+        from halo_rule223 import with_rule
+        (tmp / 'prior.h').write_text(with_rule(Path(sys.argv[1]).read_text(encoding='utf-8-sig')), encoding='utf-8')
         compare(tmp, compile_test(tmp, True), compile_test(tmp, False), int(sys.argv[2]))
