@@ -14,16 +14,20 @@ typedef const unsigned char*(WINAPI* PFN_glGetString)(unsigned int);
 
 static bool _backend = false;
 static uint32_t _generation = 0;
+static uint32_t _unsupportedGeneration = 0;
 static bool _visible = false;
 static bool _loggedDraw = false;
 static bool _loggedOpenDraw = false;
 
-// GLSL 1.30 comes with OpenGL 3.0; older contexts get the backend's GLSL 1.20 shaders.
+// Desktop GL 1.x has no shader backend. Do not leave a partially loaded ImGui GL table on a failed init.
 static const char* GlslVersion()
 {
     auto getString = (PFN_glGetString) GLHooks::GetProc("glGetString");
     auto version = getString != nullptr ? (const char*) getString(0x1F02) : nullptr; // GL_VERSION
     LOG_INFO("OpenGL menu: context version {}", version != nullptr ? version : "unknown");
+    if (version != nullptr && version[0] == '1' && version[1] == '.')
+        return nullptr;
+
     return version != nullptr && atoi(version) >= 3 ? "#version 130" : "#version 120";
 }
 
@@ -47,13 +51,25 @@ void MenuOverlayGl::Setup(HWND hwnd, uint32_t generation)
         MenuOverlayBase::Shutdown();
     }
 
+    // A new overlay context gets a fresh capability check, even on the same window.
+    if (generation != 0 && generation == _unsupportedGeneration)
+        return;
+
+    const auto glsl = GlslVersion();
+    if (glsl == nullptr)
+    {
+        _unsupportedGeneration = generation;
+        LOG_INFO("OpenGL menu: GL 1.x context, skipping renderer for generation {}", generation);
+        return;
+    }
+
     if (!MenuOverlayBase::IsInited())
         MenuOverlayBase::Init(hwnd, false);
 
     if (!MenuOverlayBase::IsInited() || _backend)
         return;
 
-    _backend = ImGui_ImplOpenGL3_Init(GlslVersion());
+    _backend = ImGui_ImplOpenGL3_Init(glsl);
     _generation = generation;
     LOG_INFO("OpenGL menu: ImGui renderer {} for window {:X}", _backend ? "ready" : "failed", (size_t) hwnd);
 }

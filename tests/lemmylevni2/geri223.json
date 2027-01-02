@@ -179,6 +179,37 @@
      "            if (ImGui::Button(\"Set as FPS Limit\"))\n"
     ]
    ]
+  ],
+  "OptiScaler/menu/menu_overlay_gl.cpp": [
+   "f9f180c451957c25968550efd34c0824001e560d",
+   "192b868af015ee7c93038ef94350bc9f9a6ee9ca",
+   [
+    [
+     16,
+     17,
+     ""
+    ],
+    [
+     21,
+     22,
+     "// GLSL 1.30 comes with OpenGL 3.0; older contexts get the backend's GLSL 1.20 shaders.\n"
+    ],
+    [
+     27,
+     30,
+     ""
+    ],
+    [
+     53,
+     65,
+     ""
+    ],
+    [
+     71,
+     72,
+     "    _backend = ImGui_ImplOpenGL3_Init(GlslVersion());\n"
+    ]
+   ]
   ]
  },
  "removed": {}
