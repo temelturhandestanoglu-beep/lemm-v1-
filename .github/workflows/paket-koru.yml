@@ -1,0 +1,55 @@
+name: Süresi dolacak kurulum paketlerini koru
+# 2.1.19, 2.1.21 ve 2.1.22 yayınları 30 Aralık 2026'da kaldırıldı. Kalan tek kopyaları 9-12 Ocak 2027'de silinecek Actions
+# dosyalarıydı. Özgün ZIP, içeriği ve SHA-256 değeri değişmeden, izin verilen en uzun süreyle (90 gün) yeniden saklanır.
+# Hiçbir şey yayımlamaz ve hiçbir şey silmez. Yalnız bu dosya değişince çalışır.
+on:
+  push:
+    branches: ['work/lemmylevni-2.1.23']
+    paths: ['.github/workflows/paket-koru.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  koru:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        surum: ['2.1.22', '2.1.21', '2.1.19']
+    name: koru (${{ matrix.surum }})
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Özgün ZIP'i indir, boyutunu ve SHA-256 değerini doğrula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir koru
+          python3 -IB tools/installer_artifact.py "${{ matrix.surum }}" "$PWD/koru/Lemmylevni-${{ matrix.surum }}-Tam-Kurulum.zip"
+          sha256sum koru/*.zip
+      - uses: actions/upload-artifact@v4
+        id: kopya
+        with:
+          name: korunan-Lemmylevni-${{ matrix.surum }}-Tam-Kurulum
+          path: koru/Lemmylevni-${{ matrix.surum }}-Tam-Kurulum.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+      - name: Saklanan kopyayı geri indir ve içindeki ZIP'i yeniden doğrula
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KOPYA: ${{ steps.kopya.outputs.artifact-id }}
+        run: |
+          set -euo pipefail
+          for deneme in 1 2 3 4 5; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$KOPYA/zip" > dis.zip; then break; fi
+            sleep 10
+          done
+          mkdir geri
+          unzip -q dis.zip -d geri
+          cmp koru/*.zip geri/*.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$KOPYA" \
+            --jq '"KORUNAN ${{ matrix.surum }} id=\(.id) boyut=\(.size_in_bytes) biter=\(.expires_at) dis=\(.digest)"' | tee -a "$GITHUB_STEP_SUMMARY"
